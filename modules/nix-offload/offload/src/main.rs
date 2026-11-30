@@ -2800,20 +2800,23 @@ impl Sent<'_> {
             return false;
         };
         let [checks, rest @ ..] = changed::KEPT_AS;
-        if !self.copy_kept(from, to, &base, &system, checks) {
+        if !self.copy_kept(from, to, &base, &system, checks, true) {
             return false;
         }
         let mut took = true;
         for record in rest {
-            took &= self.copy_kept(from, to, &base, &system, record);
+            took &= self.copy_kept(from, to, &base, &system, record, false);
         }
         took
     }
 
     /// Copy one `record` of what `base` keeps for `system` from `from` to
-    /// `to`, saying so when it fails, and whether `to` took it. A record that isn't whole JSON is never copied: it was cut
-    /// short on `from`, or on its way here, and taken in it would fail
-    /// every run based on `base` on `to` as well.
+    /// `to`, saying so when it fails, and whether `to` holds all `from`
+    /// kept of it. A record that isn't whole JSON is never copied: it was
+    /// cut short on `from`, or on its way here, and taken in it would fail
+    /// every run based on `base` on `to` as well. One `from` never kept
+    /// leaves nothing to copy, which is taken unless it's `needed`: a base
+    /// whose tracing failed keeps its checks and no reads.
     fn copy_kept(
         &self,
         from: &there::Builder,
@@ -2821,6 +2824,7 @@ impl Sent<'_> {
         base: &str,
         system: &str,
         record: &str,
+        needed: bool,
     ) -> bool {
         let Some(read) = changed::reading_kept(base, system, record) else {
             return false;
@@ -2833,6 +2837,9 @@ impl Sent<'_> {
         // A run that ended before its base was evaluated keeps nothing.
         let kept = match there::printed_on(from, &reading, self.scratch, "ssh") {
             Ok((ran, kept)) if ran.status == 0 && !kept.is_empty() => kept,
+            // cat ends 1 for a record that isn't there, and ssh 255 when
+            // it couldn't reach `from`, which says nothing of the record.
+            Ok((ran, _)) if ran.status == 0 || ran.status == 1 => return !needed,
             _ => return false,
         };
         if !changed::whole_json(&kept) {
@@ -2889,7 +2896,28 @@ impl Sent<'_> {
             source, scratch, ..
         } = *self;
         let wanted = changed::wanted(arguments);
-        let on_builder = |store: Option<String>| self.lent_to(arguments, vm_apart, store, false);
+        let keeps = arguments.iter().any(|word| word == "--keep-base");
+        // A run any of these paths gives a builder shares its keep as one
+        // `lent_somewhere` gave does, so a keep that waited for a builder
+        // to stand again is never counted kept with nothing copied.
+        let on_builder = |store: Option<String>| {
+            let ran = store.clone();
+            let finished = self.lent_to(arguments, vm_apart, store, false)?;
+            if finished.status == there::BUSY {
+                return Some(finished);
+            }
+            let stores: Vec<Option<String>> = [dir, more]
+                .into_iter()
+                .map(standing)
+                .chain(
+                    vm.iter()
+                        .filter(|builder| there::warm(builder) && !there::named_only(builder))
+                        .map(|builder| standing(builder)),
+                )
+                .collect();
+            let took = self.share_kept(arguments, ran.as_deref(), &stores, [dir, more]);
+            Some(finished.shared(took))
+        };
         // The second lent builder stands in for the first, so one whose
         // tunnel died never leaves the run to an evaluator or this machine
         // while the other stands. Runs take the two in turn, and each asks
@@ -2977,7 +3005,9 @@ impl Sent<'_> {
                     continue;
                 }
             };
-            return Some(self.built_named(&wanted, status, printed));
+            // An evaluator keeps what it evaluated where no run is sent,
+            // so a keep it ran reaches no builder and is sent again.
+            return Some(self.built_named(&wanted, status, printed).shared(!keeps));
         }
         // Asked for and waited on, as any `there` waits, while a lender
         // runs, then the second once more, which may have stood meanwhile.
@@ -4714,6 +4744,7 @@ mod tests {
 
     #[test]
     fn a_keep_is_never_answered_from_what_passed() {
+        let words = |said: &str| -> Vec<String> { said.split(' ').map(str::to_owned).collect() };
         assert_eq!(recorded_at(Some(1), &words("--changed --keep-base")), None);
         assert_eq!(recorded_at(Some(1), &words("--changed")), Some(1));
     }

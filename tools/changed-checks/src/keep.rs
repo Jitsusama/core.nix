@@ -32,7 +32,9 @@
 //! among them, and their median evaluation took 1,212 s against 192 s on
 //! one it had. Any of those builders lent afresh has the head sent again.
 //! A keep nothing took is sent again in two minutes rather than twenty,
-//! since a builder replaced by a switch turns keeps away for about that.
+//! since a builder replaced by a switch turns keeps away for about that,
+//! five times in a row, then waits the twenty, so a builder that never
+//! takes it holds none lent.
 //!
 //! A switch leaves the keeper be, and it ends between keeps once another
 //! build is installed where `--follow` names, for the service to start
@@ -70,6 +72,13 @@ pub const FAILED_AGAIN: Duration = Duration::from_mins(20);
 /// builder replaced at a switch turns keeps away for a minute or two,
 /// and a keep sent on to no builder holds none lent.
 pub const UNANSWERED_AGAIN: Duration = Duration::from_mins(2);
+
+/// How many times in a row a head is sent again soon before it waits as a
+/// failure does: about ten minutes outlasts a builder replaced at a
+/// switch, and a builder that never takes the record, as one root never
+/// vouches for, then holds the lent builders lent no longer than a keep
+/// that fails.
+pub const SOON_TRIES: u32 = 5;
 
 /// How long a head whose keep ended `kept` waits before it's sent again,
 /// or none once it's kept: a keep nothing took, or that some builder
@@ -131,16 +140,16 @@ pub fn main(follow: Option<&Path>) {
                     match (&kept, again_after(&kept)) {
                         (_, None) => keeper.kept(&head, builder),
                         (Ok(_), Some(after)) => {
+                            let after = keeper.retry(&head, builder, Instant::now(), after);
                             eprintln!(
                                 "changed-checks: nothing took {short}, or a builder lacks it, so \
                                  it's sent again in {} s",
                                 after.as_secs()
                             );
-                            keeper.again(&head, builder, Instant::now() + after);
                         }
                         (Err(why), Some(after)) => {
                             eprintln!("changed-checks: couldn't keep {short}: {why}");
-                            keeper.again(&head, builder, Instant::now() + after);
+                            keeper.retry(&head, builder, Instant::now(), after);
                         }
                     }
                 }
@@ -203,6 +212,8 @@ pub struct Keeper {
     /// The head last sent and not kept, the builders it was sent to, and
     /// when it's sent to them again.
     failed: Option<(String, String, Instant)>,
+    /// How many times in a row the failed head was sent again soon.
+    soon: u32,
 }
 
 impl Keeper {
@@ -237,6 +248,28 @@ impl Keeper {
     /// again at `again`.
     pub fn again(&mut self, head: &str, builder: &str, again: Instant) {
         self.failed = Some((head.to_owned(), builder.to_owned(), again));
+    }
+
+    /// Note that `head`'s keep on `builder` ended at `now`, to be sent
+    /// again `after`, and how long it waits: one sent again soon
+    /// `SOON_TRIES` times in a row waits as a failure does, then may be
+    /// sent soon again.
+    pub fn retry(&mut self, head: &str, builder: &str, now: Instant, after: Duration) -> Duration {
+        let same = self
+            .failed
+            .as_ref()
+            .is_some_and(|(failed, on, _)| failed == head && on == builder);
+        let soon = if same { self.soon } else { 0 };
+        let (after, soon) = if after >= FAILED_AGAIN {
+            (after, 0)
+        } else if soon >= SOON_TRIES {
+            (FAILED_AGAIN, 0)
+        } else {
+            (after, soon + 1)
+        };
+        self.soon = soon;
+        self.again(head, builder, now + after);
+        after
     }
 }
 
@@ -694,6 +727,34 @@ mod tests {
         assert_eq!(
             again_after(&Err("it wasn't sent to a builder".to_owned())),
             Some(FAILED_AGAIN)
+        );
+    }
+
+    #[test]
+    fn a_keep_some_builder_never_takes_waits_as_a_failure_after_its_soon_tries() {
+        let mut keeper = Keeper::default();
+        let now = Instant::now();
+        for _ in 0..SOON_TRIES {
+            assert_eq!(
+                keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+                UNANSWERED_AGAIN,
+                "a keep was held back before its soon tries ran out"
+            );
+        }
+        assert_eq!(
+            keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+            FAILED_AGAIN,
+            "a keep no builder ever takes was sent again soon without end"
+        );
+        assert_eq!(
+            keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+            UNANSWERED_AGAIN,
+            "a keep waited out as a failure lost its soon tries"
+        );
+        assert_eq!(
+            keeper.retry("b", "one", now, UNANSWERED_AGAIN),
+            UNANSWERED_AGAIN,
+            "another head inherited the last one's tries"
         );
     }
 
