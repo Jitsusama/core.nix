@@ -1315,15 +1315,17 @@ async fn a_request_reset_then_told_to_calm_down_is_a_502() {
     // The 502 is said on the reset that told it to calm down, not on some
     // other line of the log, and read as CADENCE reads it.
     let said = relay.said();
-    assert!(
-        a_line_reads(
+    assert_eq!(
+        lines_reading(
             &said,
             "the origin reset a request on connection ",
-            ": http2 error: stream error received: detected excessive load generating behavior; \
-             pi is answered 502",
-        ),
-        "a request told to calm down as it went again wasn't said as a 502 on its reset: \
-         {said}"
+            " cancelled on it: http2 error: stream error received: detected excessive load \
+             generating behavior; pi is answered 502",
+        )
+        .count(),
+        1,
+        "a request told to calm down as it went again wasn't said as a 502 on its reset, \
+         once: {said}"
     );
 }
 
@@ -2661,11 +2663,13 @@ async fn a_request_a_goodbye_saying_to_calm_down_left_out_is_answered_502() {
     );
     let said = relay.said();
     assert_eq!(
-        said.lines()
-            .filter(|line| line.contains("out of its goodbye")
-                && line.contains("so it's let go")
-                && line.contains("pi is answered 502"))
-            .count(),
+        lines_reading(
+            &said,
+            "the origin left a request out of its goodbye on connection ",
+            "; pi is answered 502",
+        )
+        .filter(|line| line.contains(", so it's let go, "))
+        .count(),
         ASKED_IN_A_ROW,
         "a goodbye saying to calm down wasn't said, its connection let go: {said}"
     );
@@ -2828,15 +2832,17 @@ async fn a_reset_saying_to_calm_down_is_a_502_and_goes_no_more() {
     // here rather than leaving those fixtures reading a line no journal
     // holds.
     let said = relay.said();
-    assert!(
-        a_line_reads(
+    assert_eq!(
+        lines_reading(
             &said,
             "the origin reset a request on connection 0.0, so it's retired, its 5 bytes handed \
              over ",
             " cancelled on it: http2 error: stream error received: detected excessive load \
              generating behavior; pi is answered 502",
-        ),
-        "the reset wasn't said on one line with its size, its cause and its 502: {said}"
+        )
+        .count(),
+        1,
+        "the reset wasn't said once, on one line with its size, its cause and its 502: {said}"
     );
 }
 
@@ -3297,14 +3303,19 @@ async fn a_stopped_relay_cuts_an_answer_longer_than_its_drain() {
     );
 }
 
-/// Whether a line of the relay's log, past its name, opens with `opens` and
-/// ends with `ends`, as CADENCE reads a reset: by its opening words for the
+/// The lines of the relay's log that, past its name, open with `opens` and
+/// end with `ends`, as CADENCE reads a reset: by its opening words for the
 /// count, and by its last for the outcome, so words added before or after
-/// either fail here before they quietly change an hour's count there.
-fn a_line_reads(said: &str, opens: &str, ends: &str) -> bool {
+/// either fail here before they quietly change an hour's count there. A
+/// test counts them, since a line said twice is counted twice there too.
+fn lines_reading<'a>(
+    said: &'a str,
+    opens: &'a str,
+    ends: &'a str,
+) -> impl Iterator<Item = &'a str> {
     said.lines()
         .filter_map(|line| line.strip_prefix("model-relay: "))
-        .any(|line| line.starts_with(opens) && line.ends_with(ends))
+        .filter(move |line| line.starts_with(opens) && line.ends_with(ends))
 }
 
 /// Whether `said` holds one counts line after `mark`, saying one answer cut.
