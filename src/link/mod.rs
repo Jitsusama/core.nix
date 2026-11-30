@@ -9436,6 +9436,74 @@ mod tests {
         .await;
     }
 
+    // #650's look D: a read of the carries told that fails and then passes
+    // changes no file, so a word held on it waited for some other change.
+    #[tokio::test]
+    async fn a_word_held_on_a_carries_read_that_passes_gets_in_on_a_later_look() {
+        let skiff = Memory::default();
+        let session = json!({"session": "moved", "addresses": ["MOVED1"]});
+        skiff.start_here("moved", session.clone(), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let said = |id: &str, body: Value| Frame::Presence {
+            session: id.to_owned(),
+            body,
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                said("moved", session.clone()),
+                said(
+                    "zz-after",
+                    json!({"session": "zz-after", "addresses": ["ZZAFTR"]}),
+                ),
+            ],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "zz-after")
+        })
+        .await;
+
+        // The session ends here while the carries still can't be read, so
+        // the pass its end brings keeps the word; then the read passes.
+        let failed = skiff.told_reads_failed();
+        skiff.start_here("moved", session, false);
+        let judged = tokio::time::timeout(PATIENCE, async {
+            while skiff.told_reads_failed() == failed {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(judged.is_ok(), "the end brought no pass over the unkept");
+        skiff.mend_told_reads_unseen();
+        until(&skiff, |store| {
+            store
+                .presences()
+                .iter()
+                .any(|p| p.session == "moved" && p.elsewhere.as_deref() == Some("tern") && p.lives)
+        })
+        .await;
+    }
+
     // Our stack round on #559 (2026-11-28, F30): a session carried onto a
     // worker comes up there before it ends here, and an idle one says its
     // presence only once, so a worker's word of it dropped then was never

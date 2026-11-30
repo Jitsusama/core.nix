@@ -45,6 +45,8 @@ struct Held {
     /// Whether reading the carries told fails, as a file of them the
     /// folders can't read does: they then read as none told.
     told_unread: bool,
+    /// How many reads of one machine's carries told have failed.
+    told_failed: usize,
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
@@ -205,6 +207,17 @@ impl Memory {
         for machine in machines {
             held.tell(&Change::Carries(machine));
         }
+    }
+
+    /// Has the carries told read again with no change told, as a failure
+    /// that passed, leaving their file as it was.
+    pub fn mend_told_reads_unseen(&self) {
+        self.held().told_unread = false;
+    }
+
+    /// How many reads of one machine's carries told have failed.
+    pub fn told_reads_failed(&self) -> usize {
+        self.held().told_failed
     }
 
     /// How many times a message has been read, as each is a file opened
@@ -805,8 +818,9 @@ impl Store for Memory {
     }
 
     fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>> {
-        let held = self.held();
+        let mut held = self.held();
         if held.told_unread {
+            held.told_failed += 1;
             return Err(io::Error::other(format!(
                 "the carries {machine} told can't be read"
             )));
