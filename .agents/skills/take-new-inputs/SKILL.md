@@ -138,13 +138,17 @@ Take only that input, or only the kernel's point release, and if
 it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
 mycelium's own gate, about half an hour, and core takes mycelium's main
 with it, whose every commit passed that gate. When that gate can't pass
-in time, and the fix is in nothing mycelium's package holds (read it with
-`nix path-info -r` on core's mycelium), drop `inputs.nixpkgs.follows`
+in time, and the fix is in nothing mycelium's package was built from (read
+it with `nix path-info -r --derivation` on core's mycelium for each system
+core builds, since a Rust binary carries std and anything else linked
+statically, which its runtime closure doesn't list), drop
+`inputs.nixpkgs.follows`
 from mycelium in `flake.nix` for the fix: core then ships the gated
 mycelium on mycelium's own nixpkgs, which the check accepts. When the fix
-is in what it holds, glibc or OpenSSL say, mycelium would ship without
-it, so wait for its gate, fixing there what fails. The check can't tell
-a dropped follows from a kept one, so the fix's own change dates the
+is in what it was built from, glibc, OpenSSL or rustc say, mycelium would
+ship without it, so wait for its gate, fixing there what fails. The check
+passes a dropped follows, so as not to block this escape, so the fix's own
+change dates the
 follows' return, and the next take's step 2 puts it back before it
 merges. And if
 `merge-net needs` names no VM test, `changed-checks` alone gates it

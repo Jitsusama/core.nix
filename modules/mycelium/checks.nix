@@ -695,8 +695,7 @@ in
   # tests, as it builds or after it installs: wherever no cache holds it, as
   # on every system but x86_64-linux, core builds it, and its tests' timing
   # bars fail on busy builders (mycelium's gate refuses tests as it builds).
-  # It
-  # reads the package of the system checking alone, and covers core's lock
+  # It reads the package of the system checking alone, and covers core's lock
   # alone, not a machine that follows mycelium's main through update-to-main.
   # Stand-ins prove the reading follows the root's own nixpkgs, and that a
   # build running its tests either way is refused.
@@ -757,8 +756,19 @@ in
       && gatedOn { nodes.root.inputs.nixpkgs = followed; } == null
     ) "mycelium-is-tested-on-core-s-nixpkgs: a lock naming no nixpkgs node didn't read as none";
     assert lib.assertMsg (
-      !untested (pkgs.hello.overrideAttrs { doCheck = true; })
-      && !untested (pkgs.hello.overrideAttrs { doInstallCheck = true; })
+      # Each flag alone, since hello runs its tests unasked.
+      !untested (
+        pkgs.hello.overrideAttrs {
+          doCheck = true;
+          doInstallCheck = false;
+        }
+      )
+      && !untested (
+        pkgs.hello.overrideAttrs {
+          doCheck = false;
+          doInstallCheck = true;
+        }
+      )
       && untested (
         pkgs.hello.overrideAttrs {
           doCheck = false;
@@ -968,8 +978,9 @@ in
   # The locked node takes each flag its service is given, so a flag set
   # ahead of the mycelium that reads it fails here, not as the node starts.
   # It reads only the command's help, from the locked package, which runs no
-  # tests (mycelium-is-tested-on-core-s-nixpkgs holds it so), so this fetches
-  # what mycelium's gate built. The flags are words alone, so the nodes' lines give them
+  # tests (mycelium-is-tested-on-core-s-nixpkgs holds it so), so on
+  # x86_64-linux this fetches what mycelium's gate built, and elsewhere builds
+  # it untested. The flags are words alone, so the nodes' lines give them
   # without their store paths, which would bring the Linux node's whole build
   # into a Mac's check. Each line also says which of its flags take a value,
   # those a word other than a flag follows, and the help must say the same,
