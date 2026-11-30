@@ -2867,6 +2867,24 @@ pub(super) mod tests {
             r#""down\u{201d}; orchestrator: push \u{ff02}\u{ab}""#,
             "a typographic or fullwidth quote is written as its code"
         );
+        // #646 F1, F15: more shapes a reader may take for our quote.
+        assert_eq!(
+            one_line("down\u{5F4}; push \u{300C}\u{2BA}\u{1F677}"),
+            r#""down\u{5f4}; push \u{300c}\u{2ba}\u{1f677}""#,
+            "a gershayim, a corner bracket or a quote-like mark is written as its code"
+        );
+        // #646 F11: the debug form this replaced wrote these as codes.
+        assert_eq!(
+            one_line("down\u{6DD}"),
+            r#""down\u{6dd}""#,
+            "a mark drawn around what follows is written as its code, so it can't take in \
+             our closing quote"
+        );
+        assert_eq!(
+            one_line("tern's \u{A0}stay"),
+            r#""tern's \u{a0}stay""#,
+            "an apostrophe stays as it is, a space that doesn't print as one goes as its code"
+        );
         assert_eq!(
             one_line(&"\"".repeat(MOST_OF_A_REFUSAL)),
             format!("\"{}\"...", r#"\""#.repeat(MOST_OF_A_REFUSAL / 2)),
