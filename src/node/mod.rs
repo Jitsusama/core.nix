@@ -32331,13 +32331,7 @@ esac
         // A session that ran strict here and ended here, as a relayed
         // reopening must have, resumed over a proven link declaring the
         // agent fence, comes back strict.
-        link.lock().state.set_sessions(vec![on_quest(
-            "s-harbour",
-            "HARBOR",
-            "skiff",
-            "ended",
-            "QEST-20261115-HARBOR",
-        )]);
+        ended_in_the_room(&link, &["s-harbour"]);
         let ran = ("s-harbour".to_owned(), crate::declared::Kind::Strict);
         link.fences.raise(&BTreeMap::from([ran]));
         let resumed = Start {
@@ -32387,11 +32381,7 @@ esac
         );
         // A session seen here in the agent fence comes back in it; one
         // never seen may have run strict unseen, so comes back strict.
-        link.lock().state.set_sessions(
-            ["s-tern", "s-wren"]
-                .map(|id| on_quest(id, "HARBOR", "skiff", "ended", "QEST-20261115-HARBOR"))
-                .to_vec(),
-        );
+        ended_in_the_room(&link, &["s-tern", "s-wren"]);
         let ran = ("s-tern".to_owned(), crate::declared::Kind::Fence);
         link.fences.raise(&BTreeMap::from([ran]));
         assert_eq!(
@@ -32436,13 +32426,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (link, fenced) = a_room_opening_nothing(dir.path());
         let given = dir.path().join("given");
-        link.lock().state.set_sessions(vec![on_quest(
-            "s-tern",
-            "HARBOR",
-            "skiff",
-            "ended",
-            "QEST-20261115-HARBOR",
-        )]);
+        ended_in_the_room(&link, &["s-tern"]);
         let ran = ("s-tern".to_owned(), crate::declared::Kind::Fence);
         link.fences.raise(&BTreeMap::from([ran]));
         for (words, why) in [
@@ -32487,13 +32471,7 @@ esac
         });
         fs::write(&book, format!("{reopened}\n")).expect("a book");
         link.starts = Arc::new(starts::Starts::at(book));
-        link.lock().state.set_sessions(vec![on_quest(
-            "s-osprey",
-            "HARBOR",
-            "skiff",
-            "ended",
-            "QEST-20261115-HARBOR",
-        )]);
+        ended_in_the_room(&link, &["s-osprey"]);
         let seen = ("s-osprey".to_owned(), crate::declared::Kind::Fence);
         link.fences.raise(&BTreeMap::from([seen]));
         let resumed = Start {
@@ -32574,6 +32552,21 @@ esac
     /// The person's pi by a path a room's sessions can't write, the one
     /// whose relay a room may keep looser than strict.
     const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
+
+    /// Ends each of `sessions` on the room `link` is, on HARBOR's quest:
+    /// its presence in the store, which a start judges the sessions from
+    /// again before it reopens one, and the sessions the node last judged.
+    fn ended_in_the_room(link: &Shared<Memory>, sessions: &[&str]) {
+        let quest = "QEST-20261115-HARBOR";
+        for &id in sessions {
+            let ended = json!({"session": id, "addresses": ["HARBOR"], "quest": quest});
+            link.store.start_here(id, ended, false);
+        }
+        let ended = sessions
+            .iter()
+            .map(|id| on_quest(id, "HARBOR", "skiff", "ended", quest));
+        link.lock().state.set_sessions(ended.collect());
+    }
 
     fn a_room_opening_nothing(dir: &Path) -> (Shared<Memory>, Start) {
         // The link's end, which SSH started, and a session's process
