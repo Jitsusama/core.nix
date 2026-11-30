@@ -164,7 +164,9 @@ has stopped moving is one no link still vouches for.
 
 A presence is carried only between the two machines it links, so every
 pair of machines that should see each other's sessions links directly;
-messages, being a union, reach every machine linked by any path.
+messages, being a union, reach every machine linked by any path, but a
+link holds back one whose every peer is known to live elsewhere, as A
+Link says, so such a message crosses only the links to where they live.
 
 ## A Link
 
@@ -237,16 +239,41 @@ same code, each line a JSON value:
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
    heard, which a watch that missed a write would otherwise leave
-   behind for good.
+   behind for good. A message goes only where the other end can use
+   it: where a peer it is sent to (`@` and an address) or a member of a
+   group it is sent to (`#` and a group, a quest's reaching the quests
+   under it) lives, as the presences that end sent say; where it
+   answers (`re`) a message from a peer there; or where its addressing
+   can't be judged, as when it names no target, a target that is
+   neither, or a peer no presence this end holds names. A group is
+   judged only over a link to a worker, which passes no message on;
+   over any other link a message for a group goes, since presences
+   cross one link and that end may pass it to members this end never
+   heard of. The rest are held back, and judged again each minute and
+   when a presence there arrives that is a session's first or moves
+   its `addresses` or `groups`; one goes at once when a message from
+   there answers it. A Have gets every message within reach it didn't
+   list that the other end can use, judged the same way. What is held
+   back is kept for the next link to that machine, written each minute
+   and as the link ends, and judged again there while the mark stays
+   at the last word heard. One sent over an hour ago is held, judged
+   and kept no more, since a worker's link holds back nearly every
+   message. One let go stays kept, within the week, until a later
+   link's Have lists it, since a link dropping as it was sent may not
+   have delivered it. An older end sent every message.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
-   id or its starter change; when what a far end reads of its body
+   id or its starter change, or the `addresses`, `groups`, `stops` or
+   `wake` messages reach and wake it by, or the `fence` or `quest` far
+   authorisation reads; when what else a far end reads of its body
    changes, at most once every 10 seconds; and when only what none
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
    a far `at` lags by about a minute at most. A change held back goes
-   as its body then reads, once its time comes. `held` is the id a
+   as its body then reads, once its time comes, and before the session
+   is said to have ended. An older end sent a presence again whenever
+   any of it changed. `held` is the id a
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts says asked for that hold, which the other end writes
