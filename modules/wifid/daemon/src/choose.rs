@@ -143,6 +143,19 @@ const TAIL: Duration = Duration::from_secs(90);
 /// (`holds_still`).
 const FAILING: f64 = 10.0;
 
+/// Past this loss the card's access point has all but stopped carrying,
+/// so another heard however much fainter may be tried, down to `FAINTER`
+/// above where a link gives way for faintness (`fading::FADED`), lest a
+/// call's give-way and this pass one point back and forth. Such a trial
+/// goes back only if it's cut off there too, losing within `WORSE_LOSS`
+/// of the point it left or more (`Made::PastReach`), as loss every
+/// point shares would be, and stands however slow, as the card lost
+/// a fifth of its echoes where it was. From 15:58 to 16:01 on
+/// 29 Nov 2026 a card heard its access point at -39 to -44 dBm while it
+/// lost 21, 55 and 36% of its echoes, and kept to it, as every other
+/// point of its network was heard more than `FAINTER` below.
+const CUT_OFF: f64 = 20.0;
+
 /// How much fainter than the one it's on another access point may be
 /// heard and still be tried: about a quarter of the power. It holds for
 /// one known to carry quickly too, since an echo's figure says nothing of
@@ -538,6 +551,9 @@ pub enum Against {
     Slowed(u32),
     /// It was for a wider band's room and carried badly there.
     Badly,
+    /// It was made cut off (`CUT_OFF`) to a point out of the usual reach,
+    /// and lost as much there.
+    CutOff,
 }
 
 struct Trial {
@@ -572,9 +588,25 @@ struct Trial {
     /// than the narrower one left. One made idle, the wider band known no
     /// slower, is judged as any other.
     banded: bool,
-    /// Whether the move was from a narrower band to a wider one, which
-    /// doesn't go back while the wider band holds well.
-    widened: bool,
+    /// Where the move went, which says how it's judged.
+    made: Made,
+}
+
+/// Where a trial's move went, as each is judged its own way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Made {
+    /// Within the usual reach, onto a band no wider.
+    Within,
+    /// From a narrower band to a wider one, which doesn't go back while
+    /// the wider band holds well.
+    Widened,
+    /// Cut off (`CUT_OFF`) to a point out of the usual reach, judged by
+    /// its loss alone, before a widening: it goes back only cut off there
+    /// too, losing within `WORSE_LOSS` of the point it left or more, or
+    /// echoing nothing at all, which reads no loss. One cut off but losing
+    /// less stands, as going back would lose more, and any point carries
+    /// better than one cut off.
+    PastReach,
 }
 
 impl Chooser {
@@ -712,7 +744,7 @@ impl Chooser {
         let crowded = crowding((point, frequency), others).filter(|_| !carried_badly);
         let quieter =
             crowded.and_then(|busy| for_quiet(untried.clone(), (signal, frequency, busy)));
-        let reached = untried.filter(|other| within_reach(other, signal, frequency));
+        let reached = untried.filter(|other| reaches(other, (signal, frequency), measured.lost));
         let ours = weighed_by(measured, usual, queued_lately && measured.lost <= LOSSY);
         let faster = reached.clone().filter_map(|other| {
             let theirs = other.measured.as_ref()?;
@@ -726,7 +758,7 @@ impl Chooser {
                 .min_by_key(|(slowness, _)| *slowness)
                 .map(|(_, other)| other)
                 .or(quieter)
-                .or_else(|| near.max_by_key(|other| (wide(other.frequency), other.signal)))
+                .or_else(|| nearest(near, point, measured.lost))
         });
         let once = (bad && !queued, resting || may_narrow);
         let kept = holds_wide && chosen.is_none();
@@ -734,15 +766,15 @@ impl Chooser {
         let Some(chosen) = chosen else {
             return self.unchosen(now, on, others, (bad, holds_wide && !queued), crowded);
         };
-        let banded = banded.is_some() && used(measured);
         let widened = !wide(frequency) && wide(chosen.frequency);
+        let past = past_reach(chosen, (signal, frequency), measured.lost);
         let usual = trial_bar(usual, measured);
         self.try_point(
             now,
             (point, measured),
             &chosen.point,
             usual,
-            (banded, widened),
+            (banded.is_some() && used(measured), widened, past),
         )
     }
 
@@ -755,7 +787,7 @@ impl Chooser {
         (from, before): (&str, &Measured),
         to: &str,
         usual: Option<Measured>,
-        (banded, widened): (bool, bool),
+        (banded, widened, past): (bool, bool, bool),
     ) -> Choice {
         self.yielded = self.spurned.contains_key(to).then(|| to.to_owned());
         let moved_before = self.moved.replace(now);
@@ -769,7 +801,13 @@ impl Chooser {
             moved_before,
             stood: false,
             banded,
-            widened,
+            made: if past {
+                Made::PastReach
+            } else if widened {
+                Made::Widened
+            } else {
+                Made::Within
+            },
         });
         Choice::Try(to.to_owned())
     }
@@ -1585,7 +1623,11 @@ impl Chooser {
             && trial.before.lost <= LOSSY;
         let against = weighed_by(&trial.before, trial.usual.as_ref(), like);
         let cut = Against::Slowed(trial.before.moving.unwrap_or(0));
-        let why = if trial.widened && holds_wide {
+        let why = if trial.made == Made::PastReach {
+            let as_cut_off =
+                measured.lost >= CUT_OFF && measured.lost + WORSE_LOSS >= trial.before.lost;
+            (as_cut_off || measured.echoes == 0).then_some(Against::CutOff)
+        } else if trial.made == Made::Widened && holds_wide {
             slowed.then_some(cut)
         } else if trial.banded {
             badly(measured).then_some(Against::Badly)
@@ -1793,6 +1835,40 @@ fn within_reach(other: &Other, signal: i16, frequency: u32) -> bool {
             && other.signal >= (signal - FAINTER - ACROSS).clamp(FAINTEST, STRONG))
 }
 
+/// Whether another access point may be tried from one heard this loud on
+/// this channel, losing this much: within reach, or, cut off
+/// (`CUT_OFF`), heard more than `FAINTER` louder than a link gives way at.
+fn reaches(other: &Other, (signal, frequency): (i16, u32), lost: f64) -> bool {
+    within_reach(other, signal, frequency)
+        || (lost >= CUT_OFF && i32::from(other.signal) > fading::FADED + i32::from(FAINTER))
+}
+
+/// Whether a move to another access point is cut off (`CUT_OFF`) to one
+/// out of the usual reach from one heard this loud on this channel.
+fn past_reach(other: &Other, (signal, frequency): (i16, u32), lost: f64) -> bool {
+    lost >= CUT_OFF && !within_reach(other, signal, frequency)
+}
+
+/// The one not yet measured to try from `point`, losing this much: the
+/// loudest, on a wider band first. Cut off (`CUT_OFF`), one of another
+/// access point comes first, as a fault that stops one of an access
+/// point's radios carrying may be its own, or its link to the others.
+fn nearest<'a>(near: impl Iterator<Item = &'a Other>, point: &str, lost: f64) -> Option<&'a Other> {
+    let cut_off = lost >= CUT_OFF;
+    near.max_by_key(|other| {
+        let apart = cut_off && !siblings(point, &other.point);
+        (apart, wide(other.frequency), other.signal)
+    })
+}
+
+/// Whether two radios are one access point's, as their addresses share
+/// all but the last octet: an eero's three radios are numbered in a row.
+fn siblings(one: &str, other: &str) -> bool {
+    let (one, other) = (one.rsplit_once(':'), other.rsplit_once(':'));
+    one.zip(other)
+        .is_some_and(|((one, _), (other, _))| one == other)
+}
+
 /// Whether a channel is on 5 or 6 GHz.
 fn wide(frequency: u32) -> bool {
     frequency >= WIDE
@@ -1955,7 +2031,8 @@ pub(crate) mod tests {
 
     pub(crate) const DESK: &str = "02:00:00:00:a4:00";
     const HALL: &str = "02:00:00:00:a6:00";
-    /// The desk's access point's own 2.4 GHz radio.
+    /// An access point beside the desk's, on 2.4 GHz. One access point's
+    /// own radios differ in the last octet alone (`siblings`).
     const NEAR: &str = "02:00:00:00:a5:00";
     /// A call's link given way from for loss, and for a faint signal.
     const LOSING: fading::Why = fading::Why::Lossy(2);
@@ -5570,7 +5647,7 @@ pub(crate) mod tests {
             moved_before: None,
             stood: false,
             banded,
-            widened: false,
+            made: Made::Within,
         });
         chooser.moved = Some(start);
         let now = start + TRIAL;
@@ -5645,7 +5722,7 @@ pub(crate) mod tests {
                 moved_before: None,
                 stood: false,
                 banded: false,
-                widened: false,
+                made: Made::Within,
             });
             chooser.moved = Some(moved);
             let now = moved + TRIAL;
@@ -6010,6 +6087,136 @@ pub(crate) mod tests {
 
         assert_eq!(looks, Choice::Look, "it hears no other");
         assert_eq!(again, Choice::Try(HALL.into()), "tries what it heard");
+    }
+
+    /// Another radio of the desk's access point, on its own 5 GHz channel.
+    const BESIDE: &str = "02:00:00:00:a4:01";
+
+    fn beside_at(signal: i16) -> Other {
+        Other {
+            point: BESIDE.into(),
+            signal,
+            busy: Some(20),
+            frequency: CH149,
+            measured: None,
+        }
+    }
+
+    #[test]
+    fn a_card_cut_off_tries_a_point_heard_far_fainter() {
+        let now = Instant::now();
+        let faint = [hall(-65, Some(20), None)];
+        let cut_off = carried(55, 55.0);
+        let at_the_edge = carried(55, 20.0);
+        let failing = carried(55, 19.9);
+        let chose = |measured: &Measured, heard: &[Other]| {
+            Chooser::default().choose(now, (DESK, measured, -39, CH6), heard, false)
+        };
+
+        let tried = chose(&cut_off, &faint);
+        let edge = chose(&at_the_edge, &faint);
+        let kept = chose(&failing, &faint);
+        let faded = chose(&cut_off, &[hall(-66, Some(20), None)]);
+
+        assert_eq!(
+            tried,
+            Choice::Try(HALL.into()),
+            "a card losing 55% at -39 dBm kept off the hall at -65"
+        );
+        assert_eq!(
+            edge,
+            Choice::Try(HALL.into()),
+            "a card losing just its cut-off kept off the hall at -65"
+        );
+        assert_eq!(
+            kept,
+            Choice::Stay,
+            "a card losing under its cut-off tried a point 26 dB fainter"
+        );
+        assert_eq!(
+            faded,
+            Choice::Stay,
+            "a card cut off tried a point within FAINTER of where a link gives way"
+        );
+    }
+
+    #[test]
+    fn a_card_cut_off_goes_back_from_a_far_fainter_point_only_cut_off_there_too() {
+        let start = Instant::now();
+        let faint = [hall(-65, Some(20), None)];
+        let cut_off = carried(55, 55.0);
+        // Judged on the same channel, so the wider band's rule says nothing.
+        let judged = |there: Measured| {
+            let mut chooser = Chooser::default();
+            let tried = chooser.choose(start, (DESK, &cut_off, -39, CH52), &faint, false);
+            assert_eq!(tried, Choice::Try(HALL.into()), "the hall at -65 is tried");
+            let back = chooser.choose(start + TRIAL, (HALL, &there, -65, CH52), &[], false);
+            (back, chooser.went_back())
+        };
+
+        let shared = judged(carried(20, 53.0));
+        let less = judged(carried(20, 52.9));
+        let silent = judged(Measured {
+            echoes: 0,
+            p50: None,
+            p95: None,
+            ..carried(20, 0.0)
+        });
+        let slow = judged(carried(200, 2.5));
+        let quick = judged(carried(20, 0.0));
+
+        assert_eq!(
+            shared,
+            (Choice::Back(DESK.into()), Some(Against::CutOff)),
+            "a trial past reach cut off as the point it left stood, or went back for another"
+        );
+        assert_ne!(
+            less.0,
+            Choice::Back(DESK.into()),
+            "a trial past reach losing less than the point it left went back to it"
+        );
+        assert_eq!(
+            silent,
+            (Choice::Back(DESK.into()), Some(Against::CutOff)),
+            "a trial past reach echoing nothing stood, as it read no loss"
+        );
+        assert_ne!(
+            slow.0,
+            Choice::Back(DESK.into()),
+            "a trial past reach slow but losing far less went back to a point cut off"
+        );
+        assert_ne!(
+            quick.0,
+            Choice::Back(DESK.into()),
+            "a trial past reach carrying well went back"
+        );
+    }
+
+    #[test]
+    fn a_card_cut_off_tries_another_access_point_before_its_own_other_radio() {
+        let now = Instant::now();
+        let heard = [beside_at(-40), hall(-44, Some(20), None)];
+        let cut_off = carried(55, 55.0);
+        let failing = carried(55, 15.0);
+
+        let apart = Chooser::default().choose(now, (DESK, &cut_off, -39, CH52), &heard, false);
+        let beside = Chooser::default().choose(now, (DESK, &failing, -39, CH52), &heard, false);
+
+        assert_eq!(
+            apart,
+            Choice::Try(HALL.into()),
+            "a card cut off tried its own access point's other radio first"
+        );
+        assert_eq!(
+            beside,
+            Choice::Try(BESIDE.into()),
+            "a card failing but not cut off passed over the loudest in reach"
+        );
+        assert!(
+            siblings(DESK, BESIDE),
+            "one access point's radios read apart"
+        );
+        assert!(!siblings(DESK, HALL), "two access points read as one");
     }
 
     #[test]
