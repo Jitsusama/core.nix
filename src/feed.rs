@@ -7,8 +7,8 @@
 //! across a link: what reaches anyone of an item is the words this node
 //! makes of it, and only for the cell that claims it. An item points at
 //! one thing and says why it is there, a word from a short list:
-//! GitHub's at a change, by its repository, as `owner/name`, and its
-//! number, and calls' at the calendar event a call was held for, by the
+//! GitHub's and Slack's at a change, by its repository, as `owner/name`,
+//! and its number, and calls' at the calendar event a call was held for, by the
 //! event's id. Never a title, a body, an author, a branch, a comment, a
 //! person or a quote.
 //!
@@ -280,12 +280,13 @@ fn is_event(event: &str) -> bool {
 
 /// Whether `source`'s receptor may name `named` for `reason`, the one
 /// judgement of what an item may be, as it's written and as it's read:
-/// GitHub's a change of a repository GitHub could name, by a positive
-/// number, as a review asked; calls' a calendar event, by an id a
+/// GitHub's or Slack's a change of a repository GitHub could name, by a
+/// positive number, as a review asked, since a review is asked in a
+/// Slack message as on GitHub; calls' a calendar event, by an id a
 /// calendar could give, as a summary written; any other, nothing.
 fn may_name(source: Source, named: &Named, reason: Reason) -> bool {
     match (source, named, reason) {
-        (Source::Github, Named::Change(repo, number), Reason::ReviewAsked) => {
+        (Source::Github | Source::Slack, Named::Change(repo, number), Reason::ReviewAsked) => {
             *number > 0
                 && repo
                     .split_once('/')
@@ -599,6 +600,30 @@ impl Feeder {
         claimants: &[Claimant],
         realm: &str,
         now: Timestamp,
+        say: impl FnMut(&Fed) -> bool,
+    ) -> Feeding {
+        self.feed_beside(items, claimants, realm, now, &BTreeSet::new(), say)
+    }
+
+    /// What each cell has been fed by this feeder, with why, while the
+    /// item stands, for [`Feeder::feed_beside`] another source's.
+    #[must_use]
+    pub fn heard(&self) -> &BTreeSet<(String, Named, Reason)> {
+        &self.said
+    }
+
+    /// As [`Feeder::feed_saying`], with what another source's feeder fed
+    /// already, `beside`, kept as fed here and never said again: GitHub's
+    /// receptor and Slack's can name one change, and the node gives Slack's
+    /// GitHub's feedings as `beside`, never the other way, so Slack's says
+    /// it only where GitHub's hasn't, and GitHub's asking again is heard.
+    pub fn feed_beside(
+        &mut self,
+        items: &[Item],
+        claimants: &[Claimant],
+        realm: &str,
+        now: Timestamp,
+        beside: &BTreeSet<(String, Named, Reason)>,
         mut say: impl FnMut(&Fed) -> bool,
     ) -> Feeding {
         let standing: BTreeSet<(Named, Reason)> = items
@@ -612,6 +637,10 @@ impl Feeder {
             for claimant in claimants.iter().filter(|each| each.claims(item, realm)) {
                 let said = (claimant.address.clone(), item.named(), item.reason());
                 if self.said.contains(&said) {
+                    continue;
+                }
+                if beside.contains(&said) {
+                    self.said.insert(said);
                     continue;
                 }
                 let feeding = Fed {
@@ -1039,6 +1068,78 @@ mod tests {
     }
 
     #[test]
+    fn a_change_github_fed_is_said_by_slack_only_where_github_has_not() {
+        // As the node feeds them: GitHub's feeder is given nothing beside,
+        // and Slack's is given GitHub's feedings.
+        let none = BTreeSet::new();
+        let (mut github, mut slack) = (Feeder::default(), Feeder::default());
+        let cells = [cell("KSTRL1", &["jsama/tern#12"])];
+        let items = [item("jsama/tern", 12)];
+        let first = github.feed_beside(&items, &cells, "work", at(NOW), &none, |_| true);
+        assert_eq!(fed_cells(&first.fed), ["KSTRL1"], "GitHub's ask unheard");
+        let second = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| {
+            panic!("a change fed by GitHub was said again by Slack")
+        });
+        assert_eq!(
+            fed_cells(&second.fed),
+            [] as [&str; 0],
+            "Slack said what GitHub fed"
+        );
+        // The review done, GitHub drops it while Slack's message stays
+        // unread: Slack's doesn't say it.
+        github.feed_beside(&[], &cells, "work", at(NOW), &none, |_| true);
+        let stale = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| true);
+        assert_eq!(
+            fed_cells(&stale.fed),
+            [] as [&str; 0],
+            "an unread message fed again"
+        );
+        // GitHub asks again, and is heard whatever Slack still names.
+        let again = github.feed_beside(&items, &cells, "work", at(NOW), &none, |_| true);
+        assert_eq!(
+            fed_cells(&again.fed),
+            ["KSTRL1"],
+            "a review asked again went unheard"
+        );
+    }
+
+    #[test]
+    fn a_change_slack_named_first_is_said_again_by_github() {
+        // The cost of GitHub's never deferring: a change Slack names first
+        // is said once more when GitHub names it.
+        let none = BTreeSet::new();
+        let (mut github, mut slack) = (Feeder::default(), Feeder::default());
+        let cells = [cell("KSTRL1", &["jsama/tern#12"])];
+        let items = [item("jsama/tern", 12)];
+        let first = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| true);
+        assert_eq!(fed_cells(&first.fed), ["KSTRL1"], "Slack's change unheard");
+        let second = github.feed_beside(&items, &cells, "work", at(NOW), &none, |_| true);
+        assert_eq!(
+            fed_cells(&second.fed),
+            ["KSTRL1"],
+            "GitHub deferred to Slack"
+        );
+    }
+
+    #[test]
+    fn slack_may_name_a_change_as_a_review_asked() {
+        let state = tempfile::tempdir().expect("a folder");
+        let now = at(NOW);
+        write(
+            state.path(),
+            Source::Slack,
+            "work",
+            &[asked("jsama/tern", 12)],
+            now,
+        )
+        .expect("kept");
+        assert_eq!(
+            read(state.path(), Source::Slack, "work", now),
+            Some(vec![item("jsama/tern", 12)])
+        );
+    }
+
+    #[test]
     fn an_item_no_quest_claims_feeds_nobody() {
         let mut feeder = Feeder::default();
         let fed = feeder.feed(
@@ -1395,7 +1496,15 @@ mod tests {
                     Reason::SummaryWritten,
                 ),
             ),
-            (Source::Slack, asked("jsama/tern", 12)),
+            (Source::Slack, summed(EVENT)),
+            (
+                Source::Slack,
+                (
+                    Named::Change("jsama/tern".to_owned(), 12),
+                    Reason::SummaryWritten,
+                ),
+            ),
+            (Source::Mail, asked("jsama/tern", 12)),
             (Source::Calendar, summed(EVENT)),
         ] {
             let state = tempfile::tempdir().expect("a folder");

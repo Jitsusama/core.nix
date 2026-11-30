@@ -5,7 +5,7 @@
 //! READMEs, never a session's own presence, so no session can draw the
 //! person's review notices to itself.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -20,14 +20,23 @@ use crate::stimuli::{self, Table};
 use crate::store::Store;
 use crate::wire::Draft;
 
-/// The sources whose receptors keep items to feed: GitHub's, the reviews
-/// asked of the person, and calls', the calls a summary is written of.
-const FED_BY: [Source; 2] = [Source::Github, Source::Calls];
+/// The sources whose receptors keep items to feed: GitHub's and Slack's,
+/// the reviews asked of the person, and calls', the calls a summary is
+/// written of, in the order they're fed, a later one deferring to what an
+/// earlier one fed.
+const FED_BY: [Source; 3] = [Source::Github, Source::Slack, Source::Calls];
 
 /// The sources fed from: those that keep items, of those the person's
 /// table `says`, so a source the table leaves out feeds no cell either.
 fn feeding_sources(says: impl Fn(Source) -> bool) -> Vec<Source> {
     FED_BY.into_iter().filter(|source| says(*source)).collect()
+}
+
+/// Whether `one` is fed before `other` in [`FED_BY`], so `other` defers
+/// to what `one` fed: a source not in it is fed before none.
+fn fed_before(one: Source, other: Source) -> bool {
+    let at = |source| FED_BY.iter().position(|each| *each == source);
+    matches!((at(one), at(other)), (Some(one), Some(other)) if one < other)
 }
 
 /// How often the node looks again without being told: a new cell, or a
@@ -74,18 +83,37 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .feeders
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let read: BTreeSet<Source> = items.iter().map(|(source, _)| *source).collect();
         for (source, items) in items {
+            // What each source fed before this one in FED_BY fed already,
+            // read this pass, so a change GitHub and Slack both name is
+            // said to its cell once. Only a later source defers: GitHub's
+            // own asking, a review asked again included, is never held back
+            // by a Slack message still naming the change, which can stay
+            // unread long after the review it asked for is done. A source
+            // not read (its receptor off, its file unsound) holds nothing
+            // back, since its feedings are never pruned until it's read
+            // again; at worst its change is said once more meanwhile.
+            let beside: BTreeSet<_> = feeders
+                .iter()
+                .filter(|(other, _)| read.contains(*other) && fed_before(**other, source))
+                .flat_map(|(_, feeder)| feeder.heard().iter().cloned())
+                .collect();
             let feeder = feeders.entry(source).or_default();
             // Each feeding is said before it's kept, so one that couldn't
             // be said is neither served nor marked fed, and is tried again.
-            let feeding = feeder.feed_saying(&items, &claimants, &self.realm, now, |each| {
-                let Some(draft) = fed_draft(source, &self.machine, &each.cell, &each.item) else {
-                    return false;
-                };
-                self.speak(&draft)
-                    .map_err(|why| eprintln!("mycelium: {} couldn't be said: {why}", draft.from))
-                    .is_ok()
-            });
+            let feeding =
+                feeder.feed_beside(&items, &claimants, &self.realm, now, &beside, |each| {
+                    let Some(draft) = fed_draft(source, &self.machine, &each.cell, &each.item)
+                    else {
+                        return false;
+                    };
+                    self.speak(&draft)
+                        .map_err(|why| {
+                            eprintln!("mycelium: {} couldn't be said: {why}", draft.from);
+                        })
+                        .is_ok()
+                });
             moved |= feeding.moved;
         }
         // A source left out above, its receptor off or its file unsound,
@@ -211,12 +239,19 @@ fn fed_draft(source: Source, machine: &str, address: &str, item: &Item) -> Optio
 /// reading, so the node reads it as running.
 #[cfg(test)]
 pub(super) fn reading(folder: &Path, source: Source, realm: &str) {
+    standing(folder, source, realm, receptor::State::Reading);
+}
+
+/// A record of `source`'s receptor in `folder`, kept by this process and
+/// saying `state`.
+#[cfg(test)]
+pub(super) fn standing(folder: &Path, source: Source, realm: &str, state: receptor::State) {
     let now = Timestamp::now();
     let pid = std::process::id();
     let record = receptor::Record {
         source,
         realm: realm.to_owned(),
-        state: receptor::State::Reading,
+        state,
         since: now,
         read_at: now,
         every: 300,
@@ -237,15 +272,22 @@ mod tests {
 
     #[test]
     fn only_a_source_the_table_says_is_fed_from() {
-        assert_eq!(feeding_sources(|_| true), [Source::Github, Source::Calls]);
+        assert_eq!(
+            feeding_sources(|_| true),
+            [Source::Github, Source::Slack, Source::Calls]
+        );
         assert_eq!(
             feeding_sources(|source| source != Source::Github),
-            [Source::Calls],
+            [Source::Slack, Source::Calls],
             "a table leaving GitHub out still fed from it"
         );
         assert!(
-            feeding_sources(|source| !matches!(source, Source::Github | Source::Calls)).is_empty(),
-            "a table leaving both out feeds"
+            feeding_sources(|source| !matches!(
+                source,
+                Source::Github | Source::Slack | Source::Calls
+            ))
+            .is_empty(),
+            "a table leaving all three out feeds"
         );
         assert!(
             feeding_sources(|_| false).is_empty(),

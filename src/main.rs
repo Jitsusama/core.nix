@@ -290,8 +290,8 @@ enum Action {
     ///
     /// A receptor senses one outside source, intake only, and says how it
     /// stands in a file the node serves: counts and times alone, never what
-    /// it read. GitHub may also name the changes asking the person's
-    /// review, as `owner/name#N`, and calls the events whose summary is
+    /// it read. GitHub and Slack may also name the changes asking the
+    /// person's review, as `owner/name#N`, and calls the events whose summary is
     /// written, by id alone, in a second file the node reads and never
     /// serves. When the node started with a stimuli table naming that
     /// source, it tells each name, while the receptor isn't off, to the
@@ -1504,7 +1504,7 @@ enum ReceptorAct {
     /// Says how this receptor stands now.
     ///
     /// Written whole over what it said before, its counts and times
-    /// alone. GitHub's changes, on a say given `--owner`, and calls'
+    /// alone. GitHub's and Slack's changes, on a say given `--owner`, and calls'
     /// events, on every reading or quiet say, are written whole to a
     /// second file beside it, so such a say naming none empties that
     /// list. Any other word is refused.
@@ -1547,7 +1547,8 @@ struct ReceptorSaid {
     state_folder: Option<PathBuf>,
     /// An owner whose changes it may name with `--item`, repeated for
     /// each. Named at all, its items are written whole, so none clears
-    /// them. Only GitHub's receptor names changes; calls' names events.
+    /// them. Only GitHub's and Slack's receptors name changes; calls'
+    /// names events.
     #[arg(long = "owner", value_name = "OWNER")]
     owners: Vec<String>,
     /// A change asking the person's review, as `owner/name#N`, repeated
@@ -1594,7 +1595,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
             format!("the {} receptor keeps no {what}", source.name()),
         )
     };
-    if source != Source::Github && !said.owners.is_empty() {
+    if !matches!(source, Source::Github | Source::Slack) && !said.owners.is_empty() {
         return Err(keeps_none("changes"));
     }
     if source != Source::Calls && !said.events.is_empty() {
@@ -1612,7 +1613,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
         })
         .collect::<io::Result<Vec<_>>>()?;
     let items = match source {
-        Source::Github if !said.owners.is_empty() => Some(
+        Source::Github | Source::Slack if !said.owners.is_empty() => Some(
             said.items
                 .iter()
                 .map(|item| {

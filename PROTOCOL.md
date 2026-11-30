@@ -5088,17 +5088,18 @@ receptor's record does.
 
 A receptor may also keep the outside things that ask something of its
 person, so the node can feed each to the cell whose quest owns it.
-GitHub's keeps the changes whose review is asked of the person, and
+GitHub's keeps the changes whose review is asked of the person,
+Slack's the changes a message waiting on the person links to, and
 calls' the calls a summary is written of. Each keeps them in
 `receptors/<source>.items.json`, beside its record and written the
 same way, `0600`, which the node never serves and no link carries.
 What a source may name is one rule, held as items are written and as
-they are read: GitHub's a change, as `review-asked`, and calls' a
-calendar event, as `summary-written`, and no other source anything. A
-file holding an item of another source's kind is unsound.
-`mycelium receptors say github ... --owner OWNER --item OWNER/NAME#N`
-writes it whole, `--owner` and `--item` each repeated, so naming the
-owners with no item clears it. An item whose owner isn't one named
+they are read: GitHub's and Slack's a change, as `review-asked`, and
+calls' a calendar event, as `summary-written`, and no other source
+anything. A file holding an item of another source's kind is unsound.
+`mycelium receptors say github|slack ... --owner OWNER --item
+OWNER/NAME#N` writes it whole, `--owner` and `--item` each repeated,
+so naming the owners with no item clears it. An item whose owner isn't one named
 exactly, whose name isn't letters, digits, `-`, `_` and `.`, or whose
 number isn't a positive whole one is refused, and so is the whole
 write, before the record is: one bad item costs the counts too, so the
@@ -5143,7 +5144,14 @@ the same case: GitHub's names are blind to case, but a receptor names
 a change as GitHub's own link spells it, so an alias copied from GitHub
 claims it, and one typed in another case claims nothing rather than too
 much. Each such session of this machine, running and not ended or out of reach,
-is fed, and two that claim one change are both fed. Feeding happens
+is fed, and two that claim one change are both fed. A change both
+GitHub's and Slack's receptors name is fed to a cell by GitHub's, and
+Slack's says it only where GitHub's hasn't. GitHub's never defers: a
+review it asks again is fed again, whatever Slack still names, and a
+change Slack named first is said once more when GitHub's names it,
+since a Slack message can stay unread long after its review is done,
+and deferring to it would leave a review asked again unsaid. Feeding
+happens
 only for a source the person's table names and whose receptor keeps a
 record not reading `off`, as the node reads the folder's changes, a
 quest's README, and every 30 seconds. An items file that is there but
@@ -5154,13 +5162,13 @@ reading as no items.
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
 worded from the item's fields alone: `github: your person's review is
-asked on owner/name#N`, or `calls: a summary is written of your
-person's call for calendar event ID`. Each cell hears an item once
-while it stands, and again only once it went and came back; a restarted
-node may say one again. A feeding counts only once it was said, so one
-the node couldn't say is tried again on its next look. The node serves
-what it fed for ten minutes as the `fed` kind, keyed
-`fed:<receptor>~<cell>`, so the map can draw the line:
+asked on owner/name#N` (or `slack:` the same), or `calls: a summary
+is written of your person's call for calendar event ID`. Each cell
+hears an item once while it stands, and again only once it went and
+came back; a restarted node may say one again. A feeding counts only
+once it was said, so one the node couldn't say is tried again on its
+next look. The node serves what it fed for ten minutes as the `fed`
+kind, keyed `fed:<receptor>~<cell>`, so the map can draw the line:
 
 | Field | What it is |
 | --- | --- |
