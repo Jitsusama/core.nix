@@ -1404,8 +1404,9 @@ struct End<S> {
 #[derive(Debug, Default)]
 struct HeldBack {
     /// The messages within reach held back from the other end, since no
-    /// peer they are for lives there, until one does, a Have asks for
-    /// them, or a message from there answers one.
+    /// peer they are for lives there, until one does or a Have asks for
+    /// them. A message from there answering one has it judged again at
+    /// once.
     ids: HashSet<String>,
     /// The messages held back and then let go on this link, which stay
     /// in the record kept for the next link until a Have there says the
@@ -3205,8 +3206,10 @@ impl<S: Store> End<S> {
         self.send_held_back(moved, writing).await
     }
 
-    /// Takes a message from the other end, and sends it what it answers
-    /// if that was held back, since a peer there asked it.
+    /// Takes a message from the other end, and judges again what it
+    /// answers if that was held back, sending it once a peer there can use
+    /// it: an answer proves the far end saw the message, not that the
+    /// peer it names is there.
     async fn take_message(
         &mut self,
         id: &str,
@@ -3221,7 +3224,7 @@ impl<S: Store> End<S> {
         }
         match answered {
             Some(answered) if self.held_back.ids.contains(&answered) => {
-                self.send_messages(vec![answered], writing, false).await
+                self.send_messages(vec![answered], writing, true).await
             }
             _ => Ok(()),
         }
@@ -4458,14 +4461,24 @@ mod tests {
         until(&kestrel, carried("s-first")).await;
         until(&tern, carried("s-first")).await;
 
-        let (listed, parsed) = (skiff.presence_listings(), skiff.facts_parsed());
+        let (listed, parsed, moved) = (
+            skiff.presence_listings(),
+            skiff.facts_parsed(),
+            skiff.presence_generation(),
+        );
         write("s-new");
         until(&kestrel, carried("s-new")).await;
         until(&tern, carried("s-new")).await;
-        assert_eq!(
-            skiff.presence_listings() - listed,
-            1,
-            "two links told of one change list the folder once between them"
+        // A loaded Mac's watch may hand over s-first's write, from before
+        // it began, only now, which moves the folder's generation again;
+        // so each generation is listed once between the links, however
+        // many the change took.
+        let listings = skiff.presence_listings() - listed;
+        let generations = skiff.presence_generation() - moved;
+        assert!(
+            (1..=generations).contains(&listings),
+            "two links told of one change list the folder once a change \
+             between them: {listings} listings over {generations} changes"
         );
         assert_eq!(
             skiff.facts_parsed() - parsed,
@@ -4992,6 +5005,60 @@ mod tests {
         );
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn an_end_sends_a_worker_the_stub_it_moved_to() {
+        // Proves a session a worker hears as a stub, whose stub moves just
+        // before it ends, goes to that worker as the moved stub, cut as
+        // the worker reads it, not as its whole body.
+        let skiff = Memory::default();
+        let far = |title: &str| json!({"session": "far", "groups": ["#quest/z"], "title": title, "doing": "work"});
+        skiff.start_here("far", far("Harbour"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| presence_of(frame, "far")).await;
+        skiff.start_here("far", far("Quay"), true);
+        skiff.start_here("far", far("Quay"), false);
+        let heard = heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "far"),
+        )
+        .await;
+
+        let presences: Vec<&Value> = heard
+            .iter()
+            .filter_map(|frame| match frame {
+                Frame::Presence { body, .. } => Some(body),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            presences.iter().any(|body| body["title"] == "Quay"),
+            "the worker never heard the stub move: {heard:?}"
+        );
+        assert!(
+            presences.iter().all(|body| body.get("doing").is_none()),
+            "the worker heard the whole body before the end: {heard:?}"
+        );
+    }
+
     /// Whether `frame` is the message `id`.
     fn message_of(frame: &Frame, id: &str) -> bool {
         matches!(frame, Frame::Message { id: said, .. } if said == id)
@@ -5079,6 +5146,49 @@ mod tests {
         assert!(
             !early.iter().any(|frame| message_of(frame, &held)),
             "a message for osprey's peer went to kestrel: {early:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_reply_naming_a_message_held_back_goes_only_once_its_peer_is_there() {
+        // Proves a reply from the far end that names a message held back
+        // from it still has that message judged: it goes there once its
+        // peer's presence comes, never with the reply alone.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(0, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let judged = recent(0, "16V6F4", 1);
+        said(&skiff, &judged, "@CIJMZQ");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &judged)).await;
+        let reply = recent(0, "7ARV2T", 0);
+        says(
+            &mut far_writing,
+            &[Frame::Message {
+                id: reply.clone(),
+                body: json!({"id": reply, "to": ["@16V6F4"], "re": held, "text": "seen"}),
+            }],
+        )
+        .await;
+        until(&skiff, |store| store.message(&reply).is_some()).await;
+        let marker = recent(0, "16V6F4", 2);
+        said(&skiff, &marker, "@CIJMZQ");
+        early.extend(heard_until(&mut lines, |frame| message_of(frame, &marker)).await);
+        says(
+            &mut far_writing,
+            &[Frame::Presence {
+                session: "kestrel-1".to_owned(),
+                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }],
+        )
+        .await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &held)),
+            "a reply sent kestrel a message for osprey's peer: {early:?}"
         );
     }
 
