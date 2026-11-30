@@ -347,6 +347,13 @@ QtObject {
         check("but not once a key came between, guessing on its row afresh",
             after(left, "ask:7", { keys: 6 }), "6@0 d2 on ask:7");
         check("a leave that left nothing keeps it too", after(left, null), "5@0 d2");
+        // A second leave with no key between, back on the row the step a
+        // level up was entered from: the guess moves to that row, so a
+        // Return on it, the step's own row, acts.
+        const outer = { key: "named:outer" };
+        check("a second leave back on its row moves a guess on a row to it",
+            shown(Held.landedAfter(landing(none, "ask:7"), outer, "named:outer",
+                { keys: 5, open: true, depth: 1, byKey: false })), "5@0 d1 on named:outer");
         check("a leave that left nothing, with nothing pending, guesses nothing",
             after(none, null), "-1@0 d-1");
         check("a leave runs broken, so a throw partway holds",

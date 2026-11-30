@@ -232,7 +232,11 @@ function landedAfter(before, from, landed, now) {
         return guess("");
     }
     if (kept) {
-        return Object.assign({}, before, { depth: now.depth, broken: false });
+        // A guess on its row, kept through a second leave that lands back
+        // on its own row, now stands on the row this depth stepped in
+        // from, or a Return there, the step's own row, would hold.
+        const row = (before.row ?? "") !== "" && onItsRow(from, landed) ? landed : before.row;
+        return Object.assign({}, before, { depth: now.depth, broken: false, row });
     }
     return !now.byKey && landed !== null ? guess(landed) : unguessed();
 }
