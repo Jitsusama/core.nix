@@ -185,8 +185,9 @@ fn a_new_reply_unjudged_after(last: Live) {
             .shown
             .word
             .as_ref()
-            .is_some_and(|w| w.at == NOW + 4000),
-        "the new reply wasn't heard: {:?}",
+            .is_some_and(|w| w.at == NOW + 4000
+                && matches!(&w.said, Said::Change { text, .. } if text.contains("#7197"))),
+        "the new reply wasn't heard, or the last one's text was kept: {:?}",
         ledger[0].shown.word
     );
     assert_eq!(
