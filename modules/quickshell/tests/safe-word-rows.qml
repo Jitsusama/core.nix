@@ -34,9 +34,12 @@ ShellRoot {
     // How many rows the check's stops and sayings make.
     readonly property int rowsServed: 8
 
-    // Normal's foot for a row Return opens, as Launcher.qml's normalKeys
-    // says it: Return's verb, then : and Space ?.
-    readonly property var foot: [["\u21b5", "open"], [":", "commands"], ["Space ?", "keys"]]
+    // Normal's foot for a row Return opens that holds parts, as
+    // Launcher.qml's normalKeys says it: Return's verb, Tab in, then : and
+    // Space ?. Tab is there so dropping only Return shows it kept, as a still
+    // row would not keep it.
+    readonly property var foot: [["\u21b5", "open"], ["Tab", "in"], [":", "commands"],
+        ["Space ?", "keys"]]
 
     property bool ran: false
 
@@ -231,6 +234,16 @@ ShellRoot {
                 FootReturn.keysFor(unlinked, "drawer", false, ways), [["h", "drawer"]]);
             Expect.same("a row whose thing has gone says no key",
                 FootReturn.keysFor({ gone: true, returnsNothing: true }, "", false, ways), []);
+        }],
+        ["each of the five alerts' foot names Return", () => {
+            // An alert has its link, so Return on it opens where it was said.
+            for (const what of root.alerts) {
+                const row = root.served(`on:waiting:pineapple:${what}:C3:${what}`);
+                Expect.expect(`the ${what} alert says its Return does something`,
+                    row.returnsNothing === false, String(row.returnsNothing));
+                Expect.same(`the ${what} alert's foot keeps Return`,
+                    FootReturn.keysOf(row, root.foot), root.foot);
+            }
         }],
         ["another kind's foot is unchanged", () => {
             // A row Return opens, as a program's, and a still one, as the
