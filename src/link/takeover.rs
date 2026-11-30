@@ -86,7 +86,10 @@ fn asked(read: io::Result<Option<i64>>) -> Asked {
 /// ask there and other than the one that stood. A read that fails is
 /// looked past, and where the ask that stood is unknown, the first read
 /// that goes through stands for it, so a newer link that asked before
-/// then is refused in time and asks again as it links again.
+/// then is refused in time and asks again as it links again. A mark that
+/// holds none is gone, so the ask written over it is newer whatever its
+/// mark: it may come from a link in a process of its own whose clock went
+/// back to the very mark that stood.
 pub(super) async fn superseded(store: &impl Store, machine: &str, mut asked: Asked) {
     let mut looking = tokio::time::interval(LOOK_EVERY);
     loop {
@@ -164,6 +167,32 @@ mod tests {
         assert!(
             seen.is_ok(),
             "the ask written over it went unseen for {PATIENCE:?}"
+        );
+    }
+
+    // #653's round (A): a dialled link holds its claim in a process of
+    // its own, so no store can floor an ask past the mark it kept, and an
+    // ask over a garbled mark may land on that very mark.
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_over_a_garbled_mark_is_seen_even_at_the_mark_kept() {
+        let skiff = Memory::default();
+        skiff.supersede("kestrel").expect("a memory store asks");
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        let Asked::Stood(Some(kept)) = asked else {
+            panic!("the ask that stood reads as {asked:?}");
+        };
+        skiff.garble_ask("kestrel");
+        let mut waiting = std::pin::pin!(superseded(&skiff, "kestrel", asked));
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, &mut waiting).await;
+        assert!(
+            seen.is_err(),
+            "a mark holding none let go a claim no link asked for"
+        );
+        skiff.ask_at("kestrel", kept);
+        let seen = tokio::time::timeout(PATIENCE, waiting).await;
+        assert!(
+            seen.is_ok(),
+            "an ask at the kept mark, over a garbled one, went unseen for {PATIENCE:?}"
         );
     }
 
