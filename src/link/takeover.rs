@@ -96,6 +96,9 @@ pub(super) async fn superseded(store: &impl Store, machine: &str, mut asked: Ask
         looking.tick().await;
         match (asked, store.superseded(machine)) {
             (Asked::Stood(before), Ok(Some(now))) if before != Some(now) => return,
+            (Asked::Stood(Some(_)), Err(error)) if error.kind() == io::ErrorKind::InvalidData => {
+                asked = Asked::Stood(None);
+            }
             (Asked::Unknown, read) => asked = self::asked(read),
             _ => {}
         }
