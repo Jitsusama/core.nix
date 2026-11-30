@@ -289,8 +289,8 @@ fn standing_in(takes: bool) -> Receptor {
     let folder = std::env::temp_dir().join(format!("slack-receptor-{}-{made}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("the test's folder is made");
     let program = folder.join("mycelium");
-    let exit = if takes { 0 } else { 1 };
-    std::fs::write(&program, format!("#!/bin/sh\nexit {exit}\n")).expect("the stand-in is written");
+    let answer = if takes { "true" } else { "false" };
+    std::fs::write(&program, format!("#!/bin/sh\n{answer}\n")).expect("the stand-in is written");
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700))
         .expect("the stand-in runs");
     receptor(program.to_str().expect("the temporary folder is text"))
