@@ -2915,12 +2915,13 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         drawn, took = round(drew["at"]), round(drew["took"])
         # The builders are watched apart, and their first answer lays the map out again, so
         # the keys are counted only once m has shown them standing on it and hidden them again.
+        # Each m lays out all ten thousand cells, so it waits with the twin's patience.
         page.locator("#map-view").focus()
         builders = page.locator(".labels .t-builder")
         page.keyboard.press("m")
-        expect(builders, "the builders never stood on the map").to_have_count(len(BUILDERS))
+        expect(builders, "the builders never stood").to_have_count(len(BUILDERS), timeout=TWIN_MS)
         page.keyboard.press("m")
-        expect(builders, "m didn't hide the builders").to_have_count(0)
+        expect(builders, "m didn't hide the builders").to_have_count(0, timeout=TWIN_MS)
         page.evaluate(
             "() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))"
         )
