@@ -1,9 +1,13 @@
 use super::super::super::by_key;
 use super::*;
 
+/// A reset as model-relay's `said_reset` writes it since it says the body's
+/// size and the seconds since it went; `RESET_AGAIN` keeps the shape from
+/// before, which a journal across the switch holds too.
 const RESET: &str = "model-relay: the origin reset a request on connection 0.407, kept, as one \
-                     was retired lately, after 60 asked and 6 cancelled on it: http2 error: \
-                     stream error received: unspecific protocol error detected; pi goes directly";
+                     was retired lately, its 48213 bytes handed over 0.8 s before, after 60 \
+                     asked and 6 cancelled on it: http2 error: stream error received: \
+                     unspecific protocol error detected; pi goes directly";
 const RESET_AGAIN: &str = "model-relay: the origin reset a request on connection 2.410, already \
                            out of use, after 55 asked and 8 cancelled on it: http2 error: stream \
                            error received: unspecific protocol error detected; it goes once \
@@ -21,9 +25,10 @@ const ANSWERED_RESET: &str = "model-relay: a request couldn't be carried, so pi 
 /// A reset the relay answers 502 rather than sending direct, as
 /// model-relay's `said_reset` writes it: its outcome last, after a `; `.
 const RESET_ANSWERED: &str = "model-relay: the origin reset a request on connection 1.12, kept, \
-                              after 40 asked and 2 cancelled on it: http2 error: stream error \
-                              received: refused stream before processing any application logic; \
-                              pi is answered 502";
+                              its 2048 bytes handed over 12.4 s before, after 40 asked and 2 \
+                              cancelled on it: http2 error: stream error received: refused \
+                              stream before processing any application logic; pi is answered \
+                              502";
 
 const UNTAKEN: &str = "model-relay: a request reset on connection 0.272 couldn't be sent again, \
                        as no other connection would take it; pi goes directly";
@@ -82,9 +87,10 @@ fn each_line_counts_toward_what_it_says() {
 const LENT_ANSWERED: [&str; 5] = [
     "model-relay: a request couldn't be carried, so the lend's request is answered 502: \
      connection error: connection reset",
-    "model-relay: the origin reset a request on connection 1.12, kept, after 40 asked and 2 \
-     cancelled on it: http2 error: stream error received: refused stream before processing any \
-     application logic; the lend's request is answered 502",
+    "model-relay: the origin reset a request on connection 1.12, kept, its 2048 bytes handed \
+     over 12.4 s before, after 40 asked and 2 cancelled on it: http2 error: stream error \
+     received: refused stream before processing any application logic; the lend's request is \
+     answered 502",
     "model-relay: 4 of the lend's requests already go alone, so one more is answered 502",
     "model-relay: the lend's request had no connection to go alone on, so it's answered 502",
     "model-relay: the lend's request went alone on connection 4.17 and couldn't be carried, so \

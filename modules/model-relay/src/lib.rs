@@ -81,7 +81,8 @@
 //! it says them once it has dropped what it cut, so its last counts hold
 //! every cut.
 //! Nothing of a request's or an answer's headers or body is said, a failure
-//! included, and nothing is written to disk. A request it couldn't carry is
+//! included, but for the size of a body the origin reset, and nothing is
+//! written to disk. A request it couldn't carry is
 //! answered as a 502, or a 504 when the origin couldn't be reached in time,
 //! or the 421 that sends pi direct once one reset or left out couldn't be
 //! carried again, never by closing the socket, so pi decides what follows. A
@@ -2375,7 +2376,7 @@ impl Relay {
         };
         eprintln!(
             "model-relay: the origin {what} on connection {at}.{number}, {done}, \
-             {} bytes sent {:.1} s before, {}: {}; {then}",
+             its {} bytes handed over {:.1} s before, {}: {}; {then}",
             went.bytes,
             went.when.elapsed().as_secs_f64(),
             tally.said(),
