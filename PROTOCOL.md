@@ -253,8 +253,9 @@ same code, each line a JSON value:
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a
    message from there answers it, since an answer proves that end saw
-   it, not that the peer it names is there. A Have gets every message within reach it didn't
-   list that the other end can use, judged the same way. What is held
+   it, not that the peer it names is there. A Have gets every message
+   within reach it didn't list that the other end can use, judged the
+   same way. What is held
    back is kept for the next link to that machine, written each minute
    and as the link ends, and judged again there while the mark stays
    at the last word heard. One sent over an hour ago is held, judged
