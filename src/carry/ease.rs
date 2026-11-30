@@ -2942,6 +2942,12 @@ pub(super) mod tests {
             r#""tern's \u{a0}stay""#,
             "an apostrophe stays as it is, a space that doesn't print as one goes as its code"
         );
+        // #646's fourth round: an apostrophe is no mark, so none rides it.
+        assert_eq!(
+            one_line("down'\u{30B}; x''\u{30E}"),
+            r#""down'\u{30b}; x''\u{30e}""#,
+            "a mark on an apostrophe, or a run of them, after a letter is written as its code"
+        );
         assert_eq!(
             one_line(&"\"".repeat(MOST_OF_A_REFUSAL)),
             format!("\"{}\"...", r#"\""#.repeat(MOST_OF_A_REFUSAL / 2)),
