@@ -9373,7 +9373,10 @@ mod tests {
                     living: Some(Vec::new()),
                 },
                 said("moved", session.clone()),
-                said("zz-after", json!({"session": "zz-after", "addresses": ["ZZAFTR"]})),
+                said(
+                    "zz-after",
+                    json!({"session": "zz-after", "addresses": ["ZZAFTR"]}),
+                ),
             ],
         )
         .await;
