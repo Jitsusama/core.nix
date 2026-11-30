@@ -29,6 +29,8 @@ rustPlatform.buildRustPackage rec {
       ../daemon-client/src
       ../ready-rows/Cargo.toml
       ../ready-rows/src
+      ../receptor-say/Cargo.toml
+      ../receptor-say/src
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
       ../test-pace/Cargo.toml

@@ -189,12 +189,22 @@ fn with_no_host_or_no_owner_nothing_is_said() {
             Some(owners.into()),
         )
     };
-    assert!(declared("", DECLARED).is_none());
-    assert!(declared("code.example", "").is_none());
-    assert!(declared("code.example", "personal=jsama").is_none());
-    assert!(declared("code.example/acme", DECLARED).is_none());
-    assert!(declared("code.example, github.com", DECLARED).is_none());
-    assert!(declared("code.example", DECLARED).is_some());
+    for (hosts, owners) in [
+        ("", DECLARED),
+        ("code.example", ""),
+        ("code.example", "personal=jsama"),
+        ("code.example/acme", DECLARED),
+        ("code.example, github.com", DECLARED),
+    ] {
+        assert!(
+            declared(hosts, owners).is_none(),
+            "hosts {hosts:?} and owners {owners:?} were taken as declared"
+        );
+    }
+    assert!(
+        declared("code.example", DECLARED).is_some(),
+        "a host and this realm's owners weren't taken"
+    );
 }
 
 #[test]
