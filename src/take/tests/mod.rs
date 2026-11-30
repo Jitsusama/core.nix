@@ -190,23 +190,18 @@ fn only_an_entry_of_the_store_is_a_path_to_take() {
     let store = Path::new("/nix/store");
     let named = format!("/nix/store/{HASH}-mycelium-1.0+a_b?c=d");
     assert_eq!(checked(store, Path::new(&named)), Ok(()));
-    for elsewhere in [
-        format!("/tmp/{HASH}-mycelium"),
-        format!("/nix/store/{HASH}-mycelium/{HASH}-mycelium"),
-    ] {
-        assert_eq!(
-            checked(store, Path::new(&elsewhere)),
-            Err(format!(
-                "{elsewhere} is no path of /nix/store, so it isn't taken"
-            )),
-            "{elsewhere}"
-        );
-        assert_eq!(
-            spelled(Path::new(&elsewhere)),
-            Ok(()),
-            "which store it is an entry of is the machine taking it's to say: {elsewhere}"
-        );
-    }
+    let elsewhere = format!("/tmp/{HASH}-mycelium");
+    assert_eq!(
+        checked(store, Path::new(&elsewhere)),
+        Err(format!(
+            "{elsewhere} is no path of /nix/store, so it isn't taken"
+        ))
+    );
+    assert_eq!(
+        spelled(Path::new(&elsewhere)),
+        Ok(()),
+        "which store it is an entry of is the machine taking it's to say"
+    );
 }
 
 #[test]
@@ -218,6 +213,8 @@ fn a_path_spelled_as_no_store_path_is_isnt_taken_nor_one_nix_reads_more_into() {
         format!("/nix/store/{HASH}mycelium"),
         format!("/nix/store/{}-mycelium", HASH.replace('0', "e")),
         format!("/nix/store/{HASH}-mycelium/bin/mycelium"),
+        format!("/nix/store/{HASH}-mycelium/{HASH}-mycelium"),
+        format!("/{HASH}-mycelium"),
         format!("/nix/store/{HASH}-mycelium/"),
         format!("/nix/store/../../tmp/{HASH}-mycelium"),
         format!("/nix/store/./{HASH}-mycelium"),
