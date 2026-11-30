@@ -809,6 +809,7 @@ def carried_or_walked(shell: Shell, window: Json, seats: tuple[float, float], si
         at = placed(said)
         if at is None or at.get("window") != window["id"]:
             return False
+        bound: bool
         if walking(at):
             bound = at["walk"].get("play") != "puppy" and abs(at["walk"]["to"] - moved) <= 1
         else:
