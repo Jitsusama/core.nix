@@ -593,8 +593,11 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             git: &git,
             now: crate::state::now(),
         };
+        let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
+        splitting.aboard(&heads);
         let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
         let mut mergings = aboard.mergings;
+        mergings.retain(|merging| splitting.may_ride(&merging.head));
         mergings.truncate(splitting.take());
         if mergings.is_empty() {
             // Riders left waiting on GitHub are asked again after a pause,
@@ -705,7 +708,7 @@ fn after_landing(
     };
     match landing {
         Landing::Landed(landed) => {
-            splitting.landed(merged.len());
+            splitting.landed(merged);
             // Read before alighting, which takes each rider's file.
             let boarded = boarded_at(root, merged);
             for head in merged {
@@ -727,7 +730,8 @@ fn after_landing(
             // alone, and those after it stay aboard for the next run.
             // The refused rider leaves the front with those landed, so a
             // search for a red candidate looks past it too.
-            splitting.landed(kept.len() + 1);
+            let left: Vec<String> = kept.iter().chain([&refused]).cloned().collect();
+            splitting.landed(&left);
             let boarded = boarded_at(root, &kept);
             for head in &kept {
                 alight(root, head);
@@ -748,7 +752,7 @@ fn after_landing(
             return;
         }
         Landing::Turned { refused, why } => {
-            if splitting.turned() {
+            if splitting.turned(&refused) {
                 falls(&format!(
                     "{why}, as it refused the train's first rider before, so every rider \
                      leaves the train"
@@ -918,7 +922,7 @@ fn told_apart(
 /// `log`: the next takes fewer riders, or the rider that rode it alone
 /// falls, or every rider does, as `splitting` says.
 fn red(root: &Path, candidate: &str, log: &Path, merged: &[String], splitting: &mut Splitting) {
-    let (falling, why) = match splitting.red(merged.len()) {
+    let (falling, why) = match splitting.red(merged) {
         After::Falls => (merged.to_vec(), "the candidate it rode alone"),
         After::AllFall => (
             riders(root).into_iter().map(|rider| rider.head).collect(),
