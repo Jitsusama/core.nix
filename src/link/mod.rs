@@ -1940,6 +1940,13 @@ impl<S: Store> End<S> {
                         let body = self.stamped(body, held, started_by);
                         self.unproven.insert(session.clone());
                         self.unkept.insert(session, (body, leases));
+                        // An idle session says it once, so looks put it
+                        // again rather than waiting on a change.
+                        if self.unjudged == 0 {
+                            self.unjudged = 1;
+                            self.unjudged_next =
+                                tokio::time::Instant::now() + LOOK_EVERY * looks_after(1);
+                        }
                     }
                     Ok(())
                 }
@@ -2598,6 +2605,10 @@ impl<S: Store> End<S> {
         }
         let standing = if self.worker {
             let Some(standing) = self.settled_reading().await else {
+                // Its own back-off waits too, so a reading that gives up
+                // isn't made again at every look.
+                self.unjudged_next =
+                    tokio::time::Instant::now() + LOOK_EVERY * looks_after(self.unjudged);
                 return;
             };
             Some(standing)
@@ -2606,6 +2617,14 @@ impl<S: Store> End<S> {
         };
         let mut unjudged = None;
         for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
+            // Every word is judged by the one record of the carries this
+            // machine told, so once its read fails the pass keeps the rest
+            // as they are rather than read the disk again for each on the
+            // node's thread.
+            if unjudged.is_some() {
+                self.unkept.insert(session, (body, leases));
+                continue;
+            }
             if self.unproven.contains(&session) {
                 match self.carried_to_it(&session) {
                     Ok(true) => {
