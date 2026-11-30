@@ -1473,6 +1473,31 @@ pub struct Relay {
     /// When the origin last refused a body coded, so none is coded for
     /// `CODING_RESTS_FOR` after, unless it refused that body plain too.
     coding_refused: Held<Option<Instant>>,
+    /// Whether it has been told to send every body as it came.
+    plain: Arc<AtomicBool>,
+}
+
+/// What tells a relay to code plain bodies or to send every body as it
+/// came, taken before it serves, so it can be told while it does: a test
+/// of what coding saves is a pair of hours each way, and a flip here is no
+/// restart, which would send every agent past the relay as it drained.
+#[derive(Clone)]
+pub struct Plain(Arc<AtomicBool>);
+
+impl Plain {
+    /// Tells it to send every body as it came, or to code plain ones
+    /// again, and says so on its journal when that changes what it does,
+    /// so a test's edges are read rather than guessed.
+    pub fn set(&self, plain: bool) {
+        if self.0.swap(plain, Ordering::Relaxed) == plain {
+            return;
+        }
+        if plain {
+            eprintln!("model-relay: told to send each body as it came, so none is coded");
+        } else {
+            eprintln!("model-relay: told to code plain bodies again");
+        }
+    }
 }
 
 /// The sockets a relay answers: pi's, and the lend's when it's given one.
@@ -1550,7 +1575,15 @@ impl Relay {
             alone: AtomicU64::new(0),
             alone_now: Arc::new(Connections::default()),
             coding_refused: Held::new(None),
+            plain: Arc::new(AtomicBool::new(false)),
         })
+    }
+
+    /// What tells it, while it serves, to send every body as it came or to
+    /// code plain ones again; until told, it codes them.
+    #[must_use]
+    pub fn plain(&self) -> Plain {
+        Plain(Arc::clone(&self.plain))
     }
 
     /// What keeps it from leaving idle, for work it holds that no request
@@ -2098,7 +2131,10 @@ impl Relay {
                     .to_ascii_lowercase()
                     .starts_with("application/json")
             });
-        if !json || whole.len() < CODED_FROM || parts.headers.contains_key(header::CONTENT_ENCODING)
+        if !json
+            || whole.len() < CODED_FROM
+            || parts.headers.contains_key(header::CONTENT_ENCODING)
+            || self.plain.load(Ordering::Relaxed)
         {
             return None;
         }

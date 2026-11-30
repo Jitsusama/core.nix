@@ -49,7 +49,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::signal::unix::SignalKind;
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 13] = [
+const FLAGS: [&str; 14] = [
     "--origin",
     "--socket",
     "--connections",
@@ -63,6 +63,7 @@ const FLAGS: [&str; 13] = [
     "--taken-over",
     "--systemctl",
     "--unit",
+    "--coding",
 ];
 
 /// Where `--hand-over` sits in `FLAGS`.
@@ -73,6 +74,8 @@ const TAKEN_OVER: usize = 10;
 const SYSTEMCTL: usize = 11;
 /// Where `--unit` sits in `FLAGS`.
 const UNIT: usize = 12;
+/// Where `--coding` sits in `FLAGS`.
+const CODING: usize = 13;
 
 /// The name systemd gives the lend's socket (`FileDescriptorName`).
 const LEND: &str = "lend";
@@ -166,6 +169,11 @@ fn help() -> Help {
     .option(
         "--unit NAME",
         "the unit whose reload alone may ask, with --systemctl",
+    )
+    .option(
+        "--coding on|off",
+        "code plain JSON bodies with zstd, or send each as it came; on if not told, and \
+         SIGUSR1 turns it off and SIGUSR2 on while it serves",
     )
     .option(
         "--roots FILE",
@@ -1029,8 +1037,14 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         idle_exit: (!idle_exit.is_zero()).then_some(idle_exit),
         drains_within,
     };
+    let plain = match given[CODING].as_deref() {
+        None | Some("on") => false,
+        Some("off") => true,
+        Some(_) => return Err(Failure::new(Exit::Usage, "--coding takes on or off")),
+    };
     let relay = Relay::new(origin, connections, roots, clocks)
         .map_err(|why| Failure::new(Exit::Failed, "its TLS couldn't be set up").because(why))?;
+    relay.plain().set(plain);
     answer(relay, &given)
 }
 
@@ -1110,6 +1124,24 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 let _ = stop.try_send(());
             }
         });
+        // SIGUSR1 tells it to send each body as it came and SIGUSR2 to code
+        // plain ones again, so a test of what coding saves flips it with
+        // no restart. Heard before it says it listens, as their default
+        // would end it.
+        for (kind, plain) in [
+            (SignalKind::user_defined1(), true),
+            (SignalKind::user_defined2(), false),
+        ] {
+            let mut told = tokio::signal::unix::signal(kind).map_err(|why| {
+                Failure::new(Exit::Failed, "it couldn't hear what to code").because(why.to_string())
+            })?;
+            let switch = relay.plain();
+            tokio::spawn(async move {
+                while told.recv().await.is_some() {
+                    switch.set(plain);
+                }
+            });
+        }
         // The relay handing over waits on this to make it the main process,
         // so it's said once every socket is answered and its stop heard.
         if taking_over {

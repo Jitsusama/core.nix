@@ -860,12 +860,17 @@ impl Relay {
     /// Asks the relay to stop as systemd does, with SIGTERM, leaving it
     /// to end as it will.
     fn stop(&self) {
+        self.signal("-TERM");
+    }
+
+    /// Sends the relay the signal `kill` names as `which`, such as `-USR1`.
+    fn signal(&self, which: &str) {
         let sent = Command::new("kill")
-            .arg("-TERM")
+            .arg(which)
             .arg(self.child.id().to_string())
             .status()
             .expect("kill runs");
-        assert!(sent.success(), "the relay couldn't be sent SIGTERM");
+        assert!(sent.success(), "the relay couldn't be sent {which}");
     }
 
     /// Stops the relay and gives back all it said.
@@ -1272,6 +1277,100 @@ async fn a_body_pi_coded_goes_as_it_came_and_a_refusal_comes_back() {
             "a body pi coded went coded again or changed"
         );
     }
+}
+
+/// Whether each request the origin was handed went coded.
+fn codings(origin: &Origin) -> Vec<bool> {
+    origin
+        .handed
+        .lock()
+        .expect("the record")
+        .iter()
+        .map(|one| {
+            one.headers
+                .iter()
+                .any(|(name, _)| name == "content-encoding")
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_relay_told_not_to_code_sends_each_body_as_it_came() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (relay, lend) = Relay::start_lending(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--coding", "off"],
+    );
+    let plain = a_plain_body(4 * 1024);
+
+    let got = ask(&lend, json(&host, "/echo", plain)).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::CREATED, plain),
+        "the lend's body wasn't carried whole"
+    );
+    assert_eq!(
+        codings(&origin),
+        [false],
+        "a relay told not to code coded a body"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains("told to send each body as it came, so none is coded"),
+        "a relay told not to code didn't say so: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_relay_is_told_to_code_and_not_while_it_serves() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let plain = a_plain_body(4 * 1024);
+    // Asks until a body goes as `coded` says, since a signal is heard a
+    // moment after it's sent.
+    let asked_until = |coded: bool| {
+        let lend = lend.clone();
+        let host = host.clone();
+        let origin = &origin;
+        async move {
+            let started = test_pace::Timed::start();
+            loop {
+                let got = ask(&lend, json(&host, "/echo", plain)).await;
+                assert_eq!(
+                    got.status,
+                    StatusCode::CREATED,
+                    "the lend's body wasn't carried"
+                );
+                if codings(origin).last() == Some(&coded) {
+                    return;
+                }
+                assert!(
+                    started.within(LISTENS_WITHIN),
+                    "the relay never went coded {coded}: it {}",
+                    started.said(LISTENS_WITHIN)
+                );
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+    };
+
+    asked_until(true).await;
+    relay.signal("-USR1");
+    asked_until(false).await;
+    relay.signal("-USR2");
+    asked_until(true).await;
+
+    let said = relay.said();
+    assert!(
+        said.contains("told to send each body as it came, so none is coded")
+            && said.contains("told to code plain bodies again"),
+        "the relay didn't say each change of what it codes: {said}"
+    );
 }
 
 #[tokio::test(flavor = "current_thread")]

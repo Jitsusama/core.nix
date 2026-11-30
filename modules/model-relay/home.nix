@@ -92,6 +92,8 @@ let
     (toString drainsWithin)
     "--origin"
     cfg.origin
+    "--coding"
+    (if cfg.codesBodies then "on" else "off")
   ];
   # Where it's asked to hand over, bound into its sandbox, which hides the
   # runtime folder, so the reload, run in the same sandbox, reaches it.
@@ -107,6 +109,21 @@ in
     description = ''
       The https origin pi's model requests go to, which the relay forwards
       to and nothing else: a request naming any other host is refused.
+    '';
+  };
+
+  options.jitsusama.model-relay.codesBodies = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether the relay codes a plain JSON body with zstd before it goes
+      up, as pi codes its own; the node's lend sends its bodies plain. Set
+      false, every body goes as it came. While it serves, it can be told
+      either way with no restart, for a test's on and off hours:
+      `systemctl --user kill --kill-whom=main -s SIGUSR1
+      model-relay-agents.service` sends every body as it came, SIGUSR2
+      codes them again, and its journal says each change. A switch's new
+      build, or a restart, starts as this says.
     '';
   };
 
