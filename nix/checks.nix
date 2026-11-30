@@ -209,17 +209,18 @@ let
   // pkgs.lib.optionalAttrs (static != null) {
     # The command linked in whole needs no library, so it runs where no Nix
     # is. Its tests pass as it builds (flake.nix), as the `mycelium` check's
-    # do.
+    # do: it is the only build their musl branches get, so the gate fails
+    # to evaluate when it runs none.
     mycelium-needs-no-libraries =
-      pkgs.runCommand "mycelium-needs-no-libraries" { nativeBuildInputs = [ pkgs.file ]; }
-        ''
-          said=$(file --brief --dereference ${static}/bin/mycelium)
-          case $said in
-            *"static-pie linked"* | *"statically linked"*) ;;
-            *) echo "the static mycelium is linked to libraries: $said"; exit 1 ;;
-          esac
-          touch $out
-        '';
+      assert static.doCheck;
+      pkgs.runCommand "mycelium-needs-no-libraries" { nativeBuildInputs = [ pkgs.file ]; } ''
+        said=$(file --brief --dereference ${static}/bin/mycelium)
+        case $said in
+          *"static-pie linked"* | *"statically linked"*) ;;
+          *) echo "the static mycelium is linked to libraries: $said"; exit 1 ;;
+        esac
+        touch $out
+      '';
   };
 in
 checks // { merge-gate-holds = gateHolds (builtins.attrNames checks); }

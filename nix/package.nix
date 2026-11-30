@@ -9,7 +9,8 @@
   rustPlatform,
   git,
   util-linux,
-  # Whether the tests run as it builds, as only the gate's check asks.
+  # Whether the tests run as it builds, as the gate's `mycelium` check, the
+  # static build and the dev shell ask, and a machine's package never does.
   # Not `tests`, which callPackage would fill with nixpkgs' own.
   gateTests ? false,
 }:
