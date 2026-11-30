@@ -5,29 +5,46 @@
 //! `still_passes` moves the whole process into the train's checkout while
 //! it asks git, as the train does nothing else meanwhile. Tests run beside
 //! one another in one process, and some read the process's folder, so the
-//! judging runs alone, in a run of this test binary of its own.
+//! judging runs alone, in a run of this test binary of its own, even
+//! where `--include-ignored` runs every test in one.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::super::flaky::{Blame, Red};
 use super::super::tests::{based, change, git_in, merging, root};
 use super::super::{checkout_in, cut, excused};
 use super::still_passes;
 
+/// What `alone` tells the run it starts, naming the test it runs alone.
+const ALONE: &str = "MERGE_NET_TEST_ALONE";
+
+/// How many runs `alone` has started, so each has a state of its own.
+static RUNS: AtomicUsize = AtomicUsize::new(0);
+
 /// Run `test`, one of this file's tests marked ignored, alone in a run of
-/// this test binary of its own, and fail unless it passed.
-fn alone(test: &str) {
+/// this test binary of its own, and fail unless it passed: what it said.
+fn alone(test: &str) -> String {
     let path = module_path!().split_once("::").map_or("", |(_, path)| path);
     let alone = format!("{path}::{test}");
     // An empty state of the account's own, so no record nix-offload kept
-    // there is read beside the train's.
-    let state = root(&format!("still-passes-state-{test}"));
+    // there is read beside the train's; one of each run's own, since under
+    // `--include-ignored` a test and its runner both start one of it.
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let state = root(&format!("still-passes-state-{test}-{run}"));
     fs::create_dir_all(&state).unwrap();
     let ran = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "--ignored", "--test-threads=1", &alone])
+        .args([
+            "--exact",
+            "--ignored",
+            "--test-threads=1",
+            "--nocapture",
+            &alone,
+        ])
         .env("XDG_STATE_HOME", &state)
+        .env(ALONE, test)
         .output()
         .unwrap();
     fs::remove_dir_all(&state).unwrap();
@@ -37,6 +54,15 @@ fn alone(test: &str) {
         ran.status.success() && said.contains("1 passed"),
         "{test} run alone didn't pass once: {said}{errors}"
     );
+    said.into_owned()
+}
+
+/// Whether `test` runs in a run of its own, as `alone` starts one. A run
+/// with `--include-ignored` runs it beside every other test, where its
+/// move of the process's folder would race theirs, so there it runs
+/// itself alone instead.
+fn in_a_run_of_its_own(test: &str) -> bool {
+    std::env::var(ALONE).is_ok_and(|alone| alone == test)
 }
 
 /// An excused red's record speaks for its candidate cut again on a main
@@ -59,7 +85,11 @@ fn a_relative_checkout_still_finds_its_record() {
 /// built again, as one with no record is.
 #[test]
 fn an_unreadable_record_speaks_for_no_recut() {
-    alone("an_unreadable_record_judged_alone");
+    let said = alone("an_unreadable_record_judged_alone");
+    assert!(
+        said.contains("couldn't be read, so it speaks for no recut of it"),
+        "a record that couldn't be read wasn't said unread when judged: {said}"
+    );
 }
 
 /// A candidate and another cut on `base` in the train's checkout under
@@ -112,8 +142,12 @@ fn excuse(place: &Path, cuts: &Cuts, which: &str) {
 
 /// The judging itself, which the first test above runs alone.
 #[test]
-#[ignore = "it moves the process's folder, so a test above runs it alone"]
+#[ignore = "it moves the process's folder, so it runs alone, from a test above or itself"]
 fn an_excused_reds_record_judged_alone() {
+    if !in_a_run_of_its_own("an_excused_reds_record_judged_alone") {
+        alone("an_excused_reds_record_judged_alone");
+        return;
+    }
     let place = root("still-passes");
     let cuts = cuts_under(&place);
     assert!(
@@ -137,8 +171,12 @@ fn an_excused_reds_record_judged_alone() {
 /// The judging from a relative checkout, which the second test above runs
 /// alone.
 #[test]
-#[ignore = "it moves the process's folder, so a test above runs it alone"]
+#[ignore = "it moves the process's folder, so it runs alone, from a test above or itself"]
 fn a_relative_checkout_judged_alone() {
+    if !in_a_run_of_its_own("a_relative_checkout_judged_alone") {
+        alone("a_relative_checkout_judged_alone");
+        return;
+    }
     let place = root("still-passes-relative");
     let cuts = cuts_under(&place);
     excuse(&place, &cuts, &cuts.candidate);
@@ -163,8 +201,12 @@ fn a_relative_checkout_judged_alone() {
 /// The judging of a record that can't be read, which the third test above
 /// runs alone.
 #[test]
-#[ignore = "it moves the process's folder, so a test above runs it alone"]
+#[ignore = "it moves the process's folder, so it runs alone, from a test above or itself"]
 fn an_unreadable_record_judged_alone() {
+    if !in_a_run_of_its_own("an_unreadable_record_judged_alone") {
+        alone("an_unreadable_record_judged_alone");
+        return;
+    }
     let place = root("still-passes-unreadable");
     let cuts = cuts_under(&place);
     excuse(&place, &cuts, &cuts.candidate);
