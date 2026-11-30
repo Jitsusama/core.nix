@@ -1,5 +1,5 @@
-# The checks of ir-camera, which checks.nix gathers with every other folder's;
-# its opening comment says what each kind of check proves.
+# The checks of ir-camera, which checks.nix gathers with every other folder's:
+# the device's wait against udev's, and the relay's own tests and lint.
 {
   bareNixos,
   holds,
@@ -15,9 +15,10 @@ onLinux {
   # systemd fails the device's job at 90 s from when boot first asks for
   # it, before the loopback's wait for udev starts; the device's own
   # timeout, the last one its drop-in sets, outlasts that wait, as the add
-  # script has it. The device exists only as udev tags the node for
-  # systemd under its name, and the timeout reaches it only as a drop-in:
-  # written whole, the unit would replace the one udev makes.
+  # script has it, by a minute for what runs ahead of the wait. The device
+  # exists only as udev tags the node for systemd under its name, and the
+  # timeout reaches it only as a drop-in: written whole, the unit would
+  # replace the one udev makes.
   ir-camera-device-outlasts-udevs-wait =
     let
       machine =
@@ -55,18 +56,20 @@ onLinux {
         services.ir-camera-loopback.serviceConfig.ExecStart.text or ""
       );
       allowed = seconds "JobRunningTimeoutSec=([0-9]+)(s|min)?" true (unit.text or "");
+      ahead = 60;
     in
     holds "ir-camera-device-outlasts-udevs-wait"
       (lib.concatStringsSep " " [
         "the IR camera's device, given ${toString allowed} s, doesn't outlast the loopback's"
-        "${toString waited} s wait for udev by a drop-in, udev doesn't tag it for systemd,"
+        "${toString waited} s wait for udev by ${toString ahead} s, by a drop-in,"
+        "udev doesn't tag it for systemd,"
         "or the relay doesn't bind to it and start after it"
       ])
       (
         unit.enable or false
         && unit.overrideStrategy or null == "asDropin"
         && waited > 0
-        && allowed > waited
+        && allowed >= waited + ahead
         && lib.hasInfix ''SYMLINK+="ir-camera", TAG+="systemd"'' machine.services.udev.extraRules
         && lib.elem device services.ir-camera.bindsTo
         && lib.elem device services.ir-camera.after
