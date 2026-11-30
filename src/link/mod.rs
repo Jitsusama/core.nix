@@ -4852,6 +4852,65 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_workers_patch_is_refused_as_the_presence_it_makes_whole() {
+        // Proves a worker's patch is weighed as the presence it stands for:
+        // one that makes its session another machine's is dropped, and the
+        // session stands as it last stood whole.
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let said = |id: &str| Frame::Presence {
+            session: id.to_owned(),
+            body: json!({"session": id, "title": "own"}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("wren").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                said("lane"),
+                Frame::Patch {
+                    session: "lane".to_owned(),
+                    set: serde_json::Map::from_iter([
+                        ("machine".to_owned(), json!("osprey")),
+                        ("title".to_owned(), json!("taken")),
+                    ]),
+                    unset: Vec::new(),
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+                said("zz-marker"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| lives_on(store, "zz-marker", "wren")).await;
+        let lane = skiff
+            .presences()
+            .into_iter()
+            .find(|presence| presence.session == "lane")
+            .expect("its session stands");
+        assert_eq!(lane.elsewhere.as_deref(), Some("wren"));
+        assert_eq!(
+            lane.body["title"], "own",
+            "the patch was dropped: {}",
+            lane.body
+        );
+    }
+
+    #[tokio::test]
     async fn a_patch_that_cant_be_made_whole_ends_the_link_to_begin_afresh() {
         // Proves a patch of a session this end never heard ends the link,
         // so the redial sends every presence whole again, rather than
@@ -4905,7 +4964,7 @@ mod tests {
             true,
         );
         let (near, far) = tokio::io::duplex(1 << 16);
-        let _ends = (end(&skiff, "skiff", near), end(&kestrel, "kestrel", far));
+        let (skiff_end, kestrel_end) = (end(&skiff, "skiff", near), end(&kestrel, "kestrel", far));
         let carried = |store: &Memory| {
             store
                 .presences()
@@ -4931,7 +4990,11 @@ mod tests {
 
         kestrel.start_here("lane", json!({"session": "lane"}), false);
         until(&skiff, |store| carried(store).is_none()).await;
-        // The pass that sent the move kept its tally before the end went.
+        // A link keeps its tally as it leaves, so skiff's end goes first.
+        skiff_end.abort();
+        let _ = tokio::time::timeout(PATIENCE, kestrel_end)
+            .await
+            .expect("kestrel's end leaves once skiff's has");
         let tally = kestrel.tally("skiff").expect("kestrel's link kept a tally");
         assert!(
             tally.kinds.contains_key("Patch"),
