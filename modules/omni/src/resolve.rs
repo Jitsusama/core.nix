@@ -168,7 +168,9 @@ pub fn passed_on(flags: &[String]) -> Result<Vec<String>, String> {
                     passed.push(value.clone());
                 }
             }
-            _ => return Err(flag.clone()),
+            // Only the flag's name is said back, never a value given with
+            // it, which may be words such as a reason meant for no screen.
+            _ => return Err(name.to_owned()),
         }
     }
     Ok(passed)

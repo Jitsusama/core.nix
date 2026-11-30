@@ -99,6 +99,18 @@ fn a_flag_before_the_action_that_would_seem_to_hold_is_refused() {
 }
 
 #[test]
+fn a_refused_flag_is_said_back_without_its_value() {
+    assert_eq!(
+        planned("secret --why=REASON ask"),
+        Plan::Refuse {
+            flag: "--why".to_owned(),
+            end: "ask".to_owned()
+        },
+        "a refused flag's value was said back"
+    );
+}
+
+#[test]
 fn a_line_with_no_whole_route_is_the_kits() {
     for line in [
         "",

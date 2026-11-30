@@ -78,11 +78,6 @@
           "about": "heavy work, placed where it suits",
           "actions": [
             {
-              "name": "list",
-              "runs": ["jobs-broker", "status"],
-              "about": "what's running and waiting"
-            },
-            {
               "name": "new",
               "runs": ["elsewhere", "run"],
               "about": "runs one wherever it's placed"
@@ -200,7 +195,11 @@
               "runs": ["mycelium", "balance"],
               "about": "how evenly they carry work"
             },
-            { "name": "update", "runs": ["update-to-main"], "about": "takes this machine to main" }
+            {
+              "name": "update",
+              "runs": ["update-to-main", "ask"],
+              "about": "takes this machine to main"
+            }
           ]
         },
         {
@@ -380,11 +379,6 @@
               "name": "show",
               "runs": ["clock-follows", "show"],
               "about": "where the clock last moved"
-            },
-            {
-              "name": "restore",
-              "runs": ["clock-follows", "put-back"],
-              "about": "puts the zone back"
             }
           ]
         },
@@ -415,10 +409,7 @@
           "name": "repo",
           "plural": "repos",
           "about": "a repository on this machine",
-          "actions": [
-            { "name": "list", "runs": ["repos"], "about": "every repository, or one" },
-            { "name": "health", "runs": ["code-health"], "about": "how messy each one is" }
-          ]
+          "actions": [{ "name": "list", "runs": ["repos"], "about": "every repository, or one" }]
         },
         {
           "name": "check",
@@ -490,16 +481,15 @@
               "about": "how each service stands"
             },
             { "name": "tool", "runs": ["health", "tools"], "about": "how each tool stands" },
-            { "name": "pain", "runs": ["pain-points"], "about": "what keeps hurting" },
+            { "name": "pain", "runs": ["pain-points", "read"], "about": "what keeps hurting" },
             { "name": "lag", "runs": ["lag-watch"], "about": "where the desktop lags" },
-            { "name": "load", "runs": ["load-proof"], "about": "how it holds up under load" },
             {
               "name": "call",
               "runs": ["call-under-load"],
               "about": "how a call holds up under load"
             },
             { "name": "shell", "runs": ["shell-weighs"], "about": "what the shell weighs" },
-            { "name": "cadence", "runs": ["cadence"], "about": "how fast work lands" },
+            { "name": "cadence", "runs": ["cadence", "hour"], "about": "how fast work lands" },
             {
               "name": "typing",
               "runs": ["pi-keys", "sample"],
