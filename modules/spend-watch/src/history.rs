@@ -1972,13 +1972,16 @@ mod tests {
         let mode = |bits| fs::set_permissions(&held, fs::Permissions::from_mode(bits)).unwrap();
         mode(0o555);
         // Where a folder's mode doesn't bind, as for root, nothing fails
-        // to move, so there's nothing here to show, which it says rather
-        // than passing unread.
-        if fs::write(held.join("probe"), "").is_ok() {
+        // to move, so the test fails saying so rather than passing unread.
+        let probed = fs::write(held.join("probe"), "");
+        if probed.is_ok() {
             mode(0o755);
-            eprintln!("skipped: this user writes into a folder whose mode says it can't");
-            return;
         }
+        assert!(
+            probed.is_err(),
+            "this user writes into a folder whose mode says it can't, so nothing here can \
+             fail to move: run it as a user a folder's mode binds, which the builders are"
+        );
         let opened = History::open(&path);
         mode(0o755);
         let why = opened.err().unwrap_or_default();
