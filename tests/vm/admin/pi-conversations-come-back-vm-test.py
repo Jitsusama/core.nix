@@ -32,8 +32,8 @@ if TYPE_CHECKING:
     from test_driver.machine import BaseMachine, QemuMachine
 
 KEY = "work-attended"
-# The realm's other host, whose conversations each run in a process of its own, a unit its
-# manager stops at a reboot as it stops the host.
+# The realm's other host, a process of its own beside the attended one, holding the conversations
+# that run unwatched in it, which its manager stops at a reboot as it stops the attended one.
 BACKGROUND_KEY = "work-background"
 # Where pi-packages keeps the harness: each version in a folder of its own, `current` linking the
 # one pi runs, and `loaded`, where each pi says which it loaded, which the host reads.
@@ -87,7 +87,11 @@ PID1_ON_MANAGER = "journalctl --no-pager -b -1 -o cat _PID=1 UNIT=user@1000.serv
 CUT = "user@1000.service: State 'stop-sigterm' timed out. Killing."
 KILLED = "user@1000.service: Killing process {pid} ({name}) with signal SIGKILL."
 # What the host's manager logs once the host has stopped, or once its own process has ended and
-# only what it left runs on, either of which would let a clean park pass as a cut.
+# only what it left runs on, either of which would let a clean park pass as a cut. A user manager
+# logs a clean exit and "Deactivated successfully" only at debug (systemd's unit_log_process_exit
+# and unit_log_success), which it doesn't keep, so a clean stop shows as its job's Stopped line;
+# a host whose own process ended in time but left its tool is caught by PID 1's kill instead,
+# since its manager would have killed the tool first.
 ENDED = re.compile(
     r"^(Stopped .*|.*: (Main process exited|Deactivated successfully|Failed with result).*)$",
     re.MULTILINE,
@@ -124,8 +128,11 @@ class Host:
         self.ids: dict[str, str] = {}
         self.files: dict[str, str] = {}
         self.records: dict[str, bytes] = {}
-        # The busy one's tool's pid before the reboot, which PID 1's kill must name.
-        self.tool = ""
+        # What the busy one's tool was before the reboot, which PID 1's kill must name: each
+        # pid pgrep printed, what it printed in all, and the first one's cgroup.
+        self.tools: list[str] = []
+        self.found = ""
+        self.cgroup = ""
         self.sent = 0
 
     def run(self, command: str) -> str:
@@ -376,18 +383,20 @@ def background(held: Host, values: dict[str, Any]) -> Host:
         host.files[name] = opened["file"]
     host.until(f"grep -qF {shlex.quote(ANSWERED)} {shlex.quote(host.files['resting'])}")
     host.until(f"grep -qF {shlex.quote(DAWDLING)} {shlex.quote(host.files['busy'])}")
-    # Its last line, should alice's login say anything first, as until_started_again takes.
-    found = host.waited(
-        "ran the busy one's tool",
-        lambda: host.until(f"pgrep -u alice -fx {shlex.quote(DAWDLING)}"),
+    # The tool as it runs, read now since none of it outlives the boot, and only read here: the
+    # reboot test judges it, so a fault in it fails that test rather than erroring every test
+    # this fixture serves. Only the lines that are pids count, should alice's login say anything.
+    look = f"until pgrep -u alice -fx {shlex.quote(DAWDLING)}; do sleep 1; done"
+    _, host.found = host.machine.execute(
+        "su - alice -c " + shlex.quote(f"timeout {RESTING_SECONDS} sh -c {shlex.quote(look)}"),
+        timeout=RESTING_SECONDS + READING_SECONDS,
     )
-    host.tool = found.strip().splitlines()[-1]
-    assert host.tool.isdigit(), ("not one tool running", found)
-    # The pinned harness moves a conversation into a pi-conversation unit of its own only as
-    # its host's children.json says, and this machine writes none, so the tool runs in the
-    # host's own unit, whose stop is the one the reboot test reads.
-    cgroup = host.run(f"cat /proc/{host.tool}/cgroup").strip()
-    assert cgroup.endswith(f"/{host.unit}"), ("the tool runs outside the host", cgroup)
+    host.tools = [line for line in host.found.split() if line.isdigit()]
+    if host.tools:
+        status, cgroup = host.machine.execute(
+            f"cat /proc/{host.tools[0]}/cgroup", timeout=READING_SECONDS
+        )
+        host.cgroup = cgroup.strip() if status == 0 else f"unread, as cat exited {status}"
     resting, busy = host.ids["resting"], host.ids["busy"]
     # Beside the attended host's parked one, which the switch already names.
     host.run(f"echo {resting} >> {SWITCH}")
@@ -479,45 +488,51 @@ def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
     del rebooted
     host = background
     resting, busy = host.ids["resting"], host.ids["busy"]
+    # One tool ran before the reboot, so the kill below names it and no other, and it ran in
+    # the host's own unit: the pinned harness moves a conversation into a
+    # pi-conversation-work-background@ unit of its own only as its host's children.json says,
+    # and this machine writes none, so the host's stop is the one the journals below read.
+    assert len(host.tools) == 1, ("not one tool running before the reboot", host.found)
+    assert host.cgroup.endswith(f"/{host.unit}"), ("the tool ran outside the host", host.cgroup)
     # The reboot cut the host rather than letting it stop: the account's manager ran out of its
     # five seconds and was killed with the busy one's tool still running, as on a real machine,
     # so a clean park can't pass as a cut. It holds because the tool, tail -f /dev/null, never
-    # ends by itself, and it runs in the host's own unit, pi-host-work-background, as the
-    # fixture checked: no pi-conversation-work-background@ unit holds it, since this machine
-    # writes no children.json to move it there. That unit's KillMode=mixed
+    # ends by itself, and the host's KillMode=mixed
     # (modules/pi/host.nix) has systemd signal only the host's own process, so the tool runs
     # on until the host ends its turn, which has taken past five seconds in every run so far.
     # A host that parked it sooner would stop cleanly and fail here rather than pass.
     # Each journal is read whole and matched here, as a grep -q in a pipe the driver runs with
     # pipefail can fail on its writer's SIGPIPE. Each read must succeed too, since one cut
     # short could end between the manager's Stopping and its Stopped, and pass as a cut.
-    status, cut = host.machine.execute(PID1_ON_MANAGER, timeout=READING_SECONDS)
+    status, pid1_said = host.machine.execute(PID1_ON_MANAGER, timeout=READING_SECONDS)
     assert status == 0, ("PID 1's lines never read", host.reading(PID1_ON_MANAGER))
-    killed = KILLED.format(pid=host.tool, name=DAWDLING.split(maxsplit=1)[0])
-    lines = cut.splitlines()
-    assert CUT in lines, ("the reboot let the manager stop", host.reading(PID1_ON_MANAGER))
-    assert killed in lines[lines.index(CUT) :], (
-        "no tool at the cut",
-        host.reading(PID1_ON_MANAGER),
-    )
-    # The host's manager began stopping it and never finished, so it still ran at the cut.
+    killed = KILLED.format(pid=host.tools[0], name=DAWDLING.split(maxsplit=1)[0])
+    lines = pid1_said.splitlines()
+    assert CUT in lines, ("no", CUT, host.reading(PID1_ON_MANAGER))
+    assert killed in lines[lines.index(CUT) :], ("no", killed, host.reading(PID1_ON_MANAGER))
+    # The host's manager began stopping it and never finished, so it still ran at the cut. Only
+    # what follows the last stop it began counts, so a host that ended and started again
+    # earlier in the boot is no ending here.
     manager = f"journalctl --no-pager -b -1 -o cat {host.manager_lines}"
-    status, stopping = host.machine.execute(manager, timeout=READING_SECONDS)
+    status, manager_said = host.machine.execute(manager, timeout=READING_SECONDS)
     assert status == 0, ("the manager's lines never read", host.reading(manager))
-    assert re.search("^Stopping ", stopping, re.MULTILINE), (
-        "never stopping",
-        host.reading(manager),
-    )
-    assert not ENDED.search(stopping), ("the host ended before the cut", host.reading(manager))
-    # The watch the resting one is held to finds a model's answer in each record, both having
-    # answered before the reboot, so its finding none later means none was written. It starts
-    # at the last answer's first byte, which tail counts from one, so a watch reading from one
-    # byte later would miss the answer's opening quote, and the offset is shown to be exact.
+    stops = [found.start() for found in re.finditer("^Stopping ", manager_said, re.MULTILINE)]
+    assert stops, ("no Stopping line", host.reading(manager))
+    ended = [found.group() for found in ENDED.finditer(manager_said, stops[-1])]
+    assert not ended, ("the host ended before the cut", ended, host.reading(manager))
+    # Both records held a model's answer before the reboot.
     for name, before in host.records.items():
-        answers = list(re.finditer(MODEL_ANSWERED.encode(), before))
-        assert answers, (name, "no answer before the reboot", digest(before))
-        watched = host.watched(name, answers[-1].start() + 1)
-        assert watched == f"{WATCHED}0", (name, "the watch found no answer", watched)
+        assert re.search(MODEL_ANSWERED.encode(), before), (name, "no answer", digest(before))
+    # The watch the resting one is held to finds the last of its answers, so its finding none
+    # later means none was written. It starts at that answer's first byte, which tail counts
+    # from one, so a watch reading from one byte later would miss the answer's opening quote,
+    # and the offset is shown to be exact. Only the resting record shows that, since an answer
+    # the busy one's carried turn writes would pass a watch that missed the one before, while
+    # one written in the resting record after the reboot fails the test below on its own.
+    before = host.records["resting"]
+    last = list(re.finditer(MODEL_ANSWERED.encode(), before))[-1]
+    watched = host.watched("resting", last.start() + 1)
+    assert watched == f"{WATCHED}0", ("the watch missed the resting one's answer", watched)
     listed = f"{host.asked({'op': 'list'})} | grep -F {resting} | grep -qF {busy}"
     host.waited("listed both after the reboot", lambda: host.until(listed, REBOOTING))
     # The turn carried on is a model's answer stamped after the boot, which nothing before the

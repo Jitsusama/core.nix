@@ -70,7 +70,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       self.nixosModules.systemd
     ];
     # The attended host holds every conversation in one node, with its screen,
-    # and the background host runs each of its two in a node of its own.
+    # and the background host holds its two in a second node beside it.
     virtualisation.memorySize = 3072;
     # The account lingers, as the one this was written for does, so its
     # manager and the hosts it starts come up with the machine.
