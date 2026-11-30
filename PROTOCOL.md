@@ -3764,7 +3764,10 @@ build it pointed back from, for the node it starts next to say as
 `pointed back` and remove. A node started without that variable
 counts its own start, and one that finds a start counted points the
 link back and ends badly, to be started on the build before. There
-a build that dies before it counts is started again on itself.
+a build that dies before it counts is started again on itself. A
+node does either only once it has bound its socket, so one started
+by hand beside the node that serves ends there, and leaves the trial
+as it found it.
 
 A node that starts with a build on trial and whose own program is
 not that build's was started by something that reads no link: it
@@ -3772,7 +3775,10 @@ points the link back and runs on, saying so as `pointed back`. The
 build on trial asks its own socket what `mycelium health` asks, its
 machines and its sessions, on a thread and a clock apart from the
 node's. Answered within two minutes, it removes `links/mycelium.was`
-and `links/mycelium.started`, and the take stands. Refused, or
+and `links/mycelium.started`, and the take stands; where the link no
+longer names the build by then, pointed away by another hand, it says
+`pointed back` instead and stops, to be started as what the link
+names. Refused, or
 unanswered by then, it points the link back and stops to be started
 on the build before, and is ended if it hasn't stopped a minute and
 a half later. A link that can't be pointed back is left, and the

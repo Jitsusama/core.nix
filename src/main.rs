@@ -2743,7 +2743,7 @@ fn starter_here() -> io::Result<Starter> {
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     raise_open_files();
     let state = node.here.state.clone().unwrap_or_else(place::state);
-    let (builds, proving) = builds_at_start(&state)?;
+    let builds = mycelium::take::Given::here(&state, Arc::new(restart_as_stopped));
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
@@ -2835,6 +2835,9 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let runtime = runtime()?;
     let ran = runtime.block_on(async {
         let bound = bound_where_it_serves(&socket, former.as_deref())?;
+        // Only now, as the one node that serves here: one started beside
+        // it ended above, and is no second start of a build on trial.
+        let proving = proving_at_start(&builds)?;
         prove_apart(builds, proving, socket.clone());
         // Probing ends with the process, when the node does.
         tokio::spawn(mycelium::reach::keep(declared, place::reached()));
@@ -2851,24 +2854,24 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     ran
 }
 
-/// What this machine's node takes signed builds with, keeping its link
-/// and how a take ended under `state`, and the build of mycelium it
-/// starts on that has yet to prove itself, if a take pointed its link
-/// at one ([`mycelium::take::started`]).
+/// The build of mycelium this machine's node starts on that has yet to
+/// prove itself, if a take pointed its link at one, as what it takes
+/// `builds` with keeps it ([`mycelium::take::started`]). It counts
+/// this start and may point the link back, so it is asked only once
+/// the node has bound its socket, which one node here does.
 ///
 /// # Errors
 ///
 /// When this is that build started a second time before it proved
 /// itself: its link is pointed back, and the node ends, so its service
 /// manager starts the build it ran before.
-fn builds_at_start(
-    state: &Path,
-) -> io::Result<(mycelium::take::Given, Option<mycelium::take::pointed::Was>)> {
+fn proving_at_start(
+    builds: &mycelium::take::Given,
+) -> io::Result<Option<mycelium::take::pointed::Was>> {
     use mycelium::take::started::{Started, started};
-    let builds = mycelium::take::Given::here(state, Arc::new(restart_as_stopped));
-    match started(&builds) {
-        Started::Standing => Ok((builds, None)),
-        Started::Proving(was) => Ok((builds, Some(was))),
+    match started(builds) {
+        Started::Standing => Ok(None),
+        Started::Proving(was) => Ok(Some(was)),
         Started::PointedBack(taken) => Err(io::Error::other(format!(
             "pointed back from {}, and ending for the build it ran before: {}",
             taken.path.display(),

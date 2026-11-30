@@ -116,9 +116,10 @@ pub fn started(given: &Given) -> Started {
 
 /// Proves the build `was` names by `health`, this node's own, answered
 /// within [`PROVEN_WITHIN`]: passed, the record is let go and the take
-/// stands; failed or unanswered, the link is pointed back, or the build
-/// stands unproved where it can't be. Answers how the take ended, as it
-/// is kept.
+/// stands, unless the link no longer names the build, when it is kept
+/// as pointed back; failed or unanswered, the link is pointed back, or
+/// the build stands unproved where it can't be. Answers how the take
+/// ended, as it is kept.
 pub async fn prove(
     given: &Given,
     was: &pointed::Was,
@@ -132,6 +133,9 @@ pub async fn prove(
         )),
     };
     let Some(why) = why else {
+        if pointed::named(&given.links).as_deref() != Some(was.path.as_path()) {
+            return away(given, was);
+        }
         if let Err(error) = pointed::proven(&given.links) {
             eprintln!(
                 "mycelium: the record of the take of {} isn't let go, so its next start \
@@ -207,6 +211,24 @@ fn take_of(was: &pointed::Was) -> Take {
         kind: Kind::Mycelium,
         path: was.path.clone(),
     }
+}
+
+/// Lets go the trial of the build `was` names, whose link something
+/// else pointed away from it before its health passed: the link is
+/// left as it was pointed, and the take is kept as pointed back, which
+/// this answers, since the node runs a build its link doesn't name.
+fn away(given: &Given, was: &pointed::Was) -> Taken {
+    if let Err(error) = pointed::proven(&given.links) {
+        eprintln!(
+            "mycelium: the record of the take of {} isn't let go, so no build is taken after \
+             it until it is: {error}",
+            was.path.display()
+        );
+    }
+    let why = "its link was pointed away from it before its health passed".to_owned();
+    let taken = Taken::now(&take_of(was), POINTED_BACK, Some(why));
+    keep(&given.kept, &taken);
+    taken
 }
 
 /// Points the link back at what `was` says it named, for `why`, and
