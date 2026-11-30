@@ -9544,6 +9544,79 @@ mod tests {
         .await;
     }
 
+    // #652's look (F20): each held word read the carries again on the
+    // node's thread, at every pass the back-off brought.
+    #[tokio::test]
+    async fn a_pass_over_held_words_reads_the_carries_once() {
+        let skiff = Memory::default();
+        let bodies: Vec<(&str, Value)> = ["moved", "also"]
+            .into_iter()
+            .map(|id| (id, json!({"session": id, "addresses": [id.to_uppercase()]})))
+            .collect();
+        for (id, body) in &bodies {
+            skiff.start_here(id, body.clone(), true);
+        }
+        skiff
+            .put_told_carries(
+                "skiff",
+                &[
+                    json!({"session": "moved", "to": "tern"}),
+                    json!({"session": "also", "to": "tern"}),
+                ],
+            )
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let mut frames = vec![
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        frames.extend(bodies.into_iter().map(|(id, body)| Frame::Presence {
+            session: id.to_owned(),
+            body,
+            leases: None,
+            held: None,
+            started_by: None,
+        }));
+        says(&mut far_writing, &frames).await;
+        let held = tokio::time::timeout(PATIENCE, async {
+            while skiff.told_reads_failed() < 2 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(held.is_ok(), "the words were never held back");
+
+        // Each pass makes one reading, then judges both words by one read
+        // of the carries, so the failed reads never outrun the readings.
+        let (readings, failed) = (skiff.readings_away(), skiff.told_reads_failed());
+        let passes = tokio::time::timeout(PATIENCE, async {
+            while skiff.readings_away() < readings + 3 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(passes.is_ok(), "the held words weren't put again three times");
+        let (read, failed) = (
+            skiff.readings_away() - readings,
+            skiff.told_reads_failed() - failed,
+        );
+        assert!(
+            failed <= read,
+            "{failed} reads of the carries failed over {read} passes"
+        );
+    }
+
     // #652's look (F18): a reading that gave up left the count where
     // holding the word put it, so the word was put again every two looks
     // however long presence kept moving.
