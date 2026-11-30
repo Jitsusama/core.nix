@@ -368,9 +368,10 @@ fn main_head(
 /// off, as a Mac's activation cuts its daemon, would otherwise be undone by
 /// a head that moved since, restarting what it restarted twice, as
 /// `waited_asks` keeps an input's ask. A left pin main no longer holds, one
-/// that can't be judged now, or one a hold keeps off, is let go, and main's
-/// head built, as a plain update would without it: a pin kept then would
-/// stop every plain update after it.
+/// that can't be judged now, one no longer trusted, or one a hold keeps off,
+/// is let go, and main's head taken, as a plain update would without it: a
+/// pin kept then would stop every plain update after it. The marker stays
+/// until a switch ends, so the pin is judged again by the next update.
 fn pinned_head(
     config: &Config,
     main: &Repo<'_>,
@@ -383,15 +384,22 @@ fn pinned_head(
         && let Some(left) = unended.pinned
     {
         let why = match main_head(config, main, Some(&left), last) {
-            Ok(Ok(head)) => match held::stops(config, &head, &unended.followed, copies) {
-                None => return Ok(Ok((head, Some(left)))),
-                Some(why) => why,
+            Ok(Ok(head)) => match untrusted(config, main, last, &head) {
+                Some(Line::Refused { why, .. }) => why,
+                Some(Line::Failed { why, .. }) => {
+                    format!("{} can't be judged now: {why}", git::short(&left))
+                }
+                Some(_) => format!("{} can't be judged now", git::short(&left)),
+                None => match held::stops(config, &head, &unended.followed, copies) {
+                    None => return Ok(Ok((head, Some(left)))),
+                    Some(why) => why,
+                },
             },
             Ok(Err(why)) => why,
             Err(failure) => format!("{} can't be judged now: {}", git::short(&left), failure.why),
         };
         eprintln!(
-            "update-to-main: {why}, so main's head is built, not the pin {} a switch left \
+            "update-to-main: {why}, so main's head is taken, not the pin {} a switch left \
              unended was for",
             git::short(&left)
         );

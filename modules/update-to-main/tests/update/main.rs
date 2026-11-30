@@ -4442,21 +4442,33 @@ fn a_pinned_switch_left_unended_is_made_again_at_its_pin() {
 /// main's head built, rather than fail every plain update after it.
 #[test]
 fn a_left_pin_that_cant_be_judged_is_let_go_for_main_s_head() {
-    let world = World::new();
-    let one = world.signed("one");
+    let world = unfetchable();
+    let one = world.hosted_commit("one", None);
+    world.answer();
     let first = world.system(&one);
     assert_eq!(
         world.update().1,
         done(&one),
         "main's head wasn't switched to"
     );
-    let unknown = "0123456789abcdef0123456789abcdef01234567";
-    let left = world.system(unknown);
-    let head = world.signed("head");
+    let pinned = world.hosted_commit("pinned", None);
+    let head = world.hosted_commit("head", None);
+    world.answer();
+    // The API can't give the pin and main mayn't be fetched, so whether
+    // main holds it can't be told now.
+    world.unanswer(&pinned);
+    let left = world.system(&pinned);
     let system = world.system(&head);
+    let Line::Failed { why, .. } = world.update_at("self", &pinned) else {
+        panic!("a pin that couldn't be judged didn't fail")
+    };
+    assert!(
+        why.contains("mayn't be fetched now"),
+        "failed for another reason: {why}"
+    );
     fs::write(
         world.config.state.join("switching.json"),
-        serde_json::json!({ "system": left, "previous": first, "pinned": unknown }).to_string(),
+        serde_json::json!({ "system": left, "previous": first, "pinned": pinned }).to_string(),
     )
     .unwrap();
     assert_eq!(
