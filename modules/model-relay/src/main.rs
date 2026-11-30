@@ -2,23 +2,54 @@
 //! to their one origin over a few long-lived HTTP/2 connections
 //! (src/lib.rs says why).
 //!
-//! systemd hands it its listening socket (`LISTEN_FDS`); `--socket` binds
-//! one itself, as the tests do. It takes the shape every command of ours
-//! does (docs/commands.md): its help, usage that says what to try, and
-//! failures with named exits.
+//! systemd hands it its listening socket (`LISTEN_FDS`), and beside it
+//! the lend's, named `lend`, and the one it's asked to hand over on,
+//! named `control`, when there are those; `--socket`, `--lend-socket` and
+//! `--control-socket` bind them itself, as the tests do. It takes the
+//! shape every command of ours does (docs/commands.md): its help, usage
+//! that says what to try, and failures with named exits.
+//!
+//! A switch reloads it rather than restarting it, and the reload runs the
+//! new build as `model-relay --hand-over CONTROL` with the flags it's to
+//! serve with. That asks the running relay, on its control socket, to
+//! start this build in its place: it starts it with its own sockets left
+//! open across the exec and named in `--taken-over`, waits for it to say
+//! it listens, tells systemd the new one is the service's main process
+//! now, and leaves as src/lib.rs says. Should the new build not say so
+//! within `READY_WITHIN`, it's stopped, the running relay carries on, and
+//! the reload passes saying why, so a build that can't serve never takes
+//! pi's socket from one that can. A relay that can't be asked, as one
+//! started before it could hand over, keeps its build too, and the reload
+//! passes saying so, since a failed reload fails the switch. Only a reload
+//! not started by its absolute path fails.
+//! Only an ask from the very process systemd runs the unit's reload as is
+//! taken, as `--systemctl` says it for the unit `--unit` names.
+//!
+//! Long because telling handed sockets apart, the hand-over's two sides
+//! and their tests each need the others close: the sockets a hand-over
+//! leaves open are those systemd handed, named the same way.
 
-use std::os::fd::FromRawFd;
+use std::io::{BufRead, Read, Write};
+use std::os::fd::{FromRawFd, RawFd};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt, PermissionsExt};
-use std::path::Path;
-use std::process::ExitCode;
+use std::os::unix::io::AsRawFd;
+use std::path::{Path, PathBuf};
+use std::process::{ExitCode, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use model_relay::{CONNECT_WITHIN, Clocks, DRAINS_WITHIN, IDLE_EXIT, Origin, Relay, Roots};
+use model_relay::{
+    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin, Relay,
+    Roots, Stay,
+};
 use terminal_kit::{Exit, Failure, Help, flags};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::signal::unix::SignalKind;
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 7] = [
+const FLAGS: [&str; 13] = [
     "--origin",
     "--socket",
     "--connections",
@@ -26,16 +57,59 @@ const FLAGS: [&str; 7] = [
     "--connect-within",
     "--idle-exit",
     "--drain-within",
+    "--lend-socket",
+    "--control-socket",
+    "--hand-over",
+    "--taken-over",
+    "--systemctl",
+    "--unit",
 ];
+
+/// Where `--hand-over` sits in `FLAGS`.
+const HAND_OVER: usize = 9;
+/// Where `--taken-over` sits in `FLAGS`.
+const TAKEN_OVER: usize = 10;
+/// Where `--systemctl` sits in `FLAGS`.
+const SYSTEMCTL: usize = 11;
+/// Where `--unit` sits in `FLAGS`.
+const UNIT: usize = 12;
+
+/// The name systemd gives the lend's socket (`FileDescriptorName`).
+const LEND: &str = "lend";
+/// The name systemd gives the socket it's asked to hand over on.
+const CONTROL: &str = "control";
+/// The name pi's socket goes by in `--taken-over`.
+const AGENTS: &str = "agents";
+
+/// How long a build started to take over has to say it listens. A relay
+/// starts in well under a second; one taking longer is wedged.
+const READY_WITHIN: Duration = Duration::from_secs(30);
+/// What a build started to take over says on its stdout once it listens.
+const READY: &str = "listening";
+/// What a relay says on its control socket once it has a hand-over's ask.
+const ASKED: &str = "asked";
+/// What an answer opens with where the relay couldn't tell whether its
+/// asker was the reload, so the reload keeps the build it runs.
+const KEPT: &str = "kept: ";
+/// How long a hand-over's ask may take to arrive whole.
+const ASKED_WITHIN: Duration = Duration::from_secs(5);
+/// How long systemctl may take to name the process running the unit's
+/// reload: well inside `ASKED_WITHIN`, which the asker waits for `ASKED`
+/// in all, so a slow answer is a kept build, said as one, not a refusal.
+const SHOWN_WITHIN: Duration = Duration::from_secs(2);
+/// The most a hand-over's ask, or its answer, may hold: a path and a few
+/// flags.
+const ASK_AT_MOST: u64 = 64 * 1024;
 
 /// How many connections it keeps to the origin unless told.
 const CONNECTIONS: usize = 4;
 /// The most it may be told to keep: still a handful beside the separate
-/// sessions' own connections it replaces, and each retired for a reset at
-/// most once a minute, so a run of resets retires no more than this many
-/// a minute. More than the default carries more at once over a lossy path:
-/// on 26 November bodies sharing four connections took 7 to 9 s, and ten
-/// took 3 to 4 s.
+/// sessions' own connections it replaces. Each slot retires its connection
+/// for a reset at most once a minute, so a run of resets retires no more
+/// than this many a minute, though each retired one stays open while its
+/// answers stream. More than the default carries more at once over a lossy
+/// path: on 26 November bodies sharing four connections took 7 to 9 s, and
+/// ten took 3 to 4 s. Nothing past ten was measured.
 const MOST_CONNECTIONS: usize = 16;
 
 /// The first descriptor systemd hands a service it starts for a socket.
@@ -64,7 +138,34 @@ fn help() -> Help {
     )
     .option(
         "--connections N",
-        "how many connections to the origin it keeps, 4 if not told",
+        &format!(
+            "how many connections to the origin it keeps, {CONNECTIONS} if not told, at most \
+             {MOST_CONNECTIONS}"
+        ),
+    )
+    .option(
+        "--lend-socket PATH",
+        "a socket for a client that can't go direct, if systemd hands it none",
+    )
+    .option(
+        "--control-socket PATH",
+        "a socket to be asked to hand over on, if systemd hands it none",
+    )
+    .option(
+        "--hand-over CONTROL",
+        "ask the relay answering CONTROL to hand over to this build, with these flags",
+    )
+    .option(
+        "--taken-over agents=FD,...",
+        "serve the sockets a relay handing over left open at these descriptors",
+    )
+    .option(
+        "--systemctl PATH",
+        "take a hand-over only from the reload this systemctl names, else none",
+    )
+    .option(
+        "--unit NAME",
+        "the unit whose reload alone may ask, with --systemctl",
     )
     .option(
         "--roots FILE",
@@ -84,7 +185,8 @@ fn help() -> Help {
     )
     .exit(
         Exit::Failed,
-        "it couldn't listen or hear its stop, or its roots couldn't be read",
+        "it couldn't listen or hear its stop, its roots couldn't be read, or a hand-over \
+         wasn't started by its absolute path",
     )
 }
 
@@ -105,14 +207,123 @@ fn named(args: &[String]) -> Result<Vec<Option<String>>, Failure> {
     Ok(given)
 }
 
-/// The socket systemd handed it, when it was started for one.
-fn handed() -> Option<std::os::unix::net::UnixListener> {
-    let ours = std::env::var("LISTEN_PID").ok()? == std::process::id().to_string();
-    let one = std::env::var("LISTEN_FDS").ok()? == "1";
-    // SAFETY: systemd passed this descriptor, open and listening, for this
-    // process alone (LISTEN_PID), and nothing else here takes it.
-    (ours && one)
-        .then(|| unsafe { std::os::unix::net::UnixListener::from_raw_fd(LISTEN_FDS_START) })
+/// The sockets it answers: pi's, the lend's when there's one, and the one
+/// it's asked to hand over on when there's that.
+struct Handed {
+    agents: std::os::unix::net::UnixListener,
+    lend: Option<std::os::unix::net::UnixListener>,
+    control: Option<std::os::unix::net::UnixListener>,
+}
+
+/// Which of `Handed`'s sockets each descriptor is, by its name, pi's named
+/// anything else or nothing, or why the names don't say one pi's and at
+/// most one of each other.
+fn sorted<'a>(named: impl Iterator<Item = (&'a str, RawFd)>) -> Result<[Option<RawFd>; 3], String> {
+    let mut sorted = [None; 3];
+    for (name, fd) in named {
+        let (at, whose) = match name {
+            LEND => (1, "the lend's"),
+            CONTROL => (2, "the one it's asked to hand over on"),
+            _ => (0, "pi's"),
+        };
+        if sorted[at].replace(fd).is_some() {
+            return Err(format!("two of them are {whose}"));
+        }
+    }
+    if sorted[0].is_none() {
+        return Err(format!(
+            "none of them is pi's, which is named neither {LEND} nor {CONTROL}"
+        ));
+    }
+    Ok(sorted)
+}
+
+/// Tells the `count` descriptors systemd handed apart by their `names`
+/// (`LISTEN_FDNAMES`), or says why it can't.
+fn places(count: &str, names: &str) -> Result<[Option<RawFd>; 3], String> {
+    let count: i32 = count
+        .parse()
+        .ok()
+        .filter(|count| (1..=3).contains(count))
+        .ok_or_else(|| {
+            format!("systemd handed it {count} sockets, where it answers one to three")
+        })?;
+    let mut given = names.split(':');
+    sorted(
+        (LISTEN_FDS_START..LISTEN_FDS_START + count)
+            .map(|fd| (given.next().unwrap_or_default(), fd)),
+    )
+    .map_err(|why| format!("of the {count} sockets systemd handed it, named {names:?}, {why}"))
+}
+
+/// The listeners at `fds`, as `sorted` found them.
+///
+/// # Safety
+///
+/// Each descriptor must be open and listening, this process's alone, and
+/// taken by nothing else here.
+unsafe fn listeners(fds: [Option<RawFd>; 3]) -> Option<Handed> {
+    let at = |fd: Option<RawFd>| {
+        fd.map(|fd| {
+            // SAFETY: the caller's promise.
+            unsafe { std::os::unix::net::UnixListener::from_raw_fd(fd) }
+        })
+    };
+    let [agents, lend, control] = fds;
+    Some(Handed {
+        agents: at(agents)?,
+        lend: at(lend),
+        control: at(control),
+    })
+}
+
+/// The sockets systemd handed it, when it was started for one to three,
+/// or why those it handed can't be told apart.
+fn handed() -> Result<Option<Handed>, Failure> {
+    let ours = std::env::var("LISTEN_PID").is_ok_and(|pid| pid == std::process::id().to_string());
+    let Some(count) = std::env::var("LISTEN_FDS").ok().filter(|_| ours) else {
+        return Ok(None);
+    };
+    let names = std::env::var("LISTEN_FDNAMES").unwrap_or_default();
+    let fds = places(&count, &names).map_err(|why| {
+        Failure::new(
+            Exit::Failed,
+            "it couldn't tell the sockets systemd handed it apart",
+        )
+        .because(why)
+        .try_this(format!(
+            "name the lend's socket {LEND} and the hand-over's {CONTROL} with \
+             FileDescriptorName, and pi's anything else or nothing"
+        ))
+    })?;
+    // SAFETY: systemd passed these descriptors, open and listening, for
+    // this process alone (LISTEN_PID), and nothing else here takes them.
+    Ok(unsafe { listeners(fds) })
+}
+
+/// The sockets a relay handing over left open across its exec, as
+/// `--taken-over` names them, such as `agents=3,lend=4,control=5`, set to
+/// close on this build's own execs again.
+fn taken(over: &str) -> Result<Handed, Failure> {
+    let unread = || {
+        Failure::new(Exit::Usage, "--taken-over names no sockets it can take")
+            .try_this("--taken-over agents=3,lend=4,control=5")
+    };
+    let mut named = Vec::new();
+    for pair in over.split(',') {
+        let (name, fd) = pair.split_once('=').ok_or_else(unread)?;
+        let fd: RawFd = fd.parse().map_err(|_| unread())?;
+        // Below 3 are its stdin, stdout and stderr, never a socket.
+        if fd < 3 || ![AGENTS, LEND, CONTROL].contains(&name) {
+            return Err(unread());
+        }
+        named.push((name, fd));
+    }
+    let fds = sorted(named.into_iter()).map_err(|_| unread())?;
+    // SAFETY: the relay handing over left these open and listening across
+    // its exec for this process alone, named as `--taken-over` says, and
+    // nothing else here takes them.
+    unsafe { listeners(fds) }.ok_or_else(unread)
 }
 
 /// Binds `path` itself, answering only the account that runs it. The
@@ -183,6 +394,562 @@ fn bound(path: &Path) -> Result<std::os::unix::net::UnixListener, Failure> {
     listened
 }
 
+/// What a socket that can't be listened on fails as.
+fn unlistened(why: &std::io::Error) -> Failure {
+    Failure::new(Exit::Failed, "it couldn't listen").because(why.to_string())
+}
+
+/// Where its sockets come from, as its flags say.
+struct Sockets<'a> {
+    socket: Option<&'a str>,
+    lend: Option<&'a str>,
+    control: Option<&'a str>,
+    taken_over: Option<&'a str>,
+}
+
+/// The sockets a relay handing over left it, or else those systemd handed
+/// it, or else those it binds as `sockets` say, ready to be answered
+/// without blocking.
+fn listening(sockets: &Sockets<'_>) -> Result<Handed, Failure> {
+    let bind = |path: Option<&str>| path.map(|path| bound(Path::new(path))).transpose();
+    let handed = match (sockets.taken_over, handed()?, sockets.socket) {
+        (Some(over), _, _) => taken(over)?,
+        (None, Some(handed), _) => handed,
+        (None, None, Some(path)) => Handed {
+            agents: bound(Path::new(path))?,
+            lend: bind(sockets.lend)?,
+            control: bind(sockets.control)?,
+        },
+        (None, None, None) => {
+            return Err(Failure::new(
+                Exit::Usage,
+                "systemd handed it no socket, and it was given none",
+            )
+            .try_this("model-relay --origin URL --socket PATH"));
+        }
+    };
+    for listener in [
+        Some(&handed.agents),
+        handed.lend.as_ref(),
+        handed.control.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        // Those systemd hands and those a hand-over leaves come open across
+        // execs, so a build it hands over to would hold each a second time,
+        // unnamed, beside the copies `--taken-over` names.
+        let socket = socket2::SockRef::from(listener);
+        socket
+            .set_nonblocking(true)
+            .and_then(|()| socket.set_cloexec(true))
+            .map_err(|why| unlistened(&why))?;
+    }
+    Ok(handed)
+}
+
+/// Asks the relay answering `control` to hand over to this build, to serve
+/// with its own flags but `--hand-over`, and says what it answered.
+fn hand_over(control: &str) -> Result<(), Failure> {
+    let refused =
+        |why: String| Failure::new(Exit::Failed, "the relay didn't hand over").because(why);
+    // The build is named as this process was started, as systemd starts a
+    // reload by its unit's absolute path: the relay reads it back from the
+    // reload's own command line, which it may read across the user namespace
+    // each of the unit's processes runs in, where the link to its program
+    // is refused.
+    // Its words are taken as it was given them, not as the command's kit
+    // left them, so they're the very words the relay reads back.
+    let words: Vec<_> = std::env::args_os().collect();
+    let exe = Path::new(
+        words
+            .first()
+            .map_or(std::ffi::OsStr::new(""), |exe| exe.as_os_str()),
+    );
+    if !exe.is_absolute() {
+        return Err(refused(format!(
+            "this build was started as {}, not by its absolute path, as systemd starts it",
+            exe.display()
+        )));
+    }
+    let ask = ask_of(words.iter().map(|word| word.as_bytes()));
+    // Nothing answers where the control socket isn't listened on yet, as on
+    // the first switch to a build that hands over, while the relay may well
+    // be running, so it's left on the build it runs, as `kept` says.
+    let stream = match std::os::unix::net::UnixStream::connect(control) {
+        Ok(stream) => stream,
+        Err(why) => {
+            kept(&format!("nothing answers {control}: {why}"));
+            return Ok(());
+        }
+    };
+    // A relay that can hand over says it has the ask at once; systemd holds
+    // the control socket even for one started before it could, which never
+    // takes the ask, so only that word tells the two apart in good time.
+    let mut heard = std::io::BufReader::new(&stream);
+    let mut first = String::new();
+    if let Err(why) = stream
+        .set_read_timeout(Some(ASKED_WITHIN))
+        .and_then(|()| (&stream).write_all(&ask))
+        .and_then(|()| stream.shutdown(std::net::Shutdown::Write))
+        .and_then(|()| (&mut heard).take(ASK_AT_MOST).read_line(&mut first))
+    {
+        kept(&format!(
+            "nothing took the ask on {control} within {} s, as a relay started before it \
+             could hand over takes none: {why}",
+            ASKED_WITHIN.as_secs()
+        ));
+        return Ok(());
+    }
+    let answer = if first.trim() == ASKED {
+        let mut answer = String::new();
+        if let Err(why) = stream
+            .set_read_timeout(Some(READY_WITHIN + ASKED_WITHIN))
+            .and_then(|()| (&mut heard).take(ASK_AT_MOST).read_to_string(&mut answer))
+        {
+            kept(&format!("the relay at {control} didn't answer: {why}"));
+            return Ok(());
+        }
+        answer
+    } else {
+        first
+    };
+    // Started nothing, as it couldn't tell this was the reload: the build
+    // it runs is kept, as where nothing answers.
+    if let Some(why) = answer.trim().strip_prefix(KEPT.trim_end()) {
+        kept(why.trim_start());
+        return Ok(());
+    }
+    match answer.trim().strip_prefix("taken by ") {
+        Some(pid) => {
+            eprintln!("model-relay: handed over to this build, running as {pid}");
+            Ok(())
+        }
+        // Taken and then left unanswered: the relay left as it took the
+        // ask, as one does that has sat idle, and its sockets start this
+        // build when next asked, so nothing is wrong.
+        None if answer.trim().is_empty() => {
+            eprintln!(
+                "model-relay: the relay at {control} left before it answered, as an idle one \
+                 does, so its sockets start this build when next asked"
+            );
+            Ok(())
+        }
+        // Anything else leaves the relay serving on the build it runs, as
+        // where this build couldn't start under it or the relay is
+        // stopping, so the reload passes and says so rather than failing
+        // the switch and every one after it.
+        // A restart would start this very build, so it's told to find why
+        // first rather than to restart.
+        None => {
+            eprintln!(
+                "model-relay: the relay at {control} didn't take this build: {}; the relay \
+                 keeps the build it runs, and a restart would run this one in its place, so \
+                 find why it was refused before restarting it",
+                answer.trim()
+            );
+            Ok(())
+        }
+    }
+}
+
+/// Says the relay keeps the build it runs, since `why` it couldn't be asked
+/// to hand over, and how to bring this one in. The reload passes all the
+/// same: a failed one fails the whole switch, and a machine that goes back
+/// on a failed switch would go back on every one after, never taking this
+/// build, where the relay left on its old build is only what it was before
+/// it could hand over.
+fn kept(why: &str) {
+    eprintln!(
+        "model-relay: {why}; the relay keeps the build it runs, so restart it to run this one: \
+         systemctl --user restart model-relay-agents"
+    );
+}
+
+/// Tells systemd `state` as `sd_notify` does, when it was started to listen
+/// for that, or says why it couldn't.
+fn notify(state: &str) -> Result<(), String> {
+    let Some(path) = std::env::var_os("NOTIFY_SOCKET") else {
+        // Started by systemd with no way to tell it its new main process,
+        // it would take the new build down with it as it left.
+        return match std::env::var_os("INVOCATION_ID") {
+            Some(_) => Err(
+                "systemd can't be told its new main process: NOTIFY_SOCKET is unset, \
+                            so the unit needs NotifyAccess"
+                    .to_owned(),
+            ),
+            None => Ok(()),
+        };
+    };
+    let socket = std::os::unix::net::UnixDatagram::unbound()
+        .map_err(|why| format!("systemd's notify socket couldn't be reached: {why}"))?;
+    socket
+        .send_to(state.as_bytes(), &path)
+        .map(|_| ())
+        .map_err(|why| {
+            format!(
+                "systemd couldn't be told {state} at {}: {why}",
+                Path::new(&path).display()
+            )
+        })
+}
+
+/// The sockets a hand-over leaves open across the exec, by the names
+/// `--taken-over` gives them.
+struct Shared {
+    named: Vec<(&'static str, std::os::unix::net::UnixListener)>,
+}
+
+impl Shared {
+    /// Copies of `handed`'s sockets, kept to give a build taking over.
+    fn of(handed: &Handed) -> std::io::Result<Shared> {
+        let mut named = vec![(AGENTS, handed.agents.try_clone()?)];
+        if let Some(lend) = &handed.lend {
+            named.push((LEND, lend.try_clone()?));
+        }
+        if let Some(control) = &handed.control {
+            named.push((CONTROL, control.try_clone()?));
+        }
+        Ok(Shared { named })
+    }
+
+    /// Whether each is left open across an exec, as `open` says.
+    fn across_exec(&self, open: bool) -> std::io::Result<()> {
+        for (_, listener) in &self.named {
+            socket2::SockRef::from(listener).set_cloexec(!open)?;
+        }
+        Ok(())
+    }
+
+    /// What `--taken-over` names them as.
+    fn taken_over(&self) -> String {
+        let named: Vec<String> = self
+            .named
+            .iter()
+            .map(|(name, listener)| format!("{name}={}", listener.as_raw_fd()))
+            .collect();
+        named.join(",")
+    }
+}
+
+/// Starts the build `ask` names to take over `shared`, and once it says
+/// it listens, makes it systemd's main process, giving back its pid; or
+/// stops it and says why.
+async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result<u32, String> {
+    let mut parts = ask.split(|&byte| byte == 0);
+    let exe = std::ffi::OsStr::from_bytes(parts.next().unwrap_or_default());
+    if !Path::new(exe).is_absolute() {
+        return Err("a hand-over names its build by its whole path".to_owned());
+    }
+    let args: Vec<&std::ffi::OsStr> = parts.map(std::ffi::OsStr::from_bytes).collect();
+    shared
+        .across_exec(true)
+        .map_err(|why| format!("its sockets couldn't be left open for the new build: {why}"))?;
+    let started = std::process::Command::new(exe)
+        .args(&args)
+        .arg(FLAGS[TAKEN_OVER])
+        .arg(shared.taken_over())
+        .env_remove("LISTEN_PID")
+        .env_remove("LISTEN_FDS")
+        .env_remove("LISTEN_FDNAMES")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn();
+    // Open across this build's later execs, they'd reach whatever else it
+    // started; it starts nothing else, but holds them closed all the same.
+    let closed = shared.across_exec(false);
+    let mut started =
+        started.map_err(|why| format!("{} couldn't start: {why}", Path::new(exe).display()))?;
+    let pid = started.id();
+    let stdout = started.stdout.take();
+    let mut child = Starting(Some(started));
+    closed.map_err(|why| format!("its sockets couldn't be closed across execs again: {why}"))?;
+    let heard = tokio::task::spawn_blocking(move || {
+        let mut line = String::new();
+        if let Some(stdout) = stdout {
+            let _ = std::io::BufReader::new(stdout).read_line(&mut line);
+        }
+        line
+    });
+    let ready = match tokio::time::timeout(READY_WITHIN, heard).await {
+        Ok(Ok(line)) if line.trim() == READY => Ok(()),
+        Ok(Ok(line)) if line.is_empty() => Err(format!(
+            "the new build left before it listened: {}",
+            child.ended()
+        )),
+        Ok(Ok(line)) => Err(format!(
+            "the new build said {:?}, not that it listens",
+            line.trim()
+        )),
+        Ok(Err(why)) => Err(format!("the new build couldn't be heard: {why}")),
+        Err(_) => Err(format!(
+            "the new build didn't say it listens within {} s",
+            READY_WITHIN.as_secs()
+        )),
+    };
+    // Stopped while the new build started, it may start nothing that
+    // outlasts it, as `answer_hand_overs` says.
+    let made_main = ready
+        .and_then(|()| {
+            if stopping.load(Ordering::SeqCst) {
+                Err("this relay was stopped as the new build started".to_owned())
+            } else {
+                Ok(())
+            }
+        })
+        .and_then(|()| notify(&format!("MAINPID={pid}")));
+    if let Err(why) = made_main {
+        child.ended();
+        return Err(why);
+    }
+    child.made_main();
+    Ok(pid)
+}
+
+/// A new build not yet made the main process. It's stopped if its
+/// hand-over ends half done, as when the relay's runtime ends under it,
+/// since a child std starts outlives its handle.
+struct Starting(Option<std::process::Child>);
+
+impl Starting {
+    /// Stops it, if it still runs, and says how it ended. It's killed
+    /// before it's waited on, since one that has closed its output may
+    /// still run, and a wait on it would hold the relay's one thread.
+    fn ended(&mut self) -> String {
+        self.0.take().map_or_else(String::new, |mut child| {
+            let _ = child.kill();
+            child
+                .wait()
+                .map_or_else(|why| why.to_string(), |status| status.to_string())
+        })
+    }
+
+    /// Leaves it running, as systemd's main process now.
+    fn made_main(mut self) {
+        self.0.take();
+    }
+}
+
+impl Drop for Starting {
+    fn drop(&mut self) {
+        self.ended();
+    }
+}
+
+/// Answers asks to hand over on `control` until one is taken, then says so
+/// on `handed_over`. One that comes once it's `stopping` is refused, as a
+/// relay that's stopped may not start another, and so is one from any
+/// process but the reload `systemctl` names.
+async fn answer_hand_overs(
+    control: tokio::net::UnixListener,
+    shared: Shared,
+    stopping: Arc<AtomicBool>,
+    stay: Stay,
+    handed_over: tokio::sync::oneshot::Sender<()>,
+    its_reload: Option<ItsReload>,
+) {
+    loop {
+        let mut stream = match control.accept().await {
+            Ok((stream, _)) => stream,
+            Err(why) => {
+                eprintln!("model-relay: couldn't take a hand-over's ask: {why}");
+                tokio::time::sleep(ASKED_WITHIN).await;
+                continue;
+            }
+        };
+        let mut ask = Vec::new();
+        let read = tokio::time::timeout(
+            ASKED_WITHIN,
+            (&mut stream).take(ASK_AT_MOST).read_to_end(&mut ask),
+        )
+        .await;
+        // Only an ask is worth asking systemd about, not a look.
+        let asker = if matches!(read, Ok(Ok(length)) if length > 0) {
+            asked_by_its_reload(&stream, &ask, its_reload.as_ref()).await
+        } else {
+            Ok(())
+        };
+        let taken = match (read, asker) {
+            // Asked nothing, as by a look at whether it listens.
+            (Ok(Ok(0)), _) => continue,
+            (Ok(Ok(_)), _) if stopping.load(Ordering::SeqCst) => {
+                Err("this relay is stopping, so it hands over to nothing".to_owned())
+            }
+            (Ok(Ok(_)), Err(why)) => Err(why),
+            (Ok(Ok(_)), Ok(())) => {
+                // Its asker waits only `ASKED_WITHIN` for this, and one
+                // that has hung up was told to restart the relay, so
+                // nothing is started for it.
+                if stream
+                    .write_all(format!("{ASKED}\n").as_bytes())
+                    .await
+                    .is_err()
+                {
+                    eprintln!(
+                        "model-relay: a hand-over's asker left before it heard its ask was \
+                         taken, so nothing was started"
+                    );
+                    continue;
+                }
+                // Kept while the new build starts, so a quiet relay doesn't
+                // leave idle under it.
+                let _staying = stay.keep();
+                take_over(&ask, &shared, &stopping).await
+            }
+            (Ok(Err(why)), _) => Err(format!("its ask couldn't be read: {why}")),
+            (Err(_), _) => Err(format!(
+                "its ask didn't arrive within {} s",
+                ASKED_WITHIN.as_secs()
+            )),
+        };
+        let answer = match &taken {
+            Ok(pid) => format!("taken by pid {pid}\n"),
+            Err(why) => format!("{why}\n"),
+        };
+        // One that has hung up is told nothing, and its build was started
+        // or refused all the same.
+        let _ = stream.write_all(answer.as_bytes()).await;
+        match taken {
+            Ok(pid) => {
+                eprintln!("model-relay: a new build took its sockets over, as pid {pid}");
+                let _ = handed_over.send(());
+                return;
+            }
+            Err(why) => eprintln!("model-relay: a hand-over was refused: {why}"),
+        }
+    }
+}
+
+/// How a relay is told which process runs its unit's reload: the
+/// systemctl to ask, and its unit, by the flags it was started with,
+/// which nothing outside its unit can change. Its cgroup could name
+/// another unit, as the account may move it.
+struct ItsReload {
+    systemctl: PathBuf,
+    unit: String,
+}
+
+/// Whether the ask on `stream` came from the very process systemd runs
+/// this relay's unit's reload as, by systemctl's word, or says why not.
+/// The control socket sits in the account's runtime folder, which units of
+/// the account kept off the network see too, and an ask names the program
+/// to run with pi's socket and the network. Being in the unit's cgroup
+/// proves nothing, since the account may move any process of its own
+/// there; only systemd names its reload. Told no systemctl and unit, it
+/// takes no ask at all. Where systemctl can't say, or the reload's ask
+/// isn't what it runs, the answer opens with `KEPT`, so a reload keeps the
+/// build it runs rather than failing the switch, as it does where nothing
+/// answers.
+async fn asked_by_its_reload(
+    stream: &tokio::net::UnixStream,
+    ask: &[u8],
+    its_reload: Option<&ItsReload>,
+) -> Result<(), String> {
+    let pid = stream
+        .peer_cred()
+        .map_err(|why| format!("its asker couldn't be told: {why}"))?
+        .pid()
+        .ok_or_else(|| "its asker's process couldn't be told".to_owned())?;
+    let Some(ItsReload { systemctl, unit }) = its_reload else {
+        return Err(format!(
+            "this relay was named no {} and {} to ask which process runs its reload, so it \
+             takes no hand-over",
+            FLAGS[SYSTEMCTL], FLAGS[UNIT]
+        ));
+    };
+    let unsaid = |why: String| {
+        format!(
+            "{KEPT}{} couldn't say which process runs {unit}'s reload, {why}",
+            systemctl.display()
+        )
+    };
+    let shown = tokio::time::timeout(
+        SHOWN_WITHIN,
+        tokio::process::Command::new(systemctl)
+            .args(["--user", "show", "--property=ControlPID", "--value", unit])
+            .stdin(Stdio::null())
+            .kill_on_drop(true)
+            .output(),
+    )
+    .await
+    .map_err(|_| {
+        unsaid(format!(
+            "as it said nothing within {} s",
+            SHOWN_WITHIN.as_secs()
+        ))
+    })?
+    .map_err(|why| unsaid(format!("as it couldn't be run: {why}")))?;
+    let reload = String::from_utf8_lossy(&shown.stdout).trim().to_owned();
+    // systemd says 0 where no reload runs, which no asker's pid is.
+    let named = reload.parse::<u32>().ok().filter(|named| *named != 0);
+    match (shown.status.success(), named) {
+        (true, Some(named)) if named == pid.unsigned_abs() => match what_it_runs(named) {
+            Ok(runs) if runs == ask => Ok(()),
+            // The reload is a later build than this relay, so the two may put
+            // an ask together apart, as where a later build renames a flag;
+            // its reload then keeps the build it runs rather than failing the
+            // switch. Nothing named is started either way.
+            Ok(_) => Err(format!(
+                "{KEPT}its ask isn't the build and flags systemd runs {unit}'s reload with, so \
+                 it may not hand it over"
+            )),
+            Err(why) => Err(format!("{KEPT}what {unit}'s reload runs is unknown, {why}")),
+        },
+        (true, Some(_) | None)
+            if !reload.is_empty() && reload.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            Err(format!(
+                "its asker, pid {pid}, isn't the process systemd runs {unit}'s reload as \
+             ({reload:?}), so it may not hand it over"
+            ))
+        }
+        _ => Err(unsaid(format!(
+            "as it ended {} saying {reload:?}: {}",
+            shown.status,
+            String::from_utf8_lossy(&shown.stderr).trim()
+        ))),
+    }
+}
+
+/// The ask the process `pid` sends, read from what it runs: the build it
+/// was started as and its flags but `--hand-over`, as `hand_over` puts
+/// them. Read from the process rather than trusted from the ask, so an
+/// ask agrees with what the reload runs. It binds nothing a process on
+/// that pid chose for itself, since its command line is its own: what
+/// keeps any other process from asking is systemd naming the asker as the
+/// reload at the moment it asks. It's read from the command line
+/// systemd started the reload with, not the link to its program: each of
+/// the unit's processes runs in a user namespace of its own, and on
+/// 2026-11-29 the relay's sandbox was refused that link of its reload with
+/// a permission error, while its command line read.
+fn what_it_runs(pid: u32) -> Result<Vec<u8>, String> {
+    let line = std::fs::read(format!("/proc/{pid}/cmdline"))
+        .map_err(|why| format!("as its command line couldn't be read: {why}"))?;
+    Ok(ask_of(
+        line.strip_suffix(&[0])
+            .unwrap_or(&line)
+            .split(|&byte| byte == 0),
+    ))
+}
+
+/// The ask a relay started with `words` sends: the build it was started as
+/// and its flags but `--hand-over` and its socket, each ended from the next
+/// by a NUL. One way for the asker and the relay checking it, so the two
+/// never put the same words apart.
+fn ask_of<'a>(mut words: impl Iterator<Item = &'a [u8]>) -> Vec<u8> {
+    let mut ask = words.next().unwrap_or_default().to_vec();
+    while let Some(word) = words.next() {
+        if word == FLAGS[HAND_OVER].as_bytes() {
+            words.next();
+            continue;
+        }
+        ask.push(0);
+        ask.extend_from_slice(word);
+    }
+    ask
+}
+
 /// A number of seconds a flag was given, or `default` when it wasn't.
 fn seconds(given: Option<&str>, flag: &str, default: Duration) -> Result<Duration, Failure> {
     given.map_or(Ok(default), |text| {
@@ -238,6 +1005,16 @@ fn serve(args: &[String]) -> Result<(), Failure> {
             "--drain-within takes at least a second",
         ));
     }
+    // A build that took over waits out the longest the one it took over
+    // from may still answer before it counts itself idle: it's systemd's
+    // main process, so its leaving would take the unit down, and with it
+    // the answers the other still holds. It keeps that longer clock for as
+    // long as it runs, and one told never to leave idle still never does.
+    let idle_exit = if given[TAKEN_OVER].is_some() && !idle_exit.is_zero() {
+        idle_exit.max(HANDED_OVER_ANSWERS_WITHIN)
+    } else {
+        idle_exit
+    };
     let clocks = Clocks {
         connect_within,
         idle_exit: (!idle_exit.is_zero()).then_some(idle_exit),
@@ -245,28 +1022,66 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     };
     let relay = Relay::new(origin, connections, roots, clocks)
         .map_err(|why| Failure::new(Exit::Failed, "its TLS couldn't be set up").because(why))?;
-    let listener = match (handed(), given[1].as_deref()) {
-        (Some(listener), _) => listener,
-        (None, Some(path)) => bound(Path::new(path))?,
-        (None, None) => {
-            return Err(Failure::new(
-                Exit::Usage,
-                "systemd handed it no socket, and it was given none",
-            )
-            .try_this("model-relay --origin URL --socket PATH"));
-        }
-    };
-    listener
-        .set_nonblocking(true)
-        .map_err(|why| Failure::new(Exit::Failed, "it couldn't listen").because(why.to_string()))?;
+    answer(relay, &given)
+}
+
+/// Answers the sockets `given` names, or those systemd or a relay handing
+/// over left it, until `relay` leaves.
+fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
+    let handed = listening(&Sockets {
+        socket: given[1].as_deref(),
+        lend: given[7].as_deref(),
+        control: given[8].as_deref(),
+        taken_over: given[TAKEN_OVER].as_deref(),
+    })?;
+    // Kept only by a relay that can be asked to hand over.
+    let shared = handed
+        .control
+        .is_some()
+        .then(|| Shared::of(&handed))
+        .transpose()
+        .map_err(|why| unlistened(&why))?;
+    let taking_over = given[TAKEN_OVER].is_some();
+    let its_reload =
+        given[SYSTEMCTL]
+            .as_deref()
+            .zip(given[UNIT].as_deref())
+            .map(|(systemctl, unit)| ItsReload {
+                systemctl: PathBuf::from(systemctl),
+                unit: unit.to_owned(),
+            });
+    let Handed {
+        agents: listener,
+        lend,
+        control,
+    } = handed;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|why| Failure::new(Exit::Failed, "it couldn't start").because(why.to_string()))?;
     let served = runtime.block_on(async move {
-        let listener = tokio::net::UnixListener::from_std(listener).map_err(|why| {
-            Failure::new(Exit::Failed, "it couldn't listen").because(why.to_string())
-        })?;
+        let listener =
+            tokio::net::UnixListener::from_std(listener).map_err(|why| unlistened(&why))?;
+        let lend = lend
+            .map(tokio::net::UnixListener::from_std)
+            .transpose()
+            .map_err(|why| unlistened(&why))?;
+        let control = control
+            .map(tokio::net::UnixListener::from_std)
+            .transpose()
+            .map_err(|why| unlistened(&why))?;
+        let stopping = Arc::new(AtomicBool::new(false));
+        let (handed_over, taken) = tokio::sync::oneshot::channel();
+        if let (Some(control), Some(shared)) = (control, shared) {
+            tokio::spawn(answer_hand_overs(
+                control,
+                shared,
+                Arc::clone(&stopping),
+                relay.stay(),
+                handed_over,
+                its_reload,
+            ));
+        }
         // systemd stops it with SIGTERM, which it takes as its word to
         // leave once its answers end rather than at once, and a second as
         // its word to leave now. Each is heard for as long as it runs,
@@ -282,10 +1097,22 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         let (stop, stops) = tokio::sync::mpsc::channel(2);
         tokio::spawn(async move {
             while terminate.recv().await.is_some() {
+                stopping.store(true, Ordering::SeqCst);
                 let _ = stop.try_send(());
             }
         });
-        Ok(relay.serve_until(listener, stops).await)
+        // The relay handing over waits on this to make it the main process,
+        // so it's said once every socket is answered and its stop heard.
+        if taking_over {
+            let mut stdout = std::io::stdout();
+            writeln!(stdout, "{READY}")
+                .and_then(|()| stdout.flush())
+                .map_err(|why| {
+                    Failure::new(Exit::Failed, "it couldn't say it listens")
+                        .because(why.to_string())
+                })?;
+        }
+        Ok(relay.serve_until(listener, lend, stops, taken).await)
     });
     // Dropped, the runtime would wait on a lookup for as long as it took.
     runtime.shutdown_timeout(LOOKUPS_GIVEN);
@@ -296,6 +1123,102 @@ fn serve(args: &[String]) -> Result<(), Failure> {
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
-        serve(&context.args)
+        match named(&context.args)?[HAND_OVER].as_deref() {
+            Some(control) => hand_over(control),
+            None => serve(&context.args),
+        }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::places;
+
+    #[test]
+    fn one_socket_unnamed_or_named_by_its_unit_is_pis() {
+        for names in ["", "model-relay-agents.socket"] {
+            assert_eq!(
+                places("1", names),
+                Ok([Some(3), None, None]),
+                "one socket named {names:?} wasn't taken as pi's"
+            );
+        }
+    }
+
+    #[test]
+    fn one_socket_named_the_lends_is_refused_as_leaving_pi_none() {
+        let refused = places("1", "lend");
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("none of them is pi's")),
+            "one socket named the lend's wasn't refused as leaving pi none: {refused:?}"
+        );
+    }
+
+    #[test]
+    fn sockets_are_told_apart_by_their_names_in_any_order() {
+        for (count, names, sorted) in [
+            (
+                "2",
+                "model-relay-agents.socket:lend",
+                [Some(3), Some(4), None],
+            ),
+            (
+                "2",
+                "lend:model-relay-agents.socket",
+                [Some(4), Some(3), None],
+            ),
+            (
+                "2",
+                "control:model-relay-agents.socket",
+                [Some(4), None, Some(3)],
+            ),
+            (
+                "3",
+                "control:lend:model-relay-agents.socket",
+                [Some(5), Some(4), Some(3)],
+            ),
+        ] {
+            assert_eq!(
+                places(count, names),
+                Ok(sorted),
+                "{count} sockets named {names:?} weren't told apart as pi's, the lend's \
+                 and the hand-over's"
+            );
+        }
+    }
+
+    #[test]
+    fn sockets_not_one_pis_and_one_of_each_other_are_refused_saying_their_names() {
+        for (count, names) in [
+            ("2", "a.socket:b.socket"),
+            ("2", "lend:lend"),
+            ("2", ""),
+            ("2", "a.socket:b.socket:lend"),
+            ("3", "lend:control:control"),
+        ] {
+            let refused = places(count, names);
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|why| why.contains(&format!("{names:?}"))),
+                "{count} sockets named {names:?} weren't refused saying their names: \
+                 {refused:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn any_other_count_of_sockets_is_refused_saying_how_many() {
+        for count in ["0", "4", "two"] {
+            let refused = places(count, "lend");
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|why| why.contains(&format!("handed it {count} sockets"))),
+                "{count} sockets weren't refused saying how many: {refused:?}"
+            );
+        }
+    }
 }

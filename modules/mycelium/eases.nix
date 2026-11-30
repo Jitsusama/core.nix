@@ -48,8 +48,9 @@ in
         sessions came in mycelium's #381: where the source the node is built
         from has no line of code for either, the node isn't told to carry
         and the switch warns, rather than the machine refusing to update.
-        Off, the node only writes what it would do. To stop at once, set it
-        false and switch, which restarts the node; a carry it already asked
+        Off, the node only writes what it would do. To stop, set it false
+        and switch; on Linux, where no switch restarts the node, restart it
+        too (systemctl --user restart mycelium). A carry it already asked
         for is the harness's, so it goes on, and the sessions it carried
         stay where they went.
       '';

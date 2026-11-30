@@ -6,11 +6,12 @@
 
 use super::node::node_took;
 use super::*;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::fs;
 use std::io::Write;
 
 mod answered;
+mod apart;
 mod hubs;
 mod sends;
 mod standing;
@@ -55,6 +56,7 @@ impl Place {
             hubs: Vec::new(),
             hubless: None,
             mesh: self.root.join("mesh"),
+            unnamed: None,
         }
     }
 
@@ -429,16 +431,7 @@ fn a_first_run_sends_each_new_pain_to_its_owner_once() {
 #[test]
 fn the_keeper_is_told_not_asked_of_a_pain_sent_to_a_cell_its_list_leaves_to_it() {
     let place = a_told_day("told");
-    let cells = r#"{"Ok":{"Sessions":[
-        {"id":"s-live","address":"ABC123","state":"busy"},
-        {"id":"s-other","address":"GHI789","state":"busy"},
-        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
-    let mut sent: Vec<(String, String, Put)> = Vec::new();
-    let hour = hear_putting(&place.ears(), cells, &mut |to, text, put| {
-        sent.push((to.into(), text.into(), put));
-        Sent::Went
-    })
-    .expect("a run");
+    let (hour, sent) = put_to_three(&place);
     let to_keeper = |put: Put| -> Vec<&str> {
         sent.iter()
             .filter(|(to, text, p)| {
@@ -482,16 +475,55 @@ fn a_told_note_that_did_not_go_is_a_trouble() {
     );
 }
 
+#[test]
+fn the_keeper_hears_nothing_of_a_pain_sent_to_a_cell_whose_work_the_ledgers_dont_hold() {
+    let place = a_day_routed("apart", r#""apart":["abc123"]"#);
+    let (hour, sent) = put_to_three(&place);
+    assert!(
+        sent.iter()
+            .any(|(to, _, put)| to == "ABC123" && *put == Put::Asked),
+        "its owner is still asked: {sent:?}"
+    );
+    let notes: Vec<&str> = sent
+        .iter()
+        .filter(|(to, text, _)| to == "ORCH01" && text.contains(route::FOR_THE_KEEPER))
+        .map(|(_, text, _)| text.as_str())
+        .collect();
+    assert!(
+        notes.len() == 1 && notes[0].contains("sent to GHI789") && !notes[0].contains("ABC123"),
+        "the keeper heard of a pain kept apart from its ledgers, or not of the other: {notes:?}"
+    );
+    assert!(hour.troubles.is_empty(), "a run that went well: {hour:?}");
+}
+
+/// A run at `place` whose node names three live cells, ABC123, GHI789 and
+/// VOID01, and takes every send: its hour, and each send it was put, to
+/// whom, saying what, and how.
+fn put_to_three(place: &Place) -> (Hour, Vec<(String, String, Put)>) {
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"busy"},
+        {"id":"s-other","address":"GHI789","state":"busy"},
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    let mut sent: Vec<(String, String, Put)> = Vec::new();
+    let hour = hear_putting(&place.ears(), cells, &mut |to, text, put| {
+        sent.push((to.into(), text.into(), put));
+        Sent::Went
+    })
+    .expect("a run");
+    (hour, sent)
+}
+
 /// A day of his, with a routes file that tells the keeper of what goes
 /// to ABC123, named in another case, and a pain in GHI789's session.
 fn a_told_day(name: &str) -> Place {
+    a_day_routed(name, r#""told":["abc123"]"#)
+}
+
+/// A day of his, with a routes file holding `more` beside its usual
+/// keys, and a pain in GHI789's session.
+fn a_day_routed(name: &str, more: &str) -> Place {
     let place = Place::new(name);
-    fs::write(
-        place.root.join("state/routes.json"),
-        r#"{"from":"EAR001","fallback":"ORCH01","ledgers":"ORCH01","never":["NEVER1"],
-            "told":["abc123"]}"#,
-    )
-    .expect("routes written");
+    routed(&place, more);
     a_day(&place);
     place.log(
         "src",
@@ -504,6 +536,18 @@ fn a_told_day(name: &str) -> Place {
         )],
     );
     place
+}
+
+/// The usual routes file at `place`, holding `more` beside its keys.
+fn routed(place: &Place, more: &str) {
+    fs::write(
+        place.root.join("state/routes.json"),
+        format!(
+            r#"{{"from":"EAR001","fallback":"ORCH01","ledgers":"ORCH01","never":["NEVER1"],
+                {more}}}"#
+        ),
+    )
+    .expect("routes written");
 }
 
 #[test]
@@ -709,6 +753,74 @@ fn a_pain_the_keeper_carries_later_is_closed() {
     fs::write(place.root.join("asks.jsonl"), line).expect("a ledger");
     let hour = hear(&place.ears(), CELLS, &mut |_, _| true).expect("a second run");
     assert_eq!(hour.open, 0, "carried since: {hour:?}");
+}
+
+/// On 26 November an owner said a pain heard at 10:35 was casual words,
+/// not a hurt, and nothing could close it but its aging out.
+#[test]
+fn a_pain_its_owner_says_was_none_closes_with_why() {
+    let place = Place::new("said-none");
+    place.routes();
+    let said = [user(
+        "a",
+        "2026-11-16T19:50:00.000Z",
+        "no, the drawer forgets its place",
+    )];
+    place.log("src", "s-live", Path::new("/home/j/src"), &said);
+    let hour = hear(&place.ears(), CELLS, &mut |_, _| true).expect("a run");
+    assert_eq!(hour.open, 1, "heard and sent: {hour:?}");
+    let misses = place.root.join("misses.jsonl");
+    let written = fs::read_to_string(&misses).expect("its miss written");
+    let mut line: Value = serde_json::from_str(written.trim()).expect("one line");
+    line["none"] = json!("");
+    line["none_at_ms"] = json!(AT);
+    fs::write(&misses, line.to_string() + "\n").expect("said none without why");
+    let hour = hear(&place.ears(), CELLS, &mut |_, _| true).expect("a second run");
+    assert_eq!(hour.open, 1, "none with no why closes nothing: {hour:?}");
+    // Said three days on, so only the moment its owner's word was read
+    // counts it closed today.
+    let mut later = place.ears();
+    later.at = AT + 3 * DAY_MS;
+    line["none"] = json!("he was describing, not hurt");
+    fs::write(&misses, line.to_string() + "\n").expect("said none");
+    let hour = hear(&later, CELLS, &mut |_, _| true).expect("a third run");
+    assert_eq!(
+        (hour.open, hour.closed),
+        (0, 1),
+        "its owner's word closed it: {hour:?}"
+    );
+    let kept = place.heard();
+    assert_eq!(
+        (kept[0].none.as_deref(), kept[0].closed_at),
+        (Some("he was describing, not hurt"), Some(later.at)),
+        "why it was none, or when it was read, wasn't kept with it"
+    );
+    assert_eq!(
+        kept[0].closed_by, None,
+        "no landing is said to have closed it"
+    );
+    // Its owner takes the none back by naming a test in its place.
+    let mut tested = line.clone();
+    let fields = tested.as_object_mut().expect("a line of fields");
+    fields.remove("none");
+    fields.remove("none_at_ms");
+    tested["test"] = json!("core modules/p tests/p.rs a_case");
+    fs::write(&misses, tested.to_string() + "\n").expect("a test named");
+    // Three days on, a pain nobody took up and whose thread was never seen
+    // counts as lost rather than open, so it stands again as lost.
+    let hour = hear(&later, CELLS, &mut |_, _| true).expect("a fourth run");
+    let kept = place.heard();
+    assert_eq!(
+        (
+            hour.open,
+            hour.lost,
+            hour.closed,
+            kept[0].none.as_deref(),
+            kept[0].closed_at
+        ),
+        (0, 1, 0, None, None),
+        "a none its owner took back left the pain closed: {hour:?}"
+    );
 }
 
 #[test]

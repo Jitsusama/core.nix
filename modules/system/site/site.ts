@@ -1,23 +1,22 @@
 // Your machines, now: each machine Joel runs, and what it carries of the
-// mycelium, the network and the code, as the system daemon holds them. A
-// headline counts the machines and says how they stand, a list under it
+// mycelium, the network and the code, as the system daemon holds them. The
+// head's lede counts the machines and says how they stand, a list under it
 // names everything worth a look, the bridge draws them, each a pier, and
-// each machine has a section of its own below, with the other three parts
-// after them.
+// each machine has its own section below, the other three parts after them.
 // It watches the daemon's summary, parts and things over the sites'
 // server, so a machine redraws the moment its owner's answer moves, and
-// the line under the headline says whether what it shows is live and
-// since when. The cursor is focus: j and k move it through every row, and
+// the head's standing line says whether what it shows is live and since
+// when. The cursor is focus: j and k move it through every row, and
 // Return follows the link it is on.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { hasOwnKeys, listen, toggle } from "../../local-sites/kit/keys.ts";
 import { Held } from "../../local-sites/kit/records.ts";
-import { clockTime, said } from "../../local-sites/kit/status.ts";
+import { clockTime, said, tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { askedOf, landingOf, recordsOf, type Watch } from "./address.ts";
 import { bridgeOf } from "./bridge.ts";
-import { cursorOver } from "./cursor.ts";
+import { clearOf, cursorOver } from "./cursor.ts";
 import {
   awayOf,
   headlineOf,
@@ -32,7 +31,7 @@ import {
 } from "./draw.ts";
 import { keptOf, looksOf } from "./looks.ts";
 import { machineHeadline, whenSaid } from "./machine.ts";
-import { allTold, type System, systemOf, type Thing } from "./model.ts";
+import { allTold, type System, systemOf, thingsHeld } from "./model.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
 function element<T extends Element>(selector: string, kind: new () => T): T {
@@ -44,36 +43,25 @@ function element<T extends Element>(selector: string, kind: new () => T): T {
 }
 
 const list = element("#parts", HTMLDivElement);
-const title = element("#headline", HTMLHeadingElement);
+const title = element("#headline", HTMLParagraphElement);
 const looks = element("#looks", HTMLDivElement);
 const standingLine = element("#standing", HTMLParagraphElement);
 const standingWords = element("#standing-words", HTMLSpanElement);
+const readAt = element("#read-at", HTMLSpanElement);
 const bridge = element("#bridge", HTMLElement);
 const places = element("#places", HTMLElement);
 const note = element("#note", HTMLParagraphElement);
 const keys = element("#keys", HTMLDialogElement);
-const mast = element(".mast", HTMLElement);
+clearOf(element(".mast", HTMLElement));
 
-// Whatever the keys land on stays clear of the masthead, however many lines
-// it wraps to. On a phone it scrolls away with the page, so nothing need
-// clear it there.
-const clearOfMast = new ResizeObserver(() => {
-  const sticks = getComputedStyle(mast).position === "sticky";
-  // Its height rounded up, since offsetHeight rounds a fraction down and
-  // leaves a row that sliver under it.
-  document.documentElement.style.scrollPaddingBlockStart = sticks
-    ? `${Math.ceil(mast.getBoundingClientRect().height)}px`
-    : "0px";
-});
-clearOfMast.observe(mast);
-
-const KINDS = ["summary", "part", "machine"] as const;
+const KINDS = ["summary", "part", "machine", "builder"] as const;
 // What each watch holds: the Held its follow keeps, which is the one it
 // folds each answer into, so the page reads that one and makes none.
 const held: { [kind in (typeof KINDS)[number]]: Held } = {
   summary: new Held(),
   part: new Held(),
   machine: new Held(),
+  builder: new Held(),
 };
 const standings = new Map<string, Standing>();
 // The watches that have told their records whole, since a watch answers
@@ -82,6 +70,8 @@ const told = new Set<string>();
 // How long the page waits for every watch before it draws what it has, so
 // one stuck connecting never leaves it blank.
 const PATIENCE = 5000;
+// The page is shown once it first draws, or at site.css's cap, which index.html reads.
+const show = (): void => document.documentElement.classList.remove("waits");
 let waiting = true;
 setTimeout(() => {
   waiting = false;
@@ -124,7 +114,10 @@ function when(at: string): string {
   return whenSaid(at, Date.now());
 }
 
-/** The worst of the three watches' states, the one the page says. */
+/**
+ * The worst of the four watches' states, the one the page says: the
+ * builders' among them, since a page whose builders aren't live isn't.
+ */
 function standing(): Standing | undefined {
   const order = ["broken", "stale", "connecting", "live"];
   return [...standings.values()].sort(
@@ -138,17 +131,16 @@ function sayWhen(): void {
   const words: string[] = [];
   if (system !== undefined) {
     const at = Date.parse(system.readAt);
-    words.push(
-      system.machine,
-      Number.isNaN(at) ? "read at an unknown time" : `read ${clockTime(at)}`,
-    );
+    words.push(system.machine);
+    readAt.textContent = Number.isNaN(at) ? " Read at an unknown time." : ` Read ${clockTime(at)}.`;
   }
   if (now !== undefined) {
     words.push(now.state === "live" ? "live" : said(now));
   }
-  standingWords.textContent =
-    words.length === 0 ? "Reaching the system daemon." : `${words.join(" · ")}.`;
-  standingLine.dataset["state"] = now?.state ?? "connecting";
+  const state = now?.state ?? "connecting";
+  const spoken = words.length === 0 ? "Reaching the system daemon." : `${words.join(" · ")}.`;
+  tell(standingWords, spoken, state);
+  standingLine.dataset["state"] = state;
   const problems = [...(system?.unread ?? []), ...heard.values()];
   const unreadNote = problems.length > 0 ? `Couldn't read: ${problems.join("; ")}.` : "";
   const kept = system === undefined ? "" : keptOf(system);
@@ -290,8 +282,7 @@ function landAsked(read: System, overdue = Date.now() - askedSince >= PATIENCE):
     return;
   }
   const records = recordsOf(read, machineWatch(), overdue);
-  const names = (things: readonly Thing[]): string[] => things.map((thing) => thing.name);
-  const landing = landingOf(names(reachedOf(read)), asked, records, names(awayOf(read)));
+  const landing = landingOf(reachedOf(read), asked, records, awayOf(read));
   if (landing.waits) {
     return;
   }
@@ -322,7 +313,7 @@ function draw(): void {
     sayWhen();
     return;
   }
-  system = systemOf(held.summary, held.part, held.machine);
+  system = systemOf(held.summary, held.part, thingsHeld(held.machine, held.builder));
   sayWhen();
   if (system === undefined) {
     return;
@@ -337,6 +328,7 @@ function draw(): void {
   drawParts(system);
   landAsked(system);
   markPlace();
+  show();
 }
 
 ask();

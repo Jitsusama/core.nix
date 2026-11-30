@@ -122,6 +122,10 @@ def played(session: Session) -> dict[int, float]:
     heard = session.levels("pebble")
     session.run("systemctl --user start pebble-x-plus-tuning")
     session.tuning_ready()
+    # Every test's change in dB divides by these, so one unheard fails here, saying so.
+    assert all(value > HEARD for value in heard.values()), (
+        f"a tone played with the tuning stopped went unheard: {heard}"
+    )
     return heard
 
 
@@ -132,7 +136,7 @@ def test_the_tuning_starts_with_pipewire(session: Session) -> None:
 
 def test_without_the_tuning_the_speakers_hear_what_was_played(played: dict[int, float]) -> None:
     """Without the tuning, the speakers hear what was played."""
-    assert all(value > HEARD for value in played.values())
+    assert all(value > HEARD for value in played.values()), f"a tone went unheard: {played}"
 
 
 def test_the_speakers_hear_the_tuning(session: Session, played: dict[int, float]) -> None:
@@ -163,7 +167,7 @@ def test_plugged_back_in_the_speakers_hear_the_tuning_again(
         timeout=LINKING,
     )
     heard = session.levels("pebble")
-    assert all(value > HEARD for value in heard.values())
+    assert all(value > HEARD for value in heard.values()), f"a tone went unheard: {heard}"
     assert abs(decibels(heard[KEPT_TONE], played[KEPT_TONE])) < UNCHANGED
     assert decibels(heard[CUT_TONE], played[CUT_TONE]) < CUT
 
@@ -172,6 +176,9 @@ def test_the_headphones_hear_what_was_played(session: Session, played: dict[int,
     """The headphones hear what was played."""
     session.run("pactl set-default-sink headphones")
     heard = session.levels("headphones")
-    assert all(
-        abs(decibels(heard[frequency], played[frequency])) < UNCHANGED for frequency in TONES
+    assert all(value > HEARD for value in heard.values()), f"a tone went unheard: {heard}"
+    changed = {frequency: decibels(heard[frequency], played[frequency]) for frequency in TONES}
+    assert all(abs(change) < UNCHANGED for change in changed.values()), (
+        "the headphones changed tones by these dB: "
+        f"{ {frequency: round(change, 2) for frequency, change in changed.items()} }"
     )

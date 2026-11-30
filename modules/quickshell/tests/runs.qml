@@ -10,7 +10,9 @@
 // it, and Return goes to its window; stepping in lists its participants,
 // and one with an answer opens it in a terminal; while the screen is
 // shared no amount shows; and typing finds a run by the change or its id,
-// typing on looking through only what the letters before it matched.
+// typing on looking through only what the letters before it matched; and
+// a row is keyed as its record is, but never as one of the launcher's own
+// kinds.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
 import qs
 import Quickshell
@@ -192,15 +194,16 @@ ShellRoot {
                 pool === "fleet-live, council on core.nix#380, fleet-new", pool);
             const since = names(runs.search("coun").rows);
             expect("found through an update", since === "council on core.nix#380", since);
-            // A run come since that the letters match is found as typing goes on,
-            // as the row the list now holds, never an earlier list's.
+            // A run come since that the letters match is found as typing goes
+            // on. That it's found as the row the list now holds, never an
+            // earlier list's, is shown by the letter-at-a-time loop below,
+            // where the one at work's row is made again before each letter.
             runs.records = runs.records.concat([{ key: "run:fleet.council-late", kind: "run",
                 id: "fleet.council-late", about: "council-late", parent: "s-gone",
                 state: "done" }]);
             const late = runs.search("counc").rows;
             expect("a run come since, found as typing goes on",
-                names(late).includes("council-late")
-                    && late.every(row => runs.all.includes(row)), names(late));
+                names(late).includes("council-late"), names(late));
 
             // Typed on a letter at a time, with a session coming or going
             // between letters to make the one at work's row again, each
@@ -253,6 +256,37 @@ ShellRoot {
             const judged = runs.everything();
             expect("its kind as the harness wrote it", names(judged) === "judge on core.nix#381",
                 names(judged));
+
+            // A round named as what every object inherits is a review, not a
+            // function said in its row.
+            runs.records = [{ key: "run:review.constructor-1", kind: "run",
+                id: "review.constructor-1", about: "core.nix#382", parent: "s-gone",
+                state: "done" }];
+            const inherited = runs.everything();
+            expect("a round named constructor is a review",
+                names(inherited) === "review on core.nix#382", names(inherited));
+
+            // A run's row is keyed as its record is, but never as one of the
+            // launcher's own kinds, which the journal says whole as its ids
+            // (Presented.keyServed), while the run read keeps the node's key.
+            expect("a run's row keyed as its record is",
+                inherited[0].key === "run:review.constructor-1", inherited[0].key);
+            runs.records = [{ key: "place:emoji", kind: "run", id: "fleet.claims",
+                about: "claims", parent: "s-gone", state: "done" }];
+            const claiming = runs.everything()[0];
+            expect("but one claiming a place is kept under the node's row:",
+                claiming.key === "row:place:emoji", claiming.key);
+            expect("while the run keeps the node's own key", runs.runs[0].key === "place:emoji",
+                runs.runs[0].key);
+
+            // A run whose session is named as what every object inherits
+            // has failed once that session is gone, as any other.
+            runs.records = [{ key: "run:fleet.orphan", kind: "run", id: "fleet.orphan",
+                about: "orphan", parent: "constructor", state: "running", since: "",
+                members: [{ id: "z", state: "running", model: "anthropic/opus" }] }];
+            const [orphan] = runs.everything();
+            expect("one whose session named constructor is gone has failed",
+                orphan?.glyph === Theme.glyph.failed, orphan?.glyph);
             Qt.callLater(() => Qt.exit(0));
         } catch (error) {
             fail(error.message);

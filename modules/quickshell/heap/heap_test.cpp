@@ -26,22 +26,28 @@
 // stores after them, reading back as they were made
 // (qtdeclarative-small-runs-split-first.patch); and what's made after a
 // sweep over chunks half and a quarter full fills the half-full ones, so the
-// others empty and are freed once what they kept is let go
-// (qtdeclarative-chunks-fullest-filled-first.patch). Its census counts all that's
-// live and names a shape kept by its property names, but no key taken from
-// data. Its holders count names the property that keeps the most first,
+// others empty and are freed once what they kept is let go, and a sweep
+// leaves each bin's runs fullest chunk first and the list it sorted them by
+// empty (qtdeclarative-chunks-fullest-filled-first.patch). Its census counts
+// all that's live and names a shape kept by its property names, but no key
+// taken from data. Its holders count names the property that keeps the most first,
 // each by the file declaring it and its folder, counts what the engine
 // keeps and what it had no time to name apart, and leaves no mark behind:
 // asked twice it says the same, and what was counted and then let go is
 // collected; and it counts nothing during a collection or over a mark it
-// didn't set. And what it says of jemalloc, which
+// didn't set. What it says letting go of a holder frees outside the heap,
+// the text of the strings that holder alone keeps, is about what a
+// collection takes from there once it's let go; text one of its strings
+// shares with another holder's is none of it, and text only its own strings
+// share is counted once. And what it says of jemalloc, which
 // the test is linked with as Quickshell is: what's in use grows by a block
 // kept, and what's freed and kept by one let go, and neither is more than
 // what's resident. And where it stands, read without a
 // walk, is where weigh() says the collector starts, and says a collection
 // under way while one is left between its slices, and none once it's
-// ended. It exits 0 once all of it holds, and otherwise 1, saying what
-// didn't. Long because each case reads one
+// ended; and one asked in slices starts no second while it runs and says
+// it's ended once, run out or finished by gc(). It exits 0 once all of it
+// holds, and otherwise 1, saying what didn't. Long because each case reads one
 // engine's heap through the same helpers, in the one program linked with
 // Qt's private engine and jemalloc as the shell is: split, each part would
 // build and link that again.
@@ -446,11 +452,11 @@ qint64 sweepsOf(const QJSEngine &engine) {
 
 // Whether a burst kept past twice the room, growing the chunks by
 // BURST_ROOMS rooms, collects at least once and no more than once for
-// each room it grows by, with `litter` objects made and dropped after a
-// collection and before the first ask since it, on a heap holding over
-// twice what's live in runs too small for it, as Joel's shell held 201
-// to 209 MB for 63 to 68 live. With none, its ask stands for the
-// closing's, straight after the closing's collection. With some, it
+// each room it grows by and once besides, with `litter` objects made
+// and dropped after a collection and before the first ask since it, on
+// a heap holding over twice what's live in runs too small for it, as
+// Joel's shell held 201 to 209 MB for 63 to 68 live. With none, its ask
+// stands for the closing's, straight after the closing's collection. With some, it
 // stands for an ask taking the baseline with garbage made since the last
 // sweep: an opening's after a collection run while the launcher was shut
 // or still parting, or a fresh shell's first.
@@ -517,7 +523,8 @@ bool pacesABurstPastTheRoom(int litter) {
     if (!made || !unswept || !holedThrough || grown.chunks < upTo || !paced)
         std::fprintf(stderr,
                      "FAIL a burst kept past twice the room collects at least once and no more "
-                     "than once for each room it grows by, with %d dropped before the ask: "
+                     "than once for each room it grows by and once besides, with %d dropped "
+                     "before the ask: "
                      "%lld collections over %.2f to %.2f MB of chunks, up to %.2f, swept %.2f "
                      "then %.2f MB, collecting at %.2f then %.2f MB, %.2f MB unswept at the "
                      "ask; made %s, unswept %s, holed throughout %s\n",
@@ -535,7 +542,7 @@ bool pacesABurstPastTheRoom(int litter) {
 // did; sweeps that keep less cap it there too rather than wrapping past
 // it; and each slot kept beyond moves it by two, as Qt lets what's used
 // grow.
-bool roomCapsWhatsKept() {
+bool ceilingFollowsWhatsKept() {
     QJSEngine engine;
     Heap heap(&engine);
     const QJSValue few = keepScattered(engine);
@@ -548,6 +555,10 @@ bool roomCapsWhatsKept() {
                        "return 0; })()")
             .arg(KEPT / 10));
     const double usedAtAsk = usedNowOf(engine);
+    // Before any room is asked, Qt's own limit stands and no rooms cap it.
+    const QVariantMap unasked = heap.standing();
+    const bool noRoomSaid = unasked.value(QStringLiteral("roomsCapAt")).toDouble() < 0 &&
+                            unasked.value(QStringLiteral("collectsBy")) == QStringLiteral("sweep");
     heap.leaveRoom(SMALL_ROOM_MB);
     const Room asked = roomOf(heap);
     QV4::MemoryManager *manager = engine.handle()->memoryManager;
@@ -561,6 +572,12 @@ bool roomCapsWhatsKept() {
     const double slotMb = static_cast<double>(QV4::Chunk::SlotSize) / mb;
     const double cap =
         static_cast<double>(manager->slotsHeldWhenRoomLeft) * slotMb + 2 * SMALL_ROOM_MB;
+    // Where standing() says the rooms alone cap the chunks, which a
+    // closing's line puts beside where the collector starts, and that the
+    // room past what's held sets it at the ask, which is nearer.
+    const QVariantMap atAsk = heap.standing();
+    const double roomsAt = atAsk.value(QStringLiteral("roomsCapAt")).toDouble();
+    const QString byAtAsk = atAsk.value(QStringLiteral("collectsBy")).toString();
     QStringList values;
     for (int each = 0; each < BURST_VALUES; each++)
         values << QStringLiteral("v%1: i").arg(each);
@@ -577,21 +594,32 @@ bool roomCapsWhatsKept() {
     const double grown = roomOf(heap).chunks;
     // What the sweeps left, as if they kept this many slots in all.
     const std::size_t icSwept = manager->icAllocator.usedSlotsAfterLastSweep;
+    // Which limit standing() says set it after each, kept as they're read.
+    QStringList by;
     const auto collectsAtWith = [&](std::size_t swept) {
         const std::size_t ic = std::min(icSwept, swept);
         manager->icAllocator.usedSlotsAfterLastSweep = ic;
         manager->blockAllocator.usedSlotsAfterLastSweep = swept - ic;
         manager->keepRoom();
+        by << heap.standing().value(QStringLiteral("collectsBy")).toString();
         return static_cast<double>(manager->heldBeforeCollecting()) / mb;
     };
     const std::size_t beyond = static_cast<std::size_t>(SMALL_ROOM_MB / 4 / slotMb);
     const double same = collectsAtWith(sweptAsked);
     const double less = collectsAtWith(sweptAsked / 2);
     const double more = collectsAtWith(sweptAsked + beyond);
+    // Once the sweeps keep more, the collector starts past the rooms' cap,
+    // which still says where the rooms alone would have held it.
+    const double roomsAtMore = heap.standing().value(QStringLiteral("roomsCapAt")).toDouble();
     engine.collectGarbage();
     const double moved = 2 * static_cast<double>(beyond) * slotMb;
+    const QStringList byWanted = {QStringLiteral("rooms"), QStringLiteral("rooms"),
+                                  QStringLiteral("kept")};
+    const bool said = noRoomSaid && byAtAsk == QStringLiteral("room") && by == byWanted &&
+                      std::abs(roomsAtMore - cap) < SAME_MB && more > roomsAtMore + SAME_MB;
     const bool holds = made && fromTheSweep && grown >= upTo && std::abs(same - cap) < SAME_MB &&
-                       std::abs(less - cap) < SAME_MB && std::abs(more - cap - moved) < SAME_MB;
+                       std::abs(less - cap) < SAME_MB && std::abs(more - cap - moved) < SAME_MB &&
+                       std::abs(roomsAt - cap) < SAME_MB && said;
     if (!holds)
         std::fprintf(stderr,
                      "FAIL the ceiling is twice the room past what was held at the ask, and "
@@ -599,11 +627,13 @@ bool roomCapsWhatsKept() {
                      "%.2f MB at the ask, %.2f kept by the last sweep of %.2f in use, grown "
                      "to %.2f; "
                      "collecting at %.2f, %.2f and %.2f MB for sweeps keeping as much, half "
-                     "and %.2f MB more, against %.2f, %.2f and %.2f; made %s, from the sweep "
-                     "%s\n",
+                     "and %.2f MB more, against %.2f, %.2f and %.2f; the rooms alone at %.2f, "
+                     "then %.2f; set by %s at the ask and %s after, wanting room and rooms, "
+                     "rooms, kept; none asked said %s; made %s, from the sweep %s\n",
                      asked.chunks, sweptAskedMb, usedAtAsk, grown, same, less, more, moved / 2, cap,
-                     cap,
-                     cap + moved, made ? "yes" : "no", fromTheSweep ? "yes" : "no");
+                     cap, cap + moved, roomsAt, roomsAtMore, qPrintable(byAtAsk),
+                     qPrintable(by.join(QStringLiteral(", "))), noRoomSaid ? "rightly" : "wrongly",
+                     made ? "yes" : "no", fromTheSweep ? "yes" : "no");
     return holds;
 }
 
@@ -1283,6 +1313,79 @@ bool sortsEachBinFullestFirst() {
     return tried && intact && ordered;
 }
 
+// How many stores of 1024 values, 260 slots each, about seven to a chunk,
+// the case of the sort list keeps, so its sweep keeps a few dozen chunks.
+constexpr int SORTED_STORES = 200;
+
+// Whether a sweep leaves empty the list it sorts the kept chunks by, in
+// both allocators, read straight after a collection that kept chunks
+// holding what's made. The list keeps its room from sweep to sweep, so one
+// left holding what it sorted holds chunks a later sweep may free, which
+// nothing reads now but the next change to the sweep could. It holds only
+// if each allocator's list has room for what its sweep kept, which only a
+// sort leaves, since it puts every chunk kept in the list and empties it
+// without giving back its room, so a Qt whose collection stopped sorting,
+// or sweeping, fails it rather than passing with nothing sorted. The
+// stores make the objects' allocator keep a few dozen chunks, more than a
+// fresh engine's own objects fill, so its list's room can only have grown
+// in this sweep, and a list left holding them shows plainly. The shapes'
+// allocator keeps at least the chunk of the engine's own shapes, and its
+// list, as the objects' is, must have room for every chunk its sweep kept.
+// Why it went untried is said apart: the stores' script failing, too few
+// chunks kept to try, or a list without room for what its sweep kept.
+bool emptiesTheSortList() {
+    QJSEngine engine;
+    Heap heap(&engine);
+    heap.leaveRoom(ROOM_MB);
+    const QJSValue kept = engine.evaluate(
+        QStringLiteral("(() => { const kept = []; for (let i = 0; i < %1; i++) "
+                       "kept.push(new Array(1024)); return kept; })()")
+            .arg(SORTED_STORES));
+    engine.collectGarbage();
+    const QV4::MemoryManager *manager = engine.handle()->memoryManager;
+    const QV4::BlockAllocator &objects = manager->blockAllocator;
+    const QV4::BlockAllocator &shapes = manager->icAllocator;
+    // Seven stores to a chunk keep about 29 of them.
+    constexpr auto objectsFloor = static_cast<std::size_t>(SORTED_STORES / 10);
+    const bool enoughKept = objects.chunks.size() >= objectsFloor && !shapes.chunks.empty();
+    // Each list must have room for every chunk its sweep kept, the shapes' as the objects'.
+    const bool objectsRoom = objects.byUse.capacity() >= objects.chunks.size();
+    const bool shapesRoom = shapes.byUse.capacity() >= shapes.chunks.size();
+    const bool tried = !kept.isError() && enoughKept && objectsRoom && shapesRoom;
+    const bool emptied = objects.byUse.empty() && shapes.byUse.empty();
+    const char *roomless = "both lists had";
+    if (objectsRoom)
+        roomless = "the shapes' list had";
+    else if (shapesRoom)
+        roomless = "the objects' list had";
+    if (!tried && kept.isError())
+        std::fprintf(stderr,
+                     "FAIL a sweep sorted the chunks it kept, the objects' few dozen and the "
+                     "shapes' one or more: the script making the stores failed, %s\n",
+                     qPrintable(kept.toString()));
+    else if (!tried && !enoughKept)
+        std::fprintf(stderr,
+                     "FAIL a sweep sorted the chunks it kept, the objects' few dozen and the "
+                     "shapes' one or more: too few were kept to try, the objects' %zu against "
+                     "a floor of %zu and the shapes' %zu against 1\n",
+                     objects.chunks.size(), objectsFloor, shapes.chunks.size());
+    else if (!tried)
+        std::fprintf(stderr,
+                     "FAIL a sweep sorted the chunks it kept, the objects' few dozen and the "
+                     "shapes' one or more: %s too little room for the chunks kept, the objects' "
+                     "list with room for %zu beside %zu chunks kept and the shapes' with room "
+                     "for %zu beside %zu\n",
+                     roomless, objects.byUse.capacity(), objects.chunks.size(),
+                     shapes.byUse.capacity(), shapes.chunks.size());
+    else if (!emptied)
+        std::fprintf(stderr,
+                     "FAIL a sweep leaves the list it sorts kept chunks by empty: the objects' "
+                     "list held %zu beside %zu chunks kept, and the shapes' %zu beside %zu\n",
+                     objects.byUse.size(), objects.chunks.size(), shapes.byUse.size(),
+                     shapes.chunks.size());
+    return tried && emptied;
+}
+
 bool expect(const char *what, bool holds, const Weight &before, const Weight &after) {
     if (!holds)
         std::fprintf(stderr,
@@ -1626,6 +1729,62 @@ bool saysOneUnderWay() {
                      running ? "yes" : "no", qPrintable(during.toString()),
                      qPrintable(after.toString()));
     return said;
+}
+
+// Delivers what the event loop has queued until no collection is under way,
+// as the shell's loop would between its own work, at most so many times.
+constexpr int MOST_TURNS = 100000;
+void turnUntilCollected(const QV4::MemoryManager &manager) {
+    for (int turn = 0; turn < MOST_TURNS && manager.gcStateMachine->inProgress(); ++turn)
+        QCoreApplication::processEvents();
+    // A cycle gc() finished leaves its next slice's call queued, which says
+    // it's ended, queued in turn, outside the call it came in.
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+}
+
+// Whether collectInSlices() starts a collection left between its slices,
+// refuses a second while it runs, so the launcher's idle collection never
+// starts two, and says it's ended once, with each slice timed, whether the
+// event loop runs it to its end or gc() finishes it, as a closing's
+// collection does one left running.
+bool collectsInSlices() {
+    QJSEngine engine;
+    Heap heap(&engine);
+    const QJSValue few = keepScattered(engine);
+    QV4::MemoryManager *manager = engine.handle()->memoryManager;
+    const std::chrono::microseconds slice = manager->gcStateMachine->timeLimit;
+    manager->gcStateMachine->timeLimit = A_MOMENT;
+    int ended = 0;
+    QObject::connect(&heap, &Heap::slicesEnded, [&ended] { ++ended; });
+    const bool started = heap.collectInSlices();
+    const bool running = manager->gcStateMachine->inProgress();
+    const bool again = heap.collectInSlices();
+    const int endedEarly = ended;
+    turnUntilCollected(*manager);
+    const QVariantMap sliced = heap.slices();
+    const int endedOnce = ended;
+    const bool restarted = heap.collectInSlices();
+    engine.collectGarbage();
+    const bool finished = !manager->gcStateMachine->inProgress();
+    turnUntilCollected(*manager);
+    manager->gcStateMachine->timeLimit = slice;
+    const double total = sliced.value(QStringLiteral("total")).toDouble();
+    const double longest = sliced.value(QStringLiteral("longest")).toDouble();
+    const int count = sliced.value(QStringLiteral("slices")).toInt();
+    const bool held = started && running && !again && endedEarly == 0 && endedOnce == 1 &&
+                      count > 1 && longest > 0 && total >= longest && restarted && finished &&
+                      ended == 2;
+    if (!held)
+        std::fprintf(stderr,
+                     "FAIL collectInSlices() starts one collection left between its slices, "
+                     "refuses a second and says each ended once: started %s, left running %s, "
+                     "a second started %s, ended %d then %d times, %d slices, the longest "
+                     "%.3f of %.3f ms, started again %s, finished by gc() %s, ended %d in all\n",
+                     started ? "yes" : "no", running ? "yes" : "no", again ? "yes" : "no",
+                     endedEarly, endedOnce, count, longest, total, restarted ? "yes" : "no",
+                     finished ? "yes" : "no", ended);
+    return held;
 }
 
 // How many items the holders test's largest property keeps, a dictionary
@@ -2007,6 +2166,132 @@ bool freesWhatItAloneHolds() {
     return held;
 }
 
+// How many strings the test of what's freed outside the heap keeps under
+// one property, and how many characters each is past its number, so that
+// each keeps about 8 KB of text outside the heap, and all of them together
+// about 16 MB.
+constexpr int TEXTS = 2000;
+constexpr int TEXT_LENGTH = 4096;
+constexpr double TEXT_MB =
+    static_cast<double>(TEXTS) * TEXT_LENGTH * sizeof(char16_t) / (1024.0 * 1024.0);
+
+// How many characters long the text is that the same test shares between
+// heap strings read into script from one QString, about 2 MB of it.
+constexpr int SHARED_LENGTH = 1000000;
+constexpr double SHARED_MB =
+    static_cast<double>(SHARED_LENGTH) * sizeof(char16_t) / (1024.0 * 1024.0);
+
+// What the heap holds outside it once a collection has run, in megabytes.
+double outsideOnceCollected(QJSEngine &engine, const Heap &heap) {
+    engine.collectGarbage();
+    return heap.weigh().value(QStringLiteral("outside")).toDouble();
+}
+
+// The megabytes a freedBy() line says go outside the heap, as it prints
+// them, or nothing where it doesn't say.
+QString saidOutside(const QString &line) {
+    static const QRegularExpression outside(QStringLiteral(" and ([0-9.]+) MB outside it"));
+    const QRegularExpressionMatch match = outside.match(line);
+    return match.hasMatch() ? match.captured(1) : QString();
+}
+
+// Megabytes as freedBy()'s line prints them: whole from ten, a tenth below.
+QString printedMB(double mb) { return QString::number(mb, 'f', mb >= 10 ? 0 : 1); }
+
+// Whether freedBy() counts the text a property's strings alone keep outside
+// the heap: about what weigh() says outside falls by once it's let go and a
+// collection runs, each string made apart so none shares another's text;
+// of text three heap strings share, each read into script from one
+// QString, none for a property holding one of them or for one holding two,
+// since the third keeps the text, so its count of holders is what's held
+// to rather than any two of them; of text two share, the text once for a
+// property holding both, since it goes with them; and says each in its
+// line as many megabytes as it answers.
+bool freesTheTextItAloneHolds() {
+    QTemporaryDir shell;
+    QDir files(shell.path());
+    const bool wrote =
+        files.mkdir(QStringLiteral("pieces")) && files.cd(QStringLiteral("pieces")) &&
+        written(files, QStringLiteral("Texts.qml"),
+                QStringLiteral("import QtQml\nQtObject {\n    property var texts: []\n"
+                               "    property var oneCopy: null\n"
+                               "    property var bothCopies: []\n"
+                               "    property var everyCopy: []\n"
+                               "    function letTextsGo() { texts = []; }\n"
+                               "    function keepOne(text) { oneCopy = text; }\n"
+                               "    function keepBoth(text) { bothCopies.push(text); }\n"
+                               "    function keepEvery(text) { everyCopy.push(text); }\n"
+                               "    Component.onCompleted: {\n"
+                               "        for (let i = 0; i < %1; i++)\n"
+                               "            texts.push('x'.repeat(%2) + i);\n"
+                               "    }\n}\n")
+                    .arg(TEXTS)
+                    .arg(TEXT_LENGTH));
+    if (!wrote) {
+        std::fprintf(stderr, "FAIL the text test's file wasn't written in %s\n",
+                     qPrintable(shell.path()));
+        return false;
+    }
+    QQmlEngine engine;
+    Heap heap(&engine);
+    QQmlComponent component(&engine,
+                            QUrl::fromLocalFile(files.filePath(QStringLiteral("Texts.qml"))));
+    const std::unique_ptr<QObject> made(component.create());
+    if (!made) {
+        std::fprintf(stderr, "FAIL the text test's object wasn't made: %s\n",
+                     qPrintable(component.errorString()));
+        return false;
+    }
+    // Each call reads the QString into script anew, as a heap string of its
+    // own over the same text, so once the QString is gone those strings are
+    // all that hold the text.
+    {
+        const QString three(SHARED_LENGTH, QLatin1Char('t'));
+        QMetaObject::invokeMethod(made.get(), "keepBoth", Q_ARG(QVariant, QVariant(three)));
+        QMetaObject::invokeMethod(made.get(), "keepBoth", Q_ARG(QVariant, QVariant(three)));
+        QMetaObject::invokeMethod(made.get(), "keepOne", Q_ARG(QVariant, QVariant(three)));
+        const QString two(SHARED_LENGTH, QLatin1Char('s'));
+        QMetaObject::invokeMethod(made.get(), "keepEvery", Q_ARG(QVariant, QVariant(two)));
+        QMetaObject::invokeMethod(made.get(), "keepEvery", Q_ARG(QVariant, QVariant(two)));
+    }
+    const double before = outsideOnceCollected(engine, heap);
+    const QVariantMap texts = heap.freedBy(QStringLiteral("pieces/Texts.qml texts"));
+    const QVariantMap oneCopy = heap.freedBy(QStringLiteral("pieces/Texts.qml oneCopy"));
+    const QVariantMap bothCopies = heap.freedBy(QStringLiteral("pieces/Texts.qml bothCopies"));
+    const QVariantMap everyCopy = heap.freedBy(QStringLiteral("pieces/Texts.qml everyCopy"));
+    const bool cleared = !anyMarked(engine.handle()->memoryManager);
+    QMetaObject::invokeMethod(made.get(), "letTextsGo");
+    const double fell = before - outsideOnceCollected(engine, heap);
+    const double textsMB = texts.value(QStringLiteral("outside")).toDouble();
+    const double oneMB = oneCopy.value(QStringLiteral("outside")).toDouble();
+    const double bothMB = bothCopies.value(QStringLiteral("outside")).toDouble();
+    const double everyMB = everyCopy.value(QStringLiteral("outside")).toDouble();
+    const QString line = texts.value(QStringLiteral("said")).toString();
+    const QString everyLine = everyCopy.value(QStringLiteral("said")).toString();
+    const bool frees = texts.value(QStringLiteral("held")).toBool() && fell > TEXT_MB / 2 &&
+                       std::abs(textsMB - fell) <= fell / 5;
+    const bool shared = oneCopy.value(QStringLiteral("held")).toBool() &&
+                        bothCopies.value(QStringLiteral("held")).toBool() &&
+                        oneMB < SHARED_MB / 50 && bothMB < SHARED_MB / 50;
+    const bool once = everyCopy.value(QStringLiteral("held")).toBool() &&
+                      std::abs(everyMB - SHARED_MB) <= SHARED_MB / 5;
+    const bool said =
+        saidOutside(line) == printedMB(textsMB) && saidOutside(everyLine) == printedMB(everyMB);
+    const bool held = frees && shared && once && said && cleared;
+    if (!held)
+        std::fprintf(stderr,
+                     "FAIL freedBy() counts the text a property's strings alone keep outside "
+                     "the heap, about what falls there once it's let go, none of text three "
+                     "strings share for one or two of them, and text two strings it holds "
+                     "share once, each said as answered: texts %.2f MB outside against %.2f MB "
+                     "fallen there (%.2f made), one of three copies %.2f and two of three "
+                     "%.2f MB, every copy %.2f MB against %.2f shared, cleared %s: %s; every "
+                     "copy: %s\n",
+                     textsMB, fell, TEXT_MB, oneMB, bothMB, everyMB, SHARED_MB,
+                     cleared ? "yes" : "no", qPrintable(line), qPrintable(everyLine));
+    return held;
+}
+
 // How many objects each object made in script holds in the test of what
 // the sweep takes anyway.
 constexpr int DROPPED = 20000;
@@ -2334,7 +2619,7 @@ int main(int argc, char **argv) {
     const bool ownLimits = roomKeepsQtsOwnLimits();
     const bool burstPaced = pacesABurstPastTheRoom(0);
     const bool litterPaced = pacesABurstPastTheRoom(LITTER);
-    const bool capped = roomCapsWhatsKept();
+    const bool capped = ceilingFollowsWhatsKept();
     const bool follows = allocatorFollows(heap);
     const bool given = givesBack();
     const bool lent = lendsBack();
@@ -2342,23 +2627,26 @@ int main(int argc, char **argv) {
     const bool whole = leavesLargeRunsWhole();
     const bool fullest = fillsTheFullestFirst();
     const bool inOrder = sortsEachBinFullestFirst();
+    const bool emptied = emptiesTheSortList();
     const bool census = namesWhatsKept();
     const bool covered = residentCoversWhatsLive();
     const bool placed = placesWhatMadeIt();
     const bool stands = standsAsWeighed();
     const bool underWay = saysOneUnderWay();
+    const bool sliced = collectsInSlices();
     const bool holdsIt = namesWhatHoldsIt();
     const bool waitsItOut = waitsOutACollection();
     const bool stray = leavesAStrayMark();
     const bool alone = freesWhatItAloneHolds();
+    const bool aloneOutside = freesTheTextItAloneHolds();
     const bool swept = leavesTheSweepsAlone();
     const bool chained = followsAChain();
     return grows && falls && holds && scattered && bounded && timed && collects && roomy &&
                    roomyOutside && lasting && lastingOutside && stillCollectsOutside &&
                    reckoned && ownLimits && burstPaced && litterPaced && capped && follows &&
-                   given && lent && fits && whole && fullest && inOrder && census && covered &&
-                   placed && stands && underWay && holdsIt && waitsItOut && stray && alone &&
-                   swept && chained
+                   given && lent && fits && whole && fullest && inOrder && emptied && census &&
+                   covered && placed && stands && underWay && sliced && holdsIt && waitsItOut &&
+                   stray && alone && aloneOutside && swept && chained
                ? 0
                : 1;
 }

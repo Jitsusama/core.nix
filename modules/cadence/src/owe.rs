@@ -7,7 +7,10 @@
 //! figure is back two days, never on its figure alone. Past its
 //! date the orchestrator hears of it once, as of any finding, and its
 //! owner, who filed it, is told nothing. On 12 November the security
-//! owner asked for a way to file its plan's musts this way.
+//! owner asked for a way to file its plan's musts this way. Long because
+//! its cases are over half of it: each way a must is filed, closed alone
+//! or under a prefix, refused or held by its fix is pinned beside the code
+//! that reads it.
 
 use jiff::Timestamp;
 use jiff::civil::DateTime;
@@ -15,7 +18,7 @@ use jiff::tz::TimeZone;
 use terminal_kit::{Exit, Failure};
 
 use crate::findings::{self, Entry};
-use crate::{failed, folders, wrongly};
+use crate::{failed, folders, hour, wrongly};
 
 /// A must as its owner files it, due at a time in seconds since the epoch.
 #[derive(Debug, PartialEq, Eq)]
@@ -83,12 +86,19 @@ fn due_at(when: &str, zone: &TimeZone) -> Result<i64, String> {
         .map_err(|_| format!("--due {when} isn't a time such as 2026-11-14T18:00"))
 }
 
-/// Files `owed` in `ledger` on `date`, at `now`: a must already open under
-/// its key takes the new date and words, so filing again moves it, and is
-/// said late again should its new date pass.
+/// Files `owed` in `ledger` on `date`, at `now`, as its owner filed it
+/// with `cadence owe`, as [`file`] does.
 pub fn owe(ledger: &mut Vec<Entry>, owed: Owed, date: &str, now: i64) {
-    let fell_when = format!("its owner's `cadence owe --done {}`", owed.key);
     let evidence = format!("filed by {} with `cadence owe`", owed.owner);
+    file(ledger, owed, evidence, date, now);
+}
+
+/// Files `owed` in `ledger` on `date`, at `now`, with `evidence` saying who
+/// filed it, since the hour files asks its owners never typed: a must
+/// already open under its key takes the new date and words, so filing
+/// again moves it, and is said late again should its new date pass.
+pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, now: i64) {
+    let fell_when = format!("its owner's `cadence owe --done {}`", owed.key);
     // A finding of cadence's own under the key stays as it is, so a must
     // filed over it can't close it without its owner's word of the fix.
     if let Some(entry) = ledger
@@ -108,17 +118,19 @@ pub fn owe(ledger: &mut Vec<Entry>, owed: Owed, date: &str, now: i64) {
         return;
     }
     // A drag that closed and is due again is the same drag come back, so
-    // its line reopens, counted, as a fix of cadence's own that didn't
-    // hold does, rather than a second line that reads as new. It takes
-    // today as its first day, as a new line would, so an ask made once a
-    // day still reads as made today.
-    if owed.kind == "drag"
+    // its line reopens, counted, rather than a second line that reads as
+    // new. Unlike a finding of cadence's own, it takes today as its first
+    // day, as a new line would, so an ask made once a day still reads as
+    // made today; when it first opened is lost, and `reopened` says how
+    // often it has come back.
+    if drags(&owed.kind)
         && let Some(entry) = ledger
             .iter_mut()
             .rev()
-            .find(|e| e.key == owed.key && e.kind.as_deref() == Some("drag"))
+            .find(|e| e.key == owed.key && e.kind.as_deref().is_some_and(drags))
     {
         entry.open = true;
+        entry.kind = Some(owed.kind);
         entry.reopened += 1;
         entry.late = false;
         entry.told = Some(date.to_owned());
@@ -127,6 +139,8 @@ pub fn owe(ledger: &mut Vec<Entry>, owed: Owed, date: &str, now: i64) {
         entry.owner = Some(owed.owner);
         entry.due = owed.due;
         entry.words = owed.says;
+        entry.evidence = evidence;
+        entry.fell_when = fell_when;
         date.clone_into(&mut entry.last);
         entry.last_to = now;
         entry.hub = None;
@@ -157,6 +171,9 @@ pub fn owe(ledger: &mut Vec<Entry>, owed: Owed, date: &str, now: i64) {
         put_to: Vec::new(),
         back: None,
         fixed: None,
+        asked: Vec::new(),
+        names: std::collections::BTreeMap::new(),
+        red: false,
         closed: None,
     });
 }
@@ -172,38 +189,118 @@ pub fn settle(ledger: &mut [Entry], key: &str) -> bool {
         .is_some()
 }
 
+/// Where every ask unproven's key starts, as the hour files it.
+const UNPROVEN: &str = "hour:asks-unproven:";
+
+/// Whether a line of `kind` is one of the hour's: a drag, or a red line,
+/// which is filed as a drag marked red, so either may come back as the
+/// other.
+fn drags(kind: &str) -> bool {
+    kind == "drag"
+}
+
 /// Closes the must filed as `key` at `now`, or says the finding filed as
 /// `key` was fixed by `fix`, saying which; a finding with no fix said is
 /// refused, since its figure gone quiet shows no fix. A drag closed this
-/// way keeps when, and the fix its owner named; so does one the hour
-/// already closed, when its fix is named, since a root fix often lands
-/// after its class dips under the bar, and its old cases still count.
-fn done(ledger: &mut [Entry], key: &str, fix: Option<&str>, now: i64) -> Result<String, Failure> {
+/// way keeps when, and the fix its owner named; so does a class of cause
+/// the hour already closed, when its fix is named, since a root fix often
+/// lands after its class dips under the bar, and its old cases still
+/// count. An ask unproven its cell closed is its cell's to restate, and
+/// one the hour closed holds nothing, as it says; another drag the hour
+/// closed holds nothing, so it is unfiled. A key ending in `:` that
+/// names the asks about claims of his rule, as [`hour::closed_together`]
+/// holds it, closes every open must under it, as [`done_under`] does,
+/// unless a must is filed as that key itself, which then closes alone.
+/// Any other key ending in `:` is read as a key, so a finding filed as
+/// one still closes by its fix, and one matching nothing is refused as a
+/// prefix that closes nothing at once.
+pub(crate) fn done(
+    ledger: &mut [Entry],
+    key: &str,
+    fix: Option<&str>,
+    now: i64,
+) -> Result<String, Failure> {
     if let Some(entry) = ledger
         .iter_mut()
         .find(|e| e.open && e.kind.is_some() && e.key == key)
     {
-        entry.open = false;
-        if entry.kind.as_deref() == Some("drag") {
-            entry.closed = Some(now);
-            entry.fixed = fix.map(str::to_owned);
-        }
+        let drag = close(entry, fix, now);
+        // A class closed with no fix named is held by nothing, so the next
+        // hour that still finds it asks again: the owner is told so, rather
+        // than reading "done" as the week's hold.
         return Ok(match fix {
             Some(fix) => format!("cadence: {key} is done, by {fix}"),
+            // An ask unproven closed with no why is asked again next hour,
+            // so its cell isn't told it's done.
+            None if key.starts_with(UNPROVEN) => format!(
+                "cadence: {key} is closed, but asked again next hour unless its probe passes \
+                 by then; say why it can't pass after its key to hold it"
+            ),
+            None if drag && hour::held_when_fixed(key) => format!(
+                "cadence: {key} is done, but with no fix named the next hour that still \
+                 finds it asks again"
+            ),
             None => format!("cadence: {key} is done"),
         });
     }
+    // The exact key is tried first, so a must filed as a key ending in `:`
+    // can still be closed by it, rather than only ever with all under it.
+    if key.ends_with(':') && hour::closed_together(key) {
+        return done_under(ledger, key, fix, now);
+    }
     let unfiled = || {
+        // Another key ending in `:` that matches nothing was most likely
+        // meant as a prefix, so its sender is told only the asks about
+        // claims close together, rather than that no such key is filed.
+        if key.ends_with(':') {
+            return wrongly(
+                "owe",
+                format!(
+                    "{key} closes nothing at once: only the asks about claims of his rule do, \
+                     so close each must under it by its own key"
+                ),
+            );
+        }
         Failure::new(
             Exit::NotFound,
             format!("no open must or finding is filed as {key}"),
         )
     };
-    let settled = ledger
-        .iter_mut()
-        .rev()
-        .find(|e| e.key == key)
-        .filter(|e| !e.open && e.kind.as_deref() == Some("drag"));
+    let settled = ledger.iter_mut().rev().find(|e| e.key == key).filter(|e| {
+        !e.open
+            && e.kind.as_deref().is_some_and(drags)
+            && (hour::held_when_fixed(&e.key) || e.key.starts_with(UNPROVEN))
+    });
+    // An ask unproven the hour closed has passed or left the week, so a why
+    // given after holds nothing, and the same failure coming back is asked.
+    // The hour's close never sets `closed`, and the hour clears a cell's
+    // once its line is gone, so one still set is the cell's own, standing,
+    // and its why is taken.
+    if settled
+        .as_ref()
+        .is_some_and(|e| e.key.starts_with(UNPROVEN) && e.closed.is_none())
+    {
+        return Ok(format!(
+            "cadence: {key} was closed already, as its line went, so nothing is held"
+        ));
+    }
+    // A bare close of one its cell holds changes nothing, and says so; the
+    // why held is another's text, so it reaches the terminal on one line.
+    // A bare close again of one closed bare is told what the first was.
+    if fix.is_none()
+        && let Some(entry) = settled.as_ref().filter(|e| e.key.starts_with(UNPROVEN))
+    {
+        return Ok(match entry.fixed.as_deref() {
+            Some(held) => format!(
+                "cadence: {key} is held by {}; give a why after its key to restate it",
+                terminal_kit::layout::one_line(held)
+            ),
+            None => format!(
+                "cadence: {key} is closed, but asked again next hour unless its probe passes \
+                 by then; say why it can't pass after its key to hold it"
+            ),
+        });
+    }
     if let (Some(entry), Some(fix)) = (settled, fix) {
         entry.closed = Some(now);
         entry.fixed = Some(fix.to_owned());
@@ -229,6 +326,55 @@ fn done(ledger: &mut [Entry], key: &str, fix: Option<&str>, now: i64) -> Result<
     }
 }
 
+/// Closes the open must `entry` at `now`, saying whether it was a drag;
+/// a drag keeps when, and the fix its owner named, so one its measure
+/// counts over a week isn't filed again from the cases the fix came after.
+fn close(entry: &mut Entry, fix: Option<&str>, now: i64) -> bool {
+    entry.open = false;
+    let drag = entry.kind.as_deref().is_some_and(drags);
+    if drag {
+        entry.closed = Some(now);
+        entry.fixed = fix.map(str::to_owned);
+    }
+    drag
+}
+
+/// Closes every open must whose key opens with `prefix`, at `now`, each as
+/// its own key would close it, naming each. The hour files an ask a
+/// message about each claim of his rule, so settling a backlog, or the
+/// measure's revert, would otherwise take a `--done` for every one. Only
+/// that family closes this way, as [`done`] holds it with
+/// [`hour::closed_together`], since a prefix such as `hour:` would close
+/// every owner's musts, each told nothing. A finding of cadence's own
+/// under it is left open, since each closes only on its own fix.
+fn done_under(
+    ledger: &mut [Entry],
+    prefix: &str,
+    fix: Option<&str>,
+    now: i64,
+) -> Result<String, Failure> {
+    let mut closed = Vec::new();
+    for entry in ledger
+        .iter_mut()
+        .filter(|e| e.open && e.kind.is_some() && e.key.starts_with(prefix))
+    {
+        close(entry, fix, now);
+        closed.push(entry.key.clone());
+    }
+    if closed.is_empty() {
+        return Err(Failure::new(
+            Exit::NotFound,
+            format!("no open must is filed under {prefix}"),
+        ));
+    }
+    let (count, named) = (closed.len(), closed.join(", "));
+    let are = if count == 1 { "is" } else { "are" };
+    Ok(match fix {
+        Some(fix) => format!("cadence: {count} open under {prefix} {are} done, by {fix}: {named}"),
+        None => format!("cadence: {count} open under {prefix} {are} done: {named}"),
+    })
+}
+
 /// Runs `cadence owe` on the ledger in cadence's folder at `now`, once
 /// what was asked has been read.
 pub fn run(args: impl Iterator<Item = String>, now: i64) -> Result<(), Failure> {
@@ -240,7 +386,10 @@ pub fn run(args: impl Iterator<Item = String>, now: i64) -> Result<(), Failure> 
         Failure::new(Exit::Failed, format!("locking {}", kept_at.display()))
             .because(err.to_string())
     })?;
-    let mut ledger = findings::read(&kept_at);
+    let mut ledger = findings::read(&kept_at).map_err(|err| {
+        Failure::new(Exit::Failed, format!("reading {}", kept_at.display()))
+            .because(err.to_string())
+    })?;
     let said = match asked {
         Asked::Owe(owed) => {
             let key = owed.key.clone();
@@ -495,6 +644,7 @@ mod tests {
             let again = Owed {
                 due: DUE + 3 * DAY,
                 says: format!("{key} is back"),
+                owner: "T".to_owned(),
                 ..drag()
             };
             owe(&mut ledger, again, "d3", 3 * DAY);
@@ -518,6 +668,11 @@ mod tests {
                 ),
                 (DUE + 3 * DAY, format!("{key} is back").as_str(), None, None),
                 "{key} reopened kept its closed run's date, words or fix: {entry:?}"
+            );
+            assert_eq!(
+                (entry.owner.as_deref(), entry.evidence.as_str()),
+                (Some("T"), "filed by T with `cadence owe`"),
+                "{key} reopened with a new owner still named the old: {entry:?}"
             );
             assert!(
                 !entry.late && entry.put_to.is_empty(),
@@ -561,5 +716,209 @@ mod tests {
             "a fix named after the hour closed the drag wasn't kept"
         );
         assert!(!ledger[0].open, "naming the fix opened the drag again");
+    }
+
+    /// The hour files an ask a message about each claim of his rule, so a
+    /// key ending in `:` closes every open must under it at once, and
+    /// nothing outside it, while an exact key still closes itself alone.
+    #[test]
+    fn a_key_ending_in_a_colon_closes_every_open_must_under_it() {
+        let prefix = "hour:rulings-unsourced:";
+        let mut ledger = Vec::new();
+        for key in [
+            "hour:rulings-unsourced:T6E7X6:0000000a",
+            "hour:rulings-unsourced:5UTLKM:0000000b",
+            "hour:rulings-unsourcedness",
+            "hour:slips",
+        ] {
+            let drag = Owed {
+                kind: "drag".to_owned(),
+                ..owed(key, DUE)
+            };
+            owe(&mut ledger, drag, "d1", DAY);
+        }
+        let mut own = ledger[0].clone();
+        own.key = format!("{prefix}A2VLJN:0000000c");
+        own.kind = None;
+        ledger.push(own);
+        let said = done(&mut ledger, prefix, None, 2 * DAY).map_err(|f| f.exit);
+        assert_eq!(
+            said,
+            Ok(format!(
+                "cadence: 2 open under {prefix} are done: {prefix}T6E7X6:0000000a, \
+                 {prefix}5UTLKM:0000000b"
+            )),
+            "a key ending in a colon didn't close every must under it, or didn't name each"
+        );
+        let open: Vec<&str> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| e.key.as_str())
+            .collect();
+        assert_eq!(
+            open,
+            [
+                "hour:rulings-unsourcedness",
+                "hour:slips",
+                "hour:rulings-unsourced:A2VLJN:0000000c",
+            ],
+            "a must under the key stayed open, or one outside it, or a finding of cadence's own \
+             under it, closed"
+        );
+        assert_eq!(
+            ledger[0].closed,
+            Some(2 * DAY),
+            "a drag closed under its key's opening didn't keep when"
+        );
+        let again = done(&mut ledger, prefix, None, 2 * DAY).map_err(|f| f.exit);
+        assert_eq!(
+            again,
+            Err(Exit::NotFound),
+            "a key ending in a colon with no must open under it was said done"
+        );
+        let exact = done(&mut ledger, "hour:slips", None, 2 * DAY).map_err(|f| f.exit);
+        assert_eq!(
+            (exact, ledger[2].open, ledger[3].open),
+            (Ok("cadence: hour:slips is done".to_owned()), true, false),
+            "an exact key didn't close itself alone"
+        );
+    }
+
+    /// A must filed as a key ending in `:` is closed by that key alone,
+    /// rather than the key only ever closing every must under it, so one
+    /// filed so can still be closed and none beside it is closed unasked.
+    #[test]
+    fn a_must_filed_as_a_key_ending_in_a_colon_closes_alone() {
+        let key = "hour:rulings-unsourced:T6E7X6:";
+        let mut ledger = Vec::new();
+        for filed in [key, "hour:rulings-unsourced:T6E7X6:0000000a"] {
+            owe(&mut ledger, owed(filed, DUE), "d1", DAY);
+        }
+        let said = done(&mut ledger, key, None, 2 * DAY).map_err(|f| f.exit);
+        assert_eq!(
+            (said, ledger[0].open, ledger[1].open),
+            (Ok(format!("cadence: {key} is done")), false, true),
+            "a must filed as a key ending in a colon wasn't closed by it alone, or one under it \
+             closed with it"
+        );
+    }
+
+    /// A key ending in `:` closes at once only the asks about claims of his
+    /// rule, every sender's or one sender's, so a prefix such as `hour:` is
+    /// refused rather than closing every owner's musts, and closes nothing.
+    #[test]
+    fn only_the_asks_about_claims_close_under_a_prefix() {
+        let mut ledger = Vec::new();
+        for key in [
+            "hour:rulings-unsourced:T6E7X6:0000000a",
+            "hour:rulings-unsourced:5UTLKM:0000000b",
+            "hour:slips",
+        ] {
+            owe(&mut ledger, owed(key, DUE), "d1", DAY);
+        }
+        for prefix in [
+            "hour:",
+            "hour:rulings:",
+            "hour:rulings-unsourced:T6E7X6:0000000a:",
+        ] {
+            let said = done(&mut ledger, prefix, None, 2 * DAY).map_err(|f| f.exit);
+            assert!(
+                matches!(said, Err(Exit::Usage)) && ledger.iter().all(|e| e.open),
+                "a prefix outside the asks about claims closed a must, or wasn't refused: \
+                 {prefix} gave {said:?}"
+            );
+        }
+        let one = done(&mut ledger, "hour:rulings-unsourced:T6E7X6:", None, 2 * DAY);
+        let open: Vec<bool> = ledger.iter().map(|e| e.open).collect();
+        assert_eq!(
+            (one.is_ok(), open),
+            (true, vec![false, true, true]),
+            "one sender's prefix didn't close that sender's asks alone"
+        );
+    }
+
+    /// A finding of cadence's own filed as a key ending in `:`, outside the
+    /// asks about claims, still takes its fix, as any other key does, and
+    /// closes once its figure is back, rather than being refused as a prefix.
+    #[test]
+    fn a_finding_filed_as_a_key_ending_in_a_colon_takes_its_fix() {
+        let mut ledger = Vec::new();
+        let found = crate::judge::Finding {
+            key: "crashes:tec:".to_owned(),
+            bar: None,
+            before: None,
+            now: 1.0,
+            words: "tec crashed".to_owned(),
+        };
+        findings::update(
+            &mut ledger,
+            &day("d1", DAY),
+            &[found],
+            &BTreeMap::new(),
+            &BTreeSet::new(),
+        );
+        let fixed = done(&mut ledger, "crashes:tec:", Some("core #6000"), DAY);
+        let waits = "cadence: crashes:tec: is fixed by core #6000, closing once its figure is \
+                     back two days";
+        assert_eq!(
+            fixed.map_err(|f| f.exit),
+            Ok(waits.to_owned()),
+            "a finding filed as a key ending in `:` wasn't taken as fixed by its fix"
+        );
+        assert_eq!(
+            ledger[0].fixed.as_deref(),
+            Some("core #6000"),
+            "a finding filed as a key ending in `:` didn't keep its fix"
+        );
+    }
+
+    /// Only a class of cause is held by its fix, so a fix named for another
+    /// drag the hour closed is refused, as before, rather than said held.
+    #[test]
+    fn a_fix_named_after_the_hour_closed_another_drag_is_unfiled() {
+        let key = "hour:slips";
+        let mut ledger = Vec::new();
+        owe(
+            &mut ledger,
+            Owed {
+                kind: "drag".to_owned(),
+                ..owed(key, DUE)
+            },
+            "d1",
+            DAY,
+        );
+        assert!(settle(&mut ledger, key), "the hour couldn't close its drag");
+        let said = done(&mut ledger, key, Some("core #6000"), 2 * DAY).map_err(|f| f.exit);
+        assert_eq!(
+            (said, ledger[0].closed, ledger[0].fixed.as_deref()),
+            (Err(Exit::NotFound), None, None),
+            "a drag that no fix holds was said held once the hour closed it"
+        );
+    }
+
+    /// A class of cause closed with no fix named is asked again the next
+    /// hour that still finds it, and its owner is told so.
+    #[test]
+    fn a_class_closed_with_no_fix_says_it_holds_only_till_the_next_hour() {
+        let key = "hour:causes-recurring:test passes undone";
+        let mut ledger = Vec::new();
+        owe(
+            &mut ledger,
+            Owed {
+                kind: "drag".to_owned(),
+                ..owed(key, DUE)
+            },
+            "d1",
+            DAY,
+        );
+        let said = done(&mut ledger, key, None, 2 * DAY).map_err(|f| f.exit);
+        assert_eq!(
+            said,
+            Ok(format!(
+                "cadence: {key} is done, but with no fix named the next hour that still \
+                 finds it asks again"
+            )),
+            "a bare close of a class read as the week's hold"
+        );
     }
 }

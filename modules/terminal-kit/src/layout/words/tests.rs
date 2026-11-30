@@ -115,6 +115,18 @@ fn a_word_cut_to_the_hang_still_shares_a_first_line_it_fits() {
 }
 
 #[test]
+fn items_sharing_a_hung_first_line_fill_that_line_s_room() {
+    // The first line holds 11 cells and the lines under it 9, so both
+    // items fit the first, where the hang's measure would send the
+    // second down.
+    assert_eq!(
+        hanging("aaaa \u{b7} bbbb", 0, Room::Cells(11)),
+        ["aaaa \u{b7} bbbb"],
+        "the items on the first line were measured to the hang's room"
+    );
+}
+
+#[test]
 fn an_item_too_long_for_a_line_keeps_the_dot_before_it() {
     // The second item breaks across lines, its first words sharing the
     // first line after the dot that parts it from the item before.
@@ -151,6 +163,42 @@ fn a_paragraph_keeps_its_inset_on_every_line() {
     assert_eq!(
         paragraph("one two three four", 4, Room::Unbounded),
         ["    one two three four"]
+    );
+}
+
+#[test]
+fn hung_words_wrap_at_the_room_the_lead_leaves_to_the_cell() {
+    // After a lead of 2, 17 cells leave 15. The first line's words fill
+    // those 15 exactly, so a room one cell narrower parts them. The
+    // second's with the next word come to 16, so a room one cell wider
+    // takes that word up. A wrap a cell off either way draws the 17-cell
+    // room as one of the others, so the first assert is the one that
+    // catches it; the other two fail first only when the sentence or the
+    // wrap's rules move it off its edges. Only the first two lines are
+    // read, since they carry both edges, and the lines after them turn on
+    // the rule that no last word is left alone, which has its own case.
+    let said = "a card failed a power change and won't wake until the next boot";
+    let edges = |cells| -> Vec<String> {
+        hung(said, 2, Room::Cells(cells))
+            .lines()
+            .take(2)
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        edges(17),
+        ["a card failed a", "  power change"],
+        "hung words didn't wrap at exactly the room the lead leaves"
+    );
+    assert_eq!(
+        edges(16),
+        ["a card failed", "  a power change"],
+        "the sentence's first line no longer fills the room the lead leaves to the cell"
+    );
+    assert_eq!(
+        edges(18),
+        ["a card failed a", "  power change and"],
+        "the sentence's second line and its next word no longer come to a cell past the room"
     );
 }
 

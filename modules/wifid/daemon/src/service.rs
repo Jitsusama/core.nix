@@ -23,6 +23,7 @@ use zlink::tokio::unix::Listener;
 use zlink::{Reply, introspect, service};
 
 use crate::calling::Calling;
+use crate::cost;
 use crate::detail::{Best, Count, Detail, Joined, Point, Station, Way};
 use crate::radio::{Band, Load, Management, Protection};
 use crate::state::{Card, Described, Nearby, Reach, Saved, Security, State, Trouble};
@@ -63,9 +64,12 @@ pub enum Ask {
         done: oneshot::Sender<Result<(), Refused>>,
     },
     /// Moving the card on an access point's network to it, by the access
-    /// point's address, as 6c:ae:f6:c1:84:26.
+    /// point's address, as 00:00:5e:00:53:01, and which way it's moved:
+    /// for its chooser, giving way during a call, or for Joel, so what the
+    /// move costs a call says why it was made (cost.rs).
     Roam {
         bssid: String,
+        way: cost::Way,
         done: oneshot::Sender<Result<(), Refused>>,
     },
     Leave {
@@ -594,7 +598,11 @@ mod tests {
 
         assert_eq!(reply.continues(), Some(false));
         assert_eq!(reply.parameters(), Some(&state.borrow().described()));
-        assert!(replies.next().await.is_none());
+        let again = replies.next().await;
+        assert!(
+            again.is_none(),
+            "describing once should end after its one answer; it answered again: {again:?}"
+        );
     }
 
     #[tokio::test]
@@ -644,7 +652,11 @@ mod tests {
             .expect("never settled")
             .expect("ended without answering");
         assert_eq!(reply.continues(), Some(false));
-        assert!(settling.next().await.is_none());
+        let again = settling.next().await;
+        assert!(
+            again.is_none(),
+            "settling should end after its one answer; it answered again: {again:?}"
+        );
     }
 
     #[tokio::test]
@@ -672,7 +684,8 @@ mod tests {
     #[tokio::test]
     async fn a_network_in_detail_is_answered_once_as_it_is() {
         let (wifi, state, _) = wifi();
-        state.send_modify(|state| state.heard("/BSSs/0", Some(inn_heard())));
+        let now = crate::boot::Instant::now();
+        state.send_modify(|state| state.heard("/BSSs/0", Some(inn_heard()), now));
 
         let mut replies = wifi.detail(false, "Roadside Inn".into()).await;
         let reply = replies.next().await.unwrap();
@@ -682,7 +695,12 @@ mod tests {
             reply.parameters().unwrap().points[0].bssid,
             "02:00:00:00:01:00"
         );
-        assert!(replies.next().await.is_none());
+        let again = replies.next().await;
+        assert!(
+            again.is_none(),
+            "a network's detail once should end after its one answer; it answered again: \
+             {again:?}"
+        );
     }
 
     #[tokio::test]
@@ -691,7 +709,8 @@ mod tests {
 
         let mut replies = wifi.detail(true, "Roadside Inn".into()).await;
         let first = replies.next().await.unwrap();
-        state.send_modify(|state| state.heard("/BSSs/0", Some(inn_heard())));
+        let now = crate::boot::Instant::now();
+        state.send_modify(|state| state.heard("/BSSs/0", Some(inn_heard()), now));
         let second = replies.next().await.unwrap();
         state.send_modify(|state| state.follow(&inn()));
         let unchanged = replies.next().now_or_never();
@@ -751,7 +770,11 @@ mod tests {
 
         wifi.check().await;
 
-        assert!(checks.has_changed().unwrap());
+        assert!(
+            checks.has_changed().unwrap(),
+            "checking should ask for the networks to be checked again; the count stayed {}",
+            *checks.borrow()
+        );
         assert_eq!(*checks.borrow_and_update(), 1);
     }
 
@@ -988,7 +1011,10 @@ mod tests {
         drop(wifi);
 
         assert_eq!(answer, Ok(()));
-        assert!(!main_loop.await.unwrap());
+        assert!(
+            !main_loop.await.unwrap(),
+            "turning Wi-Fi off should ask wifid to turn the radios off; it asked for them on"
+        );
     }
 
     #[tokio::test]

@@ -74,10 +74,15 @@ pub fn stalls(log: &Log, session: &str, void: bool, since: i64, until: i64) -> V
                 failed: Vec::new(),
                 hits: 1,
                 carried: false,
+                apart_at: None,
+                apart_in: None,
+                given_up_at: None,
                 to: None,
                 routed_at: None,
                 tries: 0,
+                tried_at: None,
                 sends_failed_at: Vec::new(),
+                sent_late_at: None,
                 unnoted_since: None,
                 taken_by: None,
                 answered_at: None,
@@ -86,6 +91,7 @@ pub fn stalls(log: &Log, session: &str, void: bool, since: i64, until: i64) -> V
                 thread: Vec::new(),
                 shared: false,
                 landed: Vec::new(),
+                none: None,
             }
         })
         .collect()

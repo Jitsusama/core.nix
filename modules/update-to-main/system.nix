@@ -76,6 +76,18 @@ in
               description = "The branch whose head the input follows.";
             };
             inherit signers;
+            asked = mkOption {
+              type = types.bool;
+              default = false;
+              description = ''
+                Whether the input never follows its own main, moving only
+                when an ask names a commit of it or as its lock moves,
+                and staying there while it is ahead of its pin: for an
+                input whose every move restarts something people are told
+                of first. A merge to a followed parent that bumps its pin
+                still moves it.
+              '';
+            };
           };
         }
       );
@@ -85,7 +97,10 @@ in
         repository's main rather than where the flake's lock pins them:
         each built at its main once one of its signers signed it and it
         descends from the lock's commit and from what the machine last
-        followed. Main counts as moved when any of them moved.
+        followed. Main counts as moved when any of them moved, save one
+        moved only when asked. An input of an input is named by its path,
+        as `"core/mycelium"`, and its pin is read from the lock of the
+        nearest input above it that is followed.
       '';
     };
     elsewhere = mkOption {
@@ -550,8 +565,11 @@ in
         kernel parameters differ from the booted one's becomes what the
         machine boots, such as one that boots it in a VM and unlocks its
         disk. Until then the new system runs and the machine boots what it
-        did, and a failure is said in the update's ending. None to make it
-        the boot default at once. It is told what the system was built
+        did, and a failure is said in the update's ending. Going back to
+        such a system, from a later switch that made itself the boot
+        default and failed, makes the boot default again the one
+        update-to-main last left, unless the profile moved since by some
+        other hand. None to make it the boot default at once. It is told what the system was built
         from in its environment: UPDATE_TO_MAIN_COMMIT, main's commit;
         UPDATE_TO_MAIN_FLAKE, the flake reference without its output,
         root's copy locked at the commit, or on a hosted machine a path:
@@ -663,7 +681,7 @@ in
             group = "update-ask";
             signers = signersFor cfg.signers;
             follows = lib.mapAttrs (_: follow: {
-              inherit (follow) repository branch;
+              inherit (follow) repository branch asked;
               signers = signersFor follow.signers;
             }) cfg.follows;
             inherit (cfg) hosted elsewhere builders;

@@ -1,0 +1,147 @@
+// What each cell is called on the map. Joel, 15 Nov: "how do we have tons
+// of unnamed cells on the mycelium site?" Half the node's cells were World
+// lanes whose only title was pi's window, drawn as "Unnamed cell on" their
+// machine. A cell is named by the best it has, in order, and only one with
+// nothing at all is named by where it runs.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import { foundBy, nameOf } from "../names.ts";
+
+/** A World lane as the node lists one today: pi's window, and nothing else of its own. */
+const LANE = { window: "π - world", purpose: null, machine: "node 2", cwd: "/world" };
+
+/** Everything a lane may come to say, each a rung below the one before. */
+const SAYS = {
+  plan: { plan: "PLAN-20261115-HARBR1", item: 3, next: "Caulk the seams along the keel", at: "" },
+  subjects: ["Tide tables", "Charts"],
+  quest: "QEST-20261115-TIDES1",
+  repo: "harbour",
+  trees: [{ key: "harbour-tides", repo: "github:jitsusama/harbour", branch: "jsama/tides" }],
+  starter: "SKIFF1",
+};
+
+it("names a cell by its window, else its title cut short, as before", () => {
+  const titled = { window: "π - Rig The Skiff - harbour", purpose: "Rig the Skiff for the Season" };
+  assert.deepEqual(nameOf(titled), { short: "Rig The Skiff", from: "window" });
+  assert.deepEqual(nameOf({ window: null, purpose: "Count the Cleats on the Port Side Rail" }), {
+    short: "Count the Cleats",
+    from: "purpose",
+  });
+  assert.deepEqual(
+    nameOf({ window: "π - Rig The Skiff for the... - harbour", purpose: null }),
+    { short: "Rig The Skiff for the", from: "window" },
+    "a window cut short, with no title, should still name it",
+  );
+});
+
+it("never names a cell by pi's window title", () => {
+  // The lane runs in a folder of another word than its window's, so a
+  // window's word leaking into the name would show.
+  for (const window of ["π - world", "π - work", "π - trees"]) {
+    const named = nameOf({ ...LANE, cwd: "/home/tester/harbour", window });
+    assert.deepEqual(
+      named,
+      { short: "harbour on node 2", from: "place" },
+      `${window} named a cell`,
+    );
+  }
+});
+
+it("names a lane by the title its window holds in start-world's form, never its quest's id", () => {
+  // start-world titles a lane's window "π - <quest> <owner> <title>":
+  // the title is known, so it names the lane, cut short as any title is,
+  // and a " - " inside the title splits nothing off it.
+  const started = (window: string) => nameOf({ ...LANE, window, quest: SAYS.quest });
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1 Caulk the Seams Along the Keel`), {
+    short: "Caulk the Seams Along",
+    from: "purpose",
+  });
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1 Mend Sails - Port Side`), {
+    short: "Mend Sails - Port Side",
+    from: "purpose",
+  });
+  assert.deepEqual(started(`π - ${SAYS.quest} 5EE13D6E Chart the Bay`), {
+    short: "Chart the Bay",
+    from: "purpose",
+  });
+  // With no title after its owner, the window says nothing of the work.
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1`), { short: SAYS.quest, from: "quest" });
+});
+
+it("names a cell with no window or title of its own by the best it has, in order", () => {
+  const rungs: [Partial<typeof SAYS>, string, string][] = [
+    [SAYS, "Caulk the seams along", "plan"],
+    [{ ...SAYS, plan: undefined }, "Tide tables", "subject"],
+    [{ ...SAYS, plan: undefined, subjects: [] }, "QEST-20261115-TIDES1", "quest"],
+    [{ repo: "harbour", trees: SAYS.trees, starter: "SKIFF1" }, "tides in harbour", "repository"],
+    [{ starter: "SKIFF1" }, "started by SKIFF1", "starter"],
+    [{}, "world on node 2", "place"],
+  ];
+  for (const [says, short, from] of rungs) {
+    assert.deepEqual(nameOf({ ...LANE, ...says }), { short, from }, `named from ${from}`);
+  }
+});
+
+it("reads a repository from a tree where the cell names none, and names it alone without a branch", () => {
+  assert.equal(nameOf({ ...LANE, trees: SAYS.trees }).short, "tides in harbour");
+  assert.equal(nameOf({ ...LANE, repo: "harbour" }).short, "harbour");
+  assert.equal(
+    nameOf({
+      ...LANE,
+      repo: "github:jitsusama/harbour",
+      trees: [{ key: "h", repo: "local:oars", branch: "jsama/tides", commit: "ab12" }],
+    }).short,
+    "harbour",
+    "a tree of another repository says nothing of this one",
+  );
+});
+
+it("passes over what says nothing: a blank, pi's window, or a field of another kind", () => {
+  const empty = {
+    plan: { next: "  " },
+    subjects: ["", "π - world", 7],
+    quest: "",
+    repo: "",
+    trees: "harbour",
+    starter: "",
+  };
+  assert.deepEqual(nameOf({ ...LANE, ...empty }), { short: "world on node 2", from: "place" });
+  assert.deepEqual(nameOf({ ...LANE, plan: "Caulk", subjects: [7, "Charts"] }), {
+    short: "Charts",
+    from: "subject",
+  });
+  // Fields a reader could only fail on, unless it asks of each its kind:
+  // none of these is read as a plan, subjects or trees.
+  const otherKinds = { plan: null, subjects: "Charts", trees: "harbour", quest: SAYS.quest };
+  assert.deepEqual(nameOf({ ...LANE, ...otherKinds }), { short: SAYS.quest, from: "quest" });
+});
+
+it("names a cell nothing is known of by where it runs, never as unnamed", () => {
+  const nowhere = [
+    { window: null, purpose: null },
+    { window: null, purpose: null, machine: "kestrel" },
+    { window: "π - world", purpose: null, machine: "kestrel", cwd: "/" },
+    { window: "π - world", purpose: null, cwd: "/home/tester/" },
+  ];
+  assert.deepEqual(
+    nowhere.map((cell) => nameOf(cell)),
+    [
+      { short: "a cell on no machine", from: "place" },
+      { short: "a cell on kestrel", from: "place" },
+      { short: "a cell on kestrel", from: "place" },
+      { short: "tester on no machine", from: "place" },
+    ],
+  );
+});
+
+it("a shared network is found by its title and its whole name, as the map labels it", () => {
+  const ties = { key: "ties.osprey", shape: "ties", title: "the harbour repository" };
+  const found = (typed: string, n: Parameters<typeof foundBy>[0]): boolean =>
+    foundBy(n).toLowerCase().includes(typed.toLowerCase());
+  assert.ok(found("ties.osprey", ties), "by its whole name");
+  assert.ok(found("Harbour", ties), "by its title");
+  assert.ok(found("ties.osprey", { ...ties, title: null }), "untitled, by its whole name");
+  const titled = { key: "repo.backwater", shape: "repository", title: "Chart the Harbour" };
+  assert.ok(found("harbour", titled), "any shared network by its title, which its knot draws");
+});

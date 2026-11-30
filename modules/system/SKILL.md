@@ -39,14 +39,22 @@ system machine NAME          # one machine whole, and what can be done with it
 system machine NAME --json   # system.machine/1, that machine's record
 ```
 
-A machine's record is its thing, as in `things` below, with its `key`
-(`machine:NAME`), `part`, and the `machine` and `read_at` it was read
-at.
+A machine's record is its thing, as in `things` below, with its `key`,
+`part`, and the `machine` and `read_at` it was read at. Its key is
+`machine:` and the name the node gave it, each byte but letters, digits
+and `-._~` percent-encoded (`machine:kite`, `machine:kite%E2%80%8B`), so
+two shown alike by one plain name keep a record each; one the node gave
+no name is `machine:#1`, `machine:#2` in the node's order, and a name the
+node gives twice is `machine:kite#2` from its second. A builder's is
+`builder:` so too.
 
 `system machine` exits 66 (not found) for a name no part lists, and 69
 (unavailable) when the machines couldn't be read at all, so a node that
 isn't answering is never taken for a machine that isn't there; a name is
-as the node says it, case and all.
+as the node says it, case and all. A machine may be asked for by its key
+past `machine:` too, so `system machine kite#2` is the second given that
+name, and `system machine '#1'` the first given none; the node's own name
+is tried first.
 
 The object has `schema` (system.view/1), `machine` (where it was read),
 `read_at` (RFC 3339, UTC), `health`, `side` (every part's, in order) and
@@ -56,7 +64,9 @@ is worth a look, an item each, worded to stand at a side: lower case
 unless a name leads, no closing stop, without what the part holds, at
 most three, and empty when nothing is), `holds` (what it holds, counted
 in a few words, as "21 devices", or null when it wasn't read), `things`
-(the machines, worst first, each with
+(the machines, worst first, then the builders the machines send Nix
+builds to, worst first; a builder has `kind` builder, `name`, `health`,
+`says` and `side`, a null `address` and null `ties`; a machine has
 `kind`, `name`, `health`, `says`, `address`, its home on the local
 sites as the site home to it gives it, or null while none is, and
 `ties`, what ties it to the other parts: `reached` (false when the
@@ -121,6 +131,14 @@ system --json | jq -c '{health, parts: [.parts[] | {part, health, says}]}'
   read, the machines part says a late backup itself. The backup runs
   hourly and catches up on waking, so a laptop waking from a night reads
   late for the minute or two that run takes.
+- **Builders,** in the machines part after them, as `mycelium machines`
+  says them on its second line. Only one that should take builds and
+  can't is worth a look: one not answering, or one running that
+  nix-offload has left out, its proofs failing or its store full. One
+  resting until its lender runs it, one not heard from (as one behind a
+  jump host left undialled) and one whose last proof failed are said,
+  never worth a look. What the part holds counts them after the
+  machines ("2 machines and 1 builder"); "ready" counts only machines.
 - **Mycelium.** A link that isn't up is bad. A session whose process is
   gone is an agent's leftover, said in what the part holds ("3 sessions
   gone") and never worth a look.

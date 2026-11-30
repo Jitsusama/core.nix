@@ -7,7 +7,8 @@ use disk_guard::activity::Process;
 use disk_guard::plan::Class;
 use disk_guard::replaced::Uses;
 use disk_guard::scratch::{LIVE_BUDGET, Live, dated_whole, live_reading};
-use disk_guard::survey::{Action, Offer, Sizes};
+use disk_guard::sizes::Sizes;
+use disk_guard::survey::{Action, Offer};
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -653,6 +654,102 @@ fn a_whole_reading_holds_what_its_budget_cant_finish() {
     assert!(
         matches!(live_reading(&lab.join("gone"), &mut budget), Live::Gone),
         "what isn't there read as other than gone"
+    );
+}
+
+// A script a timer runs a minute at a time is opened and run, never
+// written, and no survey meets it running: on 29 November a live quest's
+// three timer scripts went as two days unwritten, though / is mounted
+// without access times. What the guard heard opened or run in an entry
+// dates it as a write does. The survey runs 2.1 days on, as change times
+// can't be set back.
+#[test]
+fn what_a_live_quest_opens_or_runs_in_its_tmp_is_dated_by_that_as_a_write() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (config, workspace) = live_quest(&home, "QEST-20200101-HEARDA");
+    let tmp = dir(&workspace.join("tmp"));
+    let at = now() + 2.1 * DAY;
+    let entry = |name: &str| {
+        let path = tmp.join(name);
+        file(&path.join("run.sh"), "x");
+        aged_all(&path, 3.0 * DAY);
+        path
+    };
+    let script = tmp.join("take-turn.sh");
+    file(&script, "x");
+    written_ago(&script, 3.0 * DAY);
+    let scripts = entry("bin-of-its-own");
+    let spent = entry("spent-lab");
+    let long_ago = entry("heard-long-ago");
+    let mut uses = Uses::default();
+    uses.opened_scratch(&script, at - HOUR);
+    uses.opened_scratch(&scripts, at - HOUR);
+    uses.opened_scratch(&long_ago, at - 3.0 * DAY);
+    let ran = BTreeMap::new();
+    let found = surveyed(
+        &config,
+        &[session(&home)],
+        &|_| false,
+        &ran,
+        &uses,
+        (at, Sizes::default()),
+    )
+    .0;
+    let mut offered: Vec<_> = found.iter().map(|offer| &offer.candidate.path).collect();
+    offered.sort();
+    assert_eq!(
+        offered,
+        [&long_ago, &spent],
+        "what was heard opened within two days was offered, or what wasn't was kept"
+    );
+    assert!(
+        matches!(&find(&found, &spent).action, Action::LiveEntry { .. }),
+        "a live quest's entry isn't read again before it goes"
+    );
+}
+
+#[test]
+fn what_a_quest_at_work_opens_in_its_tmp_stays_though_long_unwritten() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let quests = dir(&home.join("quests"));
+    let id = "QEST-20200101-HEARDB";
+    file(
+        &quests.join(format!("{id}/README.md")),
+        &format!("---\nid: {id}\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n"),
+    );
+    let workspaces = dir(&home.join("workspaces"));
+    let tmp = dir(&workspaces.join(format!("{id}/tmp")));
+    let heard = tmp.join("splice.sh");
+    let unheard = tmp.join("old.sh");
+    for script in [&heard, &unheard] {
+        file(script, "x");
+        written_ago(script, 8.0 * DAY);
+    }
+    let config = config(&format!(
+        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
+        workspaces.display(),
+        quests.display()
+    ));
+    let at = now();
+    let mut uses = Uses::default();
+    uses.opened_scratch(&heard, at - HOUR);
+    let ran = BTreeMap::new();
+    let found = surveyed(
+        &config,
+        &[],
+        &|_| false,
+        &ran,
+        &uses,
+        (at, Sizes::default()),
+    )
+    .0;
+    let offered: Vec<_> = found.iter().map(|offer| &offer.candidate.path).collect();
+    assert_eq!(
+        offered,
+        [&unheard],
+        "the script heard run an hour ago was offered"
     );
 }
 

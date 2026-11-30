@@ -13,7 +13,8 @@
 //! name no keeper. One a line the keeper wrote before
 //! quotes is written too: said again, it is that miss come back, which
 //! needs a test of its own. No other line of the ledger is changed, and a
-//! pain closes only on its fix, never on how long it has been quiet.
+//! pain closes only on its fix, or on its owner's word at its line of why
+//! it was none, never on how long it has been quiet.
 //!
 //! Only pains sent, or heard and carried unsent, from `FROM_MS` on are
 //! written: the 214 sent before it had no thread kept, so most would only
@@ -34,6 +35,7 @@ use super::heard::{self, Heard, Line};
 use super::route::Routes;
 use super::stalled;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::fs::{self, File, TryLockError};
 use std::io::{ErrorKind, Write};
 use std::path::Path;
@@ -83,7 +85,7 @@ pub fn write(
         Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
         Err(e) => return Err(format!("{}: {e}", ledger.display())),
     };
-    let (checked, added) = written(&text, &owed, offset_s);
+    let (checked, added) = written(&text, &owed, &owning.apart, offset_s);
     let new: String = added.into_iter().map(|line| line + "\n").collect();
     if let Some(checked) = checked {
         if fs::read_to_string(ledger).unwrap_or_default() != text {
@@ -109,18 +111,123 @@ pub fn write(
         .map_err(|e| format!("{}: {e}", ledger.display()))
 }
 
+/// The pains `ledger` holds a line of, by key: none when there is no
+/// ledger in its folder, and no answer when it can't be read, its folder
+/// isn't there, its last line is cut short, or a line torn before it
+/// names no pain whole, so a caller letting go of what has no line lets
+/// go of nothing then (#6842's round, F153, F168, F172).
+#[must_use]
+pub fn ledgered(ledger: &Path) -> Option<BTreeSet<String>> {
+    // A ledger not there holds no line yet; one that can't be read, or
+    // whose folder is gone (moved, unmounted, or a wrong flag), gives no
+    // answer, which keeps every open miss rather than letting one go.
+    let text = match fs::read_to_string(ledger) {
+        Ok(text) => text,
+        Err(e) if e.kind() == ErrorKind::NotFound && ledger.parent().is_some_and(Path::is_dir) => {
+            return Some(BTreeSet::new());
+        }
+        Err(_) => return None,
+    };
+    // One that reads empty, or whose last line won't parse, may be part
+    // way through another writer's rewrite, which this read takes no lock
+    // against, so it gives no answer either. A line that won't parse with
+    // others after it was torn for good, by a hand edit or a writer
+    // stopped: it gives the key it still names whole, and the rest are
+    // read (#7558's whole round, F32). One naming none gives no answer,
+    // as its miss may be any kept apart, and as a pain is written second
+    // to last most tears leave none (#7588's round, F10, F13). Each is
+    // said as a trouble by [`torn_trouble`], so it's mended, not waited on.
+    let mut keys = BTreeSet::new();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let (last, before) = lines.split_last()?;
+    for line in before {
+        match serde_json::from_str::<Value>(line) {
+            Ok(read) => keys.extend(read.get(PAIN).and_then(Value::as_str).map(str::to_owned)),
+            Err(_) => {
+                keys.insert(torn_key(line)?);
+            }
+        }
+    }
+    let read = serde_json::from_str::<Value>(last).ok()?;
+    keys.extend(read.get(PAIN).and_then(Value::as_str).map(str::to_owned));
+    Some(keys)
+}
+
+/// The ledger lines in `text` torn for good, numbered from 1: those that
+/// won't parse with another after them, as only the last can be a writer
+/// part way through, each with the key it still names whole.
+fn torn(text: &str) -> Vec<(usize, Option<String>)> {
+    let lines: Vec<(usize, &str)> = text
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| !line.trim().is_empty())
+        .map(|(at, line)| (at + 1, line))
+        .collect();
+    let Some((_, before)) = lines.split_last() else {
+        return Vec::new();
+    };
+    before
+        .iter()
+        .filter(|(_, line)| serde_json::from_str::<Value>(line).is_err())
+        .map(|&(at, line)| (at, torn_key(line)))
+        .collect()
+}
+
+/// The misses `ledger`'s lines torn for good, said as a trouble so a
+/// person mends them; none when it has none or can't be read, which
+/// [`ledgered`] answers for itself (#7588's round, F12).
+#[must_use]
+pub fn torn_trouble(ledger: &Path) -> Option<String> {
+    // A ledger that can't be read is said by `ledgered`'s no answer and
+    // by `write`, which fails on it; this says only lines torn in it.
+    let torn = torn(&fs::read_to_string(ledger).ok()?);
+    if torn.is_empty() {
+        return None;
+    }
+    let lines = torn
+        .iter()
+        .map(|(at, _)| at.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let keeps = if torn.iter().any(|(_, key)| key.is_none()) {
+        ", and one names no pain whole, so until it's mended no miss kept apart is let go"
+    } else {
+        ""
+    };
+    let said = if torn.len() == 1 {
+        format!("line {lines} won't read, so it wants")
+    } else {
+        format!("lines {lines} won't read, so they want")
+    };
+    Some(format!("the misses ledger's {said} mending{keeps}"))
+}
+
+/// The key a torn ledger line still names whole, its `PAIN` field's
+/// quoted text, so its miss is kept as one with a line.
+fn torn_key(line: &str) -> Option<String> {
+    let (_, after) = line.split_once(&format!("\"{PAIN}\":\""))?;
+    let (key, _) = after.split_once('"')?;
+    Some(key.to_owned())
+}
+
 /// Whom a pain carried unsent may be owed to: the ledger lines naming an
 /// owner a miss may be written to, and the ledgers' keeper that carried
-/// it, for one whose carrying lines name none.
+/// it, for one whose carrying lines name none; and the pains said in a
+/// cell kept apart, by key, which the ledger gains no line of.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Owning {
     pub lines: Vec<Line>,
     pub keeper: Option<String>,
+    pub apart: BTreeSet<String>,
 }
 
 /// Who may own a pain carried unsent, by `ledgers` and `routes`: each
 /// line's owner named, trimmed, that `routes` doesn't refuse, as no pain
 /// is sent to, and the ledgers' keeper `routes` names, unless refused.
+/// It knows no cells, so the pains kept apart are its caller's to name.
 #[must_use]
 pub fn owning(ledgers: &[Line], routes: &Routes) -> Owning {
     let allowed = |owner: &str| !owner.is_empty() && !routes.refuses(owner);
@@ -138,6 +245,7 @@ pub fn owning(ledgers: &[Line], routes: &Routes) -> Owning {
     Owning {
         lines,
         keeper: keeper.filter(|k| allowed(k)).map(str::to_owned),
+        apart: BTreeSet::new(),
     }
 }
 
@@ -197,8 +305,15 @@ fn locked(lock: &File, name: &str) -> Result<(), String> {
 
 /// What the ledger `text` becomes for `owed`: the whole of it, when a line
 /// of a pain closed or carried since says so, and the lines of pains it
-/// holds none of, to add at its end.
-fn written(text: &str, owed: &[(&Heard, &str)], offset_s: i64) -> (Option<String>, Vec<String>) {
+/// holds none of, to add at its end. A pain said in a cell kept `apart`
+/// gains no line, as the ledger doesn't hold that cell's work, though a
+/// line written before it was kept apart still gains its check.
+fn written(
+    text: &str,
+    owed: &[(&Heard, &str)],
+    apart: &BTreeSet<String>,
+    offset_s: i64,
+) -> (Option<String>, Vec<String>) {
     let mut held = Vec::new();
     let mut changed = false;
     let lines: Vec<String> = text
@@ -231,7 +346,7 @@ fn written(text: &str, owed: &[(&Heard, &str)], offset_s: i64) -> (Option<String
         .collect();
     let added = owed
         .iter()
-        .filter(|(h, _)| !held.contains(&h.key))
+        .filter(|(h, _)| !held.contains(&h.key) && !apart.contains(&h.key))
         .map(|(h, owner)| line_of(h, owner, offset_s))
         .collect();
     let whole = changed.then(|| lines.into_iter().map(|line| line + "\n").collect());

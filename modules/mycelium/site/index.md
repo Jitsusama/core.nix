@@ -73,6 +73,12 @@ Nothing on it acts on the network.
 - **Dotted cross-hyphae join cells sharing something else**: sea glass
   for a repository, gold for a quest, the voice colour for a mesh
   group.
+- **Dotted lines in the person colour join a network of ties**: cells
+  working together now, as the node weaves them from who talks with
+  whom, each joined to its eight strongest ties in it, a cell those
+  leave out by its strongest one, and the network's knot to its
+  strongest cell and to any part its ties leave apart. Its drawer names the cells that
+  bridge it to others, and find finds it by its title or its whole name.
 - **Names keep clear of lines.** Each name takes the place round its
   mark that lies over the fewest lines, nearest first, and never a place
   nearer another mark than its own where it has a choice.
@@ -197,8 +203,11 @@ Nothing on it acts on the network.
   only it and what it directly joins keep their names. A cell is named
   when it is open, when the keys or the pointer are on it, when find
   finds it, or when it needs Joel and the map is in close enough to
-  read it as its own; a cell with no title is named "Unnamed cell on"
-  its machine, never by its id. A name on the map stops at about 40
+  read it as its own; a cell with no title is named by the best it says
+  of itself: what its plan does next, its first subject, its quest, its
+  repository and branch, or who started it ("started by SKIFF1"), else
+  where it runs, its folder on its machine ("world on kestrel"); never by
+  its id or pi's window title. A name on the map stops at about 40
   characters, and a step of the trail at about 32, each cut at a whole
   word with three full stops; the drawer and the tree give it whole.
 - **Two rings, two meanings.** The coloured ring with a halo is where the
@@ -283,7 +292,7 @@ Return there. What it draws holds:
   the networks it belongs to, its repository, when it began, and today's
   spend, turns and context.
 - `networks`: every network mycelium knows, each with its name, shape
-  (orchestration, project, repository, group or machines), short name,
+  (orchestration, project, repository, group, ties or machines), short name,
   title, the network it sits within, its cells, its machines and its
   counts by standing.
 - `machines`: each machine's state, model, cores, memory, disk, power and
@@ -291,6 +300,8 @@ Return there. What it draws holds:
   or IO).
 - `messages`: the latest messages' time, sender, intent and groups, never
   their words.
+- `woven`: each network of ties the node weaves, its name, its cells and
+  which of them bridge it to others.
 
 ## Not Grown Yet
 

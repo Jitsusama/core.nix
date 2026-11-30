@@ -28,11 +28,15 @@ import type { Look, Looks } from "./looks.ts";
 import {
   capital,
   type Health,
+  isHere,
+  keyName,
+  mapName,
   named,
   numbered,
   type Part,
   type System,
   type Thing,
+  thingsOf,
   WORDS,
 } from "./model.ts";
 
@@ -50,11 +54,6 @@ const AWAY = "away";
 
 /** The row the machines out of reach past those named are reached by. */
 const AWAY_MORE_ROW = `${AWAY}:more`;
-
-/** The row a machine's name sits on, the first of its section. */
-function machineRow(name: string): string {
-  return `machine:${name}`;
-}
 
 /** The other parts, said across the machines, in the order they are drawn. */
 const ACROSS = ["mycelium", "network", "code"] as const;
@@ -105,10 +104,22 @@ const HERE = "system/";
 /**
  * Where a machine is on the mycelium map, its cells hanging from it. This
  * page is a machine's home, so its name and its cells lead on to the map
- * rather than back here.
+ * rather than back here, by the node's own name, which the map knows it by
+ * and the plain one shown here may not be. None for a machine the node
+ * named none, which has no place there (`mapName`).
  */
-function onTheMap(thing: Thing): string {
-  return `../mycelium/#machine=${encodeURIComponent(thing.name)}`;
+function onTheMap(thing: Thing): string | undefined {
+  const name = mapName(thing);
+  return name === undefined ? undefined : `../mycelium/#machine=${encodeURIComponent(name)}`;
+}
+
+/** A machine's name, a row to the map, or unlinked where it has no place there. */
+function nameRow(thing: Thing, words: string): string {
+  const href = onTheMap(thing);
+  const name = `<span translate="no">${escaped(thing.name)}</span>${words}`;
+  return href === undefined
+    ? name
+    : `<a class="row" data-row="${escaped(thing.key)}" data-health="${thing.health}" href="${escaped(href)}">${name}</a>`;
 }
 
 /**
@@ -123,7 +134,18 @@ function homeHere(thing: Thing): string {
 
 /** The machines drawn whole, worst first as the machines part lists them. */
 function machinesOf(system: System): readonly Thing[] {
-  return system.parts.find((part) => part.part === "machines")?.things ?? [];
+  return thingsOf(
+    system.parts.find((part) => part.part === "machines"),
+    "machine",
+  );
+}
+
+/** The builders the machines send builds to, worst first as the machines part lists them. */
+function buildersOf(system: System): readonly Thing[] {
+  return thingsOf(
+    system.parts.find((part) => part.part === "machines"),
+    "builder",
+  );
 }
 
 /** The machines in reach, worst first, which the bridge and the sections draw whole. */
@@ -190,12 +212,13 @@ function tieOf(tie: Tie, key: string): string {
  */
 function tiesOf(thing: Thing, here: string, when: (at: string) => string): readonly Tie[] {
   const network = networkSaid(thing.ties);
-  const code = codeSaid(thing.ties, thing.name, thing.name === here);
+  const code = codeSaid(thing.ties, thing.name, isHere(thing, here));
+  const map = onTheMap(thing);
   return [
     {
       name: "Cells",
       said: cellsSaid(thing.ties),
-      link: { href: onTheMap(thing), words: "See them on the map" },
+      ...(map === undefined ? {} : { link: { href: map, words: "See them on the map" } }),
     },
     {
       name: "Network",
@@ -224,7 +247,7 @@ function actsOf(thing: Thing): string {
   const open =
     link === undefined
       ? ""
-      : `<a class="row act" data-row="act:${escaped(thing.name)}" href="${escaped(link)}">Open in the Launcher</a>`;
+      : `<a class="row act" data-row="act:${escaped(keyName(thing))}" href="${escaped(link)}">Open in the Launcher</a>`;
   const said = commands.map(command).join("");
   return open === "" && said === "" ? "" : `<p class="acts">${open}${said}</p>`;
 }
@@ -232,14 +255,13 @@ function actsOf(thing: Thing): string {
 /** One machine, drawn whole: its name, kind and standing, its ties and its acts. */
 function machineOf(thing: Thing, at: number, here: string, when: (at: string) => string): string {
   const id = `machine-${at + 1}`;
-  const name = escaped(thing.name);
   const kind = kindOf(thing, here);
   const kindLine = kind === undefined ? "" : `<p class="kind">${escaped(kind)}</p>`;
   const ties = tiesOf(thing, here, when)
-    .map((tie) => tieOf(tie, `${tie.name.toLowerCase()}:${thing.name}`))
+    .map((tie) => tieOf(tie, `${tie.name.toLowerCase()}:${keyName(thing)}`))
     .join("");
   return `<section class="machine ${thing.health}" id="${id}" data-part="${id}"${homeHere(thing)} aria-labelledby="name-${id}">
-  <h2 class="name" id="name-${id}"><a class="row" data-row="${escaped(machineRow(thing.name))}" data-health="${thing.health}" href="${escaped(onTheMap(thing))}"><span translate="no">${name}</span>${spoken(thing.health)}</a></h2>
+  <h2 class="name" id="name-${id}">${nameRow(thing, spoken(thing.health))}</h2>
   ${kindLine}
   <p class="standing health ${thing.health}">${mark(thing.health)}${escaped(standing(thing))}</p>
   <div class="ties">${ties}</div>
@@ -299,7 +321,7 @@ function awayRow(thing: Thing, when: (at: string) => string): string {
   const cells = thing.ties.cells;
   const left = cells === undefined ? 0 : cells.busy + cells.idle;
   const stranded = left === 0 ? "" : `, ${counted(left, "cell")} still on it`;
-  return `<li><a class="row" data-row="${escaped(machineRow(thing.name))}" data-health="${thing.health}" href="${escaped(onTheMap(thing))}"><span translate="no">${escaped(thing.name)}</span></a><span class="heard">${escaped(`${heard}${stranded}`)}</span></li>`;
+  return `<li>${nameRow(thing, "")}<span class="heard">${escaped(`${heard}${stranded}`)}</span></li>`;
 }
 
 /** `count` of `thing`, in figures, the word made plural past one. */
@@ -347,11 +369,52 @@ function bareOf(system: System): string {
     return "";
   }
   // Its machines' records still to come, its own words would say them read.
-  if (part.untold > 0) {
-    const awaited = `${capital(numbered(part.untold))} ${part.untold === 1 ? "machine" : "machines"}`;
+  if (part.machinesUntold > 0) {
+    const untold = part.machinesUntold;
+    const awaited = `${capital(numbered(untold))} ${untold === 1 ? "machine" : "machines"}`;
     return `<p class="bare health unread">${mark("unread")}${escaped(`${awaited} named, none read yet.`)}</p>`;
   }
   return `<p class="bare health ${part.health}">${mark(part.health)}${escaped(capital(part.says))}</p>`;
+}
+
+/** One builder's line: its name, then how it stands. */
+function builderLine(builder: Thing): string {
+  const name = `<span translate="no">${escaped(builder.name)}</span>`;
+  return `${name}${spoken(builder.health)} ${escaped(builder.says)}`;
+}
+
+/**
+ * The builders the machines send builds to, said across them as a part is:
+ * the worst one's line, or how many there are when none is worth a look,
+ * then the rest's, and the way to them on the map, which lands on the
+ * worst, or the first: the map draws its builders only once its address
+ * names one, so it lands on the worst the node named, or the first, and
+ * none leads there where the node named none. None is drawn where the node
+ * names no builders, or the machines weren't read. The worst is found, not
+ * taken from the order: a builder's health and the part's order are two
+ * watches, so a builder can turn bad one push before the part puts it first.
+ */
+function buildersAcross(system: System): string {
+  const builders = buildersOf(system);
+  const health = worstOf(builders);
+  const worst = builders.find((builder) => builder.health === health) ?? builders[0];
+  if (worst === undefined) {
+    return "";
+  }
+  const mapped = builders.filter((builder) => mapName(builder) !== undefined);
+  const landing = mapped.find((builder) => builder.health === health) ?? mapped[0];
+  const noun = builders.length === 1 ? "builder" : "builders";
+  const count = `${capital(numbered(builders.length))} ${noun}`;
+  const said = health === "good" ? escaped(count) : builderLine(worst);
+  const rest = health === "good" ? builders : builders.filter((builder) => builder !== worst);
+  const aside = rest.length === 0 ? "" : `<p class="aside">${rest.map(builderLine).join("; ")}</p>`;
+  // The map knows a builder by the node's name, which a plain one may not be.
+  const name = landing === undefined ? undefined : mapName(landing);
+  const onward =
+    name === undefined
+      ? ""
+      : `<div class="onward"><a class="row deeper" data-row="builders" data-health="${health}" href="../mycelium/${escaped(`#builder=${encodeURIComponent(name)}`)}">See ${builders.length === 1 ? "it" : "them"} on the map</a></div>`;
+  return `<section class="tie part ${health}" data-part="part-builders"><h3>${mark(health)}Builders${spoken(health)}</h3><p class="said">${said}</p>${aside}${onward}</section>`;
 }
 
 /**
@@ -369,8 +432,7 @@ function partsOf(system: System, when: (at: string) => string): string {
   return `${bareOf(system)}${machines.join("\n")}${moreOf(system)}${awaySection(system, when)}
 <section class="across" id="across" data-part="across" aria-labelledby="name-across">
   <h2 class="name" id="name-across">Across <em>them</em></h2>
-  <div class="ties">${across}</div>
-  <p class="later">Not shown yet: the builders your machines lend work to.</p>
+  <div class="ties">${across}${buildersAcross(system)}</div>
 </section>`;
 }
 
@@ -384,7 +446,7 @@ function partsOf(system: System, when: (at: string) => string): string {
  * each run of text an item of its own and drop the spaces between them.
  */
 function lookRow(look: Look): string {
-  const machine = look.machine ? ' translate="no"' : "";
+  const machine = look.thing ? ' translate="no"' : "";
   const whose = `<span class="whose"${machine}>${escaped(look.whose)}</span>`;
   const row = `<a class="row look" data-row="${escaped(look.row)}" data-health="${look.health}" href="${escaped(look.href)}">${mark(look.health)}${whose}${spoken(look.health)}<span class="words">${escaped(look.words)}</span></a>`;
   const matters = look.matters === "" ? "" : `<span>${escaped(look.matters)}</span>`;
@@ -451,7 +513,6 @@ export {
   looksDrawn,
   MACHINES_DRAWN,
   MORE_ROW,
-  machineRow,
   machinesOf,
   NOT_KNOWN,
   NOTHING,

@@ -68,6 +68,30 @@ QtObject {
             presses([{ id: "reboot", keys: 5, at: 0 }, { id: "reboot", keys: 6, at: 100 },
                 { id: "reboot", keys: 7, at: 2000 }]),
             "armed  ends | not");
+        // The wait is the doubled press's whole while: one a millisecond
+        // inside it does nothing, and one exactly at it does it.
+        expect("a Return just inside the wait does nothing, and one at it does it",
+            [299, 300].map(second => presses([{ id: "reboot", keys: 5, at: 0 },
+                { id: "reboot", keys: 6, at: second }])).join(", "),
+            "armed  | armed, armed ends | not");
+        // A second press whose time can't be told from the arming's, as one
+        // not a number, is held as doubled, so a slip there never ends the
+        // session; nor does a press after an arming at none, which arms the
+        // row afresh at its own time, so a deliberate press after it can.
+        expect("a second press timed at no number does nothing",
+            [NaN, undefined].map(second => presses([{ id: "reboot", keys: 5, at: 0 },
+                { id: "reboot", keys: 6, at: second }])).join(", "),
+            "armed  | armed, armed  | armed");
+        expect("a press after an arming at no number arms it afresh, and the next does it",
+            presses([{ id: "reboot", keys: 5, at: NaN }, { id: "reboot", keys: 6, at: 2000 },
+                { id: "reboot", keys: 7, at: 2100 }, { id: "reboot", keys: 8, at: 4000 }]),
+            "armed armed  ends | not");
+        // The one doubled rule a landing's and a line's Returns are held by
+        // too, so the three never tell a time that's no number apart.
+        expect("a press within the wait, or at no number either side, is doubled",
+            [[100, 0], [299, 0], [300, 0], [2000, 0], [NaN, 0], [2000, NaN], [undefined, 0]]
+                .map(([at, since]) => Arming.doubled(at, since, wait)).join(" "),
+            "true true false false true true true");
         // A click counts no key, so a click on the row a Return armed does
         // it, and a second click does what a second Return does.
         expect("a click after a Return does it",
@@ -185,8 +209,54 @@ QtObject {
             Arming.keepsSteps(null, [stepOf({}), stepOf(never)]), false);
         expect("nor one whose named source says so",
             Arming.keepsSteps(never, [stepOf({})]), false);
+        expect("nor one holding a never-kept source's row by shownBy, as For You an ask",
+            Arming.keepsSteps(null, [stepOf({}), { row: { key: "ask", shownBy: never } }]),
+            false);
+        expect("nor one whose row says a kept from but a never-kept shownBy",
+            Arming.keepsSteps(null, [{ row: { key: "ask", from: {}, shownBy: never } }]), false);
+        expect("nor one holding an ask made hidden, which says no source but holds still",
+            Arming.keepsSteps(null, [stepOf({}), { row: { key: "ask", still: true } }]), false);
+        expect("nor one holding any row marked still, though it runs or has gone",
+            [{ still: true, run: () => {} }, { key: "ask", still: true, gone: true }]
+                .map(row => Arming.keepsSteps(null, [stepOf({}), { row }])).join(" "),
+            "false false");
         expect("one whose steps and name keep is, a step with no source among them",
             Arming.keepsSteps(null, [stepOf({}), { row: {} }]), true);
+
+        // Whether run changes no source, in its own order, for the line's
+        // key run from inside a step: what only asks, steps in or does
+        // nothing changes none, and the rest may act.
+        const run = () => {};
+        // Each is [choice, inside, heldStill], said as what each gave.
+        const none = cases => cases.map(one => Arming.changesNone(...one)).join(" ");
+        expect("a verb asking for a target inside a step, or for words, changes none",
+            none([[{ targets: true }, true, false], [{ targets: true, run, verb: "more" }, true,
+                false], [{ given: true, run }, false, false]]), "true true true");
+        expect("nor does a gone row, one held still, or a category or group stepped into",
+            none([[{ gone: true, run }, true, false], [{ run, returns: "run" }, true, true],
+                [{ category: true }, true, false], [{ group: true }, false, false]]),
+            "true true true true");
+        // Each in run's order: gone before a Return's act or a start, and a
+        // category's step-in after a start.
+        expect("a gone row changes none whatever its Return does, and a category's start acts",
+            none([[{ gone: true, returns: { run } }, true, false],
+                [{ gone: true, start: "vol " }, true, false],
+                [{ category: true, start: "vol " }, true, false]]), "true true false");
+        expect("a start put in the field, or a Return's act, may act, though they ask too",
+            none([[{ start: "vol ", given: true }, true, false],
+                [{ returns: { run }, targets: true }, true, false]]), "false false");
+        expect("but a Return's act that only asks for words changes none, as ranReturn asks",
+            none([[{ returns: { given: true, run }, run }, true, false]]), "true");
+        expect("but a target verb with its own run, one outside a step, or a plain run may act",
+            none([[{ targets: true, run, verb: "close" }, true, false],
+                [{ targets: true }, false, false], [{ run }, true, false]]), "false false false");
+        // The rest of run's order: held still before a start, a start before a
+        // Return's act, and a Return's act before a category's step-in.
+        expect("a row held still changes none though it starts, a start acts though Return asks",
+            none([[{ start: "x" }, true, true], [{ start: "x", returns: { given: true } }, true,
+                false]]), "true false");
+        expect("and a category whose Return acts may act",
+            none([[{ category: true, returns: { run } }, true, false]]), "false");
 
         // What Return does on the selected row, as onAccepted asks: a held
         // row is held before anything else it might be stepped into,

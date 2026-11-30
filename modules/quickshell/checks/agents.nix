@@ -50,6 +50,91 @@
     };
   };
 
+  # The safe word's rows in For You, as the real pineapple serve serves them
+  # from the stops written here, name Return in the foot only where Return
+  # opens something, a web link, and another kind's foot is as the launcher
+  # made it; each draws a drawer, only a linked one's offering Open by Return,
+  # which opens its link through xdg-open, and the five alerts draw one too
+  # (modules/quickshell/tests/safe-word-rows.qml), with the launcher and
+  # niri stood in.
+  a-safe-word-stop-offers-open-only-with-a-link =
+    let
+      pineapple = pkgs.callPackage ../../pineapple/package.nix { };
+      words = (import ../launcher/words.nix).file;
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell and serve run with.
+    pkgs.runCommandLocal "a-safe-word-stop-offers-open-only-with-a-link" { } ''
+      mkdir -p launcher runtime/daemons state/pineapple/stops && chmod -R 700 runtime
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      ${copied [
+        "Confirm.js"
+        "Daemon.qml"
+        "Options.qml"
+        "Words.qml"
+        "launcher/FootReturn.js"
+        "launcher/ForYou.js"
+        "launcher/Provider.qml"
+        "launcher/Showing.js"
+        "launcher/words.json"
+      ]}
+      cp ${../../pineapple/SafeWord.qml} launcher/SafeWord.qml
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      cp ${singleton "Niri.qml" ''
+        property var spawned: []
+        function spawn(command) { spawned = spawned.concat([command]); }
+      ''} Niri.qml
+      cp ${../tests/safe-word-rows.qml} shell.qml
+      # A stranger's stop said in Slack, with its link, and one said where
+      # there's no link, its where in words, as a quest's.
+      cat > state/pineapple/stops/linked.json <<'EOF'
+      {"id": "slack:C1:1.0", "shadow": false, "said_by": "U0OTHER001",
+       "where": "https://example.slack.com/archives/C1/p1", "words": "pineapple override",
+       "said_at": 10, "heard_at": 10, "by_joel": false, "reaches": ["quest:SAFEQA"],
+       "fell_back": false, "resumed": null}
+      EOF
+      cat > state/pineapple/stops/unlinked.json <<'EOF'
+      {"id": "quest-stop", "shadow": false, "said_by": "U0OTHER001",
+       "where": "pineapple stop all on vm", "words": "pineapple override",
+       "said_at": 20, "heard_at": 20, "by_joel": false, "reaches": ["quest:SAFEQB"],
+       "fell_back": false, "resumed": null}
+      EOF
+      # Joel's own Pause All, as pause::record in modules/pineapple/src/pause/mod.rs
+      # writes it: by him, on everything, its where in words.
+      cat > state/pineapple/stops/stop-all-1700000000000.json <<'EOF'
+      {"id": "stop-all-1700000000000", "shadow": false, "said_by": "joel",
+       "where": "pineapple stop all on vm", "words": "pineapple stop all",
+       "heard_at": 1700000000000, "by_joel": true, "reaches": ["everything"],
+       "fell_back": false, "resumed": null}
+      EOF
+      # A stranger's saying of each verdict the safe word alerts Joel to, one a
+      # line, heard in 2100 so none is too old to offer.
+      for said in asked:stop-asked joke:waved:joke no-tag:waved:no-tag \
+        unopened:waved:unopened resume:resume-asked; do
+        thread=''${said%%:*} verdict=''${said#*:}
+        echo '{"key": "slack:C3:'$thread'", "thread": "C3:'$thread'",' \
+          '"verdict": "'$verdict'", "heard_at": 4102444800000, "said_at": "1.0",' \
+          '"shadow": false, "by_joel": false, "text": "pineapple please stop",' \
+          '"link": "https://example.slack.com/archives/C3/p'$thread'",' \
+          '"author": "U0OTHER001", "reaches": ["quest:SAFEQC"],' \
+          '"would_reach": ["quest:SAFEQC"], "would_fall_back": false}' \
+          >> state/pineapple/decisions.jsonl
+      done
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      socket=$XDG_RUNTIME_DIR/daemons/pineapple.sock
+      # Never a machine's own plan, which pauses its real agents.
+      XDG_STATE_HOME=$PWD/state PINEAPPLE_PAUSE=$PWD/no-plan.json \
+        ${pineapple}/bin/pineapple serve --socket "$socket" --vocabulary ${words} --every 50 &
+      serving=$!
+      for _ in $(seq 100); do [ -S "$socket" ] && break; sleep 0.1; done
+      [ -S "$socket" ] || { echo "pineapple serve never listened on $socket"; exit 1; }
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
+      kill $serving
+      touch $out
+    '';
+
   # pi, as an agent source, sorts the node's sessions into those running,
   # parked and closed this boot, and says each as the agent source
   # contract's record, leaving out what pi didn't say, as
@@ -198,8 +283,8 @@
 
   # Carry Back asks the realm's node only a carry of a quest to a machine,
   # rebuilt from the act's parts, and says how it ended in the node's own words,
-  # as modules/quickshell/tests/carry-back.qml holds launcher/CarryBack.js to it
-  # in Qt's own engine.
+  # on the row keyed as ReadyRows keyed it, as modules/quickshell/tests/
+  # carry-back.qml holds launcher/CarryBack.js to it in Qt's own engine.
   carry-back-asks-the-node-only-a-carry =
     let
       qt = pkgs.qt6.qtdeclarative;

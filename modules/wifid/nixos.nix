@@ -146,6 +146,33 @@ in
         RestartMaxDelaySec = "1min";
         StateDirectory = "wifid";
         StateDirectoryMode = "0700";
+        # Each point that warned a card it drops it, which a restart must
+        # remember and a boot needn't, as no warning lasts past an hour.
+        # It's kept in memory, beside the sockets in /run/wifid, rather than
+        # with wifid's state on the disk, as the points and when each warned
+        # say where the laptop has been. The journal still says each as it
+        # comes, as it says each point wifid moves to, for as long as the
+        # journal keeps its lines. It's kept as wifid stops, so a
+        # switch, which restarts wifid in place, and a stop and start both
+        # remember it. Every keep-off ends at once with wifid stopped, its
+        # sockets with it so nothing starts it meanwhile, then
+        # /run/wifid/kept/warned deleted and all the stop took down started
+        # again: `systemctl stop wifid.socket wifid-rows.socket wifid`, the
+        # delete, then `systemctl start wifid.socket wifid-rows.socket wifid
+        # wifid-online`. The stop takes wifid-online down with wifid.socket,
+        # which it requires, and starting wifid brings back only the two
+        # sockets wifid requires: wifid-online is wanted by
+        # network-online.target alone, which stays up. Its start waits, as at
+        # boot, until wifid answers Settled. Deleted while wifid runs, the file
+        # comes back whole with the next warning, which writes every
+        # keep-off wifid holds, so one heard before a restart undoes it.
+        # Beside it, /run/wifid/kept/found-worse keeps each trusted
+        # network's access points the chooser found worse, and how often,
+        # so a switch's restart doesn't cut a point's next keep-off back to
+        # an hour; it's deleted the same way.
+        RuntimeDirectory = "wifid/kept";
+        RuntimeDirectoryMode = "0700";
+        RuntimeDirectoryPreserve = "yes";
         UMask = "0077";
         # networkd reads what wifid writes here, so it must exist before the
         # filesystem is made read-only around wifid.

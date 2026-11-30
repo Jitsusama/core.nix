@@ -228,15 +228,28 @@ Item {
     property var standing: QueryKeys.rest()
     // Whether an ask stands (Launcher.qml's askOnce), which takes every
     // key as its answer, Return doing it and any other letting it go
-    // (Confirm.answer), so none reaches the line while it stands.
+    // (Launcher.qml's askSaid, by Confirm.said), so none reaches the line
+    // while it stands.
     property bool confirming: false
     // Whether the ask standing takes a key as its answer, by its name and
-    // when it came, as it answers it (Launcher.qml's answerAsk, by
-    // Confirm.answer): one pressed before the ask is ready is let go doing
-    // nothing. Both are told the same time, read once as the key comes, so
-    // a key on the ask's ready edge can't be timed idle and still answer.
+    // when it came, as it answers it (Launcher.qml's answerAsk), each by
+    // Confirm.takes of the launcher's askSaid: one pressed before the ask
+    // is ready is let go doing nothing. Both are told the same time, read
+    // once as the key comes, so a key on the ask's ready edge can't be
+    // timed idle and still answer.
     property var answerTaken: (key, at) => true
     signal answered(string key, real at)
+    // The clock keys are timed on, giving now in ms: the ask and visual's
+    // operator read it once as each key comes, and a link's quiet (linked)
+    // takes it as it stands then and reads that clock alone until the
+    // quiet is over (quietClock). The launcher and Super+S's line give
+    // KeyTimes' monotonic clock, which the launcher's ask is put on too,
+    // so a wall clock stepped back can neither make every key early nor
+    // drop every key, Escape among them, for as long as it went back. A
+    // prompt given none keeps the wall clock, so
+    // every-linked-prompt-keeps-key-time fails one whose linked() its file
+    // calls.
+    property var keyNow: () => Date.now()
     // How soon after visual's operator the same key again is taken with
     // it (Operators.takenWith), as his Neovim's timeoutlen
     // (modules/keys/language.toml); a sequence begun never times out.
@@ -263,8 +276,14 @@ Item {
     // no Return until he's typed a key in it. It's trusted no more than a line he opened
     // himself, and nothing downstream may treat it differently: these only hold keys back.
     readonly property int linkQuiet: 700
-    // Until when, on the wall clock in ms, every key is dropped.
+    // Until when, in ms on the clock it was set on (quietClock), every key is dropped.
     property real quietUntil: 0
+    // The clock the quiet was set on, keyNow as it was then, read for as long as the quiet
+    // stands: were keyNow given another clock inside it, the wall's set and KeyTimes' read
+    // would drop every key, Escape among them, for decades, and the other way round none.
+    // Null while no quiet stands, so no later key reads a clock left from an earlier one: a
+    // wall clock stepped back after its quiet ended would otherwise drop every key again.
+    property var quietClock: null
     // Whether Return waits for a key typed first.
     property bool returnWaits: false
     // How many keys the quiet dropped since the line opened, which Super+S's line and the
@@ -282,23 +301,30 @@ Item {
     // having maybe given way to another word since.
     signal endWaited
     function linked(offered) {
-        quietUntil = Date.now() + linkQuiet;
+        quietClock = keyNow;
+        quietUntil = quietClock() + linkQuiet;
         quietDropped = 0;
         returnWaits = true;
         endWaits = offered === true;
     }
     // A line opened any other way, or put away, holds nothing back.
     function unlinked() {
+        quietClock = null;
         quietUntil = 0;
         quietDropped = 0;
         returnWaits = false;
         endWaits = false;
     }
     function heldForLink(event) {
-        if (Date.now() < quietUntil) {
-            if (!event.isAutoRepeat)
-                quietDropped += 1;
-            return true;
+        if (quietClock !== null) {
+            if (quietClock() < quietUntil) {
+                if (!event.isAutoRepeat)
+                    quietDropped += 1;
+                return true;
+            }
+            // The first key past the quiet ends it, so its clock is read no more.
+            quietClock = null;
+            quietUntil = 0;
         }
         const returning = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
         if (endWaits && returning && input.cursorPosition < input.text.length - 1) {
@@ -484,8 +510,6 @@ Item {
     // The same ask in its parts (Confirm.questionParts), where it says what
     // stays, so that clause alone gives way when the line can't hold it.
     property var askingParts: null
-    property double askedAt: 0
-    onAskingChanged: askedAt = Date.now()
 
     function clear() {
         input.text = "";
@@ -734,17 +758,22 @@ Item {
         keyAlone = KeyNames.alone(event.key, Qt);
         keyTaken = key;
         // What the key does is read before it's counted, so whether it
-        // acted is said with the count; reading changes nothing, and each
-        // step below reads it as it stands here.
+        // acted is said with the count; reading changes nothing but a
+        // search held back, which intoHere and fillLeaves run first, as the
+        // key's own step would, and each step below reads it as it stands
+        // here.
         const after = visualOperated;
         const read = QueryKeys.read(standing, key, mode, editsWords);
-        const now = Date.now();
+        const now = keyNow();
         const operated = Operators.takenWith(after, key, now, wait);
         keyActed = KeyActs.acts(read, {
             alone: keyAlone,
             registering: takesRegister(event, key),
             answering: confirming,
             answerTaken: confirming && answerTaken(key, now),
+            // A guard, so keyActed is truthful of a repeat under an ask: none
+            // moves keysTaken there (below), so the launcher's clock, which
+            // reads keyActed only as keysTaken moves, never saw one anyway.
             repeated: event.isAutoRepeat,
             operated,
             commands: QueryKeys.opensCommands(key, mode, input.text),
@@ -845,7 +874,7 @@ Item {
             // the file picker's takes(rows) hooks for Return).
             if (mode === "visual" && QueryKeys.takesSelection(read.act)) {
                 prompt.operated(read.act, 0, { act: "visual", count: 0 });
-                visualOperated = { key, at: Date.now() };
+                visualOperated = { key, at: now };
             }
             // y copies what the drawer chose and gv brings the last back
             // before the mode moves, while it still holds what they act on,

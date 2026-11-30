@@ -33,7 +33,7 @@ const cell = (address: string, more: Partial<Cell> = {}): Cell => ({
 
 // Kestrel carries three networks, as the map gives every network a machine:
 // Harbour, with two branches the reading holds out of name order, Cistern,
-// whose key sorts after Harbour's, and the cells working alone. Bay's
+// whose key sorts after Harbour's, and the sessions in no network. Bay's
 // address sorts after Eddy's, so a sort by address shows. Osprey carries
 // nothing.
 const tide = cell("TIDE", { short: "Bay", standing: "quiet" });
@@ -73,9 +73,9 @@ const cistern: Network = {
   children: [],
   cells: [],
 };
-const alone: Network = {
-  key: "#loose",
-  name: "Working alone",
+const gathered: Network = {
+  key: "#machine.kestrel",
+  name: "Sessions on kestrel",
   within: null,
   machine: "kestrel",
   children: [],
@@ -98,10 +98,10 @@ const heron: Builder = {
   said: null,
 };
 const now: Reading = {
-  hubs: new Map([harbour, nets, locks, cistern, alone].map((h) => [h.key, h])),
+  hubs: new Map([harbour, nets, locks, cistern, gathered].map((h) => [h.key, h])),
   byAddress: new Map([
     ...homes.map(([s, hub]): [string, Cell] => [s.address, { ...s, hub }]),
-    ["LONE", { ...lone, hub: null, loose: alone }],
+    ["LONE", { ...lone, hub: null, loose: gathered }],
   ]),
   machines: [
     { name: "kestrel", state: "ready" },
@@ -132,7 +132,7 @@ const drawn = (shown: readonly Row[]): string[] =>
 it("lists networks by name, and a network's branches before its cells, worst first", () => {
   assert.deepEqual(
     kidsOf(now, "m:kestrel"),
-    ["h:quest.weir", "h:quest.harbour", "h:#loose"],
+    ["h:quest.weir", "h:quest.harbour", "h:#machine.kestrel"],
     "networks by name, no branch among them",
   );
   assert.deepEqual(
@@ -156,7 +156,11 @@ it("knows what has anything under it", () => {
 
 it("says what each thing hangs from, reaching machines only while they're shown", () => {
   assert.equal(upOf(now, "c:REED", true), "h:quest.nets", "a cell its network");
-  assert.equal(upOf(now, "c:LONE", true), "h:#loose", "a cell working alone where it works alone");
+  assert.equal(
+    upOf(now, "c:LONE", true),
+    "h:#machine.kestrel",
+    "a cell in no network where it gathers",
+  );
   assert.equal(upOf(now, "h:quest.nets", false), "h:quest.harbour", "a branch its network");
   assert.equal(
     upOf(now, "h:quest.harbour", true),
@@ -164,7 +168,11 @@ it("says what each thing hangs from, reaching machines only while they're shown"
     "a network its machine while shown",
   );
   assert.equal(upOf(now, "h:quest.harbour", false), null, "nothing while machines are hidden");
-  assert.equal(upOf(now, "h:#loose", true), "m:kestrel", "cells working alone on their machine");
+  assert.equal(
+    upOf(now, "h:#machine.kestrel", true),
+    "m:kestrel",
+    "sessions in no network on their machine",
+  );
   assert.equal(upOf(now, "m:kestrel", true), null, "a machine is the top");
   assert.equal(upOf(now, "c:GONE", true), null, "a cell gone hangs from nothing");
   assert.equal(upOf(now, "h:gone", true), null, "a network gone hangs from nothing");
@@ -184,12 +192,12 @@ it("tops the tree with the machines while shown, else every network that is no b
   assert.deepEqual(rootsOf(now, true), ["m:kestrel", "m:osprey"], "the machines");
   assert.deepEqual(
     rootsOf(now, false),
-    ["h:quest.harbour", "h:quest.weir", "h:#loose"],
+    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel"],
     "networks as the reading holds them",
   );
   assert.deepEqual(
     rootsOf({ ...now, machines: [] }, true),
-    ["h:quest.harbour", "h:quest.weir", "h:#loose"],
+    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel"],
     "networks where no machine is known",
   );
   assert.deepEqual(
@@ -199,12 +207,12 @@ it("tops the tree with the machines while shown, else every network that is no b
   );
   assert.deepEqual(
     rootsOf({ ...now, builders: [heron] }, false),
-    ["h:quest.harbour", "h:quest.weir", "h:#loose"],
+    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel"],
     "and hidden with them",
   );
   assert.deepEqual(
     rootsOf({ ...now, machines: [], builders: [heron] }, true),
-    ["h:quest.harbour", "h:quest.weir", "h:#loose", "b:heron"],
+    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel", "b:heron"],
     "the builders after the networks where no machine is known, as the map still draws them",
   );
 });
@@ -216,7 +224,7 @@ it("shows only the rows of open branches, each with its level and place", () => 
       "- m:kestrel 1/2",
       "  . h:quest.weir 1/3",
       "  + h:quest.harbour 2/3",
-      "  + h:#loose 3/3",
+      "  + h:#machine.kestrel 3/3",
       ". m:osprey 2/2",
     ],
     "the machine open, its networks closed",
@@ -238,7 +246,7 @@ it("shows only the rows of open branches, each with its level and place", () => 
       "  . c:TIDE 4/5",
       "  . c:EDDY 5/5",
       ". h:quest.weir 2/3",
-      "+ h:#loose 3/3",
+      "+ h:#machine.kestrel 3/3",
     ],
     "a branch open inside its network; a closed one shows nothing under it",
   );
@@ -292,7 +300,7 @@ it("shows each row's name and the words under it, a machine's name set apart", (
 });
 
 // Kestrel open with Harbour open in it and Nets closed: the rows read
-// kestrel, Cistern, Harbour, Locks, Nets, Gale, Bay, Eddy, Working alone,
+// kestrel, Cistern, Harbour, Locks, Nets, Gale, Bay, Eddy, Sessions on kestrel,
 // then osprey.
 const rows = rowsOf(rootsOf(now, true), new Set(["m:kestrel", "h:quest.harbour"]), hanging);
 
@@ -304,16 +312,16 @@ it("walks down and up the rows as they read, stopping at either end", () => {
   );
   assert.deepEqual(
     walked("next", rows, "c:EDDY"),
-    { step: "focus", key: "h:#loose" },
+    { step: "focus", key: "h:#machine.kestrel" },
     "out past a branch's last row",
   );
   assert.deepEqual(
     walked("prev", rows, "m:osprey"),
-    { step: "focus", key: "h:#loose" },
+    { step: "focus", key: "h:#machine.kestrel" },
     "back up to the row above",
   );
   assert.deepEqual(
-    walked("prev", rows, "h:#loose"),
+    walked("prev", rows, "h:#machine.kestrel"),
     { step: "focus", key: "c:EDDY" },
     "back up into a branch",
   );

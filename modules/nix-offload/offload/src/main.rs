@@ -787,18 +787,18 @@ fn built_nearby(
 }
 
 /// Whether `machine`, a Mac, has no room for more, saying the load it
-/// goes or waits at, by its load and memory (`changed::mac::room`): a person's
-/// own part, which its turn there bounds beside another, never waits on
-/// another's build as a run for its system does (`held_for_a_mac`). A run
-/// whose caller asked already isn't asked again, nor is a machine that
-/// builds for no Mac.
+/// goes or waits at, by its load, its memory and the builds it runs, read
+/// twice a minute apart (`changed::mac::room_held`), as a run for its
+/// system is (`held_for_a_mac`). A run whose caller asked already isn't
+/// asked again, nor is a machine that builds for no Mac.
 fn held_nearby(machine: &there::Nearby, scratch: &Path) -> bool {
     use changed::mac;
     let asked_already = env::var_os(ROOM_ASKED.0).is_some_and(|value| value == ROOM_ASKED.1);
     if asked_already || !machine.systems.iter().any(|system| system == mac::SYSTEM) {
         return false;
     }
-    match mac::room(&machine.host, there::load_of(machine, scratch, "ssh")) {
+    let read = || there::load_of(machine, scratch, "ssh");
+    match mac::room_held(&machine.host, &read, mac::settle()) {
         Ok(room) => {
             eprintln!("nix-offload: {room}, so what it was to take goes to it");
             false
@@ -2005,7 +2005,7 @@ fn with_system(arguments: &[String]) -> Vec<String> {
 const ROOM_ASKED: (&str, &str) = ("NIX_OFFLOAD_MAC_ROOM_ASKED", "1");
 
 /// How a changed-checks run with `arguments` ends when it waits rather
-/// than go to a busy Mac nearby, as [`changed::mac::room_alone`] decides from
+/// than go to a busy Mac nearby, as [`changed::mac::room_held`] decides from
 /// the first that answers, or none when it goes. It ends as one nothing
 /// built, which its callers try again later and never run here, where it
 /// would build nothing.
@@ -2029,7 +2029,8 @@ fn held_for_a_mac(arguments: &[String]) -> Option<Failure> {
         .find(|machine| machines::nearby_answers(&machine.address, &machine.host))?;
     // A run that goes says the load it went at, so a busy Mac that was
     // sent one can be told from the gate that let it through.
-    match mac::room_alone(&mac.host, there::load_of(&mac, &scratch(), "ssh")) {
+    let read = || there::load_of(&mac, &scratch(), "ssh");
+    match mac::room_held(&mac.host, &read, mac::settle()) {
         Ok(room) => {
             eprintln!("nix-offload: {room}, so a run for its system goes");
             None
@@ -2154,7 +2155,8 @@ fn on_a_mac(arguments: &[String], folder: &Path, waiting: there::Waiting) -> OnA
     // the Mac has room.
     // One that says nothing a load reads from has none either, as a run
     // for a Mac's system takes it (`held_for_a_mac`).
-    let room = match mac::room_alone(&mac.host, there::load_of(mac, &scratch(), "ssh")) {
+    let load = || there::load_of(mac, &scratch(), "ssh");
+    let room = match mac::room_held(&mac.host, &load, mac::settle()) {
         Ok(room) => room,
         Err(why) => return skipped(why),
     };
@@ -2597,7 +2599,7 @@ impl Sent<'_> {
     /// Copy what the run's base keeps evaluated on `ran`, the lent builder
     /// it ran on, to the other lent builder of the first two `stores`, so
     /// a run sent there next evaluates its own tree alone
-    /// ([`changed::sharing_kept`]): its checks, then each other record
+    /// ([`changed::reading_kept`]): its checks, then each other record
     /// kept, which is no use without them. A copy that fails costs the
     /// other an evaluation and nothing more, so it's said and the run goes
     /// on.
@@ -2631,7 +2633,10 @@ impl Sent<'_> {
     }
 
     /// Copy one `record` of what `base` keeps for `system` from `from` to
-    /// `to`, saying so when it fails, and whether `from` kept it to copy.
+    /// `to`, saying so when it fails, and whether `from` kept it whole to
+    /// copy. A record that isn't whole JSON is never copied: it was cut
+    /// short on `from`, or on its way here, and taken in it would fail
+    /// every run based on `base` on `to` as well.
     fn copy_kept(
         &self,
         from: &there::Builder,
@@ -2640,7 +2645,7 @@ impl Sent<'_> {
         system: &str,
         record: &str,
     ) -> bool {
-        let Some((read, take)) = changed::sharing_kept(base, system, record) else {
+        let Some(read) = changed::reading_kept(base, system, record) else {
             return false;
         };
         let short = base.get(..12).unwrap_or(base);
@@ -2652,6 +2657,16 @@ impl Sent<'_> {
         let kept = match there::printed_on(from, &reading, self.scratch, "ssh") {
             Ok((ran, kept)) if ran.status == 0 && !kept.is_empty() => kept,
             _ => return false,
+        };
+        if !changed::whole_json(&kept) {
+            eprintln!(
+                "nix-offload: {}'s kept {record} for {short} isn't whole, so it isn't copied",
+                from.host
+            );
+            return false;
+        }
+        let Some(take) = changed::taking_kept(base, system, record, kept.len()) else {
+            return false;
         };
         let copy = self
             .scratch

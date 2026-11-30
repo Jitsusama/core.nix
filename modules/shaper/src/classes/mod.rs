@@ -5,6 +5,9 @@
 //! its slice or unit is made again, so the sets are refilled from the
 //! cgroup tree as it stands. nft takes a cgroup by its path and looks the ID
 //! up itself, so the sets are written as paths.
+//!
+//! Long because its tests, over half of it, walk each set a cgroup can land
+//! in and the one transaction that refills them all.
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -12,6 +15,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::first;
+
+pub mod agents;
 
 /// The sets the table declares, each with the depth its rule matches at.
 /// The depths count from /sys/fs/cgroup: build.slice is 1,
@@ -36,19 +41,44 @@ pub struct Sets {
     /// Each account's apps, whose UDP to anything but 443 is a call, as is
     /// anything they send Meet's media servers.
     pub app4: Vec<String>,
+    /// Each account's mycelium nodes, one for each realm it joins, whose
+    /// straight sends, their tunnels to other machines, go by agents'
+    /// class. Only the nodes' own units (`is_node`): the sessions and
+    /// hosted conversations beside them in agents.slice keep their classes.
+    pub node5: Vec<String>,
+    /// Each account's agents.slice, so what its units send that no set
+    /// names is counted, beside Joel's own in best effort (shaper node
+    /// tunnels round 3's F32).
+    pub agents4: Vec<String>,
+    /// Why an account's agents.slice couldn't be listed for its nodes,
+    /// where it couldn't, which would leave their tunnels in Joel's class
+    /// unseen (shaper node tunnels round 3's F35).
+    pub unlisted: Vec<String>,
     /// Programs that are calls through and through: Tuple's daemon.
     pub video5: Vec<String>,
     /// The work Joel waits on at a terminal, which the slices keep inside
     /// jobs and ahead of the rest of it: it goes at an app's pace, not
     /// bulk's.
     pub awaited5: Vec<String>,
+    /// The relay that carries agents' model calls, inside background but
+    /// ahead of the rest of it: a model call is a turn some agent waits
+    /// on, and as bulk inside a held VPN it waited behind uploads until
+    /// the origin gave up on it.
+    pub models5: Vec<String>,
     /// The windows in an account's apps whose pi sessions run turns nobody
     /// typed, which `untyped` finds.
     pub bulk5: Vec<String>,
     /// The windows and hosts whose pi sessions run a turn a person typed,
-    /// which `typed` finds: each packet they send goes as best effort,
-    /// even on a connection a turn nobody typed opened as bulk.
+    /// which `typed` finds: each packet they send goes as best effort, even
+    /// on a connection a turn nobody typed opened as bulk, but for what
+    /// `typed_video5` sends as video first.
     pub typed5: Vec<String>,
+    /// The same windows and hosts while no call may be on (`place_typed`):
+    /// what their model calls send goes as video, as far as shaper.nft's
+    /// meter lets each connection, and the rest falls to `typed5`.
+    /// What pi marks bulk stays bulk. A set of their own, so that Tuple's
+    /// `video5` stays the call's alone.
+    pub typed_video5: Vec<String>,
     /// The protocols whose every packet from an app goes as video, which
     /// `calling` gives: UDP while a call is on, and none otherwise.
     pub calling: Vec<String>,
@@ -84,6 +114,8 @@ const ACCOUNT_BULK: [&str; 5] = [
 ];
 const CALLS: [&str; 1] = ["app.slice/tuple.service"];
 const AWAITED: [&str; 1] = ["jobs.slice/jobs-awaited.slice"];
+/// The model relay's unit, as modules/model-relay/home.nix names it.
+const MODELS: [&str; 1] = ["background.slice/model-relay-agents.service"];
 
 /// Reads the classes' cgroups from a cgroup tree mounted at `root`. Only
 /// cgroups that exist are named, since nft refuses a path it can't find.
@@ -119,7 +151,19 @@ pub fn read(root: &Path) -> Sets {
         if exists(&apps) {
             sets.app4.push(apps);
         }
-        for (cgroups, set) in [(&CALLS, &mut sets.video5), (&AWAITED, &mut sets.awaited5)] {
+        let agents = format!("{manager}/agents.slice");
+        if exists(&agents) {
+            match nodes(root, &agents) {
+                Ok(found) => sets.node5.extend(found),
+                Err(why) => sets.unlisted.push(why),
+            }
+            sets.agents4.push(agents);
+        }
+        for (cgroups, set) in [
+            (&CALLS, &mut sets.video5),
+            (&AWAITED, &mut sets.awaited5),
+            (&MODELS, &mut sets.models5),
+        ] {
             for cgroup in cgroups {
                 let path = format!("{manager}/{cgroup}");
                 if exists(&path) {
@@ -240,8 +284,25 @@ pub fn typed(root: &Path, sessions: &[Session]) -> Vec<String> {
     units(root, sessions, true)
 }
 
-/// The units with no typed turn, then those with one: the two sets the
-/// sessions fill each step.
+/// Puts the units running a typed turn, `typed`, where their packets go:
+/// their model calls as video while no call may be on, as `on_a_call`
+/// says, and the rest as best effort. Agents' model calls go as best
+/// effort to the same origin a typed turn reaches, and CAKE shares one
+/// host flow by flow, so beside the relay's many connections a typed turn
+/// would have had about one flow's part of it (model calls ahead round
+/// 1's F17). While a call may be on, the call goes first, as it always
+/// does. `on_a_call` is the call's `may_be_on_for_typed`, not the
+/// `calling` set, which empties once a-call-is-on has been silent for a
+/// minute though the call may go on (model calls ahead round 2's F29).
+/// They're in `typed5` either way, so what `typed_video5`'s meter holds
+/// out of video goes as best effort rather than keeping the video it had.
+pub fn place_typed(sets: &mut Sets, typed: Vec<String>, on_a_call: bool) {
+    sets.typed_video5 = if on_a_call { Vec::new() } else { typed.clone() };
+    sets.typed5 = typed;
+}
+
+/// The units with no typed turn, then those with one: the sessions fill
+/// `bulk5` with the first each step, and `place_typed` puts the second.
 pub fn by_typing(root: &Path, sessions: &[Session]) -> (Vec<String>, Vec<String>) {
     (untyped(root, sessions), typed(root, sessions))
 }
@@ -259,6 +320,36 @@ fn units(root: &Path, sessions: &[Session], want: bool) -> Vec<String> {
         .filter(|&(unit, typed)| typed == want && root.join(unit).is_dir())
         .map(|(unit, _)| unit.to_string())
         .collect()
+}
+
+/// The mycelium nodes in an account's agents.slice, `agents`: each unit
+/// there that `is_node` names, sorted, or why it couldn't be listed.
+fn nodes(root: &Path, agents: &str) -> Result<Vec<String>, String> {
+    let units = fs::read_dir(root.join(agents)).map_err(|e| format!("{agents}: {e}"))?;
+    let mut found: Vec<String> = units
+        .flatten()
+        .filter(|unit| unit.path().is_dir())
+        .map(|unit| unit.file_name().to_string_lossy().to_string())
+        .filter(|name| is_node(name))
+        .map(|name| format!("{agents}/{name}"))
+        .collect();
+    found.sort();
+    Ok(found)
+}
+
+/// Whether a unit of agents.slice is a mycelium node, as
+/// modules/mycelium/home.nix names them: mycelium.service for the home
+/// realm and mycelium-<realm>.service for each further one. A second node
+/// left out sent its tunnels by Joel's class, sized from his own lane
+/// (shaper node tunnels round 2's F1). mycelium-balance.service only reads
+/// how the realm's machines are loaded, and the sessions a node holds run
+/// in scopes, so neither is one.
+fn is_node(unit: &str) -> bool {
+    unit == "mycelium.service"
+        || unit
+            .strip_prefix("mycelium-")
+            .and_then(|rest| rest.strip_suffix(".service"))
+            .is_some_and(|realm| !realm.is_empty() && realm != "balance")
 }
 
 /// Every account's user manager: user.slice/user-<uid>.slice/user@<uid>.service.
@@ -286,10 +377,12 @@ pub fn managers(root: &Path) -> Vec<String> {
 
 /// The links the shaper holds, and the addresses they reach without the
 /// router, which it leaves unshaped, and the marks its VPNs' own packets
-/// carry on them, which it counts.
+/// carry on them, which it counts. Of the links, the VPNs' are named again
+/// alone, so what the model relay sends inside them is counted apart.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Local {
     pub links: Vec<String>,
+    pub vpn_links: Vec<String>,
     pub v4: Vec<String>,
     pub v6: Vec<String>,
     pub marks: Vec<String>,
@@ -319,15 +412,20 @@ pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
     fill("bulk4", &sets.bulk4, true);
     fill("voice2", &sets.voice2, true);
     fill("app4", &sets.app4, true);
+    fill("node5", &sets.node5, true);
+    fill("agents4", &sets.agents4, true);
     fill("video5", &sets.video5, true);
     for (n, set) in sets.first.iter().enumerate() {
         fill(&format!("first{}", n + first::DEPTH), set, true);
     }
     fill("awaited5", &sets.awaited5, true);
+    fill("models5", &sets.models5, true);
     fill("bulk5", &sets.bulk5, true);
     fill("typed5", &sets.typed5, true);
+    fill("typed_video5", &sets.typed_video5, true);
     fill("calling", &sets.calling, false);
     fill("vpns", &local.marks, false);
+    fill("vpnlinks", &local.vpn_links, true);
     fill("local4", &local.v4, false);
     fill("local6", &local.v6, false);
     fill("uplinks", &local.links, true);
@@ -375,7 +473,11 @@ mod tests {
         let root = tree(&["system.slice"]);
         let made = root.to_path_buf();
         drop(root);
-        assert!(!made.exists());
+        assert!(
+            !made.exists(),
+            "dropping the tree left {} behind",
+            made.display()
+        );
     }
 
     const ACCOUNT: &str = "user.slice/user-1000.slice/user@1000.service";
@@ -416,6 +518,11 @@ mod tests {
             "user.slice/user-1000.slice/user@1000.service/offload.slice",
             "user.slice/user-1000.slice/user@1000.service/app.slice/tuple.service",
             "user.slice/user-1000.slice/user@1000.service/session.slice",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-other.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-balance.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-pi-a.scope",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/pi-conversation-a@b.service",
         ]);
         let sets = read(&root);
         assert_eq!(
@@ -427,7 +534,27 @@ mod tests {
             ]
         );
         assert_eq!(sets.app4, [format!("{ACCOUNT}/app.slice")]);
+        assert_eq!(
+            sets.node5,
+            [
+                format!("{ACCOUNT}/agents.slice/mycelium-other.service"),
+                format!("{ACCOUNT}/agents.slice/mycelium.service"),
+            ],
+            "a node was left out, or a unit that isn't one was named"
+        );
+        assert_eq!(sets.agents4, [format!("{ACCOUNT}/agents.slice")]);
+        assert!(sets.unlisted.is_empty(), "{:?}", sets.unlisted);
         assert_eq!(sets.video5, [format!("{ACCOUNT}/app.slice/tuple.service")]);
+    }
+
+    // An agents.slice that couldn't be listed named no node, and their
+    // tunnels went by Joel's class unseen (shaper node tunnels round 3's
+    // F35); now it says why.
+    #[test]
+    fn an_agents_slice_that_can_t_be_listed_says_why() {
+        let root = tree(&[]);
+        let why = nodes(&root, "gone/agents.slice").expect_err("a missing slice listed");
+        assert!(why.starts_with("gone/agents.slice: "), "{why}");
     }
 
     #[test]
@@ -442,6 +569,227 @@ mod tests {
             [format!("{ACCOUNT}/jobs.slice/jobs-awaited.slice")]
         );
         assert_eq!(sets.bulk4, [format!("{ACCOUNT}/jobs.slice")]);
+    }
+
+    #[test]
+    fn the_model_relay_is_named_apart_from_the_rest_of_background() {
+        let root = tree(&[
+            &format!("{ACCOUNT}/background.slice/model-relay-agents.service"),
+            &format!("{ACCOUNT}/background.slice/other.service"),
+        ]);
+        let sets = read(&root);
+        assert_eq!(
+            sets.models5,
+            [format!(
+                "{ACCOUNT}/background.slice/model-relay-agents.service"
+            )],
+            "the relay wasn't named for its own set"
+        );
+        assert_eq!(
+            sets.bulk4,
+            [format!("{ACCOUNT}/background.slice")],
+            "the rest of background wasn't left as bulk"
+        );
+    }
+
+    #[test]
+    fn a_typed_turn_goes_as_video_until_a_call_is_on() {
+        let window = format!("{ACCOUNT}/app.slice/pi-window.service");
+        let tuple = format!("{ACCOUNT}/app.slice/tuple.service");
+        let mut sets = Sets {
+            video5: vec![tuple.clone()],
+            ..Sets::default()
+        };
+        place_typed(&mut sets, vec![window.clone()], false);
+        assert_eq!(
+            sets.typed_video5,
+            std::slice::from_ref(&window),
+            "with no call on, a typed turn wasn't put ahead of the model calls"
+        );
+        assert_eq!(
+            sets.typed5,
+            std::slice::from_ref(&window),
+            "past its video's meter a typed turn's connection had no best effort to fall to"
+        );
+        assert_eq!(
+            sets.video5,
+            std::slice::from_ref(&tuple),
+            "a typed turn went in the call's own set"
+        );
+        place_typed(&mut sets, vec![window.clone()], true);
+        assert_eq!(
+            sets.typed5,
+            [window],
+            "during a call a typed turn left best effort"
+        );
+        assert!(
+            sets.typed_video5.is_empty(),
+            "a typed turn went as video beside a call: {sets:?}"
+        );
+        assert_eq!(sets.video5, [tuple], "the call's own set was changed");
+    }
+
+    /// The rules nixos.nix loads, which match the sets' members.
+    const RULES: &str = include_str!("../../shaper.nft");
+
+    /// RULES a rule to a line, without its comments and blank lines.
+    fn rule_lines() -> Vec<&'static str> {
+        RULES
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect()
+    }
+
+    /// Where in `rules` the first rule starting `what` is.
+    fn rule_at(rules: &[&str], what: &str) -> usize {
+        rules
+            .iter()
+            .position(|rule| rule.starts_with(what))
+            .unwrap_or_else(|| panic!("no rule starts {what}"))
+    }
+
+    // A typed turn goes as video for what its model calls send, not for all
+    // a window's tools send: its rule jumps to chain typed, which sends a
+    // connection as video only as far as a meter of its own lets it, ending
+    // classify there, and what it doesn't send there returns to the typed5
+    // rule's best effort.
+    // A long context is about a megabyte, and pi's turns run to a few,
+    // images and all, so the meter's burst is between the two, and it
+    // refills while a call waits on its answer. What marks itself bulk is
+    // read before either, so a pi host's turns nobody typed stay bulk beside
+    // a typed one.
+    #[test]
+    fn a_typed_turn_s_video_is_metered_and_read_after_what_marks_itself_bulk() {
+        let rules = rule_lines();
+        let at = |what: &str| rule_at(&rules, what);
+        assert_eq!(
+            rules[at("socket cgroupv2 level 5 @typed_video5")],
+            "socket cgroupv2 level 5 @typed_video5 jump typed",
+            "a typed turn's video isn't metered by chain typed"
+        );
+        let typed = &rules[at("chain typed {") + 1..];
+        let typed = &typed[..typed.iter().position(|rule| *rule == "}").expect("its end")];
+        let meter = typed
+            .iter()
+            .find(|rule| rule.starts_with("update @typed_calls"))
+            .and_then(|rule| rule.strip_prefix("update @typed_calls { ct id limit rate "))
+            .and_then(|rest| rest.strip_suffix(" bytes } goto typed_video"))
+            .and_then(|rest| rest.split_once(" kbytes/second burst "))
+            .and_then(|(rate, burst)| {
+                Some((rate.parse::<u64>().ok()?, burst.parse::<u64>().ok()?))
+            });
+        let Some((rate, burst)) = meter else {
+            panic!("a typed turn's video isn't metered for each connection: {typed:#?}")
+        };
+        assert!(
+            (1_000_000..=8 * 1024 * 1024).contains(&burst),
+            "a typed turn's connection may send {burst} bytes as video at once, not a model call's"
+        );
+        assert!(
+            (64..=1024).contains(&rate),
+            "a typed turn's video refills at {rate} KB/s, not over a call's answer"
+        );
+        assert_eq!(
+            typed,
+            [
+                "ct id @typed_held meta length > 1000 update @typed_held { ct id } return",
+                "ct id @typed_held return",
+                "ct reply bytes >= 16777216 return",
+                typed[3],
+                "add @typed_held { ct id }",
+            ],
+            "a typed turn's connection past its meter isn't held out of video while it sends"
+        );
+        let video = &rules[at("chain typed_video {") + 1..];
+        assert_eq!(
+            video[..3],
+            ["jump video", "accept", "}"],
+            "a typed turn's video returns to classify, whose typed5 rule sends it as best effort"
+        );
+        assert_eq!(
+            rules[at("socket cgroupv2 level 5 @typed5")],
+            "socket cgroupv2 level 5 @typed5 goto best",
+            "past its meter a typed turn's connection doesn't fall to best effort"
+        );
+        assert!(
+            at("socket cgroupv2 level 5 @typed_video5") < at("socket cgroupv2 level 5 @typed5"),
+            "a typed turn's best effort is read before its video"
+        );
+        for cs1 in ["ip dscp cs1 goto bulk", "ip6 dscp cs1 goto bulk"] {
+            assert!(
+                at(cs1) < at("socket cgroupv2 level 5 @typed_video5"),
+                "a typed turn's video is read before what marks itself bulk ({cs1})"
+            );
+        }
+    }
+
+    // The build's check leaves out every cgroup rule, so only this pins the
+    // nodes' (shaper node tunnels round 2's F7): their set is of units, at
+    // level 5, and read after the sessions, the relay, typed turns and the
+    // home network, so it takes nothing they sort; it sends the nodes'
+    // straight sends as bulk, counted, and a call's class stays as it was.
+    // What's left of agents.slice is counted after it, and a node's
+    // packet never reaches that count.
+    #[test]
+    fn a_node_s_tunnels_go_as_bulk_after_everything_sorted_before() {
+        let rules = rule_lines();
+        let at = |what: &str| rule_at(&rules, what);
+        assert_eq!(
+            rules[at("set node5 ")],
+            "set node5 { typeof socket cgroupv2 level 5; }"
+        );
+        let jump = at("socket cgroupv2 level 5 @node5");
+        assert_eq!(rules[jump], "socket cgroupv2 level 5 @node5 goto agents");
+        // Below the rule that keeps a connection's class, a tunnel marked
+        // best before a restart would keep best for good (shaper node
+        // tunnels round 3's F22).
+        assert_eq!(
+            rules[jump + 1..jump + 3],
+            [
+                "socket cgroupv2 level 4 @agents4 counter name \"agentsleft\"",
+                "ct mark and 0x07000000 != 0 return",
+            ],
+            "the nodes' rule isn't read just before the rest of agents.slice is counted \
+             and a connection keeps its class"
+        );
+        assert_eq!(
+            rules[at("set agents4 ")],
+            "set agents4 { typeof socket cgroupv2 level 4; }"
+        );
+        for before in [
+            "ip daddr @local4 goto local",
+            "ip6 daddr @local6 goto local",
+            "socket cgroupv2 level 5 @awaited5",
+            "socket cgroupv2 level 5 @models5",
+            "socket cgroupv2 level 5 @typed_video5",
+            "socket cgroupv2 level 5 @typed5",
+        ] {
+            assert!(at(before) < jump, "the nodes' rule is read before {before}");
+        }
+        let agents = &rules[at("chain agents {") + 1..];
+        assert_eq!(
+            agents[..6],
+            [
+                "ct mark and 0x07000000 == 0x03000000 return",
+                "ct mark and 0x07000000 == 0x04000000 return",
+                "oifname != @vpnlinks oifname @uplinks counter name \"nodesent\" goto bulk",
+                "ct mark and 0x07000000 != 0 return",
+                "goto best",
+                "}",
+            ],
+            "chain agents doesn't keep a call's class, send the rest as bulk counted, \
+             and end classify"
+        );
+    }
+
+    #[test]
+    fn an_account_with_no_relay_names_none() {
+        let root = tree(&[&format!("{ACCOUNT}/background.slice")]);
+        assert!(
+            read(&root).models5.is_empty(),
+            "a relay that isn't running was named, which nft would refuse"
+        );
     }
 
     #[test]
@@ -605,24 +953,44 @@ mod tests {
             ..Sets::default()
         };
         let local = Local {
-            links: vec!["enp1".into()],
+            links: vec!["enp1".into(), "wg0".into()],
+            vpn_links: vec!["wg0".into()],
             v4: vec!["192.168.4.0/22".into()],
             v6: vec![],
             marks: vec!["0xca6c".into(), "0x80000".into()],
         };
-        let text = transaction("shaper", &sets, &local);
-        assert!(text.contains(
-            "flush set inet shaper bulk1\nadd element inet shaper bulk1 { \"build.slice\" }\n"
-        ));
-        assert!(text.contains(
-            "flush set inet shaper awaited5\nflush set inet shaper bulk5\n\
-             flush set inet shaper typed5\nflush set inet shaper calling\nflush set inet shaper vpns\n\
+        assert_eq!(
+            transaction("shaper", &sets, &local),
+            "flush set inet shaper bulk1\n\
+             add element inet shaper bulk1 { \"build.slice\" }\n\
+             flush set inet shaper bulk2\n\
+             flush set inet shaper bulk4\n\
+             flush set inet shaper voice2\n\
+             flush set inet shaper app4\n\
+             flush set inet shaper node5\n\
+             flush set inet shaper agents4\n\
+             flush set inet shaper video5\n\
+             flush set inet shaper first5\n\
+             flush set inet shaper first6\n\
+             flush set inet shaper first7\n\
+             flush set inet shaper first8\n\
+             flush set inet shaper awaited5\n\
+             flush set inet shaper models5\n\
+             flush set inet shaper bulk5\n\
+             flush set inet shaper typed5\n\
+             flush set inet shaper typed_video5\n\
+             flush set inet shaper calling\n\
+             flush set inet shaper vpns\n\
              add element inet shaper vpns { 0xca6c, 0x80000 }\n\
-             flush set inet shaper local4\n"
-        ));
-        assert!(text.contains("add element inet shaper local4 { 192.168.4.0/22 }\n"));
-        assert!(text.contains("flush set inet shaper local6\nflush set inet shaper uplinks\n"));
-        assert!(text.ends_with("add element inet shaper uplinks { \"enp1\" }\n"));
+             flush set inet shaper vpnlinks\n\
+             add element inet shaper vpnlinks { \"wg0\" }\n\
+             flush set inet shaper local4\n\
+             add element inet shaper local4 { 192.168.4.0/22 }\n\
+             flush set inet shaper local6\n\
+             flush set inet shaper uplinks\n\
+             add element inet shaper uplinks { \"enp1\", \"wg0\" }\n",
+            "the transaction left a set unflushed, filled an empty one, or named a member wrong"
+        );
     }
 
     #[test]

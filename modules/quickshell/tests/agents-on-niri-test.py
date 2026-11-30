@@ -25,7 +25,9 @@ this boot, its owner gone, stands alone in Recent, after Landed and before Start
 saying when it closed and where it ran. A folder the disk guard measured offers to talk to the
 session working in it, by its title and how it stands, and what Joel tells it reaches its inbox
 with the folder and its size. A look's choice, stepped into from For You, reaches the session
-that left it as an answer, and its row says so until the session writes it resolved. Shut, a
+that left it as an answer, and its row says so until the session writes it resolved. A look a
+link names before For You has heard its looks is walked to once they're heard, the foot keeping
+what was told while shut, and nowhere once a key took the cursor. Shut, a
 session arriving with a landing makes none of Agents' rows,
 which show both once it opens, and a change to its rows isn't told the shell at once, but told it
 at once as it opens.
@@ -42,6 +44,7 @@ import logging
 import os
 import re
 import shlex
+import signal
 import socket
 import subprocess
 import time
@@ -401,7 +404,7 @@ def opened(shell: Shell) -> None:
 
 
 # How long what a link opens drops every key (Prompt.qml's linkQuiet), and a little more.
-LINK_QUIET = 0.8
+LINK_QUIET = launcher_on_niri.LINK_QUIET + 0.1
 # What a case types into what a link opened, and how often it tries to type inside the link's
 # quiet.
 LINK_KEYS = "hi"
@@ -1163,6 +1166,11 @@ def test_a_sessions_close_asks_saying_what_stays_and_return_steers_it_closed(
 
     The ask is answered as an armed row is (Joel, 2026-11-13): a Return more does it, its foot
     saying so, and any other key, y among them, lets it go without reaching the line.
+
+    It pins the ask and its keys to one clock: askOnce puts the ask on the field's keyNow,
+    KeyTimes' monotonic clock, which times the Return too. Were the ask put on the wall clock
+    while its keys kept KeyTimes', that Return would read as early for as long as the ask
+    stands, and nothing would be steered.
     """
     into_orchestration(shell)
     rows = shell.showing()["rows"]
@@ -1171,14 +1179,15 @@ def test_a_sessions_close_asks_saying_what_stays_and_return_steers_it_closed(
     inbox = STEER / "BOSSES"
 
     def asked_to_close() -> None:
-        """Return writes the line Close is, and a second runs it, which asks."""
+        """Return writes the line Close is, and a second runs it, which asks until ready."""
         shell.send_key("ret")
         shell.launcher_until(
             lambda shown: (
                 (shown["command"] or {}).get("line") == "close" and not shown["linedFresh"]
             )
         )
-        shell.send_key("ret")
+        with shell.told("ask ready"):
+            shell.send_key("ret")
         shell.launcher_until(lambda shown: shown["takesAnswer"])
 
     asked_to_close()
@@ -2215,6 +2224,252 @@ def test_machine_opens_on_its_row_in_machines_selected_and_on_nothing_none_has(
     shell.close_launcher()
 
 
+def test_look_opens_on_its_row_in_for_you_selected_and_on_nothing_it_lacks(
+    shell: Shell,
+) -> None:
+    """Look and a look's id opens For You on that look's row, selected, through To Look At.
+
+    A live site draws a look and hands Joel to it here, since only his press may steer it
+    (1HE06W, 2026-11-24 [b410e73c]). An id For You doesn't hold opens For You, its foot saying
+    so in For You's own words, never the id a page chose.
+    """
+    looks = STATE / "pi/agentic-harness.pi/looks"
+    looks.mkdir(parents=True, exist_ok=True)
+    look = looks / "linked.json"
+    # It came just now, since one three days old goes quiet (launcher/Looks.js).
+    came = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    launcher_on_niri.laid_whole(
+        look,
+        json.dumps(
+            {
+                "v": 1,
+                "id": "linked",
+                "title": "Linked Look",
+                "target": "/etc/hostname",
+                "kind": "file",
+                "state": "waiting",
+                "at": came,
+                "address": "LISTEN",
+                "ask": "Say whether it reads right.",
+                "choices": [{"value": "reads-right", "label": "Reads Right"}],
+            }
+        ),
+    )
+    try:
+        # For You has heard the look before the link asks, so this is the walk, not the wait.
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
+        shell.close_launcher()
+        did = followed(shell, "look", "linked")
+        assert did["done"], did
+        assert did["said"].endswith("To Look At \u203a look linked"), did
+        shell.launcher_until(
+            lambda shown: (
+                shown["open"]
+                and shown["held"] == ["now", "For You", "To Look At"]
+                and (shown["selected"] or {}).get("name") == "Linked Look"
+            )
+        )
+        shell.close_launcher()
+        did = followed(shell, "look", "gone")
+        assert did == {
+            "done": False,
+            "said": "the link named a look For You doesn't hold: it may have been settled and"
+            " let go since, or never left on this machine",
+        }, did
+        shell.launcher_until(
+            lambda shown: (
+                shown["open"]
+                and shown["held"] == ["now", "For You"]
+                and "settled and let go since" in " ".join(shown["saying"]).replace("\xa0", " ")
+                and "gone" not in " ".join(shown["saying"])
+            )
+        )
+        shell.close_launcher()
+    finally:
+        look.unlink()
+
+
+@contextlib.contextmanager
+def looks_unheard(shell: Shell) -> Iterator[Callable[[], None]]:
+    """Start the shell again on a to-do daemon stopped, so For You hasn't heard its looks.
+
+    Gives what lets the daemon go on, which answers the shell's watch at once, as a daemon
+    answering late does; it goes on as the case ends whatever it did, for the cases after.
+    """
+    to_do = shell.daemons["to-do"].pid
+    try:
+        shell.restart(while_down=lambda: os.kill(to_do, signal.SIGSTOP))
+        shell.unshared()
+        yield lambda: os.kill(to_do, signal.SIGCONT)
+    finally:
+        os.kill(to_do, signal.SIGCONT)
+
+
+# A session to reopen whose folder goes after the launcher listed it, so a reopen tells on.
+EBB_TIDE = {"id": "01b5-ebb", "address": "EBBTID", "title": "Ebb Tide", "lostAt": 1}
+EBB_FOLDER = Path.home() / "trees/ebb-tide"
+
+
+def told_shut(shell: Shell) -> None:
+    """Reopen a session to reopen from outside, the launcher shut, its folder gone since listed.
+
+    Agents says the folder is gone the next time the launcher opens, a word told while shut.
+    """
+    deadline = time.monotonic() + 30
+    while True:
+        listed = json.loads(shell.as_account(shell.ipc("list")))
+        ebb = [one["id"] for one in listed if one["words"] == "Ebb Tide"]
+        if ebb:
+            break
+        assert time.monotonic() < deadline, f"Ebb Tide was never listed to reopen: {listed}"
+        time.sleep(0.2)
+    EBB_FOLDER.rmdir()
+    did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb[0]))))
+    assert did.get("done"), f"reopening Ebb Tide from outside wasn't done: {did}"
+    shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] >= 1)
+
+
+# What the foot says of a look a link names before For You has heard its looks (on:waiting).
+UNHEARD = "the link's look opens once For You has heard its looks"
+
+
+def foot(shown: Json) -> str:
+    """Read what the foot says, each phrase's no-break spaces as spaces."""
+    return " ".join(said.replace("\xa0", " ") for said in shown["saying"])
+
+
+@contextlib.contextmanager
+def waited_look() -> Iterator[None]:
+    """Lay a look waiting on Joel, which a link names as "waited", and take it up after."""
+    looks = STATE / "pi/agentic-harness.pi/looks"
+    looks.mkdir(parents=True, exist_ok=True)
+    look = looks / "waited.json"
+    launcher_on_niri.laid_whole(
+        look,
+        json.dumps(
+            {
+                "v": 1,
+                "id": "waited",
+                "title": "Waited Look",
+                "target": "/etc/hostname",
+                "kind": "file",
+                "state": "waiting",
+                "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "address": "LISTEN",
+                "ask": "Say whether it reads right.",
+                "choices": [{"value": "reads-right", "label": "Reads Right"}],
+            }
+        ),
+    )
+    try:
+        yield
+    finally:
+        look.unlink()
+
+
+def test_a_look_link_drawn_kept_walks_once_heard_and_keeps_what_was_told_shut(
+    shell: Shell,
+) -> None:
+    """A look a link names before For You has heard its looks is walked to once it has.
+
+    Drawn from a kept For You, the looks heard while its opening still draws, it lands on the
+    look's row once open, and the foot takes back only the link's own word: what was told
+    while the launcher was shut, a folder gone, is said beside it and stays after the walk
+    (#6583's stack round, 85 and 90).
+    """
+    kept = RESTORE.read_text()
+    restore = json.loads(kept)
+    restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
+    try:
+        EBB_FOLDER.mkdir(parents=True, exist_ok=True)
+        RESTORE.write_text(json.dumps(restore))
+        with waited_look(), looks_unheard(shell) as heard:
+            # For You kept, as its chord keeps it, so the link's opening is drawn from it.
+            shell.as_account(shell.ipc("collection", "forYou"))
+            shell.launcher_ready()
+            shell.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
+            shell.close_launcher()
+            told_shut(shell)
+            shell.launcher_until(lambda shown: shown.get("kept"))
+            with launcher_on_niri.niri_held():
+                did = followed(shell, "look", "waited", quiet=False)
+                assert did == {"done": True, "said": UNHEARD}, did
+                drawn = shell.showing()
+                assert drawn["opening"], f"the link's opening wasn't drawn from kept: {drawn}"
+                heard()
+                shell.launcher_until(lambda shown: shown["lookLink"] == "heard" or shown["open"])
+            shell.launcher_until(
+                lambda shown: (
+                    shown["open"]
+                    and shown["held"] == ["now", "For You", "To Look At"]
+                    and (shown["selected"] or {}).get("name") == "Waited Look"
+                    and shown["lookLink"] == ""
+                )
+            )
+            walked = shell.showing()
+            gone = "~/trees/ebb-tide is gone"
+            assert gone in foot(walked), f"the walk took what was told shut from the foot: {walked}"
+            assert UNHEARD not in foot(walked), f"the foot still says the looks unheard: {walked}"
+    finally:
+        RESTORE.write_text(kept)
+        with contextlib.suppress(FileNotFoundError):
+            EBB_FOLDER.rmdir()
+        shell.close_launcher()
+
+
+def test_a_key_pressed_while_a_look_link_waits_keeps_the_cursor_where_it_put_it(
+    shell: Shell,
+) -> None:
+    """A key pressed while a look link waits on For You's looks lets the link go.
+
+    The cursor is his then, so the looks heard after walk it nowhere (#6583's stack round, 86).
+    """
+    with waited_look(), looks_unheard(shell) as heard:
+        did = followed(shell, "look", "waited")
+        assert did == {"done": True, "said": UNHEARD}, did
+        shell.launcher_until(
+            lambda shown: (
+                shown["open"]
+                and shown["held"] == ["now", "For You"]
+                and shown["lookLink"] == "waiting"
+                and UNHEARD in foot(shown)
+            )
+        )
+        shell.send_key("down")
+        shell.launcher_until(lambda shown: shown["lookLink"] == "")
+        moved = shell.showing()
+        heard()
+        shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
+        assert shell.held_still(), "the launcher never held still once the looks were heard"
+        after = shell.showing()
+        assert after["held"] == ["now", "For You"], f"the looks walked off the key: {after}"
+        # By its name, since its side may count what For You heard.
+        stood = (moved["selected"] or {}).get("name")
+        assert (after["selected"] or {}).get("name") == stood, (moved, after)
+
+
+def test_a_chord_while_a_look_link_waits_takes_its_word_from_the_foot(shell: Shell) -> None:
+    """A chord while a look link waits on For You's looks lets the link go whole.
+
+    Its word, that the look opens once For You has heard them, goes from the foot with it, so
+    the foot never promises a walk that never comes (#6583's stack round of 28 Nov, 42, 92
+    and 96).
+    """
+    with waited_look(), looks_unheard(shell):
+        did = followed(shell, "look", "waited")
+        assert did == {"done": True, "said": UNHEARD}, did
+        shell.launcher_until(
+            lambda shown: (
+                shown["open"] and shown["lookLink"] == "waiting" and UNHEARD in foot(shown)
+            )
+        )
+        shell.as_account(shell.ipc("collection", "forYou"))
+        shell.launcher_until(lambda shown: shown["lookLink"] == "")
+        let_go = shell.showing()
+        assert UNHEARD not in foot(let_go), f"the foot still promises the walk: {let_go}"
+
+
 def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: Shell) -> None:
     """A link while Joel has the launcher or the line up opens nothing: talkTo, network, machine.
 
@@ -2290,6 +2545,18 @@ def test_what_a_link_opens_drops_keys_at_first_and_takes_no_return_before_a_key(
                 break
         else:
             pytest.fail(f"no key landed inside the link's quiet in {LINK_TRIES} tries")
+        # A close inside the quiet still closes, sending again the Escape the quiet dropped,
+        # as a Go To's why it couldn't go opens one (5GLTPH's finding on #7038's gate). Under
+        # load the close's first Escape can land past the quiet too, closing the plain way, so
+        # it's tried until one close had to send a key again, or this proves nothing (#7157's
+        # first round, 1, 5, 9 and 14).
+        for _ in range(LINK_TRIES):
+            followed(shell, "talkTo", "LISTEN", quiet=False)
+            shell.launcher_until(talking)
+            if shell.close_launcher():
+                break
+        else:
+            pytest.fail(f"no close landed inside the link's quiet in {LINK_TRIES} tries")
         # Typed past the quiet, every key is taken, and closing keeps them as the talk's words.
         late = typed_after_a_link(shell, "LISTEN", late=True, field=lambda shown: shown, up=talking)
         assert late == (0, LINK_KEYS), late
@@ -4479,3 +4746,142 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(shell: 
         (PRESENCE / "asking.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-asking")
+
+
+def no_words_come_back(shell: Shell, drawn: Callable[[Json], bool], why: str) -> None:
+    """Hold that the field stays empty once the Talk opened again has drawn what it held.
+
+    Words kept are put back as the Talk lays out, so the wait is first for `drawn`, what
+    that Talk shows, and only then is the field read empty, on every read for a second.
+    """
+    shell.launcher_until(drawn)
+    deadline = time.monotonic() + 1
+    while time.monotonic() < deadline:
+        assert shell.showing()["typed"] == "", why
+        time.sleep(0.1)
+
+
+def answered_once(shell: Shell, inbox: Path, steered: set[Path]) -> list[Path]:
+    """Wait for Joel's answer to reach the asking cell's inbox, the Talk reading it answered.
+
+    It takes his first answer, so a second Return while it still asks goes nowhere. Gives the
+    answer's steer, alone in the inbox beside what was there before.
+    """
+    deadline = time.monotonic() + 10
+    while not (told := sorted(set(inbox.glob("*.json")) - steered)):
+        assert time.monotonic() < deadline, "no answer reached the asking cell's inbox"
+        time.sleep(0.1)
+    # The Talk says the choice his words picked, by its label, so he sees which it took.
+    shell.launcher_until(
+        lambda shown: any(
+            (one.get("line"), one.get("stands")) == ("Right", "answered")
+            for one in cast("list[Json]", shown["talks"] or [])
+        )
+    )
+    shell.launcher_until(lambda shown: shown["typed"] == "")
+    shell.send_chars("left")
+    shell.launcher_until(lambda shown: shown["typed"] == "left")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: "you answered this already" in shown["footer"].replace("\xa0", " ")
+    )
+    # Refused, nothing is kept, so the Talk still held shows his first answer and no other.
+    shown = shell.showing()
+    talks = [(one.get("line"), one.get("stands")) for one in shown["talks"] or []]
+    assert shown["asking"], shown
+    assert ("Right", "answered") in talks, talks
+    assert not [one for one in talks if one[0] == "Left"], talks
+    assert sorted(set(inbox.glob("*.json")) - steered) == told, sorted(inbox.glob("*.json"))
+    # And his words go: the field empties on any Return, so only a Talk opened again shows it.
+    shell.close_launcher()
+    did = followed(shell, "talkTo", inbox.name)
+    assert did["done"], did
+    no_words_come_back(
+        shell,
+        lambda shown: (
+            shown["asking"]
+            and any(
+                (one.get("line"), one.get("stands")) == ("Right", "answered")
+                for one in cast("list[Json]", shown["talks"] or [])
+            )
+        ),
+        "refused words came back",
+    )
+    return told
+
+
+def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
+    shell: Shell,
+) -> None:
+    """A Talk opened from a link on a cell asking Joel shows its ask and answers it from Return.
+
+    Joel opened a Talk on a cell asking him from the realm's map and found nothing of its
+    question there, and nothing said after he typed (13:15 on 2026-11-24: "no feedback at
+    all"). The Talk now leads with what it asks and the choices it takes; words naming none
+    are let go, the foot saying what it takes, and a choice reaches its inbox as Joel's answer
+    to the want he was shown, then reads answered.
+    """
+    # As the agents daemon writes a time (clock.rs's text_of), so the want it names is known.
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
+    ask = {"question": "Which way?", "choices": choices, "allowOther": False}
+    wants = {"kind": "question", "since": since, "said": "Which way?", "ask": ask}
+    lay("CHOOSE", "Choosing Quest", {"state": "listening", "busy": False, "wants": wants})
+    inbox = STEER / "CHOOSE"
+    inbox.mkdir(parents=True, exist_ok=True)
+    steered = set(inbox.glob("*.json"))
+    try:
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: "Choosing Quest" in shown["rows"])
+        shell.close_launcher()
+        did = followed(shell, "talkTo", "CHOOSE")
+        assert did["done"], did
+
+        def first(shown: Json) -> Json:
+            return cast("Json", (shown["talks"] or [{}])[0])
+
+        shell.launcher_until(
+            lambda shown: (
+                shown["asking"]
+                and first(shown).get("line") == "Choosing Quest asks you"
+                and "Which way?" in "".join(first(shown).get("answers") or [])
+                and first(shown).get("takes") == "Left \u00b7 Right"
+                and first(shown).get("stands") == ""
+            )
+        )
+        # Words naming none of its choices answer nothing, and aren't kept to answer a later ask.
+        shell.send_chars("up")
+        shell.launcher_until(lambda shown: shown["typed"] == "up")
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: "it takes only Left \u00b7 Right" in shown["footer"].replace("\xa0", " ")
+        )
+        assert set(inbox.glob("*.json")) == steered, sorted(inbox.glob("*.json"))
+        shell.launcher_until(lambda shown: shown["typed"] == "")
+        # Let go, they don't come back when the Talk opens again, as words kept would.
+        shell.close_launcher()
+        did = followed(shell, "talkTo", "CHOOSE")
+        assert did["done"], did
+        no_words_come_back(
+            shell,
+            lambda shown: (
+                shown["asking"]
+                and first(shown).get("line") == "Choosing Quest asks you"
+                and first(shown).get("takes") == "Left \u00b7 Right"
+            ),
+            "words that answered nothing came back",
+        )
+        shell.send_chars("right")
+        shell.launcher_until(lambda shown: shown["typed"] == "right")
+        shell.send_key("ret")
+        told = answered_once(shell, inbox, steered)
+        said = json.loads(told[0].read_text())
+        assert (said["act"], said["value"], said["from"]) == ("answer", "right", "joel"), said
+        assert said["want"] == f"question@{since}", said
+    finally:
+        (PRESENCE / "choose.json").unlink(missing_ok=True)
+        for one in set(inbox.glob("*.json")) - steered:
+            one.unlink()
+        shell.close_launcher()
+        left_the_node("s-choose")

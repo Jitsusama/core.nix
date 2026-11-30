@@ -14,6 +14,7 @@ const OFFSET: i64 = -5 * 3600;
 const NOBODY: Owning = Owning {
     lines: Vec::new(),
     keeper: None,
+    apart: BTreeSet::new(),
 };
 
 fn sent(entry: &str, words: &str) -> Heard {
@@ -120,6 +121,44 @@ fn a_pain_sent_is_written_once_beside_the_keepers_lines() {
 }
 
 #[test]
+fn a_pain_said_in_a_cell_kept_apart_gains_no_line_but_an_old_line_its_check() {
+    let ledger = folder("apart").join("misses.jsonl");
+    // Written before its cell was kept apart, then closed by a landing.
+    let before = sent("e0", "the old errand");
+    fs::write(&ledger, line_of(&before, "ABC123", OFFSET) + "\n").expect("its line");
+    let fixed = closed(before);
+    let errand = sent("e1", "the budget sheet is wrong");
+    // Carried unsent by the keeper, whose line names it, yet said apart.
+    let carried = Heard {
+        to: None,
+        routed_at: None,
+        carried: true,
+        ..sent("e3", "the errand the keeper quoted")
+    };
+    let work = Heard {
+        to: Some("GHI789".into()),
+        ..sent("e2", "the bar is the wrong colour")
+    };
+    let owning = Owning {
+        keeper: Some("ORCH01".into()),
+        apart: ["s/e0", "s/e1", "s/e3"].map(str::to_owned).into(),
+        ..NOBODY
+    };
+    write(&ledger, &[fixed, errand, carried, work], &owning, OFFSET, 0).expect("written");
+    let lines = read(&ledger);
+    assert_eq!(
+        lines.iter().map(|l| l["pain"].clone()).collect::<Vec<_>>(),
+        [json!("s/e0"), json!("s/e2")],
+        "a pain said in a cell kept apart was written, sent or carried, or another wasn't"
+    );
+    assert_eq!(
+        lines[0]["closed_by"],
+        json!("255494bb414c"),
+        "a line written before its cell was kept apart didn't gain its check"
+    );
+}
+
+#[test]
 fn a_pain_closed_since_gains_its_check_and_a_carried_one_says_so() {
     let ledger = folder("checked").join("misses.jsonl");
     let kept = [
@@ -152,6 +191,31 @@ fn a_pain_closed_since_gains_its_check_and_a_carried_one_says_so() {
     );
 }
 
+#[test]
+fn a_miss_moved_to_another_owner_stays_theirs_as_each_run_writes_the_ledger() {
+    let ledger = folder("moved").join("misses.jsonl");
+    let kept = [sent("e1", "the bar is the wrong colour")];
+    write(&ledger, &kept, &NOBODY, OFFSET, 0).expect("written");
+    let mut line = read(&ledger).remove(0);
+    line["owner"] = json!("DEF456");
+    line["owned_before"] = json!(["ABC123"]);
+    fs::write(&ledger, format!("{line}\n")).expect("the miss moved");
+    // The run still knows the pain as sent to its first owner, and one
+    // closing since rewrites its line whole.
+    write(&ledger, &kept, &NOBODY, OFFSET, 0).expect("written again");
+    write(&ledger, &[closed(kept[0].clone())], &NOBODY, OFFSET, 0).expect("closed");
+    let lines = read(&ledger);
+    assert_eq!(
+        (lines.len(), &lines[0]["owner"], &lines[0]["owned_before"]),
+        (1, &json!("DEF456"), &json!(["ABC123"])),
+        "a run gave a moved miss back to the cell it was first sent to: {lines:?}"
+    );
+    assert_eq!(
+        lines[0]["closed_by"], "255494bb414c",
+        "a moved miss didn't gain its check: {lines:?}"
+    );
+}
+
 /// A pain the keeper carried before it was sent: never sent, so never
 /// routed, carried.
 fn carried_unsent(entry: &str, words: &str) -> Heard {
@@ -181,6 +245,7 @@ fn only_a_named_owner_the_routes_allow_owns_a_miss() {
         ledgers: Some(keeper.into()),
         never: vec!["VOID01".into()],
         told: Vec::new(),
+        apart: Vec::new(),
     };
     // Blank, spaces alone, refused in another case, and padded.
     let ledgers = lines(&[("a", ""), ("b", "   "), ("c", "void01"), ("d", " Y2YBTS ")]);
@@ -188,7 +253,8 @@ fn only_a_named_owner_the_routes_allow_owns_a_miss() {
         owning(&ledgers, &routes(" ORCH01")),
         Owning {
             lines: lines(&[("d", "Y2YBTS")]),
-            keeper: Some("ORCH01".into())
+            keeper: Some("ORCH01".into()),
+            apart: BTreeSet::new(),
         },
         "a blank or refused owner was kept, or a named one or the keeper wasn't trimmed"
     );
@@ -210,6 +276,7 @@ fn a_pain_carried_before_it_was_sent_is_written_to_the_owner_its_carrying_line_n
             ("the clock is out", "KP0L6A"),
         ]),
         keeper: None,
+        apart: BTreeSet::new(),
     };
     let mut early = carried_unsent("e0", "the launcher is slow to open again");
     early.at = AT - 1;
@@ -297,4 +364,90 @@ fn a_ledger_written_whole_ends_each_line_once_and_holds_no_pain_sent_before_it()
         lines[0]["closed_by"], "255494bb414c",
         "the one sent since its start is checked"
     );
+}
+
+/// A ledger gives its keys only where no line unseen could hold a miss:
+/// one not yet written holds none, and one whose folder is gone, that
+/// can't be read, that reads empty or whose last line is cut short gives
+/// no answer, as a writer may be part way through it (#6842's round,
+/// F165, F168, F172); so does one with a line torn before it naming no
+/// pain whole (#7588's round, F10, F13).
+#[test]
+fn a_ledger_gives_its_keys_only_where_no_line_unseen_could_hold_a_miss() {
+    let dir = folder("ledgered");
+    let ledger = dir.join("misses.jsonl");
+    assert_eq!(
+        ledgered(&ledger),
+        Some(BTreeSet::new()),
+        "a ledger not yet written didn't hold no line"
+    );
+    assert_eq!(
+        ledgered(&dir.join("gone/misses.jsonl")),
+        None,
+        "a ledger whose folder is gone gave an answer"
+    );
+    fs::create_dir(&ledger).expect("a folder in the ledger's place");
+    assert_eq!(
+        ledgered(&ledger),
+        None,
+        "a ledger that can't be read gave an answer"
+    );
+    fs::remove_dir(&ledger).expect("the folder gone");
+    let whole = format!("{{\"{PAIN}\":\"a\"}}\n\n{{\"{PAIN}\":\"b\"}}\n");
+    fs::write(&ledger, &whole).expect("a ledger");
+    assert_eq!(
+        ledgered(&ledger),
+        Some(BTreeSet::from(["a".to_owned(), "b".to_owned()])),
+        "a whole ledger didn't give the key of each line"
+    );
+    for (text, what) in [
+        ("", "reading empty"),
+        ("{\"pain\":\"a\"}\n{\"pa", "cut short"),
+    ] {
+        fs::write(&ledger, text).expect("a ledger");
+        assert_eq!(ledgered(&ledger), None, "a ledger {what} gave an answer");
+    }
+    // A line torn with others after it was torn for good. Written as the
+    // keeper writes one, its keys in order, so the pain comes second to
+    // last: torn past it, its key is kept and the rest are read (#7558's
+    // whole round, F32); torn before it, there's no answer, as its miss
+    // may be any kept apart. Either is a trouble to mend (#7588's round,
+    // F11, F12, F16).
+    let written = |pain: &str| {
+        serde_json::json!({
+            "at": "2026-11-29T10:00:00-05:00",
+            "heard_by": "pain-points",
+            "owner": "X",
+            PAIN: pain,
+            "words": "the notice stalled",
+        })
+        .to_string()
+    };
+    let b = written("b");
+    let (before_pain, _) = b.split_once(PAIN).expect("its pain");
+    let (past_pain, _) = b.split_once("words").expect("its words");
+    let ledger_of = |torn: &str| format!("{}\n{torn}\n{}\n", written("a"), written("c"));
+    fs::write(&ledger, ledger_of(past_pain)).expect("a ledger");
+    assert_eq!(
+        ledgered(&ledger),
+        Some(BTreeSet::from(["a", "b", "c"].map(str::to_owned))),
+        "a ledger torn past a line's pain gave no answer, or lost the key it names"
+    );
+    assert_eq!(
+        torn_trouble(&ledger).as_deref(),
+        Some("the misses ledger's line 2 won't read, so it wants mending"),
+        "a line torn for good wasn't said to be mended"
+    );
+    fs::write(&ledger, ledger_of(before_pain)).expect("a ledger");
+    assert_eq!(
+        ledgered(&ledger),
+        None,
+        "a ledger torn before a line's pain gave an answer, letting its miss go"
+    );
+    assert!(
+        torn_trouble(&ledger).is_some_and(|said| said.ends_with("no miss kept apart is let go")),
+        "a torn line naming no pain didn't say it holds every kept-apart miss"
+    );
+    fs::write(&ledger, ledger_of(&written("b"))).expect("a ledger");
+    assert_eq!(torn_trouble(&ledger), None, "a whole ledger was said torn");
 }

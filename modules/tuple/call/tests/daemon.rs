@@ -17,11 +17,14 @@
 //! harness that builds it, `Running` and `Following`, is theirs to share.
 
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process::{Child, Command};
-use std::time::{Duration, Instant, SystemTime};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, SystemTime};
+
+use test_pace::Timed;
 
 use daemon_client::{Client, until};
 use serde_json::{Value, json};
@@ -60,6 +63,11 @@ case "$*" in
   "call accept") echo "no call is ringing" >&2; exit 1 ;;
 esac
 "#;
+
+/// How many daemons this run has started, which makes each one's folder
+/// its own: two tests given the same name once shared one, and each
+/// clearing it at its start took away the other's sockets.
+static STARTED: AtomicUsize = AtomicUsize::new(0);
 
 /// The daemon, with a folder standing in for the runtime, data and state
 /// folders, and Tuple's daemon's socket, which answers while it's held.
@@ -120,8 +128,27 @@ impl Running {
     /// Started by `launcher` and its arguments, each given the socket's
     /// path where it says `{socket}`, rather than on its own.
     fn through(test: &str, answering: bool, launcher: &[&str], waits: &[&str]) -> Running {
-        let folder = std::env::temp_dir().join(format!("tuple-call-{test}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
+        let folder = std::env::temp_dir().join(format!(
+            "tuple-call-{test}-{}-{}",
+            std::process::id(),
+            STARTED.fetch_add(1, Ordering::Relaxed)
+        ));
+        // A removal that fails says why, which the folder left behind can't.
+        if let Err(error) = std::fs::remove_dir_all(&folder) {
+            assert_eq!(
+                error.kind(),
+                std::io::ErrorKind::NotFound,
+                "{} should be cleared: {error}",
+                folder.display()
+            );
+        }
+        // Made afresh, and only this user's, so anything made or planted
+        // there since it was cleared fails here rather than feeding this
+        // run what it holds.
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&folder)
+            .unwrap_or_else(|error| panic!("{} should be made afresh: {error}", folder.display()));
         for inner in ["run/daemons", "data/tuple/0", "state", "bin"] {
             std::fs::create_dir_all(folder.join(inner)).unwrap();
         }
@@ -325,7 +352,11 @@ fn a_call_is_said_to_a_watch_as_it_changes() {
         json!([{"id": "7", "name": "Ada Brightwater", "email": "ada@example.com",
                 "connection": "connected", "muted": true, "sharing": true, "camera": true}])
     );
-    assert!(record["heard"].as_i64().is_some());
+    assert!(
+        record["heard"].as_i64().is_some(),
+        "the call should say when it was heard, not {}",
+        record["heard"]
+    );
     let said = client.ask(&json!({"id": 2, "ask": "get", "keys": ["call:current"]}));
     assert_eq!(said["records"][0]["state"], "connected");
     running.streams("{\"type\":\"current_call\",\"data\":null}");
@@ -427,6 +458,10 @@ fn a_sign_in_tuple_finishes_once_it_reaches_its_servers_is_heard() {
 
 #[test]
 fn tuple_starting_is_followed_at_once() {
+    // The daemon looks once as it starts and again five seconds on, so a
+    // start heard only at that next look comes five seconds after this at
+    // the least: held short of that, it fails however busy the machine.
+    let looked = Timed::start().short_of(Duration::from_secs(5));
     let mut running = Running::start("starts", false);
     let mut client = running.client();
     client.watch();
@@ -438,7 +473,7 @@ fn tuple_starting_is_followed_at_once() {
          \"rooms\":{\"personal\":[{\"http_value\":\"https://tuple.app/c/listed\",\
          \"created_at\":\"2026-07-31T12:00:00Z\"}]}}}",
     );
-    let began = Instant::now();
+    let began = Timed::start();
     running.logs(&logged(now(), "daemon loop started, waiting for events..."));
     // What Tuple's state said is heard before that Tuple answers, so a
     // client acting on its answering holds the room already.
@@ -454,9 +489,14 @@ fn tuple_starting_is_followed_at_once() {
     }
     assert_eq!(room, "https://tuple.app/c/listed");
     assert!(
-        began.elapsed() < Duration::from_secs(3),
-        "followed only at the next look, {:?} on",
-        began.elapsed()
+        began.within(Duration::from_secs(3)),
+        "followed slowly: it {}",
+        began.said(Duration::from_secs(3))
+    );
+    assert!(
+        looked.within(Duration::from_millis(4500)),
+        "followed only at the next look: since the daemon started it {}",
+        looked.said(Duration::from_millis(4500))
     );
     assert_eq!(running.read("bin/followed").len(), 1);
 }
@@ -825,7 +865,7 @@ fn a_command_held_past_its_hold_lets_its_act_be_asked_afresh() {
     let stall = running.path("bin/stalls-webcam-stop");
     std::fs::write(&stall, "").unwrap();
     let mut asking = running.client();
-    let first = Instant::now();
+    let first = Timed::start();
     let said = asking.ask(&json!({"id": "first", "ask": "camera", "on": false}));
     assert_eq!(
         said["error"]["code"], "unanswered",
@@ -849,8 +889,9 @@ fn a_command_held_past_its_hold_lets_its_act_be_asked_afresh() {
         }
         refused = sent;
         assert!(
-            first.elapsed() < Duration::from_secs(10),
-            "the first stop's hold never ended: {said}"
+            first.within(Duration::from_secs(10)),
+            "the first stop's hold never ended: it {}: {said}",
+            first.said(Duration::from_secs(10))
         );
         // A tenth of a second between asks, which the daemon answers at
         // once within the hold, so the loop doesn't spin.
@@ -898,7 +939,7 @@ fn a_command_held_past_its_hold_lets_its_act_be_asked_afresh() {
 
 #[test]
 fn a_stream_followed_afresh_journals_the_camera_it_says_on() {
-    let running = Running::start("afresh", true);
+    let running = Running::start("camera-afresh", true);
     running.streams(STATE);
     running.streams(&filming());
     let mut watching = running.client();

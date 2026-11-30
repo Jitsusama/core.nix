@@ -4,10 +4,17 @@
 # (tests/live-reach-test.py). As text it says how many cells the map
 # reaches and names each it misses; with --json it prints what the map
 # said as one line, {"at","cells","count","failures":[{"cell",
-# "orchestration","owner","why"}]}, each why "alone", "unnamed network" or
-# "unreachable", and the owner left out for a cell with no name and no
-# orchestration, which names nobody to tell. It exits 0 when it misses none, 1 when it misses some,
-# 69 when the map never read the node and 70 when the check itself broke.
+# "orchestration","owner","why"}]}, each why "alone", "unnamed network",
+# "unreachable", "unnamed" or "ungrouped", and the owner a mesh address.
+# For a session named only by where it runs ("unnamed") or drawn in no
+# network with only its machine's cells ("ungrouped"), the owner is its
+# starter, else the lead of its orchestration, and never the session
+# itself: a starter or lead that is the session counts as none, and with
+# neither the owner is left out. For any other cell it is the lead of its
+# orchestration, else the cell itself, and it is left out for a cell with
+# no name and no orchestration, which names nobody to tell. It exits 0
+# when it misses none, 1 when it
+# misses some, 69 when the map never read the node and 70 when the check itself broke.
 # The browser's own words go to standard error only when the check broke,
 # and a name a peer gave is printed as text with its control characters
 # made spaces. Its help and failures take the shape every command of ours
@@ -38,7 +45,13 @@ mycelium-map-check  whether the map reaches every cell
   Opens the mycelium map this machine serves in a headless
   browser and asks its drawing which cells no step in, fold
   or find reaches, which cells of a network it draws alone,
-  and which networks it names by address alone.
+  which networks it names by address alone, which sessions
+  it can name only by where they run, and which it draws in
+  no network with only its machine's cells.
+
+  Each miss names whom to tell: for such a session, its
+  starter, else its orchestration's lead, never itself; for
+  any other cell, its orchestration's lead, else the cell.
 
 EXAMPLES
   mycelium-map-check          how many cells it reaches

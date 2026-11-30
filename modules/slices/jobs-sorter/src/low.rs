@@ -99,8 +99,10 @@ impl Weighing {
 /// agents.slice there; with the processor's weight alone, the window Joel
 /// is at would share the disk evenly with every agent's. On a disk held
 /// only by latency targets the disk's weight does nothing, so setting it
-/// there costs nothing; on one BFQ runs, systemd scales it down first, so
-/// a weight ten times another's gives under twice its share.
+/// there costs nothing. On one BFQ runs, systemd scales a weight above its
+/// default of 100 down first, 1000 to 181, so a window starting gets under
+/// twice an attended one's share; a weight at or below 100 passes as it
+/// stands, so a window weighed low at 10 still keeps its tenth.
 pub fn weigh_call(unit: &str, weight: u64) -> Vec<String> {
     let weight = weight.to_string();
     [
@@ -234,12 +236,21 @@ mod tests {
     #[test]
     fn a_window_goes_low_only_while_every_pi_in_it_is_marked() {
         let marked = |pid| pid == 20 || pid == 31;
-        assert!(low(&[20], marked));
-        assert!(low(&[20, 31], marked));
+        assert!(
+            low(&[20], marked),
+            "a window whose one pi is marked goes low"
+        );
+        assert!(
+            low(&[20, 31], marked),
+            "a window whose pi are all marked goes low"
+        );
         // Two in one window: one someone may be at keeps it up.
-        assert!(!low(&[20, 42], marked));
+        assert!(
+            !low(&[20, 42], marked),
+            "a window with one pi unmarked stays up"
+        );
         // A window with no pi is no pi's to weigh.
-        assert!(!low(&[], marked));
+        assert!(!low(&[], marked), "a window with no pi stays up");
     }
 
     #[test]
@@ -249,7 +260,12 @@ mod tests {
         assert_eq!(wanted(&[42], true, marked, 10), STARTING);
         assert_eq!(wanted(&[20], false, marked, 10), 10);
         assert_eq!(wanted(&[42], false, marked, 10), AT);
-        const { assert!(STARTING > AT) };
+        const {
+            assert!(
+                STARTING > AT,
+                "a starting pi's window weighs more than an app's"
+            );
+        };
     }
 
     #[test]
@@ -293,16 +309,33 @@ mod tests {
         let watch = Watch::new(&dir).unwrap();
 
         let began = Instant::now();
-        assert!(!watch.wait(Duration::from_millis(100)));
-        assert!(began.elapsed() >= Duration::from_millis(100));
+        assert!(
+            !watch.wait(Duration::from_millis(100)),
+            "no mark came or went: the wait runs out"
+        );
+        let waited = began.elapsed();
+        assert!(
+            waited >= Duration::from_millis(100),
+            "the wait ran out early, after {waited:?} of 100 ms"
+        );
 
         // The event waits for the next wait, as a key's would between two.
         fs::remove_file(dir.join("20")).unwrap();
         let began = Instant::now();
-        assert!(watch.wait(Duration::from_secs(10)));
-        assert!(began.elapsed() < Duration::from_secs(5));
+        assert!(
+            watch.wait(Duration::from_secs(10)),
+            "the mark's removal ends the wait"
+        );
+        let waited = began.elapsed();
+        assert!(
+            waited < Duration::from_secs(5),
+            "woken after {waited:?}, not at once"
+        );
         // Read whole, so the next wait starts clean.
-        assert!(!watch.wait(Duration::ZERO));
+        assert!(
+            !watch.wait(Duration::ZERO),
+            "the removal's event is read whole"
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 

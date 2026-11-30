@@ -310,13 +310,18 @@
   # sessions it holds, on the processor and in memory, inside their slice:
   # starved and swapped out beside them, it stopped drawing and lost Joel's
   # keys whenever a session opened (2026-11-09). Its hard floor holds only
-  # as far as agents.slice keeps one as large beside the 1.5 GiB jobs-sorter
-  # holds hard for three windows Joel is at, 512M on the pi or conversation
-  # of each (src/holds.rs), and the rest of that slice's stays soft.
+  # as far as agents.slice keeps one as large beside the mycelium node's and
+  # the 1.5 GiB jobs-sorter holds hard for three windows Joel is at, 512M on
+  # the pi or conversation of each (src/holds.rs), and the rest of that
+  # slice's stays soft. A further unit's hard floor in agents.slice fails
+  # this until it's named here too, so no floor joins the slice unseen.
   the-sessions-kitty-comes-before-its-sessions =
     let
       inherit (graphical.config) home-manager systemd;
-      kitty = home-manager.users.someone.systemd.user.services.sessions-kitty.Service;
+      services = home-manager.users.someone.systemd.user.services;
+      kitty = services.sessions-kitty.Service;
+      # A machine in no realm runs no node, and so keeps no floor for one.
+      node = (services.mycelium or { }).Service or { };
       agents = systemd.user.slices.agents.sliceConfig;
       mib =
         size:
@@ -332,8 +337,38 @@
         && (kitty.CPUWeight or 100) > 100
         && kitty ? MemoryMin
         && agents ? MemoryMin
-        && mib agents.MemoryMin == mib kitty.MemoryMin + 3 * 512
+        &&
+          mib agents.MemoryMin
+          == mib kitty.MemoryMin + (if node ? MemoryMin then mib node.MemoryMin else 0) + 3 * 512
       );
+
+  # The account's hard floor covers the hard floors inside it, app.slice's
+  # share and session.slice's and agents.slice's sizes, on the 62 GiB
+  # machine they were measured on, and by under a point more: the kernel
+  # keeps a floor only as far as each slice above claims one, and a floor
+  # nobody below claims is shared among the sessions by use, where hard
+  # floors kept for idle sessions ended work from 4 to 6 November. A floor
+  # added beside a unit in agents.slice raises that slice's, and so the
+  # share this holds the account's to.
+  the-account-covers-its-hard-floors =
+    let
+      inherit (graphical.config) systemd;
+      measuredOnMib = 62 * 1024;
+      mib =
+        size:
+        if lib.hasSuffix "%" size then
+          lib.toInt (lib.removeSuffix "%" size) * measuredOnMib / 100
+        else if lib.hasSuffix "G" size then
+          lib.toInt (lib.removeSuffix "G" size) * 1024
+        else
+          lib.toInt (lib.removeSuffix "M" size);
+      held = slice: mib systemd.user.slices.${slice}.sliceConfig.MemoryMin;
+      inside = held "app" + held "session" + held "agents";
+      account = mib systemd.services."user@".serviceConfig.MemoryMin;
+    in
+    holds "the-account-covers-its-hard-floors"
+      "The account's hard floor doesn't cover the hard floors of app.slice, session.slice and agents.slice on a 62 GiB machine, or passes them by a point or more."
+      (account >= inside && account < inside + measuredOnMib / 100);
 
   # Work other sessions wait on ranks with them on the disk, where nothing
   # inside the account holds a target, while on the processor it stays below

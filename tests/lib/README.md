@@ -28,13 +28,14 @@ For other checks:
 | `HeardWindows.js`            | a stand-in niri's windows, told as the windows daemon tells them  |
 | `Watch.js`                   | a change a stand-in daemon tells the watch the shell holds on it  |
 | `Memory.js`                  | a QML test's own anonymous memory, read from /proc               |
+| `PlaceCase.qml`              | a QML test's root over a place, with a stand-in for the launcher  |
 | `Until.qml`                  | a QML test's wait for what a daemon it runs has yet to do         |
 | `Written.js`                 | a file a QML test writes whole before it goes on                  |
 | `qml-in-time.sh`             | a QML test that times itself, judged by its fastest of five runs  |
 | `qmllint-counted.{nix,sh}`   | qmllint, printing every message it counted                        |
 | `shell-folder-lint.{nix,sh}` | qmllint over a check's laid-out shell, against Quickshell's types |
 | `says-what-it-has-open.sh`   | a program opened on a file, asked what it has open                |
-| `shell-says.sh`              | a check's wait for what the shell it started says in its log      |
+| `shell-says.sh`              | a check's wait for what the shell it started says, or says again  |
 | `nested-niri.sh`             | a command run on a real niri, nested in a headless sway           |
 | `page.nix`                   | the smallest PDF a viewer opens, for checks that open documents   |
 | `bare-nixos.nix`             | the least NixOS machine, as a module a check adds others to       |

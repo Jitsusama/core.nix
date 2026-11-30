@@ -25,7 +25,9 @@ pub fn help() -> Help {
                 .argument(
                     "[words]...",
                     "a period and by a cut, or waste, caps, quests, outliers or forecast",
-                ),
+                )
+                .option("--wait", "read past 4 s when the watch can't answer")
+                .exit(Exit::TryAgain, "cut off, giving what the watch last wrote"),
         )
         .subcommand(
             reads("budgets", "each budget against its allowances")

@@ -10,8 +10,9 @@
 //! that commit (no `unpinned`), it was collected (neither `open` nor
 //! `closed`), and one of them answered. The harness's own merge reads its
 //! records the same way (`readSomething` in its review store). A round
-//! over a range of commits counts only where its base is on main: the
-//! commit it records as `from`. A recorded `from` that's no full commit
+//! over a range of commits counts only where its base is on main, or
+//! where its diff from that base is the head's whole change against main:
+//! the base is the commit it records as `from`. A recorded `from` that's no full commit
 //! id is no base, so the round counts for no head; only a round that
 //! records none, from before rounds did, falls back to the base the
 //! range is named by, and a mirrored one does so only when that name is
@@ -161,11 +162,14 @@ pub fn unread_with_mirrors(why: String, mirrored: &Mirrored) -> String {
 /// A commit a round read, and where it read from when the round was over
 /// a range of commits rather than a change: such a round read only what
 /// lies between, so its commit counts as read in full only where that
-/// base is on main.
+/// base is on main. A stack round reads each change of the stack over the
+/// one below it, so a commit it read keeps the witness listed just before
+/// it as `below`; the stack's lowest, and any other round's, has none.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Read {
     pub commit: String,
     pub from: Option<String>,
+    pub below: Option<String>,
 }
 
 /// How many of the newest round files the record shape is judged by: the
@@ -281,20 +285,31 @@ fn read_in(text: &str) -> Vec<Read> {
                     .filter(|from| is_commit_id(from))
                     .map_or_else(String::new, str::to_owned),
             });
+            // A stack round names its witnesses lowest first, each
+            // change's head over the one below it, so each but the first
+            // keeps the one before it. One that's no commit id stands as no
+            // witness below, which leaves the one above it today's rule.
+            let witnesses: Vec<Option<&str>> = round["witnesses"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(Value::as_str)
+                .collect();
+            let stacked = witnesses.iter().enumerate().map(|(at, witness)| {
+                let below = at.checked_sub(1).and_then(|under| witnesses[under]);
+                (*witness, below.filter(|below| is_commit_id(below)))
+            });
             round["witness"]
                 .as_str()
+                .map(|witness| (Some(witness), None))
                 .into_iter()
-                .chain(
-                    round["witnesses"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_str),
-                )
-                .filter(|witness| is_commit_id(witness))
-                .map(|witness| Read {
+                .chain(stacked)
+                .filter_map(|(witness, below)| Some((witness?, below)))
+                .filter(|(witness, _)| is_commit_id(witness))
+                .map(|(witness, below)| Read {
                     commit: witness.to_owned(),
                     from: from.clone(),
+                    below: below.map(str::to_owned),
                 })
                 .collect::<Vec<_>>()
         })
@@ -369,17 +384,18 @@ pub fn base_named(base: &str) -> String {
 }
 
 /// Why `commit`, which only rounds over a range of commits read, may not
-/// merge: each read from a base that's on no main, or that it recorded as
-/// no commit (`read_in` above), so none stands for the commits under it.
+/// merge: each read from a base that's on no main and whose diff to it is
+/// less than its whole change, or that it recorded as no commit (`read_in`
+/// above), so none stands for the commits under it.
 /// The bases are `named`, each as `base_named` gives it, since git failing
 /// to check one (a repo it can't read, a spawn that failed) reads the same
 /// as a base off main, and the name is how a reader checks which.
 pub fn read_from_no_base(short: &str, named: &str) -> String {
     format!(
         "a review round read {short} only over a range from a base that isn't a commit on \
-         main, or that git couldn't check (read from: {named}), so it doesn't stand for the \
-         commits under it: ask a council (review_ask) on the change, or on a range from \
-         main, and ask ready again once it's collected"
+         main and doesn't show its whole change, or that git couldn't check (read from: \
+         {named}), so it doesn't stand for the commits under it: ask a council (review_ask) \
+         on the change, or on a range from main, and ask ready again once it's collected"
     )
 }
 

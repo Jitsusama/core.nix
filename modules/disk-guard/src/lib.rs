@@ -42,6 +42,7 @@ pub mod desktop;
 pub mod discover;
 pub mod disk_reads;
 pub mod disks;
+pub mod filesystem;
 pub mod finished;
 pub mod footprint;
 pub mod freeze;
@@ -64,6 +65,7 @@ pub mod locks;
 pub mod logs;
 #[cfg(target_os = "macos")]
 pub mod macos;
+pub mod marks;
 pub mod memorystatus;
 pub mod moments;
 pub mod nix_builds;
@@ -86,6 +88,7 @@ pub mod replaced;
 pub mod scratch;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod serve;
+pub mod sizes;
 pub mod snapshots;
 pub mod store_roots;
 /// What the machine says about itself, through whichever platform this is.

@@ -118,6 +118,48 @@ pub const LIVE_BUDGET: usize = 100_000;
 /// most; those past it are kept for a later survey to read.
 pub const LIVE_SURVEY_BUDGET: usize = 1_000_000;
 
+/// The folders whose opens date the quests' scratch under `workspaces`:
+/// each quest's `tmp/` and the folders right in it, never through a link.
+/// A script or a tool a timer runs for seconds a minute is opened or run
+/// from one of these, where the shallow dating can only see its writes.
+/// What lies deeper goes unheard, dated by its writes as before.
+pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
+    let folders = |dir: &Path| -> Vec<PathBuf> {
+        let Ok(listing) = fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        listing
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|entry| entry.path())
+            .collect()
+    };
+    let mut heard = Vec::new();
+    for quest in folders(workspaces) {
+        let tmp = quest.join("tmp");
+        if !fs::symlink_metadata(&tmp).is_ok_and(|meta| meta.is_dir()) {
+            continue;
+        }
+        heard.extend(folders(&tmp));
+        heard.push(tmp);
+    }
+    heard
+}
+
+/// The entry of a quest's `tmp/` under `workspaces` that `opened` lies in,
+/// as a survey names it: `<workspaces>/<quest>/tmp/<entry>`. Nothing for a
+/// path in no quest's `tmp/`, or `tmp/` itself.
+pub fn heard_entry(workspaces: &Path, opened: &Path) -> Option<PathBuf> {
+    let mut parts = opened.strip_prefix(workspaces).ok()?.components();
+    let quest = parts.next()?;
+    let tmp = parts.next()?;
+    if tmp.as_os_str() != "tmp" {
+        return None;
+    }
+    let entry = parts.next()?;
+    Some(workspaces.join(quest).join(tmp).join(entry))
+}
+
 /// What a whole walk of a live quest's `tmp/` entry found.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Live {

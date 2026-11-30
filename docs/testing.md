@@ -221,7 +221,12 @@ head turned down says why. It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
-when the range starts on main, and a squash or a reworded subject asks
+when the range starts on main, or its diff is the head's whole change
+against main, as from a stacked parent since squashed into main, so one
+over the newest commit alone doesn't. A stack round's witness counts too
+when its diff from the witness below it in that round is the head's
+change against main, as for an upper change rebased once the lower
+landed; a squash or a reworded subject asks
 for a round again. A rebase
 needs no run of its own when that run passed at an earlier commit of the
 same change, by git's patch id of a diff without context lines, so an
@@ -622,7 +627,33 @@ for it, such as `windows`, opens that place from shut each round and steps
 out of it to home with nothing typed, as Super+Tab then - does. Each
 round prints the opening's own line as `lab-into`, what its thread ran,
 waited and slept of its working among it, and the step out as
-`lab-chord`. `LAB_WINDOWS` opens that many windows first, so Windows holds some. Those
+`lab-chord`. `LAB_CHORD = "home"` opens home by the shell's toggle and
+closes it, as Super does. Each of those openings opens on what home kept,
+since the lab waits for home to be kept before its first, so
+`LAB_WHOLE = "first"` restarts the shell for each round's opening of
+home, after its words, so that opening is whole until home is first kept.
+One that opened kept fails the run, and the first word is then typed
+untimed again, so the next round's keys run on a warmed shell, as
+without it. It refuses to run without `LAB_CHORD = "home"`. Profiled,
+each opening's `toggled()` call is split where `openWorkDone` returned,
+as `whole-first-working`, `whole-working` or `kept-working` and the
+matching `-settling`, so what settling spends is named by place. Only the
+whole halves name it: a kept opening turns `opening` before its work is
+done, so what hears that counts as working, and `kept-settling` holds
+little more than what follows the call. The wait its line names before
+the shell heard its frame swapped is `-unheard`, but only where the trace
+holds the line's text, which these traces didn't, and the lab's openings
+waited 0 ms there anyway (2026-11-28). `LAB_TRACES` prints each trace
+too, packed as `lab-trace` lines before any is read, so it can be read
+again once the run is gone; it refuses to run without `LAB_PROFILE`. A
+trace that won't parse is said as `lab-profile unread` with why, and the
+rest are still read. Each search's time before it gathers is numbered on
+across the traces, so `before#<n>` is one search. The profiler records no
+scene-graph frames, which nothing read. The trace reader's arithmetic is
+checked off any niri by `the-keys-lab-reads-its-traces`, and the lab
+refuses to profile once a function of the launcher's it reads by name is
+gone.
+`LAB_WINDOWS` opens that many windows first, so Windows holds some. Those
 windows join home's rows too, so the typed keys' medians change with them.
 Out of Windows over 10, holding fell from 7.5 to 5 ms once the foot was
 fitted once a step (2026-11-18). `LAB_AGENTS` lays that many live
@@ -640,6 +671,24 @@ its frame, "act moved in agents: its own rows", and waited 5 to 9 ms for
 it where typed it waited 1; his waited 16 to 25 (2026-11-20). Since a
 step no longer makes again the rows it just read, each says "agents said
 only what its step read" and waits 1 to 5 ms (2026-11-20).
+`LAB_ROWS`, kinds and the rows each made in one of Joel's openings, such as
+`applications=14,code=11`, lays as many of each where its daemon reads
+it before the shell starts: programs for `applications`, counting the
+lab's own 3, and checkouts under the home's `src` for `code`. Each round
+with `LAB_CHORD = "home"` then prints as `lab-rows` how many each kind
+made from the ask until its line was read, so a kind whose daemon answers
+after the frame counts there but not in the line. Joel's openings of
+2026-11-27 made 69 rows and settled 100 ms after their work, where the
+lab's 19 settled 7 to 31. Of his kinds, `networks` and `machines` can't be
+laid, since the links are the build's own and no other node joins a
+realm, and `capture`, `swayimg` and `gimp` make their rows as the shell
+starts, so a whole first opening makes none of them: with 7 screenshots
+laid, Capture made 9 before the ask and none in it (2026-11-28). Each is
+refused with its reason, and so is a malformed entry, a kind named twice,
+a count below the lab's own, or `applications` beside `LAB_PROGRAMS`.
+Whole and first, `applications=14,code=11` made its 14 programs by the
+frame and its 11 checkouts after it, the daemon's first read of them
+answering late (2026-11-28).
 `LAB_COSTLIEST` says how many of the
 costliest bindings, handlers and functions each part lists.
 Given `LAB_WITHIN`, names of Launcher.qml's own functions split by spaces
@@ -757,6 +806,25 @@ a test polls, inside a loop that looks again, or says what passes while it
 waits, in a comment on its line or just above, or by sleeping for a named
 constant such as `UNHEARD`. Those before the rule wait, counted by file, in
 `tests/rules/every-fixed-wait-says-why-waiting.nix`, and a count only falls.
+
+A bound on how long a step took, "asked, it ended within two seconds",
+states what an idle host takes, and a builder running sixteen builds makes
+every step take several times as long. So a timed step allows for the
+host's pace: how many tasks were ready to run each minute, per processor,
+from one up to a most. In Rust, start it with `test_pace::Timed::start()`
+and judge it with `within` against the idle bound, which `said` puts in a
+failed assert's message (modules/test-pace/); in Python, multiply the bound
+by `vm_helpers.pace(vm_helpers.busyness())`, as `vm_helpers.paced` does for
+the driver's waits. A bound that tells right behaviour from wrong by time
+alone, such as one that ends at once where the wrong one waits out a fixed
+five seconds' grace, must not stretch past that wrong time: in Rust, start
+it with `Timed::start().short_of(wrong)`, counting from when the wrong
+path's clock starts, and say in a comment what the wrong time is; in
+Python, take the `min` of the paced bound and the wrong time less a
+margin. `every-timed-step-allows-for-load` holds the pace, though not the
+cap, which only the test's author can judge, and the bounds at idle
+before the rule wait, counted by file, in
+`tests/rules/every-timed-step-allows-for-load-waiting.nix`.
 
 A test that can't run, for want of a filesystem, a device or a tool, fails
 rather than returning early, since a skip nobody sees passes a gate that

@@ -29,12 +29,22 @@ onLinux {
   # second and on its MJPEG, which it takes only where NV12 can't be had
   # (tests/the-relay-takes-either-format.sh); the loopback's holders file
   # is named as the Brio is and removed when the Brio goes, and the shell
-  # lists the Brio only while that file is there, by its card; and the
-  # Brio's own watch writes in the hidden folder, never beside the
-  # loopback's file; and the seat's give-back is dropped.
+  # lists the Brio only while that file is there, by its card; the file's
+  # name is claimed from boot, so a second camera of the model writes
+  # beside it rather than over it; the Brio's own watch writes in the
+  # hidden folder, never beside the loopback's file; and the seat's
+  # give-back is dropped.
   the-mx-brio-is-shared =
     let
       inherit (shared.config) environment services systemd;
+      # The tmpfiles file the holders folder's settings are written to, as
+      # systemd-tmpfiles reads it at boot.
+      claims = lib.findFirst (
+        package: package.name == "camera-holders.conf"
+      ) (throw "no tmpfiles file makes the cameras' holders folder") systemd.tmpfiles.packages;
+      # Its line claiming the Brio's file name, a plain file made at boot, as
+      # nixpkgs writes it: each field quoted.
+      claim = "'f' '/run/camera-holders/.claimed/${card}' '0644' ";
       relay = systemd.services.mx-brio or (throw "no service relays the MX Brio");
       holders = systemd.services.mx-brio-holders or (throw "no service says who holds the MX Brio");
       watch =
@@ -80,11 +90,19 @@ onLinux {
       };
     in
     assert lib.assertMsg (wrong == [ ]) (lib.concatStringsSep "; " wrong);
+    # Kept in Nix because each line runs a test file on what Nix gives it, or
+    # reads a file Nix wrote, so the script is only their glue.
     pkgs.runCommandLocal "the-mx-brio-is-shared" tools ''
       bash ${./tests/the-brio-is-kept-from-the-seat.sh} ${environment.etc."udev/rules.d".source}
       # The relay's plugins alone, as its service has them.
       unset GST_PLUGIN_SYSTEM_PATH_1_0
       bash ${./tests/the-relay-takes-either-format.sh} ${lib.escapeShellArg input}
+      # Without its claim, a second Brio's own watch finds the name free,
+      # writes over the loopback's file and empties it as it goes.
+      grep -q -F -- ${lib.escapeShellArg claim} ${claims}/lib/tmpfiles.d/camera-holders.conf || {
+        echo "no tmpfiles line claims the loopback's holders file name from boot" >&2
+        exit 1
+      }
       touch $out
     '';
 }

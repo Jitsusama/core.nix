@@ -18,22 +18,24 @@
 //! its search is whole, longer while a failing one holds it back), or a
 //! pull request more than 30 pages of reviews in its life, is read
 //! without its newest, so a stop there is missed, the journal saying only
-//! that the read was cut. How far it reached is kept across a restart
-//! (src/progress.rs).
+//! that the read was cut. How far it reached, and the spans it holds to
+//! tell Joel of, are kept across a restart (src/progress.rs).
 
 use std::collections::{HashMap, HashSet};
 
 use pineapple::github::{self, Said, Thread, found_when};
-use pineapple::progress::Own;
-use pineapple::{Joel, Platform, Saying, Verdict, judge};
+use pineapple::progress::{Own, Untold};
+use pineapple::{Joel, Platform, Saying, Verdict, judge, missed};
 
-use super::{GitHub, Unread, searched};
+use super::{GitHub, Left, Unread, searched};
 
 /// How far before the last whole search Joel's own words are searched for
 /// and judged, and how far before that a thread found is read, in
 /// seconds. A stop heard an hour late beats one never heard,
 /// while one older than that he may have moved past. What that finds
-/// again is known by its key, so nothing is judged twice.
+/// again is known by its key, so nothing is judged twice. A thread GitHub
+/// wouldn't let a round read is judged from where it was owed (owed.rs),
+/// however late: a stop the reader never saw leans to stopping.
 const OWN_LAG: u64 = 60 * 60;
 
 /// How many searches a round makes for Joel's words: one cut short at
@@ -48,27 +50,55 @@ const SEARCHES: usize = 2;
 /// The words that stop, as the journal names them.
 const SAFE_WORD: &str = "pineapple override";
 
+/// How many rounds hold a span the search left out while Joel's row
+/// saying so can't be written, each trying it again whether or not its
+/// search answered, before the journal alone says so: 360, about three
+/// hours at a round each half minute, about as long as a thread whose row
+/// can't be written is owed (owed.rs). A site searched by author never
+/// searches for his words, so never holds one. A round that stops before
+/// it searches, as one that can't ask what changed does, tries none, so
+/// holds them longer.
+const UNTOLD_ROUNDS: u32 = 360;
+
 /// Where Joel's own words were last searched from whole, which a failed
 /// search leaves where it was; when each pull request or issue that
 /// search found had last changed, so one is read again only once it has;
-/// how far back a first start may judge; and which of his words too old
-/// to judge the journal has already named.
+/// how far back a first start may judge; which of his words too old to
+/// judge the journal has already named; and each stretch its searches
+/// left out whose row in For You couldn't yet be written, kept across a
+/// restart with how far it searched (src/progress.rs), as a restart after
+/// mending the rows file is when it's likeliest to be written.
 pub(super) struct Searched {
     from: u64,
     floor: u64,
     read: HashMap<String, String>,
     told: HashSet<String>,
+    untold: Vec<Held>,
+}
+
+/// A stretch held as its row couldn't be written, with why the journal
+/// last said so since the reader started, none before its first try. Why
+/// is kept only while the reader runs, never in the judged file, so a
+/// restart, as likely after mending the rows file, says why afresh, and
+/// a why that changes is said again, while the same one isn't said a
+/// round.
+struct Held {
+    span: Untold,
+    said: Option<String>,
 }
 
 /// What one search found: each pull request or issue to read, when each
-/// it named had last changed, whether its first search answered, so the
-/// round moves on, as it does from one cut short, and what it left out,
-/// for the journal once the round knows where the next reaches.
+/// it named had last changed, whether the round may move on from it (not
+/// when its first search failed, or was cut short giving nothing it could
+/// read, which holds as an outage does), and what it left out, each as
+/// the journal says it and when it ends, for the journal and Joel once
+/// the round knows where the next reaches, with whose words it searched.
 pub(super) struct Found {
     pub(super) threads: Vec<Thread>,
     pub(super) seen: HashMap<String, String>,
     pub(super) answered: bool,
-    left: Vec<String>,
+    left: Vec<(String, String)>,
+    login: String,
 }
 
 impl Searched {
@@ -80,20 +110,34 @@ impl Searched {
     /// stop said before it is heard.
     pub(super) fn new(since: u64, kept: Option<Own>, first: bool, lag: u64) -> Self {
         let floor = if first { since.saturating_sub(lag) } else { 0 };
-        let Own { from, floor } = kept.unwrap_or(Own { from: since, floor });
+        let Own {
+            from,
+            floor,
+            untold,
+        } = kept.unwrap_or_else(|| Own {
+            from: since,
+            floor,
+            untold: Vec::new(),
+        });
         Self {
             from,
             floor,
             read: HashMap::new(),
             told: HashSet::new(),
+            untold: untold
+                .into_iter()
+                .map(|span| Held { span, said: None })
+                .collect(),
         }
     }
 
-    /// How far it has searched, to keep across a restart.
+    /// How far it has searched, and the spans it holds, to keep across a
+    /// restart.
     pub(super) fn kept(&self) -> Own {
         Own {
             from: self.from,
             floor: self.floor,
+            untold: self.untold.iter().map(|held| held.span.clone()).collect(),
         }
     }
 
@@ -122,6 +166,7 @@ impl Searched {
             seen: HashMap::new(),
             answered: true,
             left: Vec::new(),
+            login: login.to_owned(),
         };
         // Up to when the search before was cut short, none at first.
         let mut before: Option<String> = None;
@@ -135,7 +180,9 @@ impl Searched {
                 Ok(answer) => answer,
                 // Its reach stays put, so the journal says how far back
                 // it has fallen.
-                Err(Unread::Gone(why) | Unread::Failed(why)) if before.is_none() => {
+                Err(Unread::Gone(why) | Unread::Failed(why) | Unread::Limited(why))
+                    if before.is_none() =>
+                {
                     eprintln!(
                         "<4>couldn't search {} for what Joel said, so it's searched from {reach} \
                          again next round: {why}",
@@ -147,17 +194,18 @@ impl Searched {
                 // A later one failing leaves what's older unread, as one
                 // cut short would, rather than hold every round back on a
                 // wide search that may keep failing.
-                Err(Unread::Gone(why) | Unread::Failed(why)) => {
-                    found.left.push(format!(
+                Err(Unread::Gone(why) | Unread::Failed(why) | Unread::Limited(why)) => {
+                    let said = format!(
                         "<4>couldn't search {} for what Joel said changed {changed} ({why}), so \
                          threads the search before left out are",
                         github.name
-                    ));
+                    );
+                    found.left.push((said, before.unwrap_or_default()));
                     return found;
                 }
             };
             let given = found_when(&answer, site);
-            let oldest = given.iter().map(|(_, at)| at.clone()).min();
+            let oldest = oldest(&given);
             for (thread, at) in given {
                 // One read since and unchanged holds nothing new, and one
                 // a search before gave is read already.
@@ -186,11 +234,12 @@ impl Searched {
                 return found;
             };
             if searching == SEARCHES {
-                found.left.push(format!(
+                let said = format!(
                     "<4>{}'s search for what Joel said found {all} but gave {gave}, back to \
                      {oldest}, so threads it left out, changed from {reach} to then, are",
                     github.name
-                ));
+                );
+                found.left.push((said, oldest));
                 return found;
             }
             before = Some(oldest);
@@ -198,20 +247,113 @@ impl Searched {
         found
     }
 
-    /// Moves on to a round begun at `began` once what it `found` was
-    /// answered, knowing what that read as read, and says in the journal
-    /// what its searches left out, from where the next round reaches. Only
-    /// here, as a round that couldn't read a thread holds, so searches
-    /// it all again; said before, the journal would name a later time.
-    pub(super) fn moved_on(&mut self, began: u64, found: Found) {
-        if found.answered {
-            self.from = began;
-            self.read = found.seen;
-            let next = github::stamp(self.reach());
-            for left in found.left {
-                eprintln!("{left} searched again only from {next}, where the next round reaches");
+    /// Tries again each span held as its row couldn't be written, for up
+    /// to [`UNTOLD_ROUNDS`], whether or not what the round `found` was
+    /// answered, so a mended rows file doesn't wait on a search that may
+    /// fail for hours. Then, once it was answered, moves on to the round
+    /// begun at `began`, knowing what that read as read, what the round
+    /// couldn't read owed (owed.rs), and says in the journal what its
+    /// searches left out, from where the next round reaches, which only
+    /// moving on settles, and tells Joel in a row of its own (left.rs), as
+    /// nothing searches it again.
+    pub(super) fn moved_on(&mut self, began: u64, found: Found, tell: &Left) {
+        for held in std::mem::take(&mut self.untold) {
+            self.tell_of(held, began, tell);
+        }
+        if !found.answered {
+            return;
+        }
+        let reach = self.reach();
+        self.from = began;
+        self.read = found.seen;
+        let next = github::stamp(self.reach());
+        for (left, to) in found.left {
+            eprintln!("{left} searched again only from {next}, where the next round reaches");
+            // A thread changed again from where the next round reaches
+            // is found again, but what was said on it before then is
+            // older than that round judges, so the row runs to the
+            // oldest the search gave, as far as a stop it missed may be.
+            if let Some(to) = github::seconds(&to) {
+                let login = found.login.clone();
+                let untold = Untold {
+                    login,
+                    from: reach,
+                    to,
+                    rounds: 0,
+                };
+                let held = Held {
+                    span: untold,
+                    said: None,
+                };
+                self.tell_of(held, began, tell);
             }
         }
+    }
+
+    /// Tells Joel of what `untold` names in its row, held to try again
+    /// the next round while it can't be written, until [`UNTOLD_ROUNDS`]
+    /// have tried it, when the journal alone says so. One that comes
+    /// within [`missed::MEET`] of a span held for the same login is held
+    /// as one stretch with it, from the lower start to the higher end, at
+    /// the fewer rounds, as that stretch is still being left out: in a
+    /// lasting flood every round's search is cut short, and held apart
+    /// they'd be a span a round, each tried and its file read every round.
+    /// Why it couldn't be written is said on a stretch's first try since
+    /// the reader started, and again whenever why changes; a span met by a
+    /// stretch held already goes by what that stretch last said. One that
+    /// ended more than [`missed::MISSED_FOR`] before the round `began`, as
+    /// one read back from the judged file may, goes to the journal alone,
+    /// as For You would drop its row at the next one written.
+    fn tell_of(&mut self, held: Held, began: u64, tell: &Left) {
+        let Held { span: untold, said } = held;
+        let kept_for = missed::MISSED_FOR / 1000;
+        if untold.to.saturating_add(kept_for) < began {
+            eprintln!(
+                "<3>{}'s search for what Joel said left out threads changed from {} to {}, more \
+                 than a week ago, so For You wouldn't keep his row and only the journal says \
+                 so: search there for a stop",
+                untold.login,
+                github::stamp(untold.from),
+                github::stamp(untold.to)
+            );
+            return;
+        }
+        let meets = |held: &Held| {
+            let near = missed::MEET / 1000;
+            held.span.login == untold.login
+                && held.span.from <= untold.to.saturating_add(near)
+                && untold.from <= held.span.to.saturating_add(near)
+        };
+        let stretch = self.untold.iter().position(meets);
+        let held_said = stretch.and_then(|at| self.untold.get(at));
+        let mut said = said.or_else(|| held_said.and_then(|held| held.said.clone()));
+        if tell.own(&untold.login, untold.from, untold.to, &mut said) {
+            return;
+        }
+        let rounds = untold.rounds + 1;
+        if rounds < UNTOLD_ROUNDS {
+            match stretch.and_then(|at| self.untold.get_mut(at)) {
+                Some(held) => {
+                    held.span.from = held.span.from.min(untold.from);
+                    held.span.to = held.span.to.max(untold.to);
+                    held.span.rounds = held.span.rounds.min(rounds);
+                    held.said = said;
+                }
+                None => self.untold.push(Held {
+                    span: Untold { rounds, ..untold },
+                    said,
+                }),
+            }
+            return;
+        }
+        eprintln!(
+            "<3>couldn't write Joel's row in {rounds} rounds saying {}'s search for what he said \
+             left out threads changed from {} to {}, so only the journal says so: search there \
+             for a stop",
+            untold.login,
+            github::stamp(untold.from),
+            github::stamp(untold.to)
+        );
     }
 
     /// Says in the journal, once a run, Joel's own stop a read found from
@@ -245,13 +387,34 @@ impl Searched {
     }
 }
 
+/// When the least lately changed of what a search `given` last changed,
+/// as GitHub stamps it; one that doesn't say is passed over, as an empty
+/// stamp sorts first and would ask what's older with no end. None where
+/// none says.
+fn oldest(given: &[(Thread, String)]) -> Option<String> {
+    given
+        .iter()
+        .map(|(_, at)| at)
+        .filter(|at| !at.is_empty())
+        .min()
+        .cloned()
+}
+
 #[cfg(test)]
 mod tests {
-    use pineapple::progress::Own;
+    use std::collections::HashMap;
 
-    use super::{OWN_LAG, Searched};
+    use pineapple::github::{self, Thread};
+    use pineapple::progress::{Own, Untold};
 
-    /// When the reader's rounds begin in these cases, in seconds.
+    use super::{Found, OWN_LAG, Searched, UNTOLD_ROUNDS, oldest};
+    use crate::left::Rows;
+
+    /// When the reader's rounds begin in these cases, in seconds. Their
+    /// spans end in 1970 while `Left` stamps its rows by the real clock,
+    /// so a row they write lives only as the newest written: the next
+    /// write finds it a week past its end and drops it. Each case reads
+    /// only the row it wrote last.
     const SINCE: u64 = 100_000;
 
     /// A search's lag, as a first start is given it.
@@ -280,13 +443,19 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_keeps_the_reach_a_failed_search_held_back() {
+    fn a_restart_keeps_the_reach_a_failed_search_held_back_and_the_spans_it_held() {
         let kept = Own {
             from: SINCE - 2 * OWN_LAG,
             floor: 0,
+            untold: vec![Untold {
+                login: "joel.example".to_owned(),
+                from: SINCE - 4 * OWN_LAG,
+                to: SINCE - 3 * OWN_LAG,
+                rounds: 7,
+            }],
         };
-        let searched = Searched::new(SINCE, Some(kept), false, LAG);
-        assert_eq!(searched.kept(), kept, "kept as it was");
+        let searched = Searched::new(SINCE, Some(kept.clone()), false, LAG);
+        assert_eq!(searched.kept(), kept, "kept as it was, held spans and all");
         assert_eq!(
             searched.reach(),
             SINCE - 3 * OWN_LAG,
@@ -295,10 +464,193 @@ mod tests {
     }
 
     #[test]
+    fn the_oldest_a_search_gave_passes_over_one_that_doesnt_say() {
+        let thread = |number| Thread {
+            site: "github".to_owned(),
+            repo: "example/shop".to_owned(),
+            number,
+            pull: false,
+        };
+        let given = [
+            (thread(1), "2026-11-26T05:00:00Z".to_owned()),
+            (thread(2), String::new()),
+            (thread(3), "2026-11-26T04:00:00Z".to_owned()),
+        ];
+        assert_eq!(
+            oldest(&given).as_deref(),
+            Some("2026-11-26T04:00:00Z"),
+            "the least lately changed that says when"
+        );
+        assert_eq!(
+            oldest(&given[1..2]),
+            None,
+            "none where none says, so the search before bounds it"
+        );
+    }
+
+    /// A search that moves on, leaving out what changed before `oldest`,
+    /// if anything, as one cut short twice does.
+    fn moving_on(oldest: Option<u64>) -> Found {
+        let said = "<4>GitHub's search for what Joel said found 2001 but gave 2000";
+        Found {
+            threads: Vec::new(),
+            seen: HashMap::new(),
+            answered: true,
+            left: oldest
+                .map(|oldest| (said.to_owned(), github::stamp(oldest)))
+                .into_iter()
+                .collect(),
+            login: "joel.example".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_span_whose_row_cant_be_written_is_held_until_it_is() {
+        let rows = Rows::new("own-unwritten");
+        rows.break_home();
+        let mut searched = Searched::new(SINCE, None, false, LAG);
+        searched.moved_on(SINCE + 30, moving_on(Some(SINCE - 60)), &rows.left);
+        let held = Untold {
+            login: "joel.example".to_owned(),
+            from: SINCE - OWN_LAG,
+            to: SINCE - 60,
+            rounds: 1,
+        };
+        assert_eq!(
+            searched.kept().untold,
+            [held],
+            "held while its row can't be written"
+        );
+
+        rows.free_home();
+        searched.moved_on(SINCE + 60, moving_on(None), &rows.left);
+        let written = std::fs::read_to_string(rows.home.join("pineapple/missed-github.json"))
+            .unwrap_or_default();
+        let named = format!(
+            "pineapple-github-missed-own-{}-{}",
+            (SINCE - OWN_LAG) * 1000,
+            (SINCE - 60) * 1000
+        );
+        assert!(
+            searched.untold.is_empty() && written.contains(&named),
+            "the next round that moves on writes it, from where it was left out: {written}"
+        );
+    }
+
+    #[test]
+    fn a_held_span_is_written_in_a_round_whose_search_failed() {
+        let rows = Rows::new("own-unanswered");
+        rows.break_home();
+        let mut searched = Searched::new(SINCE, None, false, LAG);
+        searched.moved_on(SINCE + 30, moving_on(Some(SINCE - 60)), &rows.left);
+        assert_eq!(
+            searched.untold.len(),
+            1,
+            "held while its row can't be written"
+        );
+
+        rows.free_home();
+        let unanswered = Found {
+            answered: false,
+            ..moving_on(None)
+        };
+        searched.moved_on(SINCE + 60, unanswered, &rows.left);
+        let written = std::fs::read_to_string(rows.home.join("pineapple/missed-github.json"))
+            .unwrap_or_default();
+        assert!(
+            searched.untold.is_empty() && written.contains("pineapple-github-missed-own-"),
+            "a mended rows file waited on a search that failed: {written}"
+        );
+        assert_eq!(
+            searched.kept().from,
+            SINCE + 30,
+            "a round whose search failed moved on"
+        );
+    }
+
+    #[test]
+    fn spans_left_out_within_a_meet_of_each_other_are_held_as_one_stretch() {
+        let rows = Rows::new("own-stretch");
+        rows.break_home();
+        let mut searched = Searched::new(SINCE, None, false, LAG);
+        searched.moved_on(SINCE + 30, moving_on(Some(SINCE - 60)), &rows.left);
+        searched.moved_on(SINCE + 60, moving_on(Some(SINCE)), &rows.left);
+        let held = Untold {
+            login: "joel.example".to_owned(),
+            from: SINCE - OWN_LAG,
+            to: SINCE,
+            rounds: 1,
+        };
+        assert_eq!(
+            searched.kept().untold,
+            [held],
+            "from the first's start to the second's end, at the fewer rounds"
+        );
+    }
+
+    #[test]
+    fn a_span_whose_row_stays_unwritten_is_let_go_after_its_rounds() {
+        assert_eq!(
+            UNTOLD_ROUNDS, 360,
+            "a rows file that stays broken holds a span about three hours"
+        );
+        let rows = Rows::new("own-untold");
+        rows.break_home();
+        let mut searched = Searched::new(SINCE, None, false, LAG);
+        searched.moved_on(SINCE + 30, moving_on(Some(SINCE - 60)), &rows.left);
+        for round in 2..UNTOLD_ROUNDS {
+            searched.moved_on(SINCE + 30 * u64::from(round), moving_on(None), &rows.left);
+        }
+        assert_eq!(
+            searched
+                .untold
+                .iter()
+                .map(|held| held.span.rounds)
+                .collect::<Vec<_>>(),
+            [UNTOLD_ROUNDS - 1],
+            "held a round short of its last"
+        );
+        searched.moved_on(
+            SINCE + 30 * u64::from(UNTOLD_ROUNDS),
+            moving_on(None),
+            &rows.left,
+        );
+        assert!(
+            searched.untold.is_empty(),
+            "a rows file that stays broken holds it no longer, the journal alone saying so"
+        );
+    }
+
+    #[test]
+    fn a_held_span_a_week_past_its_end_is_let_go_unwritten() {
+        let rows = Rows::new("own-week");
+        let week = pineapple::missed::MISSED_FOR / 1000;
+        let kept = Own {
+            from: SINCE + week,
+            floor: 0,
+            untold: vec![Untold {
+                login: "joel.example".to_owned(),
+                from: SINCE - OWN_LAG,
+                to: SINCE - 60,
+                rounds: 2,
+            }],
+        };
+        let mut searched = Searched::new(SINCE + week, Some(kept), false, LAG);
+        searched.moved_on(SINCE + week, moving_on(None), &rows.left);
+        let written = std::fs::read_to_string(rows.home.join("pineapple/missed-github.json"))
+            .unwrap_or_default();
+        assert!(
+            searched.untold.is_empty() && written.is_empty(),
+            "older than For You keeps a row, it's neither written nor held: {written}"
+        );
+    }
+
+    #[test]
     fn a_kept_floor_holds_back_the_reach() {
         let kept = Own {
             from: SINCE,
             floor: SINCE - LAG,
+            untold: Vec::new(),
         };
         let searched = Searched::new(SINCE, Some(kept), false, LAG);
         assert_eq!(

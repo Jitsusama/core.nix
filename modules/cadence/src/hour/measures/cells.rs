@@ -35,6 +35,9 @@ pub struct Quest {
     pub parent: Option<String>,
     /// Whether it routes, its cell idle by design (see `idle::routes`).
     pub routes: bool,
+    /// The sessions attached to it and not detached, by id, which carry
+    /// it whatever quest each names as its own.
+    pub attached: Vec<String>,
 }
 
 /// The quest a README describes; none without an id.
@@ -51,7 +54,33 @@ pub fn quest(readme: &str) -> Option<Quest> {
             .filter(|p| !p.is_empty() && *p != "null")
             .map(str::to_owned),
         routes: routes(readme),
+        attached: attached(front),
     })
+}
+
+/// The ids of the sessions in a README's `sessions` list whose status is
+/// active: each item opens with `- id:` and says its status beside it,
+/// the deeper fields under it being its process's or terminal's.
+fn attached(front: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut id = None;
+    let mut inside = false;
+    for line in front.lines() {
+        if !line.starts_with(' ') {
+            inside = line.starts_with("sessions:");
+            continue;
+        }
+        let trimmed = line.trim_start();
+        if !inside {
+            continue;
+        }
+        if let Some(value) = trimmed.strip_prefix("- id: ") {
+            id = Some(value.trim());
+        } else if trimmed.strip_prefix("status: ").map(str::trim) == Some("active") {
+            found.extend(id.take().map(str::to_owned));
+        }
+    }
+    found
 }
 
 /// A quest's short id, its last part, which is also its cell's address.
@@ -62,6 +91,8 @@ pub(super) fn short_id(id: &str) -> &str {
 /// One session as the node says it, with what the measures read of it.
 struct Cell<'a> {
     address: &'a str,
+    /// Its session's id, as a quest it is attached to names it.
+    id: Option<&'a str>,
     quest: Option<&'a str>,
     /// The session's own state: busy, idle or ended.
     state: &'a str,
@@ -99,6 +130,7 @@ fn read(session: &Value) -> Option<Cell<'_>> {
     let presence = &session["presence"];
     Some(Cell {
         address: session["address"].as_str()?,
+        id: session["id"].as_str(),
         quest: session["quest"].as_str(),
         state,
         presence: presence["state"].as_str(),
@@ -362,7 +394,10 @@ fn unrun(
     }) {
         let of_quest: Vec<&Cell> = all
             .iter()
-            .filter(|c| c.quest == Some(q.id.as_str()))
+            .filter(|c| {
+                c.quest == Some(q.id.as_str())
+                    || c.id.is_some_and(|id| q.attached.iter().any(|a| a == id))
+            })
             .collect();
         if of_quest.iter().any(|c| c.runs()) {
             continue;
@@ -417,6 +452,18 @@ const COMING_BACK: &str = "its cells still coming back";
 /// for good passes through the same state as one restarting, so this says
 /// nothing of which.
 const STARTS_OR_STOPS: &str = " (read as a pi host starts or stops, its cells not all listed)";
+
+/// Whether a pi host in `started`, when each on this machine last resumed,
+/// did so within `RESUMING` of `now`, either side: its sessions' pids are
+/// dead until their presences are written again, so none can be judged
+/// gone by them.
+#[must_use]
+pub fn resuming(started: Option<&[i64]>, now: i64) -> bool {
+    started
+        .unwrap_or_default()
+        .iter()
+        .any(|&at| (now - at).abs() < RESUMING)
+}
 
 /// The measures of the node's list of cells, left unjudged and saying so
 /// where a pi host in `started`, when each on this machine last resumed,
@@ -559,6 +606,7 @@ pub(super) mod tests {
             priority: priority.to_owned(),
             parent: parent.map(|p| format!("QEST-20261007-{p}")),
             routes: false,
+            attached: Vec::new(),
         }
     }
 
@@ -595,6 +643,7 @@ pub(super) mod tests {
                 priority: "driving".to_owned(),
                 parent: Some("QEST-0".to_owned()),
                 routes: true,
+                attached: Vec::new(),
             }),
             "a session's status was read as the quest's, or a field was lost"
         );
@@ -736,6 +785,35 @@ pub(super) mod tests {
             measure(&all, "quests-cells-ended").behind,
             ["BBBBBB active, every cell ended · ORCH"],
             "a quest whose cells all ended was missed, or not given its orchestrator"
+        );
+    }
+
+    #[test]
+    fn a_quest_a_live_session_is_attached_to_is_taken_up_whatever_its_own_quest() {
+        // Between 18:18 and 19:10 on 28 November ten carriers attached to
+        // quests of ended cells, and the card still named every one.
+        let mut carrier = cell("CARRYR", "busy", "CARRYR");
+        carrier["id"] = json!("01a2-carrier");
+        let mut left = cell("LEFTIT", "busy", "LEFTIT");
+        left["id"] = json!("01a2-left");
+        let answers = [answer(&[carrier, left])];
+        let readme = |short: &str, id: &str, status: &str| {
+            format!(
+                "---\nid: QEST-20261116-{short}\nrealm: work\nstatus: active\n\
+                 priority: driving\nsessions:\n  - id: {id}\n    status: {status}\n    \
+                 process:\n      hostId: host\n---\n# A Quest\n"
+            )
+        };
+        let quests = [
+            quest(&readme("AAAAAA", "01a2-carrier", "active")).expect("a quest"),
+            quest(&readme("BBBBBB", "01a2-left", "detached")).expect("a quest"),
+        ];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBACK");
+        assert_eq!(
+            measure(&all, "quests-without-cells").behind,
+            ["BBBBBB driving, no cell the node knows · FALLBACK"],
+            "a quest a live session is attached to was named untaken, or one whose \
+             session detached counted as taken"
         );
     }
 
@@ -970,6 +1048,31 @@ pub(super) mod tests {
                 .all(|m| m.target.is_none()),
             "with no quest store a cells measure read judged"
         );
+    }
+
+    #[test]
+    fn a_host_resumed_within_a_quarter_hour_either_side_is_resuming() {
+        for (started, is, why) in [
+            (
+                Some(vec![NOW - RESUMING + 1]),
+                true,
+                "one started just inside before",
+            ),
+            (
+                Some(vec![NOW + RESUMING - 1]),
+                true,
+                "one starting just inside after",
+            ),
+            (
+                Some(vec![NOW - RESUMING, NOW - 86_400]),
+                false,
+                "none inside",
+            ),
+            (Some(Vec::new()), false, "no host"),
+            (None, false, "hosts unlisted"),
+        ] {
+            assert_eq!(resuming(started.as_deref(), NOW), is, "{why}");
+        }
     }
 
     #[test]

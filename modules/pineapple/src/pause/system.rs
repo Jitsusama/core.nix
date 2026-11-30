@@ -3,7 +3,7 @@
 
 use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,15 @@ pub trait Runs {
     ///
     /// What it said, or why it couldn't run, when it didn't exit 0.
     fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String>;
+
+    /// Runs each program with its args, answering each as `run` would, in
+    /// the order given: one after another, unless the runner can run them
+    /// all at once.
+    fn run_all(&mut self, runs: &[(&Path, &[String])]) -> Vec<Result<String, String>> {
+        runs.iter()
+            .map(|(program, args)| self.run(program, args))
+            .collect()
+    }
 }
 
 /// The machine's own programs, each given at most `limit` before it's
@@ -27,54 +36,284 @@ pub struct System {
 /// How often a program running is looked at, to end it at its limit.
 const LOOKED: Duration = Duration::from_millis(10);
 
+/// The most programs run at once, each holding two pipes and two threads
+/// reading them, so a long list can't spend the daemon's own.
+pub const AT_ONCE: usize = 16;
+
 impl Runs for System {
     fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
-        let mut child = Command::new(program)
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| format!("{} can't run: {error}", program.to_string_lossy()))?;
-        // Read as it runs, since a program printing more than a pipe holds
-        // waits for its reader and would otherwise never end.
-        let out = drain(child.stdout.take());
-        let err = drain(child.stderr.take());
+        self.run_all(&[(program, args)])
+            .pop()
+            .unwrap_or_else(|| Err("nothing ran".to_owned()))
+    }
+
+    /// Starts the programs [`AT_ONCE`] at a time and waits for each lot
+    /// together, each given the same `limit` from its lot's start, so one
+    /// that doesn't answer holds none of the others up past it.
+    fn run_all(&mut self, runs: &[(&Path, &[String])]) -> Vec<Result<String, String>> {
+        runs.chunks(AT_ONCE)
+            .flat_map(|lot| self.run_together(lot))
+            .collect()
+    }
+}
+
+impl System {
+    /// Starts every program at once and waits for them together, each
+    /// given `limit` from the start. One that ended is answered once what
+    /// it printed is read, or at the limit as unknown, as a program it
+    /// started may still hold its output open.
+    fn run_together(&self, runs: &[(&Path, &[String])]) -> Vec<Result<String, String>> {
         let began = Instant::now();
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if began.elapsed() >= self.limit => {
-                    // Killed at its limit; it may have ended meanwhile,
-                    // which is as good. Its readers are left to end with
-                    // the pipes, which one of its own children may hold.
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(format!("no answer in {} s", self.limit.as_secs()));
+        let (mut running, mut answers): (Vec<_>, Vec<_>) = runs
+            .iter()
+            .map(|(program, args)| match start(program, args) {
+                Ok(one) => (Some(one), None),
+                Err(why) => (None, Some(Err(why))),
+            })
+            .unzip();
+        while answers.iter().any(Option::is_none) {
+            let late = began.elapsed() >= self.limit;
+            for (slot, answer) in running.iter_mut().zip(&mut answers) {
+                let Some(one) = slot else { continue };
+                // Ended and read, or answered without its readers, which
+                // are left to end with the pipes, as one of its own
+                // children may hold them.
+                let ended = match one.child.try_wait() {
+                    Ok(Some(status)) if one.read() => Ok(status),
+                    Ok(Some(status)) if late => Err(Err(unread(status))),
+                    Ok(None) if late => {
+                        // Killed at its limit; it may have ended meanwhile,
+                        // which is as good.
+                        let _ = one.child.kill();
+                        let _ = one.child.wait();
+                        Err(Err(format!("no answer in {} s", self.limit.as_secs())))
+                    }
+                    Ok(_) => continue,
+                    Err(error) => {
+                        let _ = one.child.kill();
+                        let _ = one.child.wait();
+                        Err(Err(error.to_string()))
+                    }
+                };
+                if let Some(one) = slot.take() {
+                    *answer = Some(match ended {
+                        Ok(status) => one.answer(status),
+                        Err(said) => said,
+                    });
                 }
-                Ok(None) => std::thread::sleep(LOOKED),
-                Err(error) => return Err(error.to_string()),
             }
-        };
-        let out = String::from_utf8_lossy(&out.join().unwrap_or_default()).into_owned();
+            if answers.iter().any(Option::is_none) {
+                std::thread::sleep(LOOKED);
+            }
+        }
+        answers.into_iter().flatten().collect()
+    }
+}
+
+/// A program started, with the readers of what it prints.
+struct Running {
+    child: Child,
+    out: JoinHandle<Vec<u8>>,
+    err: JoinHandle<Vec<u8>>,
+}
+
+/// Starts `program` with `args`, reading what it prints as it runs, since
+/// a program printing more than a pipe holds waits for its reader and
+/// would otherwise never end.
+fn start(program: &Path, args: &[String]) -> Result<Running, String> {
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("{} can't run: {error}", program.to_string_lossy()))?;
+    match (drain(child.stdout.take()), drain(child.stderr.take())) {
+        (Ok(out), Ok(err)) => Ok(Running { child, out, err }),
+        (out, err) => {
+            // Ended, so a reader that did start ends with the pipe.
+            let _ = child.kill();
+            let _ = child.wait();
+            let why = out.err().or_else(|| err.err()).unwrap_or_default();
+            Err(format!(
+                "{} couldn't be read as it ran: {why}",
+                program.to_string_lossy()
+            ))
+        }
+    }
+}
+
+/// What a program that ended as `status` answers while what it printed is
+/// still held open at the limit, as by a program it started: never a
+/// success, since a caller reading its words would take none for nothing
+/// printed, such as no agents' work running; and never ending in its
+/// status, since a 255 so ending reads as the command never running there
+/// (src/pause/reach.rs), when it may have begun.
+fn unread(status: ExitStatus) -> String {
+    format!(
+        "it ended ({status}), but what it printed was still held open at the \
+         limit, so what it did there is unknown"
+    )
+}
+
+impl Running {
+    /// Whether all it printed is read, so answering it waits on nothing.
+    fn read(&self) -> bool {
+        self.out.is_finished() && self.err.is_finished()
+    }
+
+    /// What it printed, once it exited 0 as `status` says, or what it said
+    /// when it didn't.
+    fn answer(self, status: ExitStatus) -> Result<String, String> {
+        let out = String::from_utf8_lossy(&self.out.join().unwrap_or_default()).into_owned();
         if status.success() {
             return Ok(out);
         }
-        let err = String::from_utf8_lossy(&err.join().unwrap_or_default()).into_owned();
+        let err = String::from_utf8_lossy(&self.err.join().unwrap_or_default()).into_owned();
         let said = if err.trim().is_empty() { out } else { err };
         Err(format!("{} ({status})", said.trim()))
     }
 }
 
-/// Reads all a pipe gives, on a thread of its own.
-fn drain(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
-    std::thread::spawn(move || {
-        let mut read = Vec::new();
-        if let Some(mut pipe) = pipe {
-            // What couldn't be read is said as nothing; the exit says
-            // whether it ran.
-            let _ = pipe.read_to_end(&mut read);
-        }
-        read
-    })
+/// Reads all a pipe gives, on a thread of its own, or why no thread could
+/// be started.
+fn drain(pipe: Option<impl Read + Send + 'static>) -> Result<JoinHandle<Vec<u8>>, String> {
+    std::thread::Builder::new()
+        .spawn(move || {
+            let mut read = Vec::new();
+            if let Some(mut pipe) = pipe {
+                // What couldn't be read is said as nothing; the exit says
+                // whether it ran.
+                let _ = pipe.read_to_end(&mut read);
+            }
+            read
+        })
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+    use std::time::{Duration, Instant};
+
+    use super::super::reach::{BEGUN, didnt_run};
+    use super::{AT_ONCE, Runs, System};
+
+    /// `sh -c` running `line`.
+    fn sh(line: &str) -> Vec<String> {
+        vec!["-c".to_owned(), line.to_owned()]
+    }
+
+    #[test]
+    fn programs_run_together_answer_each_in_turn_and_none_waits_on_another() {
+        let mut system = System {
+            limit: Duration::from_secs(4),
+        };
+        let first = sh("sleep 2; echo one");
+        let hung = sh("sleep 30");
+        let failing = sh("sleep 2; echo no >&2; exit 3");
+        let began = Instant::now();
+        let answers = system.run_all(&[
+            (Path::new("sh"), &first),
+            (Path::new("sh"), &hung),
+            (Path::new("sh"), &failing),
+            (Path::new("/nowhere/at/all"), &first),
+        ]);
+        let took = began.elapsed();
+        assert_eq!(
+            answers[0],
+            Ok("one\n".to_owned()),
+            "the first answered: {answers:?}"
+        );
+        assert_eq!(
+            answers[1],
+            Err("no answer in 4 s".to_owned()),
+            "the hung one ended at its limit: {answers:?}"
+        );
+        assert!(
+            answers[2]
+                .as_ref()
+                .is_err_and(|why| why.starts_with("no (") && why.contains('3')),
+            "the failing one said why: {answers:?}"
+        );
+        assert!(
+            answers[3]
+                .as_ref()
+                .is_err_and(|why| why.starts_with("/nowhere/at/all can't run")),
+            "one that couldn't start said so: {answers:?}"
+        );
+        // One after another they'd take 2 + 4 + 2 seconds; together, the
+        // limit's 4.
+        assert!(
+            took < Duration::from_secs(6),
+            "all waited on together, within the one limit: {took:?}"
+        );
+    }
+
+    #[test]
+    fn more_programs_than_run_at_once_go_in_lots() {
+        let mut system = System {
+            limit: Duration::from_secs(4),
+        };
+        let each: Vec<Vec<String>> = (0..=AT_ONCE)
+            .map(|at| sh(&format!("sleep 1; echo {at}")))
+            .collect();
+        let runs: Vec<(&Path, &[String])> = each
+            .iter()
+            .map(|one| (Path::new("sh"), one.as_slice()))
+            .collect();
+        let began = Instant::now();
+        let answers = system.run_all(&runs);
+        let took = began.elapsed();
+        let said: Vec<Result<String, String>> =
+            (0..=AT_ONCE).map(|at| Ok(format!("{at}\n"))).collect();
+        assert_eq!(
+            answers, said,
+            "each answered in the order asked, across lots"
+        );
+        assert!(
+            took >= Duration::from_secs(2),
+            "the one past {AT_ONCE} waited for the lot before it: {took:?}"
+        );
+    }
+
+    #[test]
+    fn one_ended_whose_child_holds_its_output_is_answered_at_the_limit() {
+        let mut system = System {
+            limit: Duration::from_secs(1),
+        };
+        let leaving = sh("sleep 5 & echo done");
+        let hung = sh("sleep 5");
+        let began = Instant::now();
+        let answers = system.run_all(&[(Path::new("sh"), &leaving), (Path::new("sh"), &hung)]);
+        let took = began.elapsed();
+        assert!(
+            answers[0]
+                .as_ref()
+                .is_err_and(|why| why.contains("still held open")),
+            "it ended well, but its words unread aren't taken for none: {answers:?}"
+        );
+        assert_eq!(
+            answers[1],
+            Err("no answer in 1 s".to_owned()),
+            "the hung one was killed: {answers:?}"
+        );
+        assert!(
+            took < Duration::from_secs(3),
+            "neither waited on the output its child holds: {took:?}"
+        );
+    }
+
+    #[test]
+    fn one_begun_that_failed_with_its_output_held_isnt_taken_for_never_run() {
+        let mut system = System {
+            limit: Duration::from_secs(1),
+        };
+        let begun = sh(&format!("echo '{BEGUN}' >&2; sleep 5 & exit 255"));
+        let answers = system.run_all(&[(Path::new("sh"), &begun)]);
+        assert!(
+            answers[0].as_ref().is_err_and(|why| !didnt_run(why)),
+            "its words unread, it may have begun, so it isn't read as never run: {answers:?}"
+        );
+    }
 }

@@ -9,28 +9,44 @@ live with every device drawn in its tree and on its map, a name anyone on the
 Wi-Fi chose drawn as words, drop a device that goes with its link,
 say in a machine's panel what runs there as the node moves and link it to its
 place on the mycelium map, say broken when net stops and live again, its
-devices read again, when it's back, say stale when the server goes and keep
-what it drew, draw every device and wire within a phone's width with its zoom
-buttons a finger's reach, stack a bigger house with switches and a full floor
+devices read again, when it's back, say in its lede when net has never
+answered, to a page opened later too, and count what stands once it does,
+say stale when the server goes and keep what it drew, count afresh
+only once it's back and net read again, say an empty network nameless,
+unanswered once net goes and nameless once it's back, draw every
+device and wire within a phone's width with its zoom buttons a finger's reach,
+stack a bigger house with switches and a full floor
 within a phone's width and a laptop's, draw the other way as a window narrows
-to a phone's and widens back, scroll the device the keys are on into view as
-the map narrows to a phone's and widens to a short desk's, stack in a window
-just too narrow for the map across once its floors' names are counted, keep to
-its budget,
+to a phone's and widens back, its lede still counting, scroll the device the
+keys are on into view as the map narrows to a phone's and widens to a short
+desk's, stack in a window just too narrow for the map across once its floors'
+names are counted, keep to its budget,
 and pass the web-design skill's page checks at a phone's width and a desk's in
 both looks.
 Anything the page logs fails it, but for the browser's own lines once the test
 takes the server away. The server, the browser and the tab are
 modules/local-sites/tests/live_page.py's.
+Long because every case reads the one page against the one stand-in net and node
+and their fixtures, which a split would copy into each half.
 """
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Budget, Opened, Served, serving
+from live_page import (
+    LOOKS,
+    SIZES,
+    Budget,
+    Opened,
+    Served,
+    close_every,
+    serving,
+    serving_again,
+)
 from playwright.sync_api import Browser, Locator, Page, expect
 from stand_in_daemon import StandIn, standing_in
 
@@ -55,8 +71,23 @@ TV = "mac:00:00:5e:00:53:30"
 TV_NAME = "<b>Den</b> TV"
 # The laptop mycelium runs on, by the id net gives it and the name both give it.
 KESTREL = "mac:00:00:5e:00:53:20"
-# What a first visit to the network page may cost, drawn from the stand-in's house.
+# What a first visit to the network page may cost, drawn from the stand-in's house. The kit's
+# head.css, the head every live page shares, is one of the files and a few of the kilobytes,
+# within the room the budget held before it.
 BUDGET = Budget(files=36, kilobytes=505, elements=335)
+# The lede while net answers, counting what stands, and while it isn't answering. No eero or
+# no floor would be an empty net read as an all-clear, so a count of either starts at one.
+COUNTED = re.compile(r"^\d+ devices? on [1-9]\d* eeros? across [1-9]\d* floors?, and .+\.$")
+UNANSWERED = "Net isn't answering, so no device is drawn."
+# The lede while net answers and has told every kind, naming no device.
+NAMELESS = "Net is answering, but has named no device yet."
+# A counted lede, split into how many devices use the network and what follows.
+USERS = re.compile(r"^(?P<users>\d+) devices? (?P<rest>on .+)$")
+# The lede over records kept from before, which counts what stands but says nothing of what's
+# worth a look, since what they ask would read as an all-clear.
+HELD = re.compile(
+    r"^\d+ devices? on [1-9]\d* eeros? across [1-9]\d* floors?, as net last told them\.$"
+)
 
 
 @pytest.fixture
@@ -69,12 +100,17 @@ def mycelium_node(tmp_path: Path) -> Iterator[StandIn]:
     yield from standing_in(tmp_path / "node.sock", "node", HERE / "node.json")
 
 
+def feeds_of(net: StandIn, node: StandIn) -> dict[str, object]:
+    """Give the server's feeds from `net` and `node`, trimmed to the kinds home.nix declares."""
+    return {
+        "net": {"socket": str(net.path), "kinds": json.loads(os.environ["NET_KINDS"])},
+        "node": {"socket": str(node.path), "kinds": json.loads(os.environ["NODE_KINDS"])},
+    }
+
+
 @pytest.fixture
 def network_served(tmp_path: Path, net_daemon: StandIn, mycelium_node: StandIn) -> Iterator[Served]:
-    feeds = {
-        "net": {"socket": str(net_daemon.path), "kinds": json.loads(os.environ["NET_KINDS"])},
-        "node": {"socket": str(mycelium_node.path), "kinds": json.loads(os.environ["NODE_KINDS"])},
-    }
+    feeds = feeds_of(net_daemon, mycelium_node)
     with serving(tmp_path, {"network": os.environ["NETWORK_SITE"]}, feeds) as served:
         yield served
 
@@ -192,8 +228,13 @@ def test_a_machine_mycelium_runs_on_links_to_its_place_on_the_map(
 def test_a_net_that_stops_is_said_broken_then_live(network_page: Page, net_daemon: StandIn) -> None:
     says_it_stands(network_page, "live")
     every_device_drawn(network_page)
+    lede = network_page.locator("#lede")
+    expect(lede, "the lede didn't count what stands").to_have_text(COUNTED)
+    counted = USERS.match(lede.inner_text())
+    assert counted, "the lede's count didn't read"
     net_daemon.leave()
     says_it_stands(network_page, "broken")
+    expect(lede, "the lede asked from records net no longer tells").to_have_text(HELD)
     # What net holds moves while it's away, so only reading it again shows it.
     net_daemon.tell("device", gone=[f"device:{PRINTER}"])
     net_daemon.start()
@@ -202,6 +243,40 @@ def test_a_net_that_stops_is_said_broken_then_live(network_page: Page, net_daemo
         0, timeout=PACE_MS
     )
     expect(device(network_page, "modem"), "the modem went with the printer").to_have_count(1)
+    # The printer was a device using the network, and nothing worth a look
+    # was about it, so only the count of devices moves, read from what net
+    # told once back rather than what the page held.
+    users = int(counted["users"]) - 1
+    back = f"{users} device{'' if users == 1 else 's'} {counted['rest']}"
+    expect(lede, "the lede didn't count what net told once back").to_have_text(back)
+
+
+def test_a_net_that_never_answers_says_so_in_the_lede(
+    browser: Browser, tmp_path: Path, net_daemon: StandIn, mycelium_node: StandIn
+) -> None:
+    net_daemon.leave()
+    feeds = feeds_of(net_daemon, mycelium_node)
+    with serving(tmp_path, {"network": os.environ["NETWORK_SITE"]}, feeds) as (root, _):
+        first = Opened(browser, f"{root}network/", SIZES[-1], "dark")
+        later = None
+        try:
+            lede = first.page.locator("#lede")
+            expect(lede, "the lede still said net was being reached").to_have_text(
+                UNANSWERED, timeout=BACK_MS
+            )
+            # A page joining the watch the server holds as broken is told
+            # every kind empty, which mustn't read as a calm, empty house.
+            later = Opened(browser, f"{root}network/", SIZES[-1], "dark")
+            expect(later.page.locator("#lede"), "a later page's lede didn't say so").to_have_text(
+                UNANSWERED, timeout=BACK_MS
+            )
+            net_daemon.start()
+            for page in (first.page, later.page):
+                expect(page.locator("#lede"), "the lede didn't count net once back").to_have_text(
+                    COUNTED, timeout=BACK_MS
+                )
+        finally:
+            close_every(first, later)
 
 
 def test_a_sites_server_that_goes_is_said_stale(
@@ -215,6 +290,82 @@ def test_a_sites_server_that_goes_is_said_stale(
     network_page.wait_for_timeout(REDRAWN_MS)
     every_device_drawn(network_page)
     says_it_stands(network_page, "stale")
+    expect(
+        network_page.locator("#lede"), "the lede asked from records the page can't follow"
+    ).to_have_text(HELD)
+
+
+# Keeps every word the lede says from now on, read as the page writes it.
+LEDES_KEPT = """() => {
+  const lede = document.querySelector("#lede");
+  window.ledesSaid = [];
+  const kept = () => window.ledesSaid.push(lede.textContent);
+  new MutationObserver(kept).observe(lede, { childList: true, characterData: true, subtree: true });
+}"""
+
+
+def test_a_sites_server_back_clears_what_was_held_only_once_it_draws_afresh(
+    network_opened: Opened, network_served: Served, net_daemon: StandIn, tmp_path: Path
+) -> None:
+    page = network_opened.page
+    says_it_stands(page, "live")
+    every_device_drawn(page)
+    lede = page.locator("#lede")
+    expect(lede, "the lede didn't count what stands").to_have_text(COUNTED)
+    before = lede.inner_text()
+    counted = USERS.match(before)
+    assert counted, "the lede's count didn't read"
+    root, server = network_served
+    network_opened.loses(server)
+    says_it_stands(page, "stale")
+    expect(lede, "the lede asked from records the page can't follow").to_have_text(HELD)
+    page.evaluate(LEDES_KEPT)
+    # What net holds moves while the server is away, so only a fresh reading shows it.
+    net_daemon.tell("device", gone=[f"device:{PRINTER}"])
+    with serving_again(tmp_path, root):
+        says_it_stands(page, "live", BACK_MS)
+        expect(device(page, PRINTER), "the page didn't read net afresh").to_have_count(
+            0, timeout=PACE_MS
+        )
+        users = int(counted["users"]) - 1
+        back = f"{users} device{'' if users == 1 else 's'} {counted['rest']}"
+        expect(lede, "the lede didn't count what net told once back").to_have_text(back)
+        # Counted from what the page held, the lede would say what it said before the server
+        # went, the printer and all, between going live and the fresh reading.
+        said = page.evaluate("window.ledesSaid")
+        assert before not in said, f"the lede counted what it held as current: {said}"
+
+
+def test_an_empty_network_is_said_nameless_unanswered_then_nameless_again(
+    browser: Browser, tmp_path: Path, mycelium_node: StandIn
+) -> None:
+    kinds = json.loads(os.environ["NET_KINDS"])
+    empty = StandIn(tmp_path / "empty-net.sock", "net", {kind: [] for kind in kinds}).start()
+    try:
+        feeds = feeds_of(empty, mycelium_node)
+        with serving(tmp_path, {"network": os.environ["NETWORK_SITE"]}, feeds) as (root, _):
+            opened = Opened(browser, f"{root}network/", SIZES[-1], "dark")
+            try:
+                page = opened.page
+                lede = page.locator("#lede")
+                says_it_stands(page, "live")
+                expect(lede, "an empty net read as no answer").to_have_text(
+                    NAMELESS, timeout=PACE_MS
+                )
+                empty.leave()
+                says_it_stands(page, "broken")
+                expect(lede, "an empty net gone wasn't said unanswered").to_have_text(UNANSWERED)
+                empty.start()
+                says_it_stands(page, "live", BACK_MS)
+                # Told every kind empty again, as at first, it names no device rather than
+                # reaching for one or reading the empty house as an all-clear.
+                expect(lede, "an empty net back wasn't said nameless").to_have_text(
+                    NAMELESS, timeout=PACE_MS
+                )
+            finally:
+                opened.close()
+    finally:
+        empty.leave()
 
 
 # How far right of the map's room, short of any scrollbar's gutter, each device's box reaches in
@@ -292,11 +443,18 @@ def test_narrowing_a_desk_to_a_phone_draws_the_map_the_other_way(
         page = opened.page
         says_it_stands(page, "live")
         every_device_drawn(page)
+        lede = page.locator("#lede")
+        expect(lede, "a desk's lede didn't count what stands").to_have_text(COUNTED)
         assert page.evaluate(DRAWN_ACROSS, KESTREL), "a desk's map wasn't drawn across"
         page.set_viewport_size({"width": phone[0], "height": phone[1]})
         stacked = f"(kestrel) => ({DRAWN_ACROSS})(kestrel) === false"
         page.wait_for_function(stacked, arg=KESTREL, timeout=PACE_MS)
         every_device_drawn(page)
+        # Read as drawn, since a lede the narrow head hid would still hold its words.
+        expect(lede, "the narrow head hid the lede").to_be_visible()
+        expect(lede, "the lede lost its count as the map stacked").to_have_text(
+            COUNTED, use_inner_text=True
+        )
         stands_within_the_room(page, "a narrowed window")
         page.set_viewport_size({"width": desk[0], "height": desk[1]})
         across = f"(kestrel) => ({DRAWN_ACROSS})(kestrel) === true"
@@ -551,8 +709,8 @@ def test_the_network_page_keeps_to_its_budget(network_opened: Opened) -> None:
     says_it_stands(network_opened.page, "live")
 
 
-# What the find's placeholder is drawn in, beside the muted it should be
-# drawn in, as the browser computes both.
+# What the find's placeholder is drawn in and slanted by, beside the muted it
+# should be drawn in, as the browser computes both.
 PLACEHOLDER = """() => {
   const said = getComputedStyle(document.querySelector("#find"), "::placeholder");
   const probe = document.createElement("span");
@@ -560,7 +718,7 @@ PLACEHOLDER = """() => {
   document.body.append(probe);
   const muted = getComputedStyle(probe).color;
   probe.remove();
-  return { colour: said.color, opacity: said.opacity, muted };
+  return { colour: said.color, opacity: said.opacity, style: said.fontStyle, muted };
 }"""
 
 
@@ -568,16 +726,96 @@ PLACEHOLDER = """() => {
 def test_the_find_says_what_it_takes_in_words_that_read(
     browser: Browser, network_served: Served, look: str
 ) -> None:
+    """With no contrast asked for, the find's placeholder is told from typed words by muted alone.
+
+    The kit slants a placeholder only once more contrast raises it to the text's colour, so
+    here it stands upright as the words typed in it do. No preference is asked for outright, so
+    the case doesn't lean on what the browser assumes.
+    """
     root, _ = network_served
     opened = Opened(browser, f"{root}network/", SIZES[0], look)
     try:
         says_it_stands(opened.page, "live")
+        opened.page.emulate_media(contrast="no-preference")
         said = opened.page.evaluate(PLACEHOLDER)
         assert said["colour"] == said["muted"], (
             f"the find's placeholder wasn't drawn in muted in the {look} look: {said}"
         )
         assert said["opacity"] == "1", (
             f"the find's placeholder was faded below muted in the {look} look: {said}"
+        )
+        assert said["style"] == "normal", (
+            f"the find's placeholder slanted with no contrast asked for in the {look} look: {said}"
+        )
+    finally:
+        opened.close()
+
+
+# The find's placeholder beside the page's text and its typed words, as the
+# browser computes them once the reader has picked `look` on the page, or with
+# nothing picked when it's null, and the look the page then holds as picked.
+PLACEHOLDER_RAISED = """(look) => {
+  if (look !== null) document.documentElement.dataset.theme = look;
+  const picked = document.documentElement.dataset.theme ?? null;
+  const find = document.querySelector("#find");
+  const said = getComputedStyle(find, "::placeholder");
+  const probe = document.createElement("span");
+  probe.style.color = "var(--text)";
+  document.body.append(probe);
+  const text = getComputedStyle(probe).color;
+  probe.remove();
+  const typed = getComputedStyle(find).fontStyle;
+  return { colour: said.color, style: said.fontStyle, typed, text, picked };
+}"""
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_more_contrast_raises_the_finds_words_in_a_look_picked_on_the_page(
+    browser: Browser, network_served: Served, look: str
+) -> None:
+    """A reader asking for more contrast gets it in a look picked on the page too.
+
+    The theme's colours for a picked look stood above the kit's more-contrast
+    rule, so muted words stayed faint for whoever had chosen a look. Raised to
+    the text's colour, a placeholder is told from typed words by its slant.
+    """
+    root, _ = network_served
+    opened = Opened(browser, f"{root}network/", SIZES[0], look)
+    try:
+        says_it_stands(opened.page, "live")
+        opened.page.emulate_media(contrast="more")
+        said = opened.page.evaluate(PLACEHOLDER_RAISED, look)
+        assert said["colour"] == said["text"], (
+            f"more contrast left the find's placeholder muted in the picked {look} look: {said}"
+        )
+        assert said["style"] != said["typed"], (
+            f"more contrast drew the find's placeholder as typed words in the {look} look: {said}"
+        )
+    finally:
+        opened.close()
+
+
+def test_more_contrast_raises_the_finds_words_in_the_systems_light_look(
+    browser: Browser, network_served: Served
+) -> None:
+    """A reader asking for more contrast gets it in the system's light look, with nothing picked.
+
+    That look's colours stand under a rule of their own, which outranks a lone root as a picked
+    look's does, so the kit's more-contrast rule must stand above it too, or muted words stay
+    faint for whoever leaves the look to the system.
+    """
+    root, _ = network_served
+    opened = Opened(browser, f"{root}network/", SIZES[0], "light")
+    try:
+        says_it_stands(opened.page, "live")
+        opened.page.emulate_media(contrast="more")
+        said = opened.page.evaluate(PLACEHOLDER_RAISED, None)
+        assert said["picked"] is None, f"the page picked a look the reader never did: {said}"
+        assert said["colour"] == said["text"], (
+            f"more contrast left the find's placeholder muted in the system's light look: {said}"
+        )
+        assert said["style"] == "italic", (
+            f"more contrast left the find's placeholder upright in the system's light look: {said}"
         )
     finally:
         opened.close()

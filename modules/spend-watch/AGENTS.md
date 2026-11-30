@@ -202,7 +202,7 @@ feed speaks.
   told with how many sessions missed it, the day they start rather
   than a day later. Cadence counts both kinds of finding each hour
   while spend-watch's heartbeat is current.
-  `src/detect.rs` holds them all, and `spend-watch backtest` replays the
+  `src/detect/` holds them all, and `spend-watch backtest` replays the
   forecast, the burn and the caps on the history.
 - **Sources.** A feed's source that can't be read is nothing for its first
   fifteen minutes, since a machine booting or waking fails every read until
@@ -311,7 +311,17 @@ feed speaks.
   `budgets.json` while the daemon's socket still takes a connection and
   the file is within eleven minutes, as long as the daemon beats without
   a pass that worked, rather than a pass each that took 20 seconds under
-  load (2026-11-07).
+  load (2026-11-07). A period cut one way, `report today by budget`, is
+  laid out the same way from what the watch's last pass summed, each
+  period under each cut, which the socket tells as a `tally` while that
+  pass is within the same eleven minutes, and the report says which
+  pass. With no watch to ask, the command reads the history for its
+  spend alone, leaving out the waste, the work and the shares rebuilt
+  that were four fifths of a whole read, and gives up after four
+  seconds unless asked to `--wait`, giving what the watch last wrote
+  for it in `collection.json` and exiting 75. On 28 November a whole
+  read of a 2.3 GB history on a disk 60% pressured ran past 170
+  seconds and printed nothing.
 
 ## Working on It
 

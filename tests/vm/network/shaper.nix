@@ -12,12 +12,23 @@
 # the VPN's own CAKEs, sending and receiving, and the VPN's own packets go
 # in a lane of their own on the connection, even carrying only bulk, beside
 # which bulk gets at least a fifth while bulk inside runs too. Bulk that sets no
-# DSCP of its own leaves marked CS1, which Wi-Fi sends as background. The
+# DSCP of its own leaves marked CS1, which Wi-Fi sends as background. A typed
+# turn's model calls go as video, a few on one connection, but what it marks
+# CS1, what it sends or receives past its meter and all it sends once a call
+# starts don't. The
 # tests are shaper-vm-test.py, run through pytest.
 { self, pkgs }:
 let
   inherit (pkgs) lib;
   server = "192.168.2.3";
+  # Stands in for a-call-is-on, which reads PipeWire, which the client
+  # hasn't got: a call is on while /run/call-is-on is there. It drops to
+  # another account first, as the real one does to read each account's
+  # PipeWire, so a shaper that can't drop one hears no call here either.
+  callIsOn = pkgs.writeShellScriptBin "a-call-is-on" ''
+    exec ${pkgs.util-linux}/bin/setpriv --reuid=65534 --regid=65534 --clear-groups \
+      ${pkgs.coreutils}/bin/test -e /run/call-is-on
+  '';
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "shaper";
@@ -44,6 +55,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # in; the tests count each class's downloads in its IFB's CAKE.
     systemd.services.shaper.environment.SHAPER_TURN_DOWNLOAD = "1";
     jitsusama.shaper.vpns = [ "wg0" ];
+    systemd.services.shaper.path = lib.mkBefore [ callIsOn ];
     users.users.alice = {
       isNormalUser = true;
       linger = true;
@@ -55,9 +67,11 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     };
     # The client's VPN runs in userspace on a tun device, as a VPN's daemon
     # does, so its packets on the connection are the daemon's own rather
-    # than carrying the socket of whoever sent what they hold.
+    # than carrying the socket of whoever sent what they hold. socat sends
+    # as a program marking its own socket CS1 does.
     environment.systemPackages = [
       pkgs.jq
+      pkgs.socat
       pkgs.wireguard-go
       pkgs.wireguard-tools
     ];
@@ -108,6 +122,15 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       script = ''
         exec ${lib.getExe pkgs.socat} -U TCP-LISTEN:5202,fork,reuseaddr \
           'EXEC:${pkgs.coreutils}/bin/head -c 10000000 /dev/zero'
+      '';
+    };
+    # And 32 MiB to whoever connects to 5203, twice what a typed turn's
+    # connection may receive as video (shaper.nft's chain typed).
+    systemd.services.large-source = {
+      wantedBy = [ "multi-user.target" ];
+      script = ''
+        exec ${lib.getExe pkgs.socat} -U TCP-LISTEN:5203,fork,reuseaddr \
+          'EXEC:${pkgs.coreutils}/bin/head -c 33554432 /dev/zero'
       '';
     };
   };

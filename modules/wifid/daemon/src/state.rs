@@ -12,6 +12,7 @@ use tokio::time::Instant;
 use zlink::introspect::{CustomType, Type};
 
 use crate::air::Heard;
+use crate::boot;
 use crate::check::Verdict;
 use crate::detail::{self, Detail, Polled};
 use crate::link::Link;
@@ -29,6 +30,13 @@ pub struct State {
     saved: Vec<Saved>,
     /// By the access point's path in wpa_supplicant, which names its card.
     heard: BTreeMap<String, Heard>,
+    /// When each of those was taken in, by the same path, and its age
+    /// then: what each says is as of a look that long before, and its age
+    /// grows from it. Kept so, not as the look's own instant, as an age
+    /// older than the clock counts from can't be one. On the boot clock,
+    /// as wpa_supplicant's own ages are, so an age grows while the machine
+    /// sleeps.
+    heard_when: BTreeMap<String, (boot::Instant, u32)>,
     radio_off: bool,
     wired: bool,
     /// How many times each card, by name, has begun joining a network,
@@ -36,6 +44,10 @@ pub struct State {
     /// how one attempt went after the next has been asked for.
     attempts: BTreeMap<String, u64>,
     troubled_in: BTreeMap<String, u64>,
+    /// The cards, by name, short of a completed join since they were last
+    /// joined. A card associates before its handshake, so it's at a new
+    /// point while a move there may still fail.
+    joining: BTreeSet<String>,
     /// The cards, by name, that have looked for networks since wifid was
     /// given them.
     looked: BTreeSet<String>,
@@ -59,9 +71,24 @@ pub struct State {
     /// The gateway each card's default route goes through, by link index.
     gateways: BTreeMap<i32, Ipv4Addr>,
     /// The access point that last warned each card it drops it, by the
-    /// card's name, when it warned, and until when the card's chooser
-    /// isn't told of it.
-    warned_off: BTreeMap<String, (String, Instant, Instant)>,
+    /// card's name.
+    warned_off: BTreeMap<String, Warning>,
+}
+
+/// An access point's warning that it drops a card, when it warned, and
+/// until when the card's chooser isn't told of the point.
+#[derive(Clone, Debug, PartialEq)]
+struct Warning {
+    point: String,
+    /// When it warned this wifid, so that its heed is under way; none
+    /// for one left to wpa_supplicant, which wifid doesn't move, or kept
+    /// from before a restart, whose heed ended with it.
+    at: Option<Instant>,
+    until: Instant,
+    /// Whether the card has since been on another point, so that being on
+    /// this one again is a return rather than the stay the warning began
+    /// in.
+    left: bool,
 }
 
 /// A card on a network through an access point it hears, and the gateway
@@ -75,6 +102,10 @@ pub struct Joined {
     /// The network's name, and whether it's saved as trusted.
     pub network: String,
     pub trusted: bool,
+    /// How the network is saved to be joined, which vouches for another
+    /// access point of it as what a point advertises can't, anyone in
+    /// range changing that at will (`link_of`). None where it isn't saved.
+    pub security: Option<Security>,
 }
 
 /// Every card, every saved network and the networks in the air, as the
@@ -203,7 +234,7 @@ pub struct Nearby {
 }
 
 /// How a network is joined.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, CustomType)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, CustomType)]
 #[serde(rename_all = "camelCase")]
 #[zlink(rename_all = "camelCase")]
 pub enum Security {
@@ -340,6 +371,37 @@ impl State {
     /// Takes in that the card of that name has begun joining a network.
     pub fn attempting(&mut self, card: &str) {
         *self.attempts.entry(card.to_string()).or_default() += 1;
+        self.joining(card);
+    }
+
+    /// Takes in that the card of that name is short of a completed join,
+    /// begun or not as wifid saw it: one first seen partway, or found
+    /// partway as wifid starts, hasn't left its point until it lands.
+    pub fn joining(&mut self, card: &str) {
+        self.joining.insert(card.to_owned());
+    }
+
+    /// The cards, by name, short of a completed join.
+    pub fn still_joining(&self) -> Vec<String> {
+        self.joining.iter().cloned().collect()
+    }
+
+    /// Takes in that the card of that name has finished joining, at the
+    /// point it's at: only then has it left one point for another.
+    pub fn landed(&mut self, card: &str) {
+        self.joining.remove(card);
+        self.settle_warnings();
+    }
+
+    /// Takes in that the card of that name has finished joining, at the
+    /// point the step that says so names beside it, or none. Its point is
+    /// taken in first, as wpa_supplicant sends both in one signal when
+    /// they come within 5 ms: settled against the point it was joining
+    /// before, a card landing elsewhere could count as back where it was
+    /// warned, and forget the warning.
+    pub fn landed_at(&mut self, card: &str, point: Option<String>) {
+        self.at(card, point);
+        self.landed(card);
     }
 
     /// How many times the card of that name has begun joining a network.
@@ -370,18 +432,24 @@ impl State {
     }
 
     /// Takes in what wpa_supplicant says of an access point, or that it's
-    /// no longer heard.
-    pub fn heard(&mut self, path: &str, heard: Option<Heard>) {
-        match heard {
-            Some(heard) => self.heard.insert(path.into(), heard),
-            None => self.heard.remove(path),
-        };
+    /// no longer heard, and when a look last heard it, from its age at
+    /// `now` on the boot clock, when it was said.
+    pub fn heard(&mut self, path: &str, heard: Option<Heard>, now: boot::Instant) {
+        if let Some(heard) = heard {
+            self.heard_when.insert(path.into(), (now, heard.age));
+            self.heard.insert(path.into(), heard);
+        } else {
+            self.heard_when.remove(path);
+            self.heard.remove(path);
+        }
+        self.settle_warnings();
     }
 
     /// Forgets every access point whose path starts so, as every one a card
     /// heard when it goes.
     pub fn unheard_under(&mut self, path: &str) {
         self.heard.retain(|heard, _| !heard.starts_with(path));
+        self.heard_when.retain(|heard, _| !heard.starts_with(path));
     }
 
     /// How many looks have ended since wifid started, heard or failed, so
@@ -467,6 +535,30 @@ impl State {
             Some(point) => self.at.insert(card.into(), point),
             None => self.at.remove(card),
         };
+        self.settle_warnings();
+    }
+
+    /// Forgets the warning of a point a card has left and come back to,
+    /// as being held there again shows the warning is over: kept, a later
+    /// trial from it couldn't go back to it until its long keep-off ran
+    /// out. A card between points, on none or still joining one, hasn't
+    /// left, since a move that fails, before or after it associates, puts
+    /// it back where it was warned.
+    fn settle_warnings(&mut self) {
+        let points: BTreeMap<String, Option<String>> = self
+            .warned_off
+            .keys()
+            .filter(|card| !self.joining.contains(*card))
+            .map(|card| (card.clone(), self.point_of(card)))
+            .collect();
+        self.warned_off.retain(|card, warning| {
+            let Some(Some(on)) = points.get(card) else {
+                return true;
+            };
+            let back = on.eq_ignore_ascii_case(&warning.point);
+            warning.left |= !back;
+            !(back && warning.left)
+        });
     }
 
     /// Lets go of every card's reading, as nobody asks any more.
@@ -505,17 +597,22 @@ impl State {
     /// The access points of the network a card is on that it hears, the
     /// one it's on among them, for choosing between them (choose.rs).
     pub fn around(&self, card: &str) -> Vec<Heard> {
-        let Some(path) = self.at.get(card) else {
-            return Vec::new();
-        };
-        let (Some(on), Some(under)) = (self.heard.get(path), card_of(path)) else {
-            return Vec::new();
-        };
-        self.heard
-            .iter()
-            .filter(|(other, heard)| card_of(other) == Some(under) && heard.name == on.name)
+        self.around_by_path(card)
             .map(|(_, heard)| heard.clone())
             .collect()
+    }
+
+    /// What `around` says, each by its path.
+    fn around_by_path<'a>(&'a self, card: &str) -> impl Iterator<Item = (&'a str, &'a Heard)> {
+        let on = self
+            .at
+            .get(card)
+            .and_then(|path| Some((self.heard.get(path)?, card_of(path)?)));
+        self.heard.iter().filter_map(move |(other, heard)| {
+            let (on, under) = on?;
+            (card_of(other) == Some(under) && heard.name == on.name)
+                .then_some((other.as_str(), heard))
+        })
     }
 
     /// What a card hears around it, as `around` says, for its chooser to
@@ -524,19 +621,37 @@ impl State {
     /// The chooser hears nothing of a warning itself, so the minute after
     /// a warned move it would otherwise send the card straight back to a
     /// point that carried better and drops it again.
-    pub fn around_to_choose(&self, card: &str, now: Instant) -> Vec<Heard> {
-        let mut around = self.around(card);
-        if let Some(point) = self.warned_from(card, now) {
-            around.retain(|heard| !heard.bssid.eq_ignore_ascii_case(point));
-        }
-        around
+    ///
+    /// Each one's age is as of `booted`, from when a look last heard it, as
+    /// wpa_supplicant says an age only when a look hears the point again:
+    /// a call fading minutes after a look would otherwise take that look's
+    /// level for one read just now (fading.rs).
+    pub fn around_to_choose(
+        &self,
+        card: &str,
+        (now, booted): (Instant, boot::Instant),
+    ) -> Vec<Heard> {
+        let warned = self.warned_from(card, now);
+        self.around_by_path(card)
+            .filter(|(_, heard)| {
+                warned.is_none_or(|point| !heard.bssid.eq_ignore_ascii_case(point))
+            })
+            .map(|(path, heard)| {
+                let mut heard = heard.clone();
+                if let Some(&(taken, then)) = self.heard_when.get(path) {
+                    let since = booted.saturating_duration_since(taken).as_secs();
+                    heard.age = then.saturating_add(u32::try_from(since).unwrap_or(u32::MAX));
+                }
+                heard
+            })
+            .collect()
     }
 
     /// The access point a card keeps off at `now` as it warned it drops
     /// the card, until `warned_off` says, unless the card is on it again.
     /// A point merely unheard isn't kept off: a move there looks for it.
     pub fn warned_from(&self, card: &str, now: Instant) -> Option<&str> {
-        let (point, _, until) = self.warned_off.get(card)?;
+        let Warning { point, until, .. } = self.warned_off.get(card)?;
         let away = self
             .point_of(card)
             .is_none_or(|on| !on.eq_ignore_ascii_case(point));
@@ -544,22 +659,78 @@ impl State {
     }
 
     /// Keeps the access point that warned a card it drops it from the
-    /// card's chooser from when it warned until then, in place of any it
-    /// was warned by before.
-    pub fn warned_off(&mut self, card: &str, point: &str, (at, until): (Instant, Instant)) {
-        self.warned_off
-            .insert(card.to_owned(), (point.to_owned(), at, until));
+    /// card's chooser until then, in place of any it was warned by
+    /// before. `at` is when it warned, where its heed moves the card
+    /// (`Heed::moves`); none where it's left to wpa_supplicant, as one
+    /// whose look found none of the points it named is: nothing of
+    /// wifid's is under way then for a call to wait on.
+    pub fn warned_off(&mut self, card: &str, point: &str, (at, until): (Option<Instant>, Instant)) {
+        let warning = Warning {
+            point: point.to_owned(),
+            at,
+            until,
+            left: false,
+        };
+        self.warned_off.insert(card.to_owned(), warning);
+        self.settle_warnings();
+    }
+
+    /// Keeps the access point that warned a card again, with a heed left
+    /// to wpa_supplicant, while wifid's move off it for the warning before
+    /// is still under way, as one warning its whole network drops the card
+    /// after one naming points: that move's heed is kept, so a call waits
+    /// on the move rather than racing it.
+    pub fn warned_again(&mut self, card: &str, point: &str, until: Instant) {
+        let at = self
+            .warned_off
+            .get(card)
+            .filter(|before| before.point.eq_ignore_ascii_case(point))
+            .and_then(|before| before.at);
+        self.warned_off(card, point, (at, until));
+    }
+
+    /// Ends the heed of a card's warning from this point where wifid's
+    /// move off it, or its look first, couldn't start, so a call no
+    /// longer waits on a move that isn't under way (`warned_on`). The
+    /// point stays kept off for as long as it warned.
+    pub fn heed_ended(&mut self, card: &str, point: &str) {
+        let warning = self.warned_off.get_mut(card);
+        if let Some(warning) = warning.filter(|warning| warning.point.eq_ignore_ascii_case(point)) {
+            warning.at = None;
+        }
+    }
+
+    /// Keeps the access point that warned a card before a restart from
+    /// the card's chooser until then, as `warned_off` does for one heard
+    /// now, but with no heed under way: the wifid that heeded it is gone.
+    pub fn kept_off(&mut self, card: &str, point: &str, until: Instant) {
+        self.warned_off(card, point, (None, until));
+    }
+
+    /// Keeps the point that warned a card off its chooser until `until`
+    /// instead, if it's still the one kept off, as the machine wakes and
+    /// the warning's end is timed again (`retime_warnings`).
+    pub fn retimed(&mut self, card: &str, point: &str, until: Instant) {
+        if let Some(warning) = self.warned_off.get_mut(card)
+            && warning.point.eq_ignore_ascii_case(point)
+        {
+            warning.until = until;
+        }
     }
 
     /// When the access point a card is on warned it drops the card, if it
-    /// did and that's still kept to at `now`: the warning's own heed is
-    /// then moving the card off it, looking first or letting it go.
+    /// did since wifid began, its heed moves the card, and that's still
+    /// kept to at `now`: the warning's own heed is then moving the card
+    /// off it, or looking first. One let go to wpa_supplicant, or kept
+    /// from before a restart, has no heed of wifid's under way.
     pub fn warned_on(&self, card: &str, now: Instant) -> Option<Instant> {
-        let (point, at, until) = self.warned_off.get(card)?;
+        let Warning {
+            point, at, until, ..
+        } = self.warned_off.get(card)?;
         let on = self
             .point_of(card)
             .is_some_and(|on| on.eq_ignore_ascii_case(point));
-        (now < *until && on).then_some(*at)
+        at.filter(|_| now < *until && on)
     }
 
     /// The address of the access point the card is at, where it hears it,
@@ -593,6 +764,7 @@ impl State {
                     point: self.heard.get(path)?.bssid.clone(),
                     gateway: *self.gateways.get(index)?,
                     trusted: saved.is_some_and(|saved| saved.trusted),
+                    security: saved.map(|saved| saved.security),
                     network,
                 })
             })
@@ -602,6 +774,11 @@ impl State {
     /// The saved networks' names.
     pub fn saved_names(&self) -> Vec<String> {
         self.saved.iter().map(|saved| saved.name.clone()).collect()
+    }
+
+    /// Whether a card of that name is there, joined or not.
+    pub fn has_card(&self, name: &str) -> bool {
+        self.cards.values().any(|card| card.name == name)
     }
 
     /// The cards on a network, by name, which are those worth polling.
@@ -1058,11 +1235,12 @@ mod tests {
 
     #[test]
     fn a_network_in_the_air_is_shown_once_by_its_strongest_access_point() {
+        let now = boot::Instant::now();
         let mut state = State::default();
 
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -82)));
-        state.heard("/Interfaces/0/BSSs/2", Some(heard("Lantern", -52)));
-        state.heard("/Interfaces/1/BSSs/3", Some(heard("Lantern", -71)));
+        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -82)), now);
+        state.heard("/Interfaces/0/BSSs/2", Some(heard("Lantern", -52)), now);
+        state.heard("/Interfaces/1/BSSs/3", Some(heard("Lantern", -71)), now);
 
         assert_eq!(
             state.described().nearby,
@@ -1076,12 +1254,13 @@ mod tests {
 
     #[test]
     fn networks_in_the_air_are_shown_strongest_first_then_by_name() {
+        let now = boot::Instant::now();
         let mut state = State::default();
 
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Faint", -90)));
-        state.heard("/Interfaces/0/BSSs/2", Some(heard("Lantern", -66)));
-        state.heard("/Interfaces/0/BSSs/3", Some(heard("Inn", -64)));
-        state.heard("/Interfaces/0/BSSs/4", Some(heard("Far", -79)));
+        state.heard("/Interfaces/0/BSSs/1", Some(heard("Faint", -90)), now);
+        state.heard("/Interfaces/0/BSSs/2", Some(heard("Lantern", -66)), now);
+        state.heard("/Interfaces/0/BSSs/3", Some(heard("Inn", -64)), now);
+        state.heard("/Interfaces/0/BSSs/4", Some(heard("Far", -79)), now);
 
         assert_eq!(
             nearby(&state),
@@ -1096,22 +1275,24 @@ mod tests {
 
     #[test]
     fn signal_wandering_within_a_bar_changes_nothing_shown() {
+        let now = boot::Instant::now();
         let mut state = State::default();
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -62)));
+        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -62)), now);
         let before = state.described();
 
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -68)));
+        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -68)), now);
 
         assert_eq!(state.described(), before);
     }
 
     #[test]
     fn an_access_point_no_longer_heard_is_no_longer_shown() {
+        let now = boot::Instant::now();
         let mut state = State::default();
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -52)));
-        state.heard("/Interfaces/0/BSSs/2", Some(heard("Lantern", -82)));
+        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -52)), now);
+        state.heard("/Interfaces/0/BSSs/2", Some(heard("Lantern", -82)), now);
 
-        state.heard("/Interfaces/0/BSSs/1", None);
+        state.heard("/Interfaces/0/BSSs/1", None, now);
 
         assert_eq!(nearby(&state), [("Lantern".into(), 1)]);
     }
@@ -1136,10 +1317,15 @@ mod tests {
 
     #[test]
     fn a_card_that_looked_and_heard_no_saved_network_is_settled() {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.saved(&[saved("Lantern", false, 0)]);
         state.follow(&on_nothing(2));
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Somebody Else's", -52)));
+        state.heard(
+            "/Interfaces/0/BSSs/1",
+            Some(heard("Somebody Else's", -52)),
+            now,
+        );
 
         state.looked("wlan2");
 
@@ -1250,10 +1436,11 @@ mod tests {
 
     #[test]
     fn a_card_hearing_a_saved_network_isn_t_settled_until_it_s_on_it() {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.saved(&[saved("Lantern", false, 0)]);
         state.follow(&on_nothing(2));
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -52)));
+        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -52)), now);
 
         state.looked("wlan2");
 
@@ -1262,10 +1449,11 @@ mod tests {
 
     #[test]
     fn a_card_that_couldn_t_join_the_saved_network_it_heard_is_settled() {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.saved(&[saved("Lantern", false, 0)]);
         state.follow(&on_nothing(2));
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -52)));
+        state.heard("/Interfaces/0/BSSs/1", Some(heard("Lantern", -52)), now);
         state.looked("wlan2");
         state.attempting("wlan2");
 
@@ -1276,9 +1464,10 @@ mod tests {
 
     #[test]
     fn a_card_going_takes_what_it_heard_with_it() {
+        let now = boot::Instant::now();
         let mut state = State::default();
-        state.heard("/Interfaces/1/BSSs/1", Some(heard("Lantern", -52)));
-        state.heard("/Interfaces/10/BSSs/2", Some(heard("Inn", -52)));
+        state.heard("/Interfaces/1/BSSs/1", Some(heard("Lantern", -52)), now);
+        state.heard("/Interfaces/10/BSSs/2", Some(heard("Inn", -52)), now);
 
         state.unheard_under("/Interfaces/1/");
 
@@ -1295,9 +1484,14 @@ mod tests {
 
     #[test]
     fn a_network_in_detail_has_what_the_card_on_it_read_of_its_link() {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.follow(&inn(2));
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Roadside Inn", -52)));
+        state.heard(
+            "/Interfaces/0/BSSs/1",
+            Some(heard("Roadside Inn", -52)),
+            now,
+        );
 
         state.polled("wlan2", Some(polled("/Interfaces/0/BSSs/1")));
         let detail = state.detail("Roadside Inn");
@@ -1308,9 +1502,14 @@ mod tests {
 
     #[test]
     fn a_network_in_detail_marks_the_access_point_a_card_is_on_before_its_link_is_read() {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.follow(&inn(2));
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Roadside Inn", -52)));
+        state.heard(
+            "/Interfaces/0/BSSs/1",
+            Some(heard("Roadside Inn", -52)),
+            now,
+        );
 
         state.at("wlan2", Some("/Interfaces/0/BSSs/1".into()));
         let detail = state.detail("Roadside Inn");
@@ -1321,9 +1520,14 @@ mod tests {
 
     #[test]
     fn an_access_point_a_card_has_left_is_no_longer_marked() {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.follow(&inn(2));
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Roadside Inn", -52)));
+        state.heard(
+            "/Interfaces/0/BSSs/1",
+            Some(heard("Roadside Inn", -52)),
+            now,
+        );
         state.at("wlan2", Some("/Interfaces/0/BSSs/1".into()));
 
         state.at("wlan2", None);
@@ -1333,12 +1537,17 @@ mod tests {
 
     #[test]
     fn a_card_s_access_point_taken_in_before_the_card_is_followed_is_kept() {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.at("wlan2", Some("/Interfaces/0/BSSs/1".into()));
 
         state.keep_only(&[2]);
         state.follow(&inn(2));
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Roadside Inn", -52)));
+        state.heard(
+            "/Interfaces/0/BSSs/1",
+            Some(heard("Roadside Inn", -52)),
+            now,
+        );
 
         assert!(state.detail("Roadside Inn").points[0].joined);
     }
@@ -1346,12 +1555,17 @@ mod tests {
     /// A card on Roadside Inn at one access point, hearing another of its
     /// at 02:00:00:00:02:00.
     fn at_the_inn() -> State {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.follow(&inn(2));
         let mut other = heard("Roadside Inn", -60);
         other.bssid = "02:00:00:00:02:00".into();
-        state.heard("/Interfaces/0/BSSs/1", Some(heard("Roadside Inn", -52)));
-        state.heard("/Interfaces/0/BSSs/2", Some(other));
+        state.heard(
+            "/Interfaces/0/BSSs/1",
+            Some(heard("Roadside Inn", -52)),
+            now,
+        );
+        state.heard("/Interfaces/0/BSSs/2", Some(other), now);
         state.at("wlan2", Some("/Interfaces/0/BSSs/1".into()));
         state
     }
@@ -1366,6 +1580,7 @@ mod tests {
             gateway: Ipv4Addr::new(10, 43, 0, 1),
             network: "Roadside Inn".into(),
             trusted: false,
+            security: None,
         };
         assert_eq!(
             state.joined(),
@@ -1389,10 +1604,11 @@ mod tests {
 
     #[test]
     fn a_card_s_link_is_joined_as_its_network_is_saved_whatever_its_point_advertises() {
+        let now = boot::Instant::now();
         let mut state = at_the_inn();
         let mut open = heard("Roadside Inn", -52);
         open.security = Security::Open;
-        state.heard("/Interfaces/0/BSSs/1", Some(open));
+        state.heard("/Interfaces/0/BSSs/1", Some(open), now);
         assert_eq!(
             state.link_of("wlan2"),
             None,
@@ -1406,6 +1622,11 @@ mod tests {
             "a point advertising its network open was taken at its word"
         );
         assert_eq!(
+            state.joined()[0].security,
+            Some(Security::Personal),
+            "a card was joined by its point's word, not as its network is saved"
+        );
+        assert_eq!(
             state.link_of("wlan9"),
             None,
             "a card on no network had a link"
@@ -1414,9 +1635,14 @@ mod tests {
 
     #[test]
     fn a_card_hears_around_it_only_its_own_network_s_access_points() {
+        let now = boot::Instant::now();
         let mut state = at_the_inn();
-        state.heard("/Interfaces/0/BSSs/3", Some(heard("Lantern", -40)));
-        state.heard("/Interfaces/1/BSSs/1", Some(heard("Roadside Inn", -45)));
+        state.heard("/Interfaces/0/BSSs/3", Some(heard("Lantern", -40)), now);
+        state.heard(
+            "/Interfaces/1/BSSs/1",
+            Some(heard("Roadside Inn", -45)),
+            now,
+        );
 
         let around: Vec<_> = state
             .around("wlan2")
@@ -1436,6 +1662,86 @@ mod tests {
     }
 
     #[test]
+    fn a_card_s_chooser_hears_each_point_s_age_as_of_when_it_chooses() {
+        let mut state = at_the_inn();
+        let mut aged = heard("Roadside Inn", -60);
+        aged.bssid = "02:00:00:00:02:00".into();
+        aged.age = 3;
+        // Taken in 5 s after the boot clock reads, so an age grown from
+        // the clock rather than from the instant given reads 48.
+        let booted = boot::Instant::now();
+        state.heard(
+            "/Interfaces/0/BSSs/2",
+            Some(aged),
+            booted + Duration::from_secs(5),
+        );
+
+        let later = booted + Duration::from_secs(45);
+        let seconds_ago: Vec<u32> = state
+            .around_to_choose("wlan2", (Instant::now(), later))
+            .into_iter()
+            .map(|heard| heard.age)
+            .collect();
+
+        assert_eq!(
+            seconds_ago,
+            [45, 43],
+            "a point's age didn't grow from when it was taken in"
+        );
+    }
+
+    #[test]
+    fn a_card_s_chooser_asking_before_a_point_was_taken_in_hears_the_age_it_was_said() {
+        let mut state = at_the_inn();
+        let mut aged = heard("Roadside Inn", -60);
+        aged.bssid = "02:00:00:00:02:00".into();
+        aged.age = 3;
+        let booted = boot::Instant::now();
+        let taken = booted + Duration::from_secs(5);
+        state.heard("/Interfaces/0/BSSs/2", Some(aged), taken);
+
+        let read: Vec<u32> = state
+            .around_to_choose("wlan2", (Instant::now(), booted))
+            .into_iter()
+            .filter(|heard| heard.bssid == "02:00:00:00:02:00")
+            .map(|heard| heard.age)
+            .collect();
+
+        assert_eq!(
+            read,
+            [3],
+            "a point asked of before it was taken in didn't read the age it was said"
+        );
+    }
+
+    #[test]
+    fn a_point_s_age_saturates_rather_than_overflows_as_it_grows() {
+        let mut state = at_the_inn();
+        let mut aged = heard("Roadside Inn", -60);
+        aged.bssid = "02:00:00:00:02:00".into();
+        // A second short of the most an age can say, so 40 more would
+        // overflow. The age is kept as said, not as an instant before
+        // boot, so it is never cut short.
+        aged.age = u32::MAX - 1;
+        let booted = boot::Instant::now();
+        state.heard("/Interfaces/0/BSSs/2", Some(aged), booted);
+
+        let later = booted + Duration::from_secs(40);
+        let oldest = state
+            .around_to_choose("wlan2", (Instant::now(), later))
+            .into_iter()
+            .map(|heard| heard.age)
+            .max();
+
+        assert_eq!(
+            oldest,
+            Some(u32::MAX),
+            "a point's age grown past the most it can say didn't stay at that most, so it \
+             overflowed or wrapped to read as heard lately"
+        );
+    }
+
+    #[test]
     fn a_card_s_chooser_hears_nothing_of_the_point_that_warned_it_while_that_holds() {
         let mut state = at_the_inn();
         let on = state.point_of("wlan2").expect("on a point");
@@ -1448,10 +1754,11 @@ mod tests {
             .find(|heard| heard.bssid != on)
             .expect("another point of the inn");
         let now = Instant::now();
+        let booted = boot::Instant::now();
         state.warned_off(
             "wlan2",
             &other.bssid.to_uppercase(),
-            (now, now + Duration::from_secs(600)),
+            (Some(now), now + Duration::from_secs(600)),
         );
         assert_eq!(
             state.warned_on("wlan2", now),
@@ -1460,7 +1767,7 @@ mod tests {
         );
 
         assert_eq!(
-            signals(state.around_to_choose("wlan2", now)),
+            signals(state.around_to_choose("wlan2", (now, booted))),
             [-52],
             "the point that warned, however written, is left out"
         );
@@ -1475,11 +1782,17 @@ mod tests {
             "a point was kept off past its warning's time"
         );
         assert_eq!(
-            signals(state.around_to_choose("wlan2", now + Duration::from_secs(600))),
+            signals(state.around_to_choose("wlan2", (now + Duration::from_secs(600), booted))),
             [-52, -60],
             "and heard again once the warning's time is up"
         );
-        state.warned_off("wlan2", &on, (now, now + Duration::from_secs(600)));
+        state.warned_off("wlan2", &on, (None, now + Duration::from_secs(600)));
+        assert_eq!(
+            state.warned_on("wlan2", now),
+            None,
+            "a card let go from the point that warned it was said to be moving off it"
+        );
+        state.warned_off("wlan2", &on, (Some(now), now + Duration::from_secs(600)));
         assert_eq!(
             state.warned_on("wlan2", now),
             Some(now),
@@ -1491,7 +1804,7 @@ mod tests {
             "a warning was said to hold past its time"
         );
         assert_eq!(
-            signals(state.around_to_choose("wlan2", now)),
+            signals(state.around_to_choose("wlan2", (now, booted))),
             [-52, -60],
             "a card back on the point that warned it hears it, and the earlier point again"
         );
@@ -1503,9 +1816,312 @@ mod tests {
     }
 
     #[test]
+    fn a_point_warning_again_keeps_the_move_its_first_warning_began() {
+        let mut state = at_the_inn();
+        let on = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        let lasts = now + Duration::from_secs(600);
+        state.warned_off("wlan2", &on, (Some(now), lasts));
+
+        // Its whole network drops the card, said a second on, while the
+        // move the first warning began is still under way.
+        let again = now + Duration::from_secs(1);
+        state.warned_again("wlan2", &on, lasts + Duration::from_secs(1));
+
+        assert_eq!(
+            state.warned_on("wlan2", again),
+            Some(now),
+            "a second warning from the point ended the wait on wifid's move off it"
+        );
+    }
+
+    #[test]
+    fn a_look_that_finds_none_of_the_points_named_leaves_no_heed_to_wait_on() {
+        let mut state = at_the_inn();
+        let on = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        let lasts = now + Duration::from_secs(600);
+        // Looking first, then let go to wpa_supplicant as the look ends.
+        state.warned_off("wlan2", &on, (Some(now), lasts));
+        state.warned_off("wlan2", &on, (None, lasts));
+
+        assert_eq!(
+            state.warned_on("wlan2", now + Duration::from_secs(1)),
+            None,
+            "a let-go after a look kept the look's heed, so a call waited on nothing"
+        );
+    }
+
+    #[test]
+    fn a_heed_that_couldn_t_start_ends_the_wait_but_keeps_its_point_off() {
+        let mut state = at_the_inn();
+        let on = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        state.warned_off("wlan2", &on, (Some(now), now + Duration::from_secs(600)));
+
+        state.heed_ended("wlan2", "02:00:00:00:02:00");
+        assert_eq!(
+            state.warned_on("wlan2", now),
+            Some(now),
+            "another point's heed ending ended the wait on this one's"
+        );
+
+        state.heed_ended("wlan2", &on.to_uppercase());
+        assert_eq!(
+            state.warned_on("wlan2", now),
+            None,
+            "a call still waited on a move off its point that never started"
+        );
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            Some(&*on),
+            "ending the heed stopped keeping its point off"
+        );
+    }
+
+    #[test]
+    fn a_warning_kept_from_before_a_restart_keeps_its_point_off_with_no_heed_under_way() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        state.kept_off("wlan2", &warned, now + Duration::from_secs(600));
+        assert_eq!(
+            state.warned_on("wlan2", now),
+            None,
+            "a warning from before a restart was said to have its heed under way"
+        );
+
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            Some(&*warned),
+            "a warning from before a restart didn't keep its point off"
+        );
+    }
+
+    #[test]
+    fn a_keep_off_timed_again_as_the_machine_wakes_ends_then_for_its_own_point_alone() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        let ten = now + Duration::from_secs(600);
+        state.kept_off("wlan2", &warned, ten);
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+
+        state.retimed("wlan2", "02:00:00:00:0f:00", now);
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            Some(&*warned),
+            "another point's warning timed this one's again"
+        );
+        let minute = now + Duration::from_secs(60);
+        state.retimed("wlan2", &warned.to_uppercase(), minute);
+
+        assert_eq!(
+            (
+                state.warned_from("wlan2", now + Duration::from_millis(59_999)),
+                state.warned_from("wlan2", minute)
+            ),
+            (Some(&*warned), None),
+            "a keep-off timed again to end sooner, at the minute, didn't last to then, or still \
+             kept its point off then"
+        );
+    }
+
+    #[test]
+    fn a_keep_off_timed_again_as_the_machine_wakes_lasts_to_its_new_end_alone() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        let ten = now + Duration::from_secs(600);
+        state.kept_off("wlan2", &warned, ten);
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        let last = |end: Instant| end - Duration::from_millis(1);
+
+        let twenty = now + Duration::from_mins(20);
+        state.retimed("wlan2", &warned, twenty);
+        assert_eq!(
+            (
+                state.warned_from("wlan2", last(twenty)),
+                state.warned_from("wlan2", twenty)
+            ),
+            (Some(&*warned), None),
+            "a keep-off timed again to end later didn't last to its new end, or outlasted it"
+        );
+    }
+
+    #[test]
+    fn a_join_found_partway_as_wifid_starts_keeps_the_kept_warning_should_it_fail() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        state.kept_off("wlan2", &warned, now + Duration::from_secs(600));
+
+        // Handed over mid-move: associated with the hall, its handshake to
+        // come, which fails and puts it back where it was warned.
+        state.joining("wlan2");
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        state.at("wlan2", Some("/Interfaces/0/BSSs/1".into()));
+        state.landed("wlan2");
+        state.attempting("wlan2");
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            Some(&*warned),
+            "a join found partway that failed back to the warned point forgot the warning"
+        );
+    }
+
+    #[test]
+    fn a_join_landing_elsewhere_beside_its_point_keeps_the_warning() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        let lasts = now + Duration::from_secs(3600);
+        state.warned_off("wlan2", &warned, (Some(now), lasts));
+        // Left for the hall, then a join back to the point that warned,
+        // which associates there and lands on the hall instead, the step
+        // and the hall in one signal. The inn's own point is the first.
+        let (inn, hall) = ("/Interfaces/0/BSSs/1", "/Interfaces/0/BSSs/2");
+        state.attempting("wlan2");
+        state.at("wlan2", Some(hall.into()));
+        state.landed("wlan2");
+        state.attempting("wlan2");
+        state.at("wlan2", Some(inn.into()));
+        state.landed_at("wlan2", Some(hall.into()));
+
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            Some(&*warned),
+            "a join that landed on the hall settled as though back on the warned point"
+        );
+    }
+
+    #[test]
+    fn a_warning_is_forgotten_once_its_card_has_left_its_point_and_come_back() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        let lasts = now + Duration::from_secs(3600);
+        state.warned_off("wlan2", &warned, (Some(now), lasts));
+        state.at("wlan2", None);
+        state.at("wlan2", Some("/Interfaces/0/BSSs/1".into()));
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            Some(&*warned),
+            "a move that failed back to the point that warned forgot its warning"
+        );
+
+        state.at("wlan2", Some("/Interfaces/0/BSSs/1".into()));
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            None,
+            "a card held on the point that warned it again was kept off it once it left"
+        );
+        assert_eq!(
+            state
+                .around_to_choose("wlan2", (now, boot::Instant::now()))
+                .len(),
+            2,
+            "its chooser didn't hear the point it came back to and left"
+        );
+    }
+
+    #[test]
+    fn a_move_that_fails_once_it_associates_keeps_its_card_s_warning() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        state.warned_off(
+            "wlan2",
+            &warned,
+            (Some(now), now + Duration::from_secs(3600)),
+        );
+        let moves = |state: &mut State, to: &str, lands: bool| {
+            state.attempting("wlan2");
+            state.at("wlan2", Some(to.into()));
+            if lands {
+                state.landed("wlan2");
+            } else {
+                state.at("wlan2", None);
+            }
+        };
+
+        moves(&mut state, "/Interfaces/0/BSSs/2", false);
+        moves(&mut state, "/Interfaces/0/BSSs/1", true);
+        // As the card associates with the hall again, away from the point
+        // that warned, that point is kept off only if the warning lasted.
+        state.attempting("wlan2");
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        let failed = state.warned_from("wlan2", now).map(str::to_owned);
+        state.landed("wlan2");
+        moves(&mut state, "/Interfaces/0/BSSs/1", true);
+
+        assert_eq!(
+            failed.as_deref(),
+            Some(&*warned),
+            "a move associated with the hall, not yet joined, forgot the warning"
+        );
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            None,
+            "a card that joined the hall and came back was still kept off where it was warned"
+        );
+    }
+
+    #[test]
+    fn a_card_leaves_its_warned_point_for_one_heard_only_once_it_s_there() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        state.warned_off(
+            "wlan2",
+            &warned,
+            (Some(now), now + Duration::from_secs(3600)),
+        );
+        let mut far = heard("Roadside Inn", -70);
+        far.bssid = "02:00:00:00:03:00".into();
+
+        state.at("wlan2", Some("/Interfaces/0/BSSs/3".into()));
+        state.heard("/Interfaces/0/BSSs/3", Some(far), boot::Instant::now());
+        state.at("wlan2", Some("/Interfaces/0/BSSs/1".into()));
+
+        assert_eq!(
+            state.warned_from("wlan2", now),
+            None,
+            "a card on a point heard only after it got there never counted as leaving"
+        );
+    }
+
+    #[test]
+    fn a_card_is_there_off_its_network_until_it_goes() {
+        let mut state = at_the_inn();
+        state.follow(&Link {
+            ssid: None,
+            gateway: None,
+            ..inn(2)
+        });
+        state.at("wlan2", None);
+        let joined = state.joined();
+        let between = state.has_card("wlan2");
+        state.keep_only(&[]);
+
+        assert!(joined.is_empty(), "a card off its network was joined");
+        assert!(between, "a card between points, off its network, was gone");
+        assert!(!state.has_card("wlan2"), "a card gone was still there");
+    }
+
+    #[test]
     fn a_card_without_a_gateway_or_a_heard_access_point_is_not_measured() {
+        let now = boot::Instant::now();
         let mut unheard = at_the_inn();
-        unheard.heard("/Interfaces/0/BSSs/1", None);
+        unheard.heard("/Interfaces/0/BSSs/1", None, now);
         let mut unrouted = at_the_inn();
         unrouted.follow(&Link {
             gateway: None,
@@ -1539,13 +2155,14 @@ mod tests {
 
     #[test]
     fn no_card_roams_to_an_access_point_unheard_or_off_its_network() {
+        let now = boot::Instant::now();
         let mut state = at_the_inn();
         let mut lantern = heard("Lantern", -50);
         lantern.bssid = "02:00:00:00:03:00".into();
-        state.heard("/Interfaces/0/BSSs/3", Some(lantern));
+        state.heard("/Interfaces/0/BSSs/3", Some(lantern), now);
         let mut elsewhere = heard("Roadside Inn", -50);
         elsewhere.bssid = "02:00:00:00:04:00".into();
-        state.heard("/Interfaces/1/BSSs/4", Some(elsewhere));
+        state.heard("/Interfaces/1/BSSs/4", Some(elsewhere), now);
 
         assert_eq!(
             state.roamer("02:00:00:00:09:00"),
@@ -1577,9 +2194,10 @@ mod tests {
 
     #[test]
     fn a_card_s_reading_is_kept_out_of_a_network_it_isn_t_on() {
+        let now = boot::Instant::now();
         let mut state = State::default();
         state.follow(&inn(2));
-        state.heard("/Interfaces/0/BSSs/2", Some(heard("Lantern", -52)));
+        state.heard("/Interfaces/0/BSSs/2", Some(heard("Lantern", -52)), now);
 
         state.polled("wlan2", Some(polled("/Interfaces/0/BSSs/1")));
         let detail = state.detail("Lantern");

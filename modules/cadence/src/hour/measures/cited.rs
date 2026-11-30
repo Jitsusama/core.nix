@@ -12,6 +12,12 @@
 //! a time only when that message says it. Which cell owns a piece of work
 //! is the orchestrator's to say, so only a switch time is held to one
 //! cell: the one running the switches.
+//!
+//! Long because reading a line's times, its halves of the day, its asks
+//! and the needs it heads is one reading of the orchestrator's words that
+//! the counts share, each part leaning on the others' sentences, points
+//! and plain text; split apart they would drift, as a time read one way
+//! and judged another.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -24,6 +30,8 @@ use serde_json::Value;
 use super::{Class, DAY, Measure, count, seconds, short};
 use crate::mesh::{Mesh, Sent};
 
+pub mod answered;
+
 /// The key the count of lines citing no owner takes.
 pub const KEY: &str = "lines-uncited";
 
@@ -34,7 +42,7 @@ const WRITER: &str = "WCJQSG";
 const SWITCHES: &str = "16V6F4";
 
 /// Who answers for the measure when cadence can't read it.
-const KEEPER: &str = "1JQPPC";
+const KEEPER: &str = crate::KEEPER;
 
 /// How long the hour looks back over what the writer said. A line said
 /// can't be taken back, so it counts for a day rather than leaving the
@@ -114,14 +122,19 @@ struct Cite {
 /// `state_home` saying who sent each message cited and what it said.
 /// Whatever can't be read leaves it unjudged, saying why, rather than
 /// reading no lines as none uncited; a line of `cited.jsonl` that can't
-/// be read backs nothing instead, and the card says so.
+/// be read backs nothing instead, and the card says so. The questions
+/// among those lines another cell had already answered follow it, read
+/// from the same lines.
 #[must_use]
-pub fn read(state_home: &Path, now: i64, today: &str, orchestrator: Option<&str>) -> Measure {
+pub fn read(state_home: &Path, now: i64, today: &str, orchestrator: Option<&str>) -> Vec<Measure> {
     let writer = orchestrator.unwrap_or(WRITER);
     agent_folder()
         .ok_or_else(|| "no home here to find pi's logs under".to_owned())
         .and_then(|agent| gathered(state_home, &agent.join("sessions"), now, today, writer))
-        .unwrap_or_else(|why| unread(&why))
+        .map_or_else(
+            |why| vec![unread(&why), answered::unread(&why)],
+            |(cited, questions)| vec![cited.unwrap_or_else(|why| unread(&why)), questions],
+        )
 }
 
 /// The measure unjudged, saying `why` it can't be read.
@@ -135,15 +148,17 @@ pub fn unread(why: &str) -> Measure {
     }
 }
 
-/// The measure as [`read`] gathers it for `writer`, with pi's session
-/// logs under `logs`, or why it can't be read.
+/// The measures as [`read`] gathers them for `writer`, with pi's session
+/// logs under `logs`, or why neither can be read: this one, or why it
+/// can't be, beside questions-answered, which reads none of its
+/// citations (#7485's fourth round, F98).
 fn gathered(
     state_home: &Path,
     logs: &Path,
     now: i64,
     today: &str,
     writer: &str,
-) -> Result<Measure, String> {
+) -> Result<(Result<Measure, String>, Measure), String> {
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
@@ -172,12 +187,17 @@ fn gathered(
         said.extend(read);
     }
     said.sort_by_key(|s| s.at);
+    let heard = answered::heard(&mesh, &said, now - SAID_SINCE - answered::ANSWERED_WITHIN);
+    let questions = answered::answered(&said, &heard, writer);
     let mission = state_home.join("mission");
-    let cited = absent_as_none(&mission.join("cited.jsonl"))?;
-    let note = absent_as_none(&mission.join(format!("morning-{today}.md")))?;
-    let ids = cited_ids(&cited, &note)?;
-    let senders = mesh.senders((now - CITES_LAST) * 1000, &ids)?;
-    uncited(&said, &note, &cited, &senders, writer)
+    let cited = (|| {
+        let cited = absent_as_none(&mission.join("cited.jsonl"))?;
+        let note = absent_as_none(&mission.join(format!("morning-{today}.md")))?;
+        let ids = cited_ids(&cited, &note)?;
+        let senders = mesh.senders((now - CITES_LAST) * 1000, &ids)?;
+        uncited(&said, &note, &cited, &senders, writer)
+    })();
+    Ok((cited, questions))
 }
 
 /// The file at `path`, or nothing where none is written yet, which cites
@@ -379,12 +399,12 @@ pub fn uncited(
     }
     behind.extend(noted_uncited(note, senders, writer)?);
     let mut measure = judged(behind, writer);
-    if let Some(first) = unreadable.first() {
+    if let Some((first, why)) = unreadable.first() {
         let count = unreadable.len();
         let lines = if count == 1 { "line" } else { "lines" };
         measure.says = format!(
             "{SAYS} ({count} {lines} of cited.jsonl can't be read, backing nothing; the first, \
-             line {first})"
+             line {first}, {why})"
         );
     }
     Ok(measure)
@@ -404,29 +424,37 @@ fn judged(behind: Vec<String>, writer: &str) -> Measure {
 }
 
 /// The citations in `cited`, each a line with its time, owner, message
-/// and words, and the number of each line that can't be read. One that
-/// can't is left out, backing nothing, rather than leaving every hour
-/// after it unjudged: the file only grows, so one bad line would
-/// otherwise take the measure off the card for good.
-fn cites(cited: &str) -> (Vec<Cite>, Vec<usize>) {
-    let read = |line: &Value| {
-        Some(Cite {
-            at: seconds(&line["ts"])?,
-            owner: line["owner"].as_str()?.to_owned(),
-            msgid: line["msgid"].as_str()?.to_owned(),
-            item: line["item"].as_str()?.to_lowercase(),
+/// and words, and the number of each line that can't be read, with what
+/// it lacks. One that can't is left out, backing nothing, rather than
+/// leaving every hour after it unjudged: the file only grows, so one bad
+/// line would otherwise take the measure off the card for good. What it
+/// lacks is said, since a line any JSON reader reads may still give its
+/// time with no zone or a field as no text.
+fn cites(cited: &str) -> (Vec<Cite>, Vec<(usize, &'static str)>) {
+    let text = |line: &Value, key: &'static str| {
+        line[key].as_str().map(str::to_owned).ok_or(match key {
+            "owner" => "its owner not text",
+            "msgid" => "its msgid not text",
+            _ => "its item not text",
+        })
+    };
+    let read = |line: &Value| -> Result<Cite, &'static str> {
+        Ok(Cite {
+            at: seconds(&line["ts"]).ok_or("its ts not a time with its zone")?,
+            owner: text(line, "owner")?,
+            msgid: text(line, "msgid")?,
+            item: text(line, "item")?.to_lowercase(),
         })
     };
     let (mut all, mut unreadable) = (Vec::new(), Vec::new());
     let numbered = cited.lines().zip(1..);
     for (line, number) in numbered.filter(|(line, _)| !line.trim().is_empty()) {
         match serde_json::from_str::<Value>(line)
-            .ok()
-            .as_ref()
-            .and_then(read)
+            .map_err(|_| "not JSON")
+            .and_then(|line| read(&line))
         {
-            Some(cite) => all.push(cite),
-            None => unreadable.push(number),
+            Ok(cite) => all.push(cite),
+            Err(why) => unreadable.push((number, why)),
         }
     }
     (all, unreadable)
@@ -458,11 +486,29 @@ fn timed_uncited<'a>(
             continue;
         }
         let switch = said.iter().any(|w| w.starts_with("switch"));
-        let gives = |cite: &&Cite, clock: &String| {
-            let told = senders.get(&cite.msgid).map(|sent| sent.text.as_str());
-            clock_times(&cite.item).contains(clock)
-                && told.is_some_and(|told| clock_times(told).contains(clock))
-                && (!switch || cite.owner.eq_ignore_ascii_case(SWITCHES))
+        // The citation and the message it names must give the one time,
+        // so a line on the dial isn't backed by a citation of the morning
+        // that cites the evening. Only a time to Joel on the dial is
+        // widened to its other half: the owner's word gives the half
+        // whenever the line names one, so an owner's dial "9:05" never
+        // backs a line of "21:05".
+        let gives = |cite: &&Cite, clock: &Clock| {
+            if switch && !cite.owner.eq_ignore_ascii_case(SWITCHES) {
+                return false;
+            }
+            let quoted = clock_times(&cite.item);
+            if !quoted.iter().any(|q| q.is(clock)) {
+                return false;
+            }
+            let Some(told) = senders.get(&cite.msgid) else {
+                return false;
+            };
+            let told = clock_times(&told.text);
+            let owner_gives = |t: &Clock| t.is(clock) && (t.hour == clock.hour || clock.dial);
+            quoted
+                .iter()
+                .filter(|q| q.is(clock))
+                .any(|q| told.iter().any(|t| owner_gives(t) && t.is(q)))
         };
         if !clocks
             .iter()
@@ -483,7 +529,13 @@ fn timed_uncited<'a>(
 /// or more words all found in it, leaving out what `counted` already
 /// holds: the points listed under a line saying he's needed or that the
 /// work is blocked, and each sentence opening with a request or a
-/// question for him to decide.
+/// question for him to decide. Of the points under such a line, only
+/// those as shallow as its first are asks, the deeper carrying the one
+/// above; and one opening with a label, as "**Scale:** ..." or "Small
+/// fixes: ...", is a description unless its label names a decision or an
+/// ask, its words after the label ask or give an order, or it asks a
+/// question. A point not taken whole still asks by any sentence of it
+/// that asks, as a line outside such a list does.
 fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
     let asking = |sentence: &&str| {
         let opening = plain(sentence).to_lowercase();
@@ -491,12 +543,24 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
     };
     let mut asks: Vec<&str> = Vec::new();
     let mut under = false;
+    let mut first: Option<usize> = None;
     for line in text.lines() {
         if heads(line) {
             under = true;
+            first = None;
         } else if let Some(listed) = point(line) {
             if under {
-                asks.push(listed);
+                let depth = line.len() - line.trim_start().len();
+                let shallow = *first.get_or_insert(depth) >= depth;
+                let says = listed.contains('?')
+                    || labelled(listed).is_none_or(|(label, rest)| {
+                        deciding(label) || asking(&rest) || ordering(rest)
+                    });
+                if shallow && says {
+                    asks.push(listed);
+                } else {
+                    asks.extend(sentences(listed).into_iter().filter(asking));
+                }
             } else {
                 asks.extend(sentences(listed).into_iter().filter(asking));
             }
@@ -519,14 +583,153 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
 }
 
 /// Whether `line` says the points listed under it need Joel, or that the
-/// work is blocked.
+/// work is blocked. A need denied heads nothing: by "not", "never" or a
+/// word ending in "n't" in the two words just before it, as "I don't
+/// need you" or "This doesn't really need you", or by "no", "nothing",
+/// "none" or "nobody" opening its clause with no "but" after it, as
+/// "Nothing here needs you" or "There's nothing that needs you". So
+/// "These can't wait and need you" and "Fixes with no owner need you"
+/// head their lists, and a denial before a comma, a dash or a "so", as
+/// "No rush, but these need you" or "No rush \u{2014} these need you", is
+/// another clause's.
 fn heads(line: &str) -> bool {
     let said = plain(line).to_lowercase();
-    let needed = NEEDED.iter().any(|need| said.contains(need))
-        && !said.contains("n't need")
-        && !said.contains("not need");
+    let needed = NEEDED.iter().any(|need| {
+        said.match_indices(need).any(|(at, _)| {
+            let ends = ['.', ',', ';', ':', '!', '?', '\u{2014}', '\u{2013}'];
+            let clause = said[..at].rsplit(ends).next();
+            let clause = clause.and_then(|clause| clause.rsplit(" - ").next());
+            let clause = clause.and_then(|clause| clause.rsplit(" so ").next());
+            !clause.is_some_and(denies)
+        })
+    });
     needed || said.starts_with("blocked:")
 }
+
+/// Whether `clause`, the words of its clause before a need, denies it:
+/// a denying word just before the need, or one across a word softening
+/// it, as "doesn't really need you", never one about another verb, as
+/// "Things I couldn't fix need you".
+fn denies(clause: &str) -> bool {
+    let words: Vec<&str> = clause.split_whitespace().collect();
+    let denying = |word: &&str| {
+        word.ends_with("n't") || word.ends_with("n\u{2019}t") || NEGATING.contains(word)
+    };
+    let negated = match words.as_slice() {
+        [.., before, last] => denying(last) || (denying(before) && softening(last)),
+        [last] => denying(last),
+        [] => false,
+    };
+    let bare: Vec<&str> = clause
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let opening = bare.iter().position(|word| !OPENING.contains(word));
+    let denied = opening.filter(|at| DENIED.contains(&bare[*at]));
+    negated || denied.is_some_and(|at| !bare[at..].contains(&"but"))
+}
+
+/// The words a clause may open with before the denial that opens it, as
+/// "There's nothing" or "Here is nothing".
+const OPENING: [&str; 5] = ["there", "s", "is", "are", "here"];
+
+/// The words that deny a need said just after them.
+const NEGATING: [&str; 2] = ["not", "never"];
+
+/// Whether `word` softens a need rather than naming another verb, as
+/// "really" or "strictly" does, so a denial before it denies the need.
+fn softening(word: &str) -> bool {
+    SOFTENING.contains(&word)
+}
+
+/// The words softening a need, named one by one rather than as any word
+/// ending in "ly", which "apply" and "reply" do too, so a list of what
+/// couldn't be applied isn't read as denied (#7485's sixth round, F166).
+const SOFTENING: [&str; 14] = [
+    "even",
+    "yet",
+    "still",
+    "quite",
+    "ever",
+    "really",
+    "actually",
+    "strictly",
+    "truly",
+    "necessarily",
+    "currently",
+    "urgently",
+    "immediately",
+    "personally",
+];
+
+/// The words that deny a need said after them in a clause they open.
+const DENIED: [&str; 4] = ["no", "nothing", "none", "nobody"];
+
+/// A point's words after its label, as "**Scale:** the views ..." or
+/// "Small fixes: no stuck text ..." gives what follows; none when it
+/// opens with no label. A plain label is at most `LABEL_WORDS` words
+/// opening with a capital, its colon followed by a space, so a point
+/// opening with a time, as "12:00 suits", has none.
+fn labelled(listed: &str) -> Option<(&str, &str)> {
+    let listed = listed.trim_start();
+    if let Some(rest) = listed.strip_prefix("**") {
+        let (label, after) = rest.split_once("**")?;
+        return (label.ends_with(':') || after.starts_with(':'))
+            .then(|| (label, after.trim_start_matches(':').trim_start()));
+    }
+    let (label, after) = listed.split_once(": ")?;
+    let words: Vec<&str> = label.split(' ').collect();
+    let named = words.len() <= LABEL_WORDS
+        && label.starts_with(|c: char| c.is_uppercase())
+        && words
+            .iter()
+            .all(|word| !word.is_empty() && word.chars().all(char::is_alphabetic));
+    named.then(|| (label, after.trim_start()))
+}
+
+/// Whether `label` names a decision for Joel, as "Decision" or "Your
+/// call", so the point under it asks one.
+fn deciding(label: &str) -> bool {
+    let label = label.trim_end_matches(':').trim().to_lowercase();
+    DECIDING.iter().any(|word| label.contains(word)) || ASKING_LABELS.contains(&label.as_str())
+}
+
+/// The labels naming an ask for Joel, matched whole, so "Tasks" is none.
+const ASKING_LABELS: [&str; 8] = [
+    "ask",
+    "the ask",
+    "action",
+    "action needed",
+    "next step",
+    "to do",
+    "todo",
+    "merge",
+];
+
+/// Whether `rest`, a point's words after its label, opens with an order
+/// to Joel, as "Next step: approve the Chrome flag".
+fn ordering(rest: &str) -> bool {
+    let rest = plain(rest).to_lowercase();
+    ORDERS.iter().any(|order| rest.starts_with(order))
+}
+
+/// The openings of an order after a label.
+const ORDERS: [&str; 8] = [
+    "approve ", "merge ", "decide ", "choose ", "pick ", "confirm ", "sign ", "turn ",
+];
+
+/// The words of a label naming a decision.
+const DECIDING: [&str; 6] = [
+    "decide",
+    "decision",
+    "choose",
+    "choice",
+    "your call",
+    "approv",
+];
+
+/// The most words a plain label runs to, as "The local web pages".
+const LABEL_WORDS: usize = 4;
 
 /// Each item the morning note `note` puts to Joel with no message from a
 /// cell other than `writer` named, by `senders`, or why the note can't be
@@ -656,15 +859,25 @@ fn shown(said: &str) -> String {
 
 /// The sentences of `text`, by its lines and the stops ending them, a
 /// stop ending one only before a space or the line's end, so a name such
-/// as `core.nix` stays whole.
-fn sentences(text: &str) -> Vec<&str> {
+/// as `core.nix` stays whole. The stop after a half of the day, as in
+/// "p.m." or "pm.", closes the half alone before a word in lower case
+/// or a digit, and ends its sentence before anything else: a capital, or
+/// the bold, quote or bracket an ask may open with.
+pub(super) fn sentences(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     for line in text.lines() {
         let mut start = 0;
         let mut chars = line.char_indices().peekable();
         while let Some((at, c)) = chars.next() {
             let next_is_space = chars.peek().is_none_or(|(_, next)| next.is_whitespace());
-            if matches!(c, '.' | '?' | '!') && next_is_space {
+            if !matches!(c, '.' | '?' | '!') || !next_is_space {
+                continue;
+            }
+            let runs_on = c == '.' && ends_half(&line[..at]) && {
+                let next = line[at + 1..].trim_start().chars().next();
+                next.is_some_and(|next| next.is_lowercase() || next.is_ascii_digit())
+            };
+            if !runs_on {
                 found.push(line[start..=at].trim());
                 start = at + 1;
             }
@@ -675,6 +888,25 @@ fn sentences(text: &str) -> Vec<&str> {
     found
 }
 
+/// Whether `before` ends in a half of the day as a stop would close it:
+/// "a.m" or "p.m", or "am" or "pm" alone or straight after a time's
+/// digits, in either case. Only its last word is read, so a line of
+/// many stops costs no more than its length.
+fn ends_half(before: &str) -> bool {
+    let word = before
+        .rsplit(char::is_whitespace)
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if word.ends_with("a.m") || word.ends_with("p.m") {
+        return true;
+    }
+    let Some(lead) = word.strip_suffix("am").or_else(|| word.strip_suffix("pm")) else {
+        return false;
+    };
+    lead.is_empty() || lead.ends_with(|c: char| c.is_ascii_digit())
+}
+
 /// The words of `text`, lower case, of letters and digits.
 fn words(text: &str) -> BTreeSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
@@ -683,9 +915,34 @@ fn words(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// Each clock time in `text`, as `9:05` or `10:06`, leaving out the
-/// seconds of one given to the second.
-fn clock_times(text: &str) -> Vec<String> {
+/// A clock time, on the 24-hour clock, and whether it was written as
+/// one of the 12-hour dial's, from 1 to 12 with no "am" or "pm" and no
+/// nought before it, which could be either half of the day; "09:05" is
+/// written to the 24-hour clock's two digits, so it is the morning's.
+#[derive(Debug, Clone, Copy)]
+struct Clock {
+    hour: u32,
+    minute: u32,
+    dial: bool,
+}
+
+impl Clock {
+    /// Whether two clock times can be the one time: lines to Joel say
+    /// "10:45" where the owner said "22:45", but "22:45" is never "10:45"
+    /// in the morning, nor "10:45 am" the evening's.
+    fn is(self, other: &Self) -> bool {
+        let turned = |hour: u32| (hour + 12) % 24;
+        self.minute == other.minute
+            && (self.hour == other.hour
+                || self.dial && other.hour == turned(self.hour)
+                || other.dial && self.hour == turned(other.hour))
+    }
+}
+
+/// Each clock time in `text`, as `9:05`, `10:06`, `22:45` or `10:45 pm`,
+/// leaving out the seconds of one given to the second, and any hour past
+/// 23 or minute past 59, which no clock shows.
+fn clock_times(text: &str) -> Vec<Clock> {
     let bytes = text.as_bytes();
     let digit = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_digit);
     let mut found = Vec::new();
@@ -702,9 +959,61 @@ fn clock_times(text: &str) -> Vec<String> {
         if before.is_some_and(|b| b.is_ascii_digit() || *b == b':') {
             continue;
         }
-        found.push(text[start..at + 3].to_owned());
+        let (hour, minute) = (&text[start..at], &text[at + 1..at + 3]);
+        let (Ok(hour), Ok(minute)) = (hour.parse::<u32>(), minute.parse::<u32>()) else {
+            continue;
+        };
+        if hour > 23 || minute > 59 {
+            continue;
+        }
+        let on_dial = (1..=12).contains(&hour);
+        let padded = bytes[start] == b'0';
+        found.push(match (on_dial, half(&text[at + 3..])) {
+            (true, Some(pm)) => Clock {
+                hour: hour % 12 + if pm { 12 } else { 0 },
+                minute,
+                dial: false,
+            },
+            _ => Clock {
+                hour,
+                minute,
+                dial: on_dial && !padded,
+            },
+        });
     }
     found
+}
+
+/// Whether what follows a clock time's minutes names the half of the
+/// day, past any seconds: `Some(true)` for "pm" or "p.m.", `Some(false)`
+/// for "am" or "a.m.", in either case, its last stop or not, and after
+/// any space on its line, the narrow one a formatter puts there included,
+/// and `None` when it names neither. A word on the next line is that
+/// line's. Only the few letters that could name it are read.
+fn half(after: &str) -> Option<bool> {
+    let seconds = after
+        .strip_prefix(':')
+        .filter(|s| s.len() >= 2 && s.as_bytes()[..2].iter().all(u8::is_ascii_digit));
+    let rest = seconds
+        .map_or(after, |s| &s[2..])
+        .trim_start_matches(|c: char| c.is_whitespace() && c != '\n' && c != '\r');
+    let low = rest
+        .chars()
+        .take(5)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let named = [
+        ("a.m.", false),
+        ("p.m.", true),
+        ("a.m", false),
+        ("p.m", true),
+        ("am", false),
+        ("pm", true),
+    ];
+    named.iter().find_map(|&(word, pm)| {
+        let tail = low.strip_prefix(word)?;
+        (!tail.starts_with(|c: char| c.is_alphanumeric())).then_some(pm)
+    })
 }
 
 #[cfg(test)]

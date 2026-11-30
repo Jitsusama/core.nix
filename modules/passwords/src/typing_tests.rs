@@ -48,6 +48,283 @@ fn kitty_is_asked_where_it_was_told_to_listen_else_by_its_pid() {
 }
 
 #[test]
+fn only_a_kitty_listening_at_an_abstract_address_answers_alone() {
+    assert!(kittys_alone("unix:@kitty-9"), "kitty.conf's own address");
+    for address in [
+        "unix:/run/user/1000/pi-sessions/kitty.sock",
+        "tcp:localhost:5000",
+        "unix:",
+        "",
+    ] {
+        assert!(
+            !kittys_alone(address),
+            "{address:?} could be taken by another program"
+        );
+    }
+}
+
+#[test]
+fn only_the_process_listening_at_kittys_address_holds_it() {
+    // A squatter binds kitty's foretold name first, then a second name
+    // whose tail, written byte for byte into /proc/net/unix, forges a row
+    // naming kitty's address and a socket kitty does hold, put ahead of
+    // the squatter's own row (findings 26, 28 and 31 on #6643). Here the
+    // test is the squatter, and a shell holding one end of a socket pair
+    // is the kitty.
+    use std::os::fd::{AsRawFd, OwnedFd};
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::net::{SocketAddr, UnixListener};
+    let bound = |name: &str| {
+        SocketAddr::from_abstract_name(name).and_then(|at| UnixListener::bind_addr(&at))
+    };
+    let name = format!("squat-{}", std::process::id());
+    let address = format!("unix:@{name}");
+    let _squatter = bound(&name).expect("the test binds kitty's address first");
+    let (held, kept) = UnixStream::pair().unwrap();
+    let socket = std::fs::read_link(format!("/proc/self/fd/{}", held.as_raw_fd())).unwrap();
+    let inode = socket
+        .to_string_lossy()
+        .trim_start_matches("socket:[")
+        .trim_end_matches(']')
+        .to_owned();
+    // The shell reads its end until the test's goes, as the test ends.
+    let mut kitty = Command::new("/bin/sh")
+        .args(["-c", "read held"])
+        .stdin(Stdio::from(OwnedFd::from(held)))
+        .spawn()
+        .expect("the kitty starts");
+    let fake = format!("0: 2 0 10000 1 01 {inode} @{name}");
+    let _forging = (0..256)
+        .find_map(|nth| {
+            let forging = bound(&format!("f{nth}\n{fake}")).ok()?;
+            let unix = std::fs::read_to_string("/proc/net/unix").ok()?;
+            let rows: Vec<&str> = unix.lines().collect();
+            let at_forged = rows.iter().position(|at| *at == fake)?;
+            let at_squatter = rows
+                .iter()
+                .position(|at| *at != fake && at.ends_with(&format!(" @{name}")))?;
+            (at_forged < at_squatter).then_some(forging)
+        })
+        .expect("a forged row comes ahead of the squatter's");
+    let kittys = kitty_holds(kitty.id(), &address);
+    let squatters = kitty_holds(std::process::id(), &address);
+    drop(kept);
+    kitty.wait().expect("the kitty ends with its socket");
+    assert!(
+        !kittys,
+        "a forged row of the socket table was taken for kitty's listener"
+    );
+    // A kernel before 6.5 names no listener's maker, so the address is
+    // held there only by the tests' own build (kitty_holds says why).
+    let named = peer_pidfds() || HOLDING_ALONE_WITHOUT_PIDFDS;
+    assert_eq!(
+        squatters, named,
+        "the process listening at the address was judged to hold it {squatters}, \
+         where its kernel names a listener's maker {named}"
+    );
+    assert!(
+        !kitty_holds(std::process::id(), &format!("unix:@{name}-free")),
+        "an address nothing listens at was taken to be held"
+    );
+    assert!(
+        !kitty_holds(std::process::id(), "unix:/run/user/1000/kitty.sock"),
+        "a socket's file was taken to be held"
+    );
+}
+
+#[test]
+fn a_listener_whose_caller_has_ended_holds_no_address() {
+    // A squatter can listen at kitty's foretold name from a child that
+    // ends while another keeps the socket, and wait for pids to come round
+    // until kitty is given the child's: the kernel still names the ended
+    // child as the listener (findings 38, 40, 44 and 45 on #6643). Here
+    // the test binds the name and keeps it, and a child listens and ends,
+    // so the socket still listens, held by the test alone, which never made
+    // it listen, as kitty makes its own.
+    let name = format!("ended-{}", std::process::id());
+    let (at, length) = abstract_address(name.as_bytes()).expect("the name fits an address");
+    // SAFETY: socket only makes a descriptor, owned by `kept` below.
+    let made = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
+    assert!(made >= 0, "the test couldn't make a socket");
+    // SAFETY: `made` is the socket just made, which nothing else owns.
+    let kept = unsafe { OwnedFd::from_raw_fd(made) };
+    // SAFETY: bind reads `length` bytes of `at`, all within it.
+    let bound = unsafe { libc::bind(kept.as_raw_fd(), (&raw const at).cast(), length) };
+    assert_eq!(bound, 0, "the test couldn't bind {name}");
+    // SAFETY: the child calls only listen and _exit, which are safe after
+    // a fork from a process with other threads.
+    let child = unsafe { libc::fork() };
+    if child == 0 {
+        // SAFETY: as for the fork.
+        let listened = unsafe { libc::listen(kept.as_raw_fd(), 1) };
+        // SAFETY: as for the fork.
+        unsafe { libc::_exit(i32::from(listened != 0)) };
+    }
+    assert!(child > 0, "the test couldn't fork the child that listens");
+    let mut status = 0;
+    // SAFETY: waitpid writes only the child's status, into `status`.
+    let waited = unsafe { libc::waitpid(child, &raw mut status, 0) };
+    assert_eq!(waited, child, "the child that listens wasn't waited for");
+    assert!(
+        libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0,
+        "the child couldn't listen at {name}"
+    );
+    let ended = u32::try_from(child).expect("a forked child's pid is positive");
+    assert!(
+        listening(name.as_bytes()).is_some(),
+        "the socket the ended child listened on wasn't found listening at {name}"
+    );
+    assert!(
+        !kitty_holds(ended, &format!("unix:@{name}")),
+        "a kitty given an ended listener's pid was taken to hold its address"
+    );
+    let keepers = kitty_holds(std::process::id(), &format!("unix:@{name}"));
+    drop(kept);
+    if peer_pidfds() {
+        assert!(
+            !keepers,
+            "a process keeping a socket another made listen was taken to hold its address"
+        );
+    } else {
+        // A kernel before 6.5 can't say who made it listen, so holding
+        // it is taken alone there only by the tests' own build.
+        let alone = HOLDING_ALONE_WITHOUT_PIDFDS;
+        assert_eq!(
+            keepers, alone,
+            "the process keeping the listening socket was judged to hold it {keepers}, \
+             where holding is taken alone {alone}"
+        );
+    }
+}
+
+#[test]
+fn a_socket_of_another_type_at_kittys_name_isnt_its_listener() {
+    // A socket of another type can be bound at the very name kitty's
+    // stream socket listens at, and sock_diag lists it too (findings 3, 18
+    // and 22 on #6643's round of 29 Nov). Here the test makes a
+    // sequenced-packet socket listen there, and no stream socket, so
+    // nothing kitten could reach is listening.
+    let name = format!("typed-{}", std::process::id());
+    let (at, length) = abstract_address(name.as_bytes()).expect("the name fits an address");
+    // SAFETY: socket only makes a descriptor, owned by `kept` below.
+    let made = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
+    assert!(made >= 0, "the test couldn't make a socket");
+    // SAFETY: `made` is the socket just made, which nothing else owns.
+    let kept = unsafe { OwnedFd::from_raw_fd(made) };
+    // SAFETY: bind reads `length` bytes of `at`, all within it.
+    let bound = unsafe { libc::bind(kept.as_raw_fd(), (&raw const at).cast(), length) };
+    assert_eq!(bound, 0, "the test couldn't bind {name}");
+    // SAFETY: listen acts only on the socket `kept` owns.
+    let listened = unsafe { libc::listen(kept.as_raw_fd(), 1) };
+    assert_eq!(listened, 0, "the test couldn't listen at {name}");
+    assert!(
+        listening(name.as_bytes()).is_none(),
+        "a sequenced-packet socket was taken for the stream socket listening at {name}"
+    );
+    drop(kept);
+}
+
+#[test]
+fn kitty_holds_its_address_only_where_it_made_it_listen() {
+    assert!(
+        held_by(Maker::Made(9), 9, false, || true),
+        "a kitty that made its socket listen and holds it was refused"
+    );
+    for alone in [false, true] {
+        assert!(
+            !held_by(Maker::Made(8), 9, alone, || true),
+            "a socket another process made listen was taken for kitty's, alone {alone}"
+        );
+    }
+}
+
+#[test]
+fn holding_kittys_address_stands_alone_only_where_the_build_lets_it() {
+    // A kernel before 6.5 can't name who made the socket listen, so only
+    // the tests' own build takes holding it alone (kitty_holds says why).
+    assert!(
+        held_by(Maker::Unasked, 9, true, || true),
+        "the build taking holding alone refused a kitty holding its socket"
+    );
+    assert!(
+        !held_by(Maker::Unasked, 9, false, || true),
+        "a machine's build took holding the socket alone, with no maker named"
+    );
+}
+
+#[test]
+fn a_maker_that_cant_be_told_refuses_kitty_in_every_build() {
+    for alone in [false, true] {
+        assert!(
+            !held_by(Maker::Unknown, 9, alone, || true),
+            "a socket whose maker can't be told was taken for kitty's, alone {alone}"
+        );
+    }
+}
+
+#[test]
+fn a_kitty_that_doesnt_hold_its_socket_is_refused_whoever_made_it() {
+    for made in [Maker::Made(9), Maker::Unasked, Maker::Unknown] {
+        for alone in [false, true] {
+            assert!(
+                !held_by(made, 9, alone, || false),
+                "a kitty holding no socket at its address was taken to hold it, made by \
+                 {made:?}, alone {alone}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_refused_maker_never_reads_the_socket_table() {
+    // Settling the maker first keeps a refused one from costing a walk of
+    // the socket table, which held_by's doc promises.
+    for (made, alone) in [
+        (Maker::Made(8), true),
+        (Maker::Unasked, false),
+        (Maker::Unknown, true),
+    ] {
+        let mut looked = false;
+        let held = held_by(made, 9, alone, || {
+            looked = true;
+            true
+        });
+        assert!(
+            !held,
+            "a refused maker was taken for kitty's, made by {made:?}, alone {alone}"
+        );
+        assert!(
+            !looked,
+            "a refused maker still read the socket table, made by {made:?}, alone {alone}"
+        );
+    }
+}
+
+/// Whether this kernel names a connection's peer as a pidfd, as 6.5 and
+/// later do, which a socket pair's own ends show.
+fn peer_pidfds() -> bool {
+    let (one, _other) = UnixStream::pair().expect("the test makes a socket pair");
+    let mut peer: libc::c_int = -1;
+    let mut size = libc::socklen_t::try_from(std::mem::size_of::<libc::c_int>())
+        .expect("an int's size fits a socklen_t");
+    // SAFETY: getsockopt writes at most `size` bytes into `peer`.
+    let asked = unsafe {
+        libc::getsockopt(
+            one.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERPIDFD,
+            (&raw mut peer).cast(),
+            &raw mut size,
+        )
+    };
+    if asked == 0 && peer >= 0 {
+        // SAFETY: `peer` is the pidfd the kernel just made, closed here.
+        drop(unsafe { OwnedFd::from_raw_fd(peer) });
+    }
+    asked == 0
+}
+
+#[test]
 fn only_the_focused_windows_foreground_is_read() {
     let listed = json!([
         {"is_focused": false, "tabs": [{"is_focused": true, "windows": [
@@ -64,6 +341,44 @@ fn only_the_focused_windows_foreground_is_read() {
         Some(vec![(Some(4), vec!["-zsh".to_owned()])])
     );
     assert_eq!(foreground("[]"), None);
+}
+
+#[test]
+fn a_kitty_window_stands_alone_only_in_a_group_of_its_own() {
+    let listed = |groups: Value, window: Value| {
+        json!([{"is_focused": true, "tabs": [{"is_active": true, "groups": groups,
+            "windows": [window]}]}])
+        .to_string()
+    };
+    let focused = json!({"id": 3, "is_active": true});
+    assert_eq!(
+        kitty_window(&listed(
+            json!([{"windows": [1]}, {"windows": [3]}]),
+            focused.clone()
+        )),
+        Some((3, true))
+    );
+    // An overlay shares its window's group, in front of it or behind.
+    assert_eq!(
+        kitty_window(&listed(json!([{"windows": [3, 4]}]), focused.clone())),
+        Some((3, false))
+    );
+    assert_eq!(
+        kitty_window(&listed(json!([{"windows": [4, 3]}]), focused.clone())),
+        Some((3, false))
+    );
+    // Groups kitty doesn't name can't say it stands alone.
+    assert_eq!(
+        kitty_window(&listed(json!(null), focused)),
+        Some((3, false))
+    );
+    assert_eq!(
+        kitty_window(&listed(
+            json!([{"windows": [3]}]),
+            json!({"is_active": true})
+        )),
+        None
+    );
 }
 
 #[test]
@@ -94,7 +409,7 @@ fn an_agents_process_is_known_by_its_name_its_runtime_or_its_slice() {
     let words = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
     let hosted = format!("{user}/agents.slice/pi-conversation-work-background@01a1.service");
     let command = format!("{user}/jobs.slice/jobs-work.slice/pi-spawner-3820109-dc5d.scope");
-    let kittys = format!("{user}/agents.slice/kitty-4248-0.scope");
+    let kittys = format!("{user}/agents.slice/kitty-1-1.scope");
     let app = format!("{user}/app.slice/app-gio-google-chrome-2349662.scope");
     assert!(
         agents("node", &words("/nix/store/x-nodejs/bin/node"), &hosted),
@@ -121,16 +436,44 @@ fn an_agents_process_is_known_by_its_name_its_runtime_or_its_slice() {
         "a command in the jobs' slice wasn't an agent's"
     );
     assert!(
-        !agents("zsh", &words("-zsh"), &kittys),
-        "a shell in a scope kitty made for its window was taken for an agent"
+        agents("zsh", &words("-zsh"), &kittys),
+        "a shell in a scope named as kitty's window, in the agents' slice, wasn't an agent's"
     );
     assert!(
         !agents("chrome", &words("/nix/store/x-google-chrome/chrome"), &app),
         "Joel's own Chrome was taken for an agent"
     );
     assert!(
-        agents_group(&format!("{user}/agents.slice/kitty-4248-x.scope")),
-        "a scope only named like kitty's window was let through"
+        agents_group(&format!("{user}/agents.slice/sessions-kitty.service")),
+        "the sessions' kitty's own unit in the agents' slice wasn't an agent's"
+    );
+}
+
+#[test]
+fn a_kitty_from_kittens_own_package_in_the_agents_slice_is_an_agents() {
+    // An agent can run kitty's own program from its package, or start it
+    // in the agents' slice, so a kitty there is an agent's like anything
+    // else, and nothing is typed into its windows.
+    let user = "0::/user.slice/user-1000.slice/user@1000.service";
+    let sessions_kitty = format!("{user}/agents.slice/sessions-kitty.service");
+    let hosted = format!("{user}/agents.slice/pi-conversation-work-background@01a1.service");
+    let package = Path::new("/nix/store/k-kitty-0.50.0");
+    let kitty = "/nix/store/k-kitty-0.50.0/bin/.kitty-wrapped";
+    let node = "/nix/store/x-nodejs/bin/node";
+    let words = |exe: &str| vec![exe.to_owned()];
+    for group in [&sessions_kitty, &hosted] {
+        assert!(
+            kitty_believed(".kitty-wrapped", kitty, group, Some(package)),
+            "a kitty from kitten's package in {group} wasn't the one kitten would ask"
+        );
+        assert!(
+            agents(".kitty-wrapped", &words(kitty), group),
+            "a kitty from kitten's package in {group} wasn't an agent's"
+        );
+    }
+    assert!(
+        agents("kitty", &words(node), &hosted),
+        "an agent renamed kitty in the agents' slice was let through"
     );
 }
 

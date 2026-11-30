@@ -256,34 +256,110 @@ QtObject {
         // Working Emoji's steps out costs a few walks over its rows, never a
         // walk for each row: a Map or a Set in Qt's engine looks a key up by
         // walking every key it holds, which took Emoji's first letter 26 to
-        // 39 ms and a narrowing 67 to 104, against a walk's 0.5 (2026-11-11). Each is held to a
-        // multiple of one walk making and reading an object of its keys,
-        // the fastest of five batches each, since a slower one is the
-        // builder's other work or the collector.
-        const fastest = work => {
-            let least = Infinity;
-            for (let batch = 0; batch < 5; batch += 1) {
-                const began = Date.now();
-                for (let round = 0; round < 10; round += 1) {
-                    work();
-                }
-                least = Math.min(least, (Date.now() - began) / 10);
-            }
-            return least;
+        // 39 ms and a narrowing 67 to 104, against a walk's 0.5 (2026-11-11).
+        // A walk makes an object of the rows a case held and reads each row
+        // it lists now from it, so each case is held to a walk over its own
+        // lists and the bound grows and shrinks with them. For a first
+        // letter and a narrowing that's a walk over Emoji, as their rows
+        // are; a narrowing of a ranking holds 844 rows and lists 77, and
+        // with a Map costs fewer than twenty walks over Emoji, so held to
+        // those it would pass. Eight rows moving among Emoji's reach what
+        // none of those do, working out which rows stay and moving each of
+        // the rest, those rising into their places and those falling past
+        // the rows that stay, and a walk over the rows staying for each row
+        // took them 89 to 151 walks on a lender where healthy steps took 26
+        // to 53 (#7167's lent runs), too near for one bound in walks, so
+        // they're held below to how their cost grows. The other three are
+        // held to twenty, between what a healthy first letter took, a few,
+        // and what it took with a Map in placesOf, staying and steps, 30 to
+        // 200 (72 to 128 ms against 0.6 to 2.2, #7015's lent run), so a Map
+        // fails every batch and a busy lender's healthy run has room. Timed
+        // as ranking.qml's latching is, to the same twenty: each of five
+        // batches times a walk over fifty rounds and the steps over ten back
+        // to back, and it holds when three batches do. A walk's fifty rounds
+        // leave fifty objects of its rows behind, so the collector runs
+        // twice before each timing and the steps never pay to collect them.
+        // Timed apart, as the fastest walk against the fastest steps, a
+        // quiet walk could be held against steps that were all busy, as
+        // ranking.qml's latching was (A4315520, 2026-11-26).
+        // Eight of the rows `keys` spread through them moving: the last four
+        // rising to the top in their order, and the first four falling to
+        // the end turned round, so steps() moves rows both ways.
+        const eightMoving = keys => {
+            const apart = Math.floor(keys.length / 8);
+            const moves = at => at % apart === 7 && at < 8 * apart;
+            const moved = keys.filter((_, at) => moves(at));
+            return moved.slice(4).concat(keys.filter((_, at) => !moves(at)),
+                moved.slice(0, 4).reverse());
         };
-        const walk = fastest(() => {
+        const moving = eightMoving(emoji);
+        const way = step => step.move === undefined ? "no move"
+            : step.to < step.move ? "up" : "down";
+        const eachWay = ["up", "up", "up", "up", "down", "down", "down", "down"];
+        Expect.same("eight rows moving among Emoji's are eight moves, four up and four down",
+            RowsKept.steps(emoji, moving, 8).map(way), eachWay);
+        const fourfold = Array.from({ length: 4 * emoji.length }, (_, at) => `emoji:${at}`);
+        const movingFourfold = eightMoving(fourfold);
+        Expect.same("and among four times Emoji's rows they're the same eight moves",
+            RowsKept.steps(fourfold, movingFourfold, 8).map(way), eachWay);
+        Expect.same("and the eight moves among Emoji's rows end where they're listed",
+            done(emoji, moving, 8),
+            { rows: moving.join(" "), drawn: "" });
+        const timed = (work, rounds) => {
+            gc();
+            gc();
+            const began = Date.now();
+            for (let round = 0; round < rounds; round += 1) {
+                work();
+            }
+            return (Date.now() - began) / rounds;
+        };
+        const walking = (was, now) => {
             const places = Object.create(null);
-            emoji.forEach((key, at) => { places[key] = at; });
-            return ranked.filter(key => places[key] !== undefined).length;
-        });
+            was.forEach((key, at) => { places[key] = at; });
+            return now.filter(key => places[key] !== undefined).length;
+        };
         for (const [what, was, now] of [["a first letter", emoji, ranked],
             ["a narrowing", emoji, narrowed], ["a narrowing of a ranking", ranked,
                 ranked.filter((_, at) => at % 11 === 0)]]) {
-            const took = fastest(() => RowsKept.steps(was, now, 8));
-            console.info(`${what} took ${took} ms against a walk's ${walk}`);
-            Expect.same(`${what} takes ${took} ms, at most ten walks of ${walk} ms`,
-                took <= 10 * walk + 1, true);
+            const batches = Array.from({ length: 5 }, () => {
+                const walk = timed(() => walking(was, now), 50);
+                return { walk, took: timed(() => RowsKept.steps(was, now, 8), 10) };
+            });
+            const said = batches.map(one => `${one.took} against ${one.walk}`).join(", ");
+            console.info(`${what} took, in ms against a walk's: ${said}`);
+            const held = batches.filter(one => one.took <= 20 * one.walk + 1).length;
+            Expect.same(`${what} takes at most twenty walks and a ms in three batches, `
+                + `${held} held, in ms: ${said}`, held >= 3, true);
         }
+        // The eight moves are held to how their cost grows, timed over
+        // Emoji's rows and over four times as many. Each pass steps() makes
+        // for them is a walk over the rows, or one for each of the eight
+        // moves, so four times the rows cost about four times as much: a
+        // little more for staying's halving, 11 halvings a row over Emoji
+        // and 13 over four times it, and for a longer list's reach in
+        // memory. A walk for each row, as a Map or a Set in setOf, staying
+        // or the move loop makes, costs sixteen times as much over four
+        // times the rows, and over Emoji it cost two to three times all the
+        // rest (89 to 151 walks against 26 to 53), so about twelve times
+        // with the rest beside it. Held to eight times and a ms, the middle
+        // of four and sixteen, a healthy run (timed at four to six times)
+        // has room for that little more and a busy batch, and such a walk
+        // (timed at seven to eleven times) fails in most batches. Each of
+        // five batches times the steps over Emoji eight times and over four
+        // times its rows twice, back to back, so each timing does the same
+        // work and leaves the collector the same garbage, and it holds when
+        // three do.
+        const growing = Array.from({ length: 5 }, () => ({
+            emoji: timed(() => RowsKept.steps(emoji, moving, 8), 8),
+            fourfold: timed(() => RowsKept.steps(fourfold, movingFourfold, 8), 2)
+        }));
+        const grew = growing.map(one => `${one.fourfold} against ${one.emoji}`).join(", ");
+        console.info(`eight moves over four times Emoji's rows took, in ms against over its: `
+            + grew);
+        const grown = growing.filter(one => one.fourfold <= 8 * one.emoji + 1).length;
+        Expect.same(`eight moves over four times the rows take at most eight times as long and `
+            + `a ms in three batches, ${grown} held, in ms: ${grew}`, grown >= 3, true);
 
         // Lists drawn from a seeded sequence (Park and Miller's), the same
         // every run, each ending where it's listed and drawing only the

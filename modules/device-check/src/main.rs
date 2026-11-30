@@ -701,6 +701,42 @@ mod tests {
     }
 
     #[test]
+    fn in_a_narrow_terminal_a_long_line_hangs_under_its_mark() {
+        // A device is named by its address and driver, as the walk writes
+        // it, and its line passes a narrow terminal. The answer hands the
+        // kit the terminal's room and the mark's cells as the lead, so its
+        // lines are pinned exactly as drawn under that room: each later
+        // line under the first's words rather than under the mark, every
+        // word kept. Where a wrap falls to the cell is the kit's to pin, in
+        // its own case for hung words, so it isn't counted again here.
+        let root = OsStr::new("/nonexistent");
+        let look = Look {
+            now: ["power\t0000:00:04.0 (proc_thermal_pci)".to_owned()].into(),
+            broke: Vec::new(),
+            fixed: Vec::new(),
+            sleeps: Vec::new(),
+            sleep: None,
+        };
+        let pen = Pen::plain();
+        let caution = pen.marked("caution", "warning");
+        let text = answer_text(&look, root, &pen, Room::Cells(40));
+        assert_eq!(
+            layout::overrun(&text, Room::Cells(40)),
+            None,
+            "a line passed the terminal's 40 cells:\n{text}"
+        );
+        assert_eq!(
+            text.lines().collect::<Vec<_>>(),
+            [
+                format!("{caution}0000:00:04.0 (proc_thermal_pci) failed"),
+                "  a power change and won't wake until".to_owned(),
+                "  the next boot".to_owned(),
+            ],
+            "the line didn't hang under its mark as the kit sets it in 40 cells:\n{text}"
+        );
+    }
+
+    #[test]
     fn reads_trouble_only_from_its_own_taints() {
         let dir = env::temp_dir().join(format!("device-check-test-{}", process::id()));
         let kernel = dir.join("proc/sys/kernel");

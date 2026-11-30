@@ -74,7 +74,7 @@ fn a_void_pain_goes_to_a_holder_of_its_words_subject_and_is_kept_as_a_need() {
             .any(|(to, text)| to == "ORCH01" && text.contains("sent to FIT002")),
         "the ledger wasn't told the void's pain went to its holder: {asked:?}"
     );
-    let why = "put to you as a holder of launcher";
+    let why = "put to you as a holder of the subject \"launcher\"";
     assert!(
         asked
             .iter()
@@ -109,17 +109,26 @@ fn a_void_pain_goes_to_a_holder_of_its_words_subject_and_is_kept_as_a_need() {
     );
 }
 
+/// The node's cells when the pain's session, ABC123, ended working on the
+/// dock's drawer, beside the drawer's hub HUB001 and its holder FIT002.
+const ENDED_ON_THE_DRAWER: &str = r#"{"Ok":{"Sessions":[
+    {"id":"s-live","address":"ABC123","state":"ended","working_on":"the dock's drawer"},
+    {"id":"s-fit","address":"FIT002","state":"idle"},
+    {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
+
+/// What a run at `place` asks, its node naming `ENDED_ON_THE_DRAWER` and
+/// the drawer's hub, HUB001, held by FIT002.
+fn asked_of_the_drawer(place: &Place) -> Vec<(String, String)> {
+    let ears = ears_with(place, vec![Hub::new("dock:drawer", "HUB001", &["FIT002"])]);
+    asked_in(&ears, ENDED_ON_THE_DRAWER, |_| Sent::Went)
+}
+
 #[test]
 fn an_ended_sessions_pain_goes_to_a_holder_of_what_it_worked_on() {
     let place = Place::new("hub-ended");
     place.routes();
     a_day(&place);
-    let cells = r#"{"Ok":{"Sessions":[
-        {"id":"s-live","address":"ABC123","state":"ended","working_on":"the dock's drawer"},
-        {"id":"s-fit","address":"FIT002","state":"idle"},
-        {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
-    let ears = ears_with(&place, vec![Hub::new("dock:drawer", "HUB001", &["FIT002"])]);
-    let asked = asked_in(&ears, cells, |_| Sent::Went);
+    let asked = asked_of_the_drawer(&place);
     assert_eq!(
         owners_of(&asked, "broken again"),
         ["FIT002"],
@@ -128,6 +137,78 @@ fn an_ended_sessions_pain_goes_to_a_holder_of_what_it_worked_on() {
     assert!(
         asked.iter().all(|(_, text)| !text.contains(VOIDS)),
         "a pain said in a session the mycelium doesn't know didn't wait: {asked:?}"
+    );
+}
+
+/// A cell kept apart holds no other cell's pain, so one a hub would hand
+/// it goes to the fallback, never hidden from the keeper as the apart
+/// cell's own (#6842's round, F83).
+#[test]
+fn a_cell_kept_apart_holds_no_others_pain_though_a_hub_names_it() {
+    let place = Place::new("hub-apart");
+    routed(&place, r#""apart":["FIT002"]"#);
+    a_day(&place);
+    let asked = asked_of_the_drawer(&place);
+    assert_eq!(
+        owners_of(&asked, "broken again"),
+        ["ORCH01"],
+        "another cell's pain went to a cell kept apart, not the fallback: {asked:?}"
+    );
+    assert!(
+        fs::read_to_string(place.root.join("misses.jsonl"))
+            .unwrap_or_default()
+            .contains("broken again"),
+        "the misses ledger left out another cell's pain a hub named a cell kept apart for"
+    );
+}
+
+#[test]
+fn a_session_known_to_be_the_void_holds_no_others_pain_though_the_routes_forgot_it() {
+    let place = Place::new("hub-void-holder");
+    // The routes name only NEVER1 never to send to, so nothing in them
+    // keeps the void's VOID01 from holding a pain.
+    place.routes();
+    a_day(&place);
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"ended","working_on":"the launcher"},
+        {"id":"s-void","address":"VOID01","state":"idle"},
+        {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
+    let ears = ears_with(&place, vec![Hub::new("launcher", "HUB001", &["VOID01"])]);
+    let asked = asked_in(&ears, cells, |_| Sent::Went);
+    assert_eq!(
+        owners_of(&asked, "broken again"),
+        ["ORCH01"],
+        "an ended session's pain went to the void, a hub's only holder: {asked:?}"
+    );
+}
+
+#[test]
+fn a_session_heard_in_the_void_holds_no_others_pain_though_none_of_its_own_is_kept() {
+    let place = Place::new("hub-void-painless");
+    place.routes();
+    a_day(&place);
+    // A second session in the void that said nothing a pain is made of.
+    place.log(
+        "void",
+        "s-void2",
+        &place.root.join("void"),
+        &[user("w1", "2026-11-16T19:50:00.000Z", "I love this page!")],
+    );
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"ended","working_on":"the launcher"},
+        {"id":"s-void","address":"VOID01","state":"idle"},
+        {"id":"s-void2","address":"VOID02","state":"idle"},
+        {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
+    let ears = ears_with(&place, vec![Hub::new("launcher", "HUB001", &["VOID02"])]);
+    let asked = asked_in(&ears, cells, |_| Sent::Went);
+    assert!(
+        place.heard().iter().all(|h| h.session != "s-void2"),
+        "the second void session's words were kept as a pain"
+    );
+    assert_eq!(
+        owners_of(&asked, "broken again"),
+        ["ORCH01"],
+        "a pain went to a void session with no pain of its own kept: {asked:?}"
     );
 }
 
@@ -167,7 +248,12 @@ fn one_no_hub_takes_goes_to_the_fallback_as_before() {
 
 #[test]
 fn only_a_send_to_a_holder_that_failed_spends_a_try() {
-    for (answer, tries) in [(Sent::Failed, 1), (Sent::Held, 0), (Sent::OutOfTime, 0)] {
+    for (answer, tries) in [
+        (Sent::Failed, 1),
+        (Sent::Late, 1),
+        (Sent::Held, 0),
+        (Sent::OutOfTime, 0),
+    ] {
         let place = Place::new("hub-tries");
         place.routes();
         a_day(&place);
@@ -201,41 +287,143 @@ fn a_retry_goes_to_another_holder_than_the_one_it_failed_at_however_they_reorder
         .into_iter()
         .enumerate()
     {
-        retried_away_from_its_failure(&format!("hub-retry-{n}"), &order);
+        let retried = retried_after(&format!("hub-retry-{n}"), &order, Sent::Failed);
+        assert_eq!(
+            retried,
+            ["FIT003"],
+            "named {order:?}, the retry went back to the holder it failed at"
+        );
     }
 }
 
-/// A run whose send to FIT002 fails, then one whose hub names its holders
-/// in `order`, which must give the pain to FIT003.
-fn retried_away_from_its_failure(name: &str, order: &[&str]) {
-    let place = Place::new(name);
-    place.routes();
-    a_day(&place);
-    let cells = r#"{"Ok":{"Sessions":[
-        {"id":"s-live","address":"ABC123","state":"busy"},
-        {"id":"s-void","address":"VOID01","state":"idle"},
-        {"id":"s-never","address":"NEVER1","state":"idle"},
-        {"id":"s-fit","address":"FIT002","state":"idle"},
-        {"id":"s-fit3","address":"FIT003","state":"idle"},
-        {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
-    let first = ears_with(
-        &place,
-        vec![Hub::new("launcher", "HUB001", &["FIT002", "FIT003"])],
-    );
-    let failed = asked_in(&first, cells, |to| {
-        if to == "FIT002" {
-            Sent::Failed
-        } else {
-            Sent::Went
-        }
+#[test]
+fn a_retry_after_a_send_that_ran_late_goes_to_the_same_holder() {
+    // The late send may have gone, so a second holder would work on the
+    // pain beside the first; named either way, the first keeps it.
+    for (n, order) in [["FIT003", "FIT002"], ["FIT002", "FIT003"]]
+        .into_iter()
+        .enumerate()
+    {
+        let retried = retried_after(&format!("hub-late-{n}"), &order, Sent::Late);
+        assert_eq!(
+            retried,
+            ["FIT002"],
+            "named {order:?}, the retry after a late send went to a second holder"
+        );
+    }
+}
+
+#[test]
+fn a_retry_after_a_late_send_then_a_failed_one_goes_to_another_holder() {
+    let place = a_launcher_day("hub-late-failed");
+    let ears = launcher_ears(&place, &["FIT002", "FIT003"]);
+    let mut runs = [Sent::Late, Sent::Failed].into_iter().map(|first| {
+        let tried = asked_in(&ears, LAUNCHER_CELLS, |to| {
+            if to == "FIT002" { first } else { Sent::Went }
+        });
+        owners_of(&tried, VOIDS)
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
     });
-    assert_eq!(owners_of(&failed, VOIDS), ["FIT002"], "{failed:?}");
-    let then = ears_with(&place, vec![Hub::new("launcher", "HUB001", order)]);
-    let retried = asked_in(&then, cells, |_| Sent::Went);
+    assert_eq!(runs.next().expect("late"), ["FIT002"], "the first send");
+    assert_eq!(
+        runs.next().expect("failed"),
+        ["FIT002"],
+        "the retry after a late send went to a second holder"
+    );
+    let retried = asked_in(&ears, LAUNCHER_CELLS, |_| Sent::Went);
     assert_eq!(
         owners_of(&retried, VOIDS),
         ["FIT003"],
-        "named {order:?}, the retry went back to the holder it failed at: {retried:?}"
+        "once its send failed, the holder it ran late at kept the pain"
+    );
+}
+
+/// The node's cells for a launcher's hub, HUB001, beside its holders
+/// FIT002 and FIT003, a live session, the void and a cell never sent to.
+const LAUNCHER_CELLS: &str = r#"{"Ok":{"Sessions":[
+    {"id":"s-live","address":"ABC123","state":"busy"},
+    {"id":"s-void","address":"VOID01","state":"idle"},
+    {"id":"s-never","address":"NEVER1","state":"idle"},
+    {"id":"s-fit","address":"FIT002","state":"idle"},
+    {"id":"s-fit3","address":"FIT003","state":"idle"},
+    {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
+
+/// A day of his at a place named `name`, routed as usual.
+fn a_launcher_day(name: &str) -> Place {
+    let place = Place::new(name);
+    place.routes();
+    a_day(&place);
+    place
+}
+
+/// The ears at `place` with the launcher's hub, HUB001, naming its
+/// holders in `order`.
+fn launcher_ears(place: &Place, order: &[&str]) -> Ears {
+    ears_with(place, vec![Hub::new("launcher", "HUB001", order)])
+}
+
+/// A run whose send to FIT002 answers `first`, then one whose hub names
+/// its holders in `order`: the owners the retry gave the void's pain to.
+fn retried_after(name: &str, order: &[&str], first: Sent) -> Vec<String> {
+    let place = a_launcher_day(name);
+    let once = launcher_ears(&place, &["FIT002", "FIT003"]);
+    let tried = asked_in(&once, LAUNCHER_CELLS, |to| {
+        if to == "FIT002" { first } else { Sent::Went }
+    });
+    assert_eq!(
+        owners_of(&tried, VOIDS),
+        ["FIT002"],
+        "the void's pain didn't go first to the launcher's first holder: {tried:?}"
+    );
+    let then = launcher_ears(&place, order);
+    let retried = asked_in(&then, LAUNCHER_CELLS, |_| Sent::Went);
+    owners_of(&retried, VOIDS)
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn pains_put_to_a_hub_in_one_run_spread_by_least_held_each_need_its_own_id() {
+    let place = Place::new("hub-spread");
+    place.routes();
+    a_day(&place);
+    let froze = "the launcher froze again, wtf";
+    place.log(
+        "void",
+        "s-void",
+        &place.root.join("void"),
+        &[
+            user("v1", "2026-11-16T19:50:00.000Z", VOIDS),
+            user("v2", "2026-11-16T19:52:00.000Z", froze),
+        ],
+    );
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"busy"},
+        {"id":"s-void","address":"VOID01","state":"idle"},
+        {"id":"s-fit","address":"FIT002","state":"idle"},
+        {"id":"s-fit3","address":"FIT003","state":"idle"},
+        {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
+    let ears = ears_with(
+        &place,
+        vec![Hub::new("launcher", "HUB001", &["FIT002", "FIT003"])],
+    );
+    let asked = asked_in(&ears, cells, |_| Sent::Went);
+    let mut owners = [owners_of(&asked, VOIDS), owners_of(&asked, froze)].concat();
+    owners.sort_unstable();
+    assert_eq!(
+        owners,
+        ["FIT002", "FIT003"],
+        "two pains in one run weren't spread one to each holder: {asked:?}"
+    );
+    let needs = place.needs();
+    let ids: BTreeSet<&str> = needs.iter().filter_map(|n| n["need"].as_str()).collect();
+    assert_eq!(
+        (needs.len(), ids.len()),
+        (2, 2),
+        "two needs put in one run didn't each keep an id of its own: {needs:?}"
     );
 }
 
@@ -346,4 +534,43 @@ fn a_need_unkept_ahead_of_the_run_is_no_trouble() {
         None,
         "one dated ahead was carried"
     );
+}
+
+/// read's state of one session's turn begun at `enter` whose first call
+/// failed at the provider and was tried again three minutes on.
+pub(super) fn failed_at_the_provider(place: &Place, session: &str, enter: i64) {
+    let turns = json!([{"offset": 0, "enter": enter, "delivered": enter,
+        "calls": [{"start": enter + 500, "ms": 2000, "stop": "error"},
+                  {"start": enter + 180_000, "ms": 3000, "stop": "done"}],
+        "again": false, "correction": false, "status": false}]);
+    let name = format!("2026-11-16T10-00-00-000Z_{session}.jsonl");
+    let kept = json!({"reader": "r", "logs": {name: {"end": 0, "open": false, "turns": turns}}});
+    fs::write(place.root.join("state/pi-logs.json"), kept.to_string()).expect("written");
+}
+
+/// A stall the model's provider caused is its owner's, whichever session
+/// it hit: on 27 November two went to the sessions they stalled, and each
+/// answered that it couldn't fix a provider.
+#[test]
+fn a_stall_the_provider_caused_goes_to_the_providers_holder_not_its_session() {
+    for (hubs, to, why) in [
+        (
+            vec![Hub::new("provider", "HUB001", &["FIT002"])],
+            "FIT002",
+            "a hub holds the provider",
+        ),
+        (vec![], "ORCH01", "no hub holds the provider"),
+    ] {
+        let place = Place::new("hub-provider");
+        place.routes();
+        let said = [user("a", "2026-11-16T19:50:00.000Z", "make the bar green")];
+        place.log("src", "s-live", Path::new("/home/j/src"), &said);
+        failed_at_the_provider(&place, "s-live", 1_794_858_600_000);
+        let asked = asked_in(&ears_with(&place, hubs), HELD, |_| Sent::Went);
+        assert_eq!(
+            owners_of(&asked, "the provider failing"),
+            [to],
+            "{why}: the provider's stall went to another than its owner: {asked:?}"
+        );
+    }
 }

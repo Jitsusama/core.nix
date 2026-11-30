@@ -26,7 +26,7 @@ use update_to_main::config::{
     Batches, Busy, Config, Follow, Here, Holds, Hosted, Kept, Kind, Says, Session, Signers, Tools,
 };
 use update_to_main::line::{Applied, Line};
-use update_to_main::{ask, held, serve, update};
+use update_to_main::{ask, follow, held, serve, update};
 
 /// The shell the stand-ins run under: the build's own in Nix's sandbox,
 /// which has no /usr/bin/env.
@@ -292,6 +292,9 @@ impl World {
             batches: None,
             memory: root.join("meminfo"),
             silent_for: 2,
+            // A fetch that fails is tried as many times as on a machine, but at
+            // once, so one that can never succeed fails in no time.
+            fetch_again: vec![Duration::ZERO; update_to_main::git::FETCH_AGAIN.len()],
             tools: Tools {
                 git: program("git"),
                 gpg: program("gpg"),
@@ -403,11 +406,13 @@ impl World {
                      if [ -e \"$here/unit-fails\" ]; then echo 'warning: the following units \
                      failed: home-manager-joel.service' >&2; exit 4; fi\n\
                      echo \"$1\" >> {modes}\n\
-                     case \"$1\" in switch|boot) ln -sfn \"$here\" {boots};; esac\n\
+                     case \"$1\" in switch|boot)\n\
+                     ln -sfn \"$(readlink -f {profile})\" {boots};; esac\n\
                      case \"$1\" in switch|test) ln -sfn \"$here\" {running}\n\
                      echo \"restarting the following units: sshd.service\";; esac\n",
                     head = stand_in_head(),
                     modes = self.root.join("modes").display(),
+                    profile = self.config.profile.display(),
                     boots = self.root.join("boots").display(),
                     running = self.root.join("running").display()
                 ),
@@ -443,7 +448,9 @@ impl World {
     }
 
     /// The system the boot loader starts next, which only
-    /// switch-to-configuration's `switch` and `boot` set.
+    /// switch-to-configuration's `switch` and `boot` set, to what the
+    /// profile names then rather than to the system they were run from, as
+    /// lanzaboote's loader starts the profile's newest generation.
     fn boots(&self) -> PathBuf {
         fs::read_link(self.root.join("boots")).unwrap()
     }
@@ -1696,6 +1703,175 @@ fn going_back_to_a_checked_system_makes_it_the_boot_default_again() {
     );
 }
 
+/// A system of main's `commit` that boots as the booted system does, so
+/// its switch makes it the boot default at once, and whose health fails.
+fn unhealthy_booting_as_booted(world: &World, commit: &str) -> PathBuf {
+    let system = world.system(commit);
+    std::os::unix::fs::symlink(world.config.booted.join("initrd"), system.join("initrd")).unwrap();
+    fs::write(system.join("unhealthy"), "").unwrap();
+    system
+}
+
+/// A machine whose update-to-main made main's `zero` its boot default,
+/// then ran main's `one`, whose boot check failed, so it boots `zero`
+/// still; and main's `two`, whose switch makes it the boot default and
+/// whose health then fails. Gives `zero` and `two`.
+fn a_switch_failing_after_a_failed_boot_check(world: &mut World) -> (PathBuf, PathBuf) {
+    let booted = world.system("booted");
+    fs::write(booted.join("initrd"), "one").unwrap();
+    std::os::unix::fs::symlink(&booted, &world.config.booted).unwrap();
+    let zero = world.signed("zero");
+    std::os::unix::fs::symlink(booted.join("initrd"), world.system(&zero).join("initrd")).unwrap();
+    let (_, switched) = world.update();
+    assert!(
+        matches!(switched, Line::Done { boots: None, .. }),
+        "main's zero didn't switch: {switched:?}"
+    );
+    a_failed_boot_check(world);
+    let two = world.signed("two");
+    let failing = unhealthy_booting_as_booted(world, &two);
+    (world.system(&zero), failing)
+}
+
+/// The why of `ending`, an update that failed and went back.
+fn went_back(ending: &Line) -> &str {
+    let Line::Failed { why, .. } = ending else {
+        panic!("the unhealthy switch didn't fail: {ending:?}")
+    };
+    assert!(why.contains("went back to what it ran"), "{why}");
+    why
+}
+
+#[test]
+fn going_back_unchecked_puts_back_what_the_machine_booted_before() {
+    // Going back to a system whose boot check failed only activates it,
+    // so a switch that failed after making itself the boot default stayed
+    // it: the machine would next boot what had just failed.
+    let mut world = World::new();
+    let (zero, _) = a_switch_failing_after_a_failed_boot_check(&mut world);
+    let (_, failed) = world.update();
+    let why = went_back(&failed);
+    assert_eq!(
+        fs::canonicalize(world.boots()).unwrap(),
+        fs::canonicalize(&zero).unwrap(),
+        "going back left the switch that failed what the machine boots: {why}"
+    );
+    assert_eq!(
+        world.modes().last().map(String::as_str),
+        Some("boot"),
+        "what the machine booted before wasn't made the boot default again"
+    );
+    assert_eq!(
+        fs::canonicalize(&world.config.profile).unwrap(),
+        fs::canonicalize(&zero).unwrap(),
+        "the profile, which a loader boots the newest of, didn't name what it booted before"
+    );
+}
+
+#[test]
+fn a_healthy_switch_is_what_going_back_unchecked_puts_back() {
+    let mut world = World::new();
+    a_switch_failing_after_a_failed_boot_check(&mut world);
+    world.update();
+    let three = world.signed("three");
+    let healthy = world.system(&three);
+    std::os::unix::fs::symlink(world.config.booted.join("initrd"), healthy.join("initrd")).unwrap();
+    let (_, switched) = world.update();
+    assert!(
+        matches!(switched, Line::Done { boots: None, .. }),
+        "main's three didn't switch: {switched:?}"
+    );
+    let four = world.signed("four");
+    a_new_initrd(&mut world, &four, "exit 1");
+    let (_, unchecked) = world.update();
+    assert!(
+        matches!(unchecked, Line::Done { boots: Some(_), .. }),
+        "main's four didn't fail its boot check: {unchecked:?}"
+    );
+    let five = world.signed("five");
+    unhealthy_booting_as_booted(&world, &five);
+    let (_, failed) = world.update();
+    let why = went_back(&failed);
+    assert_eq!(
+        fs::canonicalize(world.boots()).unwrap(),
+        fs::canonicalize(&healthy).unwrap(),
+        "going back didn't put back the boot default the healthy switch made: {why}"
+    );
+}
+
+#[test]
+fn a_boot_default_set_by_hand_since_is_left_be_and_said() {
+    // A switch by hand moves the boot default to the person's choice, so
+    // the one update-to-main kept before it is no longer what to go back to.
+    let mut world = World::new();
+    let (_, two) = a_switch_failing_after_a_failed_boot_check(&mut world);
+    let by_hand = world.system("by-hand");
+    for link in [world.config.profile.clone(), world.root.join("boots")] {
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&by_hand, &link).unwrap();
+    }
+    let (_, failed) = world.update();
+    let why = went_back(&failed);
+    assert!(
+        why.contains("the profile moved outside update-to-main"),
+        "going back didn't say why it left the boot default be: {why}"
+    );
+    assert_eq!(
+        fs::canonicalize(world.boots()).unwrap(),
+        fs::canonicalize(&two).unwrap(),
+        "going back moved a boot default the profile no longer named: {why}"
+    );
+}
+
+#[test]
+fn a_switch_cut_off_after_it_moved_the_profile_still_puts_back_the_boot_default() {
+    // update-to-main moves the profile itself before a switch ends, so a
+    // daemon cut off between the two left the profile its own, not a hand's.
+    let mut world = World::new();
+    let (zero, two) = a_switch_failing_after_a_failed_boot_check(&mut world);
+    let one = world.running();
+    let moved = [
+        world.config.profile.clone(),
+        world.root.join("boots"),
+        world.root.join("running"),
+    ];
+    for link in moved {
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&two, &link).unwrap();
+    }
+    fs::write(
+        world.config.state.join("switching.json"),
+        serde_json::json!({ "system": two, "previous": one }).to_string(),
+    )
+    .unwrap();
+    let (_, failed) = world.update();
+    let why = went_back(&failed);
+    assert_eq!(
+        fs::canonicalize(world.boots()).unwrap(),
+        fs::canonicalize(&zero).unwrap(),
+        "a switch cut off after moving the profile left the one that failed the boot default: {why}"
+    );
+}
+
+#[test]
+fn a_boot_default_collected_since_is_said_left_to_the_switch_that_failed() {
+    let mut world = World::new();
+    let (zero, two) = a_switch_failing_after_a_failed_boot_check(&mut world);
+    fs::remove_dir_all(&zero).unwrap();
+    let (_, failed) = world.update();
+    let why = went_back(&failed);
+    let next = format!("boots {} next", two.display());
+    assert!(
+        why.contains(&next) && why.contains("is gone from the store"),
+        "going back didn't say the machine boots the switch that failed next: {why}"
+    );
+    assert_eq!(
+        fs::canonicalize(world.boots()).unwrap(),
+        fs::canonicalize(&two).unwrap(),
+        "{why}"
+    );
+}
+
 #[test]
 fn a_rollback_by_hand_to_what_it_booted_is_no_boot() {
     let mut world = World::new();
@@ -2242,6 +2418,182 @@ fn the_socket_is_only_its_groups_to_write() {
     assert_eq!(meta.mode() & 0o777, 0o660);
     // SAFETY: getgid can't fail.
     assert_eq!(meta.gid(), unsafe { libc::getgid() });
+}
+
+/// A 404 from main's host says it doesn't know a held commit only when the
+/// same token shows it main's head: a token that can't see the repository
+/// is answered 404 for every commit, so a token command giving one to the
+/// hold's ask alone would lift a hold of main's own commit.
+#[test]
+fn a_token_that_cant_see_main_lifts_no_hold_of_main_s_commit() {
+    let world = api_on(World::hosted_from(following(), blinded_token));
+    let pinned = world.core_commit("pinned", true);
+    let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
+    let one = world.hosted_commit("one", Some(&pinning(&pinned)));
+    world.answer();
+    world.system(&one);
+    assert_eq!(world.update().1, following_done(&one, &pinned));
+    // Core's copy holds main's history, as a push of it into core's
+    // repository would leave it, so the hold is one an input's copy has.
+    let origin = format!("file://{}", world.origin.display());
+    let copy = world.config.follows_folder().join("core.git");
+    git(&copy, &["fetch", "--quiet", &origin, "main"]);
+    held::ask(&world.config, &format!("hold {zero}"), Some(1000));
+    let two = world.hosted_commit("two", Some(&pinning(&pinned)));
+    world.answer();
+    world.system(&two);
+    let kept = world.config.reads().join(&two);
+    let blind = format!("{zero} {two} {}", kept.display());
+    fs::write(world.root.join("blind"), blind).unwrap();
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a token that couldn't see main lifted the hold of main's own commit")
+    };
+    assert!(
+        why.contains("couldn't be told"),
+        "a hold judged with a token that couldn't see main was refused for another reason: {why}"
+    );
+    assert!(
+        why.contains(&format!("the host didn't show main at {}", &two[..12])),
+        "a hold judged with a token that couldn't see main didn't say so: {why}"
+    );
+}
+
+/// A host that times out on the hold's comparison, and again on showing
+/// main, has said nothing of the token: the hold stays untold, in the
+/// host's own words for both asks, rather than as a token that can't see
+/// main, which would send a person after the wrong fault.
+#[test]
+fn a_host_timing_out_on_a_hold_says_so_rather_than_blaming_the_token() {
+    let mut world = api_on(World::hosted_from(following(), counted_token));
+    world.config.tools.curl = slowed_curl(&world.root);
+    let pinned = world.core_commit("pinned", true);
+    let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
+    let one = world.hosted_commit("one", Some(&pinning(&pinned)));
+    world.answer();
+    world.system(&one);
+    assert_eq!(world.update().1, following_done(&one, &pinned));
+    let origin = format!("file://{}", world.origin.display());
+    let copy = world.config.follows_folder().join("core.git");
+    git(&copy, &["fetch", "--quiet", &origin, "main"]);
+    held::ask(&world.config, &format!("hold {zero}"), Some(1000));
+    let two = world.hosted_commit("two", Some(&pinning(&pinned)));
+    world.answer();
+    world.system(&two);
+    let kept = world.config.reads().join(&two);
+    fs::write(world.root.join("slow"), kept.display().to_string()).unwrap();
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a host that timed out lifted the hold of main's own commit")
+    };
+    assert!(
+        why.contains("couldn't be told"),
+        "a hold the host timed out on was refused for another reason: {why}"
+    );
+    assert_eq!(
+        why.matches("(exit status: 28)").count(),
+        2,
+        "a hold the host timed out on didn't say how both asks failed: {why}"
+    );
+    assert!(
+        !why.contains("to the account's token"),
+        "a host that timed out was blamed on the token: {why}"
+    );
+}
+
+/// A host that refuses the account's token on the hold's comparison, and
+/// again on showing main, has said what is wrong: the hold stays untold,
+/// and the stop says the token was refused, rather than give curl's two
+/// bare failures, which send a person after the host.
+#[test]
+fn a_host_refusing_the_token_on_a_hold_says_so() {
+    for code in ["401", "403"] {
+        let mut world = api_on(World::hosted_from(following(), counted_token));
+        world.config.tools.curl = refusing_curl(&world.root, code);
+        let pinned = world.core_commit("pinned", true);
+        let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
+        let one = world.hosted_commit("one", Some(&pinning(&pinned)));
+        world.answer();
+        world.system(&one);
+        assert_eq!(world.update().1, following_done(&one, &pinned));
+        let origin = format!("file://{}", world.origin.display());
+        let copy = world.config.follows_folder().join("core.git");
+        git(&copy, &["fetch", "--quiet", &origin, "main"]);
+        held::ask(&world.config, &format!("hold {zero}"), Some(1000));
+        let two = world.hosted_commit("two", Some(&pinning(&pinned)));
+        world.answer();
+        world.system(&two);
+        let kept = world.config.reads().join(&two);
+        fs::write(world.root.join("refuse"), kept.display().to_string()).unwrap();
+        let Line::Refused { why, .. } = world.update().1 else {
+            panic!("a host that refused the token with {code} lifted the hold of main's commit")
+        };
+        assert!(
+            why.contains("couldn't be told"),
+            "a hold the host refused the token on with {code} was refused for another reason: {why}"
+        );
+        assert!(
+            why.contains(&format!(
+                "the host refused the account's token ({code}) when asked for main at {}",
+                &two[..12]
+            )),
+            "a host that refused the token with {code} didn't say so: {why}"
+        );
+    }
+}
+
+/// A curl that, once the world's `refuse` file names where the read of a
+/// head's folder is kept and that read is there, is answered `code` for
+/// every ask, as a host refusing the account's token answers.
+fn refusing_curl(world_root: &Path, code: &str) -> PathBuf {
+    let root = world_root.display();
+    let refusing = world_root.join("refusing-curl");
+    write_program(
+        &refusing,
+        &format!(
+            "{}\nif [ -e {root}/refuse ]; then read -r kept < {root}/refuse; \
+             if [ -e \"$kept\" ]; then \
+             echo 'https://api.example/repos/kestrel/core answered {code}'; \
+             echo 'curl: (22) The requested URL returned error: {code}' >&2; exit 22; \
+             fi; fi; exec {} \"$@\"\n",
+            stand_in_head(),
+            program("curl").display()
+        ),
+    );
+    refusing
+}
+
+/// A curl that, once the world's `slow` file names where the read of a
+/// head's folder is kept and that read is there, times out on every ask,
+/// as curl does past its `--max-time`.
+fn slowed_curl(world_root: &Path) -> PathBuf {
+    let root = world_root.display();
+    let slowed = world_root.join("slowed-curl");
+    write_program(
+        &slowed,
+        &format!(
+            "{}\nif [ -e {root}/slow ]; then read -r kept < {root}/slow; \
+             if [ -e \"$kept\" ]; then \
+             echo 'curl: (28) Operation timed out after 60001 milliseconds' >&2; exit 28; \
+             fi; fi; exec {} \"$@\"\n",
+            stand_in_head(),
+            program("curl").display()
+        ),
+    );
+    slowed
+}
+
+/// A token command that gives a token, and once the world's `blind` file
+/// names a held commit, a head and where the read of that head's folder is
+/// kept, gives every ask after the read a token that can't see main: the
+/// host's answers for that head, and for how it stands with the held
+/// commit, are gone.
+fn blinded_token(world_root: &Path) -> String {
+    let root = world_root.display();
+    format!(
+        "if [ -e {root}/blind ]; then read -r held head kept < {root}/blind; \
+         if [ -e \"$kept\" ]; then \
+         rm -f {root}/api/git/commits/$head {root}/api/compare/$held...$head; \
+         fi; fi; echo a-token"
+    )
 }
 
 /// A token command that counts its asks and gives a token.
@@ -2952,6 +3304,359 @@ fn a_main_the_host_says_doesnt_descend_is_refused() {
     assert!(!world.checkout_has(&two), "the checkout was fetched");
 }
 
+/// A main the checkout holds without the commit last switched to, read
+/// from the host and never fetched, is asked of the host, which says it
+/// descends, rather than refused as a history gone another way.
+#[test]
+fn a_main_whose_last_commit_the_checkout_lacks_is_asked_of_the_host() {
+    let world = with_api();
+    let one = world.hosted_commit("one", None);
+    world.answer();
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "the first head wasn't read");
+    let two = world.hosted_commit("two", None);
+    world.answer();
+    assert_eq!(
+        shallow_checkout(&world),
+        two,
+        "the checkout wasn't fetched to two"
+    );
+    assert!(
+        !world.checkout_has(&one),
+        "the checkout wasn't left holding two without one"
+    );
+    world.system(&two);
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "a main descending from what the machine ran was refused for a commit the checkout lacks"
+    );
+}
+
+/// Leaves the account's checkout holding main's head alone, as a fetch
+/// of part of its history does, and gives that head.
+fn shallow_checkout(world: &World) -> String {
+    let checkout = &world.config.hosted.as_ref().unwrap().checkout;
+    git(
+        checkout,
+        &[
+            "fetch",
+            "--quiet",
+            "--depth=1",
+            "origin",
+            "+main:refs/shallow",
+        ],
+    );
+    git(checkout, &["rev-parse", "refs/shallow"])
+        .trim()
+        .to_owned()
+}
+
+/// A main gone another way from what the machine ran, whose head the
+/// checkout holds without what it ran, is refused on the host's word.
+#[test]
+fn a_main_the_host_says_went_another_way_is_refused_though_the_checkout_lacks_its_past() {
+    let world = with_api();
+    let start = world.unsigned("start");
+    let one = world.hosted_commit("one", None);
+    world.answer();
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "the first head wasn't read");
+    git(&world.origin, &["reset", "--quiet", "--hard", &start]);
+    let two = world.hosted_commit("two", None);
+    world.answer();
+    assert_eq!(
+        shallow_checkout(&world),
+        two,
+        "the checkout wasn't fetched to two"
+    );
+    assert!(
+        !world.checkout_has(&one),
+        "the checkout held what the machine ran"
+    );
+    world.system(&two);
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a main the host says went another way wasn't refused: {ending:?}")
+    };
+    assert!(
+        why.contains("doesn't descend"),
+        "refused for another reason: {why}"
+    );
+}
+
+/// A held commit main holds, which the checkout lacks below the head it
+/// holds, is asked of the host rather than judged not in main.
+#[test]
+fn a_held_commit_the_checkout_lacks_is_asked_of_the_host() {
+    let world = with_api();
+    let stopped = world.hosted_commit("stopped", None);
+    world.answer();
+    world.system(&stopped);
+    assert_eq!(
+        world.update().1,
+        done(&stopped),
+        "the first head wasn't read"
+    );
+    held::ask(&world.config, &format!("hold {stopped}"), Some(1000));
+    let two = world.hosted_commit("two", None);
+    world.answer();
+    assert_eq!(
+        shallow_checkout(&world),
+        two,
+        "the checkout wasn't fetched to two"
+    );
+    assert!(
+        !world.checkout_has(&stopped),
+        "the checkout held the held commit"
+    );
+    world.system(&two);
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a main holding a held commit the checkout lacks wasn't refused: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &two[..12])),
+        "refused without the host saying main holds it: {why}"
+    );
+}
+
+/// With no host to ask, a copy that can't walk between two commits it
+/// holds says so, rather than that main went another way: on 26 November
+/// that refusal read as a rewritten main and hid the copy's gap.
+#[test]
+fn a_copy_that_cant_walk_with_no_host_to_ask_says_so() {
+    let world = World::hosted_from(World::new(), counted_token);
+    let one = world.hosted_commit("one", None);
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "the first head wasn't read");
+    let between = world.hosted_commit("between", None);
+    let two = world.hosted_commit("two", None);
+    let checkout = &world.config.hosted.as_ref().unwrap().checkout;
+    git(
+        checkout,
+        &["fetch", "--quiet", "origin", "+main:refs/whole"],
+    );
+    let object = checkout
+        .join(".git/objects")
+        .join(&between[..2])
+        .join(&between[2..]);
+    fs::remove_file(&object).expect("the commit between wasn't a loose object to remove");
+    world.system(&two);
+    let ending = world.update().1;
+    assert!(
+        matches!(&ending, Line::Failed { why, .. } if why.contains("main's history")),
+        "a copy that couldn't walk between the two was said to show another way: {ending:?}"
+    );
+}
+
+/// A copy holding both commits that can't walk the history between them
+/// asks the host, rather than failing the update on its own error.
+#[test]
+fn a_copy_that_cant_walk_between_two_commits_asks_the_host() {
+    let world = with_api();
+    let one = world.hosted_commit("one", None);
+    world.answer();
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "the first head wasn't read");
+    let between = world.hosted_commit("between", None);
+    let two = world.hosted_commit("two", None);
+    world.answer();
+    let checkout = &world.config.hosted.as_ref().unwrap().checkout;
+    git(
+        checkout,
+        &["fetch", "--quiet", "origin", "+main:refs/whole"],
+    );
+    let object = checkout
+        .join(".git/objects")
+        .join(&between[..2])
+        .join(&between[2..]);
+    fs::remove_file(&object).expect("the commit between wasn't a loose object to remove");
+    assert!(
+        world.checkout_has(&one) && world.checkout_has(&two),
+        "the checkout didn't hold both ends"
+    );
+    world.system(&two);
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "a copy that couldn't walk between the two failed the update rather than asking"
+    );
+}
+
+/// With no host to ask, a held commit the checkout lacks below the head
+/// it holds can't be told held or not, so it stops the update: a copy
+/// holding part of main's history proves nothing by lacking it.
+#[test]
+fn a_held_commit_the_checkout_lacks_with_no_host_to_ask_stops_main() {
+    // Nothing has read main yet, so the checkout holds only the head a
+    // fetch of part of its history brought.
+    let world = World::hosted_from(World::new(), counted_token);
+    let stopped = world.hosted_commit("stopped", None);
+    let two = world.hosted_commit("two", None);
+    held::ask(&world.config, &format!("hold {stopped}"), Some(1000));
+    assert_eq!(
+        shallow_checkout(&world),
+        two,
+        "the checkout wasn't fetched to two"
+    );
+    assert!(
+        !world.checkout_has(&stopped),
+        "the checkout held the held commit"
+    );
+    world.system(&two);
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a held commit the checkout lacks, with no host, let main through: {ending:?}")
+    };
+    assert!(
+        why.contains("couldn't be told") && why.contains("no host's API"),
+        "a held commit the checkout lacks wasn't said untold for want of a host: {why}"
+    );
+}
+
+/// With no host to ask, a checkout fetched whole holds every commit before
+/// main's head, so a held commit it lacks isn't main's and main switches:
+/// a hold on a branch's commit not merged yet keeps nothing else off.
+#[test]
+fn a_held_commit_a_whole_checkout_lacks_with_no_host_to_ask_lets_main_through() {
+    let world = World::hosted_from(World::new(), counted_token);
+    world.hosted_commit("one", None);
+    let two = world.hosted_commit("two", None);
+    let unmerged = "d".repeat(40);
+    held::ask(&world.config, &format!("hold {unmerged}"), Some(1000));
+    world.system(&two);
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "a held commit a whole checkout lacks, with no host, stopped main"
+    );
+}
+
+/// A main rewritten past what the machine ran, both of which root's copy
+/// holds, is refused on the copy's own walk: a host that can't say how
+/// they stand mustn't turn the refusal into a failed update.
+#[test]
+fn a_main_the_copy_shows_went_another_way_is_refused_without_the_host() {
+    let world = with_api();
+    let start = world.unsigned("start");
+    let one = world.hosted_commit("one", None);
+    world.answer();
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "the first head wasn't read");
+    // The checkout holds what the machine ran and the rewritten head both,
+    // whole, as a person's own fetches would leave it.
+    let checkout = world.config.hosted.as_ref().unwrap().checkout.clone();
+    git(&checkout, &["fetch", "--quiet", "origin", "+main:refs/ran"]);
+    git(&world.origin, &["reset", "--quiet", "--hard", &start]);
+    // The host is never told of two, so asking it how two stands fails.
+    let two = world.hosted_commit("two", None);
+    git(
+        &checkout,
+        &["fetch", "--quiet", "origin", "+main:refs/rewritten"],
+    );
+    assert!(
+        world.checkout_has(&one) && world.checkout_has(&two),
+        "the checkout didn't hold both ends"
+    );
+    world.system(&two);
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a main the copy shows went another way wasn't refused: {ending:?}")
+    };
+    assert!(
+        why.contains("doesn't descend"),
+        "refused for another reason: {why}"
+    );
+}
+
+/// A hold on a commit nobody can say main holds stops the update, and the
+/// stop says how to let it through.
+#[test]
+fn a_hold_that_cant_be_told_says_how_to_lift_it() {
+    let world = with_api();
+    let one = world.hosted_commit("one", None);
+    world.answer();
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "the first head wasn't read");
+    let nobody = "d".repeat(40);
+    held::ask(&world.config, &format!("hold {nobody}"), Some(1000));
+    let two = world.hosted_commit("two", None);
+    world.answer();
+    world.system(&two);
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a hold that couldn't be told let main through: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!("update-to-main lift {nobody}")),
+        "a hold that couldn't be told didn't say how to lift it: {why}"
+    );
+    held::ask(&world.config, &format!("lift {nobody}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "lifting a hold that couldn't be told didn't let main through"
+    );
+}
+
+/// A hold stops main whose inputs can't be read, as one that can't be told
+/// does, and the stop says how to let it through as that one's does, since
+/// it too stops every update until a person lifts the hold.
+#[test]
+fn a_hold_beside_a_lock_that_cant_be_read_says_how_to_lift_it() {
+    let world = following();
+    let head = world.signed("one");
+    let nobody = "d".repeat(40);
+    held::ask(&world.config, &format!("hold {nobody}"), Some(1000));
+    let why = held::stops(
+        &world.config,
+        &head,
+        &BTreeMap::new(),
+        &mut held::Copies::default(),
+    )
+    .expect("a hold beside a lock that couldn't be read let main through");
+    assert!(
+        why.contains("couldn't be read"),
+        "a hold beside a lock that couldn't be read was stopped for another reason: {why}"
+    );
+    assert!(
+        why.contains(&format!("; `update-to-main lift {nobody}` lets it through")),
+        "a hold beside a lock that couldn't be read didn't say how to lift it: {why}"
+    );
+}
+
+/// Every hold stops main whose inputs can't be read, since none can be
+/// judged, so the stop names each and how to lift each: lifting the one
+/// it named would leave the next to stop the update in its place.
+#[test]
+fn holds_beside_a_lock_that_cant_be_read_say_how_to_lift_each() {
+    let world = following();
+    let head = world.signed("one");
+    let first = "d".repeat(40);
+    let second = "e".repeat(40);
+    for hold in [&first, &second] {
+        held::ask(&world.config, &format!("hold {hold}"), Some(1000));
+    }
+    let why = held::stops(
+        &world.config,
+        &head,
+        &BTreeMap::new(),
+        &mut held::Copies::default(),
+    )
+    .expect("holds beside a lock that couldn't be read let main through");
+    assert!(
+        why.contains(&format!("{}, {} are held", &first[..12], &second[..12])),
+        "holds beside a lock that couldn't be read didn't name each: {why}"
+    );
+    assert!(
+        why.contains(&format!(
+            "; `update-to-main lift {first}` and `update-to-main lift {second}` let them through"
+        )),
+        "holds beside a lock that couldn't be read didn't say how to lift each: {why}"
+    );
+}
+
 /// A hosted world whose account names the commit that last changed the
 /// folder with the shell command `changed` gives for the world's folder.
 fn with_changed(changed: impl Fn(&Path) -> String) -> World {
@@ -3227,15 +3932,60 @@ fn following() -> World {
             repository: format!("file://{}", core.display()),
             branch: "main".to_owned(),
             signers: world.config.signers.clone(),
+            asked: false,
         },
     );
     world
 }
 
+/// A world, `world`, whose input core has an input of its own, mycelium,
+/// in a repository of its own, that moves only when an ask names it.
+fn asking_nested(mut world: World) -> World {
+    let mycelium = world.root.join("mycelium");
+    fs::create_dir_all(&mycelium).unwrap();
+    git(&mycelium, &["init", "--quiet", "--initial-branch=main"]);
+    world.config.follows.insert(
+        NESTED.to_owned(),
+        Follow {
+            repository: format!("file://{}", mycelium.display()),
+            branch: "main".to_owned(),
+            signers: world.config.signers.clone(),
+            asked: true,
+        },
+    );
+    world
+}
+
+/// The input of core's that `asking_nested` follows, by its path.
+const NESTED: &str = "core/mycelium";
+
 impl World {
     /// Commits to core's main, signed by the trusted key or not.
     fn core_commit(&self, message: &str, signed: bool) -> String {
+        self.commit_in("core", message, signed)
+    }
+
+    /// Commits to core's main a signed commit whose lock pins mycelium at
+    /// `pinned`.
+    fn core_pinning(&self, message: &str, pinned: &str) -> String {
+        let lock = serde_json::json!({
+            "nodes": {
+                "root": { "inputs": { "mycelium": "mycelium" } },
+                "mycelium": { "locked": { "type": "github", "rev": pinned } },
+            },
+            "root": "root",
+            "version": 7,
+        });
         let core = self.root.join("core");
+        fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+        git(&core, &["add", "flake.lock"]);
+        self.core_commit(message, true)
+    }
+
+    /// Commits to the repository `name` under the world's root, signed by
+    /// the trusted key or not.
+    fn commit_in(&self, name: &str, message: &str, signed: bool) -> String {
+        let core = self.root.join(name);
         fs::write(core.join("file"), message).unwrap();
         git(&core, &["add", "file"]);
         let key = format!("user.signingkey={}", self.key.display());
@@ -3256,6 +4006,23 @@ impl World {
     }
 }
 
+/// A lock pinning core at `core` and core's own mycelium at `mycelium`.
+fn pinning_nested(core: &str, mycelium: &str) -> String {
+    serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "core": "core" } },
+            "core": {
+                "inputs": { "mycelium": "mycelium" },
+                "locked": { "type": "github", "rev": core },
+            },
+            "mycelium": { "locked": { "type": "github", "rev": mycelium } },
+        },
+        "root": "root",
+        "version": 7,
+    })
+    .to_string()
+}
+
 /// A lock pinning core at `pinned`.
 fn pinning(pinned: &str) -> String {
     serde_json::json!({
@@ -3270,6 +4037,12 @@ fn pinning(pinned: &str) -> String {
 }
 
 fn following_done(commit: &str, core: &str) -> Line {
+    done_following(commit, &[("core", core)])
+}
+
+/// The line ending an update of main at `commit` with each input named in
+/// `followed` at its commit.
+fn done_following(commit: &str, followed: &[(&str, &str)]) -> Line {
     let Line::Done {
         commit,
         applied,
@@ -3286,7 +4059,10 @@ fn following_done(commit: &str, core: &str) -> Line {
         restart,
         restarted,
         boots: None,
-        followed: BTreeMap::from([("core".to_owned(), core.to_owned())]),
+        followed: followed
+            .iter()
+            .map(|(name, commit)| ((*name).to_owned(), (*commit).to_owned()))
+            .collect(),
     }
 }
 
@@ -3464,6 +4240,1678 @@ fn an_ask_at_a_commit_behind_what_was_followed_or_of_no_followed_input_is_refuse
         "refused for another reason: {why}"
     );
     assert_eq!(world.builds(), built, "a refused ask built something");
+}
+
+#[test]
+fn an_input_asked_for_moves_only_when_asked_and_stays_till_the_lock_passes_it() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(
+        world.update().1,
+        done(&head),
+        "an input asked for moved with no ask naming it"
+    );
+    assert!(
+        !world.root.join("overridden").exists(),
+        "a plain ask overrode an input asked for"
+    );
+    world.system(&format!("{head}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&head, &[(NESTED, &wanted)])
+    );
+    let overridden = world.read("overridden");
+    assert!(
+        overridden.starts_with(&format!("{NESTED} git+file://"))
+            && overridden.trim().ends_with(&format!("rev={wanted}")),
+        "the build wasn't given core's mycelium at the commit asked for: {overridden}"
+    );
+    let newer = world.commit_in("mycelium", "newer", true);
+    // Matched on what it judges, so a field the line gains elsewhere doesn't
+    // change what this case asks.
+    let kept = BTreeMap::from([(NESTED.to_owned(), wanted.clone())]);
+    let ending = world.update().1;
+    assert!(
+        matches!(&ending, Line::Unchanged { commit, followed, .. }
+            if *commit == head && *followed == kept),
+        "a plain ask didn't keep mycelium where it was asked, past the lock's pin: {ending:?}"
+    );
+    // A lock caught up with what was asked rules again, while the ask is
+    // still kept, so it is the lock's pin that lets it go.
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &wanted),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let caught_up = world.signed("two");
+    world.system(&caught_up);
+    assert_eq!(
+        world.update().1,
+        done(&caught_up),
+        "mycelium was still overridden once the lock pinned what was asked"
+    );
+    world.system(&format!("{caught_up}+{newer}"));
+    assert_eq!(
+        world.update_at(NESTED, &newer),
+        done_following(&caught_up, &[(NESTED, &newer)]),
+        "an ask at mycelium past the lock's pin wasn't built"
+    );
+    // A lock gone off the line of what was asked rules again, rather than
+    // refusing every update with no ask able to clear it.
+    let mycelium = world.root.join("mycelium");
+    git(&mycelium, &["checkout", "--quiet", "-b", "side", &pinned]);
+    let side = world.commit_in("mycelium", "side", true);
+    git(&mycelium, &["checkout", "--quiet", "main"]);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &side),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let aside = world.signed("aside");
+    world.system(&aside);
+    assert_eq!(
+        world.update().1,
+        done(&aside),
+        "mycelium was held where it was asked once the lock pinned it off that line"
+    );
+}
+
+/// The follower doesn't look where an input followed only when asked is,
+/// since its moving is no reason to ask: a repository of its out of reach
+/// would otherwise fail every look.
+#[test]
+fn the_follower_doesnt_look_at_an_input_followed_only_when_asked() {
+    let world = asking_nested(World::new());
+    world.signed("one");
+    fs::rename(
+        world.root.join("mycelium"),
+        world.root.join("mycelium-gone"),
+    )
+    .unwrap();
+    let heads = follow::heads(&world.config, None);
+    assert!(
+        heads
+            .as_ref()
+            .is_ok_and(|heads| !heads.contains_key(NESTED)),
+        "the follower looked at an input followed only when asked: {heads:?}"
+    );
+}
+
+/// A person's `ask --at INPUT=COMMIT` reaches the socket in the words it
+/// reads, so the update is built with the input at that commit.
+#[test]
+fn an_ask_at_an_input_s_commit_from_the_command_line_builds_it() {
+    let world = following();
+    let pinned = world.core_commit("pinned", true);
+    let wanted = world.core_commit("wanted", true);
+    world.core_commit("newer", true);
+    let head = world.signed_pinning("one", &pinned);
+    world.system(&format!("{head}+{wanted}"));
+    let socket = serving(&world);
+    let asked = Command::new(env!("CARGO_BIN_EXE_update-to-main"))
+        .args(["ask", "--socket"])
+        .arg(&socket)
+        .args(["--at", &format!("core={wanted}")])
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&asked.stdout);
+    assert!(
+        asked.status.success(),
+        "an ask at core's commit failed: {said}{}",
+        String::from_utf8_lossy(&asked.stderr)
+    );
+    let ending: Option<Line> = said
+        .lines()
+        .last()
+        .and_then(|l| serde_json::from_str(l).ok());
+    assert_eq!(
+        ending,
+        Some(done_following(&head, &[("core", &wanted)])),
+        "an ask at core's commit wasn't built at it: {said}"
+    );
+}
+
+/// An ask cut off at the most the socket reads is refused as cut off, so
+/// the inputs past the cut aren't lost from an ask that seems whole.
+#[test]
+fn the_socket_refuses_an_ask_cut_off_at_the_most_it_reads() {
+    use std::io::{BufRead, BufReader, Write};
+    let world = following();
+    let socket = serving(&world);
+    let pairs = format!(" core {}", "a".repeat(40)).repeat(30);
+    // Exactly the most it reads, so nothing is left unread on the socket.
+    let ask = &format!("update at{pairs}")[..1024];
+    let mut stream = std::os::unix::net::UnixStream::connect(&socket).unwrap();
+    stream.write_all(ask.as_bytes()).unwrap();
+    let mut answer = String::new();
+    BufReader::new(&stream).read_line(&mut answer).unwrap();
+    assert!(
+        answer.contains("an ask is at most 1024 bytes"),
+        "an ask cut off at the most the socket reads wasn't refused as cut off: {answer}"
+    );
+}
+
+#[test]
+fn an_input_asked_for_is_let_go_once_the_lock_no_longer_has_it() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&format!("{head}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&head, &[(NESTED, &wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+    fs::write(world.origin.join("flake.lock"), pinning(&core)).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let dropped = world.signed("two");
+    world.system(&dropped);
+    assert_eq!(
+        world.update().1,
+        done(&dropped),
+        "a lock without mycelium didn't let go of the ask kept for it"
+    );
+}
+
+/// A lock that no longer has a followed input builds without it, so the
+/// follow is left out rather than failing every update, the one that would
+/// switch to a config without it included; an ask at it is refused.
+#[test]
+fn a_follow_its_lock_no_longer_has_is_left_out_and_no_ask_may_name_it() {
+    let mut world = asking_nested(World::new());
+    if let Some(follow) = world.config.follows.get_mut(NESTED) {
+        follow.asked = false;
+    }
+    let mycelium = world.commit_in("mycelium", "one", true);
+    let core = "c".repeat(40);
+    fs::write(world.origin.join("flake.lock"), pinning(&core)).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(
+        world.update().1,
+        done(&head),
+        "a follow its lock doesn't have failed the update"
+    );
+    let Line::Refused { why, .. } = world.update_at(NESTED, &mycelium) else {
+        panic!("an ask at an input the lock doesn't have wasn't refused")
+    };
+    assert!(
+        why.contains("isn't in the lock"),
+        "an ask at an input the lock doesn't have was refused for another reason: {why}"
+    );
+}
+
+/// An ask at an input that moves only when asked, whose switch waits for a
+/// hold, is built again by the next update rather than undone by it: its
+/// commit is remembered only once it switches.
+#[test]
+fn an_ask_waiting_for_a_hold_is_kept_by_the_next_update_and_switched_when_granted() {
+    let mut world = asking_nested(World::new());
+    hold_the_daemon(&mut world, "old");
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    daemon_unit(&world.system(&format!("{one}+{wanted}")), "new");
+    let Line::Refused { why, .. } = world.update_at(NESTED, &wanted) else {
+        panic!("an ask restarting a held daemon didn't wait for a hold")
+    };
+    assert!(why.starts_with(update::NEEDS_HOLD), "{why}");
+    let two = world.signed("two");
+    daemon_unit(&world.system(&two), "old");
+    let waits = world.system(&format!("{two}+{wanted}"));
+    daemon_unit(&waits, "new");
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("the next update undid the ask that waited for a hold")
+    };
+    assert!(why.starts_with(update::NEEDS_HOLD), "{why}");
+    fs::write(world.root.join("given"), "").unwrap();
+    assert_eq!(
+        world.update().1,
+        done_following(&two, &[(NESTED, &wanted)]),
+        "the grant didn't switch to mycelium at the commit asked for"
+    );
+    assert_eq!(
+        world.running(),
+        waits,
+        "the grant switched to another build"
+    );
+}
+
+/// A daemon cut off mid-switch, as a Mac's activation cuts its own, keeps
+/// the ask that switch was for: the next update builds the asked commit
+/// again rather than take the input back to its pin, which would restart
+/// it twice with nobody told.
+#[test]
+fn an_ask_whose_switch_was_left_unended_is_kept_by_the_next_update() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&"c".repeat(40), &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    // The asked system's switch keeps a copy of the begun switch's record,
+    // so the case can leave that record as a daemon cut off would.
+    let asked = world.system(&format!("{one}+{wanted}"));
+    let begun = world.config.state.join("switching.json");
+    let left = world.root.join("left.json");
+    let switch = asked.join("bin/switch-to-configuration");
+    let script = fs::read_to_string(&switch).unwrap();
+    let copied = format!("{script}cp {} {}\n", begun.display(), left.display());
+    write_program(&switch, &copied);
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&one, &[(NESTED, &wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+    // Cut off once its activation ran, before the switch ended: the record
+    // of it is left, and what it followed was never remembered.
+    fs::copy(&left, &begun).unwrap();
+    fs::write(world.config.followed_file(), "{}").unwrap();
+    let two = world.signed("two");
+    world.system(&two);
+    world.system(&format!("{two}+{wanted}"));
+    assert_eq!(
+        world.update().1,
+        done_following(&two, &[(NESTED, &wanted)]),
+        "an ask whose switch was left unended was taken back to its pin"
+    );
+}
+
+/// A hold of a commit of an input left at its lock's pin is judged in its
+/// own repository, by whether the pin holds it: main's host knows no other
+/// repository's commits.
+#[test]
+fn a_hold_on_an_input_left_at_its_pin_is_judged_in_its_own_repository() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let later = world.commit_in("mycelium", "later", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    world.system(&format!("{one}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&one, &[(NESTED, &wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &later),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let two = world.signed("two");
+    world.system(&two);
+    held::ask(&world.config, &format!("hold {wanted}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold of mycelium's commit, under a pin that holds it, let main through")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &two[..12])),
+        "a hold of mycelium's commit wasn't said held by its pin: {why}"
+    );
+}
+
+/// A hold of an input's commit its pin doesn't hold yet keeps that commit
+/// off the machine, not main: every merge of main's still lands while the
+/// input waits for its fix.
+#[test]
+fn a_hold_on_an_input_ahead_of_its_pin_stops_no_update() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let ahead = world.commit_in("mycelium", "ahead", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    held::ask(&world.config, &format!("hold {ahead}"), Some(1000));
+    let one = world.signed("one");
+    world.system(&one);
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "a hold of a commit mycelium's pin doesn't hold stopped main"
+    );
+}
+
+/// On a hosted machine, a hold of an asked input's commit that landed after
+/// its copy was last fetched stops no update either: the copy is fetched for
+/// the held commit, so the host's 404 is read as main not holding another
+/// repository's commit, rather than as a hold that couldn't be told.
+#[test]
+fn a_hosted_hold_on_an_asked_input_s_newer_commit_stops_no_update() {
+    let world = api_on(World::hosted_from(
+        asking_nested(World::new()),
+        counted_token,
+    ));
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let lock = pinning_nested(&"c".repeat(40), &pinned);
+    let one = world.hosted_commit("one", Some(&lock));
+    world.answer();
+    world.system(&format!("{one}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&one, &[(NESTED, &wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+    let newer = world.commit_in("mycelium", "newer", true);
+    held::ask(&world.config, &format!("hold {newer}"), Some(1000));
+    let two = world.hosted_commit("two", Some(&lock));
+    world.answer();
+    world.system(&format!("{two}+{wanted}"));
+    assert_eq!(
+        world.update().1,
+        done_following(&two, &[(NESTED, &wanted)]),
+        "a hold of a commit mycelium's copy hadn't fetched refused main on a hosted machine"
+    );
+}
+
+/// A hold of one of main's own commits is judged in main, whatever an
+/// input's repository has been made to hold: anyone who can push there,
+/// signed or not, could otherwise put the commit in it and have main never
+/// asked.
+#[test]
+fn a_hold_on_main_s_commit_pushed_into_an_input_s_repository_still_stops_main() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    world.system(&format!("{one}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&one, &[(NESTED, &wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+    held::ask(&world.config, &format!("hold {one}"), Some(1000));
+    let mycelium = world.root.join("mycelium");
+    let origin = world.origin.display().to_string();
+    git(&mycelium, &["fetch", "--quiet", &origin, "main"]);
+    let tree = format!("{wanted}^{{tree}}");
+    let parents = ["-p", &wanted, "-p", &one];
+    let pushed = git(
+        &mycelium,
+        &[&["commit-tree", &tree][..], &parents, &["-m", "pushed"]].concat(),
+    );
+    git(&mycelium, &["update-ref", "refs/heads/main", &pushed]);
+    let two = world.signed("two");
+    world.system(&format!("{two}+{wanted}"));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a held commit of main's, pushed into mycelium's repository, let main through")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &two[..12])),
+        "a held commit of main's wasn't judged in main: {why}"
+    );
+    // Only a copy that has the commit could tempt a judgement to skip main.
+    let copy = world.config.follows_folder().join("core/mycelium.git");
+    let has = Command::new(program("git"))
+        .arg("-C")
+        .arg(&copy)
+        .args(["cat-file", "-e", &format!("{one}^{{commit}}")])
+        .status()
+        .unwrap();
+    assert!(
+        has.success(),
+        "mycelium's copy never got main's commit, so main being skipped went untried"
+    );
+}
+
+/// A hold of an input's commit is judged in that input's repository even
+/// once main's copy has the commit too: getting it into main's objects,
+/// as a hosted copy's borrowed checkout or a refused head can, mustn't
+/// get it past the hold either.
+#[test]
+fn a_hold_on_an_input_s_commit_main_s_copy_also_has_still_stops_main() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let later = world.commit_in("mycelium", "later", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    world.system(&format!("{one}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&one, &[(NESTED, &wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &later),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let two = world.signed("two");
+    world.system(&two);
+    held::ask(&world.config, &format!("hold {wanted}"), Some(1000));
+    let mycelium = world.root.join("mycelium").display().to_string();
+    git(
+        &world.config.repository_copy(),
+        &["fetch", "--quiet", &mycelium, "main:refs/heads/side"],
+    );
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a held commit of mycelium's, also in main's copy, let main through")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &two[..12])),
+        "a held commit of mycelium's in main's copy wasn't judged in mycelium: {why}"
+    );
+}
+
+/// A hold of what an ask waited for lets that ask go, rather than stopping
+/// every update of main's: the ask never ran, and the hold keeps it off.
+#[test]
+fn a_hold_on_what_an_ask_waited_for_lets_the_ask_go_and_main_through() {
+    let mut world = asking_nested(World::new());
+    hold_the_daemon(&mut world, "old");
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    daemon_unit(&world.system(&one), "old");
+    daemon_unit(&world.system(&format!("{one}+{wanted}")), "new");
+    let Line::Refused { why, .. } = world.update_at(NESTED, &wanted) else {
+        panic!("an ask restarting a held daemon didn't wait for a hold")
+    };
+    assert!(why.starts_with(update::NEEDS_HOLD), "{why}");
+    held::ask(&world.config, &format!("hold {wanted}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "a hold of what an ask only waited for stopped main"
+    );
+}
+
+/// An ask back at the pin, after one that waited for a hold, calls that
+/// wait off: what then runs is the later ask's, so the next update mustn't
+/// build the wait again.
+#[test]
+fn an_ask_back_at_the_pin_calls_off_one_that_waited_for_a_hold() {
+    let mut world = asking_nested(World::new());
+    hold_the_daemon(&mut world, "old");
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    let ran = world.system(&one);
+    daemon_unit(&ran, "old");
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    daemon_unit(&world.system(&format!("{one}+{wanted}")), "new");
+    let Line::Refused { why, .. } = world.update_at(NESTED, &wanted) else {
+        panic!("an ask restarting a held daemon didn't wait for a hold")
+    };
+    assert!(why.starts_with(update::NEEDS_HOLD), "{why}");
+    let at_pin = world.root.join("systems").join(format!("{one}+{pinned}"));
+    std::os::unix::fs::symlink(&ran, &at_pin).unwrap();
+    let back = world.update_at(NESTED, &pinned);
+    assert!(matches!(back, Line::Unchanged { .. }), "{back:?}");
+    let next = world.update().1;
+    assert!(
+        matches!(next, Line::Unchanged { .. }),
+        "the update after an ask back at the pin built the wait it called off: {next:?}"
+    );
+}
+
+/// An ask back at the asked commit that runs, after an ask that waited for
+/// a hold, calls that wait off too, though it builds nothing: otherwise the
+/// next update builds the wait again, and so does every merge after it.
+#[test]
+fn an_ask_back_at_what_runs_calls_off_one_that_waited_for_a_hold() {
+    let mut world = asking_nested(World::new());
+    hold_the_daemon(&mut world, "old");
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let ran = world.commit_in("mycelium", "ran", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&"c".repeat(40), &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    daemon_unit(&world.system(&format!("{one}+{ran}")), "old");
+    assert_eq!(
+        world.update_at(NESTED, &ran),
+        done_following(&one, &[(NESTED, &ran)]),
+        "the ask at mycelium wasn't built"
+    );
+    daemon_unit(&world.system(&format!("{one}+{wanted}")), "new");
+    let Line::Refused { why, .. } = world.update_at(NESTED, &wanted) else {
+        panic!("an ask restarting a held daemon didn't wait for a hold")
+    };
+    assert!(
+        why.starts_with(update::NEEDS_HOLD),
+        "an ask restarting a held daemon was refused for another reason: {why}"
+    );
+    let back = world.update_at(NESTED, &ran);
+    assert!(
+        matches!(back, Line::Unchanged { .. }),
+        "an ask back at what runs didn't end unchanged: {back:?}"
+    );
+    let next = world.update().1;
+    assert!(
+        matches!(next, Line::Unchanged { .. }),
+        "the update after an ask back at what runs built the wait it called off: {next:?}"
+    );
+}
+
+/// An ask that only waited for a hold never ran, so a later ask may step
+/// behind it: only what the machine followed is a floor.
+#[test]
+fn an_ask_may_step_behind_one_that_only_waited_for_a_hold() {
+    let mut world = asking_nested(World::new());
+    hold_the_daemon(&mut world, "old");
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let earlier = world.commit_in("mycelium", "earlier", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    daemon_unit(&world.system(&format!("{one}+{wanted}")), "new");
+    let Line::Refused { why, .. } = world.update_at(NESTED, &wanted) else {
+        panic!("an ask restarting a held daemon didn't wait for a hold")
+    };
+    assert!(why.starts_with(update::NEEDS_HOLD), "{why}");
+    daemon_unit(&world.system(&format!("{one}+{earlier}")), "new");
+    let Line::Refused { why, .. } = world.update_at(NESTED, &earlier) else {
+        panic!("an ask behind one that waited wasn't built to wait in its place")
+    };
+    assert!(
+        why.starts_with(update::NEEDS_HOLD),
+        "an ask behind one that only waited for a hold was refused: {why}"
+    );
+}
+
+/// A kept ask's lock dropping the input, and its repository going with it,
+/// fails no update: the lock is read before anything is fetched.
+#[test]
+fn a_kept_ask_whose_lock_and_repository_drop_it_fails_no_update() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    world.system(&format!("{one}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&one, &[(NESTED, &wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+    fs::write(world.origin.join("flake.lock"), pinning(&core)).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    fs::remove_dir_all(world.root.join("mycelium")).unwrap();
+    let two = world.signed("two");
+    world.system(&two);
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "a kept ask whose lock and repository dropped it failed the update"
+    );
+}
+
+/// A hold is judged only in what the build reads: an input its lock
+/// dropped, whose repository went with it, is neither asked nor fetched,
+/// so a hold of its commit stops no update.
+#[test]
+fn a_hold_on_an_input_the_lock_dropped_stops_no_update() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    world.system(&format!("{one}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, &wanted),
+        done_following(&one, &[(NESTED, &wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+    held::ask(&world.config, &format!("hold {wanted}"), Some(1000));
+    let gone = world.commit_in("mycelium", "gone", true);
+    held::ask(&world.config, &format!("hold {gone}"), Some(1000));
+    fs::write(world.origin.join("flake.lock"), pinning(&core)).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    fs::remove_dir_all(world.root.join("mycelium")).unwrap();
+    let two = world.signed("two");
+    world.system(&two);
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "a hold of a commit of an input the lock dropped stopped main"
+    );
+}
+
+/// A hold of a commit an input's copy hasn't fetched yet is still its
+/// repository's: the copy is fetched before the hold is judged, so a pin
+/// that moved past it is seen to hold it.
+#[test]
+fn a_hold_on_a_commit_a_stale_copy_lacks_is_judged_in_its_own_repository() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let later = world.commit_in("mycelium", "later", true);
+    held::ask(&world.config, &format!("hold {later}"), Some(1000));
+    let after = world.commit_in("mycelium", "after", true);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &after),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let two = world.signed("two");
+    world.system(&two);
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold of a commit mycelium's copy hadn't fetched let main through")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &two[..12])),
+        "a hold of a commit the copy lacked wasn't said held by the pin past it: {why}"
+    );
+}
+
+/// A held commit of an input's that another copy has been made to hold
+/// still has the input's stale copy fetched: what one copy holds never
+/// settles whether another repository builds it.
+#[test]
+fn a_held_commit_planted_in_main_s_copy_still_fetches_the_stale_input() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let core = "c".repeat(40);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &pinned),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let one = world.signed("one");
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let later = world.commit_in("mycelium", "later", true);
+    held::ask(&world.config, &format!("hold {later}"), Some(1000));
+    let mycelium = world.root.join("mycelium").display().to_string();
+    git(
+        &world.config.repository_copy(),
+        &["fetch", "--quiet", &mycelium, "main:refs/heads/planted"],
+    );
+    let after = world.commit_in("mycelium", "after", true);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &after),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let two = world.signed("two");
+    world.system(&two);
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a held commit planted in main's copy kept mycelium's stale copy unfetched")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &two[..12])),
+        "a held commit planted in main's copy wasn't judged in mycelium: {why}"
+    );
+}
+
+/// Makes a branch, side, off mycelium's main with two signed commits, and
+/// gives them oldest first, with main checked out again, so a copy that
+/// fetches mycelium's main never has them.
+fn mycelium_aside(world: &World) -> (String, String) {
+    let mycelium = world.root.join("mycelium");
+    git(&mycelium, &["checkout", "--quiet", "-b", "side"]);
+    let first = world.commit_in("mycelium", "aside", true);
+    let second = world.commit_in("mycelium", "pinned aside", true);
+    git(&mycelium, &["checkout", "--quiet", "main"]);
+    (first, second)
+}
+
+/// Commits a signed main whose lock pins core's mycelium at `pin`.
+fn main_pinning_mycelium(world: &World, pin: &str) -> String {
+    let lock = pinning_nested(&"c".repeat(40), pin);
+    fs::write(world.origin.join("flake.lock"), lock).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    world.signed("one")
+}
+
+/// A lock may pin an input at a commit off its main, as one taken from a
+/// branch is, which fetching main never brings. The copy fetches that
+/// commit by its id, so a hold the input doesn't build stops no update,
+/// where it would otherwise stop every one while the hold stood.
+#[test]
+fn a_lock_pinning_a_commit_off_its_main_is_fetched_by_sha_to_judge_a_hold() {
+    let world = asking_nested(World::new());
+    world.commit_in("mycelium", "on main", true);
+    let (_, aside) = mycelium_aside(&world);
+    let one = main_pinning_mycelium(&world, &aside);
+    world.system(&one);
+    let elsewhere = "e".repeat(40);
+    held::ask(&world.config, &format!("hold {elsewhere}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "a hold of a commit nothing builds stopped main, its input pinned off its main"
+    );
+}
+
+/// A commit a lock pins off its input's main is fetched with its history,
+/// so a hold of a commit before it, on that branch alone, stops main as
+/// held rather than as one that couldn't be told.
+#[test]
+fn a_hold_on_what_a_pin_off_its_main_builds_stops_main_as_held() {
+    let world = asking_nested(World::new());
+    world.commit_in("mycelium", "on main", true);
+    let (before, aside) = mycelium_aside(&world);
+    let one = main_pinning_mycelium(&world, &aside);
+    world.system(&one);
+    held::ask(&world.config, &format!("hold {before}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold of a commit a pin off mycelium's main builds let main through")
+    };
+    let said = format!(
+        "{} is held, and main at {} holds it",
+        &before[..12],
+        &one[..12]
+    );
+    assert!(
+        why.starts_with(&said),
+        "a hold of a commit a pin off mycelium's main builds wasn't said held: {why}"
+    );
+}
+
+/// A pin no fetch can bring, as one whose commit has left its repository,
+/// leaves a hold untold, saying why the fetch failed: a hold is never let
+/// through on a fetch that failed.
+#[test]
+fn a_pin_its_repository_no_longer_has_leaves_a_hold_untold() {
+    let world = asking_nested(World::new());
+    world.commit_in("mycelium", "on main", true);
+    let (_, gone) = mycelium_aside(&world);
+    let mycelium = world.root.join("mycelium");
+    git(&mycelium, &["branch", "--quiet", "-D", "side"]);
+    git(&mycelium, &["reflog", "expire", "--expire=now", "--all"]);
+    git(&mycelium, &["gc", "--quiet", "--prune=now"]);
+    let one = main_pinning_mycelium(&world, &gone);
+    world.system(&one);
+    let elsewhere = "e".repeat(40);
+    held::ask(&world.config, &format!("hold {elsewhere}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold was let through beside a pin no fetch could bring")
+    };
+    assert!(
+        why.contains("couldn't be told"),
+        "a hold beside a pin no fetch could bring was refused for another reason: {why}"
+    );
+    assert!(
+        why.contains(&format!("fetching {} for", &gone[..12])),
+        "a hold left untold didn't say why the fetch of its pin failed: {why}"
+    );
+}
+
+/// A copy that lacks a held commit fetches its main to look for it once
+/// per judgement, however many holds it lacks, and tries no more than
+/// once, since the copy already proves what it builds: a repository out
+/// of reach otherwise cost each hold a minute and a quarter of retries
+/// before any switch or grant.
+#[test]
+fn an_input_s_copy_looks_for_held_commits_once_however_many_it_lacks() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    held::ask(
+        &world.config,
+        &format!("hold {}", "d".repeat(40)),
+        Some(1000),
+    );
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    let mycelium = world.root.join("mycelium");
+    fs::rename(&mycelium, world.root.join("mycelium-gone")).unwrap();
+    for held in ["e", "f"] {
+        held::ask(
+            &world.config,
+            &format!("hold {}", held.repeat(40)),
+            Some(1000),
+        );
+    }
+    assert_eq!(
+        held::stops(
+            &world.config,
+            &one,
+            &BTreeMap::new(),
+            &mut held::Copies::default()
+        ),
+        None,
+        "holds mycelium's copy shows it doesn't build stopped main"
+    );
+    let tried = world.read("fetches");
+    let of_mycelium = tried
+        .lines()
+        .filter(|line| line.contains("mycelium"))
+        .count();
+    assert_eq!(
+        of_mycelium, 1,
+        "mycelium's copy wasn't fetched once for three holds it lacks: {tried}"
+    );
+}
+
+/// The holds are judged again before the switch, for one asked while it
+/// built, but a copy already looked in for every hold standing isn't
+/// fetched again: a repository out of reach would otherwise cost the
+/// update its fetch twice.
+#[test]
+fn an_input_s_copy_looks_for_held_commits_once_an_update() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    held::ask(
+        &world.config,
+        &format!("hold {}", "d".repeat(40)),
+        Some(1000),
+    );
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let tried = world.read("fetches");
+    let of_mycelium = tried
+        .lines()
+        .filter(|line| line.contains("mycelium"))
+        .count();
+    assert_eq!(
+        of_mycelium, 1,
+        "mycelium's copy wasn't fetched once in an update for one hold it lacks: {tried}"
+    );
+}
+
+/// A hold asked between one update's judgements may name a commit landed
+/// in an input's repository since its copy was looked in, so that copy
+/// is fetched again for it, though not for the holds it was looked in for.
+#[test]
+fn a_hold_asked_between_judgements_looks_in_an_input_s_copy_again() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    let mut copies = held::Copies::default();
+    let mut judged = |held: &str| {
+        held::ask(
+            &world.config,
+            &format!("hold {}", held.repeat(40)),
+            Some(1000),
+        );
+        let stopped = held::stops(&world.config, &one, &BTreeMap::new(), &mut copies);
+        assert_eq!(
+            stopped, None,
+            "a hold mycelium's copy shows it doesn't build stopped main"
+        );
+        world
+            .read("fetches")
+            .lines()
+            .filter(|line| line.contains("mycelium"))
+            .count()
+    };
+    assert_eq!(
+        judged("d"),
+        1,
+        "mycelium's copy wasn't looked in for a hold it lacks"
+    );
+    assert_eq!(
+        judged("e"),
+        2,
+        "mycelium's copy wasn't looked in again for a hold asked since"
+    );
+    let tried = world.read("fetches");
+    held::ask(
+        &world.config,
+        &format!("lift {}", "e".repeat(40)),
+        Some(1000),
+    );
+    let again = held::stops(&world.config, &one, &BTreeMap::new(), &mut copies);
+    assert_eq!(
+        again, None,
+        "a hold mycelium's copy shows it doesn't build stopped main"
+    );
+    assert_eq!(
+        world.read("fetches"),
+        tried,
+        "mycelium's copy was looked in again for holds it was looked in for"
+    );
+}
+
+/// A copy made at an earlier judgement and behind what main's lock now
+/// pins is fetched before a hold is judged in it: judged as it was, it
+/// would lack what the build reads and leave the hold untold.
+#[test]
+fn an_input_s_copy_behind_its_pin_is_fetched_before_a_hold_is_judged() {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    held::ask(
+        &world.config,
+        &format!("hold {}", "d".repeat(40)),
+        Some(1000),
+    );
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let copy = world.config.follows_folder().join("core/mycelium.git");
+    assert!(copy.exists(), "judging a hold made no copy of mycelium");
+    let later = world.commit_in("mycelium", "later", true);
+    let two = main_pinning_mycelium(&world, &later);
+    held::ask(&world.config, &format!("hold {later}"), Some(1000));
+    world.system(&two);
+    // An input that moves only when asked isn't fetched for the update, so
+    // only judging the hold can bring its copy up to the pin.
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold of what a copy behind its pin lacks let main through")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &two[..12])),
+        "a hold of what a copy behind its pin lacks wasn't judged held: {why}"
+    );
+}
+
+/// A copy behind its pin whose repository is out of reach is tried once an
+/// update, with its tries again, not once for each judgement of the holds:
+/// the build waiting for a grant and main's head often read the same pin,
+/// and each judgement would otherwise wait out the fetch's tries again.
+#[test]
+fn a_copy_behind_its_pin_out_of_reach_is_tried_once_an_update() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    held::ask(
+        &world.config,
+        &format!("hold {}", "d".repeat(40)),
+        Some(1000),
+    );
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let later = world.commit_in("mycelium", "later", true);
+    let two = main_pinning_mycelium(&world, &later);
+    // Main's copy is brought to two as the update's own fetch brings it.
+    let main = update_to_main::git::Repo::main(&world.config);
+    assert_eq!(
+        update_to_main::git::fetch(&main).unwrap(),
+        two,
+        "main's copy wasn't brought to two"
+    );
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    fs::rename(
+        world.root.join("mycelium"),
+        world.root.join("mycelium-gone"),
+    )
+    .unwrap();
+    let mut copies = held::Copies::default();
+    let mut judged = || {
+        let stopped = held::stops(&world.config, &two, &BTreeMap::new(), &mut copies);
+        assert!(
+            stopped
+                .as_deref()
+                .is_some_and(|why| why.contains("couldn't be told")),
+            "a hold judged in a copy behind its pin out of reach wasn't untold: {stopped:?}"
+        );
+        world.read("fetches")
+    };
+    let first = judged();
+    assert!(
+        first.contains("mycelium"),
+        "a copy behind its pin wasn't fetched: {first}"
+    );
+    assert_eq!(
+        judged(),
+        first,
+        "a copy behind its pin out of reach was tried again in the same update"
+    );
+}
+
+#[test]
+fn an_input_asked_for_is_held_to_the_lock_of_the_core_built_with_it() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let middle = world.commit_in("mycelium", "middle", true);
+    let later = world.commit_in("mycelium", "later", true);
+    let core_at_older = world.core_pinning("pins older", &older);
+    let core_at_later = world.core_pinning("pins later", &later);
+    let head = world.signed_pinning("one", &core_at_older);
+    // main's own lock doesn't pin core's mycelium, so only core's lock at
+    // the core asked for can refuse the middle.
+    let at = |core: &str| {
+        BTreeMap::from([
+            ("core".to_owned(), core.to_owned()),
+            (NESTED.to_owned(), middle.clone()),
+        ])
+    };
+    let built = world.builds();
+    let ask = |at: &BTreeMap<String, String>| {
+        update::update_at(&world.config, &|| false, at, &mut |_| {})
+    };
+    let Line::Refused { why, .. } = ask(&at(&core_at_later)) else {
+        panic!("mycelium behind what core's lock pins wasn't refused")
+    };
+    assert!(
+        why.contains(&format!(
+            "which core's lock at {} pins",
+            &core_at_later[..12]
+        )),
+        "refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), built, "a refused ask built something");
+    world.system(&format!("{head}+{middle}"));
+    assert_eq!(
+        ask(&at(&core_at_older)),
+        done_following(&head, &[("core", &core_at_older), (NESTED, &middle)]),
+        "an ask at both inputs, mycelium past core's pin, didn't build both"
+    );
+    let overridden = world.read("overridden");
+    for (input, commit) in [("core", &core_at_older), (NESTED, &middle)] {
+        assert!(
+            overridden
+                .lines()
+                .any(|line| line.starts_with(&format!("{input} git+file://"))
+                    && line.ends_with(&format!("rev={commit}"))),
+            "the build wasn't given {input} at the commit asked for: {overridden}"
+        );
+    }
+}
+
+/// A machine's flake may point core's mycelium at its own input, which
+/// main's lock records as a follows: the build then reads the machine's
+/// own mycelium, whatever core's lock pins, so a hold is judged at the
+/// commit main's lock gives it rather than at core's pin.
+#[test]
+fn a_nested_input_main_s_lock_points_elsewhere_is_judged_at_that_pin() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let newer = world.commit_in("mycelium", "newer", true);
+    let core = world.core_pinning("pins older", &older);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "core": "core", "mycelium": "mycelium" } },
+            "core": {
+                "inputs": { "mycelium": ["mycelium"] },
+                "locked": { "type": "github", "rev": core },
+            },
+            "mycelium": { "locked": { "type": "github", "rev": newer } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {newer}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold of what main's own mycelium pin holds let main through at core's pin")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &head[..12])),
+        "a hold of what main's own mycelium pin holds wasn't said held by it: {why}"
+    );
+}
+
+/// Core's own flake may point its mycelium at another input of its own,
+/// kit, which Nix copies into main's lock as a follows through core: with
+/// core followed, the build then reads core's kit from core's lock at the
+/// commit followed, so a hold is judged at that pin rather than at the
+/// one main's lock kept from an older core.
+#[test]
+fn a_nested_input_following_its_parent_s_own_input_is_judged_at_the_parent_s_pin() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let newer = world.commit_in("mycelium", "newer", true);
+    let core_pinning_kit = |message: &str, kit: &str| {
+        let lock = serde_json::json!({
+            "nodes": {
+                "root": { "inputs": { "mycelium": ["kit"], "kit": "kit" } },
+                "kit": { "locked": { "type": "github", "rev": kit } },
+            },
+            "root": "root",
+            "version": 7,
+        });
+        let core = world.root.join("core");
+        fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+        git(&core, &["add", "flake.lock"]);
+        world.core_commit(message, true)
+    };
+    let at_older = core_pinning_kit("kit at older", &older);
+    core_pinning_kit("kit at newer", &newer);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "core": "core" } },
+            "core": {
+                "inputs": { "mycelium": ["core", "kit"], "kit": "kit" },
+                "locked": { "type": "github", "rev": at_older },
+            },
+            "kit": { "locked": { "type": "github", "rev": older } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {newer}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold of what core's kit pin holds let main through at main's older kit pin")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &head[..12])),
+        "a hold of what core's kit pin holds wasn't said held by it: {why}"
+    );
+}
+
+/// Core's flake at the commit followed may point its mycelium at its own
+/// kit though main's lock, written from an older core, still gives core's
+/// mycelium a node of its own: the build reads core's lock at the commit
+/// followed, so the follows there sends the hold to core's kit pin.
+#[test]
+fn a_follows_only_the_parent_s_own_lock_holds_is_judged_through_it() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let newer = world.commit_in("mycelium", "newer", true);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "mycelium": ["kit"], "kit": "kit" } },
+            "kit": { "locked": { "type": "github", "rev": newer } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    let core = world.root.join("core");
+    fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+    git(&core, &["add", "flake.lock"]);
+    let core_at_newer = world.core_commit("kit at newer", true);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core_at_newer, &older),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {newer}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold of what core's own follows builds let main through at main's stale pin")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &head[..12])),
+        "a hold of what core's own follows builds wasn't said held by it: {why}"
+    );
+}
+
+/// Main's lock keeps the follows Nix copied from core's lock when it was
+/// written, core's mycelium following core's kit, but core at the commit
+/// followed gives its mycelium a node of its own: the build reads core's
+/// lock at the commit followed, so a hold is judged at that mycelium pin
+/// rather than at the kit main's stale follows sends it to.
+#[test]
+fn a_stale_follows_main_s_lock_kept_from_the_parent_gives_way_to_the_parent_s_lock() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let newer = world.commit_in("mycelium", "newer", true);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "mycelium": "mycelium", "kit": "kit" } },
+            "mycelium": { "locked": { "type": "github", "rev": newer } },
+            "kit": { "locked": { "type": "github", "rev": older } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    let core = world.root.join("core");
+    fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+    git(&core, &["add", "flake.lock"]);
+    let core_on_its_own = world.core_commit("mycelium on its own", true);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "core": "core" } },
+            "core": {
+                "inputs": { "mycelium": ["core", "kit"], "kit": "kit" },
+                "locked": { "type": "github", "rev": core_on_its_own },
+            },
+            "kit": { "locked": { "type": "github", "rev": older } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {newer}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a hold of core's own mycelium pin let main through at a stale follows: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &head[..12])),
+        "a hold of core's own mycelium pin wasn't said held by it: {why}"
+    );
+}
+
+/// The lock's root inputs, as `chain` and the cases beside it give them,
+/// written as main's lock with `node` pinning core at `pinned`.
+fn main_following(world: &World, mut nodes: serde_json::Value, pinned: &str) -> String {
+    nodes["node"] = serde_json::json!({ "locked": { "type": "github", "rev": pinned } });
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    world.signed("one")
+}
+
+/// Root inputs where `from` reaches the node `node` through `follows`
+/// follows, at least one: `from` follows hop1, each hop the next, and the
+/// last hop is `node`.
+fn chain(from: &str, follows: usize) -> serde_json::Value {
+    let mut root = serde_json::Map::new();
+    root.insert(from.to_owned(), serde_json::json!(["hop1"]));
+    for hop in 1..follows {
+        root.insert(
+            format!("hop{hop}"),
+            serde_json::json!([format!("hop{}", hop + 1)]),
+        );
+    }
+    root.insert(format!("hop{follows}"), serde_json::json!("node"));
+    serde_json::json!({ "root": { "inputs": root } })
+}
+
+/// Writes `nodes` as main's lock and commits a signed main with it.
+fn main_locking(world: &World, nodes: &serde_json::Value) -> String {
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    world.signed("one")
+}
+
+/// Writes `nodes` as core's lock and commits it to core's main, signed.
+fn core_locking(world: &World, nodes: &serde_json::Value) -> String {
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    let core = world.root.join("core");
+    fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+    git(&core, &["add", "flake.lock"]);
+    world.core_commit("core's lock", true)
+}
+
+/// Main's lock giving core's mycelium to the root's own kit, which follows
+/// core's kit, so core's mycelium is read in core's lock only through two
+/// follows, past what the lock names by its own name.
+fn kit_through_core(core: &str) -> serde_json::Value {
+    serde_json::json!({
+        "root": { "inputs": { "core": "core", "kit": ["core", "kit"] } },
+        "core": {
+            "inputs": { "mycelium": ["kit"] },
+            "locked": { "type": "github", "rev": core },
+        },
+    })
+}
+
+/// A follows of the root flake itself is one Nix writes: the input is the
+/// flake, not one of its inputs, so main switches without judging it.
+#[test]
+fn a_followed_input_following_the_root_flake_builds_none_of_its_own() {
+    let world = following();
+    let pinned = world.core_commit("pinned", true);
+    let head = main_following(
+        &world,
+        serde_json::json!({ "root": { "inputs": { "core": [] } } }),
+        &pinned,
+    );
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {pinned}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        done_following(&head, &[]),
+        "core following the root flake wasn't read as built from none of its own"
+    );
+}
+
+/// Core's own kit may follow core itself, reached here only through two
+/// follows: the build then reads core for it, so a hold of what core's
+/// mycelium once pinned stops nothing, and nothing fails.
+#[test]
+fn a_parent_s_input_following_the_parent_itself_builds_none_of_its_own() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = core_locking(
+        &world,
+        &serde_json::json!({ "root": { "inputs": { "kit": [] } } }),
+    );
+    let head = main_locking(&world, &kit_through_core(&core));
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        following_done(&head, &core),
+        "core's kit following core itself wasn't read as built from none of its own"
+    );
+}
+
+/// A follows in a followed parent's own lock that isn't a path of input
+/// names says nothing of what the build reads, so a hold beside it stops
+/// the update, saying whose it is and how to lift the hold.
+#[test]
+fn a_parent_s_follows_of_no_names_stops_the_update() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = core_locking(
+        &world,
+        &serde_json::json!({ "root": { "inputs": { "mycelium": [7] } } }),
+    );
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &older),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("core's follows of no names let main through: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!(
+            "what the build reads of {NESTED} can't be told: its follows"
+        )) && why.contains(&format!(
+            "its follows in core's lock at {} name a path that isn't input names",
+            &core[..12]
+        )) && why.contains(&format!("`update-to-main lift {older}`")),
+        "core's follows of no names didn't say whose, why, or how to lift the hold: {why}"
+    );
+}
+
+/// A follows that leads into a followed parent without a lock leads to
+/// an input no lock has, so a hold beside it stops the update.
+#[test]
+fn a_follows_into_a_parent_without_a_lock_stops_the_update() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = world.core_commit("no lock", true);
+    let head = main_locking(&world, &kit_through_core(&core));
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a follows into a core without a lock let main through: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!(
+            "what the build reads of {NESTED} can't be told: its follows"
+        )) && why.contains("in the flake's lock lead to core/kit, which no lock has"),
+        "a follows into a core without a lock didn't say whose, or why: {why}"
+    );
+}
+
+/// A lock whose follows for a followed input loop, run past what Nix ever
+/// writes, name no path or lead nowhere doesn't say what the build reads of
+/// it, so the update stops saying which input and why, as a lock that
+/// can't be read does: read as an input the build doesn't read, its holds
+/// would pass over it.
+#[test]
+fn a_followed_input_s_follows_that_lead_nowhere_stop_the_update() {
+    let locks = [
+        (
+            "a loop",
+            serde_json::json!({ "root": { "inputs": { "core": ["core"] } } }),
+            "as only a loop does",
+        ),
+        (
+            "a chain past what Nix writes",
+            chain("core", 33),
+            "as only a loop does",
+        ),
+        (
+            "a path of no names",
+            serde_json::json!({ "root": { "inputs": { "core": [7] } } }),
+            "isn't input names",
+        ),
+        (
+            "a path to no input",
+            serde_json::json!({ "root": { "inputs": { "core": ["gone"] } } }),
+            "lead to gone, which no lock has",
+        ),
+    ];
+    let wrong: Vec<String> = locks
+        .into_iter()
+        .filter_map(|(what, nodes, said)| {
+            let world = following();
+            let pinned = world.core_commit("held", true);
+            let head = main_following(&world, nodes, &pinned);
+            world.system(&head);
+            held::ask(&world.config, &format!("hold {pinned}"), Some(1000));
+            match world.update().1 {
+                Line::Failed { why, .. }
+                    if why.contains("what the build reads of core can't be told")
+                        && why.contains("its follows in the flake's lock")
+                        && why.contains(said)
+                        && world.builds() == 0 =>
+                {
+                    None
+                }
+                ending => Some(format!("{what} in core's follows ended {ending:?}")),
+            }
+        })
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "follows that lead nowhere didn't stop main saying whose and why: {wrong:#?}"
+    );
+}
+
+/// An unsigned main's lock is anyone's word, so main is refused as
+/// unsigned before its follows are read: a bad follows in it would
+/// otherwise be said in place of the signature it lacks.
+#[test]
+fn an_unsigned_main_with_a_bad_follows_is_refused_as_unsigned() {
+    let world = following();
+    let pinned = world.core_commit("pinned", true);
+    let nodes = serde_json::json!({
+        "root": { "inputs": { "core": ["core"] } },
+        "node": { "locked": { "type": "github", "rev": pinned } },
+    });
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.unsigned("unsigned");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {pinned}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("an unsigned main with a bad follows wasn't refused: {ending:?}")
+    };
+    assert!(
+        why.contains("isn't signed by a key this machine trusts"),
+        "an unsigned main with a bad follows was refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), 0, "an unsigned main was built");
+}
+
+/// A chain of as many follows as `FOLLOWS_AT_MOST` still reads the input
+/// at the node it ends at; one more fails (above).
+#[test]
+fn a_followed_input_s_chain_of_follows_nix_could_write_is_followed() {
+    let world = following();
+    let pinned = world.core_commit("pinned", true);
+    let newer = world.core_commit("newer", true);
+    let head = main_following(&world, chain("core", 32), &pinned);
+    world.system(&head);
+    assert_eq!(world.update().1, following_done(&head, &newer));
+}
+
+/// An input moved only when asked is read only to judge a hold, so a
+/// follows of it that loops stops the update there, saying which input
+/// and how to let the hold through.
+#[test]
+fn a_hold_beside_a_nested_input_s_looping_follows_stops_the_update() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = world.core_pinning("pins older", &older);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "core": "core", "mycelium": ["core", "mycelium"] } },
+            "core": {
+                "inputs": { "mycelium": ["mycelium"] },
+                "locked": { "type": "github", "rev": core },
+            },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a loop in core's mycelium follows let main through")
+    };
+    assert!(
+        why.contains(&format!("what the build reads of {NESTED} can't be told"))
+            && why.contains("its follows in the flake's lock pass through more than 32")
+            && why.contains("as only a loop does")
+            && why.contains(&format!("`update-to-main lift {older}`")),
+        "a loop in core's mycelium follows didn't say whose, or how to lift the hold: {why}"
+    );
 }
 
 #[test]
@@ -5135,6 +7583,50 @@ fn a_hosted_system_that_waited_tells_its_boot_check_a_folder_holding_its_commit(
         fs::read_to_string(&told).unwrap_or_default(),
         "one",
         "the granted switch's boot check wasn't told a folder holding its commit"
+    );
+}
+
+/// A grant on a hosted machine switches the build that waited, though main
+/// has moved on to a held head since: the read of the commit that waited is
+/// kept, so what it builds can still be judged, rather than the grant
+/// falling through to the newer head the hold refuses.
+#[test]
+fn a_hosted_grant_switches_what_waited_though_main_moved_to_a_held_head() {
+    let mut world = api_on(World::hosted_from(following(), counted_token));
+    hold_the_daemon(&mut world, "old");
+    let pinned = world.core_commit("pinned", true);
+    let waited = world.hosted_commit("waited", Some(&pinning(&pinned)));
+    world.answer();
+    let system = world.system(&waited);
+    daemon_unit(&system, "new");
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a switch restarting a held daemon didn't wait for a hold")
+    };
+    assert!(
+        why.starts_with(update::NEEDS_HOLD),
+        "a switch restarting a held daemon was refused for another reason: {why}"
+    );
+    let moved = world.hosted_commit("moved", Some(&pinning(&pinned)));
+    world.answer();
+    daemon_unit(&world.system(&moved), "newer");
+    held::ask(&world.config, &format!("hold {moved}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("main at a held head wasn't refused")
+    };
+    assert!(
+        why.contains("is held"),
+        "main at a held head was refused for another reason: {why}"
+    );
+    fs::write(world.root.join("given"), "").unwrap();
+    assert_eq!(
+        world.update().1,
+        following_done(&waited, &pinned),
+        "the grant didn't switch the build that waited once main moved to a held head"
+    );
+    assert_eq!(
+        world.running(),
+        system,
+        "the grant switched another system than the one that waited"
     );
 }
 

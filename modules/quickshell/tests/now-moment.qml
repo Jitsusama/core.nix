@@ -44,6 +44,13 @@ ShellRoot {
             throw new Error(`${what}: ${said}`);
     }
 
+    // That what was said is what was meant, compared as JSON, as
+    // tests/lib/Expect.js's same does.
+    function same(what, said, meant) {
+        const was = JSON.stringify(said);
+        expect(what, was === JSON.stringify(meant), `said ${was}, meant ${JSON.stringify(meant)}`);
+    }
+
     // The weather provider as Now reads it: an answer to its first word,
     // and `answered` when a forecast arrives.
     QtObject {
@@ -165,6 +172,8 @@ ShellRoot {
         property var wants: ({})
         property var answered: []
         property bool puts: true
+        // Whether an answer not put went unheard: sent, with nothing said of it.
+        property bool unheard: false
         // What it gives For You, as a source's `forYou` (ForYou.js's given).
         property var forYou: []
 
@@ -172,9 +181,20 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
-        function answerWant(address, fields, then) {
-            answered = answered.concat([{ address: address, fields: fields }]);
-            then(puts);
+        // Why answerKept refuses an answer (a walk's, or a second to an ask), keeping nothing,
+        // or "" where it takes it.
+        property string refuses: ""
+
+        // As Agents' answerKept, which keeps the answer among the session's before it goes,
+        // or refuses it, keeping and sending nothing.
+        function answerKept(address, fields, chose, then) {
+            if (refuses !== "") {
+                then(false, refuses, false, true);
+                return;
+            }
+            answered = answered.concat([{ address: address, fields: fields,
+                label: chose.label, want: chose.answers.want }]);
+            then(puts, "", !puts && unheard);
         }
 
         // Moved when a row's words move, as Agents' rows say they have.
@@ -232,11 +252,13 @@ ShellRoot {
         function afterFrame(then) {
             then();
         }
-        // What the foot was last told.
+        // What the foot was last told, and whether it was told it loose.
         property var said: []
+        property bool saidLoose: false
 
-        function say(keys) {
+        function say(keys, loose) {
             said = keys;
+            saidLoose = loose === true;
         }
         // What it was told failed, as toldThat's what and why, the place it
         // was last asked to open into, and how often it was asked to say a
@@ -264,6 +286,13 @@ ShellRoot {
         function toldHere() {
             hereTold += 1;
             return true;
+        }
+        // The looks a link waited on that Now handed back once the looks
+        // were told (Launcher.qml's lookLinkHeard).
+        property var looksHeard: []
+
+        function lookLinkHeard(id) {
+            looksHeard = looksHeard.concat([id]);
         }
         // Set without one only by a case that asks what's left without it.
         property var sources: [weather, calendar, cameras, power, pastNotices, agents, quests]
@@ -525,6 +554,14 @@ ShellRoot {
             expect("For You's History asked again hands back the rows it held",
                 whole.length > 0 && wholeFresh.length === 0,
                 `${wholeFresh.length} of ${whole.length} new`);
+            // History's drawer says what its side's count is made of, term
+            // by term of resolvedCount, so its facts add up to that count
+            // (#7188's round, 2).
+            const keptFacts = now.historyRow.drawer()?.facts ?? [];
+            const keptSum = keptFacts.reduce((sum, one) => sum + Number(one.value), 0);
+            expect("History's drawer counts add up to its row's own count",
+                now.resolvedCount > 0 && keptSum === now.resolvedCount,
+                JSON.stringify([keptFacts, now.resolvedCount]));
             // Each notice's row is the one the daemon served, muted and
             // For You's as it came (row.rs), with nothing made of it here.
             const served = new Set(pastNotices.pastRows(["desktop", "slack"]));
@@ -1163,7 +1200,7 @@ ShellRoot {
         theLauncher.open = true;
         expect("nothing moved is no row", moved() === null, JSON.stringify(keys()));
         const quest = { key: "moved:quests:QEST-A", name: "Bootstrap the laptop",
-            note: "landed: the fix" };
+            note: "landed: the fix", movedAsks: { landed: 1, moved: 3 } };
         const fix = { key: "at\tthe fix", landed: 1, expected: null };
         quests.movedRows = [quest];
         quests.shown = [fix];
@@ -1180,6 +1217,47 @@ ShellRoot {
             row.name === "What Moved" && row.side === "1 moved"
                 && row.note === "Bootstrap the laptop",
             JSON.stringify([row.name, row.side, row.note]));
+        // Its drawer gives what the note can't: how many that moved
+        // landed, and where most moved, which moved at least two.
+        const facts = () => moved().drawer()?.facts ?? null;
+        quests.movedRows = [quest, { key: "moved:quests:QEST-B", name: "Tune the dock",
+            note: "a date moved: the dock", movedAsks: { landed: 0, moved: 1 } }];
+        quests.movedRevision += 1;
+        same("its drawer says how many that moved landed, and the busiest", facts(), [
+            { label: "Asks Landed", value: "1", qualifier: "of 4 that moved" },
+            { label: "Busiest", value: "Bootstrap the laptop", qualifier: "3 asks" }]);
+        quests.movedRows = [{ key: "moved:quests:QEST-B", name: "Tune the dock",
+            note: "a date moved: the dock", movedAsks: { landed: 0, moved: 1 } }];
+        quests.movedRevision += 1;
+        same("one workstream has no busiest, its name being the note", facts(), [
+            { label: "Asks Landed", value: "0", qualifier: "of 1 that moved" }]);
+        quests.movedRows = [quest, { key: "moved:quests:QEST-B", name: "Tune the dock",
+            note: "a date moved: the dock", movedAsks: { landed: 0, moved: 3 } }];
+        quests.movedRevision += 1;
+        same("a tie for the most has no busiest", facts(), [
+            { label: "Asks Landed", value: "1", qualifier: "of 6 that moved" }]);
+        // The daemon orders workstreams by their latest moment, so the one
+        // that moved most may come anywhere.
+        quests.movedRows = [{ key: "moved:quests:QEST-B", name: "Tune the dock",
+            note: "a date moved: the dock", movedAsks: { landed: 0, moved: 1 } },
+            { key: "moved:quests:QEST-D", name: "Mend the mail",
+                note: "landed: the mail", movedAsks: { landed: 1, moved: 1 } }, quest];
+        quests.movedRevision += 1;
+        same("the one that moved most of several is busiest, wherever it comes", facts(), [
+            { label: "Asks Landed", value: "2", qualifier: "of 5 that moved" },
+            { label: "Busiest", value: "Bootstrap the laptop", qualifier: "3 asks" }]);
+        quests.movedRows = [{ key: "moved:quests:QEST-B", name: "Tune the dock",
+            note: "a date moved: the dock", movedAsks: { landed: 0, moved: 1 } },
+            quest, { key: "moved:quests:QEST-C", name: "Uncounted", note: "" }];
+        quests.movedRevision += 1;
+        expect("a workstream the daemon never counted leaves every count out, so no drawer",
+            moved().drawer() === null, JSON.stringify(moved().drawer()));
+        quests.movedRows = [{ key: "moved:quests:QEST-C", name: "Uncounted", note: "" }];
+        quests.movedRevision += 1;
+        expect("counts the daemon never gave are no facts, so no drawer",
+            moved().drawer() === null, JSON.stringify(moved().drawer()));
+        quests.movedRows = [quest];
+        quests.movedRevision += 1;
         expect("it steps into each quest's row", row.verbs()[0] === quest,
             JSON.stringify(row.verbs()));
         expect("it asks nothing, so it's not in For You",
@@ -1203,6 +1281,8 @@ ShellRoot {
         quests.movedRevision += 1;
         expect("nothing left moved while he's in, it stays till shut", moved() !== null,
             JSON.stringify(keys()));
+        same("and its drawer says nothing moved", moved().drawer()?.body,
+            "Nothing moved since you last looked.");
         quests.movedRows = moving;
         quests.movedRevision += 1;
         theLauncher.open = false;
@@ -1920,6 +2000,65 @@ ShellRoot {
         expect("asking again made nothing, and then only it and To Look At's row holding it",
             madeAgain === 0 && now.tally.rows - madeBefore - madeAgain === 2,
             JSON.stringify([madeAgain, now.tally.rows - madeBefore - madeAgain]));
+        // A link to a look walks the rows For You makes down to its own
+        // (Launcher.qml's showLook): through To Look At while it waits
+        // there, through History once it's done with, and nowhere for a
+        // look For You doesn't hold.
+        const linkedThrough = now.waiting.verbs().find(row => row.key
+            === "on:waitingOnYou:kind:look");
+        const linkedWaiting = now.lookPlace("b");
+        expect("a link to a look waiting walks through To Look At to its row",
+            linkedThrough !== undefined && JSON.stringify(linkedWaiting) === JSON.stringify({
+                trail: ["collection:on", now.waiting.key, linkedThrough.key],
+                spot: "on:look:b" })
+                && linkedThrough.verbs().some(row => row.key === linkedWaiting.spot),
+            JSON.stringify([linkedWaiting, linkedThrough?.key]));
+        expect("a link to a look For You doesn't hold walks nowhere",
+            now.lookPlace("z") === null, JSON.stringify(now.lookPlace("z")));
+        // A link followed before the stream told the looks, as just after the
+        // shell starts, keeps its look until they're told and then hands it to
+        // the launcher to judge, never saying it unheld before it's known; one
+        // after they're told keeps none, since lookPlace judged it then. It's
+        // driven through the stream's own answered, as the shell drives it,
+        // so Now's looksAnswered stays bound to it for every later case, and
+        // judged by looksHeard, as a revision of the looks judges it, never
+        // by a call the shell doesn't make (#6583's stack round, 64 and 75).
+        // The stand-in stream holds no looks, so the looks this file gave
+        // Now are kept and given back after.
+        const stream = now.lookStream;
+        const answeredBefore = stream.answered;
+        const textsBefore = now.lookTexts;
+        stream.answered = false;
+        theLauncher.looksHeard = [];
+        now.awaitLook("z");
+        now.looksHeard();
+        const keptUnheard = [now.lookWaiting, theLauncher.looksHeard.length];
+        stream.answered = true;
+        now.looksHeard();
+        now.lookTexts = textsBefore;
+        expect("a link before the looks are told waits on them, and is judged once they are",
+            JSON.stringify([keptUnheard, now.lookWaiting, theLauncher.looksHeard])
+                === JSON.stringify([["z", 0], "", ["z"]]),
+            JSON.stringify([keptUnheard, now.lookWaiting, theLauncher.looksHeard]));
+        now.awaitLook("y");
+        expect("a link once the looks are told waits on nothing",
+            now.lookWaiting === "", now.lookWaiting);
+        stream.answered = answeredBefore;
+        const linkedTexts = now.lookTexts;
+        now.lookTexts = Object.assign({}, linkedTexts, { "h.json": JSON.stringify({ v: 1,
+            id: "h", kind: "page", at: root.lookedAt, target: "https://example.com",
+            title: "Read H", why: "Because.", state: "resolved",
+            resolved: root.lookedAt }) });
+        const linkedDone = now.lookPlace("h");
+        const linkedHistory = now.waiting.verbs().find(row => row.key
+            === "on:waiting:history");
+        expect("a link to a look done with walks through History to its row",
+            linkedHistory !== undefined && JSON.stringify(linkedDone) === JSON.stringify({
+                trail: ["collection:on", now.waiting.key, linkedHistory.key],
+                spot: "on:look:h" })
+                && linkedHistory.verbs().some(row => row.key === linkedDone.spot),
+            JSON.stringify([linkedDone, linkedHistory?.verbs().map(row => row.key)]));
+        now.lookTexts = linkedTexts;
         // The sessions are said anew at each step and each focus move, the
         // same ones wanting Joel; only who wants him is what a look reads.
         Sessions.wanting = [];
@@ -1939,6 +2078,23 @@ ShellRoot {
                 && wanted.length === 2 && wanted[0] === changed[1] && wanted[1] === changed[2],
             JSON.stringify([lifted?.side, wanted.map(row => [row.name, row.side,
                 changed.includes(row)])]));
+        // Held by a running session, the session is its cell, so the look
+        // stands inside Agents under its heading, and a link to it walks in
+        // there to its row, never stopping at For You's top, where no row
+        // of it stands (#6583's ninth round, 57 and 62).
+        Sessions.running = [{ address: "LEFTA", title: "Session A",
+            presence: { session: "s-a", addresses: [] } }];
+        const agentsHolding = now.waiting.verbs().find(row => row.key
+            === "on:waitingOnYou:kind:agent");
+        const linkedInAgents = now.lookPlace("a");
+        expect("a link to a look a running session left walks through Agents to its row",
+            agentsHolding !== undefined && JSON.stringify(linkedInAgents) === JSON.stringify({
+                trail: ["collection:on", now.waiting.key, agentsHolding.key],
+                spot: "on:look:a" })
+                && agentsHolding.verbs().some(row => row.key === linkedInAgents.spot)
+                && !now.waiting.verbs().some(row => row.key === "on:look:a"),
+            JSON.stringify([linkedInAgents, agentsHolding?.verbs().map(row => row.key)]));
+        Sessions.running = [];
         Sessions.wanting = [];
         // A look says who asks and what, its choices first in its step, and
         // its drawer what happens if Joel does nothing, with no weight (Joel,
@@ -2075,7 +2231,28 @@ ShellRoot {
                 follows: "It stays as it is." }, { value: "Roll It Back", label: "Roll It Back" }],
                 wants: { choices: [{ label: "Keep It", follows: "It stays as it is." }] } }),
             "f.json": secondText("f", { happened: "" }),
-            "c.json": secondText("c", { act: "Clear It" }) });
+            "c.json": secondText("c", { act: "Clear It" }),
+            // And one whose choices are named as the launcher's own acts, one
+            // of them only where a line break hides the rest, which, outside
+            // the closed set, is held back for its character.
+            "p.json": secondText("p", { choices: [
+                { value: "clear", label: now.lookActNames[2], follows: "It goes." },
+                { value: "talk", label: now.lookActNames[5], follows: "You talk." },
+                { value: "hid", label: `${now.lookActNames[2]}\nfor good`, follows: "Gone." },
+                { value: "Keep It", label: "Keep It", follows: "It stays as it is." }],
+                wants: undefined }),
+            // And one whose every choice is named as the launcher's own act,
+            // so none is left to press.
+            "q.json": secondText("q", { choices: [
+                { value: "clear", label: now.lookActNames[2] },
+                { value: "talk", label: now.lookActNames[5] }], wants: undefined }),
+            // And one whose every choice is held back, each for another cause:
+            // a character outside the set, a length past what's read, and a
+            // letter that draws as an act's.
+            "r.json": secondText("r", { choices: [
+                { value: "da", label: "\u0414\u0430" },
+                { value: "long", label: `Keep ${"x".repeat(92)}` },
+                { value: "clear", label: "Cle@r It" }], wants: undefined }) });
         const secondRow = () => looked().find(row => row.key === "on:look:s");
         const seconds = secondRow();
         const informing = looked().find(row => row.key === "on:look:i");
@@ -2120,6 +2297,42 @@ ShellRoot {
         expect("an act named as another act is, named as the launcher names it",
             posing !== undefined && posing.name === firstOpen?.name,
             JSON.stringify([posing?.name, firstOpen?.name]));
+        const posed = looked().find(row => row.key === "on:look:p");
+        const posedAnswers = (posed?.verbs() ?? []).map(act => act.key)
+            .filter(key => key.startsWith("verb:on:look:answer:p:"));
+        const posedFacts = (posed?.drawer().facts ?? []).map(each => each.label);
+        expect("a choice named as one of the launcher's own acts is left out of its row's acts"
+            + " and drawer, however its name hides the rest",
+            JSON.stringify(posedAnswers) === JSON.stringify(["verb:on:look:answer:p:Keep It"])
+                && posedFacts.includes("Keep It")
+                && !posedFacts.some(label => label.startsWith(now.lookActNames[2])
+                    || label === now.lookActNames[5]),
+            JSON.stringify([now.lookActNames, posedAnswers, posedFacts]));
+        // What was held back is counted in the drawer, and only where some
+        // was, each cause apart, so it says only what's true of each (#6562,
+        // 229 and 235); and a row whose every choice was held back, for
+        // whatever cause, doesn't say it asks you, since nothing is left to
+        // press (#6562's eighth review).
+        const posedValues = (posed?.drawer().facts ?? []).map(each => [each.label, each.value]);
+        const unposed = (seconds?.drawer().facts ?? []).map(each => each.label);
+        const allPosed = looked().find(row => row.key === "on:look:q");
+        const allHeld = looked().find(row => row.key === "on:look:r");
+        const heldValues = (allHeld?.drawer().facts ?? []).map(each => [each.label, each.value]);
+        const worded = "worded as the launcher's own acts, so not offered";
+        const unvouched = "with a character the launcher can't vouch for, so not offered";
+        const heldOf = (values, said) => values.some(each => JSON.stringify(each)
+            === JSON.stringify(["Held Back", said]));
+        expect("a drawer counts the choices held back by cause, only where some were, and a"
+            + " row left none to press doesn't ask you",
+            heldOf(posedValues, `2 ${worded} \u00b7 1 ${unvouched}`)
+                && heldOf(heldValues, `1 ${worded} \u00b7 1 ${unvouched}`
+                    + " \u00b7 1 too long to check, so not offered")
+                && !unposed.includes("Held Back")
+                && allPosed !== undefined && allPosed.side === informing?.side
+                && !String(allPosed.side).startsWith("asks you")
+                && allHeld !== undefined && allHeld.side === informing?.side,
+            JSON.stringify([posedValues, heldValues, unposed, allPosed?.side, allHeld?.side,
+                informing?.side]));
         const secondOpen = secondActs.find(act => act.key === "verb:on:look:open:s");
         expect("its act named in its own words, its verb the launcher's",
             secondOpen?.name === "Review It" && secondOpen?.verb === firstOpen?.verb
@@ -2281,6 +2494,26 @@ ShellRoot {
         // anew at each revision, so they're kept by what they say.
         const toDo = (title, deadline) => ({ v: 2, title: title, ready: true,
             raisedAt: Date.now() - 2 * 3600000, deadline: deadline ?? null });
+        // Later's drawer names each item it holds that says what it waits
+        // for or how long it has, as its row says it at its side, and
+        // names them all as any place does where none says either
+        // (#7188's round, 2).
+        // The node says when an item was raised as a time in words, as
+        // NeedsYou.waited reads it.
+        const laterRaised = new Date(Date.now() - 2 * 3600000).toISOString();
+        WaitingOnYou.later = [{ v: 2, title: "Pay The Bill", ready: false, raisedAt: laterRaised,
+            minutes: 5 }, { v: 2, title: "Say Nothing", ready: false, raisedAt: null }];
+        const laterFacts = now.laterRow?.drawer()?.facts ?? [];
+        expect("Later's drawer says what one waits for and how long, and leaves out the other",
+            laterFacts.length === 1 && laterFacts[0].label === "Pay The Bill"
+                && laterFacts[0].value.startsWith("5 min \u00b7 waiting "),
+            JSON.stringify(laterFacts));
+        WaitingOnYou.later = [{ v: 2, title: "Say Nothing", ready: false, raisedAt: null }];
+        const laterNamed = now.laterRow?.drawer() ?? null;
+        expect("Later's drawer names them as any place does where none says either",
+            laterNamed !== null && JSON.stringify(laterNamed).includes("Say Nothing"),
+            JSON.stringify(laterNamed));
+        WaitingOnYou.later = [];
         WaitingOnYou.now = [toDo("Sign In"), toDo("Say Yes")];
         now.lookTexts = { "d.json": lookAt("d", "Read D") };
         Sessions.wanting = [{ address: "WANTB", title: "Session B", presence: {
@@ -2419,6 +2652,7 @@ ShellRoot {
         answersInPlace(forYou);
         everyAskHasAWayOut(forYou, toDo);
         doneKept(toDo);
+        historyAddsUp(toDo);
         shut(piece, toDo);
         remakesWhatChanged(toDo);
     }
@@ -2863,6 +3097,52 @@ ShellRoot {
         agents.forYou = [];
     }
 
+    // History's drawer says what its row's count is made of, a fact for
+    // each source, so it adds up to that count with every term of
+    // resolvedCount held at once: a look done with, the to-dos Joel said
+    // were done, what Mail and Slack finished and what a source gave done.
+    // Counted while only the notices were there, its sum missed four of
+    // the five terms, and a count shown under another source's name
+    // passed (#7188's review, finding 5). A done row that names no source
+    // is counted too, under its own word, last: dropped as named nothing,
+    // the drawer said one fewer than its row.
+    function historyAddsUp(toDo) {
+        const at = Date.now();
+        const hour = 3600000;
+        WaitingOnYou.asked = [toDo("Signed In"), toDo("Said Yes")];
+        WaitingOnYou.settled = { done: { "Signed In": at - hour, "Said Yes": at - 2 * hour } };
+        now.lookTexts = { "h.json": JSON.stringify({ v: 1, id: "h", kind: "page",
+            at: root.lookedAt, resolvedAt: root.lookedAt, target: "https://example.com",
+            title: "Looked at h", why: "Because.", state: "opened" }) };
+        const finishing = (lately, finished) => ({ entry: { mark: lately }, piece: {
+            present: true, active: true, group: "on", title: lately, value: "",
+            lately: lately, came: [], actions: [], finished: finished } });
+        const read = { how: "read", at: at - hour / 2 };
+        Facts.all = [finishing("mail", [{ subject: "Lunch", done: read }]),
+            finishing("slack", [{ who: "Ana", done: read }, { who: "Bo", done: read }])];
+        const merged = { how: "merged", at: at - 3 * hour };
+        agents.forYou = [
+            { row: { key: "agent:asked", name: "Asked", forYou: { source: "sessions" } },
+                done: merged },
+            { row: { key: "agent:merged", name: "Merged" }, done: merged },
+            { row: { key: "agent:landed", name: "Landed" }, done: merged }
+        ];
+        const facts = (now.historyRow?.drawer()?.facts ?? [])
+            .map(one => [one.label, Number(one.value)]);
+        same("History's drawer counts each source under its own name", facts, [
+            ["To-Dos", 2], ["Looks", 1], ["Mail", 1], ["Slack", 2], ["Sessions", 1],
+            ["Elsewhere", 2]]);
+        const sum = facts.reduce((all, one) => all + one[1], 0);
+        expect("History's drawer adds up to its row's count, every term held",
+            now.resolvedCount === 9 && sum === now.resolvedCount,
+            JSON.stringify([sum, now.resolvedCount]));
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
+        now.lookTexts = {};
+        Facts.all = [];
+        agents.forYou = [];
+    }
+
     // With the launcher shut, a piece moving, a to-do coming, one for
     // later, a session wanting Joel and here moving make none of Now's
     // rows, nor does a pick asking every collection what it holds
@@ -2912,6 +3192,77 @@ ShellRoot {
                 now.waiting.side, now.laterRow?.side]));
         now.everything();
         expect("and once", now.tally.rows === made, now.tally.rows - made);
+        // His own to-do, its deadline passed, outweighs a session's ask, so
+        // home names it, as For You leads with it (#6777's sixth review,
+        // F55); a light one leaves the session leading, as above.
+        WaitingOnYou.now = [toDo("Pay It", new Date(Date.now() - 3600000).toISOString())];
+        expect("his own heavier than a session's ask, home names his own",
+            now.homeSays() === "Pay It \u00b7 1 more", now.homeSays());
+        // And time alone brings a to-do level with the ask, and his own
+        // leads a tie (ForYouCells.js's leading): home reads the bands at
+        // its own minute, as its rows do, not those kept since its items
+        // changed (#6777's seventh review, F75). Sign In, raised two hours
+        // ago, weighs at most 50 (ForYou.js's WAITED_MOST), the ask's
+        // weight here, once it has waited about twelve more; this ask has
+        // no `since`, so it never ages past it (#7014's review, F1 and F15).
+        WaitingOnYou.now = [toDo("Sign In")];
+        const later = Date.now() + 16 * 3600000;
+        expect("time alone bringing his own level with the ask, home names it then",
+            now.homeSays() === "Session C needs you \u00b7 1 more"
+                && now.homeSays(later) === "Sign In \u00b7 1 more",
+            JSON.stringify([now.homeSays(), now.homeSays(later)]));
+        // And reading home later leaves the bands kept for this minute,
+        // which For You's rows share (#7014's review, F4 and F7). Home is
+        // read now first, so the minute kept is this one, whatever read came
+        // before.
+        now.homeSays();
+        const keptMinute = now.bandsKept.minute;
+        const keptTimes = now.bandsKept.times;
+        now.homeSays(later);
+        expect("a read later keeps the bands kept for now",
+            now.bandsKept.minute === keptMinute && now.bandsKept.times === keptTimes,
+            JSON.stringify([keptMinute, now.bandsKept.minute, keptTimes, now.bandsKept.times]));
+        // And time alone moves how many need him, not only what leads, so
+        // home counts them from the bands at its clock, never from the live
+        // count (toDoCount), which a read later would say as now's. Three
+        // looks Agents gives stand in To Look At now, since a look lifts into
+        // what needs him only once it blocks or its due is a day off or less
+        // (ForYou.js's pressingBy and dueing). Sixteen hours on, Read A, due
+        // in 30 hours, and Read B, due in 34, are due within the day and
+        // lifted; Read C, due in 60, isn't. Read A waited three hours already,
+        // so it weighs 35 then to Read B's 15 (ForYou.js's weighBy: due within
+        // the day 10, a look 5, and waiting 20 at most) and leads.
+        WaitingOnYou.now = [];
+        Sessions.wanting = [];
+        const lookIn = (name, hours, since) => ({ row: { key: `agent:look:${name}`, name: name,
+            forYou: { kind: "look", source: "sessions" } }, thing: { kind: "look",
+            due: Date.now() + hours * 3600000, since: since ?? null } });
+        agents.forYou = [lookIn("Read A", 30, Date.now() - 3 * 3600000), lookIn("Read B", 34),
+            lookIn("Read C", 60)];
+        expect("time alone lifting looks, home says To Look At now and names one then",
+            now.homeSays() === "3 to look at" && now.homeSays(later) === "Read A \u00b7 1 more",
+            JSON.stringify([now.homeSays(), now.homeSays(later)]));
+        // A to-do of his needs him at both clocks, and outweighs both looks
+        // then (a to-do 10, ready 20 and waiting 20 at most, ForYou.js's
+        // weighBy), so it leads at both, and only how many more moves: none
+        // now, the two lifted looks then.
+        WaitingOnYou.now = [toDo("Sign In")];
+        expect("time alone lifting looks under his to-do, home counts them more then",
+            now.homeSays() === "Sign In" && now.homeSays(later) === "Sign In \u00b7 2 more",
+            JSON.stringify([now.homeSays(), now.homeSays(later)]));
+        // Time only lifts a look, never puts one back, so only an earlier
+        // clock finds one in To Look At that needs him now. Read D, due in 10
+        // hours, is due within the day and needs him now (ForYou.js's
+        // dueing); sixteen hours before, it was due in 26 and stood in To
+        // Look At beside Read C, so home said both then, from the bands at
+        // that clock, where To Look At holds Read C alone now.
+        WaitingOnYou.now = [];
+        agents.forYou = [lookIn("Read D", 10), lookIn("Read C", 60)];
+        const earlier = Date.now() - 16 * 3600000;
+        expect("a look lifted since, home names it now and said To Look At before",
+            now.homeSays() === "Read D" && now.homeSays(earlier) === "2 to look at",
+            JSON.stringify([now.homeSays(), now.homeSays(earlier)]));
+        agents.forYou = [];
         Location.here = here;
         Facts.all = [];
         WaitingOnYou.now = [];
@@ -2992,20 +3343,51 @@ ShellRoot {
         expect("an answer never put isn't said to be answered",
             agents.answered.length === 1 && theLauncher.said.length === 0,
             JSON.stringify([agents.answered, theLauncher.said]));
+        // One nothing said of may have arrived, so the foot says so, not answered.
+        agents.unheard = true;
+        inside[0].run();
+        expect("an answer nothing said of says it may not have arrived",
+            agents.answered.length === 2 && !theLauncher.saidLoose
+                && JSON.stringify(theLauncher.said) === JSON.stringify([[
+                    "Session E may not have your answer: nothing said whether it arrived", ""]]),
+            JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
+        agents.unheard = false;
+        agents.answered = agents.answered.slice(0, 1);
+        theLauncher.said = [];
+        // Refused by answerKept, a second to an ask he answered, it says why on the foot.
+        agents.refuses = "Wanting has your answer already";
+        inside[0].run();
+        expect("a choice answerKept refuses sends nothing and says why on the foot",
+            agents.answered.length === 1 && theLauncher.saidLoose
+                && JSON.stringify(theLauncher.said)
+                    === JSON.stringify([["Wanting has your answer already", ""]]),
+            JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
+        agents.refuses = "";
+        theLauncher.said = [];
         agents.puts = true;
         inside[0].run();
         const answered = agents.answered[1] ?? {};
-        expect("its Return asks the daemon to answer the session, and once put the foot says so",
+        // Naming the want its row was made from, so the node refuses it once the session asks
+        // something else, as it refuses a Talk's answer (wants.rs's answer_of).
+        expect("its Return asks the daemon to answer the want shown, and once put the foot says so",
             agents.answered.length === 2 && answered.address === "WANTE"
-                && JSON.stringify(answered.fields) === JSON.stringify({ value: "push" })
+                && JSON.stringify(answered.fields) === JSON.stringify({
+                    want: "question@2026-11-12T07:00:00.000Z", value: "push" })
                 && JSON.stringify(theLauncher.said) === JSON.stringify([["answered Yes, push it",
                     ""]]),
             JSON.stringify([agents.answered, theLauncher.said]));
+        // Kept among the session's answers by its label, as a Talk's is, so a Talk opened after
+        // shows it and sends no second (Agents.qml's answerKept).
+        expect("it asks Agents to keep it among the answers, by its label, to the want shown",
+            answered.label === "Yes, push it"
+                && answered.want === "question@2026-11-12T07:00:00.000Z",
+            JSON.stringify(answered));
         expect("the shell steers nothing itself", Sessions.steered.length === 0,
             JSON.stringify(Sessions.steered));
         inside[3].given("after lunch");
-        expect("his own words go as words",
-            JSON.stringify(agents.answered[2]?.fields) === JSON.stringify({ other: "after lunch" }),
+        expect("his own words go as words, to the want shown",
+            JSON.stringify(agents.answered[2]?.fields) === JSON.stringify({
+                want: "question@2026-11-12T07:00:00.000Z", other: "after lunch" }),
             JSON.stringify(agents.answered[2]));
         const named = name => inside.find(one => one.name === name);
         Sessions.wentTo = null;
@@ -3060,7 +3442,8 @@ ShellRoot {
         asked[0]?.run();
         expect("its Yes asks the daemon to answer it",
             agents.answered[3]?.address === "WANTF"
-                && JSON.stringify(agents.answered[3]?.fields) === JSON.stringify({ value: "yes" }),
+                && JSON.stringify(agents.answered[3]?.fields) === JSON.stringify({
+                    want: "approval@2026-11-12T07:00:00.000Z", value: "yes" }),
             JSON.stringify(agents.answered[3]));
         agents.answered = [];
         agents.wants = {};

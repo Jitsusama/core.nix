@@ -1,5 +1,7 @@
 # The checks of cadence, which checks.nix gathers with every other folder's;
-# its opening comment says what each kind of check proves.
+# its opening comment says what each kind of check proves. Long because it's
+# one set, each of cadence's checks beside the comment saying why it holds,
+# and the root gathers a folder's checks from its one checks.nix.
 {
   exampleLaptop,
   holds,
@@ -18,13 +20,14 @@ let
     "${./src/hour/measures/unresolved.rs}"
     "${./src/watch/budgets.rs}"
     "${../spend-watch/src/collection.rs}"
-    "${../spend-watch/src/detect.rs}"
+    "${../spend-watch/src/detect/billing.rs}"
     "${../spend-watch/src/standing.rs}"
     "${../spend-watch/src/status.rs}"
     "${../spend-watch/src/config.rs}"
     "${../spend-watch/src/daemon.rs}"
     "${./src/main.rs}"
   ];
+  runs = import ../home-manager/timed.nix { inherit lib; };
 in
 # cadence reads Linux's pressure files and systemd's journal, and builds
 # only there.
@@ -57,13 +60,16 @@ onLinux {
   # ledger, a finding goes to the longest prefix's owner, is kept once and
   # closes two days after its last, each owner is told once in one message,
   # and a finding past its date is late once; of the units, a loop of three
-  # restarts in fifteen minutes (13 November's slack-unreads, replayed) is
-  # told at the tick after its third, once a spell, a failed unit from when it
+  # restarts in fifteen minutes, other than retries on a status the unit
+  # names for them (13 November's slack-unreads, replayed), is told at the
+  # tick after its third, once a spell, a failed unit from when it
   # failed, a daemon signed out at once and one silent or unreachable once it
   # holds, each with its last error and owner; and of the axes, each reading
   # is parsed from the card, the measure, the mesh, the notices and niri, a
   # figure past its bar marks its axis with its owner, a reading nothing
-  # measures says so, and an axis is found by the start of its name.
+  # measures says so, and an axis is found by the start of its name; and of
+  # its code, a file it keeps is named in one of its files outside its
+  # tests, or waits on a list with the files naming it, which only shrinks.
   cadence-asks-when-a-target-slips = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in cadence, its tests included.
   cadence-passes-clippy = passesClippy "cadence-passes-clippy" (pkgs.callPackage ./package.nix { });
@@ -105,6 +111,29 @@ onLinux {
           && pkgs.lib.hasInfix bin (builtins.unsafeDiscardStringContext entry)
         ) environment
       );
+  # `askRulings = false` writes the file ruled.rs reads as the asks about
+  # claims of his rule switched off, under the name ruled.rs gives it, and
+  # left on writes none: a name the two didn't share would leave the asks
+  # on whatever the option said. It's forced, so a switch made by hand first
+  # can't stop the activation that declares it.
+  cadence-asks-about-his-rulings-switch-off =
+    let
+      name = "cadence/rulings-asks-off";
+      named = "pub const SWITCHED_OFF: &str = \"${name}\";";
+      source = builtins.readFile ./src/hour/measures/ruled.rs;
+      files = laptop: laptop.config.home-manager.users.joel.xdg.configFile or { };
+      off = exampleLaptop.extendModules {
+        modules = [ { home-manager.users.joel.jitsusama.cadence.askRulings = false; } ];
+      };
+    in
+    holds "cadence-asks-about-his-rulings-switch-off"
+      "askRulings = false doesn't write, forced, the file ruled.rs reads as the asks switched off, or left on writes it, so the option doesn't reach the hour."
+      (
+        lib.hasInfix named source
+        && (files off) ? "${name}"
+        && ((files off).${name}.force or false)
+        && !((files exampleLaptop) ? "${name}")
+      );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
   # would outlast home-manager's patience under load and send the whole
@@ -113,15 +142,16 @@ onLinux {
   # each is a oneshot, whose start timeout bounds the whole run, and sets
   # one of its own that ends a hang, rather than leaving it to the bound
   # core's base module gives every timed run that sets none, which no
-  # cadence run is sized to: zero, infinity or a span systemd can't read,
-  # which it drops, ends nothing. A timer's run is found as the base
-  # module finds it: a service, an instance by its template, and one the
-  # account writes empty, as it writes every timed run, no unit of its
-  # own. The four known runs must each be
-  # among those found. Stand-in units, each wrong one way, must each be
-  # refused, so a check that stopped refusing fails too, and stand-ins
-  # right in each way allowed must each pass, so one that refused too
-  # much fails as well. It reads the units as declared; that sd-switch
+  # cadence run is sized to: zero or infinity ends nothing. A key systemd
+  # can't read is refused as such: systemd drops it, so a readable other
+  # one then bounds the start, and when both are readable TimeoutStartSec
+  # does. A timer's runs and each one's timeout are read by timed.nix, as
+  # the base module reads them, so the two never disagree. The six known
+  # runs must each be among those found, and no cadence run may be named
+  # unwritten, which would leave it unchecked. Stand-in units, each wrong
+  # one way, must each be refused, so a check that stopped refusing fails
+  # too, and stand-ins right in each way allowed must each pass, so one
+  # that refused too much fails as well. It reads the units as declared; that sd-switch
   # keeps an old run it is told to rests on sd-switch.
   cadence-outlasts-a-switch =
     let
@@ -130,59 +160,16 @@ onLinux {
         "cadence-day"
         "cadence-review"
         "cadence-hour"
+        "cadence-path"
+        "cadence-site"
       ];
-      # A timeout ends a hang when it is a whole number above zero, or a
-      # span spelled as systemd reads one, numbers each with a unit it
-      # knows or none, holding a digit other than zero.
-      units = lib.concatStringsSep "|" [
-        "usec"
-        "us"
-        "msec"
-        "ms"
-        "seconds"
-        "second"
-        "sec"
-        "s"
-        "minutes"
-        "minute"
-        "min"
-        "m"
-        "hours"
-        "hour"
-        "hr"
-        "h"
-        "days"
-        "day"
-        "d"
-        "weeks"
-        "week"
-        "w"
-        "months"
-        "month"
-        "M"
-        "years"
-        "year"
-        "y"
-      ];
-      span = "( *[0-9]+(\\.[0-9]+)? *(${units})?)+ *";
-      ends =
-        value:
-        (builtins.isInt value && value > 0)
-        || (
-          builtins.isString value
-          && builtins.match span value != null
-          && builtins.match ".*[1-9].*" value != null
-        );
+      cadence = name: name == "cadence" || lib.hasPrefix "cadence-" name;
       problemsOf =
-        user:
+        {
+          user,
+          unwritten ? [ ],
+        }:
         let
-          startedBy = name: t: t.Timer.Unit or "${name}.service";
-          written =
-            unit:
-            let
-              parts = lib.splitString "@" unit;
-            in
-            if lib.length parts == 2 then "${lib.head parts}@" else unit;
           # A target given as one name, not a list, installs it as well.
           installed = lib.filterAttrs (_: t: targets t != [ ]) user.timers;
           targets =
@@ -191,30 +178,25 @@ onLinux {
               "WantedBy"
               "RequiredBy"
             ];
-          started = lib.filter (name: name == "cadence" || lib.hasPrefix "cadence-" name) (
-            lib.unique (
-              map (unit: written (lib.removeSuffix ".service" unit)) (
-                lib.filter (lib.hasSuffix ".service") (lib.mapAttrsToList startedBy installed)
-              )
-            )
+          started = lib.filter cadence (
+            runs.timed {
+              timers = installed;
+              inherit unwritten;
+            }
           );
           wrong =
             name:
             let
               service = user.services.${name};
-              timeout = service.Service.TimeoutStartSec or service.Service.TimeoutSec or null;
+              inherit (runs.timeout service.Service)
+                given
+                read
+                dropped
+                value
+                ;
+              unread = key: builtins.toJSON service.Service.${key};
             in
-            if
-              !user.services ? ${name}
-              || (
-                service ? Service.ExecStart
-                && lib.elem service.Service.ExecStart [
-                  [ ]
-                  ""
-                  null
-                ]
-              )
-            then
+            if runs.bare user.services name then
               [ "${name} has a timer but no unit" ]
             else
               lib.optional (
@@ -223,21 +205,41 @@ onLinux {
               ++ lib.optional (
                 (service.Service.Type or null) != "oneshot"
               ) "${name} isn't a oneshot, so no start timeout ends its hang"
-              ++ lib.optional (timeout == null) "${name} sets no timeout of its own to end a hang"
+              ++ map (key: "${name}'s ${key} ${unread key} is one systemd can't read") (
+                lib.subtractLists read given
+              )
+              ++ map (
+                key:
+                "${name}'s ${key} ends in ${builtins.toJSON (runs.late service.Service.${key})}, "
+                + "which systemd drops for the line before"
+              ) dropped
+              ++ lib.optional (read == [ ]) "${name} sets no timeout of its own that systemd reads"
               ++ lib.optional (
-                timeout != null && !ends timeout
-              ) "${name}'s timeout ${builtins.toJSON timeout} ends no hang, as systemd reads it";
+                value != null && !runs.ends value
+              ) "${name}'s timeout ${builtins.toJSON value} ends no hang";
         in
         lib.concatMap wrong started
+        ++ map (name: "${name} is named unwritten, so its run went unchecked") (
+          lib.filter cadence unwritten
+        )
         ++ map (name: "no installed timer starts ${name}, so it went unchecked") (
           lib.subtractLists started known
         );
       run = timeout: {
         Unit.X-SwitchMethod = "keep-old";
         Service = {
+          ExecStart = "cadence";
           Type = "oneshot";
           TimeoutStartSec = timeout;
         };
+      };
+      # A run as written, its Service section `service` alone.
+      unit = service: {
+        Unit.X-SwitchMethod = "keep-old";
+        Service = {
+          ExecStart = "cadence";
+        }
+        // service;
       };
       timer = {
         Install.WantedBy = [ "timers.target" ];
@@ -255,6 +257,25 @@ onLinux {
           };
           says = "cadence-day's timeout \"infinity\" ends no hang";
         };
+        # systemd counts a span down to the microsecond, so these are zero.
+        "a timeout under a microsecond" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence-day = run "0.5us";
+            };
+          };
+          says = "cadence-day's timeout \"0.5us\" ends no hang";
+        };
+        "a float home-manager writes as zero" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence-day = run 1.0e-7;
+            };
+          };
+          says = "cadence-day's timeout 1e-07 ends no hang";
+        };
         "a timeout systemd can't read" = {
           user = {
             inherit timers;
@@ -262,7 +283,136 @@ onLinux {
               cadence-day = run "10 minuets";
             };
           };
-          says = "cadence-day's timeout \"10 minuets\"";
+          says = "cadence-day's TimeoutStartSec \"10 minuets\" is one systemd can't read";
+        };
+        "spans systemd's parse_time refuses" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence = run "1.h";
+              cadence-day = run "+.5h";
+              cadence-hour = run "1.5.0h";
+              cadence-review = run "10+5min";
+            };
+          };
+          says = "cadence-review's TimeoutStartSec \"10+5min\" is one systemd can't read";
+          also = [
+            "cadence's TimeoutStartSec \"1.h\" is one systemd can't read"
+            "cadence-day's TimeoutStartSec \"+.5h\" is one systemd can't read"
+            "cadence-hour's TimeoutStartSec \"1.5.0h\" is one systemd can't read"
+          ];
+        };
+        "a list whose every line systemd can't read" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence-day = run [
+                "10 minuets"
+                ""
+              ];
+            };
+          };
+          says = "cadence-day's TimeoutStartSec [\"10 minuets\",\"\"] is one systemd can't read";
+        };
+        "a start timeout systemd can't read over a TimeoutSec it can" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence-day = lib.recursiveUpdate (run "10 minuets") { Service.TimeoutSec = "30min"; };
+            };
+          };
+          says = "cadence-day's TimeoutStartSec \"10 minuets\" is one systemd can't read";
+          # The readable TimeoutSec bounds the start, so nothing hangs.
+          unsaid = [
+            "hang"
+            "sets no timeout"
+          ];
+        };
+        "a TimeoutSec systemd can't read under a start timeout it can" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence-day = lib.recursiveUpdate (run "1h") { Service.TimeoutSec = "half an hour"; };
+            };
+          };
+          says = "cadence-day's TimeoutSec \"half an hour\" is one systemd can't read";
+          unsaid = [
+            "hang"
+            "sets no timeout"
+            "TimeoutStartSec"
+          ];
+        };
+        "an ExecStart of one empty line" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence = lib.recursiveUpdate (run "1h") { Service.ExecStart = [ "" ]; };
+            };
+          };
+          says = "cadence has a timer but no unit";
+        };
+        "an ExecStart whose last line clears the lines before it" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence = lib.recursiveUpdate (run "1h") {
+                Service.ExecStart = [
+                  "cadence"
+                  ""
+                ];
+              };
+            };
+          };
+          says = "cadence has a timer but no unit";
+        };
+        "an ExecStart of blanks" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence = lib.recursiveUpdate (run "1h") { Service.ExecStart = "  "; };
+            };
+          };
+          says = "cadence has a timer but no unit";
+        };
+        "a timer whose unit has no ExecStart" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence-day = (run "1h") // {
+                Service = lib.removeAttrs (run "1h").Service [ "ExecStart" ];
+              };
+            };
+          };
+          says = "cadence-day has a timer but no unit";
+        };
+        "an empty ExecStart as a null" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence = lib.recursiveUpdate (run "1h") { Service.ExecStart = null; };
+            };
+          };
+          says = "cadence has a timer but no unit";
+        };
+        "an empty ExecStart as an empty string" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence-hour = lib.recursiveUpdate (run "1h") { Service.ExecStart = ""; };
+            };
+          };
+          says = "cadence-hour has a timer but no unit";
+        };
+        "an instance's timer, its template's run wrong" = {
+          user = {
+            timers = timers // {
+              "cadence-repo@core" = timer;
+            };
+            services = services // {
+              "cadence-repo@" = run "0";
+            };
+          };
+          says = "cadence-repo@'s timeout \"0\" ends no hang";
         };
         "a zero timeout as a number" = {
           user = {
@@ -277,10 +427,7 @@ onLinux {
           user = {
             inherit timers;
             services = services // {
-              cadence-hour = {
-                Unit.X-SwitchMethod = "keep-old";
-                Service.Type = "oneshot";
-              };
+              cadence-hour = unit { Type = "oneshot"; };
             };
           };
           says = "cadence-hour sets no timeout of its own";
@@ -289,10 +436,7 @@ onLinux {
           user = {
             inherit timers;
             services = services // {
-              cadence-review = {
-                Unit.X-SwitchMethod = "keep-old";
-                Service.TimeoutStartSec = "1h";
-              };
+              cadence-review = unit { TimeoutStartSec = "1h"; };
             };
           };
           says = "cadence-review isn't a oneshot";
@@ -371,6 +515,30 @@ onLinux {
           };
           says = "cadence-new has a timer but no unit";
         };
+        "a list whose last line systemd drops for the one before" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence = run [
+                "1h"
+                "10 minuets"
+              ];
+            };
+          };
+          says = "cadence's TimeoutStartSec ends in [\"10 minuets\"]";
+        };
+        # An empty list writes no line, so it is no key given, and not one
+        # systemd can't read.
+        "a timeout given as an empty list" = {
+          user = {
+            inherit timers;
+            services = services // {
+              cadence-day = run [ ];
+            };
+          };
+          says = "cadence-day sets no timeout of its own that systemd reads";
+          unsaid = [ "cadence-day's TimeoutStartSec" ];
+        };
         "a known run no timer starts" = {
           user = {
             inherit services;
@@ -397,12 +565,9 @@ onLinux {
         "a timeout given as TimeoutSec alone" = {
           inherit timers;
           services = services // {
-            cadence-day = {
-              Unit.X-SwitchMethod = "keep-old";
-              Service = {
-                Type = "oneshot";
-                TimeoutSec = "30min";
-              };
+            cadence-day = unit {
+              Type = "oneshot";
+              TimeoutSec = "30min";
             };
           };
         };
@@ -411,6 +576,51 @@ onLinux {
           services = services // {
             cadence = run 600;
             cadence-hour = run "1h 30min";
+          };
+        };
+        "timeouts systemd reads in its looser spellings" = {
+          inherit timers;
+          services = services // {
+            cadence = run "12.34s.56";
+            cadence-day = run ".5h";
+            cadence-hour = run " +1.5h\t";
+            cadence-review = run 1.5;
+          };
+        };
+        # The micro sign and the Greek mu are each a unit of their own.
+        "timeouts with units side by side, or in micro signs" = {
+          inherit timers;
+          services = services // {
+            cadence = run "1h30m";
+            cadence-day = run "5000000µs";
+            cadence-hour = run "5000000μs";
+          };
+        };
+        "timeouts of a microsecond, spelt in a larger unit" = {
+          inherit timers;
+          services = services // {
+            cadence = run "0.001ms";
+            cadence-day = run 0.000001;
+          };
+        };
+        "a list whose unreadable line comes before the one systemd reads" = {
+          inherit timers;
+          services = services // {
+            cadence = run [
+              "10 minuets"
+              "1h"
+            ];
+          };
+        };
+        "an ExecStart cleared, then given again" = {
+          inherit timers;
+          services = services // {
+            cadence = lib.recursiveUpdate (run "1h") {
+              Service.ExecStart = [
+                ""
+                "cadence"
+              ];
+            };
           };
         };
         "a timer installed as required" = {
@@ -442,8 +652,8 @@ onLinux {
         "a cadence timer starting what isn't a service" = {
           inherit services;
           timers = timers // {
-            cadence-path = timer // {
-              Timer.Unit = "cadence-path.path";
+            cadence-watch = timer // {
+              Timer.Unit = "cadence-watch.path";
             };
           };
         };
@@ -454,12 +664,64 @@ onLinux {
           };
         };
       };
+      # A cadence run named unwritten, which the check would no longer see.
+      refusedNamed = {
+        "a cadence run named unwritten" = {
+          user = {
+            services = services // {
+              cadence-pkg.Service.ExecStart = [ ];
+            };
+            timers = timers // {
+              cadence-pkg = timer;
+            };
+          };
+          unwritten = [ "cadence-pkg" ];
+          says = "cadence-pkg is named unwritten, so its run went unchecked";
+        };
+      };
+      # A package's own run named unwritten, which the check must let be.
+      acceptedNamed = {
+        "a package's run named unwritten" = {
+          user = {
+            services = services // {
+              pkg-run.Service.ExecStart = [ ];
+            };
+            timers = timers // {
+              pkg-run = timer;
+            };
+          };
+          unwritten = [ "pkg-run" ];
+        };
+      };
       unrefused = lib.attrNames (
-        lib.filterAttrs (_: case: !lib.any (lib.hasInfix case.says) (problemsOf case.user)) refused
+        lib.filterAttrs (
+          _: case:
+          let
+            said = problemsOf (
+              lib.removeAttrs case [
+                "says"
+                "also"
+                "unsaid"
+              ]
+            );
+          in
+          # Each of `also` must be said too, so a case of several stand-ins
+          # proves each is refused, not only the first.
+          !lib.all (says: lib.any (lib.hasInfix says) said) ([ case.says ] ++ case.also or [ ])
+          || lib.any (unsaid: lib.any (lib.hasInfix unsaid) said) (case.unsaid or [ ])
+        ) (refused // refusedNamed)
       );
-      overrefused = lib.attrNames (lib.filterAttrs (_: user: problemsOf user != [ ]) accepted);
+      overrefused = lib.attrNames (
+        lib.filterAttrs (_: args: problemsOf args != [ ]) (
+          lib.mapAttrs (_: user: { inherit user; }) accepted // acceptedNamed
+        )
+      );
+      home = exampleLaptop.config.home-manager.users.joel;
       problems =
-        problemsOf exampleLaptop.config.home-manager.users.joel.systemd.user
+        problemsOf {
+          user = home.systemd.user;
+          inherit (home.jitsusama.timedRuns) unwritten;
+        }
         ++ map (name: "the check no longer refuses ${name}") unrefused
         ++ map (name: "the check refuses ${name}, which it should pass") overrefused;
     in
@@ -474,6 +736,78 @@ onLinux {
   # copies renamed as each guard means, and each must be refused by its
   # own guard. It reads the files alone, so neither package rebuilds for
   # the other.
+  # site.sh reads each order the sites' server can send a watch's lines in
+  # as the page would, through a stand-in websocat, as
+  # site-reads-each-order.sh says; a reader that read records then broken
+  # as answered, or stopped at a quick restart, fails it.
+  cadence-site-reads-each-order =
+    pkgs.runCommand "cadence-site-reads-each-order" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./site-reads-each-order.sh} ${./site.sh}
+        touch "$out"
+      '';
+  # The site option refuses at evaluation each feed the sites' door would
+  # refuse, read from the option's own type, and takes the ones it opens,
+  # so a type that stopped refusing, or refused too much, fails. The hour's
+  # unit names CADENCE_SITE every time, empty where nothing is sampled,
+  # since an hour with no such variable is one run by hand, which measures
+  # whatever was sampled instead.
+  cadence-site-takes-only-a-feed-it-opens =
+    let
+      # The option is read from cadence's module evaluated alone, since a
+      # home-manager user's options are those of the shared modules only,
+      # and cadence is imported per machine. Only its declaration is read,
+      # so what it sets for options declared elsewhere goes unchecked.
+      alone = lib.evalModules {
+        modules = [
+          (import ./home.nix { quickshell = { }; })
+          {
+            _module.check = false;
+            _module.args = { inherit pkgs; };
+          }
+        ];
+      };
+      inherit (alone.options.jitsusama.cadence.site) type;
+      taken = [
+        null
+        "ws://sites.localhost:8484/feed/node"
+        "ws://127.0.0.1:8484"
+      ];
+      refused = [
+        "wss://sites.localhost:8484/feed/node"
+        "ws://sites.localhost/feed/node"
+        "ws://joel@sites.localhost:8484/feed/node"
+        "ws://[::1]:8484/feed/node"
+        "http://sites.localhost:8484/feed/node"
+      ];
+      # What the hour's unit names CADENCE_SITE as on a machine, against
+      # what it should: the feed it samples, or nothing.
+      namesItsFeed =
+        machine:
+        let
+          user = machine.config.home-manager.users.joel;
+          sampled = user.jitsusama.cadence.site;
+          environment = user.systemd.user.services.cadence-hour.Service.Environment or [ ];
+          site = lib.filter (lib.hasPrefix "CADENCE_SITE=") environment;
+        in
+        map builtins.unsafeDiscardStringContext site
+        == [ "CADENCE_SITE=${if sampled == null then "" else sampled}" ];
+      # The example laptop names a feed, so the same machine with none
+      # proves the empty half.
+      unsampled = exampleLaptop.extendModules {
+        modules = [ { home-manager.users.joel.jitsusama.cadence.site = lib.mkForce null; } ];
+      };
+    in
+    holds "cadence-site-takes-only-a-feed-it-opens"
+      "The site option takes a feed the sites' door refuses, or refuses one it opens, or the hour's unit leaves CADENCE_SITE out, with a feed or with none, so a timed hour reads as one run by hand."
+      (
+        lib.all type.check taken
+        && !lib.any type.check refused
+        && exampleLaptop.config.home-manager.users.joel.jitsusama.cadence.site != null
+        && namesItsFeed exampleLaptop
+        && unsampled.config.home-manager.users.joel.jitsusama.cadence.site == null
+        && namesItsFeed unsampled
+      );
   cadence-reads-the-keys-spend-watch-writes =
     pkgs.runCommand "cadence-reads-the-keys-spend-watch-writes" { }
       ''

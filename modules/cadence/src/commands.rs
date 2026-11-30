@@ -97,8 +97,13 @@ fn axes() -> Help {
         "cadence axes --served words.json",
         "the launcher's Spec rows, as one line of JSON",
     )
+    .example(
+        "cadence axes --asked words.json",
+        "what Joel asked for that's open, as Asked For's rows",
+    )
     .argument("[axis]", "the one to step into")
     .option("--served WORDS", "Spec's rows, in the launcher's words")
+    .option("--asked WORDS", "Asked For's rows, in the launcher's words")
     .exit(Exit::NotFound, "no axis goes by that name")
     .exit(
         Exit::Failed,
@@ -146,6 +151,10 @@ fn owe() -> Help {
     )
     .example("cadence owe --done K", "closes the must K once it's met")
     .example(
+        "cadence owe --done hour:rulings-unsourced:",
+        "closes every open ask about a claim of his rule; only that family closes at once",
+    )
+    .example(
         "cadence owe --done K 'core #6000'",
         "the finding K fixed by core #6000, closing once its figure is back",
     )
@@ -162,7 +171,7 @@ fn owe() -> Help {
     .exit(Exit::Usage, "a key, flag or value missing or wrong")
     .exit(
         Exit::NotFound,
-        "no open must or finding is filed as that key",
+        "no open must or finding is filed as that key, or under it",
     )
     .exit(Exit::Failed, "the ledger couldn't be kept")
 }
@@ -187,7 +196,7 @@ mod tests {
 
     /// The words each unit runs cadence with, as home.nix spells them, and
     /// cadence-spec's ask for Spec's rows (spec/src/main.rs).
-    const UNITS: [&[&str]; 4] = [
+    const UNITS: [&[&str]; 5] = [
         &[
             "tick",
             "--watcher",
@@ -216,6 +225,7 @@ mod tests {
         ],
         &["review", "--to", "O", "--to", "A"],
         &["axes", "--served", "/run/words.json"],
+        &["axes", "--asked", "/run/words.json"],
     ];
 
     #[test]

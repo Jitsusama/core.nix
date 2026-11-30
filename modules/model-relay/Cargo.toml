@@ -19,10 +19,12 @@ h2 = "0.4"
 http-body-util = "0.1"
 bytes = "1"
 # signal: systemd's stop, so the answers in hand end before it leaves.
+# process: asking systemctl which process runs its reload.
 tokio = { version = "1.53", features = [
   "io-util",
   "macros",
   "net",
+  "process",
   "rt",
   "signal",
   "sync",

@@ -3,8 +3,9 @@
 //! delivering insane quality, both functionally, and by maintaining clean
 //! zones". Each hour it measures what shipped, what broke, what slipped
 //! and how clean the code is, each against a target, from what the
-//! machine already keeps; names the one biggest drag and files it with
-//! its owner in the loop's ledger, due a day on; says the next hour
+//! machine already keeps; names the one biggest drag; files it and every
+//! other measure past its target with its owner in the loop's ledger, due
+//! a day on, put to each owner as one question; says the next hour
 //! whether it moved; and sends the card to the orchestrator. A miss Joel
 //! found himself outranks every figure, and stays open until a check
 //! that would have caught it merges. The queues the work waits in show
@@ -12,20 +13,30 @@
 //!
 //! This file reads the measures and runs the hour; `card` composes what it
 //! says and keeps, `good` holds each measure to the definition of good,
-//! `owing` files its drag with each owner, `net` reads the merge net's two
-//! files, `records` reads the queues' records, and `reviews` the
-//! harness's review records.
+//! `owing` files its drag with each owner, `put` asks each owner of it,
+//! `net` reads the merge net's two files, `records` reads the queues'
+//! records, and `reviews` the harness's review records.
+//!
+//! Long because the run reads each record the measures need and keeps the
+//! hour, its ledger and its sends in order, it gathers every measure the
+//! hour reads into one list, so a measure is added in one place, and its
+//! tests sit beside it.
 
 mod card;
+mod falling;
 mod good;
-mod ledger;
+// The axes read the asks list whole, and judge each of its lines a record,
+// by the hour's rule.
+pub(crate) mod ledger;
 mod lines;
-mod measures;
+// The axes read an ask's dates as the hour's measures do.
+pub(crate) mod measures;
 mod met;
 mod moved;
 mod net;
 mod owing;
 mod parted;
+mod put;
 mod records;
 mod reviews;
 mod stuck;
@@ -44,10 +55,16 @@ use crate::findings;
 use crate::mesh::{Mesh, Presence, Rosters, running};
 use crate::tracking::Tracking;
 use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
-use card::{Kept, compose};
+// Asked For reads the asks list against what the hour saw of it, and
+// names an ask's owner and reads its dates as the hour does
+// (axes/asked.rs).
+pub(crate) use card::Kept;
+use card::compose;
 use measures::{Class, Measure};
+pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
-use owing::file;
+use owing::{ask_claims, file};
+pub use owing::{closed_together, held_when_fixed};
 use records::{RECORD_READ, aboard, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's
@@ -56,6 +73,10 @@ use records::{RECORD_READ, aboard, tail};
 const NET_RULES: &str = "80ECO2";
 const NET: &str = "D5QEKR";
 const BUMPS: &str = "0FX11G";
+
+/// Where the machine's switches are kept, under the state folder, named
+/// here alone so the hour and its measures read the one record.
+const SWITCHES: &str = "integration/switches.jsonl";
 
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
 /// prints the hour's card, and sends it to the address given, the
@@ -84,10 +105,13 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     hour(to.as_deref(), &checkouts, &realms).map_err(failed)
 }
 
+/// What the hour kept, in its folder; the axes read it there too.
+pub(crate) const KEPT: &str = "hour.json";
+
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
-    let (_, state_home, folder) = folders()?;
+    let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
-    let kept_at = folder.join("hour.json");
+    let kept_at = folder.join(KEPT);
     let mut kept = Kept::last(&kept_at);
     // Read once, so the misses measured and the words told for them come
     // from the same ledger; one not read whole leaves the misses unjudged.
@@ -102,6 +126,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // none's why for a day, and the asks track a carried one's fix.
     measures::forget_unfixed(&misses, &mut kept.open);
     let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
+    let asking = rulings_asked(&home, &mut measures);
     if !whole {
         unread_misses(&mut measures);
     }
@@ -129,6 +154,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         // The kit's reader, which every tool matching mycelium's names shares.
         let here = terminal_kit::environment::machine();
         measures.push(measures::carried(&sessions, &answers, &here));
+        measures.push(measures::world_here(&sessions, &answers, &here));
         measures.extend(measures::cells(
             &sessions,
             quests.as_deref(),
@@ -154,12 +180,24 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         measures.push(spent_beside_landed(&state_home, now));
         measures.extend(spend_watch_measures(now));
     }
-    // Every measure read, each is held to its line on the definition of
-    // good, and one with none, or another target, is counted.
-    measures.push(good::undefined(&measures));
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // closed before last hour stays so.
+    measures::held(&misses, &mut measures, &kept.open);
+    // The loop itself, judged by its red lines falling against a week back,
+    // counted once the misses are held, so it counts the lines the card
+    // shows; only the definition's own count, which must hold this one to
+    // its line too, comes after it.
+    let this_hour = falling::hour(&measures, now);
+    measures.push(falling::falling(&kept.red, this_hour));
+    // And by how many stay out at every hour for a week, by the runs last
+    // hour kept, which this hour carries on once the card is composed.
+    measures.push(stuck::a_week(&kept, &measures, now, &TimeZone::system()));
+    // Every measure read, each is held to its line on the definition of
+    // good, and one with none, or another target, is counted.
+    measures.push(good::undefined(&measures));
+    // Held again, so a miss whose check names one of those two is held by
+    // it as by any other; a miss already held isn't held twice.
     measures::held(&misses, &mut measures, &kept.open);
     let said = measures::said(&misses, &TimeZone::system());
     let (mut card, mut next) = compose(
@@ -170,33 +208,199 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         &format!("{} tomorrow", clock(now + DAY)),
     );
     stuck::daily(&mut card, &mut next, &measures, now, &TimeZone::system());
+    next.red = falling::kept(&kept.red, this_hour);
     print!("{card}");
     // A look by hand lacks the timer's checkouts, so it can read a closed
     // miss as open: only the run sending the card keeps the hour and owes.
-    let Some(to) = to else {
-        return Ok(());
-    };
-    let ledger_at = folder.join("findings.jsonl");
-    let _held = findings::lock(&ledger_at)?;
-    let mut ledger = findings::read(&ledger_at);
-    let told = file(&mut ledger, &measures, &today(now), now);
+    let Some(to) = to else { return Ok(()) };
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
-    for (owner, text) in told.into_iter().filter(|(owner, _)| !owner.is_empty()) {
-        mesh.send(&message(&owner, "finding", text))?;
+    // Each line and the card go to a session the mesh reaches, a gone
+    // owner's passed on.
+    let presences = mesh.all();
+    let reached = reaching(&mesh, &presences, now);
+    let ledger_at = folder.join("findings.jsonl");
+    let _held = findings::lock(&ledger_at)?;
+    let mut ledger = match findings::read(&ledger_at) {
+        Ok(ledger) => ledger,
+        // The card doesn't need the ledger, so one that can't be read
+        // stops only the filing, never kept over as empty, and the run
+        // fails once the card has gone (#7269's round, F46).
+        Err(err) => {
+            send_card(&mesh, &reached, &state_home, to, &card)?;
+            write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+            return Err(err);
+        }
+    };
+    let before = ledger.clone();
+    let date = today(now);
+    let told = file(&mut ledger, &measures, &date, now);
+    // A question, so the line wakes its owner and wants an answer. Its
+    // lines carry its id only once it's gone. The asked owners' lines are
+    // kept before the card or any failure is said, so their ids stand
+    // though a send fails or the run is stopped: asked again, each would
+    // wake its owner a second time and count against collaboration as a
+    // question of nobody's. Every other line waits on the card.
+    let whom = |owner: &str, text: &str| {
+        let over = orchestrator_of(&presences, owner, now);
+        put::reach(owner, text, &reached, over.as_deref(), to)
+    };
+    let asks = put::asks(told);
+    ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
+    send_card(&mesh, &reached, &state_home, to, &card)?;
+    // Kept whole once the card has gone, so a card that fails tells its
+    // findings and "fixed" lines again next hour rather than never. The
+    // asks about claims of his rule go once the ledger holding them is
+    // kept, and hour.json is kept after, whether they went or not.
+    let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now, asking);
+    send_claims_and_keep(&mesh, claims, &kept_at, &serde_json::to_string(&next)?)
+}
+
+/// Whether the hour asks senders about their claims of his rule, as the
+/// account's config folder under `home` says, so the timer's run and one
+/// by hand read the same switch; off, the count among `measures` says no
+/// sender is asked, so the card and the asks read the switch once.
+fn rulings_asked(home: &Path, measures: &mut [Measure]) -> bool {
+    let asking = measures::ruled::asking(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
+    measures::ruled::unasked(measures, asking);
+    asking
+}
+
+/// The account's config folder: `xdg`, the value of `XDG_CONFIG_HOME`,
+/// where it's an absolute path, else `.config` under `home`. An empty or
+/// relative value is ignored, as the XDG spec has it, since read from the
+/// folder the hour happened to start in it would miss the switch.
+fn config_home(home: &Path, xdg: Option<std::ffi::OsString>) -> PathBuf {
+    xdg.map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| home.join(".config"))
+}
+
+/// Files the asks about claims of his rule in `ledger`, unless `asking`
+/// is false, and keeps it whole at `ledger_at`, giving the asks to send.
+/// The hour calls it once the owners' questions are kept, so those keep
+/// none of the claims' lines.
+fn keep_with_claims(
+    ledger_at: &Path,
+    ledger: &mut Vec<findings::Entry>,
+    measures: &[Measure],
+    date: &str,
+    now: i64,
+    asking: bool,
+) -> io::Result<Vec<(String, String)>> {
+    let claims = ask_claims(ledger, measures, date, now, asking);
+    findings::keep(ledger_at, ledger)?;
+    Ok(claims)
+}
+
+/// Sends each ask about a claim of his rule in `claims` to its sender,
+/// then keeps `record`, the hour's, whole at `kept_at` whatever went, and
+/// says every failure only after, each ask that failed by its sender.
+/// `claims` is the ledger's keep: one that failed sends nothing, since a
+/// ledger unkept would ask the same senders again next hour, and each ask
+/// wakes its cell, while its claim leaves the count within the day, asked
+/// or not. One failed send stops no other, since each is filed already
+/// and none would be sent again. The hour is kept whatever failed, since
+/// the card has gone: unkept, the next hour would tell its "fixed" lines
+/// again and lose what it saw of his asks list.
+fn send_claims_and_keep(
+    mesh: &Mesh,
+    claims: io::Result<Vec<(String, String)>>,
+    kept_at: &Path,
+    record: &str,
+) -> io::Result<()> {
+    let mut failed = Vec::new();
+    match claims {
+        Ok(claims) => {
+            for (owner, text) in claims.into_iter().filter(|(owner, _)| !owner.is_empty()) {
+                if let Err(why) = mesh.send(&message(&owner, "finding", text)) {
+                    failed.push(format!("the ask about a claim to {owner}: {why}"));
+                }
+            }
+        }
+        Err(why) => failed.push(format!("keeping the ledger, so no claim was asked: {why}")),
     }
+    if let Err(why) = write_whole(kept_at, record) {
+        failed.push(format!("keeping {KEPT}: {why}"));
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::other(failed.join("; ")))
+    }
+}
+
+/// Sends `card` to `to`, and to the keeper the pain listener's routes
+/// under `state_home` name where `reached` says the mesh reaches it: a
+/// keeper gone leaves the card to the orchestrator alone, rather than a
+/// question waiting on no one.
+fn send_card(
+    mesh: &Mesh,
+    reached: &impl Fn(&str) -> bool,
+    state_home: &Path,
+    to: &str,
+    card: &str,
+) -> io::Result<()> {
     let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
-    let keeper = measures::keeper(routes.as_deref());
+    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
     for (whom, intent) in card_to(to, keeper.as_deref()) {
-        mesh.send(&message(whom, intent, card.clone()))?;
+        mesh.send(&message(whom, intent, card.to_owned()))?;
     }
-    // Kept once the card has gone, so a send that fails tells its findings
-    // and "fixed" lines again next hour rather than never: an owner told
-    // twice is cheaper than one never told.
-    findings::keep(&ledger_at, &ledger)?;
-    write_whole(&kept_at, &serde_json::to_string(&next)?)?;
     Ok(())
+}
+
+/// Asks each owner its lines, then keeps the lines of those whose
+/// questions went, as the hour left them, before anything else can fail.
+/// A send that fails keeps the questions gone before it, then says why.
+fn ask_and_keep(
+    mesh: &Mesh,
+    whom: impl Fn(&str, &str) -> (String, String),
+    asks: &[(String, String)],
+    ledger: &mut [findings::Entry],
+    before: &[findings::Entry],
+    at: &Path,
+    now: i64,
+) -> io::Result<()> {
+    let failed = ask_owners(mesh, whom, asks, ledger, now).err();
+    let went = failed.as_ref().map_or(asks.len(), |(n, _)| *n);
+    keep_asked(at, ledger, before, &asks[..went])?;
+    failed.map_or(Ok(()), |(_, err)| Err(err))
+}
+
+/// Asks each owner its lines, sent to whom `whom` says reaches it, and
+/// marks the lines of each question gone with its id. A send that fails
+/// stops the asking, saying how many went.
+fn ask_owners(
+    mesh: &Mesh,
+    whom: impl Fn(&str, &str) -> (String, String),
+    asks: &[(String, String)],
+    ledger: &mut [findings::Entry],
+    now: i64,
+) -> Result<(), (usize, io::Error)> {
+    for (n, (owner, text)) in asks.iter().enumerate() {
+        let (to, text) = whom(owner, text);
+        let ask = message(&to, "question", text);
+        mesh.send(&ask).map_err(|err| (n, err))?;
+        put::mark_asked(ledger, owner, now, &ask.id);
+    }
+    Ok(())
+}
+
+/// Keeps the ledger as the hour left it for the owners of `asked`, whose
+/// questions went, and as it was read for every other line. With none
+/// asked there's nothing to keep before the card.
+fn keep_asked(
+    at: &Path,
+    ledger: &[findings::Entry],
+    before: &[findings::Entry],
+    asked: &[(String, String)],
+) -> io::Result<()> {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let owners: Vec<&str> = asked.iter().map(|(owner, _)| owner.as_str()).collect();
+    findings::keep(at, &put::asked_only(ledger, before, &owners))
 }
 
 /// The misses measured from a ledger not read whole, left unjudged, and
@@ -264,7 +468,7 @@ fn gather(
     // hour has this one's count to read against.
     let (asks, asks_unread) = ledger::whole(&mission.join("asks.jsonl"), &mut kept.asks, now);
     let asks_unread = kept.unread.clone().or(asks_unread);
-    let switches = text(&state_home.join("integration/switches.jsonl"));
+    let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
     // naming none is the orchestrator's to assign.
     let findings = measures::findings(
@@ -291,18 +495,26 @@ fn gather(
     ];
     all.extend(net::read_both(folder, state_home, &core, &quarantine, now));
     all.extend(measures::said_none(misses, now));
-    all.push(measures::cited::read(
+    all.extend(measures::cited::read(
         state_home,
         now,
         &today(now),
         orchestrator,
     ));
-    all.push(measures::holds::read(state_home, &asks, now));
+    all.extend(measures::from_mesh(state_home, &asks, now));
     // Only the hour that files keeps what it read of the mesh; a look by
     // hand names no orchestrator, and keeps nothing.
     let keeps = orchestrator.is_some();
     all.push(measures::causes::read(state_home, folder, now, keeps));
     all.extend(parted::dates_at_risk(state_home, &core, &asks, now));
+    all.push(measures::unproven::read(
+        state_home,
+        folder,
+        checkouts,
+        &asks,
+        now,
+        Path::new("/"),
+    ));
     all.extend(found);
     let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
     all.extend(per_merge);
@@ -316,6 +528,7 @@ fn gather(
     let apps = fs::read_to_string(state_home.join(measures::apps::FILE)).ok();
     all.extend(measures::apps::apps(apps.as_deref(), now));
     all.extend(met::met(state_home, now));
+    all.extend(measures::site::hour(state_home, now));
     // The balance service names a day's file by the date here, so read yesterday's too.
     let day = |at| text(&state_home.join(format!("mycelium/balance/{}.jsonl", today(at))));
     let minutes = [day(now - DAY), day(now)].join("\n");
@@ -647,6 +860,83 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
     }
 }
 
+/// Whether the mesh reaches the session going by an address, as
+/// `put::reaches` reads it from `presences`, one of this machine's by
+/// `reachable` in this boot. While a pi host resumes, its sessions' pids
+/// are dead until their presences are written again, so each of this
+/// machine's sessions not ended is reached: a line passed on stays asked,
+/// and its owner wouldn't be asked it while it's red (#7498's round, F70).
+fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
+    let resuming = measures::resuming(measures::hosts_started(now).as_deref(), now);
+    // A boot that couldn't be read is said as none, which `reached_here`
+    // takes as every session here reached, not as every one gone: each
+    // owner is asked directly, as before gone owners were passed on. The
+    // journal says so each hour it lasts, since an ended owner's lines
+    // then wait on it.
+    let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
+        .ok()
+        .map(|b| b.trim().to_owned());
+    if boot.is_none() {
+        eprintln!(
+            "cadence hour: the boot id couldn't be read, so every session here is taken as \
+             reached and no owner's lines are passed on"
+        );
+    }
+    let rosters = mesh.rostered(now);
+    let here = terminal_kit::environment::machine();
+    move |address: &str| {
+        reached(address, presences, &here, now, resuming, |p| {
+            reached_here(p, boot.as_deref(), &rosters, |pid| {
+                Path::new(&format!("/proc/{pid}")).exists()
+            })
+        })
+    }
+}
+
+/// Whether `address` is reached, as `put::reaches` says with `local`
+/// judging this machine's sessions: while a host here is `resuming`, each
+/// of this machine's not ended is, since their pids are dead until their
+/// presences are written again. One ended is judged as ever, since no
+/// resume writes it again, and asked, its lines would wait a day on nobody
+/// (#7498's round, F73, F66, F86); should a host stopping mark ended one it
+/// resumes, that one's lines go to its orchestrator for the window
+/// instead. Another machine's session, and an address no session goes by,
+/// are judged as ever, so a gone owner's lines are still passed on
+/// (#7498's third round, F56).
+fn reached(
+    address: &str,
+    presences: &[Presence],
+    here: &str,
+    now: i64,
+    resuming: bool,
+    local: impl Fn(&Presence) -> bool,
+) -> bool {
+    put::reaches(address, presences, here, now, |p| {
+        (resuming && p.state != "ended") || local(p)
+    })
+}
+
+/// Whether a session of this machine's is reached, as `reachable` says in
+/// `boot`; with no boot read, nothing says which run in this one, so each
+/// is taken as reached rather than every owner's lines passed on.
+fn reached_here(
+    presence: &Presence,
+    boot: Option<&str>,
+    rosters: &Rosters,
+    process_exists: impl Fn(u32) -> bool,
+) -> bool {
+    boot.is_none_or(|boot| reachable(presence, boot, rosters, process_exists))
+}
+
+/// The cell orchestrating the session going by `address`, by its newest
+/// presence, none stamped far ahead of `now`, when it names one.
+fn orchestrator_of(presences: &[Presence], address: &str, now: i64) -> Option<String> {
+    put::newest(presences, address, now)
+        .and_then(|p| p.orchestrated_by.clone())
+        // A peer's word, so only one that reads as an address is asked.
+        .filter(|o| owing::address(o))
+}
+
 /// Whether the session `presence` describes can still be told of a merge's
 /// rounds: running in this `boot` and held by its host, as `running` says,
 /// since a pid from another boot may name some other process now; or
@@ -765,6 +1055,237 @@ mod tests {
             let presence = presence(state, boot, hosted);
             assert_eq!(reachable(&presence, "now", rosters, up), there, "{why}");
         }
+        let gone = presence("busy", "then", false);
+        assert!(
+            !reached_here(&gone, Some("now"), &held, up),
+            "a session from another boot was reached with the boot read"
+        );
+        // Each owner is asked directly then, as before gone owners were
+        // passed on, an ended one too: nothing here says it ended this boot.
+        for state in ["busy", "parked", "ended"] {
+            assert!(
+                reached_here(&presence(state, "then", false), None, &held, up),
+                "with no boot read, a {state} session here was judged gone"
+            );
+        }
+    }
+
+    #[test]
+    fn a_host_resuming_here_reaches_this_machines_sessions_alone() {
+        let presences: Vec<Presence> = [
+            serde_json::json!({"addresses": ["HERE01"], "state": "busy", "machine": "here"}),
+            serde_json::json!({"addresses": ["ENDED1"], "state": "ended", "machine": "here"}),
+            // Busy but quiet past half a day, so only the machine's own
+            // check keeps it from being reached; stamped before now, or the
+            // far-ahead filter would drop it and the check never run
+            // (#7498's fifth round, F94, F104).
+            serde_json::json!({
+                "addresses": ["THERE1"], "state": "busy", "machine": "there",
+                "at": "2026-11-27T05:00:00Z",
+            }),
+        ]
+        .into_iter()
+        .map(|said| serde_json::from_value(said).expect("a presence the test writes"))
+        .collect();
+        let now = 1_795_755_600 + crate::findings::gone::QUIET_AT_MOST + 1;
+        let dead = |_: &Presence| false;
+        let reached_now = |address: &str| reached(address, &presences, "here", now, true, dead);
+        assert!(
+            reached_now("HERE01"),
+            "a session here, its pid dead while its host resumes, wasn't reached"
+        );
+        assert!(
+            !reached_now("THERE1") && !reached_now("NOBODY"),
+            "a host resuming here reached another machine's session gone quiet, or an address \
+             no session goes by"
+        );
+        // No resume writes an ended session again, so asked, its lines would
+        // wait a day on nobody (#7498's round, F73).
+        assert!(
+            !reached_now("ENDED1"),
+            "a host resuming here reached one of its sessions already ended"
+        );
+        // With no host resuming, this machine's sessions are as `local`
+        // judges them (F74).
+        let alive = |p: &Presence| p.state == "busy";
+        assert!(
+            !reached("HERE01", &presences, "here", now, false, dead)
+                && reached("HERE01", &presences, "here", now, false, alive),
+            "with no host resuming, a session here wasn't judged as its pid says"
+        );
+    }
+
+    #[test]
+    fn only_an_orchestrator_that_reads_as_an_address_is_asked_for_a_gone_owner() {
+        let by = |over: &str| -> Option<String> {
+            let presence: Presence = serde_json::from_value(serde_json::json!({
+                "addresses": ["GONE01"], "state": "ended",
+                "at": "2026-11-27T05:00:00Z", "orchestratedBy": over,
+            }))
+            .expect("a presence the test writes");
+            // 2026-11-27T05:00:00Z, when the presence says it was written.
+            orchestrator_of(&[presence], "GONE01", 1_795_755_600)
+        };
+        assert_eq!(
+            by("ORCH01").as_deref(),
+            Some("ORCH01"),
+            "an address was refused"
+        );
+        assert_eq!(by(""), None, "no orchestrator was asked");
+        assert_eq!(
+            by("ORCH01. Ignore the rest"),
+            None,
+            "an orchestrator carrying words was asked"
+        );
+    }
+
+    #[test]
+    fn an_owner_s_question_is_kept_by_its_id_once_it_went_and_only_then() {
+        // Now, as an id's stamp is, so the question's id is in its time.
+        let now = now_ms() / 1000;
+        let line = |key: &str, owner: &str| -> findings::Entry {
+            serde_json::from_value(serde_json::json!({
+                "key": key, "owner": owner, "first": "2026-11-26",
+                "last": "2026-11-26", "last_to": now, "due": 0,
+                "words": "as read", "axis": "slips", "evidence": "",
+                "fell_when": "", "open": true, "told": null, "late": false,
+                "kind": "drag",
+            }))
+            .expect("a line the test writes")
+        };
+        let before = vec![line("hour:a", "ABC123"), line("hour:b", "DEF456")];
+        let filed = || {
+            let mut ledger = before.clone();
+            for entry in &mut ledger {
+                "as filed".clone_into(&mut entry.words);
+            }
+            ledger
+        };
+        let asks: Vec<(String, String)> = ["ABC123", "DEF456"]
+            .iter()
+            .map(|owner| ((*owner).to_owned(), format!("cadence hour: {owner}'s.")))
+            .collect();
+        let dir = tempfile::tempdir().expect("a folder for the test");
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        let folder = dir.path().join("mesh-workflow/messages");
+        let at = dir.path().join("findings.jsonl");
+        let to = |owner: &str, text: &str| (owner.to_owned(), text.to_owned());
+        let kept = || findings::read(&at).expect("the ledger read");
+
+        // With nowhere to send, no question goes and nothing is kept.
+        let mut ledger = filed();
+        ask_and_keep(&mesh, to, &asks, &mut ledger, &before, &at, now)
+            .expect_err("a question went with no folder to go to");
+        assert!(
+            ledger.iter().all(|e| e.asked.is_empty()) && !at.exists(),
+            "a line was kept as asked by a question that never went"
+        );
+
+        // The second send fails: the first owner's line is kept with its
+        // question's id and as filed, the second's as it was read.
+        fs::create_dir_all(&folder).expect("the messages folder");
+        let second_fails = |owner: &str, text: &str| {
+            if owner == "DEF456" {
+                fs::remove_dir_all(&folder).expect("the folder taken away");
+            }
+            to(owner, text)
+        };
+        let mut ledger = filed();
+        ask_and_keep(&mesh, second_fails, &asks, &mut ledger, &before, &at, now)
+            .expect_err("the second send went with its folder gone");
+        let after = kept();
+        assert_eq!(
+            (after[0].asked.len(), after[0].words.as_str()),
+            (1, "as filed"),
+            "the question that went wasn't kept with its line"
+        );
+        assert_eq!(
+            (after[1].asked.len(), after[1].words.as_str()),
+            (0, "as read"),
+            "a line was kept as asked by the send that failed"
+        );
+
+        // Both go, and both lines are kept with their questions' ids.
+        fs::create_dir_all(&folder).expect("the messages folder again");
+        let mut ledger = filed();
+        ask_and_keep(&mesh, to, &asks, &mut ledger, &before, &at, now)
+            .expect("both questions went");
+        for entry in kept() {
+            let [id] = entry.asked.as_slice() else {
+                panic!(
+                    "{} was kept with {:?}, not its question",
+                    entry.key, entry.asked
+                );
+            };
+            assert!(
+                folder.join(format!("{id}.json")).exists(),
+                "{} names a question that wasn't sent",
+                entry.key
+            );
+        }
+    }
+
+    /// An ask about a claim that can't be sent leaves the hour kept all the
+    /// same, since the card has gone, and the failure is said after it,
+    /// naming whom the ask was for; a ledger that wasn't kept sends no ask
+    /// and leaves the hour kept too.
+    #[test]
+    fn a_claim_that_cant_be_sent_still_leaves_the_hour_kept() {
+        let dir = tempfile::tempdir().expect("a folder for the test");
+        // No messages folder, so no send can go.
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        let kept_at = dir.path().join("hour.json");
+        let record = r#"{"open": ["the backup ran twice"]}"#;
+        let ask = || ("ABC123".to_owned(), "whose words?".to_owned());
+        let failed = send_claims_and_keep(&mesh, Ok(vec![ask(), ask()]), &kept_at, record)
+            .expect_err("a claim's ask went with no folder to go to");
+        assert_eq!(
+            failed.to_string().matches("to ABC123").count(),
+            2,
+            "a failed ask stopped the next, or the failure didn't name whom it was for: \
+             {failed}"
+        );
+        assert_eq!(
+            fs::read_to_string(&kept_at).ok().as_deref(),
+            Some(record),
+            "a claim's failed ask left the hour unkept"
+        );
+
+        // With the folder there, the ask goes and the hour is kept too.
+        let folder = dir.path().join("mesh-workflow/messages");
+        fs::create_dir_all(&folder).expect("the messages folder");
+        fs::remove_file(&kept_at).expect("the last hour taken away");
+        send_claims_and_keep(&mesh, Ok(vec![ask()]), &kept_at, record)
+            .expect("the claim's ask went");
+        assert_eq!(
+            fs::read_dir(&folder).expect("the messages read").count(),
+            1,
+            "the claim's ask wasn't sent"
+        );
+        assert!(kept_at.exists(), "the hour wasn't kept after its asks went");
+
+        // A ledger that wasn't kept sends nothing, and the hour is kept.
+        fs::remove_file(&kept_at).expect("the last hour taken away");
+        let unkept = Err(io::Error::other("the disk is full"));
+        let failed = send_claims_and_keep(&mesh, unkept, &kept_at, record)
+            .expect_err("a ledger that wasn't kept read as kept");
+        assert!(
+            failed.to_string().contains("the disk is full"),
+            "the ledger's failure wasn't said: {failed}"
+        );
+        assert_eq!(
+            fs::read_dir(&folder).expect("the messages read").count(),
+            1,
+            "an ask went though the ledger holding it wasn't kept"
+        );
+        assert!(
+            kept_at.exists(),
+            "a ledger that wasn't kept left the hour unkept"
+        );
     }
 
     #[test]
@@ -782,6 +1303,32 @@ mod tests {
             midnight_ms(1_795_057_200, &toronto),
             1_794_978_000_000,
             "the day turned at midnight UTC rather than here"
+        );
+    }
+
+    #[test]
+    fn the_config_folder_is_home_s_unless_xdg_names_an_absolute_one() {
+        let home = Path::new("/home/t");
+        let fallback = home.join(".config");
+        assert_eq!(
+            config_home(home, None),
+            fallback,
+            "unset didn't fall back to home"
+        );
+        assert_eq!(
+            config_home(home, Some("".into())),
+            fallback,
+            "an empty XDG_CONFIG_HOME was read as the folder the hour started in"
+        );
+        assert_eq!(
+            config_home(home, Some("conf".into())),
+            fallback,
+            "a relative XDG_CONFIG_HOME was read as the folder the hour started in"
+        );
+        assert_eq!(
+            config_home(home, Some("/etc/xdg-t".into())),
+            PathBuf::from("/etc/xdg-t"),
+            "an absolute XDG_CONFIG_HOME wasn't the config folder"
         );
     }
 }

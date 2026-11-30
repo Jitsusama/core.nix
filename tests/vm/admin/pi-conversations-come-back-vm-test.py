@@ -21,6 +21,7 @@ import shlex
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from pi_conversations_read import never_did, read_for_failure
 from vm_helpers import as_account
 
 if TYPE_CHECKING:
@@ -62,8 +63,14 @@ PARKING = dt.timedelta(minutes=6)
 REBOOTING = dt.timedelta(minutes=6)
 # How long a failure's read of how the unit stands may take, so it can't hang the failure it says.
 READING_SECONDS = 30
-# How much of a process's journal a failure quotes.
+# How much of each journal a failure quotes: the manager's and the host's apart, so a host's
+# chatter can't push out the manager's word on why it stopped.
 JOURNAL_LINES = 20
+# The journal's matches for the unit, as root reads alice's: --user-unit matches the caller's own
+# uid, which is root's here. The manager's lines about a unit carry USER_UNIT, and the unit's own
+# output _SYSTEMD_USER_UNIT.
+MANAGER_LINES = f"_UID=1000 USER_UNIT={UNIT}"
+HOST_LINES = f"_UID=1000 _SYSTEMD_USER_UNIT={UNIT}"
 # How long a viewer stays attached, long enough to wake a parked conversation and draw it.
 VIEWING_SECONDS = 20
 ROWS = 40
@@ -89,9 +96,9 @@ class Host:
         """Run a command as alice and give what it printed."""
         return as_account(self.machine, command, account="alice")
 
-    def until(self, command: str, timeout: dt.timedelta = COMING_BACK) -> None:
-        """Wait until a command run as alice succeeds."""
-        self.machine.wait_until_succeeds(
+    def until(self, command: str, timeout: dt.timedelta = COMING_BACK) -> str:
+        """Wait until a command run as alice succeeds, and give what it printed then."""
+        return self.machine.wait_until_succeeds(
             "su - alice -c "
             + shlex.quote(f"export XDG_RUNTIME_DIR=/run/user/1000; cd ~; {command}"),
             timeout=timeout,
@@ -125,17 +132,10 @@ class Host:
     def reading(self, command: str) -> str:
         """Give what a command run as root printed, for a failure, or why it couldn't be read."""
         # Its errors too, since a read that fails says why only there.
-        try:
-            status, out = self.machine.execute(
-                f"{{ {command}; }} 2>&1",
-                timeout=READING_SECONDS,
-            )
-        except Exception as error:  # noqa: BLE001 # A failure's read mustn't hide what failed.
-            return f"nothing, as reading it failed: {error!r}"
-        said = " | ".join(line for line in out.strip().splitlines() if line)
-        if status != 0:
-            return f"nothing, as it exited {status}: {said or 'saying nothing'}"
-        return said or "nothing at all"
+        return read_for_failure(
+            lambda: self.machine.execute(f"{{ {command}; }} 2>&1", timeout=READING_SECONDS),
+            READING_SECONDS,
+        )
 
     def standing(self) -> str:
         """Say how the unit stands, for a failure: its states, its result and its status line."""
@@ -145,25 +145,21 @@ class Host:
         command = f"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user show -p {fields} {UNIT}"
         return self.reading(f"su - alice -c {shlex.quote(command)}")
 
-    def unit_journal(self) -> str:
-        """Give the command reading the unit's last journal lines this boot, for a failure."""
-        # The manager's lines about the unit and the host's own, each naming its process, so
-        # a host that never came back says why: it failed to start, or was started again.
-        return (
-            f"journalctl --no-pager -o short-precise -n {JOURNAL_LINES} -b"
-            f" _UID=1000 USER_UNIT={UNIT} + _UID=1000 _SYSTEMD_USER_UNIT={UNIT}"
-        )
-
-    def waited(self, what: str, wait: Callable[[], object], journal: str = "") -> None:
-        """Wait, and should it fail, say what the host never did and how it stands."""
+    def waited[T](self, what: str, wait: Callable[[], T], own: str = HOST_LINES) -> T:
+        """Give what a wait gave, or if it fails, say what the host never did and how it stood."""
         try:
-            wait()
+            return wait()
         except Exception as error:
             # The driver's wait fails as a bare timeout, so whatever failed is chained below
-            # and this says what the host showed meanwhile.
-            message = f"the host never {what}; the unit says {self.standing()}"
-            if journal:
-                message += f"; its journal ends {self.reading(journal)}"
+            # and this says what the host showed meanwhile. The manager's lines say why a host
+            # never came back, failing to start or started again; the host's own, each naming
+            # its process, say how far it got.
+            message = never_did(
+                what,
+                self.standing(),
+                self.reading(journal_tail(MANAGER_LINES)),
+                self.reading(journal_tail(own)),
+            )
             raise AssertionError(message) from error
 
     def until_serving_both(self, timeout: dt.timedelta = COMING_BACK) -> None:
@@ -175,29 +171,31 @@ class Host:
                 f" | grep -qxE {shlex.quote(HOLDING_BOTH)}",
                 timeout,
             ),
-            self.unit_journal(),
         )
 
     def until_started_again(self, killed: str) -> None:
         """Wait until a process other than the killed one runs the host and says it holds both."""
         # The unit keeps the killed process's status line until another replaces it, so the
-        # new process's own ready line is what says it holds both.
-        self.waited(
+        # new process's own ready line is what says it holds both. The wait gives the process
+        # it vetted, since a second read could find none, or another, if the host restarted.
+        printed = self.waited(
             "started again",
             lambda: self.until(
                 f"pid=$(systemctl --user show -p MainPID --value {UNIT});"
-                f' test "$pid" -ne 0 && test "$pid" -ne {killed}',
+                f' test "$pid" -ne 0 && test "$pid" -ne {killed} && echo "$pid"',
             ),
-            self.unit_journal(),
         )
-        started = self.show("MainPID")
+        # Its last line, should alice's login say anything first.
+        started = int(printed.split()[-1])
+        # This boot's alone, since an earlier boot's process may have had the same id.
+        process = f"_PID={started}"
         self.waited(
             f"said, as process {started}, that it holds both",
             lambda: self.machine.wait_until_succeeds(
-                f"journalctl --no-pager _PID={started} | grep -qE {shlex.quote(HOLDING_BOTH)}",
+                f"journalctl --no-pager -b {process} | grep -qE {shlex.quote(HOLDING_BOTH)}",
                 timeout=COMING_BACK,
             ),
-            f"journalctl --no-pager -o short-precise -n {JOURNAL_LINES} -b _PID={started}",
+            process,
         )
 
     def until_said_holding_both(self) -> None:
@@ -207,11 +205,9 @@ class Host:
         self.waited(
             "told the journal this boot that it holds both",
             lambda: self.machine.wait_until_succeeds(
-                f"journalctl --no-pager -b _UID=1000 _SYSTEMD_USER_UNIT={UNIT}"
-                f" | grep -qE {shlex.quote(HOLDING_BOTH)}",
+                f"journalctl --no-pager -b {HOST_LINES} | grep -qE {shlex.quote(HOLDING_BOTH)}",
                 timeout=COMING_BACK,
             ),
-            self.unit_journal(),
         )
 
     def record(self, name: str) -> bytes:
@@ -220,12 +216,7 @@ class Host:
 
     def said(self) -> str:
         """Give what alice's manager, and the host, told the journal about the unit this boot."""
-        # --user-unit matches the caller's own uid, which is root's here. The manager's lines
-        # about a unit carry USER_UNIT, and the unit's own output _SYSTEMD_USER_UNIT.
-        return self.machine.succeed(
-            f"journalctl --no-pager -b _UID=1000 USER_UNIT={UNIT}"
-            f" + _UID=1000 _SYSTEMD_USER_UNIT={UNIT}",
-        )
+        return self.machine.succeed(f"journalctl --no-pager -b {MANAGER_LINES} + {HOST_LINES}")
 
     def view(self, name: str) -> str:
         """Attach a viewer to a conversation through a terminal and give what it was drawn."""
@@ -240,6 +231,15 @@ class Host:
             f" script -qfec {shlex.quote(viewer)} {drawn} > /dev/null 2>&1 || true",
         )
         return CONTROLS.sub("", self.machine.succeed(f"cat {drawn}"))
+
+
+def journal_tail(lines: str) -> str:
+    """Give the command reading a journal match's last lines this boot, for a failure."""
+    # Each line names its process and when, so one process's lines can be told from another's.
+    # -a gives a line holding a control code as it was written, which failure_read escapes,
+    # rather than as journalctl's "[N blob data]". A byte that isn't UTF-8 costs only itself:
+    # the driver's execute decodes with errors="replace", so it reads as U+FFFD.
+    return f"journalctl --no-pager -a -o short-precise -n {JOURNAL_LINES} -b {lines}"
 
 
 def digest(record: bytes) -> str:
@@ -300,6 +300,33 @@ def rebooted(held: Host) -> Host:
     held.machine.wait_for_unit("user@1000.service")
     held.until_serving_both(REBOOTING)
     return held
+
+
+def test_a_failed_wait_quotes_the_manager_and_the_host_apart(held: Host) -> None:
+    """A wait that fails says how the unit stands and quotes its manager's and its own lines."""
+    # A real failure is the only other way this message is ever built, so it is built here on
+    # purpose, from what a running host's unit and journals say.
+    cause = "a wait no host can pass"
+
+    def never() -> None:
+        raise TimeoutError(cause)
+
+    with pytest.raises(AssertionError) as failed:
+        held.waited("did what no host does", never)
+    said = str(failed.value)
+    assert isinstance(failed.value.__cause__, TimeoutError), (
+        f"the wait's own failure is chained: {said}"
+    )
+    standing, _, tails = said.partition("`; its manager's journal ends `")
+    manager, _, own = tails.partition("`; its own ends `")
+    assert "ActiveState=active" in standing, f"the unit's states are said: {said}"
+    assert "systemd[" in manager, f"the manager's tail holds its manager's lines: {said}"
+    assert own, f"the host's own tail is said apart: {said}"
+    assert not own.startswith("nothing"), f"the host's own tail was read: {said}"
+    # A match that finds nothing still reads, as journalctl's own line saying so.
+    assert "-- No entries --" not in own, f"the host's own tail matched its lines: {said}"
+    assert re.search(r"\[[0-9]+\]: ", own), f"the host's own tail holds process lines: {said}"
+    assert "systemd[" not in own, f"the host's own tail holds none of the manager's: {said}"
 
 
 def test_a_killed_host_comes_back_holding_both_unchanged(held: Host) -> None:

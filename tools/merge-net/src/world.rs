@@ -22,6 +22,7 @@ use crate::holds;
 use crate::running;
 use crate::state::{now, short};
 use crate::subtests;
+use crate::train::CHANGED_FAILED;
 use crate::watch::{
     Bad, Changed, DROPPED, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, untaken,
 };
@@ -309,8 +310,11 @@ impl Clock {
 
 /// The world as the net finds it.
 pub struct Real {
-    /// The net's state folder, where its checkout is.
+    /// The net's state folder.
     pub state: PathBuf,
+    /// Its clone of the repository: the watch's, under `state`, or the
+    /// train's own, which holds the base the train just fetched.
+    pub checkout: PathBuf,
     /// The repository's URL on GitHub, as origin.
     pub url: String,
     /// The checks' system.
@@ -355,7 +359,7 @@ impl Real {
     }
 
     fn checkout(&self) -> PathBuf {
-        self.state.join("core")
+        self.checkout.clone()
     }
 
     /// The checkout to itself, until what's given back is dropped.
@@ -979,7 +983,8 @@ fn waiting_in(ours: &[u8]) -> bool {
 /// on the network alone says nothing of the change either: on 19 November
 /// two such failed #5650's comparison and told its owner so. One ended
 /// while it still waited for a turn on the Mac that took it built
-/// nothing there either. A log that can't be read leaves the ending as it
+/// nothing there either, nor did one built off a Mac, which no Mac took
+/// (`macs::built_off_a_mac`). A log that can't be read leaves the ending as it
 /// was.
 fn mac_ending(code: Option<i32>, ours: Option<&[u8]>) -> Option<i32> {
     let Some(ours) = ours else {
@@ -992,6 +997,11 @@ fn mac_ending(code: Option<i32>, ours: Option<&[u8]>) -> Option<i32> {
         None if !taken_in(ours) || waiting_in(ours) => Some(UNCOMPARED),
         Some(UNSENT | UNREACHED) => Some(UNSENT),
         Some(code) if code != 0 && unresolved(&String::from_utf8_lossy(ours)) => Some(UNCOMPARED),
+        // Rested to the next round rather than sent again at once, since
+        // each send is a whole run on a lender that refuses it the same way.
+        Some(code) if code != 0 && crate::macs::built_off_a_mac(&String::from_utf8_lossy(ours)) => {
+            Some(UNCOMPARED)
+        }
         code => code,
     }
 }
@@ -1043,17 +1053,16 @@ const NETWORK_ERRORS: [(&str, &str); 5] = [
     ("Build failed due to failed dependency", ""),
 ];
 
-/// What changed-checks says after any build that failed, a cache's too,
-/// when it builds a Mac's checks itself: what failed is in the errors
-/// above it, so it says nothing more of the change.
-const CHANGED_FAILED: &str = "\u{2715} a check the change touched failed";
-
 /// Whether a failed run's log says it failed on the network alone: some
 /// download failed with `NETWORK_WORDS`, every other error is one
 /// `NETWORK_ERRORS` names, every reason is that dependencies failed, and
-/// no other line says why, as one that a check no longer evaluates. An evaluation error, a builder that
-/// failed (which a fetch failing on the network prints too, so that stays
-/// a failure) or a check that failed beside a lookup error is a failure.
+/// no other line says why, as one that a check no longer evaluates.
+/// changed-checks' `CHANGED_FAILED` isn't one: it says it after any build
+/// that failed, a cache's too, when it builds a Mac's checks itself, so
+/// it says nothing more of the change than the errors above it. An
+/// evaluation error, a builder that failed (which a fetch failing on the
+/// network prints too, so that stays a failure) or a check that failed
+/// beside a lookup error is a failure.
 fn unresolved(words: &str) -> bool {
     let mut named = false;
     for line in words.lines().map(str::trim_start) {
@@ -2279,6 +2288,7 @@ mod tests {
         git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
         let net = Real {
             state: root.join("net"),
+            checkout: root.join("net").join("core"),
             url: origin.display().to_string(),
             system: "x86_64-linux".to_owned(),
             booted: 0,
@@ -3347,5 +3357,23 @@ error: Cannot build '/nix/store/lvq948h202w1y515cz4g89fjgynya8d5-system-0.1.0.dr
             "the log net.log points at didn't say why the run compared nothing"
         );
         fs::remove_file(&log).unwrap();
+    }
+
+    #[test]
+    fn a_mac_comparison_built_off_a_mac_waits_for_the_next_round() {
+        let refused = "error: Cannot build '/nix/store/j7qs-checks.drv'.\n       Reason: \
+            platform mismatch\n       Required system: 'aarch64-darwin'\n       Current \
+            system: 'x86_64-linux'\n";
+        assert_eq!(
+            mac_ending(Some(1), Some(refused.as_bytes())),
+            Some(UNCOMPARED),
+            "a comparison a Linux lender refused was sent again or blamed on the merge"
+        );
+        let failed = format!("{refused}error: builder for '/nix/store/a-x.drv' failed\n");
+        assert_eq!(
+            mac_ending(Some(1), Some(failed.as_bytes())),
+            Some(1),
+            "a check that failed beside the refusals wasn't read as failing"
+        );
     }
 }

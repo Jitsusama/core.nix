@@ -1,13 +1,19 @@
 //! What the hour measures, each against its target, read from text the
 //! machine already keeps, so every rule here is tested without a machine.
 //! Every target is a most: lower is better for each of them.
+//!
+//! Long because the rules every measure shares (which leads the hour,
+//! which is held by a miss, how the asks list is read) sit with their
+//! cases, as do the measures too small for a file of their own, and
+//! splitting them would part each rule from its tests.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use serde_json::Value;
 
-use owner::first_owner;
+pub(crate) use owner::first_owner;
+pub(crate) use promised::promised;
 
 use crate::tracking::{self, Tracking};
 
@@ -26,10 +32,12 @@ mod misses;
 mod owner;
 mod pains;
 pub mod parked;
-mod promised;
+pub mod promised;
 pub mod queues;
 mod reports;
 pub mod rounds;
+pub mod ruled;
+pub mod site;
 #[cfg(test)]
 mod slipped;
 mod slips;
@@ -38,6 +46,7 @@ pub mod told_late;
 #[cfg(test)]
 mod tracked;
 pub mod unbilled;
+pub mod unproven;
 pub mod unresolved;
 pub mod way_out;
 pub mod wifi;
@@ -45,8 +54,8 @@ pub mod wifi;
 pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};
 pub use card::{card_if_fresh, commit_to_merge, merge_to_on};
-pub use carried::carried;
-pub use cells::{Quest, cells, mapped, mid_resume, quest};
+pub use carried::{carried, world_here};
+pub use cells::{Quest, cells, mapped, mid_resume, quest, resuming};
 pub use locked::read as unlocked;
 pub use misses::{
     BLIND, FINDINGS, HELD, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED, checked_beside, findings,
@@ -56,7 +65,7 @@ pub use misses::{
 pub use pains::{keeper, pains};
 pub use parked::parked;
 pub use reports::{REPORTS_SINCE, Report, report, unasked};
-pub use slips::slips;
+pub use slips::{SLIPS, slips};
 pub use told_late::told_late;
 
 const DAY: i64 = 86_400;
@@ -143,21 +152,59 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// can't move, so they are filed to its owner apart and never lead; nor
 /// can a date already told late, which stays on the card for its day and
 /// is filed to each owner apart, but never leads, since asking its owner
-/// to steer it each hour moves nothing; nor do the queues, whose worst is asked apart once a day,
-/// nor a cause found again and again, each class of which is filed with its own owner apart.
-/// Nor does a count of the way the calls go out (the relay, pi's calls and
-/// the path), filed to its keeper apart each hour it is past, so it never
-/// takes the place of what else drags.
+/// to steer it each hour moves nothing; nor do the queues, whose worst is
+/// asked apart once a day, nor a cause found again and again, each class
+/// of which is filed with its own owner apart; nor his asks unproven, each
+/// asked of its own cell apart, so a week's backlog of them can't hold
+/// every later class's drag unfiled. A claim of Joel's rule with nothing
+/// behind it is asked of its sender apart, and never leads: only its
+/// sender's answer, its sender replacing it, or its day passing, moves it.
+/// Nor does the loop's own count of red lines, which only sums the others:
+/// leading, it would hide the line that moves it. Nor does a count of the
+/// way the calls go out (the relay, pi's calls and the path), filed to its
+/// keeper apart each hour it is past, so it never takes the place of what
+/// else drags.
 #[must_use]
 pub fn drag(measures: &[Measure]) -> Option<&Measure> {
-    measures
+    worst(measures, 1).into_iter().next()
+}
+
+/// How many of the hour's worst red lines are their owners' first work.
+pub const FIRST_WORK: usize = 3;
+
+/// The `most` worst measures past their targets, worst first, ranked as
+/// the drag is: by class, then by how far past. The first is the drag;
+/// the first three are their owners' first work (1JQPPC's report of 26
+/// November: the card's top three reds are their owners' first work).
+#[must_use]
+pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
+    let apart = [rounds::FRUITLESS, told_late::KEY, ruled::KEY];
+    let mut past: Vec<(&Measure, f64)> = measures
         .iter()
-        .filter(|m| !m.key.starts_with(rounds::FRUITLESS) && !m.key.starts_with(told_late::KEY))
-        .filter(|m| m.key != causes::KEY && !way_out::on_the_way(&m.key))
+        .filter(|m| !apart.iter().any(|key| m.key.starts_with(key)))
+        .filter(|m| m.key != super::falling::KEY && m.key != causes::KEY)
+        .filter(|m| m.key != super::stuck::A_WEEK_KEY)
+        .filter(|m| m.key != unproven::KEY && !way_out::on_the_way(&m.key))
         .filter(|m| m.class != Class::Queues)
         .filter_map(|m| m.past().map(|past| (m, past)))
-        .min_by(|(a, pa), (b, pb)| a.class.cmp(&b.class).then(pb.total_cmp(pa)))
-        .map(|(m, _)| m)
+        .collect();
+    // Stable, so of two alike the first listed leads, as `min_by` chose.
+    past.sort_by(|(a, pa), (b, pb)| a.class.cmp(&b.class).then(pb.total_cmp(pa)));
+    past.into_iter().take(most).map(|(m, _)| m).collect()
+}
+
+/// The measures read from the mesh's messages under `state_home`: the
+/// holds no ask in `asks` dates, over the last two hours, and the claims
+/// of Joel's rule with no word of his, judged over the last day from two
+/// days read. Each reads the messages itself, since each reads a
+/// different span; they're gathered in one call so the hour's gather
+/// stays within clippy's hundred.
+#[must_use]
+pub fn from_mesh(state_home: &std::path::Path, asks: &str, now: i64) -> [Measure; 2] {
+    [
+        holds::read(state_home, asks, now),
+        ruled::read(state_home, now),
+    ]
 }
 
 fn lines(text: &str) -> impl Iterator<Item = Value> + '_ {
@@ -165,12 +212,10 @@ fn lines(text: &str) -> impl Iterator<Item = Value> + '_ {
         .filter_map(|line| serde_json::from_str(line).ok())
 }
 
-/// The asks list's lines, each read as its ask, but for a twin: a line
-/// the keeper folded into another with the same moment and words, its id
-/// marked `~`. Every measure of the asks keeps an ask by its latest line,
-/// so a twin written after the ask it copies would stand in its place.
-fn asks(text: &str) -> impl Iterator<Item = Value> + '_ {
-    lines(text).filter(|ask| !ask["id"].as_str().is_some_and(|id| id.contains('~')))
+/// The asks list's lines, each read as its ask, but for a twin beside the
+/// ask it copies, as `tracking::untwinned` leaves out.
+fn asks(text: &str) -> impl Iterator<Item = Value> {
+    tracking::untwinned(lines(text).collect()).into_iter()
 }
 
 fn seconds(value: &Value) -> Option<i64> {
@@ -284,10 +329,27 @@ fn median(sorted: &[f64]) -> f64 {
     }
 }
 
+/// How many words [`short`] and [`short_from`] give.
+const SHORT: usize = 9;
+
 /// The first few words of an ask, enough to know it by.
 fn short(words: &str) -> String {
-    let mut said: Vec<&str> = words.split_whitespace().take(9).collect();
-    if words.split_whitespace().nth(9).is_some() {
+    short_from(words, 0)
+}
+
+/// A few words of `words`, enough to know them by, from its word `from`,
+/// or from nearer its start when fewer than [`SHORT`] words follow that,
+/// so a window opened near the end still gives as many as it can. Three
+/// dots stand for the words left out on either side.
+fn short_from(words: &str, from: usize) -> String {
+    let all: Vec<&str> = words.split_whitespace().collect();
+    let from = from.min(all.len().saturating_sub(SHORT));
+    let mut said: Vec<&str> = Vec::new();
+    if from > 0 {
+        said.push("...");
+    }
+    said.extend(all.iter().skip(from).take(SHORT));
+    if all.len() > from + SHORT {
         said.push("...");
     }
     said.join(" ")
@@ -559,6 +621,46 @@ mod tests {
     }
 
     #[test]
+    fn the_three_worst_rank_as_the_drag_does_and_the_first_is_the_drag() {
+        let measures = [
+            measure("ship", Class::Ship, 90.0, Some(18.0)),
+            measure("near", Class::Ship, 19.0, Some(18.0)),
+            measure(
+                super::super::stuck::A_WEEK_KEY,
+                Class::Functional,
+                9.0,
+                Some(5.0),
+            ),
+            measure("misses", Class::Miss, 1.0, Some(0.0)),
+            measure("in", Class::Functional, 1.0, Some(4.0)),
+            measure("broken", Class::Functional, 4.0, Some(0.0)),
+            measure("tie", Class::Functional, 4.0, Some(0.0)),
+        ];
+        let keys = |most| -> Vec<&str> {
+            worst(&measures, most)
+                .into_iter()
+                .map(|m| m.key.as_str())
+                .collect()
+        };
+        assert_eq!(
+            keys(FIRST_WORK),
+            ["misses", "broken", "tie"],
+            "the three worst weren't ranked by class then by how far past, the first listed of \
+             two alike first; or the count of those out a week ranked among them"
+        );
+        assert_eq!(
+            keys(9),
+            ["misses", "broken", "tie", "ship", "near"],
+            "one in its target was ranked, or one past was left out"
+        );
+        assert_eq!(
+            drag(&measures).map(|m| m.key.as_str()),
+            Some("misses"),
+            "the drag isn't the worst"
+        );
+    }
+
+    #[test]
     fn an_open_miss_of_joels_outranks_everything_past_its_target() {
         let measures = [
             measure("ship", Class::Ship, 90.0, Some(18.0)),
@@ -603,6 +705,37 @@ mod tests {
             drag(&measures).map(|m| m.key.as_str()),
             Some("far"),
             "a date told late, which no one can move now, led the hour"
+        );
+    }
+
+    #[test]
+    fn his_asks_unproven_never_lead_so_a_broken_main_is_still_filed() {
+        let measures = [
+            measure(unproven::KEY, Class::Functional, 300.0, Some(0.0)),
+            measure("broken-on-main", Class::Functional, 1.0, Some(0.0)),
+        ];
+        assert_eq!(
+            drag(&measures).map(|m| m.key.as_str()),
+            Some("broken-on-main"),
+            "his asks unproven, filed apart already, took the drag from a broken main"
+        );
+    }
+
+    #[test]
+    fn the_count_of_red_lines_never_leads_over_the_lines_it_counts() {
+        let measures = [
+            measure(
+                super::super::falling::KEY,
+                Class::Functional,
+                9.0,
+                Some(4.0),
+            ),
+            measure("far", Class::Clean, 30.0, Some(10.0)),
+        ];
+        assert_eq!(
+            drag(&measures).map(|m| m.key.as_str()),
+            Some("far"),
+            "the loop's own count of red lines led the hour over a line it counts"
         );
     }
 

@@ -4,7 +4,7 @@
 use super::*;
 use terminal_kit::{Ending, Environment};
 
-fn config_in(dir: &Path) -> Config {
+pub(super) fn config_in(dir: &Path) -> Config {
     serde_json::from_value(json!({
         "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
         "state": dir.join("state"), "zone": "UTC", "runtime": dir,
@@ -13,7 +13,7 @@ fn config_in(dir: &Path) -> Config {
 }
 
 /// The command run over a line, in a pipe, with its config in `dir`.
-fn ran(dir: &Path, line: &[&str]) -> Ending {
+pub(super) fn ran(dir: &Path, line: &[&str]) -> Ending {
     let config = dir.join("config.json");
     if !config.exists() {
         let written = json!({
@@ -315,6 +315,50 @@ fn a_read_while_the_daemon_moves_the_history_is_to_try_again() {
         History::older(&path),
         Some(9),
         "the read moved the history from under the daemon"
+    );
+}
+
+// A period's cut of a history of an older shape is read with no deadline,
+// by the read that moves it, so a move isn't cut off partway: with no
+// daemon it moves the history itself, and beside one that's moving it,
+// it's to try again for that rather than for a slow read.
+#[test]
+fn a_cut_of_a_history_of_an_older_shape_moves_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = config_in(dir.path()).history();
+    History::open(&path)
+        .expect("a history is made")
+        .db
+        .execute_batch(
+            "DROP TRIGGER waste_hours_add; DROP TRIGGER waste_hours_take; DROP TABLE waste_hours;
+             DROP TRIGGER hour_moves_add; DROP TRIGGER hour_moves_take; DROP TABLE hour_moves;
+             DROP INDEX turns_once; DROP INDEX refusals_once; DROP INDEX unresolved_once;
+             ALTER TABLE sessions DROP COLUMN machine;
+             UPDATE meta SET value = '9' WHERE key = 'schema';",
+        )
+        .expect("the history is set back to the ninth shape");
+    let held = crate::daemon::lock(&dir.path().join("state")).expect("the lock is free");
+    let beside = ran(dir.path(), &["report", "today", "by", "budget"]);
+    drop(held);
+    assert_eq!(beside.exit, Exit::TryAgain, "{}", beside.stderr);
+    assert!(
+        beside
+            .stderr
+            .contains("systemctl --user status spend-watch"),
+        "cut off for another reason: {}",
+        beside.stderr
+    );
+    assert_eq!(
+        History::older(&path),
+        Some(9),
+        "moved from under the daemon"
+    );
+    let alone = ran(dir.path(), &["report", "today", "by", "budget"]);
+    assert_eq!(alone.exit, Exit::Done, "{}", alone.stderr);
+    assert_eq!(
+        History::older(&path),
+        None,
+        "the cut left the history in its old shape"
     );
 }
 

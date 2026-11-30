@@ -65,6 +65,7 @@ import "Arming.js" as Arming
 import "Changes.js" as Changes
 import "Hearing.js" as Hearing
 import "QueryKeys.js" as QueryKeys
+import "KeyActs.js" as KeyActs
 import "ModeMarks.js" as ModeMarks
 import "Reading.js" as Reading
 import "SetWords.js" as SetWords
@@ -80,22 +81,27 @@ import "launcher/ActForms.js" as ActForms
 import "launcher/Spots.js" as Spots
 import "launcher/Standing.js" as Standing
 import "launcher/Steady.js" as Steady
+import "launcher/Found.js" as Found
 import "launcher/Held.js" as Held
 import "launcher/Joined.js" as Joined
 import "launcher/Looks.js" as Looks
 import "launcher/RowsKept.js" as RowsKept
 import "launcher/Becoming.js" as Becoming
+import "launcher/ToldShut.js" as ToldShut
 import "launcher/Pacing.js" as Pacing
 import "launcher/Collector.js" as Collector
 import "launcher/Makings.js" as Makings
 import "launcher/Presented.js" as Presented
 import "launcher/ActsSaid.js" as ActsSaid
 import "launcher/ChangesPresented.js" as ChangesPresented
+import "launcher/Thrown.js" as Thrown
 import "launcher/Wanted.js" as Wanted
 import "launcher/Order.js" as Order
 import "launcher/PlaceRow.js" as PlaceRow
 import "launcher/SystemPart.js" as SystemPart
 import "launcher/Weighing.js" as Weighing
+import "launcher/WidestVerb.js" as WidestVerb
+import "launcher/FootReturn.js" as FootReturn
 import "launcher/CommandRow.js" as CommandRow
 import "launcher/KeysHeld.js" as KeysHeld
 import "launcher/Awaited.js" as Awaited
@@ -559,7 +565,7 @@ Scope {
             about: said.about ?? "",
             side: "",
             chord: [],
-            verb: said.verb ?? ((said.copy ?? said.headline) === "" ? "close" : "copy"),
+            verb: said.verb ?? (KeyActs.answerPut(said) === "" ? "close" : "copy"),
             now: true,
             // One whose doing takes a while keeps the launcher open, as
             // asking a question does, its whole words below the rows.
@@ -568,9 +574,9 @@ Scope {
             changes: said.changes,
             reads: said.reads ?? "",
             note: said.note ?? "",
-            copies: said.run ? "" : said.copy ?? said.headline,
+            copies: said.run ? "" : KeyActs.answerPut(said),
             run: said.run ?? (() => {
-                const copy = said.copy ?? said.headline;
+                const copy = KeyActs.answerPut(said);
                 if (copy !== "")
                     Quickshell.clipboardText = copy;
             }),
@@ -743,7 +749,7 @@ Scope {
         // Counted by its kind when Return picks it (answered's `counted`).
         counted: trials.answerCounted(answer.asker?.answerKind, answer.about),
         // An answer still being asked for has nothing to copy yet.
-        verb: answer.verb ?? ((answer.copy ?? answer.headline) === "" ? "close" : "copy"),
+        verb: answer.verb ?? (KeyActs.answerPut(answer) === "" ? "close" : "copy"),
         now: true,
         stays: answer.stays ?? false,
         thing: answer.thing ?? false,
@@ -754,9 +760,9 @@ Scope {
         note: answer.note ?? "",
         // Asked by a name it had, it says so, as a row found by one does.
         once: oldWords[Fuzzy.plainly(typed)] ? [oldWords[Fuzzy.plainly(typed)]] : [],
-        copies: answer.run ? "" : answer.copy ?? answer.headline,
+        copies: answer.run ? "" : KeyActs.answerPut(answer),
         run: answer.run ?? (() => {
-            const copy = answer.copy ?? answer.headline;
+            const copy = KeyActs.answerPut(answer);
             if (copy !== "")
                 Quickshell.clipboardText = copy;
         })
@@ -1677,7 +1683,7 @@ Scope {
     }
 
     // Whether Joel has the launcher or the void's line up, which a mycelium: link, asking
-    // talkTo, goToCell, showNetwork, showMachine or showCode, never opens over: what he's
+    // talkTo, goToCell, showNetwork, showMachine, showCode or showLook, never opens over: what he's
     // typed, and where he is, stay as they are, and the link opens nothing (ISXEG8's ruling,
     // 2026-11-15 [dd375f5e]). A link opens either only from closed, holding his first keys
     // back (Prompt.qml's linked). One still opening counts, since open is set only once its
@@ -1756,6 +1762,120 @@ Scope {
         intoOn("machines", machines.lands(key));
         prompt.linked();
         return { done: true, said: `opening Machines \u203a ${name}` };
+    }
+
+    // Opens For You on the row of the look `said` names, selected, as a mycelium:look/ link
+    // from a live site asks: the page draws the look whole and hands it here, so Joel's press
+    // on the row's own choices is the answer, never the page's (1HE06W, 2026-11-25
+    // [b410e73c]). Only the first word said names one. Walked as showNetwork walks, since a
+    // look stands in For You, in To Look At, in To Read or in History as it goes (Now.qml's
+    // lookPlace). A look For You doesn't hold, settled since or never left on this machine,
+    // opens For You with its foot saying so, as showMachine does, so his click never goes
+    // nowhere unsaid; the words are For You's own, never the id, so a page can't put words
+    // of its choosing in the launcher. Says what it did as JSON, as talkTo does.
+    function showLook(said) {
+        const now = collections.find(one => one.settings.name === "on") ?? null;
+        if (now === null)
+            return { error: "the launcher has no Now" };
+        const id = String(said ?? "").trim().split(/\s+/)[0];
+        console.info("launcher: asked from outside to show the look "
+            + Presented.typedShown(id, Options.reports));
+        if (inUse())
+            return inUseSaid;
+        const words = Words.of("on:waiting").said ?? {};
+        const found = id === "" ? null : now.lookPlace(id);
+        if (found === null && id !== "" && !now.looksAnswered) {
+            // The stream hasn't told the looks yet, as just after the shell
+            // starts, so For You opens saying so and the look is judged once
+            // they're told (lookLinkHeard), never said unheld before it's known.
+            const wanted = row => steadyId(row) === `on:look:${id}`;
+            // Told before intoOn, which opens a launcher For You isn't kept
+            // in at once, so the opening says it beside what was told while
+            // shut (sayTold) rather than over it; kept, to be taken back
+            // alone (#6583's stack round, 90).
+            const told = toldWhence(words.unheard ?? "");
+            intoOn("forYou", wanted);
+            // After intoOn, which lets any waiting look go.
+            lookLanding = { id: id, wanted: wanted, told: told };
+            now.awaitLook(id);
+            lookUnheard.restart();
+            prompt.linked();
+            return { done: true, said: words.unheard ?? "" };
+        }
+        if (found === null) {
+            toldThat(words.unlisted ?? "", words.unlistedWhy ?? "");
+            into("forYou");
+            prompt.linked();
+            return { done: false, said: `${words.unlisted ?? ""}: ${words.unlistedWhy ?? ""}` };
+        }
+        const place = walkToLook(now, id, found);
+        prompt.linked();
+        if (!Reached.reached(held.map(step => steadyId(step.row)), place.trail))
+            return { done: false, said: "the look didn't open" };
+        // The look's own id ends it, so a reply says which look it walked to,
+        // not only the places walked through.
+        const walked = held.map(step => step.row.name).concat([`look ${id}`]);
+        return { done: true, said: `opened ${walked.join(" \u203a ")}` };
+    }
+
+    // Walks to the look `id` For You holds, `found` where it stood before
+    // opening, and lands on its row, giving the place it walked: worked out
+    // again once open, since opening splits the looks again and one may
+    // have moved from To Look At to For You itself.
+    function walkToLook(now, id, found) {
+        let place = found;
+        cataloguing = true;
+        try {
+            freshen();
+            open = true;
+            place = now.lookPlace(id) ?? found;
+            goTo(place);
+        } finally {
+            cataloguing = false;
+        }
+        // Its row may come a read later, so the cursor lands on it then.
+        landOn = row => steadyId(row) === place.spot;
+        landed();
+        return place;
+    }
+
+    // Judges the look a link named before the stream told the looks, now
+    // that it has, while the link still waits: walked to where For You
+    // holds it, or said unheld. It waits by its own record, never by the
+    // landing, which a refresh of For You or its opening from a kept place
+    // lets go, and which landing on the row itself ends, so the link was
+    // dropped unsaid (#6583's second review). A key pressed since lets it
+    // go, the cursor being his (keyPressing), as the launcher shutting
+    // does; so nothing's done then. Told while an opening from a kept place
+    // still draws, `open` not yet set, it's judged once it is (onOpenChanged),
+    // rather than let go with the foot still promising the walk (#6583's
+    // stack round, 82). Only the link's own word is taken back, and one
+    // saying the look is unheld said beside the rest, since the foot may
+    // say what was told while shut with it (#6583's stack round, 90).
+    function lookLinkHeard(id) {
+        if (lookLanding === null || lookLanding.id !== id)
+            return;
+        if (!open && opening) {
+            lookUnheard.stop();
+            lookLanding = Object.assign({}, lookLanding, { heard: true });
+            return;
+        }
+        if (landOn === lookLanding.wanted)
+            landOn = null;
+        const told = lookLanding.told;
+        lookLanding = null;
+        lookUnheard.stop();
+        untell(told);
+        const now = collections.find(one => one.settings.name === "on") ?? null;
+        if (!open || now === null)
+            return;
+        const found = now.lookPlace(id);
+        if (found === null) {
+            const words = Words.of("on:waiting").said ?? {};
+            toldBeside(words.unlisted ?? "", words.unlistedWhy ?? "");
+            return;
+        }
+        walkToLook(now, id, found);
     }
 
     // Opens Code on a repository's row by its key, selected, as a
@@ -2722,6 +2842,13 @@ Scope {
         return current !== -1 && selected?.start !== undefined;
     }
 
+    // What Ctrl+Y's completion does now (KeyActs.completing): the prompt's
+    // onCompleted does it, and fillLeaves says it first, by the one rule.
+    function completingNow(): string {
+        return KeyActs.completing({ completion, fills: fillsStart(), question,
+            selected: current !== -1, answered: !!selected?.answered, answer });
+    }
+
     // What a collection says at its right, { side, sideItems }, its items
     // made once: said as items, its side is them joined, as Now's first
     // thing waiting is, else what it says whole (homeSays), null for
@@ -3142,15 +3269,35 @@ Scope {
         return `:${endsLine(choice)}`;
     }
 
+    // When the key or button being handled was pressed, on the monotonic
+    // clock, or now when it's handling none or its press came with no time
+    // (KeyTimes.pressed), so the doubled-key guards time two presses by when
+    // they were pressed: timed when the shell got to each, a stall between
+    // a bounced pair would part them past the wait, and the second would
+    // end the session the first armed.
+    function pressedNow() {
+        const pressed = KeyTimes.pressed();
+        return pressed > 0 ? pressed : KeyTimes.now();
+    }
+
     // When Return last wrote an ending row's line, so a Return doubled
-    // with it, a key bounced, doesn't run the line it opened.
+    // with it, a key bounced, doesn't run the line it opened. It's in
+    // milliseconds of the monotonic clock, as landedAt is, so a wall clock
+    // stepped back can't hold every Return after it as doubled.
     property real linedAt: 0
 
     // Return on a row that ends something: its command written on the :
     // line, the menu naming what it acts on, for a fresh Return to run.
-    function lineFor(choice) {
+    function lineFor(choice, at = pressedNow()) {
         commandLine({ typed: endsLine(choice) });
-        linedAt = Date.now();
+        linedAt = at;
+    }
+
+    // Whether a Return pressed at `at` comes so soon after the one that
+    // wrote an ending row's line that it's that one doubled, which runs
+    // nothing.
+    function linedJustNow(at = pressedNow()) {
+        return Arming.doubled(at, linedAt, Options.keyTiming.wait);
     }
 
     // What the last Return did ("ran", "armed", "landed", "entered", "gave", "lined", "held"
@@ -3161,7 +3308,8 @@ Scope {
     property var returned: ({})
 
     // The row Return last landed on, by its steady id, and the keys the
-    // line had taken then, so what it says lasts only until the next key.
+    // line had taken then, so what it says lasts only until the next key,
+    // and when, on the monotonic clock, for landedJustNow.
     property string landedKey: ""
     property int landedKeys: -1
     property real landedAt: 0
@@ -3183,11 +3331,11 @@ Scope {
         say([["\u21b5", (broken ? hints.closedBroken : hints.closedUnder) ?? ""]]);
     }
 
-    function land(choice) {
+    function land(choice, at = pressedNow()) {
         prompt.toNormal();
         landedKey = steadyId(choice);
         landedKeys = prompt.keysTaken;
-        landedAt = Date.now();
+        landedAt = at;
     }
 
     // Whether a row is the one landed on, until the next key.
@@ -3199,8 +3347,8 @@ Scope {
     // Whether Return comes so soon after a landing that it's the same
     // Return doubled, a key bounced or pressed twice for one, which does
     // nothing, as a confirm's second Return waits the same while.
-    function landedJustNow() {
-        return landedKey !== "" && Date.now() - landedAt < Options.keyTiming.wait;
+    function landedJustNow(at = pressedNow()) {
+        return landedKey !== "" && Arming.doubled(at, landedAt, Options.keyTiming.wait);
     }
 
     // The row that ends the session a first press armed (Arming.js), by
@@ -3231,9 +3379,9 @@ Scope {
     // between does it, past its confirm, since arming was the asking, and
     // one doubled with the first does nothing. Says "armed", "ran" or "",
     // as `returned` reads.
-    function pressArming(choice, counted) {
+    function pressArming(choice, counted, at = pressedNow()) {
         const did = Arming.pressed(armed, steadyId(choice), { keysTaken: prompt.keysTaken,
-            counted, now: Date.now(), wait: Options.keyTiming.wait });
+            counted, now: at, wait: Options.keyTiming.wait });
         armed = did.armed;
         if (did.act === "ends")
             run(Object.assign({}, choice, { confirm: false }), false);
@@ -3277,6 +3425,13 @@ Scope {
                 [":", hints.commands ?? ""]]
                 .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
         }
+        // A row whose Return does nothing says no Return, its other keys
+        // kept (FootReturn.js), as a safe-word stop with no link.
+        return FootReturn.keysOf(choice, rowKeys(choice));
+    }
+
+    // A row's keys, as the foot says them outside a drawer and visual.
+    function rowKeys(choice) {
         // The row landed on says the act a second Return does, its verb in
         // strong and its key in text, as the selected row's name and note
         // are, since it's the one key that changes something now and rank
@@ -3531,8 +3686,10 @@ Scope {
     // again (sayOffer), and the line left (onHeldChanged) or its words given (give) ends it,
     // so it never stands over a line it didn't offer.
     property var offerHeld: null
+    // Said alone or among the tells an opening said with it (ToldShut.among).
     readonly property bool offerSaid: offerHeld !== null && held.length === offerHeld.depth
-        && JSON.stringify(saying) === offerHeld.told
+        && (JSON.stringify(saying) === offerHeld.told
+            || ToldShut.among(toldSaid, saying, offerHeld.foot))
     // Words that aren't keys, as what an act didn't do and why, say nothing
     // in Return's place, so its last stands at its own width: held there,
     // the why stood a Return's room away from what it was the why of.
@@ -3553,10 +3710,15 @@ Scope {
     // what its row said it would be, as a folder gone between the listing
     // and Return: said once the next time it opens, until the first key,
     // as `say` says a key's word, never as a notice (VKCF3Z, 2026-11-07
-    // [4a00987e]). Each is [mark, word, colour], as the foot's keys are;
-    // said again before it opens, the newer takes its place.
+    // [4a00987e]). Each tell's words are [mark, word, colour], as the foot's
+    // keys are, kept whole beside what it's about and when it was told
+    // (ToldShut.js): a newer tell about the same takes its place, another's
+    // waits beside it, and one told over a quarter hour before the launcher
+    // opens lapses unsaid.
     property var toldOnOpen: []
-    property bool toldLoose: false
+    // The tells the opening said (sayTold), and the words it said them in,
+    // so one can be taken back from the foot while it says them still.
+    property var toldSaid: ({ tells: [], said: null })
 
     // Forgets what's told and not yet read, said in the foot or waiting
     // for the next opening, as a share begins, since it may name what the
@@ -3572,7 +3734,7 @@ Scope {
     // place held before may be an ask's step, whose name the crumb draws
     // (Steady.shareStarts says what's left).
     function untold() {
-        const forgotten = toldOnOpen.length + saying.length;
+        const forgotten = ToldShut.said(toldOnOpen).length + saying.length;
         toldOnOpen = [];
         say([]);
         forgetGone();
@@ -3610,19 +3772,71 @@ Scope {
         if (left.quiet)
             say([]);
         heldSaying = [];
-        // Said in the journal, never the row's name, which a source served.
-        if (Arming.stood(armed, prompt.keysTaken))
+        // Said in the journal, never the row's name, which a source served;
+        // only while open, as closing runs this too, no share having turned.
+        if (open && Arming.stood(armed, prompt.keysTaken))
             console.info("launcher: let go of an arm, as a screen share turned");
         armed = left.armed;
         forgetLetGo();
     }
-    function tellOnOpen(told, loose) {
+    // Says `told` now if the launcher is open, else keeps it for its next
+    // opening as about `about`, the session or act it answers, by default
+    // the mark its words open with (ToldShut.aboutOf).
+    function tellOnOpen(told, loose, about) {
         if (open) {
             say(told, loose);
-        } else {
-            toldOnOpen = told;
-            toldLoose = loose === true;
+            return;
         }
+        toldOnOpen = ToldShut.waiting(toldOnOpen, ToldShut.tell(told, loose, about, Date.now()));
+    }
+    // Takes back the words `shown` (a tellOnOpen's), from what waits for
+    // the next opening and from the foot where it says them still, alone
+    // or among what the opening said (ToldShut.untold): the rest said
+    // again under the keys they were said under, so they go at the key
+    // they'd have gone at.
+    function untell(shown) {
+        toldOnOpen = ToldShut.without(toldOnOpen, shown);
+        const left = ToldShut.untold(toldSaid, saying, shown, open && sayingNow);
+        toldSaid = left.state;
+        if (left.foot === null)
+            return;
+        const keys = sayingKeys;
+        say(left.foot, left.loose);
+        if (left.foot.length > 0)
+            sayingKeys = keys;
+    }
+    // Says `tells` in the foot, kept as what the opening said.
+    function sayTells(tells) {
+        const said = ToldShut.said(tells);
+        say(said, tells.length > 0 && tells.every(one => one.loose));
+        toldSaid = { tells, said };
+    }
+    // Says `told` beside the tells the opening said, while the foot says
+    // them still, as if it had waited with them, else as tellOnOpen says
+    // it: under the keys they were said under, so it goes at the key they
+    // go at, never saying again what a key let go.
+    function tellBeside(told, loose, about) {
+        if (!open || !sayingNow || saying !== toldSaid.said) {
+            tellOnOpen(told, loose, about);
+            return;
+        }
+        const keys = sayingKeys;
+        sayTells(ToldShut.waiting(toldSaid.tells,
+            ToldShut.tell(told, loose, about, Date.now())));
+        sayingKeys = keys;
+    }
+    // Says what waits to be told as the launcher opens, but for what lapsed,
+    // which the journal counts, never its words, which a source served.
+    function sayTold() {
+        const due = ToldShut.due(toldOnOpen, Date.now());
+        toldOnOpen = [];
+        if (due.lapsed > 0)
+            console.info(`launcher: let ${due.lapsed} words told lapse, `
+                + "told over 15 min before it opened");
+        if (due.said.length === 0)
+            return;
+        sayTells(due.tells);
+        Report.say(`told ${JSON.stringify(due.said)}`);
     }
 
     // What q says, on the rows and in the drawer alike: with :q at the
@@ -3684,19 +3898,14 @@ Scope {
     // far end for the widest Return word the words file names"). A room
     // kept for "connect" alone let "\u21b5 brighten" move Return on the
     // first letter; "connect", which a network's source says, stays the
-    // least. A source's own wider verb may still move it once.
+    // least. A source's own wider verb may still move it once. Each
+    // distinct verb is weighed once (launcher/WidestVerb.js): the first
+    // opening since the shell started, with nothing weighed yet, measured
+    // every one of about 1,803 things' verbs twice, against the widest so
+    // far, 6 to 8 ms of the 141 and 209 ms before its frame (2026-11-27),
+    // though most things share a handful of verbs.
     function widestVerb(things) {
-        let widest = "connect";
-        for (const entry of things) {
-            const states = Object.values(entry.states ?? {});
-            for (const verb of [entry.verb].concat(states.map(state => state.verb))) {
-                if (typeof verb === "string"
-                    && statusLine.keys.advance("\u21b5", verb)
-                        > statusLine.keys.advance("\u21b5", widest))
-                    widest = verb;
-            }
-        }
-        return widest;
+        return WidestVerb.among(things, verb => statusLine.keys.advance("\u21b5", verb));
     }
     // Return and its widest word on the find, where the launcher opens,
     // and the completion key the first letter brings, since room is held
@@ -3767,10 +3976,15 @@ Scope {
     // Return giving way first (Standing.keysFitted), counted for stepFits
     // with the facts' fittings (standing.fitNow) in a plain object, since a
     // property read and written as they're fitted would fit them again.
+    // Several tells an opening said give way a whole tell at a time first
+    // (ToldShut.fitting), so one's why never stands beside another's what.
     readonly property var footFitted: ({ keys: 0, facts: 0 })
     function keysFittedIn(told, loose, room) {
         footFitted.keys += 1;
-        return Standing.keysFitted(told, keys => keysWide(keys, loose), room, footYielding);
+        const wide = keys => keysWide(keys, loose);
+        const whole = toldSaid.tells.length > 1 && ToldShut.sameWords(told, toldSaid.said)
+            ? ToldShut.fitting(toldSaid.tells, keys => wide(keys) <= room) : told;
+        return Standing.keysFitted(whole, wide, room, footYielding);
     }
 
     // How wide a row's keys are, Return in its place, or loose (say) at
@@ -5114,7 +5328,7 @@ Scope {
             }
             planned.push(plan);
         }
-        if (planned.some(plan => plan.steps.some(step => step.change.how !== "show")))
+        if (SetWords.changes(planned))
             acting();
         const said = [];
         for (const { options, steps } of planned)
@@ -5183,7 +5397,7 @@ Scope {
     function commandRan(read, from) {
         // A Return doubled with the one that wrote an ending row's line is
         // that one press, so it runs nothing; only a fresh Return does.
-        if (commanding?.typed && Date.now() - linedAt < Options.keyTiming.wait)
+        if (commanding?.typed && linedJustNow())
             return;
         // The command line's own Return, which the prompt never reads, runs
         // what's typed, or says why not, as E492, closing the line either
@@ -5274,8 +5488,13 @@ Scope {
         const inThing = !!top && !!thing && (top === thing || steadyId(top) === steadyId(thing));
         if ((act.targets || act.given) && act !== thing && (inThing || enter(thing))) {
             const step = held[held.length - 1];
-            acting();
-            run(step.rows.find(one => one.key === act.key) ?? act, false);
+            const chosen = step.rows.find(one => one.key === act.key) ?? act;
+            // Timed as acting only where run acts at once: one that only
+            // asks is timed by the key that answers, as commandRan says.
+            const still = heldWhyOf([chosen], chosen.returns) !== null;
+            if (!Arming.changesNone(chosen, held.length > 0, still))
+                acting();
+            run(chosen, false);
             return;
         }
         commandAsked(entry, [{ act, thing }], 1, read.bang, acting);
@@ -5372,6 +5591,9 @@ Scope {
     function commandAgain() {
         const last = commandEarlier[commandEarlier.length - 1];
         if (last === undefined) {
+            // Saying so changes no source, so the key is a move, as
+            // commandRan times E492: a share's change beside it isn't his.
+            lineKeyActs("", true);
             commandSay("E30: No previous command line", true);
             return;
         }
@@ -6273,7 +6495,7 @@ Scope {
             } catch (error) {
                 threw = true;
                 console.warn(`launcher: refreshing ${source.settings.name} failed: `
-                    + Held.thrown(error));
+                    + Thrown.shown(error));
             }
             // Asked first, so its name isn't built for every source with
             // nothing listening, as the one fixed name below needn't be.
@@ -6376,15 +6598,23 @@ Scope {
     // That `what` wasn't done, and `why`, said as toldNot says it: the failed
     // mark beside it in the alert, why muted.
     function toldThat(what, why) {
-        tellOnOpen(Becoming.told({ mark: Theme.glyph.failed, what, why },
-            { what: Theme.alert, why: Theme.muted }), true);
+        tellOnOpen(failedTold(what, why), true, what);
+    }
+    // As toldThat, but beside what the opening said, where the foot says
+    // it still (tellBeside).
+    function toldBeside(what, why) {
+        tellBeside(failedTold(what, why), true, what);
+    }
+    function failedTold(what, why) {
+        return Becoming.told({ mark: Theme.glyph.failed, what, why },
+            { what: Theme.alert, why: Theme.muted });
     }
     // Says where words in the field came from, which nothing failed, and
     // gives what it said.
     function toldWhence(what) {
         const told = Becoming.told({ mark: Theme.glyph.link, what, why: "" },
             { what: Theme.text, why: Theme.muted });
-        tellOnOpen(told, true);
+        tellOnOpen(told, true, what);
         return told;
     }
 
@@ -7648,15 +7878,34 @@ Scope {
                 Awaited.framesTimed(surface.FramePresentation.framesBegun,
                     frame => surface.FramePresentation.timesOf(frame)), answersWaitedFor);
         Report.say(`key framed ${newest.text}`);
+        keyCollecting = Heap.collected() - newest.collected;
+        // Pressed into an idle collection, a key may have waited for one of
+        // its slices before it was heard, which its share above doesn't count.
+        for (const key of drawnKeys) {
+            if (Collector.idleInto(idleCycle, key.pressed) >= 0)
+                keysIntoIdle += 1;
+        }
+        // Timed from its press, where the compositor stamped one, as Joel
+        // feels it: timed from its handler, a key heard 37 ms late behind an
+        // opening's work drew within 8 ms of it and was never said (ZINAWZ,
+        // 2026-11-27, #6934's arrow case). How late it was heard is said
+        // apart; a key no press made, as through IPC, is timed from its
+        // handler (Trials.qml's fromPress). When it was pressed is kept from
+        // the opening's start, where usable is measured from, so a wait
+        // before usable is charged to the opening alone.
+        const felt = trials.fromPress(drawn, newest, feltFrom);
         // Its time after its own work said apart, as a drawer's is: waiting
         // for the frame that drew it, then drawing it, so a key whose frame
         // came 80 ms after a 30 ms search says which held it (Joel's "ag",
         // 2026-11-11).
-        trials.timed(newest.searched, drawn - newest.began, newest.parts, newest.text,
+        trials.timed(newest.searched, felt.took, newest.parts, newest.text,
             Object.assign({
+                heardLate: felt.late,
+                pressed: felt.pressed,
                 waiting: Math.round(newest.begun - newest.done),
                 drawing: Math.round(shown - newest.begun),
-                collecting: Math.round(Heap.collected() - newest.collected),
+                collecting: Math.round(keyCollecting),
+                idleInto: Collector.idleIntoSaid(Collector.idleInto(idleCycle, newest.pressed)),
                 thread: newest.thread,
                 // The frames before its own, which a slow key's line counts
                 // (Trials.js's framesBefore), read only for a key said.
@@ -7705,8 +7954,13 @@ Scope {
         const due = afterFramesDrawing.concat(afterFrames);
         afterFramesDrawing = [];
         afterFrames = [];
-        for (const then of due)
-            then();
+        afterFramesRun(due);
+    }
+    // Each in turn, one that throws said and the rest run still
+    // (launcher/Thrown.js's runEach).
+    function afterFramesRun(due) {
+        Thrown.runEach(due, said => console.warn(
+            `launcher: what waited on a frame threw: ${said}`));
     }
 
     // When each of the last keys reached its frame, oldest first, for the
@@ -7735,6 +7989,12 @@ Scope {
     property var keysHeard: []
     property var keysDone: []
     property int keysTimed: 0
+    // What the collector ran of the newest key framed, from its being
+    // heard to its frame, as a slow key's line says it, kept for a key too
+    // quick to be said too, so the check that an idle opening collects
+    // between keys reads the key after it whatever it took
+    // (tests/idle-collection-on-niri-test.py).
+    property real keyCollecting: 0
 
     // The last f or F, which ; and , go again (Finding.js).
     property var lastLetter: null
@@ -7828,8 +8088,15 @@ Scope {
 
     // Asks once, `yes` done on Return and `no` on any other key, or as the
     // launcher closes, `covering` the places of the rows it covers, or none.
+    // It's put on the clock the prompt times its keys on, read from the
+    // prompt itself (its keyNow, KeyTimes' monotonic clock as given below),
+    // so a wall clock stepped back can't hold every key early, and the ask
+    // and its keys can never be timed on two clocks: were the prompt's
+    // clock lost, both would fall back to the wall's together, rather than
+    // a key on the wall's reading as far past an ask on KeyTimes', which
+    // would let the Return that asked, bounced, answer yes.
     function askOnce(question, yes, no, covering) {
-        asked = Confirm.asked(question, yes, no ?? (() => {}), Date.now());
+        asked = Confirm.asked(question, yes, no ?? (() => {}), prompt.keyNow());
         askedOver = covering ?? [];
         askTaking = false;
         askReady.restart();
@@ -7837,11 +8104,19 @@ Scope {
     }
 
     // A key while the ask stands, as Prompt.qml hands it over, with when
-    // it came.
+    // it came. It answers only as the field times it (Confirm.takes). A
+    // key let by as it came with no time, as its ask can't be timed, or as
+    // it was timed before its ask, is journalled, naming it only where it's
+    // Return or Enter, whether or not reports are on, as none can answer
+    // yes (Confirm.letBy); a key that answers is said by the answer alone,
+    // and a modifier alone, early to every ask, isn't journalled.
     function answerAsk(key, at) {
         const ask = asked;
         const said = askSaid(key, at);
-        if (ask === null || said === "early")
+        const why = ask === null ? null : Confirm.letBy(ask, key, at, askReady.interval);
+        if (why !== null)
+            console.info(`launcher: ${why}`);
+        if (ask === null || !Confirm.takes(said))
             return;
         asked = null;
         Report.say(`answered ${said}`);
@@ -7851,12 +8126,13 @@ Scope {
             ask.no();
     }
 
-    // What the ask standing makes of `key` come `at` (Confirm.answer), or ""
+    // What the ask standing makes of `key` come `at` (Confirm.said), or ""
     // with none standing: answerAsk answers by it, and the prompt times a
-    // key as acting by it (answerTaken), each told the one time the prompt
-    // read as the key came, so the two can't disagree.
+    // key as acting by it too (answerTaken, Confirm.takes of it), each told
+    // the one time the prompt read as the key came. The ask and its guard
+    // are picked here alone, so the two can't disagree.
     function askSaid(key, at) {
-        return asked === null ? "" : Confirm.answer(asked, key, at, askReady.interval);
+        return Confirm.said(asked, key, at, askReady.interval);
     }
 
     // When the ask can be answered, the same 300 ms as the key language's
@@ -8427,18 +8703,18 @@ Scope {
             // a sync still open said up to now (Awaited.frameOpen).
             waited.timedOut = true;
             waited.firedAt = KeyTimes.now();
-            // A wait ended after its closing lists nothing, so it marks
-            // nothing late and says no key listed (onOpenChanged); the
-            // held key is let go as searchAwaited lets one go shut. No case
-            // pins it: closing doesn't stop the wait, so it ends here only
-            // when a closing lands inside its answersWaitedFor, a timer's
-            // least, which no test times.
-            if (!root.open) {
+            // A wait ended after its closing marks nothing late and says no
+            // key listed (Awaited.lateOf); the held key is let go as
+            // searchAwaited lets one go shut. Only lateOf's choice is pinned
+            // (tests/awaited.qml); this call, given root.open, isn't: closing
+            // doesn't stop the wait, so it ends here only when a closing
+            // lands inside its answersWaitedFor, a timer's least, which no
+            // test times.
+            root.answersLate = Awaited.lateOf(waited, root.open);
+            if (root.answersLate === null) {
                 root.searchAwaited();
                 return;
             }
-            root.answersLate = { text: waited.text, sources: waited.sources,
-                began: waited.began };
             // The words as Trials's slow key says them (Presented.typedShown).
             const places = waited.sources.map(one => one.settings?.name ?? "");
             console.info(`launcher: ${Presented.listedWithoutSaid(waited.text, places,
@@ -8605,6 +8881,9 @@ Scope {
             picks.picked(Rank.stepped(step.key, typed), choice.key, null);
     }
 
+    // Arming.changesNone reads this order up to the words asked for, to
+    // time a line's key as acting, so a step added or moved there is said
+    // there too, with its case in tests/arming.qml.
     function run(choice, below) {
         if (!choice) {
             open = false;
@@ -9054,6 +9333,12 @@ Scope {
             return JSON.stringify(root.showCode(key));
         }
 
+        // Opens For You on a look's row by its id, selected, its choices a
+        // step in (root's showLook).
+        function look(id: string): string {
+            return JSON.stringify(root.showLook(id));
+        }
+
         // What a place or a row shows, its drawer and the rows inside it,
         // for `launcher show` in a terminal, as JSON: the path's steps
         // joined by a "\u203a", each a row's name or its steady id, and
@@ -9156,15 +9441,25 @@ Scope {
         // the frame it's drawn in began, when that frame's swap began and
         // when it reached the screen, in milliseconds of the monotonic
         // clock, oldest first, a key at each place in all six, its press
-        // null if no press made it; and how many keys have reached a frame
-        // since the shell started.
+        // null if no press made it; how many keys have reached a frame
+        // since the shell started; and what the collector ran of the newest.
+        // Beside them, for the idle check, the idle collections, each from
+        // its start to its end, -1 while it runs (idleCycle); the last
+        // opening's first frame; when it was last shown or asked, which
+        // counts as heard (idleShown); when its timer last looked; how many
+        // keys since the last closing were pressed into one (keysIntoIdle);
+        // and the chunks now and where the room was last left.
         function framed(): string {
             const drawn = root.keysFramed.length;
             return JSON.stringify({ timed: root.keysTimed, clock: "monotonic",
                 pressed: root.keysPressed.slice(0, drawn),
                 heard: root.keysHeard.slice(0, drawn), done: root.keysDone.slice(0, drawn),
                 begun: root.keysBegun, rendered: root.keysRendered,
-                frames: root.keysFramed });
+                frames: root.keysFramed, collecting: root.keyCollecting,
+                idle: root.idleCycles.concat(root.idleCycle?.end < 0 ? [root.idleCycle] : []),
+                shownFirst: root.shownFirst, shown: root.idleShown, ticked: root.idleTicked,
+                marked: root.keysIntoIdle, chunks: Heap.standing().chunks,
+                chunksFrom: root.idleChunksFrom });
         }
 
         // How many rows each source has made since the shell started, by
@@ -9294,7 +9589,18 @@ Scope {
             return drawn;
         const here = (trail ?? "") + "/" + String(item).replace(/\(0x[0-9a-f]+\)/, "")
             .replace(/_QMLTYPE_[0-9]+/, "");
-        const at = item.mapToItem(into, 0, 0);
+        // A mark says where its glyph's ink stands down its parent
+        // (Mark.qml's inkFrom), which a box its face's line tall, and
+        // taller than the name's, leaves empty above and below; judged
+        // by that box, a whole mark at a list's foot read as cut.
+        const marked = typeof item.inkFrom === "number" && typeof item.inkTo === "number"
+            && item.inkTo > item.inkFrom && item.parent !== null;
+        // A mark is placed from its parent, whose terms its ink is said in
+        // and which its own transform doesn't move: a turned mark's half
+        // turn (Mark.qml) maps its own top left to about twice its turn's
+        // origin, which put its room, its ink and its x that far off.
+        const at = marked ? item.parent.mapToItem(into, item.x, item.y)
+            : item.mapToItem(into, 0, 0);
         const own = { x: at.x, y: at.y, width: item.width, height: item.height };
         const shows = item.clip && item !== floor
             ? (clipped === null ? own : Contained.shared(clipped, own)) : clipped;
@@ -9316,11 +9622,15 @@ Scope {
             const down = item.height - item.contentHeight;
             const aligned = item.verticalAlignment === Qt.AlignBottom ? down
                 : item.verticalAlignment === Qt.AlignVCenter ? down / 2 : 0;
+            const inkTop = marked ? item.parent.mapToItem(into, 0, item.inkFrom) : null;
+            const inkFoot = marked ? item.parent.mapToItem(into, 0, item.inkTo) : null;
             const inked = {
                 x: at.x + (item.horizontalAlignment === Qt.AlignRight ? across
                     : item.horizontalAlignment === Qt.AlignHCenter ? across / 2 : 0),
-                y: at.y + (fixed && item.lineCount > 0 ? lines.top : aligned),
-                width: item.contentWidth, height: lines.height
+                y: marked ? inkTop.y
+                    : at.y + (fixed && item.lineCount > 0 ? lines.top : aligned),
+                width: item.contentWidth,
+                height: marked ? inkFoot.y - inkTop.y : lines.height
             };
             const ink = shows === null ? inked : Contained.shared(inked, shows);
             if (ink !== null) {
@@ -9681,6 +9991,10 @@ Scope {
     // so it's timed from its key as it comes, a round trip on, rather than
     // never (VKCF3Z, 2026-11-12, bcbe9a24).
     property bool drawerAwaited: false
+    // When the launcher last shut, on KeyTimes's clock, or 0 where it never
+    // has, so no drawer is timed from a key another opening heard
+    // (Presented.drawerKeyed).
+    property real drawerShutAt: 0
     function drawerUnread(row) {
         return typeof row?.drawerUnread === "function" && row.drawerUnread();
     }
@@ -9943,7 +10257,11 @@ Scope {
         drawerAfterLetter = false;
         const split = drawerSplit;
         drawerSplit = null;
-        const presenting = drawerKeyAt > 0 ? { key: said, from: drawerKeyAt, followed: began,
+        // Timed only from a key of this opening pressed shortly before, as a
+        // drawer awaited can come minutes on or in a later opening, while
+        // its key is kept.
+        const from = Presented.drawerKeyed(drawerKeyAt, drawerShutAt, made);
+        const presenting = from > 0 ? { key: said, from, followed: began,
             place: drawerRow?.from?.settings?.name ?? held[0]?.row?.category?.id ?? "home",
             came } : null;
         drawerKeyAt = 0;
@@ -10359,7 +10677,7 @@ Scope {
             landedFresh: root.landedJustNow(),
             // Whether a Return now would still be the one that wrote an
             // ending row's line, so a test waits it out before running it.
-            linedFresh: Date.now() - root.linedAt < Options.keyTiming.wait,
+            linedFresh: root.linedJustNow(),
             returned: root.returned,
             // The landing a step that left by itself guessed, so a test can
             // tell a Return held under it ("waited") from one lost.
@@ -10368,6 +10686,12 @@ Scope {
             // or "not here", in the foot's order, until the next key.
             saying: root.sayingNow ? root.saying.slice(1).concat([root.saying[0]])
                 .map(key => root.saidKey(key)) : [],
+            // How many tells wait for the next opening (tellOnOpen), never
+            // their words, and how a look link waits: "waiting" on the
+            // looks, "heard" while its opening still draws, else "".
+            toldWaiting: root.toldOnOpen.length,
+            lookLink: root.lookLanding === null ? ""
+                : root.lookLanding.heard === true ? "heard" : "waiting",
             // The places Ctrl+O and Ctrl+I go back and forward through.
             jumps: { back: root.jumpsBack.length, ahead: root.jumpsAhead.length },
             // And those Ctrl+] left, which Ctrl+T comes back through.
@@ -10473,6 +10797,11 @@ Scope {
             // whether the wheel or a flick still moves the view.
             groundCut: list.groundCut(),
             moving: list.moving,
+            // How many times it has come to rest, and whether it stands at
+            // its top or its foot, where the wheel can't move it that way.
+            movements: list.movementsEnded,
+            atTop: list.atYBeginning,
+            atFoot: list.atYEnd,
             // How wide its caret is drawn, and whether it's drawn: not in
             // normal. How lit it is as it blinks isn't said, since this is
             // said on every change.
@@ -10506,6 +10835,11 @@ Scope {
             seen: root.rowsSaid(),
             // How many rows there are in all, beyond the twenty named.
             count: root.matches.length,
+            // How many of them are kept dimmed where they were, gone from what
+            // their source answers last (Steady.kept's `went`), which the find's
+            // head leaves out of what it found (Found.foundSaid); a row its source
+            // draws dimmed itself isn't among them.
+            went: root.matches.filter(row => row.went).length,
             // What each of those rows is, and how it reads whole, so a
             // test can say no thing is listed twice.
             things: root.matches.slice(0, 20).map(row => ({
@@ -10926,13 +11260,63 @@ Scope {
     // The landing a repository's link set, so Code says its miss over
     // that landing alone (codeLinkMissed).
     property var codeLanding: null
+    // The look a link named while the looks aren't told, `{ id, wanted }`,
+    // its landing among them, until they're told, a key or a shut lets it
+    // go, or lookUnheard gives up on it (showLook, lookLinkHeard); `heard`
+    // once they're told while its opening still draws.
+    property var lookLanding: null
+    // The looks never told while a link waits, as with no to-do daemon
+    // answering, are said in the foot after a while rather than its "opens
+    // once heard" promising a walk that never comes (#6583's second review).
+    // The daemon tells the looks it holds within a second of the shell
+    // asking, so ten is far past a slow one.
+    Timer {
+        id: lookUnheard
+
+        interval: 10000
+        onTriggered: root.lookNeverHeard()
+    }
+    function lookNeverHeard() {
+        if (lookLanding === null)
+            return;
+        if (landOn === lookLanding.wanted)
+            landOn = null;
+        lookLetGo();
+        if (!open)
+            return;
+        const words = Words.of("on:waiting").said ?? {};
+        toldBeside(words.neverHeard ?? "", words.neverHeardWhy ?? "");
+    }
+    // Lets a look a link named before the looks were told go whole: its
+    // word that it opens once For You has heard them goes from the foot
+    // and from what waits for the next opening, lookUnheard stops and Now
+    // awaits it no more. Let go by the landing alone, as a chord, a click
+    // on a row or another link's opening did, the word stayed in the foot
+    // and lookNeverHeard, finding no landing, never said otherwise, so the
+    // foot promised a walk that never came (#6583's stack round of 28 Nov,
+    // 42, 92 and 96).
+    function lookLetGo() {
+        if (lookLanding === null)
+            return;
+        const told = lookLanding.told;
+        lookLanding = null;
+        lookUnheard.stop();
+        collections.find(one => one.settings.name === "on")?.awaitLook("");
+        untell(told);
+    }
     // Closed, it draws the place as it kept it, as a chord does
     // (intoKept), landing there and again once the fill has stepped into
     // it anew (filled): Super+N into the notices on screen opened whole
     // every time, 146 ms to its frame and presented 167 ms from the ask
     // (Joel, 2026-11-15, 09:14).
     property var landsOnFill: null
+    // Whatever it opens on, Super+N's notices, a margin mark's place or
+    // another link's, takes the cursor where it lands, so a look a link
+    // named before the looks were told goes too, and its late walk never
+    // pulls him out of where this took him (#6583's ninth round, 58, 67
+    // and 69).
     function intoOn(name, wanted, normal) {
+        lookLetGo();
         const asked = !open && !opening && openAsked < 0;
         if (asked)
             askedToOpen();
@@ -10969,6 +11353,7 @@ Scope {
     // top: every ask after the first opened on / (vm-desktop-looks-file-
     // picker, 2026-11-11).
     function chordInto(name) {
+        cursorTaken();
         if (!open && !opening && intoKept(name))
             return;
         into(name);
@@ -11466,16 +11851,29 @@ Scope {
         markOpen(open);
         if (!open) {
             Report.say("closing");
+            // A drawer still awaited as it shut is no longer anything Joel
+            // waits on, and the key that brought it was this opening's.
+            drawerShutAt = KeyTimes.now();
+            drawerKeyAt = 0;
+            drawerAwaited = false;
             // Why Return held still was about the row it was on: closed,
             // it would come back over another, whose Return runs.
             unheld();
             drafts.flush();
             drawerMakingsKeep();
             landOn = null;
+            lookLetGo();
             toldInto = "";
         }
-        else
+        else {
             spotsBegin();
+            // A look link told its looks while this opening drew is judged
+            // now it's open, after the fill this handler sets going.
+            if (lookLanding?.heard === true) {
+                const id = lookLanding.id;
+                Qt.callLater(() => lookLinkHeard(id));
+            }
+        }
         keysHeld = filling && keysHeld;
         lettingGo = false;
         handing = null;
@@ -11638,11 +12036,8 @@ Scope {
             if (!openingInto)
                 noteKeys();
             lap("noting");
-            if (toldOnOpen.length > 0) {
-                say(toldOnOpen, toldLoose);
-                Report.say(`told ${JSON.stringify(toldOnOpen)}`);
-                toldOnOpen = [];
-            }
+            if (toldOnOpen.length > 0)
+                sayTold();
             Report.say(`stands ${standing.said}`);
             lap("telling");
             if (openAsked >= 0) {
@@ -11717,14 +12112,24 @@ Scope {
     property int openingsDrawn: 0
     function askedToOpen() {
         toldFromOutside += 1;
+        // A chord into a place while it's open asks here and does the
+        // place's work without opening again, so it counts as heard.
+        idleShown = KeyTimes.now();
         if (!open && !opening) {
             Heap.leaveRoom(openingRoom);
+            // An idle collection still running from before a closing whose
+            // own collection hasn't come yet leaves no room of its own over
+            // this one (idleCycleEnded).
+            if (idleCycle !== null && idleCycle.end < 0)
+                idleCycle = Object.assign({}, idleCycle, { leaves: false });
             openAskedHeap = Heap.standing();
+            idleChunksFrom = openAskedHeap.chunks;
             openAsked = KeyTimes.now();
             openAskedClocks = feltClocks();
             openWorkedClocks = null;
             openSettled = -1;
             openBegun = -1;
+            forgetFirstFrame();
             openKept = false;
             openAskedWeighings = keysWeighings;
             openAskedRedone = redone();
@@ -12298,8 +12703,7 @@ Scope {
         fillUnpresented.stop();
         openFramesSized = 0;
         openFramesWaited = 0;
-        openFirstDrawn = -1;
-        openFirstMade = null;
+        forgetFirstFrame();
         openAskedMade = tallies();
         openLap("tallying");
         // What the last closing left for later is put off, as the opening's
@@ -12352,12 +12756,33 @@ Scope {
     // When its first frame was swapped, so its drawing is that frame's
     // own, and the frames waited for niri's size are said apart as sizing.
     property real openFirstDrawn: -1
+    // The last opening's first frame, kept past its timing, which forgets
+    // openFirstDrawn, so the idle check sees no collection came within
+    // 700 ms of it (the framed IPC).
+    property real shownFirst: -1
+    // And that frame's drawing said apart as a key's is (frameSplit), read
+    // as its swap is heard, since the render thread keeps only its last 16
+    // frames' times and an opening may wait 20 for its size: Joel's at
+    // 10:28 spent 121 ms drawing, unsplit, so nothing said whether its
+    // sync or its render held it (2026-11-26). Null where it wasn't read.
+    property var openFirstSplit: null
     // The rows each source had made by then, so what's said made before
     // the frame is made before that first one, not by a source while
     // niri's size was awaited. They're counted from the ask, as what the
     // last opening woke can answer after it closed.
     property var openFirstMade: null
     property var openAskedMade: null
+    // What an opening's first frame left is let go as it's asked, begun,
+    // shut or said, so a whole opening after a kept one shut before its
+    // size (unopened), or filled by a key and shut before its record
+    // (openDrawn), says its own drawing, not the kept one's frame's.
+    function forgetFirstFrame(): void {
+        openFirstDrawn = -1;
+        openFirstSplit = null;
+        openFirstMade = null;
+        openFirstWeighings = -1;
+        openFirstRedone = null;
+    }
     function drawnAsAsked() {
         const window = card.Window.window;
         return window !== null && Math.abs(window.width - surface.implicitWidth) < 1
@@ -12366,7 +12791,7 @@ Scope {
 
     // Its first frame drawn, the opening is timed to it; drawn at its size,
     // it's filled in.
-    function openShown(begun, frame) {
+    function openShown(begun, frame, swappedAt) {
         if (!opening)
             return;
         const sized = drawnAsAsked();
@@ -12380,7 +12805,9 @@ Scope {
             presentedSized(frame);
         openFramesWaited += 1;
         if (openFirstDrawn < 0) {
-            openFirstDrawn = KeyTimes.now();
+            openFirstDrawn = swappedAt ?? KeyTimes.now();
+            shownFirst = openFirstDrawn;
+            openFirstSplit = frameSplit({ frame, begun }, openFirstDrawn);
             openFirstMade = tallies();
             openFirstWeighings = keysWeighings;
             openFirstRedone = redone();
@@ -12393,7 +12820,7 @@ Scope {
         // left shut, and said, since it shows at a size it wasn't asked.
         if (openFramesSized === 0)
             Report.say(`filled an opening not at its size, after ${openFramesWaited} frames`);
-        openDrawn();
+        openDrawn(undefined, undefined, swappedAt);
         // Filled once niri has presented that frame, not as it's swapped:
         // filled at once, niri presented the kept frame a median 132 ms
         // after it was drawn, against 33 ms for a letter's, since the
@@ -12438,7 +12865,16 @@ Scope {
     function keyPressing() {
         filled("key");
         fillFound("key");
+        cursorTaken();
+    }
+
+    // Joel took the cursor, by a key, a chord or a click on a row: a landing
+    // still waiting goes, and so does a look a link named before the looks
+    // were told, so nothing walks him back to For You once they are (#6583's
+    // first review, F41, F51 and F52).
+    function cursorTaken() {
         landOn = Steady.landing(landOn, { key: true }).waiting;
+        lookLetGo();
     }
 
     // Brings a card shown from what it kept up to now: open, every source
@@ -12787,6 +13223,9 @@ Scope {
     // does: nothing woke for it, so nothing has to settle.
     function unopened() {
         opening = false;
+        // Nor does a look link it was opened for wait into the next, nor
+        // its word, which waited for this opening.
+        lookLetGo();
         openInto = "";
         landsOnFill = null;
         spotsLater.restart();
@@ -12797,6 +13236,7 @@ Scope {
         openWorkedClocks = null;
         fillEarly = null;
         wokeEarly = null;
+        forgetFirstFrame();
         markOpen(false);
         afterFramesDue();
     }
@@ -12922,6 +13362,88 @@ Scope {
     // against where the collector would start, weighed before it collects,
     // so whether 32 is still ample is read there.
     readonly property real openingRoom: 32
+    // While the launcher is open and nobody's at it, it collects once its
+    // chunks have grown far enough past where the room was last left, at
+    // the ask or its last such collection, so a long opening's collection
+    // comes between keys rather than inside one, and leaves the room again
+    // as collectClosed does (Collector.idleCollectionDue says when, and why
+    // then). KeyTimes hears every key, click and scroll however it reaches
+    // the launcher, so nothing here marks them, but not the chord that
+    // opens it, a chord into a place while it's open, nor : in a viewer,
+    // so its being shown and every ask count as heard too (idleShown).
+    // Never while it opens or parts, nor until the opening's felt record
+    // has settled or while a key waits for answers, which time their own
+    // frames and would blame a collection of ours on Qt's.
+    property real idleChunksFrom: 0
+    property real idleShown: 0
+    Timer {
+        interval: 100
+        repeat: true
+        running: root.open && !root.opening && root.parting === "" && !feltTicking.running
+            && root.answersAwaited === null
+        onRunningChanged: {
+            if (running)
+                root.idleShown = KeyTimes.now();
+        }
+        onTriggered: root.collectIdle()
+    }
+    // It collects in Qt's own slices, a few milliseconds each, with the
+    // event loop between them (Heap.collectInSlices), since gc() runs the
+    // whole collection at once and a key pressed during it waited all of
+    // it, 31 ms at the median and 91 at most in the lab, before it was even
+    // heard (#7457's council, 2026-11-28). The room is left once its slices
+    // have ended (idleCycleEnded), as collectClosed leaves it after its own.
+    // `idleCycle` is the last such collection, its `end` -1 while it runs,
+    // so a key pressed into it says so (Collector.idleInto), and
+    // `idleCycles` the ones ended since the shell started, the last 20.
+    property var idleCycle: null
+    property var idleCycles: []
+    property int keysIntoIdle: 0
+    // When the timer last looked, so the idle check aims a key at a look.
+    property real idleTicked: 0
+    function collectIdle() {
+        const began = KeyTimes.now();
+        idleTicked = began;
+        const quietFrom = Collector.idleQuietFrom(KeyTimes.lastInputHeard(), idleShown);
+        const before = Heap.standing().chunks;
+        if (!Collector.idleCollectionDue(began, quietFrom, before, idleChunksFrom))
+            return;
+        // One still running, or ended with its end not yet heard, grows
+        // nothing it hasn't yet freed, so it would be due again at once;
+        // the heap refuses a second while one runs, Qt's own included.
+        if ((idleCycle !== null && idleCycle.end < 0) || !Heap.collectInSlices())
+            return;
+        idleCycle = { began, end: -1, before, quiet: began - quietFrom, leaves: true };
+        // A heap small enough to collect in its first slice ends here.
+        if (!Heap.standing().collecting)
+            idleCycleEnded("");
+    }
+    Connections {
+        target: Heap
+
+        function onSlicesEnded() {
+            root.idleCycleEnded("");
+        }
+    }
+    // An idle collection has ended, by its own slices or finished by what
+    // `finishedBy` names, so it leaves the room once, unless the room was
+    // left over it since by an ask or a closing (`leaves`), whose own room
+    // it would leave again, and says its line. Heard again for the same
+    // one, as its end is heard after a closing finished it, it does nothing.
+    function idleCycleEnded(finishedBy) {
+        const cycle = idleCycle;
+        if (cycle === null || cycle.end >= 0)
+            return;
+        const end = KeyTimes.now();
+        if (cycle.leaves)
+            Heap.leaveRoom(openingRoom);
+        const after = Heap.standing().chunks;
+        if (cycle.leaves)
+            idleChunksFrom = after;
+        idleCycle = Object.assign({}, cycle, Heap.slices(), { end, after, finishedBy });
+        idleCycles = idleCycles.concat([idleCycle]).slice(-20);
+        console.info(Collector.idleCollectedSaid(idleCycle));
+    }
     function collectClosed() {
         // A count or a weighing already due would land within a second of
         // this closing, so it waits for the resume below instead; what it
@@ -12938,8 +13460,14 @@ Scope {
         // and resident, and only the collection's own weighing says those.
         const reached = Heap.standing();
         const began = KeyTimes.now();
+        // An idle collection still under way is this one's to finish: gc()
+        // finishes the cycle running rather than starting a second
+        // (Heap.collectInSlices), and the room is left once, here.
+        if (idleCycle !== null && idleCycle.end < 0)
+            idleCycle = Object.assign({}, idleCycle, { leaves: false });
         gc();
         Heap.leaveRoom(openingRoom);
+        idleCycleEnded(reached.collecting ? "its closing" : "");
         const collected = KeyTimes.now();
         const weight = Heap.weigh();
         const allocator = Heap.allocator();
@@ -12970,20 +13498,25 @@ Scope {
         const chunks = Math.round(weight.chunks);
         const reachedChunks = Math.round(reached.chunks);
         const chunksAt = Math.round(reached.collectsAt);
+        // Where the rooms alone capped them, and which limit set where the
+        // collector started (Collector.limitSaid).
+        const limit = Collector.limitSaid(reached);
         const reachedOutside = Math.round(reached.outside);
         const outsideAt = Math.round(reached.collectsOutsideAt);
         console.info(
             `launcher: collected after closing in ${took} ms: ${live} MB live of ${held} MB`
             + ` held, ${resident} of it resident, ${free} of it in free pages,`
             + ` ${outside} MB outside, chunks`
-            + ` ${chunks} MB; before it, chunks ${reachedChunks} of ${chunksAt} MB and`
+            + ` ${chunks} MB; before it, chunks ${reachedChunks} of ${chunksAt} MB${limit} and`
             + ` outside ${reachedOutside} of ${outsideAt} MB, weighed in ${weighing} ms,`
             + ` ${lent} MB of free pages lent in ${lending} ms, the kernel holding`
             + ` ${holding} of the shell lent`
             + (allocator.used === undefined ? ""
                 : `; jemalloc ${Math.round(allocator.used)} MB in use of`
                 + ` ${Math.round(allocator.resident)} MB resident,`
-                + ` ${Math.round(allocator.kept)} MB freed and kept`));
+                + ` ${Math.round(allocator.kept)} MB freed and kept`)
+            + Collector.keysIntoIdleSaid(keysIntoIdle));
+        keysIntoIdle = 0;
         const next = Weighing.afterClosing(heapWeighed, KeyTimes.now() >= censusDue);
         if (next === "census")
             censusLater.restart();
@@ -13105,7 +13638,11 @@ Scope {
             }
             // A name from holders() is filtered for the journal, so it's
             // safe to say when freedBy() won't say it, its holder emptied.
+            // What's outside the heap leaves out text shared with a string
+            // no collection has freed yet (Heap.freedBy), which letting go
+            // may free too, so the line says so rather than claiming it all.
             console.info("launcher: " + (freed.held ? freed.said
+                + "; text shared with a string no collection has freed yet isn't counted"
                 : name + " holds nothing now"));
             if (Weighing.countsTurn(root.heapWeighed) === "weigh")
                 freedLater.restart();
@@ -13188,7 +13725,9 @@ Scope {
         openWorkedClocks = feltClocks();
         openWorked = KeyTimes.now() - openAsked;
     }
-    function openDrawn(beganAt, frame) {
+    // Told when its frame was heard swapped (`swappedAt`), or timed as
+    // it's called where it wasn't waiting on a frame.
+    function openDrawn(beganAt, frame, swappedAt) {
         const asked = openAsked;
         openAsked = -1;
         // Shut before its frame, an opening makes no record, so what
@@ -13198,24 +13737,33 @@ Scope {
             wokeEarly = null;
             openAskedClocks = null;
             openWorkedClocks = null;
+            forgetFirstFrame();
         }
         if ((!open && !opening) || asked < 0)
             return;
-        const sized = KeyTimes.now();
+        const sized = swappedAt ?? KeyTimes.now();
         const drawn = openFirstDrawn < 0 ? sized : openFirstDrawn;
         const took = Math.round(sized - asked);
         // Joel's wait runs from his chord to the frame niri shows at the
-        // card's size, so it's felt from here, not from the first frame.
-        const felt = chordAt < 0 ? -1 : Math.round(Date.now() - chordAt);
+        // card's size, so it's felt from here, not from the first frame,
+        // and from as that frame was heard, however late this runs.
+        const felt = Presented.chordBefore(chordAt, sized, () => KeyTimes.now(),
+            () => Date.now());
         feltBegin(felt < 0 ? asked : sized - felt, felt >= 0);
         const heard = Math.round(chordHeardAfter);
         chordAt = -1;
         const parts = partsSaid(openParts);
         const settled = openSettled < 0 ? asked + openWorked : openSettled;
         const begun = openBegun < 0 ? drawn : openBegun;
-        const after = { settling: Math.round(settled - asked - openWorked),
+        // A whole opening's first frame is the one it's told of here, as
+        // it's swapped, so it's split as a kept one's is in openShown, but
+        // only where its drawing is that frame (Thread.drawingIsFrame).
+        const split = openFirstSplit
+            ?? (frame === undefined || !Thread.drawingIsFrame(openFirstDrawn, openBegun, beganAt)
+                ? null : frameSplit({ frame, begun: beganAt }, sized));
+        const after = Object.assign({ settling: Math.round(settled - asked - openWorked),
             waiting: Math.round(begun - settled), drawing: Math.round(drawn - begun),
-            sizing: Math.round(sized - drawn) };
+            sizing: Math.round(sized - drawn) }, split ?? {});
         const worked = Math.round(openWorked);
         const { thread, collecting } = Thread.workingSpent(openAskedClocks, openWorkedClocks);
         const workingSaid = Collector.workingSaid(collecting)
@@ -13226,8 +13774,6 @@ Scope {
         openingsDrawn += 1;
         const now = openFirstMade ?? tallies();
         const from = openFirstMade === null ? madeFrom.rows : openAskedMade;
-        openFirstMade = null;
-        openFirstDrawn = -1;
         const made = Object.keys(now).map(name => ({ name, rows: now[name]
             - (from[name] ?? 0) })).filter(each => each.rows > 0)
             .sort((a, b) => b.rows - a.rows || a.name.localeCompare(b.name));
@@ -13236,13 +13782,12 @@ Scope {
         const kept = openKept;
         const weighings = (openFirstWeighings < 0 ? keysWeighings : openFirstWeighings)
             - openAskedWeighings;
-        openFirstWeighings = -1;
         const redoneBy = openFirstRedone ?? redone();
         const measured = redoneBy.measured - (openAskedRedone.measured ?? 0);
         const toldEarly = redoneBy.toldEarly - (openAskedRedone.toldEarly ?? 0);
         const toldLate = redoneBy.toldLate - (openAskedRedone.toldLate ?? 0);
         const blocked = redone().blocked - (openAskedRedone.blocked ?? 0);
-        openFirstRedone = null;
+        forgetFirstFrame();
         // How long after the ask the mark said open, or -1 while it hasn't.
         const marked = markSays === "open" && markedOpenAt >= asked
             ? Math.round(markedOpenAt - asked) : -1;
@@ -13261,7 +13806,8 @@ Scope {
             fillSaidLate();
         console.info(`launcher: opening took ${took} ms to its frame, ${worked} ms working`
             + ` (${parts}), then ${after.settling} settling, ${after.waiting} waiting for a`
-            + ` frame and ${after.drawing} drawing it, ${rows} rows made (${most})`
+            + ` frame and ${after.drawing} drawing it${Thread.drawingApart(split)}, ${rows} rows`
+            + ` made (${most})`
             + (kept ? `, drawn from what was kept, at its size after ${openFramesWaited} frames`
                 + ` and ${after.sizing} ms` : "")
             + (first ? ", the first since the shell started" : "")
@@ -13285,10 +13831,12 @@ Scope {
     // first frame niri presented that was the opening's first frame or
     // after it, as frame-presentation.patch says (Joel, 2026-11-10: "we
     // need 50ms launch ... that is time from trigger to visible on the
-    // screen"). Each frame from the ask asks again, so the frame the
-    // opening drew is told even when the thread is busy after it; the
-    // answer is niri's own time, however late the thread reads it. It asks
-    // only while an opening waits to be shown, never while shut.
+    // screen"). Every frame from the ask is followed (the surface's
+    // FramePresentation.following), so the frame the opening drew is told
+    // even when the thread is busy after it, as asking again on each
+    // answer missed it (Presented.shownFirst); the answer is niri's own
+    // time, however late the thread reads it. It follows only while an
+    // opening waits to be shown, never while shut.
     property real presentedFrom: -1
     property bool presentedFromChord: false
     property int presentedFrame: -1
@@ -13300,6 +13848,18 @@ Scope {
     // it waited after its swap (Presented.shownSaid).
     property int presentedShown: -1
     property bool presentedTimed: false
+    // The frames begun before the opening was asked up, the newest of its
+    // own niri dropped, and the frames begun when one dropped with none
+    // after it last asked for one more, -1 before any (Presented.asksAgain).
+    property int presentedBegun: -1
+    property int presentedDropped: -1
+    property int presentedAskedAgain: -1
+    // When the opening was asked up, kept apart from presentedFrom, which
+    // its chord can move earlier, so asking stops a set time after the ask.
+    property real presentedAskedAt: -1
+    // Niri's answers before the opening's frame is known, each
+    // `{frame, at}`, which may hold that frame's (Presented.answersWith).
+    property var presentedAnswers: []
     // Whether the journal has said niri gives no presentation times, said
     // once a shell: without them no opening, key or change says when niri
     // showed it, and nothing fails silently (Y2YBTS, 2026-11-11).
@@ -13323,13 +13883,31 @@ Scope {
         presentedAt = -1;
         presentedShown = -1;
         presentedTimed = false;
+        presentedBegun = surface.FramePresentation.framesBegun;
+        presentedDropped = -1;
+        presentedAskedAgain = -1;
+        presentedAskedAt = from;
+        presentedAnswers = [];
         surface.FramePresentation.ask();
     }
     // The frame begun with the card first drawn at its size, numbered as
     // the window counts them.
     function presentedSized(frame) {
         if (presentedFrom >= 0 && presentedFrame < 0 && typeof frame === "number")
-            presentedFrame = frame;
+            presentedFrameIs(frame);
+    }
+    // The opening's frame known, niri's answer for it, or for the first
+    // after it, is taken if it came first.
+    function presentedFrameIs(frame) {
+        presentedFrame = frame;
+        const shown = Presented.shownFirst(presentedAnswers, frame);
+        presentedAnswers = [];
+        if (shown === null) {
+            presentedAsksAgain();
+            return;
+        }
+        presentedAt = shown.at;
+        presentedShown = shown.frame;
     }
     function presentedDrawn(from, fromChord, frame) {
         if (presentedFrom < 0)
@@ -13338,8 +13916,8 @@ Scope {
         presentedFromChord = fromChord;
         presentedTimed = true;
         if (presentedFrame < 0)
-            presentedFrame = typeof frame === "number" ? frame
-                : surface.FramePresentation.framesBegun;
+            presentedFrameIs(typeof frame === "number" ? frame
+                : surface.FramePresentation.framesBegun);
         if (presentedAt >= 0)
             presentedSaid(Math.round(presentedAt - presentedFrom));
     }
@@ -13353,10 +13931,13 @@ Scope {
             presentedSaid(-1);
             return;
         }
-        if (presentedFrame < 0 || frame < presentedFrame) {
-            surface.FramePresentation.ask();
+        if (presentedFrame < 0) {
+            presentedAnswers = Presented.answersWith(presentedAnswers, { frame, at });
             return;
         }
+        // Taken once, by the first at or after the opening's frame.
+        if (frame < presentedFrame || presentedAt >= 0)
+            return;
         presentedAt = at;
         presentedShown = frame;
         if (!presentedTimed)
@@ -13364,31 +13945,43 @@ Scope {
         presentedSaid(Math.round(at - presentedFrom));
     }
     function frameDiscarded(frame) {
-        if (presentedWaiting.length > 0) {
-            if (cardUp)
-                surface.FramePresentation.ask();
-            else
-                presentedWaiting = [];
-        }
+        if (!cardUp)
+            presentedWaiting = [];
+        else if (Presented.stillAsks(presentedWaiting, KeyTimes.now()))
+            surface.FramePresentation.ask();
         if (presentedFrom < 0)
             return;
-        if (cardUp)
-            surface.FramePresentation.ask();
-        else
+        if (!cardUp) {
             presentedSaid(-1);
+            return;
+        }
+        presentedDropped = Math.max(presentedDropped, frame);
+        presentedAsksAgain();
+    }
+    function presentedAsksAgain() {
+        const begun = surface.FramePresentation.framesBegun;
+        const opening = { from: presentedBegun, frame: presentedFrame,
+            asked: presentedAskedAgain, shown: presentedAt >= 0,
+            waited: KeyTimes.now() - presentedAskedAt };
+        if (!Presented.asksAgain(presentedDropped, begun, opening))
+            return;
+        presentedAskedAgain = begun;
+        surface.FramePresentation.ask();
     }
     function presentedSaid(ms) {
         const from = presentedFromChord ? "the chord" : "the ask";
         presentedFrom = -1;
-        const last = openingsTimed[openingsTimed.length - 1];
-        if (last)
-            openingsTimed = openingsTimed.slice(0, -1)
-                .concat([Object.assign({}, last, { presented: ms })]);
+        presentedAnswers = [];
+        openingsTimed = Presented.openingsPresented(openingsTimed, presentedTimed, ms);
         const shown = ms >= 0 && presentedShown > 0
             ? Presented.shownSaid(surface.FramePresentation.timesOf(presentedShown), presentedAt)
             : "";
+        // Followed past its presenting, an opening shut before it was timed
+        // was presented all the same, and is said so.
         console.info(ms >= 0
             ? `launcher: opening presented ${ms} ms from ${from}${shown}`
+            : presentedAt >= 0
+            ? "launcher: opening closed before it was timed, though niri presented it"
             : "launcher: opening closed before niri presented it");
         presentedFill("presented");
     }
@@ -13400,12 +13993,16 @@ Scope {
     // presented at or after it, a frame niri dropped being shown by the
     // next. Asked for only while a key's frame waits, never while shut.
     // Each is told the frame niri answered too, the one whose refresh it
-    // timed, which needn't be the frame it waited on.
+    // timed, which needn't be the frame it waited on. A frame dropped asks
+    // for one more while one waits within a second of its ask
+    // (Presented.stillAsks), so a screen that presents nothing, as a locked
+    // one with the card up, isn't asked forever; past it, each is told by
+    // whatever frame next reaches the screen.
     property var presentedWaiting: []
     function presentedAwait(from, said) {
         if (!presentedAvailable())
             return;
-        presentedWaiting = presentedWaiting.concat([{ from, said,
+        presentedWaiting = presentedWaiting.concat([{ from, said, asked: KeyTimes.now(),
             frame: surface.FramePresentation.framesBegun + 1 }]);
         surface.FramePresentation.ask();
     }
@@ -13430,7 +14027,7 @@ Scope {
         presentedWaiting = presentedWaiting.filter(one => frame < one.frame);
         for (const one of due)
             one.said(at, frame);
-        if (presentedWaiting.length > 0)
+        if (Presented.stillAsks(presentedWaiting, KeyTimes.now()))
             surface.FramePresentation.ask();
     }
 
@@ -14112,6 +14709,7 @@ Scope {
             : WlrKeyboardFocus.None
         WlrLayershell.namespace: "launcher"
         // When niri showed an opening's frames (presentedBegin).
+        FramePresentation.following: root.presentedFrom >= 0
         FramePresentation.onPresented: (frame, at) => root.framePresented(frame, at)
         FramePresentation.onDiscarded: frame => root.frameDiscarded(frame)
 
@@ -14215,7 +14813,8 @@ Scope {
             enabled: root.afterFrames.length > 0 || root.afterFramesDrawing.length > 0
 
             // Each is told when its frame began, so a drawer's time says how
-            // much of it waited for its frame and how much drew it.
+            // much of it waited for its frame and how much drew it, and when
+            // the shell heard that frame swapped.
             function onAfterAnimating() {
                 const begun = KeyTimes.now();
                 // The frame about to begin, as FramePresentation will number it.
@@ -14224,7 +14823,7 @@ Scope {
                         || root.afterFrames.includes(root.openShown)) && root.openBegun < 0)
                     root.openBegun = begun;
                 root.afterFramesDrawing = root.afterFramesDrawing
-                    .concat(root.afterFrames.map(then => () => then(begun, frame)));
+                    .concat(root.afterFrames.map(then => heard => then(begun, frame, heard)));
                 root.afterFrames = [];
             }
 
@@ -14235,13 +14834,20 @@ Scope {
             // said as the key's (Joel's down onto Slack, 28 ms before the
             // shell heard its frame swapped, as the drawer made in 28,
             // 2026-11-13). Their own handlers then find nothing to time.
+            // What waited on it is told when the swap was heard, read once
+            // first, so an opening's time to its frame doesn't count the
+            // keys' or the acts' work here as heard late. Another
+            // frameSwapped handler Qt calls before this one, as this one
+            // enabled again after them is, still counts in it. Each is run
+            // as what waits on the frame is, so a throw timing one holds
+            // none of it back.
             function onFrameSwapped() {
-                root.keysFrameSwapped();
-                root.actsFrameSwapped();
+                const heard = KeyTimes.now();
+                Thrown.runEach([() => root.keysFrameSwapped(), () => root.actsFrameSwapped()],
+                    said => console.warn(`launcher: timing a frame threw: ${said}`));
                 const due = root.afterFramesDrawing;
                 root.afterFramesDrawing = [];
-                for (const then of due)
-                    then();
+                root.afterFramesRun(due.map(then => () => then(heard)));
                 if (root.afterFrames.length > 0)
                     card.Window.window?.update();
             }
@@ -14505,13 +15111,9 @@ Scope {
                         // the mark, the path and what's typed alone.
                         aside: ""
                         // A find narrowing the rows says how many it found,
-                        // in normal.
-                        narrowed: root.typed === "" || root.matches.length === 0 ? ""
-                            : root.foundPast > 0 ? (Words.field.foundOf ?? "")
-                                .replace("{count}", String(root.matches.length))
-                                .replace("{all}", String(root.matches.length + root.foundPast))
-                            : (Words.field.found ?? "").replace("{count}",
-                                String(root.matches.length))
+                        // in normal, never counting a row kept where it went.
+                        narrowed: root.typed === "" ? ""
+                            : Found.foundSaid(root.matches, root.foundPast, Words.field)
                         onPressing: root.keyPressing()
                         // A talk's caret is kept with its words, moved by
                         // a vi motion as much as by typing, as insert would
@@ -14559,6 +15161,10 @@ Scope {
                                 root.keyActs("Return");
                             const heard = KeyTimes.now();
                             const pressed = KeyTimes.pressed();
+                            // When this Return was pressed, or heard when
+                            // its press came with no time, which every
+                            // guard below times it by (pressedNow).
+                            const at = pressed > 0 ? pressed : heard;
                             root.searchNow();
                             trials.pressed("returns");
                             // A held row is held before all else
@@ -14582,8 +15188,7 @@ Scope {
                             // pressed, not when the shell got to it.
                             const under = Held.returnUnder(root.guessed, {
                                 keys: prompt.keysTaken,
-                                at: pressed > 0 ? pressed : KeyTimes.now(),
-                                depth: root.held.length, asking: !!root.asking
+                                at, depth: root.held.length, asking: !!root.asking
                             }, Options.keyTiming.wait);
                             const broken = root.guessed.broken;
                             root.guessed = under.next;
@@ -14596,7 +15201,7 @@ Scope {
                             }
                             const chosen = Arming.returnAct({
                                 asking: !!root.asking,
-                                landed: root.landedJustNow(),
+                                landed: root.landedJustNow(at),
                                 gone: !!one?.gone,
                                 held: root.heldWhyOf([one], one?.returns) !== null,
                                 arming: !!root.arms(one),
@@ -14605,7 +15210,7 @@ Scope {
                                 lands: root.lands(one)
                             });
                             const arming = chosen === "arming";
-                            const act = arming ? root.pressArming(one, 1) : chosen;
+                            const act = arming ? root.pressArming(one, 1, at) : chosen;
                             // Arming did its own press, armed or done, and
                             // any landing before it is over.
                             if (arming)
@@ -14615,9 +15220,9 @@ Scope {
                             else if (act === "entered")
                                 root.enter(root.selected);
                             else if (act === "lined")
-                                root.lineFor(root.selected);
+                                root.lineFor(root.selected, at);
                             else if (act === "landed")
-                                root.land(root.selected);
+                                root.land(root.selected, at);
                             // Held still, run says why and does nothing.
                             else if (act === "ran" || act === "held")
                                 root.run(root.selected, false);
@@ -14639,21 +15244,36 @@ Scope {
                             // his Neovim's completion menu does; stepping in
                             // is normal's right arrow's (Joel, 2026-10-26).
                             // At home there's none, since nothing is typed.
-                            if (root.completion === "")
+                            // A command puts its start in the field, and a
+                            // question only started is finished first.
+                            // Nothing to put returns at once: the search
+                            // above left nothing due, so another finds
+                            // nothing.
+                            const does = root.completingNow();
+                            switch (does) {
+                            case "":
                                 return;
-                            // A command puts its start in the field.
-                            if (root.fillsStart())
+                            case "start":
                                 root.fill(root.selected.start);
-                            // A question only started is finished first.
-                            else if (root.question !== ""
-                                && (root.current === -1 || root.selected?.answered))
+                                break;
+                            case "question":
                                 text = root.question;
-                            else if (root.current !== -1 || !root.answer)
+                                break;
+                            case "rest":
                                 text = text + root.completion;
-                            // An answer that does something has nothing to
-                            // put in the question's place.
-                            else if (!root.answer.run && (root.answer.copy ?? root.answer.headline) !== "")
-                                text = root.answer.copy ?? root.answer.headline;
+                                break;
+                            case "answer":
+                                text = KeyActs.answerPut(root.answer);
+                                break;
+                            default:
+                                // KeyActs.completing said what no case
+                                // here does, so Ctrl+Y would quietly do
+                                // nothing; said, so it's seen. Each of
+                                // KeyActs.completions has its case above.
+                                console.warn(`launcher: Ctrl+Y's completion said "${does}", `
+                                    + "which the field doesn't do");
+                                return;
+                            }
                             root.searchNow();
                         }
                         // Normal's Escape at rest: the key list let go, or
@@ -14734,12 +15354,13 @@ Scope {
                         // asked of the row it will find, as intoHere is.
                         fillLeaves: () => {
                             root.searchNow();
-                            return root.held.length > 0 && root.completion !== ""
-                                && root.fillsStart();
+                            return root.held.length > 0 && root.completingNow() === "start";
                         }
                         upHere: root.canGoUp
-                        // The ask takes a key as answerAsk does.
-                        answerTaken: (key, at) => !["", "early"].includes(root.askSaid(key, at))
+                        // The ask takes a key as answerAsk does, through
+                        // askSaid, timed on the clock askOnce puts it on.
+                        answerTaken: (key, at) => Confirm.takes(root.askSaid(key, at))
+                        keyNow: () => KeyTimes.now()
                         // A search run in the drawer puts its cursor on
                         // the match.
                         onSought: (pattern, forward, count) => {
@@ -15342,12 +15963,21 @@ Scope {
                             // And the widest any row has said there.
                             readonly property int sides: root.sidesWidest
                             boundsBehavior: Flickable.StopAtBounds
+                            // How many times the wheel or a flick has come to
+                            // rest, so a check can tell a turn that rested
+                            // where it set off from one not yet heard.
+                            property int movementsEnded: 0
                             // Where the wheel or a flick leaves a list that
-                            // rests whole, it rests on a row's top, as a
-                            // step does (Headings.rested).
+                            // rests whole, it rests on a row's top, the way
+                            // it went from where it began, so a turn up of
+                            // less than a row isn't undone (Headings.rested).
+                            property real movedFrom: 0
+                            onMovementStarted: list.movedFrom = list.contentY
                             onMovementEnded: {
                                 if (root.restsWhole)
-                                    list.contentY = Headings.rested(list.contentY, list.headed());
+                                    list.contentY = Headings.rested(list.contentY, list.headed(),
+                                        list.movedFrom);
+                                list.movementsEnded += 1;
                             }
                             // A row built past the view each way, so the
                             // next an arrow reaches is drawn before it's
@@ -16191,6 +16821,7 @@ Scope {
                                     // A click chose its row, so no Return
                                     // after it is one a leave guessed.
                                     onClicked: {
+                                        root.cursorTaken();
                                         root.guessed = Held.unguessed();
                                         if (root.arms(entry.modelData))
                                             root.pressArming(entry.modelData, 0);

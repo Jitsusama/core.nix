@@ -45,8 +45,11 @@ in
             options = {
               file = lib.mkOption {
                 # One plain name, never a path, and never hidden, since the
-                # shell and the light skip a dotted one.
-                type = lib.types.strMatching "[^./][^/]*";
+                # shell and the light skip a dotted one. Its claim in
+                # .claimed/ is a tmpfiles line, which nixpkgs quotes with no
+                # escaping and tmpfiles reads %s in, so a quote, a backslash,
+                # a % or a line end would claim some other name.
+                type = lib.types.strMatching "[^./'\\%\n][^/'\\%\n]*";
                 default = name;
                 defaultText = lib.literalMD "the camera's name in `holders`";
                 example = "MX Brio 705 for Business";
@@ -97,12 +100,26 @@ in
                 '';
               };
               ignoreUnits = lib.mkOption {
-                type = lib.types.listOf lib.types.str;
+                # Only a service or a scope holds processes of its own, so a
+                # slice, or anything else, is refused here rather than
+                # quietly leaving nobody out. A person's manager, a session's
+                # scope and init.scope are refused here too, as the watch
+                # refuses them, so a machine that names one never builds.
+                type = lib.types.listOf (
+                  lib.types.addCheck (lib.types.strMatching "[^/]+\\.(service|scope)") (
+                    unit: builtins.match "(user@|session-).*|init\\.scope" unit == null
+                  )
+                );
                 default = [ ];
                 description = ''
-                  Units whose processes are left out, such as the relay's that
-                  fills the camera. By unit rather than by name, since a
-                  program can take any name but can't join a unit.
+                  System services or scopes whose processes are left out,
+                  such as the relay's that fills the camera. By unit rather
+                  than by name, since a program can take any name but can't
+                  join a system unit; a person's own unit of the same name
+                  doesn't count, nor does a slice. A person's manager
+                  (user@UID.service), a session's scope and init.scope hold
+                  everything their people run, so they're refused here, as
+                  the watch refuses them.
                 '';
               };
             };
@@ -139,19 +156,57 @@ in
     # The files' folder lasts the boot, so a shell watching it keeps its
     # watch however often a camera's service starts again. USB cameras'
     # holders (../usb-camera-holders) share it, so it's set by name, which
-    # the two modules' settings merge on.
+    # the two modules' settings merge on. Each loopback's file name is
+    # claimed in .claimed/ from boot, whether or not its camera is there
+    # yet, so a USB camera called the same, as a second camera of the model
+    # a relay shares, writes beside it rather than over it.
     systemd.tmpfiles.settings = lib.mkIf (cfg.holders != { }) {
-      camera-holders.${holdersDir}.d = {
-        mode = "0755";
-        user = "root";
-        group = "root";
-      };
+      camera-holders = {
+        ${holdersDir}.d = {
+          mode = "0755";
+          user = "root";
+          group = "root";
+        };
+        "${holdersDir}/.claimed".d = {
+          mode = "0755";
+          user = "root";
+          group = "root";
+        };
+      }
+      // lib.mapAttrs' (
+        _: camera:
+        lib.nameValuePair "${holdersDir}/.claimed/${camera.file}" {
+          f = {
+            mode = "0644";
+            user = "root";
+            group = "root";
+          };
+        }
+      ) cfg.holders;
     };
 
     systemd.services = lib.mapAttrs' (
       name: camera:
       let
         output = "${holdersDir}/${camera.file}";
+        # Runs a command only once the run ended well, as a stop it was
+        # asked for does, since then the unit won't start it again. A run
+        # that failed is started again, and its next run begins meaning
+        # what its file says (holders/src/main.rs's watch), so a read that
+        # fails as it starts keeps a camera held said held; emptied here,
+        # the camera would read as off from the failure until a read worked.
+        # systemd gives the result in SERVICE_RESULT; $$ is a $ it leaves.
+        onceEndedWell =
+          command:
+          lib.escapeShellArgs (
+            [
+              "${pkgs.runtimeShell}"
+              "-c"
+              ''test "$$SERVICE_RESULT" != success || exec "$$@"''
+              "once-ended-well"
+            ]
+            ++ command
+          );
       in
       lib.nameValuePair "${name}-holders" {
         description = "Says which programs have ${name} open";
@@ -160,6 +215,10 @@ in
         bindsTo = [ camera.unit ];
         after = [ camera.unit ];
         wantedBy = [ camera.unit ];
+        # A failed run's file still names whoever held the camera, so the
+        # unit never gives up starting it again, which would leave that
+        # said for the rest of the boot; the restarts back off instead.
+        startLimitIntervalSec = 0;
         serviceConfig = {
           ExecStart = lib.escapeShellArgs (
             [ (lib.getExe holders) ]
@@ -176,11 +235,16 @@ in
               output
             ]
           );
-          # Stopped with its camera, or killed, it may not get to say nobody
-          # itself, nor take back the node it said the camera was; for a
-          # camera that comes and goes, its file goes too, to say it's gone.
+          # Stopped with its camera, it may not get to say nobody itself,
+          # nor take back the node it said the camera was; for a camera
+          # that comes and goes, its file goes too, to say it's gone. A run
+          # that failed, killed or crashed, keeps both until its next run
+          # says them again, since a camera held is never said to be off.
+          # One killed by a stop it was asked for, past its stop timeout,
+          # keeps them too, though nothing starts it again; it says nobody
+          # within milliseconds of being asked, so that's left as it is.
           ExecStopPost = [
-            (lib.escapeShellArgs (
+            (onceEndedWell (
               if camera.comesAndGoes then
                 [
                   "${pkgs.coreutils}/bin/rm"
@@ -195,14 +259,18 @@ in
                   output
                 ]
             ))
-            (lib.escapeShellArgs [
+            (onceEndedWell [
               "${pkgs.coreutils}/bin/rm"
               "-f"
               "${holdersDir}/.devices/${camera.file}"
             ])
           ];
+          # One that keeps failing waits longer each time, up to a minute,
+          # as a USB camera's watch does.
           Restart = "on-failure";
           RestartSec = 1;
+          RestartSteps = 4;
+          RestartMaxDelaySec = "1min";
           # It lists every process's open files, which takes reading past
           # their owners' permissions and root's ptrace reading. Root is
           # still root, so everything else it could reach is closed off: it

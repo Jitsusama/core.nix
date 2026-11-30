@@ -35,7 +35,14 @@
 //! changes that would merge alone board it rather than move main again
 //! (`right_of_way.rs`).
 //!
-//! A candidate that fails splits: the train takes the first half of its
+//! A candidate whose gate ran whole and failed only checks that report
+//! every failure and fail at its base as they fail at it, or that pass
+//! there and when built again at the candidate, lands as a pass would,
+//! each told to its owner (`flaky.rs`).
+//! A candidate of three riders or more that fails otherwise has the checks
+//! it failed built for each rider alone on its base, and those whose build
+//! fails while another's passes fall, the rest riding on (`apart.rs`).
+//! One whose riders weren't told apart so splits: the train takes the first half of its
 //! riders to board, and halves again while they fail, so the riders that
 //! broke nothing land together and the one that breaks it is found alone,
 //! five riders in five runs at most (`Splitting`). A train red for more
@@ -66,6 +73,9 @@ use crate::state::short;
 use right_of_way::Ended;
 pub use right_of_way::gives_way;
 
+mod apart;
+mod excused;
+mod flaky;
 mod gated;
 mod hub;
 mod installed;
@@ -73,6 +83,7 @@ mod landed;
 mod landing;
 mod pulls;
 mod splitting;
+pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
 use hub::GitHub;
 pub use installed::install;
@@ -109,6 +120,13 @@ pub enum Seat {
 #[must_use]
 pub fn folder(root: &Path) -> PathBuf {
     root.join("train")
+}
+
+/// The train's checkout in the net's state folder `root`, where it cuts
+/// each candidate; its tests take it from here, so they can't drift from
+/// where `ride_from` keeps it.
+fn checkout_in(root: &Path) -> PathBuf {
+    folder(root).join("checkout")
 }
 
 fn riders_folder(root: &Path) -> PathBuf {
@@ -476,11 +494,49 @@ fn go_on_as_installed(root: &Path) {
     }
 }
 
+/// Say in the train's log that it runs changed-checks at `candidate`,
+/// which merged the heads `merged`.
+fn say_it_runs(candidate: &str, merged: &[String]) {
+    println!(
+        "merge-net: the train runs changed-checks at {} over {}",
+        short(candidate),
+        merged
+            .iter()
+            .map(|head| short(head))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+}
+
+/// Let fall each rider whose head in `conflicted` conflicts with main at
+/// `base`, from the train under `root`.
+fn fall_conflicting(root: &Path, conflicted: &[String], base: &str) {
+    for head in conflicted {
+        let _ = fall(
+            root,
+            head,
+            &format!("it conflicts with main at {}", short(base)),
+        );
+    }
+}
+
+/// Open the train's run under `root`, `began` then, to changes that would
+/// merge alone. Only a clear run takes them, so none boards a red's search
+/// or an outage only to fall with its riders. One that boards rides the
+/// next candidate, cut once this one ends.
+fn open_the_run(root: &Path, began: u64) {
+    right_of_way::run_begins(root, began);
+    println!(
+        "merge-net: the train's run is clear, so a change that would merge alone boards it \
+         until the run ends"
+    );
+}
+
 /// Ride the train whose state is under `root` from the repository at
 /// `url`, until no one waits on it.
 fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let root = root.to_path_buf();
-    let checkout = folder(&root).join("checkout");
+    let checkout = checkout_in(&root);
     if !checkout.join(".git").exists() {
         run_git(
             &folder(&root),
@@ -493,6 +549,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let mut splitting = Splitting::default();
     let mut waits = pulls::Waits::new();
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
+    let mut flakes = flaky::Flakes::default();
     loop {
         let waiting = riders(&root);
         if waiting.is_empty() {
@@ -519,45 +576,38 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         git(&["fetch", "--quiet", "origin", "main"])?;
         let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
         let done = cut(&git, &base, &mergings)?;
-        for head in &done.conflicted {
-            let _ = fall(
-                &root,
-                head,
-                &format!("it conflicts with main at {}", short(&base)),
-            );
-        }
+        fall_conflicting(&root, &done.conflicted, &base);
         if done.merged.is_empty() {
             continue;
         }
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
-        // Only a clear run takes changes that would merge alone, so none
-        // boards a red's search or an outage only to fall with its riders.
-        // One that boards rides the next candidate, cut once this one ends.
         if splitting.clear() {
-            right_of_way::run_begins(&root, began);
-            println!(
-                "merge-net: the train's run is clear, so a change that would merge alone \
-                 boards it until the run ends"
-            );
+            open_the_run(&root, began);
         }
-        println!(
-            "merge-net: the train runs changed-checks at {} over {}",
-            short(&candidate),
-            done.merged
-                .iter()
-                .map(|head| short(head))
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-        match gate(&checkout, &log) {
-            Gated::Passed => splitting.taken(),
+        say_it_runs(&candidate, &done.merged);
+        let (ended, code) = gate(&checkout, &log);
+        let gated_red = flaky::Red {
+            checkout: &checkout,
+            base: &base,
+            candidate: &candidate,
+            log: &log,
+        };
+        match ended {
+            // A red that is main's or a flake's lands as a pass would, and
+            // recuts as one (`excused`).
+            Gated::Passed => {}
+            Gated::Red if red_is_excused(&root, url, code, &gated_red, &mut flakes) => {}
             Gated::Red => {
-                right_of_way::run_ends(&root);
-                splitting.taken();
-                way(&root, &Ended::Otherwise);
-                red(&root, &candidate, &log, &done.merged, &mut splitting);
+                after_red(
+                    &root,
+                    &gated_red,
+                    &mergings,
+                    &done.merged,
+                    &git,
+                    &mut splitting,
+                );
                 continue;
             }
             Gated::Unsent => {
@@ -571,6 +621,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
                 continue;
             }
         }
+        splitting.taken();
         // Said before the first merge, so an outside merge can wait it out:
         // one between the train's merges left main untested on 25 November,
         // reverting all three of a run's. Each line until the one saying it
@@ -592,6 +643,18 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         after_landing(&root, landing, &done.merged, began, &mut splitting);
         println!("merge-net: the landing of {} ends", short(&candidate));
     }
+}
+
+/// Whether the gate's `red`, which ended with `code`, is main's or a
+/// flake's, every part of it run, so it lands as a pass would.
+fn red_is_excused(
+    root: &Path,
+    url: &str,
+    code: Option<i32>,
+    red: &flaky::Red<'_>,
+    flakes: &mut flaky::Flakes,
+) -> bool {
+    gated::ran_whole(code) && flaky::excuses(root, url, red, flakes, &mut flaky::Lenders)
 }
 
 /// After `landing` the `merged` riders of a run begun at `began`: those
@@ -741,6 +804,87 @@ fn unsent(
     false
 }
 
+/// What follows a candidate's red that's neither main's nor a flake's: the
+/// run ends, and on its first red each of the riders that rode it (`merged`, of
+/// `mergings`) is built apart, and only when that names none is the train
+/// halved or a lone rider dropped (`red`).
+fn after_red(
+    root: &Path,
+    gated: &flaky::Red<'_>,
+    mergings: &[Merging],
+    merged: &[String],
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    splitting: &mut Splitting,
+) {
+    right_of_way::run_ends(root);
+    splitting.taken();
+    way(root, &Ended::Otherwise);
+    let riding: Vec<Merging> = mergings
+        .iter()
+        .filter(|rider| merged.contains(&rider.head))
+        .cloned()
+        .collect();
+    let listed = flaky::listed_at(gated.checkout, gated.base);
+    let riders = apart::Riders {
+        checkout: gated.checkout,
+        base: gated.base,
+        candidate: gated.candidate,
+        log: gated.log,
+        riding: &riding,
+        listed: &listed,
+        until: std::time::Instant::now() + apart::MOST_TIME,
+    };
+    if !splitting.searching() && told_apart(root, &riders, git) {
+        return;
+    }
+    red(root, gated.candidate, gated.log, merged, splitting);
+}
+
+/// After the candidate of `riders` failed, under the net's state `root`:
+/// whether building them apart, through `git` in the train's checkout,
+/// told the riders that broke it, who fall, the rest boarding the next
+/// candidate whole.
+fn told_apart(
+    root: &Path,
+    riders: &apart::Riders<'_>,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+) -> bool {
+    let breaking = match apart::find(root, riders, git, &mut flaky::Lenders) {
+        apart::Found::Breaking(breaking) => breaking,
+        apart::Found::Unfound(why) => {
+            println!(
+                "merge-net: the candidate {}'s riders weren't told apart, as {why}, so the \
+                 train halves them",
+                short(riders.candidate)
+            );
+            return false;
+        }
+    };
+    println!(
+        "merge-net: the candidate {} failed changed-checks, and {} of its {} riders failed \
+         it built alone on {}, so they fall and the rest ride the next candidate",
+        short(riders.candidate),
+        breaking.len(),
+        riders.riding.len(),
+        short(riders.base)
+    );
+    for (head, built) in &breaking {
+        let said = format!(
+            "the train's candidate {} failed changed-checks, and this rider, built alone on \
+             {}, failed it too; its words are in {}, and the candidate's in {}",
+            short(riders.candidate),
+            short(riders.base),
+            built.display(),
+            riders.log.display()
+        );
+        let _ = fall(root, head, &said);
+    }
+    // Nothing landed, so a rider that fell alone before, or a refusal of
+    // the front, still leaves the train one red from emptying; and no
+    // search was under way, as building apart waits on none.
+    true
+}
+
 /// After the candidate `candidate` of `merged` riders failed, its words in
 /// `log`: the next takes fewer riders, or the rider that rode it alone
 /// falls, or every rider does, as `splitting` says.
@@ -780,12 +924,12 @@ fn red(root: &Path, candidate: &str, log: &Path, merged: &[String], splitting: &
 }
 
 /// Run the gate in `checkout`, its words going to `log`: how it ended.
-fn gate(checkout: &Path, log: &Path) -> Gated {
+fn gate(checkout: &Path, log: &Path) -> (Gated, Option<i32>) {
     let Ok(words) = fs::File::create(log) else {
-        return Gated::Red;
+        return (Gated::Red, None);
     };
     let Ok(errors) = words.try_clone() else {
-        return Gated::Red;
+        return (Gated::Red, None);
     };
     let ran = Command::new("nix-offload")
         .args(["there", "--lent-only", "--changed"])
@@ -794,7 +938,9 @@ fn gate(checkout: &Path, log: &Path) -> Gated {
         .stdout(words)
         .stderr(errors)
         .status();
-    ran.map_or(Gated::Red, |status| gated(status.code(), &words_of(log)))
+    ran.map_or((Gated::Red, None), |status| {
+        (gated(status.code(), &words_of(log)), status.code())
+    })
 }
 
 /// `owner/name` of the repository at `url`.

@@ -548,12 +548,13 @@ def focused(desktop: Desktop, title: str) -> None:
 # Joel's rule for turning copying on (2026-11-16): each path it opens runs for real first. A
 # password Passwords copies pastes into a terminal and into a page, a command pi fences can't
 # read it while it's held, the clipboard's history never keeps it, and it's gone in 30 s.
+# Each path is a case of its own, so a failure names the path that broke, and each copies
+# afresh, so none rests on what another left.
 
 
-def test_a_password_copied_pastes_is_never_kept_or_fenced_and_clears(desktop: Desktop) -> None:
-    """A password copied pastes, is never kept or read fenced, and clears in 30 s."""
+def test_a_password_copied_pastes_into_a_terminal(desktop: Desktop) -> None:
+    """A password copied pastes into a terminal, by its Ctrl+Shift+V."""
     machine = desktop.machine
-    # Into a terminal, by its Ctrl+Shift+V.
     desktop.as_account(
         "niri msg action spawn -- kitty --title paste-here "
         "sh -c 'stty -icanon -echo; cat > /tmp/pasted'"
@@ -572,7 +573,11 @@ def test_a_password_copied_pastes_is_never_kept_or_fenced_and_clears(desktop: De
         desktop.in_session("niri msg windows | grep -q paste-here"), timeout=timedelta(seconds=30)
     )
 
-    # Into a page, by Ctrl+V, the browser opened first since it's slow to start here.
+
+def test_a_password_copied_pastes_into_a_page(desktop: Desktop) -> None:
+    """A password copied pastes into a page, by Ctrl+V."""
+    machine = desktop.machine
+    # The browser is opened first, since it's slow to start here.
     desktop.as_account(
         "niri msg action spawn -- chromium --ozone-platform=wayland --disable-gpu --no-first-run "
         "--no-default-browser-check --password-store=basic "
@@ -591,10 +596,14 @@ def test_a_password_copied_pastes_is_never_kept_or_fenced_and_clears(desktop: De
         desktop.in_session("niri msg windows | grep -q pasted:"), timeout=timedelta(seconds=30)
     )
 
-    # Never kept: Super+V lists no row of it, which is where a kept text copy would show, since
-    # the history keeps text in memory alone; and no picture it writes to its folder holds it
-    # either. A secret's copy says nothing as it's heard, so a copy after it is waited on: the
-    # history hears copies in turn, so by then it has heard the password's too.
+
+def test_a_password_copied_is_never_kept(desktop: Desktop) -> None:
+    """A password copied is never kept by the clipboard's history."""
+    machine = desktop.machine
+    # Super+V lists no row of it, which is where a kept text copy would show, since the history
+    # keeps text in memory alone; and no picture it writes to its folder holds it either. A
+    # secret's copy says nothing as it's heard, so a copy after it is waited on: the history
+    # hears copies in turn, so by then it has heard the password's too.
     copy_a_password(desktop)
     with desktop.told("heard copy after the password"):
         desktop.as_account("echo -n 'after the password' | wl-copy > /dev/null 2>&1")
@@ -607,22 +616,73 @@ def test_a_password_copied_pastes_is_never_kept_or_fenced_and_clears(desktop: De
     desktop.close_launcher()
     machine.fail(desktop.in_session(f"grep -rqF {STAND_IN} $XDG_RUNTIME_DIR/clipboard-history"))
 
-    # Gone once its time is up, and held till then.
+
+# What wl-paste says when nothing is offered, as the clipboard stands once a copy the history
+# didn't keep goes with its program (wl-clipboard's wl-paste.c), exiting 1. It's looked for as
+# a line of its own, since wl-paste or libwayland may say more on lines beside it.
+NOTHING_COPIED = "Nothing is copied"
+
+# What a paste reads that lands as the copier ends: the copy's pipe closes with nothing in it,
+# so wl-paste gives nothing and exits 0.
+CUT_OFF = "|0"
+
+
+def nothing_copied(said: str) -> bool:
+    """Say whether a read of the clipboard, ending with wl-paste's code, found nothing offered."""
+    told, _, code = said.rpartition("|")
+    return code == "1" and NOTHING_COPIED in (line.strip() for line in told.splitlines())
+
+
+# How far from its 30 s a clear may come, timed from the copy's first paste. That's a moment
+# after the copy began, so a hold timed from it is never longer than the copy's own, and a clear
+# come early can't pass for one held; each read takes a moment of its own on a busy host.
+CLEARS_EARLY = timedelta(seconds=5)
+CLEARS_LATE = timedelta(seconds=15)
+
+
+def test_a_password_copied_clears_once_its_time_is_up(desktop: Desktop) -> None:
+    """A password copied is held, then gone from the clipboard once its 30 s are up."""
+    machine = desktop.machine
     copied = copy_a_password(desktop)
+    password = f"{STAND_IN}|0"
 
-    def cleared(_: bool) -> bool:
-        """Say whether the clipboard no longer holds the password."""
-        return desktop.as_account("wl-paste --no-newline 2>/dev/null || true") != STAND_IN
+    def held_for() -> timedelta:
+        """Say how long the copy has been held, from its first paste."""
+        return timedelta(seconds=time.monotonic() - copied)
 
-    # Timed from the paste first seen, after the copy began, so a clear come early can't pass
-    # for one held, and bounded above too, as retry's wait grows on a busy host.
-    retry(cleared, timeout=CLEARS + timedelta(seconds=15))
-    held = timedelta(seconds=time.monotonic() - copied)
-    assert held >= CLEARS - timedelta(seconds=5), f"the copy went after only {held}"
-    assert held <= CLEARS + timedelta(seconds=15), f"the copy was held {held}"
+    def read() -> str:
+        """Say what the clipboard pastes, with what wl-paste said, and the code it ends with."""
+        return desktop.as_account("wl-paste --no-newline 2>&1; printf '|%s' $?")
 
-    # A fenced command can't read it while it's held (modules/passwords/tests); this area
-    # alone has the script.
+    # Until its time, only the password is read, so a read cut off or nothing offered then is a
+    # clear come early. Then the password, or a read cut off as the copier ends, is a wait, and
+    # only nothing offered is the clear, so a read that fails another way, or another copy, ends
+    # the wait by what it said rather than passing for the clear. One that never comes fails
+    # with what the clipboard last read.
+    said = read()
+    while not nothing_copied(said):
+        held = held_for()
+        if held < CLEARS - CLEARS_EARLY:
+            assert said == password, f"the clipboard read {said!r} after only {held}"
+        assert said in {password, CUT_OFF}, (
+            f"the clipboard held neither the password nor none: {said!r}"
+        )
+        assert held <= CLEARS + CLEARS_LATE, f"no clear came in {held}: the clipboard read {said!r}"
+        machine.sleep(timedelta(seconds=1))
+        said = read()
+    held = held_for()
+    assert held >= CLEARS - CLEARS_EARLY, f"the copy went after only {held}"
+    assert held <= CLEARS + CLEARS_LATE, f"the copy was held {held}"
+    # The history offers a copy again a moment after the program holding one goes, so nothing
+    # offered once could be that moment: a beat later, it's still nothing.
+    machine.sleep(timedelta(seconds=1))
+    again = read()
+    assert nothing_copied(again), f"the clear didn't stay: a moment on, it read {again!r}"
+
+
+def test_a_password_copied_is_never_read_fenced(desktop: Desktop) -> None:
+    """A command pi fences can't read a password copied while it's held."""
+    # The fence's own tests are modules/passwords/tests'; this area alone has the script.
     copy_a_password(desktop)
     said = desktop.as_account(f"fence-reads-no-copy {STAND_IN} 2>&1; echo ended $?")
     # The script says why it failed, a read copy or its own trouble, so that's passed on.

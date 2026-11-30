@@ -15,7 +15,8 @@
 // by what changes for one reason as it is rewritten in TypeScript on the
 // kit (modules/mycelium/site/README.md says what remains). What each key
 // asks is decided in keys.ts, which network grows out of which in
-// lineage.ts, what each thing is in words in words.ts, the tree beside the
+// lineage.ts, what each thing is in words in words.ts, what each cell is
+// called and where one in no network gathers in names.ts, the tree beside the
 // map, its rows and their walk, in outline.ts, how a time is said in
 // when.ts, how each thing stands and why in health.ts, what each is doing
 // in doing.ts, what each spent in spend.ts, and what waits on each and what
@@ -74,8 +75,11 @@ import { askedOf, cellActs } from "./acts.js";
 import { grewWords, grownOf, oneCopyEach, originsOf, splitSaid } from "./lineage.js";
 import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
+// The page keeps its own homeOf, a drawn cell's group's key, so the starter's
+// network is read under a name of its own.
+import { cut, foundBy, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SHARED_WORD, SMALL, wholesOf } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
-import { CLOUD, FULL_WORDS, handedWords, isAddress, isMachine, keptOnStands, LONGEST_WORDS, leftWords, onWords, sproutLink, unsprouted } from "./sprout.js";
+import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
 import {
   allCells,
@@ -90,7 +94,6 @@ import {
   NUMBER,
   offWords,
   plural,
-  SHARED_WORD,
   STANDING_WORD,
   STANDINGS,
   spends,
@@ -152,7 +155,6 @@ import {
   const svg = document.getElementById("map-draw");
   const world = document.getElementById("world");
   const labelsEl = document.getElementById("labels");
-  const asof = document.getElementById("asof");
   const panelBody = document.getElementById("panel-body");
   const find = document.getElementById("find");
   const findLine = document.getElementById("find-line");
@@ -172,12 +174,10 @@ import {
   // The machine new work would start on, the one whose drawer opened it.
   let sproutOn = null;
   // The words last handed on, the cell they went from and the machine
-  // they went to, kept to send again, and whether the line offers that
-  // cell, and that machine, now: apart, since a cell can leave the map
-  // while the machine its words went on, or none, still stands.
+  // they went to, kept to send again, and whether the line offers them
+  // now (sprout.ts's offered says when).
   let sproutKept = null;
-  let sproutKeptFromOffered = false;
-  let sproutKeptOnOffered = false;
+  let sproutKeptOffered = false;
   let sproutOpener = null;
   // The keys down now, by code, and those down as the line last opened,
   // closed or sent, whose repeats go nowhere until each comes up.
@@ -282,21 +282,8 @@ import {
     String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
   const collate = new Intl.Collator("en-CA").compare;
-  const SMALL = new Set(["a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"]);
-
-  // Words of `text` up to `room` characters, cut at a whole word and never
-  // ending on a small one.
-  const cut = (text, room) => {
-    const kept = [];
-    let length = 0;
-    for (const w of text.split(/\s+/)) {
-      if (length + w.length > room && kept.length > 0) break;
-      kept.push(w);
-      length += w.length + 1;
-    }
-    while (kept.length > 1 && SMALL.has(kept[kept.length - 1].toLowerCase())) kept.pop();
-    return kept.join(" ").replace(/[:,;]$/, "");
-  };
+  // Words cut at a whole word, and the small ones a cut never ends on,
+  // are names.ts's, which names cells by them.
 
   // A name as drawn on the map: at most `room` characters, cut between
   // words, since the panel and the tree carry it whole.
@@ -322,22 +309,13 @@ import {
     return out;
   };
 
-  // A session's short name: the one its window goes by ("Git upkeep" of
-  // "π - Git upkeep - kestrel"), else its project's title cut short where
-  // the window's own was cut mid-word.
-  const shortName = (s) => {
-    const parts = (s.window || "").split(" - ");
-    const middle = parts.length >= 3 ? parts.slice(1, -1).join(" - ") : "";
-    if (middle && !/\u2026|\.\.\./.test(middle)) return middle;
-    if (s.purpose) return cut(s.purpose, 26);
-    // A cell that has said nothing of itself yet goes by where it runs,
-    // never by its code.
-    return middle.replace(/\u2026|\.\.\./g, "").trim() || `Unnamed cell on ${s.machine || "no machine"}`;
-  };
-
   // The receptors stand together at the realm's edge, as one group of
   // their own: the sources the network hears from, never a network.
   const OUTSIDE = "#outside";
+  // The name of the page's own group of receptors, which a network is
+  // told apart from as from another, as from the groups of cells in no
+  // network (names.ts).
+  const RECEPTORS = "Receptors";
   // What a receptor heard, in the node's own counts: how much came in
   // today and this hour, and how much of it was addressed to him.
   const sensedWords = (n) => {
@@ -508,15 +486,6 @@ import {
         cells: [],
       });
     }
-    // No two networks read alike (words.ts), nor on the map, where a name
-    // is clipped and what told it apart could be cut off.
-    const named = [...hubs.values()].map(({ key, name, carries }) => ({ key, name, carries }));
-    const told = toldApart(named);
-    const labels = labelsApart(named, told, clipped, NAME_ROOM);
-    for (const h of hubs.values()) {
-      h.label = labels.get(h.key) ?? clipped(h.name);
-      h.name = told.get(h.key) ?? h.name;
-    }
     for (const h of hubs.values()) if (h.within) hubs.get(h.within)?.children.push(h);
     const depth = (h) => (h.within ? 1 + depth(hubs.get(h.within)) : 0);
     // A cell moving between machines can arrive from both for a while,
@@ -535,6 +504,9 @@ import {
       }
       return null;
     };
+    // Who started each cell, from its own record, else its forage
+    // (lineage.ts): a cell saying nothing else of itself is named by it.
+    const startedBy = new Map(now.started.map((x) => [x.cell, x.by]));
     const cells = once.map((c) => {
       const on = [...new Set(c.networks.map(orchestrationOf).filter(Boolean))];
       const own = on.find((h) => c.quest && c.quest.toLowerCase().endsWith(`-${h.key.split(".").pop()}`));
@@ -545,7 +517,7 @@ import {
       const s = {
         id: c.id || c.name,
         // A receptor is where the outside comes in (mail, calls, the
-        // calendar): a cell of the realm's edge, never one working alone.
+        // calendar): a cell of the realm's edge, never one in no network.
         kind: receptor ? "receptor" : "session",
         senses: receptor ? c.counts || {} : null,
         address: c.name,
@@ -566,6 +538,14 @@ import {
         // the one line `asks` holds.
         asked: typeof c.asked === "string" ? c.asked : null,
         repo: c.repo || null,
+        // What else it says of itself, which names a cell saying nothing
+        // above (names.ts): its plan, subjects, trees and folder, as the
+        // node said them, and who started it.
+        plan: c.plan ?? null,
+        subjects: c.subjects ?? null,
+        trees: c.trees ?? null,
+        cwd: c.cwd ?? null,
+        starter: startedBy.get(c.name) ?? null,
         usage: c.usage || {},
         standing: receptor ? (c.state === "reading" ? "moving" : "quiet") : STANDING_OF_CELL[c.standing] || "quiet",
         hub,
@@ -573,13 +553,27 @@ import {
         networks: c.networks,
         leads: (c.leads || []).filter((l) => hubs.has(l)),
       };
-      return { ...s, short: shortName(s) };
+      // Its short name, and what that was read from, which reach.ts reads.
+      const { short, from } = nameOf(s);
+      return { ...s, short, named: from };
     });
-    // A cell no network counts works alone, which is no fault: it gathers
-    // with the others like it on its own machine, so each cell stays under
-    // the machine it runs on.
+    // A cell no network counts is drawn in the network of the cell that
+    // started it, where that one, or whoever started it, is in one, as a
+    // cell of its own there; else it gathers with the others of its
+    // repository, else of its machine, each group named as what it is
+    // (names.ts), so every cell is drawn with what it works on or beside.
+    // Each home is found before any is given, so none depends on the order.
+    const cellAt = new Map(cells.map((s) => [s.address, s]));
+    const networkOf = (address) => (cellAt.get(address)?.kind === "session" && cellAt.get(address).hub) || null;
+    const homes = new Map(
+      cells
+        .filter((s) => s.kind === "session" && !s.hub)
+        .map((s) => [s, startersNetwork(s.address, startedBy, networkOf)]),
+    );
+    const forms = new Map(machines.map((x) => [x.name, machineForm(x)]));
+    const wholes = wholesOf(cells);
     const loose = new Map();
-    const outside = { key: OUTSIDE, name: "Receptors", carries: "", shape: "circle", within: null, children: [], cells: [], edge: true };
+    const outside = { key: OUTSIDE, name: RECEPTORS, carries: "", shape: "circle", within: null, children: [], cells: [], edge: true };
     for (const s of cells) {
       if (s.kind === "receptor") {
         s.hub = null;
@@ -587,17 +581,29 @@ import {
         outside.cells.push(s);
         continue;
       }
+      if (!s.hub && homes.get(s)) {
+        s.hub = homes.get(s);
+        s.withStarter = true;
+      }
       if (s.hub) {
         s.hub.cells.push(s);
         continue;
       }
-      const on = s.machine || "";
-      if (!loose.has(on)) loose.set(on, { key: on ? `#loose.${on}` : "#loose", name: on ? `Working alone on ${on}` : "Working alone", carries: "cells that work alone, in no network", shape: "circle", within: null, children: [], cells: [], alone: true });
-      s.loose = loose.get(on);
+      const group = gatheringOf(s, forms.get(s.machine), wholes);
+      if (!loose.has(group.key)) loose.set(group.key, { ...group, shape: "circle", within: null, children: [], cells: [], gathered: true });
+      s.loose = loose.get(group.key);
       s.loose.cells.push(s);
     }
-    // Where they run is said only to tell two such groups apart.
-    if (loose.size === 1) for (const h of loose.values()) h.name = "Working alone";
+    // No two networks read alike (words.ts), nor on the map, where a name
+    // is clipped and what told it apart could be cut off, nor like a group
+    // of cells in no network drawn beside them.
+    const named = [...hubs.values()].map(({ key, name, carries }) => ({ key, name, carries }));
+    const told = toldApart(named, [RECEPTORS, ...[...loose.values()].map((h) => h.name)]);
+    const labels = labelsApart(named, told, clipped, NAME_ROOM);
+    for (const h of hubs.values()) {
+      h.label = labels.get(h.key) ?? clipped(h.name);
+      h.name = told.get(h.key) ?? h.name;
+    }
     // A network the node sets within none grows out of the network whose
     // cells started or split more of its cells than any other, as a hypha
     // branches from another: who started each cell comes from its own
@@ -605,11 +611,13 @@ import {
     // counting toward its own network, and which grows out of which is
     // lineage.ts's to say. A starter is known only while it is drawn, since
     // its network is where it is drawn.
-    const startedBy = new Map(now.started.map((x) => [x.cell, x.by]));
     const splitFrom = new Map((now.split || []).map((x) => [x.cell, x.from]));
     const cellNamed = new Map(cells.map((s) => [s.address, s]));
-    const hubOf = new Map(cells.filter((s) => s.hub).map((s) => [s.address, s.hub.key]));
-    const networks = [...hubs.values()].map((h) => ({ key: h.key, name: h.name, within: h.within, cells: h.cells.map((s) => s.address) }));
+    // A cell drawn with its starter is no cell the node counts there, so
+    // it grows no branch.
+    const counted = (s) => s.hub && !s.withStarter;
+    const hubOf = new Map(cells.filter(counted).map((s) => [s.address, s.hub.key]));
+    const networks = [...hubs.values()].map((h) => ({ key: h.key, name: h.name, within: h.within, cells: h.cells.filter(counted).map((s) => s.address) }));
     for (const [key, grown] of grownOf(networks, hubOf, originsOf(now.started, now.split || []))) {
       const h = hubs.get(key);
       const parent = hubs.get(grown.from);
@@ -624,7 +632,7 @@ import {
       outside.carries = `where ${senses.length > 1 ? `${senses.slice(0, -1).join(", ")} and ${senses.at(-1)}` : senses[0]} come in from outside, each listened to for the cells that read it`;
       hubs.set(OUTSIDE, outside);
     }
-    // The groups working alone and the outside joined the hubs after the
+    // The groups of cells in no network and the outside joined the hubs after the
     // networks were told apart, so they are labelled by their own name.
     for (const h of hubs.values()) h.label ??= clipped(h.name);
     for (const h of hubs.values()) h.lead = cells.find((s) => s.leads.includes(h.key)) || null;
@@ -651,15 +659,26 @@ import {
     const byId = new Map(cells.map((s) => [s.id, s]));
     owing(now, cells, byAddress);
     for (const h of hubs.values()) h.owes = h.cells.flatMap((s) => s.owes);
-    const shared = now.networks
+    // A network of ties is read from the node's woven records (model.ts),
+    // which say its bridges and the ties drawn between its cells, and never
+    // from its network record, which says neither, so it is drawn once.
+    const woven = (now.woven || []).map((w) => ({ name: w.name, shape: "ties", short: w.name, title: w.title, cells: w.cells, bridges: w.bridges, ties: w.ties }));
+    const shared = [...now.networks.filter((n) => n.shape !== "ties"), ...woven]
       .filter((n) => SHARED_WORD[n.shape])
-      .map((n) => ({ key: n.name, shape: n.shape, short: n.short || n.name, title: n.title, cells: n.cells.map((a) => byAddress.get(a)).filter(Boolean) }))
+      .map((n) => ({
+        key: n.name,
+        shape: n.shape,
+        short: n.short || n.name,
+        title: n.title,
+        cells: n.cells.map((a) => byAddress.get(a)).filter(Boolean),
+        ...(n.shape === "ties" ? { bridges: n.bridges.map((a) => byAddress.get(a)).filter(Boolean), ties: n.ties && n.ties.filter((ends) => ends.every((a) => byAddress.has(a))) } : {}),
+      }))
       .filter((n) => n.cells.length >= 2);
     const repositories = new Set(cells.map((s) => s.repo).filter(Boolean)).size || shared.filter((n) => n.shape === "repository").length;
     // A feeding is drawn only where both its ends are, as a tie is.
     const fed = Array.isArray(now.fed) ? now.fed.filter((f) => byAddress.has(f.receptor) && byAddress.has(f.cell)) : null;
     const foraged = new Set(now.foraged || []);
-    return { at: now.at, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
+    return { at: now.at, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
   };
 
   // ---- Places that never move. ----
@@ -910,13 +929,16 @@ import {
   // Where a line is knocked out round a name, it is said as two, ending
   // either side, since nothing is drawn there.
   // How many lines the canvas paints, by kind, said for the site's own
-  // checks: the lines across networks, the talk arcs, the talk held, the
+  // checks: the lines across networks, of them the ties and the lines hung
+  // from a network of ties' knot, the talk arcs, the talk held, the
   // talk with two ends to draw (talk inside one folded network has one),
   // the feedings, how many networks are folded into their grounds, and the
   // widest line the last frame stroked and the widest mark of a cell, each
   // as drawn and as wide as it carries.
   groundEl.painted = () => ({
     across: (groundLayers[1] || []).length,
+    ties: (groundLayers[1] || []).filter((l) => l.cls.includes("m-ties") && !l.cls.includes("hung")).length,
+    hung: (groundLayers[1] || []).filter((l) => l.cls.includes("hung")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1080,13 +1102,13 @@ import {
   };
   // A network's hub is a knot: its ring, spokes out of it where its
   // hyphae leave, and its own shape solid in the middle. The receptors'
-  // edge holds a dish instead, and a group working alone a bare ring,
+  // edge holds a dish instead, and a group of cells in no network a bare ring,
   // since neither is a network.
   const hubMarkup = (h, [x, y]) => {
     const middle = h.edge ? `<path class="m-hub-dish" d="${dishPath(HUB_R * 0.55)}"/>` : `<path class="m-hub-shape" d="${SHAPES[h.shape](HUB_R * 0.5)}"/>`;
     return (
       `<g class="${hubClass(h)}" data-key="h:${esc(h.key)}" data-level="${TOP_LEVEL}" data-within=""${h.within ? ` data-branch-of="${esc(h.within)}"` : ""} transform="translate(${x.toFixed(1)},${y.toFixed(1)})">` +
-      `<circle class="m-hit" r="${HUB_R + 6}"/>${h.edge || h.alone ? "" : `<path class="m-spokes" d="${spokesPath(HUB_R)}"/>`}<circle class="m-hub" r="${HUB_R}"/>` +
+      `<circle class="m-hit" r="${HUB_R + 6}"/>${h.edge || h.gathered ? "" : `<path class="m-spokes" d="${spokesPath(HUB_R)}"/>`}<circle class="m-hub" r="${HUB_R}"/>` +
       `${middle}</g>`
     );
   };
@@ -1409,6 +1431,56 @@ import {
     // shortest tree, from its knot where it has one, and a cell on a
     // second orchestration joined to its hub.
     for (const n of m.shared) {
+      // A network of ties is joined by its own ties, each cell's strongest
+      // as model.ts chose them, so its lines say who works with whom, and
+      // its knot hangs from its strongest cell, which it is named for. A
+      // folded cell's ties run to its ground's edge, toward the other end.
+      if (n.ties) {
+        const endOf = (s, toward) => {
+          if (!pos.has(s.id)) return [];
+          if (!isFolded(s)) return [`c:${s.address}`, pos.get(s.id)];
+          const home = homeOf(s);
+          const [hx, hy] = L.at.get(home);
+          const [tx, ty] = toward;
+          const d = Math.hypot(tx - hx, ty - hy) || 1;
+          const r = Math.min(d, colonyRadius(m.hubs.get(home)));
+          return [`h:${home}`, [hx + ((tx - hx) * r) / d, hy + ((ty - hy) * r) / d]];
+        };
+        // Which ends the lines drawn so far join into one part, each part
+        // known by one of its ends.
+        const partOf = new Map();
+        const part = (k) => {
+          while (partOf.has(k)) k = partOf.get(k);
+          return k;
+        };
+        const joins = new Set();
+        const join = (ka, pa, kb, pb, hung = false) => {
+          const pair = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+          if (!pa || !pb || ka === kb || joins.has(pair)) return;
+          joins.add(pair);
+          if (part(ka) !== part(kb)) partOf.set(part(ka), part(kb));
+          link(crossAdj, ka, kb);
+          cross.push({ tag: "path", ...inked("m-cross m-ties", () => near.shared.has(n.key), hung ? " hung" : "", true, true), w: crossWeight(n.cells.length), line: opens(curve(pa, pb, 0.18), "net", n.key) });
+        };
+        for (const [a, b] of n.ties) {
+          const [one, other] = [m.byAddress.get(a), m.byAddress.get(b)];
+          if (!pos.has(one.id) || !pos.has(other.id)) continue;
+          const [ka, pa] = endOf(one, pos.get(other.id));
+          const [kb, pb] = endOf(other, pos.get(one.id));
+          join(ka, pa, kb, pb);
+        }
+        // Any part its ties leave apart from the knot, its ties lapsed or
+        // cut by the cap, hangs from the knot by its first cell, so no cell
+        // of the network ever reads as outside it. With no knot drawn, the
+        // first cell stands in for it.
+        const knot = knotsAt.get(n.key);
+        const [kk, pk] = knot ? [`n:${n.key}`, knot] : endOf(n.cells[0], pos.get(n.cells[1].id) || [0, 0]);
+        for (const s of n.cells) {
+          const [ks, ps] = endOf(s, pk || [0, 0]);
+          if (ks && kk && part(ks) !== part(kk)) join(kk, pk, ks, ps, true);
+        }
+        continue;
+      }
       const knot = knotsAt.get(n.key);
       // A folded network's cells share through its ground: the line runs to
       // the ground's edge nearest the knot, once for all its cells, so a
@@ -2108,7 +2180,7 @@ import {
   const levelWords = (key) => {
     const { hub } = levelOf(key);
     if (key?.[0] !== "c") return `Arrows walk the ${machinesShown ? "machines and networks" : "networks"}; Return goes in.`;
-    return `Arrows walk ${hub?.edge ? "the receptors" : hub ? `the cells of ${hub.name}` : "the cells working alone"}; - comes back out.`;
+    return `Arrows walk ${hub?.edge ? "the receptors" : hub ? `the cells of ${hub.name}` : "the cells in no network"}; - comes back out.`;
   };
   // Into a network: the keys land on its cell nearest `around`, by
   // default the middle of the view, which is where the eye already is.
@@ -2428,6 +2500,10 @@ import {
   const PEEK_GAP = 18; // px between the pointer and the peek
   const PEEK_PURPOSE = 90; // characters of purpose a peek carries
   let peeking = null; // the key or line it is about
+  // What an untitled shared network is, in a line: what its cells share,
+  // or for a network of ties, which shares nothing but its work, that.
+  const sharingWords = (n) =>
+    n.shape === "ties" ? `A network of ${plural(n.cells.length, "cell")} working together now.` : `A network sharing the ${n.short} ${SHARED_WORD[n.shape]}.`;
   const peekOf = (c) => {
     const m = current;
     if (!m || !c) return null;
@@ -2457,7 +2533,7 @@ import {
     const n = m.shared.find((x) => x.key === c.id);
     if (!n) return null;
     const { v, words } = groupHealth(n.cells);
-    return [n.short, n.title || `A network sharing the ${n.short} ${SHARED_WORD[n.shape]}.`, v, words];
+    return [n.short, n.title || sharingWords(n), v, words];
   };
   const hidePeek = () => {
     if (!peeking) return;
@@ -3084,17 +3160,35 @@ import {
       (more > 0 ? `<p class="hint">and ${esc(plural(more, "more", "more"))} in the last ten minutes.</p>` : "")
     );
   };
+  // What a drawer says of messages the node has yet to give, in the words
+  // the standing line says it in (site.ts): reading them, waiting on them
+  // past its patience, or unable to read them while the map isn't live,
+  // whichever watch is why. A reading that says none is still being read.
+  const UNREAD_WORDS = {
+    reading: "Still reading the node's latest messages.",
+    waiting: "Still waiting on the node's latest messages.",
+    broken: "Couldn't read the node's latest messages.",
+  };
+  const unreadWords = () => UNREAD_WORDS[current.unread] || UNREAD_WORDS.reading;
+  const unreadHint = () => `<p class="hint" data-unread>${unreadWords()}</p>`;
+  // Where the node serves no waits, who owes an answer is guessed from the
+  // messages (owing), so until they are read nobody owing one is unknown,
+  // not all clear, said as the messages stand, and moved with them.
+  const owedUnknown = () => `<h3>Answers Owed</h3><p class="hint">Not known: <span data-unread>${unreadWords()}</span> The page guesses who owes an answer from them.</p>`;
   const heldUp = (cells) => {
     const held = heldFirst(cells);
     const holding = holdingFirst(cells);
     return (
-      (held.length ? `<h3>Answers Owed</h3><ul class="rows">${held.map(heldRow).join("")}</ul>` : "") +
+      (held.length ? `<h3>Answers Owed</h3><ul class="rows">${held.map(heldRow).join("")}</ul>` : !current.judged && !current.messagesHeard ? owedUnknown() : "") +
       (holding.length ? `<h3>Holds Standing</h3><ul class="rows">${holding.map(holdRow).join("")}</ul>` : "")
     );
   };
 
-  // Signal against noise, in doing.ts's words.
+  // Signal against noise, in doing.ts's words. Until the messages are
+  // heard there is no talk to weigh, and no line would read as though none
+  // passed, so it says they are unread as a cell's drawer does.
   const talkLine = (messages, among) => {
+    if (!current.messagesHeard) return unreadHint();
     const said = talkLineWords(messages, current.messages.length, Boolean(among));
     return said ? `<p class="talk-line">${esc(said)}</p>` : "";
   };
@@ -3195,7 +3289,7 @@ import {
   const overview = () => {
     const m = current;
     const used = new Set(m.cells.map((s) => s.host));
-    const tops = [...m.hubs.values()].filter((h) => !h.within && !h.alone && !h.edge);
+    const tops = [...m.hubs.values()].filter((h) => !h.within && !h.gathered && !h.edge);
     const sensing = m.hubs.get(OUTSIDE)?.cells.length || 0;
     const levels = m.machines.filter((x) => cellsOn(x.name).length).map((x) => healthRow(x.name, cellsOn(x.name), `machine=${x.name}`));
     // What needs him leads, then what holds the flow, so the drawer he
@@ -3246,6 +3340,7 @@ import {
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-hypha" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Hyphae: a hub's cells, branching out from it</dd></div>` +
       (WARMS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm3" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>${current?.ties ? "Talk: an arc between two cells that messaged each other today, thicker the more they said lately, and thinner the longer they have been quiet; talk between two networks is one arc between their hubs until you open it or one of its cells" : "Talk: an arc between two that messaged in the last ten minutes, thicker the more they said; talk between two networks is one arc between their hubs until you open it or one of its cells"}</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-repository" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Dotted cross-hyphae: cells sharing a repository, group or quest</dd></div>` +
+      (m.shared.some((n) => n.shape === "ties") ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-ties" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>A network of ties: dotted lines joining cells that work together now, as the node weaves them from who talks with whom, each cell to its eight strongest ties in it, and a part they leave apart to the network's knot</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-changed" r="13"/><circle class="m-membrane" r="11"/><circle class="m-quiet" r="5.5"/></svg></dt><dd>A faint outer ring: changed since you last looked</dd></div>` +
       `</dl></details>`
     );
@@ -3294,11 +3389,14 @@ import {
       ["Made of", what],
       ["Power", power],
     ].filter(([, v]) => v);
-    const alone = [...m.hubs.values()].filter((h) => h.alone && h.machine === name);
+    // A repository's group gathers its cells from every machine they run on
+    // and is placed by only one, so each machine counts its own cells in each,
+    // in its glance and its rows alike.
+    const gathered = gatheredOn(m.hubs.values(), name);
     // Every network it feeds, most of its cells first: its cord runs to
     // each, weighted by what it runs there, and none of them is its own.
     const feeds = [...m.hubs.values()]
-      .filter((h) => !h.within && !h.alone && !h.edge)
+      .filter((h) => !h.within && !h.gathered && !h.edge)
       .map((h) => [h, h.feeds.find(([x]) => x === name)?.[1] || 0])
       .filter(([, n]) => n)
       .sort((a, b) => b[1] - a[1] || collate(a[0].name, b[0].name));
@@ -3307,13 +3405,13 @@ import {
       const fact = rest.length ? `${plural(n, "cell")} here, ${NUMBER.format(rest.length)} on ${machinesOf(rest)}` : `${plural(n, "cell")}, all here`;
       return `<li><button type="button" class="row" data-go="net=${esc(h.key)}">${glyph(h.shape, 10)}<span class="what"><span class="name">${esc(h.name)}</span><span class="fact">${esc(fact)}</span></span></button></li>`;
     };
-    const lone = alone.reduce((sum, h) => sum + h.cells.length, 0);
+    const lone = gathered.reduce((sum, h) => sum + h.cells.length, 0);
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(name)}</h2>` +
       `<p class="carries">${esc(`${says} runs from it to each network with cells here, heavier where more of them run.`)}</p>` +
       glance(
-        esc(`Runs ${plural(cells.length, "cell")}, feeding ${feeds.length ? plural(feeds.length, "network") : "no network"}${lone ? `, with ${NUMBER.format(lone)} working alone` : ""}.`),
+        esc(`Runs ${plural(cells.length, "cell")}, feeding ${feeds.length ? plural(feeds.length, "network") : "no network"}${lone ? `, with ${NUMBER.format(lone)} in no network` : ""}.`),
         esc(groupDoing(cells)),
         `<ul class="rows health">${health}${healthRow(`Its ${plural(cells.length, "cell")}`, cells)}</ul>`,
       ) +
@@ -3324,7 +3422,7 @@ import {
       launcherLink("machine", name, "Open It in the Launcher") +
       // New work starts on it, or on any of the cloud's for a basin's
       // stand, from the Launcher's Start New Work as any new work does.
-      sproutOnButton(pool ? CLOUD : name, pool ? "Start New Work on the Cloud" : "Start New Work Here") +
+      sproutOnButton(name, pool, pool ? "Start New Work on the Cloud" : "Start New Work Here") +
       // Its home as a device is the network page, which knows it by name.
       // A sandbox or a basin isn't a device on the home network, so it has
       // no row there.
@@ -3332,7 +3430,7 @@ import {
       factList(facts) +
       spendBlock(cells, [["network", hubSpendRows([...m.hubs.values()].filter((h) => !h.within), name)]]) +
       (feeds.length ? `<h3>Its Networks</h3><ul class="rows">${feeds.map(feedRow).join("")}</ul>` : `<p class="hint">It feeds no network.</p>`) +
-      (alone.length ? `<h3>Working Alone</h3><ul class="rows">${alone.map((h) => hubRow(h)).join("")}</ul>` : "")
+      (gathered.length ? `<h3>In No Network</h3><ul class="rows">${gathered.map((h) => hubRow(h)).join("")}</ul>` : "")
     );
   };
 
@@ -3353,9 +3451,13 @@ import {
     const href = linkOf(kind, name, machine);
     return href ? `<p class="led"><a class="inline" href="${esc(href)}">${esc(words)}</a></p>` : "";
   };
-  // A machine's name mycelium-link would refuse is never offered.
-  const sproutOnButton = (on, words) =>
-    isMachine(on) ? `<p class="led"><button type="button" class="inline" data-sprout-on="${esc(on)}">${esc(words)}</button></p>` : "";
+  // A machine's drawer's button names what drawerOffersOn offers it, so
+  // no caller can draw one for a machine named cloud or one no link
+  // carries; a machine it offers none on has no button.
+  const sproutOnButton = (name, basin, words) => {
+    const on = drawerOffersOn(name, basin);
+    return on !== null ? `<p class="led"><button type="button" class="inline" data-sprout-on="${esc(on)}">${esc(words)}</button></p>` : "";
+  };
 
   const backButton = (label) =>
     `<button type="button" class="back" data-back><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M7 1.5L3 5L7 8.5"/></svg>${esc(label)}</button>`;
@@ -3388,7 +3490,7 @@ import {
     const named = box?.members ? `${s.host}, in the ${box.basin} basin` : s.machine || "no machine";
     const on = `${named}${isSandbox(runs) ? `, ${sandboxWords(runs)}` : ""}`;
     const home =
-      s.kind === "receptor" ? `at the network's edge, on ${on}, where ${s.purpose || "the outside"} comes in` : s.hub ? `in the ${s.hub.name} network, on ${on}` : `working alone on ${on}`;
+      s.kind === "receptor" ? `at the network's edge, on ${on}, where ${s.purpose || "the outside"} comes in` : s.hub ? `in the ${s.hub.name} network${s.withStarter ? ", with the cell that started it" : ""}, on ${on}` : `in no network, with ${s.loose.name}, on ${on}`;
     const receptor = s.kind === "receptor";
     const purpose = receptor ? `Brings ${s.purpose || "what it hears"} in from outside, for the cells that read it.` : s.purpose || NO_PURPOSE;
     // What a receptor fed it, or what it fed, in the last ten minutes.
@@ -3470,7 +3572,7 @@ import {
       factList(facts) +
       where +
       `<h3>Lately</h3>` +
-      (lately.length ? `<ul class="lately">${lately.join("")}</ul>` : `<p class="hint">No message to or from it among the latest the node keeps.</p>`)
+      (lately.length ? `<ul class="lately">${lately.join("")}</ul>` : m.messagesHeard ? `<p class="hint">No message to or from it among the latest the node keeps.</p>` : unreadHint())
     );
   };
 
@@ -3523,10 +3625,10 @@ import {
       (tied
         ? `<p class="carries">Talk on the mesh today, as the node ties the two: how much each said and of what kinds, never the words.</p>` + tieWords(tied)
         : `<p class="carries">Talk on the mesh in the last ten minutes: who said what kind of thing to whom, never the words.</p>` +
-          `<p class="counts mono">${esc(`${plural(said.length, "message")}\u00a0\u00b7 ${asked} asked or found something`)}</p>`) +
+          (current.messagesHeard ? `<p class="counts mono">${esc(`${plural(said.length, "message")}\u00a0\u00b7 ${asked} asked or found something`)}</p>` : "")) +
       `<h3>Between Them</h3><ul class="rows">${ends.map(endRow).join("")}</ul>` +
       `<h3>What Passed</h3>` +
-      (rows.length ? `<ul class="lately">${rows.join("")}</ul>` : `<p class="hint">Nothing has passed between them in the last ten minutes: the page lists ten minutes of what it heard, from the latest messages the node keeps.</p>`)
+      (rows.length ? `<ul class="lately">${rows.join("")}</ul>` : !current.messagesHeard ? unreadHint() : `<p class="hint">Nothing has passed between them in the last ten minutes: the page lists ten minutes of what it heard, from the latest messages the node keeps.</p>`)
     );
   };
   // What has no place of its own on the map, named in words.
@@ -3543,7 +3645,10 @@ import {
     const all = allCells(h);
     const more = all.length - h.cells.length;
     const branches = h.children.length ? `, with ${more ? `${NUMBER.format(more)} more` : "none"} in ${plural(h.children.length, "branch", "branches")}` : "";
-    if (h.alone) return `${plural(all.length, "cell")} working alone on ${machinesOf(all)}, in no network.`;
+    // The drawer's first words say what the group is, as every network's
+    // do (site-checks.js), so what it carries, which ends by saying so on the
+    // map, is said here without it.
+    if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}, in no network: ${h.carries.replace(/,? in no network$/u, "")}.`;
     if (h.edge) return `${plural(all.length, "receptor")} at the network's edge, on ${machinesOf(all)}: cells that hear the outside and work in no network.`;
     // Fed by, never on: a network belongs to no machine, and its drawer
     // lists every one that feeds it.
@@ -3566,7 +3671,7 @@ import {
     return [`Grown out of ${outOf}`, ...grewWords(h.grown, h.cells.length, whoOf)];
   };
   const networkPurpose = (h) => {
-    if (h.alone) return "Each its own: these cells work alone, and each one's drawer says what it is for.";
+    if (h.gathered) return "Gathered here as no network holds them, and each one's drawer says what it is for.";
     const work = (h.carries || "").replace(/[.\s]+$/, "");
     if (!work) return NO_PURPOSE;
     return `${work[0].toUpperCase()}${work.slice(1)}.`;
@@ -3600,29 +3705,37 @@ import {
         glance(esc(networkPurpose(h)), esc(h.edge ? sensesDoing(h.cells) : groupDoing(allCells(h))), networkHealth(h)) +
         (h.lead ? `<p class="led">Led by <button type="button" class="inline" data-go="cell=${esc(h.lead.address)}">${esc(h.lead.short)}</button></p>` : "") +
         (h.grown && up ? grownWords(h, up).map((line) => `<p class="led">${line}</p>`).join("") : "") +
-        (h.alone || h.edge ? "" : launcherLink("network", h.key, "Open It in the Launcher")) +
+        (h.gathered || h.edge ? "" : launcherLink("network", h.key, "Open It in the Launcher")) +
         heldUp(h.cells) +
         talkLine(touching(h.cells, h.key), true) +
         spendBlock(allCells(h), [["branch", ownSpendRow(h).concat(hubSpendRows(h.children))]]) +
-        (h.alone || h.within ? "" : `<h3>Its Machines</h3><ul class="rows">${h.feeds.map(feederRow).join("")}</ul>`) +
+        (h.gathered || h.within ? "" : `<h3>Its Machines</h3><ul class="rows">${h.feeds.map(feederRow).join("")}</ul>`) +
         (h.children.length ? `<h3>Its Branches</h3><ul class="rows">${h.children.map((c) => hubRow(c)).join("")}</ul>` : "") +
         `<h3>Its ${h.edge ? "Receptors" : "Cells"}</h3><ul class="rows">${[...h.cells].sort(worstFirst).map(cellRow).join("")}</ul>`
       );
     }
     const n = m.shared.find((x) => x.key === key);
     if (!n) return overview();
+    const tied = n.shape === "ties";
+    // A network of ties shares nothing but its work, so it says what wove
+    // it, and which of its cells bridge it to others.
+    const carries = tied
+      ? `A network of ${plural(n.cells.length, "cell")} woven by who works with whom, on ${machinesOf(n.cells)}; the dotted lines on the map join each cell to its strongest ties in it.`
+      : `A network of ${plural(n.cells.length, "cell")} sharing the ${n.short} ${SHARED_WORD[n.shape]}, on ${machinesOf(n.cells)}; the dotted cross-hyphae on the map join them.`;
+    const bridges = tied && n.bridges.length ? `<h3>Its Bridges</h3><p class="hint">${esc("Tied as much to cells outside it.")}</p><ul class="rows">${n.bridges.map(cellRow).join("")}</ul>` : "";
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(n.short)}</h2>` +
-      `<p class="carries">${esc(`A network of ${plural(n.cells.length, "cell")} sharing the ${n.short} ${SHARED_WORD[n.shape]}, on ${machinesOf(n.cells)}; the dotted cross-hyphae on the map join them.`)}</p>` +
+      `<p class="carries">${esc(carries)}</p>` +
       glance(
-        esc(n.title ? `${n.title.replace(/[.\s]+$/, "")}.` : `Work on the ${n.short} ${SHARED_WORD[n.shape]}, from whichever networks its cells belong to.`),
+        esc(n.title ? `${n.title.replace(/[.\s]+$/, "")}.` : tied ? "Cells working together now, from whichever networks they belong to." : `Work on the ${n.short} ${SHARED_WORD[n.shape]}, from whichever networks its cells belong to.`),
         esc(groupDoing(n.cells)),
         `<ul class="rows health">${healthRow(`Its ${plural(n.cells.length, "cell")}`, n.cells)}</ul>`,
       ) +
       launcherLink("network", n.key, "Open It in the Launcher") +
       spendBlock(n.cells) +
-      `<h3>Its Cells</h3><ul class="rows">${[...n.cells].sort(worstFirst).map(cellRow).join("")}</ul>`
+      `<h3>Its Cells</h3><ul class="rows">${[...n.cells].sort(worstFirst).map(cellRow).join("")}</ul>` +
+      bridges
     );
   };
 
@@ -3636,7 +3749,7 @@ import {
     if (!m || !words.length) return [];
     const hits = (text) => words.every((w) => text.toLowerCase().includes(w));
     const nets = [...m.hubs.values()].filter((h) => hits(`${h.name} ${h.carries} ${h.key}`)).map((h) => ({ key: `h:${h.key}`, go: { kind: "net", id: h.key } }));
-    const shared = m.shared.filter((n) => hits(n.key)).map((n) => ({ key: null, go: { kind: "net", id: n.key } }));
+    const shared = m.shared.filter((n) => hits(foundBy(n))).map((n) => ({ key: null, go: { kind: "net", id: n.key } }));
     const cells = m.cells
       .filter((s) => hits(`${s.short} ${s.purpose || ""} ${s.address} ${s.repo || ""}`))
       .sort(worstFirst)
@@ -3712,12 +3825,23 @@ import {
   // lets go of; a receptor is never one, as it is never talked to, and an
   // address the link would leave out is never offered.
   sproutInput.maxLength = LONGEST_WORDS;
-  const sproutableFrom = (address) =>
-    isAddress(address) && !!panelBody.querySelector(`[data-sprout-from="${CSS.escape(address)}"]`);
-  // A cell kept with handed words was offered when they went, so it
-  // stands whatever drawer is open now.
-  const offerFrom = (from, { kept = false } = {}) => {
-    sproutFrom = kept || sproutableFrom(from) ? from : null;
+  // The machine a drawer's Start New Work Here names, offered as the
+  // cell is, with a tick that lets go of it so the work starts where new
+  // work does when none is named.
+  const drawerOn = () => panelBody.querySelector("[data-sprout-on]")?.dataset.sproutOn ?? null;
+  // The machines the map has now, by name.
+  const mapMachines = () => current?.machines.map((x) => x.name) ?? [];
+  // What the map holds now that bears on what the line offers.
+  const standing = () => ({
+    machines: mapMachines(),
+    drawerOn: drawerOn(),
+    offersFrom: (address) => !!panelBody.querySelector(`[data-sprout-from="${CSS.escape(address)}"]`),
+    stands: (address) => !!current?.byAddress.has(address),
+  });
+  // What the line offers, as sprout.ts's offered chose it, each with its
+  // tick set.
+  const offerFrom = (from) => {
+    sproutFrom = from;
     sproutFromLine.hidden = sproutFrom === null;
     sproutFromBox.checked = true;
     const short = sproutFrom ? current?.byAddress.get(sproutFrom)?.short || sproutFrom : "";
@@ -3726,34 +3850,29 @@ import {
     // is there to see too.
     sproutFromLine.title = sproutFrom ? `${short} (${sproutFrom})` : "";
   };
-  // The machine a drawer's Start New Work Here names, offered as the
-  // cell is, with a tick that lets go of it so the work starts where new
-  // work does when none is named.
-  const drawerOn = () => panelBody.querySelector("[data-sprout-on]")?.dataset.sproutOn ?? null;
-  // The machines the map has now, by name.
-  const mapMachines = () => current?.machines.map((x) => x.name) ?? [];
-  const offerOn = (on, { kept = false } = {}) => {
-    sproutOn = isMachine(on) && (kept || on === drawerOn()) ? on : null;
+  const offerOn = (on) => {
+    sproutOn = on;
     sproutOnLine.hidden = sproutOn === null;
     sproutOnBox.checked = true;
     sproutOnWords.textContent = sproutOn ? onWords(sproutOn) : "";
     sproutOnLine.title = sproutOnWords.textContent;
   };
+  const offer = ({ from, on, kept }) => {
+    sproutKeptOffered = kept;
+    offerFrom(from);
+    offerOn(on);
+  };
   // `named` is a drawer's button, which names its own cell, or its own
   // machine as `on`.
   const openSprout = (from, { named = false, on = null } = {}) => {
     // Asked again while open, it only takes the keys back, so a cleared
-    // tick stays cleared, unless a drawer's button names another cell,
-    // which it then offers, the keys going back to it on close.
+    // tick stays cleared, unless a drawer's button names a cell or a
+    // machine, which it then offers ticked, the keys going back to it on
+    // close.
     if (!sproutLine.hidden) {
       if (named) {
         sproutOpener = document.activeElement;
-        sproutKeptFromOffered = false;
-        sproutKeptOnOffered = false;
-        if (from === sproutFrom) sproutFromBox.checked = true;
-        else offerFrom(from);
-        if (on === sproutOn) sproutOnBox.checked = true;
-        else offerOn(on);
+        offer(offered({ from, on, named, kept: sproutKept, typed: sproutInput.value }, standing()));
       }
       holdKeysDown();
       sproutInput.focus();
@@ -3762,20 +3881,13 @@ import {
     holdKeysDown();
     sproutOpener = document.activeElement;
     closeFind({ said: false });
-    // Words kept for a machine that has left the map go with it. Others go
-    // on the machine they went to, or on none, unless a drawer's button
-    // names its own, and from the cell they went from while it is still on
-    // the map, else from the one open now. A cell that leaves never sends
-    // its words on the open drawer's machine, where they never went.
+    // Words kept for a machine that has left the map go with it; offered
+    // says where the others go.
     if (sproutKept && !keptOnStands(sproutKept.on, mapMachines())) {
       sproutKept = null;
       sproutInput.value = "";
     }
-    const kept = sproutKept?.from;
-    sproutKeptOnOffered = sproutKept !== null && !named;
-    sproutKeptFromOffered = sproutKeptOnOffered && (kept === null || !!current?.byAddress.has(kept));
-    offerFrom(sproutKeptFromOffered ? kept : from, { kept: sproutKeptFromOffered });
-    offerOn(sproutKeptOnOffered ? sproutKept.on : on, { kept: sproutKeptOnOffered });
+    offer(offered({ from, on, named, kept: sproutKept, typed: sproutInput.value }, standing()));
     trail.inert = true;
     sproutLine.hidden = false;
     sproutControl.setAttribute("aria-expanded", "true");
@@ -3808,8 +3920,7 @@ import {
       sproutInput.value = "";
       sproutKept = null;
     }
-    sproutKeptFromOffered = false;
-    sproutKeptOnOffered = false;
+    sproutKeptOffered = false;
     sproutInput.setCustomValidity("");
     sproutLine.hidden = true;
     trail.inert = false;
@@ -3828,30 +3939,29 @@ import {
     e.preventDefault();
     const from = sproutFrom !== null && sproutFromBox.checked ? sproutFrom : null;
     const on = sproutOn !== null && sproutOnBox.checked ? sproutOn : null;
+    // What Return does is sprout.ts's returned; this only carries it out.
+    const done = returned(sproutInput.value, from, on, mapMachines());
     // A machine that left the map while the line was open is let go of
-    // and said, so the work never goes to a machine the map no longer
-    // has, and the next Return starts it where new work starts. The
-    // Return is held, so its repeat never sends before Joel has read why.
-    if (!keptOnStands(on, mapMachines())) {
+    // and said. The Return is held, so its repeat never sends before Joel
+    // has read why.
+    if (done.kind === "left") {
       holdKeysDown();
       offerOn(null);
-      where.textContent = leftWords(on);
+      where.textContent = done.said;
       return;
     }
-    const link = sproutLink(sproutInput.value, from, on);
     // No words, or a machine no link can name, is said where the words go,
     // in the field's own bubble, and once to a screen reader, until a word
     // is typed.
-    if (!link) {
-      const why = unsprouted(sproutInput.value, on);
-      sproutInput.setCustomValidity(why);
+    if (done.kind === "refused") {
+      sproutInput.setCustomValidity(done.why);
       sproutInput.reportValidity();
-      where.textContent = why;
+      where.textContent = done.why;
       return;
     }
-    sproutGo.href = link;
+    sproutGo.href = done.href;
     sproutGo.click();
-    sproutKept = { words: sproutInput.value, from, on };
+    sproutKept = done.kept;
     const short = from === null ? null : current?.byAddress.get(from)?.short || from;
     closeSprout({ said: false, keep: true });
     where.textContent = handedWords(short, on);
@@ -3867,21 +3977,20 @@ import {
     if (sproutInput.value.length - replaced + adds.length > LONGEST_WORDS) where.textContent = FULL_WORDS;
   });
   // New words over kept ones are new work, so they go from the cell open
-  // now, as a fresh line's would; a tick Joel cleared stays cleared. Kept
-  // words offer their cell only when they offer their machine, so the
-  // machine's flag says whether anything kept is offered.
+  // now, as a fresh line's would; a tick Joel cleared stays cleared. The
+  // kept words themselves stay where they went, even once their machine
+  // has left, so Return says it left rather than send them elsewhere:
+  // the handler returns while the line holds them, offering nothing anew.
   sproutInput.addEventListener("input", () => {
     sproutInput.setCustomValidity("");
-    if (sproutKeptOnOffered && sproutInput.value !== sproutKept?.words) {
-      sproutKeptFromOffered = false;
-      sproutKeptOnOffered = false;
-      const ticked = sproutFromBox.checked;
-      const onTicked = sproutOnBox.checked;
-      offerFrom(chosen?.kind === "cell" ? chosen.id : null);
-      offerOn(drawerOn());
-      sproutFromBox.checked = ticked;
-      sproutOnBox.checked = onTicked;
-    }
+    if (!sproutKeptOffered || sproutInput.value === sproutKept?.words) return;
+    const from = chosen?.kind === "cell" ? chosen.id : null;
+    const next = offered({ from, on: drawerOn(), named: false, kept: sproutKept, typed: sproutInput.value }, standing());
+    const ticked = sproutFromBox.checked;
+    const onTicked = sproutOnBox.checked;
+    offer(next);
+    sproutFromBox.checked = ticked;
+    sproutOnBox.checked = onTicked;
   });
   // A tick changed changes what Return would send, so why it last sent
   // nothing is said again only at the next Return. NO_MACHINE can't come
@@ -3986,8 +4095,8 @@ import {
     if (!current) return;
     const chain = [];
     // A network belongs to no machine, so its trail starts at Networks; a
-    // machine's, and the cells working alone on it, at Machines.
-    const trailUp = (key) => (key[0] === "h" && !current.hubs.get(key.slice(2))?.alone && !current.hubs.get(key.slice(2))?.within ? null : treeUp(key));
+    // machine's, and the groups of cells in no network on it, at Machines.
+    const trailUp = (key) => (key[0] === "h" && !current.hubs.get(key.slice(2))?.gathered && !current.hubs.get(key.slice(2))?.within ? null : treeUp(key));
     for (let key = viewKey(); key && current && (key[0] !== "h" || current.hubs.has(key.slice(2))); key = trailUp(key)) chain.unshift(key);
     const step = (key, words, here) => `<li><button type="button" class="step" data-trail="${esc(key)}"${here ? ' aria-current="location"' : ""}>${words}</button></li>`;
     // A shared network has no place of its own on the map, so it is named
@@ -4681,6 +4790,12 @@ import {
   // Between two readings: who is new and who has gone. `was` is where
   // everything stood before this reading drew, for the ghosts.
   const noteLives = (was) => {
+    // A first reading that failed before its cells were heard leaves none
+    // to compare with, so this one is heard as a first.
+    if (heardCells === null) {
+      firstLives();
+      return;
+    }
     const now = Date.now();
     const fresh = [];
     const gone = [];
@@ -4926,6 +5041,31 @@ import {
   // Each reading comes from site.ts, which says over the map how the feed
   // stands; the drawing only draws.
   let first = true;
+  // How many readings the first path has been tried on.
+  let firstTries = 0;
+  // Whether any reading has been drawn whole yet, by either path.
+  let drawnWhole = false;
+  // The address's cell, chosen on the first reading the ordinary path draws
+  // whole; one the address can't give is logged and the map drawn without
+  // it, so a step that always throws can't hold the line either.
+  const chooseFromAddress = () => {
+    try {
+      apply(false);
+    } catch (err) {
+      console.error("mycelium: the address named nothing to open", err?.stack || err);
+      chosen = null;
+      draw();
+    }
+  };
+  // One step of a first drawing the first path gave up on, logged when it
+  // throws rather than failing the reading.
+  const firstStep = (what, step) => {
+    try {
+      step();
+    } catch (err) {
+      console.error(`mycelium: couldn't ${what} on the first drawing`, err?.stack || err);
+    }
+  };
   const take = (now) => {
     try {
       // Each redraw is measured, so its cost at any size can be read from
@@ -4936,23 +5076,45 @@ import {
       sow(current);
       if (!findLine.hidden) refind({ keep: true });
       if (first) {
+        // A first path that fails is tried whole once more, and then left to
+        // the ordinary path, so a step that always throws can't hold the
+        // line at "couldn't draw" for good.
+        firstTries += 1;
+        if (firstTries > 1) first = false;
         judgeChanged();
         firstLives();
-        first = false;
         apply(false);
         hear(false);
         // A talk opened from the address was written before the ties were
         // heard, so it is written again now that they are.
         if (tieOf.size) panel();
+        // Only once the first reading is drawn whole, so one that fails part
+        // way is drawn as a first again by the next, rather than left half set.
+        first = false;
+      } else if (!drawnWhole) {
+        // A first path given up on never judged what changed since the last
+        // look, chose the address's cell or heard the node's messages as
+        // already said, so the first reading drawn here does each, its cells
+        // heard as a first. Each is tried alone, so one that always throws
+        // leaves the rest drawn and the ordinary path to the next reading.
+        const was = spots;
+        firstStep("judge what changed", judgeChanged);
+        chooseFromAddress();
+        firstStep("hear its cells", () => noteLives(was));
+        firstStep("hear its messages as said", () => hear(false));
+        firstStep("write its drawer", panel);
       } else {
         if (chosen && !knows(chosen)) chosen = null;
         const was = spots;
         draw();
         noteLives(was);
-        panel();
+        // Heard before the drawer is written, so a talk open says what
+        // this reading brought rather than what the one before it did.
         hear(true);
+        panel();
       }
       drawStatus();
+      drawnWhole = true;
       performance.clearMeasures("mycelium-redraw");
       performance.measure("mycelium-redraw", { start: started });
       // What was made of the reading, once drawn whole, for reach.ts to
@@ -4965,12 +5127,21 @@ import {
       // The next change brings the next reading, which is drawn whole: a
       // draw cut short leaves no shape behind for that reading to match.
       drawnFor = null;
-      asof.textContent = `The map couldn't draw: ${err?.message || err}. It tries again with the next change.`;
+      // The page says why on the standing line, broken, until a reading is
+      // drawn whole, whatever a feed's standing says meanwhile (site.ts).
+      document.dispatchEvent(new CustomEvent("mycelium:undrawn", { detail: { why: `${err?.message || err}` } }));
     }
   };
   document.addEventListener("mycelium:now", (e) => take(e.detail));
+  // Unread words told between readings change only the drawer's words, as
+  // a reading would draw the whole map again.
+  document.addEventListener("mycelium:unread", (e) => {
+    if (!current || current.messagesHeard) return;
+    current.unread = e.detail;
+    for (const p of panelBody.querySelectorAll("[data-unread]")) p.textContent = unreadWords();
+  });
 
-  // How things stand, as one sentence over the work, its last clause the
+  // How things stand, as one sentence, the head's lede, its last clause the
   // italic turn: who needs him, else what is stuck or moving, else that
   // all is quiet. A count Now lists is the way to that list: the cells to
   // the network as a tree, who needs him to the first of them. The
@@ -4982,7 +5153,7 @@ import {
   // reads them.
   const statusWords = document.getElementById("status-words");
   const asksWords = document.getElementById("asks-words");
-  const sentenceLine = statusWords.closest("h1");
+  const sentenceLine = document.getElementById("sentence");
   const statusSaid = document.getElementById("status-said");
   let statusShown = "";
   let sentenceShown = "";

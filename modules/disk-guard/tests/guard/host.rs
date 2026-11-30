@@ -1,16 +1,18 @@
 use crate::procs::{LOCKS, link, stat, text};
 use disk_guard::activity::Use;
 use disk_guard::band::{Band, Thresholds};
-use disk_guard::host::{Elsewhere, Filesystem, Reclaim, Scan};
+use disk_guard::host::{Elsewhere, Reclaim, Scan};
 use disk_guard::pace::Pacer;
-use disk_guard::pass::{Disk, Outcome, Reclaimer};
+use disk_guard::pass::{Outcome, Reclaimer};
 use disk_guard::plan::{Candidate, Class};
 use disk_guard::reclaim::Looker;
+use disk_guard::replaced::Uses;
 use disk_guard::survey::{Action, Offer};
 use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 /// A readable process sitting in `cwd`, in a fake `/proc`.
@@ -305,15 +307,21 @@ fn each_offer_is_reclaimed_as_its_action_says() {
             offered.action
         );
     }
-    assert!(!crate_dir.exists());
+    assert!(!crate_dir.exists(), "the incremental crate stayed");
     assert_eq!(
         fs::read_dir(&target).unwrap().count(),
         1,
         "only the benchmarks are left"
     );
-    assert!(!scratch.exists());
-    assert!(!trash.join("files/old.txt").exists());
-    assert!(!trash.join("info/old.txt.trashinfo").exists());
+    assert!(!scratch.exists(), "the scratch run stayed");
+    assert!(
+        !trash.join("files/old.txt").exists(),
+        "the trashed file stayed"
+    );
+    assert!(
+        !trash.join("info/old.txt.trashinfo").exists(),
+        "its trash info stayed"
+    );
 }
 
 #[test]
@@ -425,6 +433,51 @@ fn a_live_quests_entry_is_read_again_before_it_goes() {
     );
 }
 
+// A pass can reach a live quest's entry hours after its survey, and a
+// script a timer runs is opened every minute, never written, so what the
+// guard heard opened since the survey's date keeps it too.
+#[test]
+fn a_live_quests_entry_heard_opened_since_its_survey_is_kept() {
+    let proc = tempfile::tempdir().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(root.path()).unwrap();
+    let written = 1_000.0;
+    let surveyed = |name: &str| {
+        let script = root.join(name);
+        fs::write(&script, "x").unwrap();
+        let action = Action::LiveEntry {
+            root: root.clone(),
+            written,
+        };
+        (script.clone(), offer(&script, Class::QuestTemp, action))
+    };
+    let (run, run_offer) = surveyed("take-turn.sh");
+    let (before, before_offer) = surveyed("heard-before.sh");
+    let uses = Arc::new(Mutex::new(Uses::default()));
+    {
+        let mut heard = uses.lock().unwrap();
+        heard.opened_scratch(&run, written + 60.0);
+        heard.opened_scratch(&before, written - 60.0);
+    }
+    let offers = [run_offer, before_offer];
+    let mut scan = empty_scan(proc.path());
+    let mut reclaim = Reclaim::new(&offers, &mut scan).hearing(Arc::clone(&uses));
+    let kept = reclaim.reclaim(&offers[0].candidate);
+    assert_eq!(
+        kept,
+        Outcome::Kept("opened or run since it was surveyed".to_owned()),
+        "a script heard run since its survey went"
+    );
+    assert!(run.exists(), "the script heard run is gone");
+    // Its date is the survey's, so an open the survey already counted
+    // keeps nothing.
+    let went = reclaim.reclaim(&offers[1].candidate);
+    assert!(
+        !matches!(&went, Outcome::Kept(why) if why.starts_with("opened")),
+        "an open from before its survey kept it: {went:?}"
+    );
+}
+
 #[test]
 fn a_folder_offered_as_a_cache_entry_is_refused_untouched() {
     let proc = tempfile::tempdir().unwrap();
@@ -499,7 +552,7 @@ fn a_workspace_goes_and_its_worktrees_are_pruned() {
     let mut scan = empty_scan(proc.path());
     let mut reclaim = Reclaim::new(&offers, &mut scan);
     assert_eq!(reclaim.reclaim(&offers[0].candidate), Outcome::Reclaimed);
-    assert!(!workspace.exists());
+    assert!(!workspace.exists(), "the workspace stayed");
     let listed = git(&repo, &["worktree", "list", "--porcelain"]);
     assert_eq!(listed.matches("worktree ").count(), 1, "{listed}");
     assert_eq!(reclaim.notes(), [] as [String; 0]);
@@ -527,7 +580,8 @@ fn a_log_is_trimmed_to_its_last_part_in_place() {
     let kept = fs::read_to_string(&log).unwrap();
     assert!(kept.len() as u64 <= KEEP, "{}", kept.len());
     assert!(kept.starts_with("line "), "from a whole line");
-    assert!(kept.ends_with(&format!("line {:010}\n", lines - 1)));
+    let last = format!("line {:010}\n", lines - 1);
+    assert!(kept.ends_with(&last), "it doesn't end at {last:?}");
 }
 
 fn run(argv: &[&str], timeout: Duration) -> (Offer, Outcome, Duration) {
@@ -635,7 +689,7 @@ fn a_producer_that_takes_its_time_keeps_the_guard_beating() {
         Some(Rc::new(RefCell::new(pacer))),
     );
     assert_eq!(outcome, Outcome::Reclaimed);
-    assert!(beats.get() > 0);
+    assert!(beats.get() > 0, "the guard never beat");
 }
 
 #[test]
@@ -666,11 +720,9 @@ fn a_candidate_no_offer_names_fails_untouched() {
             root: root.path().to_owned(),
         },
     );
-    assert!(matches!(
-        reclaim.reclaim(&named.candidate),
-        Outcome::Failed(_)
-    ));
-    assert!(stray.exists());
+    let outcome = reclaim.reclaim(&named.candidate);
+    assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
+    assert!(stray.exists(), "the stray was removed");
 }
 
 /// Bands on another filesystem that read `band` whatever it holds.
@@ -723,18 +775,6 @@ fn a_pass_keeps_on_while_no_other_disk_is_worse_than_it_was_or_than_its_own() {
         !gives_way(Band::CriticallyFull, Band::Healthy, Band::NearlyFull),
         "a pass on a critically full disk gave way to one less short of room"
     );
-}
-
-#[test]
-fn a_filesystem_is_measured_and_settled_where_it_lies() {
-    let root = tempfile::tempdir().unwrap();
-    let mut disk = Filesystem::new(root.path());
-    let space = disk.space().unwrap();
-    assert!(space.total > 0 && space.free <= space.total);
-    disk.settle().unwrap();
-    let before = disk.now();
-    std::thread::sleep(Duration::from_millis(5));
-    assert!(disk.now() > before);
 }
 
 #[test]

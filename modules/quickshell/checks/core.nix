@@ -144,7 +144,11 @@ in
           keys-lab = launcherOnNiri {
             name = "the-launcher-keys-lab-on-niri";
             tests = ../tests/launcher-keys-lab-on-niri.py;
-            helpers = [ ../tests/agents_served.py ];
+            helpers = [
+              ../tests/agents_served.py
+              ../tests/lab_traces.py
+              ../tests/rows_laid.py
+            ];
             # The profiler of the Qt the shell runs on, beside what the lab
             # is given, without which Emoji and Copies have no rows.
             # And the realm's node and the agents daemon, which serve
@@ -164,6 +168,23 @@ in
         };
       });
 
+  # What the keys lab reads from Qt's profiler traces, each opening split
+  # where its work was done and each search numbered apart, read from traces
+  # written by hand off any niri, since the lab runs only when asked
+  # (modules/quickshell/tests/lab-traces-test.py). Only the two files are
+  # copied, so a change to another case rebuilds none of this.
+  the-keys-lab-reads-its-traces =
+    let
+      python = pkgs.python3.withPackages (python: [ python.pytest ]);
+    in
+    pkgs.runCommandLocal "the-keys-lab-reads-its-traces" { } ''
+      cp ${../tests/lab_traces.py} lab_traces.py
+      cp ${../tests/lab-traces-test.py} lab-traces-test.py
+      PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
+        -p no:cacheprovider --import-mode=importlib --quiet lab-traces-test.py
+      touch $out
+    '';
+
   # With reports off, an ask from outside (a link, a catalogue run or a
   # terminal's do) says the words it was given by kind and how many letters,
   # and the shell's own failure by its error's name, since a page or a source
@@ -174,7 +195,7 @@ in
     shell.reports = lib.mkForce false;
   };
 
-  # With reports off, a lagging key's line says an arrow whole and a step by
+  # With reports off, a lagging key's line says down and up whole and a step by
   # its arrow and the launcher's own place it took, by key, as each of
   # keyTimed's callers in Launcher.qml says its key is, a key listed without
   # an answer and the answer late count its letters, and a program's lagging
@@ -271,21 +292,25 @@ in
   # modules/quickshell/tests/ranking.qml holds launcher/Rank.js to it in Qt's
   # own engine, with launcher/Member.js making what a search found,
   # launcher/Fading.js what picks still count and launcher/Parts.js a
-  # collection's parts listed once each.
+  # collection's parts listed once each, and tests/lib/Expect.js saying a
+  # case that threw.
   the-launcher-lands-where-it-did =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "the-launcher-lands-where-it-did" { } ''
       cp ${../tests/ranking.qml} ranking.qml
       cp ${../launcher/Rank.js} Rank.js
       cp ${../launcher/Member.js} Member.js
       cp ${../launcher/Parts.js} Parts.js
       cp ${../launcher/Fading.js} Fading.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
-      QML_IMPORT_PATH=${qt}/lib/qt-6/qml ${qt}/bin/qml ranking.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 120 ${qt}/bin/qml ranking.qml
       touch $out
     '';
 
@@ -335,6 +360,7 @@ in
     pkgs.runCommandLocal "the-launcher-remakes-what-it-holds" { } ''
       cp ${../tests/held.qml} held.qml
       cp ${../launcher/Held.js} Held.js
+      cp ${../launcher/Thrown.js} Thrown.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
@@ -839,6 +865,26 @@ in
       touch $out
     '';
 
+  # The foot keeps room after Return for the widest verb the words file
+  # names, a state's included, measuring each distinct verb once, keeping
+  # the earlier of two as wide, never less than "connect" and leaving out a
+  # verb that isn't a string, as modules/quickshell/tests/widest-verb.qml
+  # holds launcher/WidestVerb.js to it in Qt's own engine.
+  the-foot-weighs-each-action-once =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-foot-weighs-each-action-once" { } ''
+      cp ${../tests/widest-verb.qml} widest-verb.qml
+      cp ${../launcher/WidestVerb.js} WidestVerb.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml widest-verb.qml
+      touch $out
+    '';
+
   # A row an act asked a daemon to change is drawn as it will be until its
   # source agrees, as modules/quickshell/tests/becoming.qml holds
   # launcher/Becoming.js to it in Qt's own engine.
@@ -856,21 +902,41 @@ in
       touch $out
     '';
 
+  # What an act came to, told while the launcher is shut, waits beside what
+  # others' acts came to and lapses a quarter hour on, as
+  # modules/quickshell/tests/told-shut.qml holds launcher/ToldShut.js to it in
+  # Qt's own engine.
+  a-word-told-shut-waits-beside-the-others =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "a-word-told-shut-waits-beside-the-others" { } ''
+      cp ${../tests/told-shut.qml} told-shut.qml
+      cp ${../launcher/ToldShut.js} ToldShut.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml told-shut.qml
+      touch $out
+    '';
+
   # An open launcher takes a burst of its sources' changes a pace apart, and
   # never two refreshes closer than that however the first was asked for, and
   # a source's rows are wanted only where they're shown or searched, and a
   # key's act is said shown by the first frame begun after its refresh, and
+  # what waits on a frame runs each in turn though one throws, and
   # an opening weighs the foot's verbs only once its words or face change,
   # and a daemon's changes are said presented by place, and they and keys
   # with where their time went, and a closing makes again only the spots of
   # things whose stamp moved, and only the newest yank's frame starts its
   # flash, and an opening the collector stalled says where the heap stood
-  # as it was asked, as modules/quickshell/tests/pacing.qml holds
-  # launcher/ActsSaid.js, launcher/ChangesPresented.js, launcher/Collector.js,
-  # launcher/Flash.js, launcher/Pacing.js and launcher/Presented.js, with what
-  # they read (launcher/KeysSaid.js, launcher/Makings.js, launcher/Order.js,
-  # launcher/Spots.js, launcher/Thread.js and launcher/Wanted.js), to it in
-  # Qt's own engine.
+  # as it was asked, and an open launcher collects only once it's been quiet
+  # and grown, as modules/quickshell/tests/pacing.qml holds in Qt's own
+  # engine. The copy lines below are the list of launcher files its cases
+  # read, kept nowhere else: one left out fails the run, in the folder's lint
+  # or in qml, while a list in a comment would drift unseen. Only that way is
+  # held: a line for a file nothing reads any more still passes.
   the-launcher-paces-its-refreshes =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -890,6 +956,7 @@ in
       cp ${../launcher/Presented.js} Presented.js
       cp ${../launcher/Spots.js} Spots.js
       cp ${../launcher/Thread.js} Thread.js
+      cp ${../launcher/Thrown.js} Thrown.js
       cp ${../launcher/Wanted.js} Wanted.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

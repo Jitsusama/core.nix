@@ -146,24 +146,39 @@ let
   # onto which the lender joins the upstream, is the account's cache folder,
   # DARWIN_USER_CACHE_DIR: nothing yet shows that a fenced agent there can't
   # bind a socket at the upstream and be handed the key.
+  #
+  #
+  # The node is told the store file itself, not a link to it in the
+  # account's folders: mycelium reads a lend only where root alone could
+  # have written every folder and link on its way, and the account's home
+  # is the account's. So a switch that changes the lend takes hold at the
+  # node's next start, as its build does (units.nix).
+  lendWritten = pkgs.writeText "mycelium-lend.json" (
+    builtins.toJSON {
+      vms = map (lib.filterAttrs (_: value: value != null)) cfg.lend.vms;
+      # A price's unset cache fields are left out too, as serde reads
+      # each Option the file leaves out as none.
+      budgets = lib.mapAttrs (
+        _: budget:
+        lib.filterAttrs (_: value: value != null) (
+          budget
+          // lib.optionalAttrs (budget.prices != null) {
+            prices = lib.mapAttrs (_: lib.filterAttrs (_: value: value != null)) budget.prices;
+          }
+        )
+      ) cfg.lend.budgets;
+    }
+  );
   lendArgs = lib.optionals (isLinux && cfg.lend != null) [
     "--lend"
-    "${pkgs.writeText "mycelium-lend.json" (
-      builtins.toJSON {
-        vms = map (lib.filterAttrs (_: value: value != null)) cfg.lend.vms;
-        # A price's unset cache fields are left out too, as serde reads
-        # each Option the file leaves out as none.
-        budgets = lib.mapAttrs (
-          _: budget:
-          lib.filterAttrs (_: value: value != null) (
-            budget
-            // lib.optionalAttrs (budget.prices != null) {
-              prices = lib.mapAttrs (_: lib.filterAttrs (_: value: value != null)) budget.prices;
-            }
-          )
-        ) cfg.lend.budgets;
-      }
-    )}"
+    "${lendWritten}"
+    # A stop waits this long for the calls in flight, and ends sooner once
+    # none is. The default minute cut 174 of 201 at a restart on
+    # 2026-11-29, each charged and asked again, since an opus call runs
+    # past 150 s. No switch stops the node (units.nix), which sizes the
+    # stop timeout past this.
+    "--lends-drain-within"
+    "240"
   ];
   # The person's table of which receptors' climbs the node says, from the
   # store as the declaration is: the node refuses one any other account
@@ -338,72 +353,14 @@ let
           "ForwardAgent=no"
         ]
     );
-  linuxNode = description: words: key: realm: {
-    Unit = {
-      Description = description;
-      Wants = lib.optional (key != null) "${key}.socket";
-      After = lib.optional (key != null) "${key}.socket";
-      # The node reads what it serves only as it starts, so a switch that
-      # changes it restarts the node, which the sessions outlive: on
-      # 2026-11-06 a switch added the runs and the node served none.
-      X-Restart-Triggers = [ (builtins.hashString "sha256" (builtins.toJSON (servesIn realm))) ];
-    };
-    Service = {
-      ExecStart = lib.escapeShellArgs words;
-      Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
-      # The node lets go of the sessions it carried when told to stop,
-      # and redials a dropped link itself. It is started again however it
-      # ends, unless systemd stopped it: a terminate signal from anything
-      # else ends it cleanly too, and on 2026-11-14 one left the work
-      # realm's node down for seven minutes.
-      Restart = "always";
-      RestartSec = "5s";
-      # Each client, link and session it holds is a file, and at systemd's
-      # 1024 a failed accept once ended the node (mycelium #372). A bare
-      # number would set the hard limit too, so the hard limit is named
-      # as systemd's own default, 524288, rather than lowered.
-      LimitNOFILE = "65536:524288";
-      # It wakes with every session it carries, so it runs among them, not
-      # among Joel's programs, whose tasks each wakeup would preempt. What it
-      # swaps out stays compressed in memory (checks.nix has the numbers):
-      # waking to read it back from the disk held its calls up to 44 s.
-      Slice = "agents.slice";
-      MemoryZSwapWriteback = false;
-    };
-    Install.WantedBy = [ "default.target" ];
+  units = import ./units.nix {
+    inherit
+      config
+      lib
+      servesIn
+      ;
   };
-  macNode = words: log: realm: {
-    enable = true;
-    config = {
-      ProgramArguments = words;
-      # The system's own ssh first, which reads the machine's SSH config
-      # and the login session's agent. The account's profile follows it,
-      # since a carry runs the harness's pi-carry by name, as the Linux
-      # node finds it through the session's PATH.
-      EnvironmentVariables = {
-        PATH = "/usr/bin:/bin:${config.home.profileDirectory}/bin";
-        # What the node starts is driven from another machine, where
-        # nobody can touch this one's sensor, so its commits sign with
-        # the agents' key, even in a held terminal.
-        SIGN_AS = "agent";
-        # The node reads what it serves only as it starts, and launchd
-        # reloads an agent only when its own file changes, so what it
-        # serves is written into it, as X-Restart-Triggers is on Linux.
-        MYCELIUM_SERVES = builtins.hashString "sha256" (builtins.toJSON (servesIn realm));
-      };
-      RunAtLoad = true;
-      # Started again whenever it stops, but not more than every 30 s.
-      KeepAlive = true;
-      ThrottleInterval = 30;
-      # Each client, link and session it holds is a file, and launchd
-      # gives an agent 256. 10240 is macOS's OPEN_MAX, and the kernel
-      # quietly lowers a soft limit above its kern.maxfilesperproc to that.
-      # No hard limit is named, so launchd's stays, unlimited unless
-      # someone lowered it.
-      SoftResourceLimits.NumberOfFiles = 10240;
-      StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/${log}.log";
-    };
-  };
+  inherit (units) linuxNode macNode;
   describe = realm: "Carries the harness mesh between the machines of the ${realm} realm";
   # Each machine reads, each minute, how evenly the home realm's machines
   # carry its work, and keeps each reading a file a day in mycelium's state,
@@ -545,9 +502,10 @@ in
         lends. Its names are those of the file mycelium reads, a store file
         it reads at every request; mycelium's PROTOCOL.md says what each
         means. Lending a machine model calls through a budget hands it no
-        key: the node adds the key to each request it carries upstream. To
-        stop lending at once, set it to null and switch, which restarts the
-        node.
+        key: the node adds the key to each request it carries upstream. No
+        switch restarts a Linux node, so a change takes hold at its next
+        start. To stop lending, set it to null, switch, and restart the
+        node (systemctl --user restart mycelium), which drains first.
       '';
     };
     healthSocket = lib.mkOption {
@@ -753,11 +711,13 @@ in
     })
     (lib.mkIf (isLinux && serving) {
       systemd.user.services = {
-        mycelium = linuxNode (describe cfg.realm) node cfg.signsInWith cfg.realm;
         mycelium-balance = {
           Unit = {
             Description = "Reads how evenly the ${cfg.realm} realm's machines carry its work";
-            After = [ "mycelium.service" ];
+            # Not ordered after the node, so starting it never waits on
+            # the node's start, nor a stop of the node on it. Where no
+            # node answers yet, it ends and is started again below, every
+            # 30 s, until one does.
           };
           Service = {
             ExecStart = lib.escapeShellArgs balance;
@@ -771,11 +731,25 @@ in
           Install.WantedBy = [ "default.target" ];
         };
       }
-      // lib.mapAttrs' (
+      # Every session's socket goes through the machine's own node, so it
+      # keeps a hard floor among the sessions it serves, which agents.slice
+      # backs (modules/slices). On 2026-11-28 the sessions sat at their
+      # slice's 28.1 GB ceiling with 22.7 GB more in swap, reclaimed with
+      # the node among them: 2.63 million of its pages faulted back in its
+      # first two and a half hours. With these floors set at 14:56 it held
+      # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
+      # giving way 696 times while the hard one held. A further realm's
+      # node keeps none, since that day's held 6 MB.
+      // linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith {
+        MemoryMin = "2560M";
+        MemoryLow = "3G";
+      }
+      // lib.concatMapAttrs (
         realm: words:
-        lib.nameValuePair "mycelium-${realm}" (
-          linuxNode (describe realm) words cfg.alsoJoins.${realm}.signsInWith realm
-        )
+        let
+          inherit (cfg.alsoJoins.${realm}) signsInWith;
+        in
+        linuxNode "mycelium-${realm}" (describe realm) words signsInWith { }
       ) furtherNodes;
     })
     (lib.mkIf (isDarwin && serving) {

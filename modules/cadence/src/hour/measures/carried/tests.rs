@@ -265,6 +265,178 @@ fn sessions_naming_no_machine_are_a_row_among_the_busiest_and_said() {
     );
 }
 
+/// A busy World cell: a session whose groups hold World's repository.
+fn world(id: &str, machine: &str) -> Value {
+    json!({
+        "id": id, "machine": machine, "state": "busy", "presence": {"state": "busy"},
+        "groups": ["repo.core-nix", "repo.world"]
+    })
+}
+
+/// The machines answer with `node` a cloud worker in `state`.
+fn with_node(node: &str, state: &str) -> String {
+    json!({"Ok": {"Machines": [
+        {"name": "here", "state": "ready", "declared": {"costs_money": false}},
+        {"name": "mac", "state": "ready", "declared": {"costs_money": false}},
+        {"name": node, "state": state, "declared": {"costs_money": true}},
+    ]}})
+    .to_string()
+}
+
+#[test]
+fn busy_world_cells_here_are_held_to_none_once_a_world_node_is_live() {
+    // On the evening of 27 November 30 World cells were busy here and none
+    // on the World node up since 18:00, and no line said so (WCJQSG,
+    // 764e2e74).
+    let work = answer(&[
+        world("a", "here"),
+        world("b", "here"),
+        world("c", "mac"),
+        world("d", "v2s-gcp-1"),
+        session("e", "here", "busy", "busy"),
+        json!({"id": "f", "machine": "here", "state": "idle",
+               "presence": {"state": "listening"}, "groups": ["repo.world"]}),
+    ]);
+    let sessions = [("work".to_owned(), work)];
+    let live = world_here(&sessions, &[with_node("v2s-gcp-1", "ready")], "here");
+    assert_eq!(
+        judged(&live),
+        ("2".to_owned(), Some("0".to_owned())),
+        "busy World cells here were miscounted, or not held to none with a node live: {}",
+        live.says
+    );
+    assert_eq!(
+        live.says,
+        "busy World cells on this machine while a World node is live, \
+         against 1 on World nodes and 1 elsewhere"
+    );
+    assert_eq!(
+        live.behind,
+        [
+            "here: 2 busy World cells",
+            "v2s-gcp-1 (World node): 1",
+            "mac: 1"
+        ],
+        "a machine's World cells were miscounted, or the node wasn't named"
+    );
+    let marked = json!({"Ok": {"Machines": [
+        {"name": "here", "state": "ready", "declared": {"costs_money": false}},
+        {"name": "v2s-gcp-1", "state": "ready", "worker": true,
+         "declared": {"costs_money": false, "reach": ["a-work-network"]}},
+    ]}});
+    let reached = world_here(&sessions, &[marked.to_string()], "here");
+    assert_eq!(
+        reached.target,
+        Some(0.0),
+        "a node its node reached as a worker, declaring no cost, wasn't a World node: {}",
+        reached.says
+    );
+    let gone = world_here(&sessions, &[with_node("v2s-gcp-1", "gone")], "here");
+    assert_eq!(
+        judged(&gone),
+        ("2".to_owned(), None),
+        "a World node not ready held this machine to none: {}",
+        gone.says
+    );
+    assert_eq!(
+        gone.says,
+        "busy World cells on this machine (no World node is live, so unjudged), \
+         against 2 elsewhere",
+        "a cell on a node not ready wasn't counted elsewhere"
+    );
+}
+
+#[test]
+fn a_world_node_two_realms_list_is_counted_once() {
+    let work = answer(&[
+        world("a", "here"),
+        world("b", "v2s-gcp-1"),
+        world("c", "v2s-gcp-1"),
+    ]);
+    let sessions = [("work".to_owned(), work)];
+    let node = with_node("v2s-gcp-1", "ready");
+    let twice = world_here(&sessions, &[node.clone(), node], "here");
+    assert_eq!(
+        twice.says,
+        "busy World cells on this machine while a World node is live, \
+         against 2 on World nodes and 0 elsewhere",
+        "a node two realms list was counted twice"
+    );
+    assert_eq!(
+        twice.behind,
+        ["here: 1 busy World cells", "v2s-gcp-1 (World node): 2"],
+        "a node two realms list was named twice"
+    );
+}
+
+#[test]
+fn world_cells_unread_are_said_rather_than_counted_none() {
+    let read = world_here(&[("work".to_owned(), String::new())], &[], "here");
+    assert_eq!(judged(&read), ("0".to_owned(), None), "{}", read.says);
+    assert!(
+        read.says.contains("the work realm's node didn't answer"),
+        "an unread realm wasn't said: {}",
+        read.says
+    );
+}
+
+#[test]
+fn a_realm_or_the_nodes_unread_leave_world_cells_unjudged_and_say_so() {
+    // A realm unread may hold the cells busy here, and machines unread
+    // say nothing of whether a node is live (#7485's second round, F36,
+    // F49).
+    let work = answer(&[world("a", "here"), world("b", "v2s-gcp-1")]);
+    let sessions = [
+        ("work".to_owned(), work.clone()),
+        ("home".to_owned(), String::new()),
+    ];
+    let partial = world_here(&sessions, &[with_node("v2s-gcp-1", "ready")], "here");
+    assert_eq!(judged(&partial), ("1".to_owned(), None), "{}", partial.says);
+    assert!(
+        partial.says.contains("the home realm's node didn't answer"),
+        "an unread realm wasn't said: {}",
+        partial.says
+    );
+    let sessions = [("work".to_owned(), work)];
+    let blind = world_here(&sessions, &["not json".to_owned()], "here");
+    assert_eq!(judged(&blind), ("1".to_owned(), None), "{}", blind.says);
+    assert!(
+        blind
+            .says
+            .contains("no node's machines could be read, so unjudged"),
+        "machines unread read as no World node live: {}",
+        blind.says
+    );
+    // A busy World cell naming no machine may be one here (#7485's third
+    // round, F67).
+    let unplaced = answer(&[world("c", ""), world("b", "v2s-gcp-1")]);
+    let sessions = [("work".to_owned(), unplaced)];
+    let read = world_here(&sessions, &[with_node("v2s-gcp-1", "ready")], "here");
+    assert_eq!(judged(&read), ("0".to_owned(), None), "{}", read.says);
+    assert!(
+        read.says.contains("1 naming no machine, so unjudged"),
+        "a busy World cell naming no machine wasn't said: {}",
+        read.says
+    );
+    // A machine no node nor listing names by its own name may have its
+    // busy cells listed under another, as its hostname unread reads "this
+    // machine" (#7485's fourth round, F100, F107).
+    let here = answer(&[world("a", "here"), world("b", "here")]);
+    let sessions = [("work".to_owned(), here)];
+    let read = world_here(
+        &sessions,
+        &[with_node("v2s-gcp-1", "ready")],
+        "this machine",
+    );
+    assert_eq!(judged(&read), ("0".to_owned(), None), "{}", read.says);
+    assert!(
+        read.says
+            .contains("no node names this machine, this machine, so unjudged"),
+        "a machine no one names passed at none: {}",
+        read.says
+    );
+}
+
 #[test]
 fn a_session_with_no_id_counts_once_per_listing_and_never_folds_into_another() {
     let blank = alone(&[

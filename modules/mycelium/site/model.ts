@@ -18,7 +18,9 @@
 // read likewise without its words. The ties between cells, each pair that
 // talked in the last day, are the node's too (its `tie` kind): how many
 // messages each end sent and of what kinds, never what they said, with a
-// strength the map fades to now. A feeding (its `fed` kind) is who fed
+// strength the map fades to now. Who works with whom now, the node's
+// networks of ties (its `woven` kind), is each network's cells and bridges,
+// joined by the strongest of those ties. A feeding (its `fed` kind) is who fed
 // whom, when and the kind in a word, never the change itself; who started
 // each cell is read off its record, else its forage (lineage.ts).
 
@@ -35,7 +37,11 @@ import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } fr
 import { foragedOf, type Split, type Started, splitsOf, startedOf } from "./lineage.ts";
 import type { Builder } from "./words.ts";
 
-/** How many messages the map hears, the latest, as `mycelium messages` says. */
+/**
+ * How many messages the map hears, the latest, as `mycelium messages` says.
+ * The sites' node feed asks the node for no more (`latest` in
+ * modules/local-sites/home.nix), so the two move together.
+ */
 const LATEST_MESSAGES = 20;
 
 /**
@@ -59,6 +65,16 @@ const FED_SHOWN_MS = 600_000;
  */
 const FED_AHEAD_MS = 60_000;
 
+/**
+ * The most ties the map draws from a cell of a network of ties, past one
+ * each for cells they'd leave out. The node caps none, and many cells all
+ * talking hold a tie each pair, so the strongest say whom a cell works with.
+ */
+const TIES_PER_CELL = 8;
+
+/** What a network of ties is named by on the map, before its name: its own group's. */
+const TIES_PREFIX = "ties.";
+
 /** What joins a tie's two ends in its key, which no cell's name holds. */
 const TIE_SEPARATOR = "~";
 
@@ -74,13 +90,30 @@ interface Heard {
   readonly network: Held;
   readonly cell: Held;
   readonly machine: Held;
-  readonly message: Held;
+  /** None until the node first answers, as a slow node's may come last. */
+  readonly message?: Held | undefined;
   readonly balance?: Held;
   readonly builder?: Held;
   readonly unanswered?: Held | undefined;
   readonly tie?: Held | undefined;
   readonly fed?: Held | undefined;
   readonly forage?: Held | undefined;
+  readonly woven?: Held | undefined;
+}
+
+/**
+ * A network of ties: its name, `ties.<name>` as the node names its network
+ * and its group; the title the node gives that network, where it gives one;
+ * its cells, the most strongly tied first; those of them tied as much
+ * outside it; and the ties drawn between its cells, the strongest first,
+ * none at all where the node serves no ties.
+ */
+interface Woven {
+  readonly name: string;
+  readonly title: string | null;
+  readonly cells: readonly string[];
+  readonly bridges: readonly string[];
+  readonly ties: readonly (readonly [string, string])[] | null;
 }
 
 /**
@@ -140,11 +173,14 @@ interface Now {
   readonly cells: readonly Fields[];
   readonly machines: readonly Fields[];
   readonly builders: readonly Builder[];
-  readonly messages: readonly Message[];
+  /** None while the node hasn't told them, which the drawing says. */
+  readonly messages: readonly Message[] | null;
   readonly balance: Balance | null;
   readonly waits: readonly Wait[] | null;
   readonly ties: readonly Tie[] | null;
   readonly fed: readonly Fed[] | null;
+  /** None while the node hasn't told them, as an older node serves none. */
+  readonly woven: readonly Woven[] | null;
   readonly started: readonly Started[];
   /** What each of this machine's cells split from, as its forage says. */
   readonly split: readonly Split[];
@@ -308,8 +344,14 @@ function standsOf(machines: readonly Fields[]): Fields[] {
   return [...lone, ...stands];
 }
 
-/** The latest messages, the newest last, each only who sent it, how and where. */
-function messagesOf(held: Held): Message[] {
+/**
+ * The latest messages, the newest last, each only who sent it, how and
+ * where; none while the node hasn't told them.
+ */
+function messagesOf(held: Held | undefined): Message[] | null {
+  if (held === undefined) {
+    return null;
+  }
   const told: Message[] = [];
   for (const record of held.all()) {
     const at = text(record, "at");
@@ -429,6 +471,69 @@ function tiesOf(held: Held | undefined, at: number): Tie[] | null {
   return ties.sort((one, other) => other.strength - one.strength);
 }
 
+/**
+ * Which of `ties`, the strongest first, join two of `cells`, each cell
+ * by its TIES_PER_CELL strongest at most: a tie is drawn only while both
+ * its ends have room, so no cell's lines crowd out its network's. A cell
+ * that cap leaves with none keeps its strongest tie in the network, past
+ * the other end's cap, so a spoke of a busy hub still reads as in it.
+ */
+function tiesWithin(cells: ReadonlySet<string>, ties: readonly Tie[]): [string, string][] {
+  const joined: [string, string][] = [];
+  const held = new Map<string, number>();
+  const room = (cell: string): boolean => (held.get(cell) ?? 0) < TIES_PER_CELL;
+  const inside = ties.map(({ ends }) => ends).filter(([a, b]) => cells.has(a) && cells.has(b));
+  const take = (may: (one: string, other: string) => boolean): void => {
+    for (const [one, other] of inside) {
+      if (may(one, other)) {
+        joined.push([one, other]);
+        held.set(one, (held.get(one) ?? 0) + 1);
+        held.set(other, (held.get(other) ?? 0) + 1);
+      }
+    }
+  };
+  take((one, other) => room(one) && room(other));
+  take((one, other) => !(held.has(one) && held.has(other)));
+  return joined;
+}
+
+/**
+ * The networks of ties, by name, each of two cells or more, its cells
+ * each once and its bridges only among them, titled as the node titles
+ * its network of that name; none at all when the node serves none.
+ */
+function wovenOf(
+  held: Held | undefined,
+  networks: readonly Fields[],
+  ties: readonly Tie[] | null,
+): Woven[] | null {
+  if (held === undefined) {
+    return null;
+  }
+  const titles = new Map(
+    networks
+      .filter((network) => network["shape"] === "ties")
+      .map((network) => [text(network, "name"), text(network, "title") ?? null]),
+  );
+  const woven: Woven[] = [];
+  for (const record of held.all()) {
+    const name = text(record, "name");
+    const cells = [...new Set(texts(record, "cells") ?? [])];
+    if (name && cells.length >= 2) {
+      const named = `${TIES_PREFIX}${name}`;
+      const members = new Set(cells);
+      woven.push({
+        name: named,
+        title: titles.get(named) ?? null,
+        cells,
+        bridges: (texts(record, "bridges") ?? []).filter((cell) => members.has(cell)),
+        ties: ties === null ? null : tiesWithin(members, ties),
+      });
+    }
+  }
+  return woven.sort((one, other) => collate(one.name, other.name));
+}
+
 /** Whether a cell is drawn as one: a session or a receptor, not a machine. */
 function drawn(cell: Fields): boolean {
   return cell["type"] === "session" || cell["type"] === "receptor";
@@ -463,6 +568,7 @@ function nowOf(heard: Heard, at: number): Now {
   const shares = sharesOf(reading);
   // The cells it draws, and so the only ones that may name a starter.
   const cells = heard.cell.all().filter(drawn);
+  const ties = tiesOf(heard.tie, at);
   const now: Now = {
     at: new Date(at).toISOString(),
     networks: heard.network.all().map((record) => asPrinted(record, "network")),
@@ -477,8 +583,9 @@ function nowOf(heard: Heard, at: number): Now {
     messages: messagesOf(heard.message),
     balance: balanceOf(reading),
     waits: waitsOf(heard.unanswered),
-    ties: tiesOf(heard.tie, at),
+    ties,
     fed: fedOf(heard.fed, at),
+    woven: wovenOf(heard.woven, heard.network.all(), ties),
     started: startedOf(cells, heard.forage),
     split: splitsOf(heard.forage),
     foraged: foragedOf(heard.forage),
@@ -487,5 +594,5 @@ function nowOf(heard: Heard, at: number): Now {
   return plain(now) as Now;
 }
 
-export type { Balance, Fed, Heard, Message, Now, Split, Started, Tie, Wait };
+export type { Balance, Fed, Heard, Message, Now, Split, Started, Tie, Wait, Woven };
 export { expiryOf, FED_AHEAD_MS, FED_SHOWN_MS, LATEST_MESSAGES, nowOf };

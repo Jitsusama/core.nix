@@ -16,6 +16,7 @@ which leaves this note behind.
 | `keys.ts`      | what each key asks of the drawing, decided apart from it    |
 | `outline.ts`   | the tree beside the map: what hangs from what, and its walk |
 | `words.ts`     | what each cell, network and machine is, in words            |
+| `names.ts`     | what each cell is called, and where one in no network goes  |
 | `when.ts`      | each time, said against the reading's own                   |
 | `health.ts`    | how each set of cells and each machine stands, and why      |
 | `doing.ts`     | what each is doing, and how much of the talk asks something |
@@ -24,7 +25,7 @@ which leaves this note behind.
 | `reach.ts`     | whether the drawing reaches every cell, said when asked     |
 | `lineage.ts`   | who started each cell, what it split from, and its branches |
 | `balance.ts`   | the realm's balance, and each machine's share of the work   |
-| `sprout.ts`    | the link that hands new work to the Launcher, and its words |
+| `sprout.ts`    | new work handed to the Launcher: link, words, offer, Return |
 | `acts.ts`      | what a cell's drawer offers, in order, and what it asks     |
 | `lines.ts`     | how wide a line is drawn as the map steps in and out        |
 | `motion.ts`    | how the map's motion is timed, the legend's samples' too    |
@@ -41,11 +42,14 @@ written (site.sh). Then its seams: site.ts hands it each reading, layout.ts says
 stands, canvas.ts what the ground layer touches and says, shape.ts when
 a reading draws the whole map again, keys.ts what each key it hears asks,
 outline.ts which rows the tree shows and where its keys go, words.ts what
-each thing is in words, when.ts how a time is said, health.ts how each
+each thing is in words, names.ts what each cell is called, what each kind of
+network its cells share is called and found by, and where one in
+no network gathers, when.ts how a time is said, health.ts how each
 thing stands, doing.ts what each is doing, spend.ts what each spent,
 waits.ts what waits and what holds, sprout.ts what new work hands the
-Launcher, acts.ts what a cell's drawer offers and asks, lines.ts how
-wide a line is drawn and motion.ts how the map's motion is timed, so
+Launcher, from where, and what Return on its line does, acts.ts what a
+cell's drawer offers and asks, lines.ts how wide a line is drawn and
+motion.ts how the map's motion is timed, so
 those decisions are typed and unit-tested while the drawing carries them out. They come under
 the linters as the drawing is rewritten in TypeScript on the kit, and
 until then `treefmt.nix` names them as kept out.
@@ -56,8 +60,16 @@ it in headless Chromium, through the real server beside a stand-in node holding
 kind keys.ts decides answering, and passing the web-design skill's page checks
 (`mycelium-site-reads-live`). It also opens the map with `?reach`, on that
 realm and on a twin of 10,000 cells, and holds it to missing none: no cell
-of an orchestration or receptor drawn alone, no network named only by its
-address, none the map holds nowhere. `live-reach-test.py` asks the same of
-the page this machine serves, for `mycelium-map-check`.
+of an orchestration or receptor drawn in no network, no network named only
+by its address, none the map holds nowhere, no session named only by where
+it runs, and none drawn in no network of the node's with only its machine's
+cells, since one gathered by its repository is grouped by its work.
+Each miss names whom to tell (reach.ts's `ownerOf`): for a session named
+only by where it runs or drawn with only its machine's cells, its starter,
+else the lead of its orchestration, and nobody where that would be the
+session itself; for any other cell, the lead of its orchestration, else
+the cell itself, and nobody for a cell with no name in no orchestration.
+`live-reach-test.py`
+asks the same of the page this machine serves, for `mycelium-map-check`.
 
 [site]: ../../local-sites/site.nix

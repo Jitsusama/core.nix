@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { bridgeOf } from "../bridge.ts";
 import { tiesOf } from "../ties.ts";
-import type { Thing } from "../model.ts";
+import { keyOf, type Thing } from "../model.ts";
 
 /** Where the wide drawing starts, where its thread runs and where its dots sit. */
 const VIEW_TOP = /viewBox="0 (?<top>\d+(?:\.\d+)?) /u;
@@ -16,6 +16,8 @@ const DOT = /cx="(?<x>[\d.]+)" cy="(?<y>[\d.]+)"/gu;
 
 function machine(name: string, busy: number, idle: number, health: Thing["health"]): Thing {
   return {
+    kind: "machine",
+    key: keyOf("machine", name),
     name,
     health,
     says: "",

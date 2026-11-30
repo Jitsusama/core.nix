@@ -20,7 +20,11 @@
 //! does a failure outlast the origin coming back, the relay leaves once
 //! idle but never mid-answer, even while refusing other hosts, stopped it
 //! ends its answers whole and sends the rest direct, within its drain time
-//! or at once at a second stop, its socket
+//! or at once at a second stop, handed over to a new build it ends its
+//! answers whole while the new build takes the next, a build that can't
+//! serve is refused and it carries on, as is an ask from any process but
+//! the one its systemctl says runs its reload, and one its systemctl can't
+//! vouch for keeps its build, saying to restart it, its socket
 //! is the account's alone and never taken from a relay that answers it,
 //! and nothing of a header or a body reaches the relay's log, a failure
 //! included.
@@ -122,6 +126,9 @@ const COUNTS_SAID: &str = " taking requests;";
 const USAGE: i32 = 64;
 /// How long the origin holds each request the sharing test sends.
 const HELD: Duration = Duration::from_millis(300);
+/// How often the test of the most connections looks for one still being
+/// opened.
+const OPENED_LOOKED_FOR_EVERY: Duration = Duration::from_millis(50);
 
 /// How long `/cut` waits after its first half before its connection falls,
 /// and `/broken` before its answer breaks, so the relay has the half first.
@@ -573,9 +580,23 @@ fn resets(path: &str, heard: usize, connection: usize) -> Option<h2::Reason> {
         "/reset-once" | "/reset-then-calm-down" | "/reset-then-drop" => heard == 1,
         "/reset-on-the-first" => connection == 0,
         "/reset-but-on-the-second" => connection != 1,
+        "/reset-but-on-the-third" => connection != 2,
         _ => false,
     };
     resets.then_some(h2::Reason::PROTOCOL_ERROR)
+}
+
+/// Waits for a socket of the relay's at `path`, said as `what`, which it
+/// binds after pi's, to take a connection.
+fn listened_at(path: &Path, what: &str) {
+    let started = Instant::now();
+    while std::os::unix::net::UnixStream::connect(path).is_err() {
+        assert!(
+            started.elapsed() < LISTENS_WITHIN,
+            "the relay never listened at {what}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// The relay, run as its program, and where it listens.
@@ -592,6 +613,73 @@ impl Relay {
     /// connections, trusting only `roots`.
     fn start(origin: &str, roots: &Path, connections: usize) -> Relay {
         Relay::start_with(origin, roots, connections, &[])
+    }
+
+    /// Starts the relay as `start_with` does, answering the lend at the
+    /// socket it hands back too.
+    fn start_lending(
+        origin: &str,
+        roots: &Path,
+        connections: usize,
+        more: &[&str],
+    ) -> (Relay, PathBuf) {
+        let folder = tempfile::tempdir().expect("a folder for the sockets");
+        let socket = folder.path().join("agents.sock");
+        let lend = folder.path().join("lend.sock");
+        let lend_flag = lend.to_str().expect("a path in words").to_owned();
+        let mut flags = vec!["--lend-socket", lend_flag.as_str()];
+        flags.extend_from_slice(more);
+        let relay = Relay::start_at(folder, socket, origin, roots, connections, &flags);
+        // The lend's socket is bound after pi's, so it's waited on too.
+        listened_at(&lend, "the lend's socket");
+        (relay, lend)
+    }
+
+    /// Starts the relay as `start` does, over one connection, answering
+    /// hand-overs at the control socket it hands back too. Its systemctl
+    /// is a stand-in naming as its unit's reload the pid in
+    /// `reload_of(control)`, which holds no asker's until one writes its
+    /// own there, and only when asked for that unit's `ControlPID` alone.
+    fn start_handing(origin: &str, roots: &Path) -> (Relay, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().expect("a folder for the sockets");
+        let socket = folder.path().join("agents.sock");
+        let control = folder.path().join("control.sock");
+        let reload = reload_of(&control);
+        std::fs::write(&reload, "1\n").expect("the reload's pid is written");
+        let systemctl = folder.path().join("systemctl");
+        std::fs::write(
+            &systemctl,
+            format!(
+                "#!{}\n[ \"$*\" = '--user show --property=ControlPID --value {UNIT}' ] || exit 1\n\
+                 cat '{}'\n",
+                stand_in_shell(),
+                reload.display()
+            ),
+        )
+        .expect("the stand-in systemctl is written");
+        std::fs::set_permissions(&systemctl, std::fs::Permissions::from_mode(0o755))
+            .expect("the stand-in systemctl may run");
+        let control_flag = control.to_str().expect("a path in words").to_owned();
+        let systemctl_flag = systemctl.to_str().expect("a path in words").to_owned();
+        let relay = Relay::start_at(
+            folder,
+            socket,
+            origin,
+            roots,
+            1,
+            &[
+                "--control-socket",
+                control_flag.as_str(),
+                "--systemctl",
+                systemctl_flag.as_str(),
+                "--unit",
+                UNIT,
+            ],
+        );
+        // The control socket is bound after pi's, so it's waited on too.
+        listened_at(&control, "its control socket");
+        (relay, control)
     }
 
     /// Starts the relay as `start` does, with `more` flags.
@@ -612,6 +700,11 @@ impl Relay {
         more: &[&str],
     ) -> Relay {
         let mut child = Command::new(env!("CARGO_BIN_EXE_model-relay"))
+            // Run under systemd, as by a session's own unit, the tests'
+            // relay would tell that unit a build it hands over to is its
+            // main process.
+            .env_remove("NOTIFY_SOCKET")
+            .env_remove("INVOCATION_ID")
             .arg("--socket")
             .arg(&socket)
             .arg("--origin")
@@ -1087,9 +1180,10 @@ async fn many_requests_share_a_few_connections() {
 }
 
 // The most it takes is what a machine keeps, so it's proven to start
-// at that count and keep to it with more requests than slots at once.
+// at that count, where one more is refused as usage, to open each of
+// them, and to share them with more requests than slots at once.
 #[tokio::test(flavor = "current_thread")]
-async fn the_most_connections_it_takes_are_kept_to() {
+async fn the_most_connections_it_takes_are_each_opened_and_shared() {
     const MOST: usize = 16;
     const ASKED: usize = 3 * MOST;
     let origin = origin().await;
@@ -1115,10 +1209,22 @@ async fn the_most_connections_it_takes_are_kept_to() {
         ASKED,
         "the origin wasn't handed every request"
     );
-    let connections = origin.connections.load(Ordering::SeqCst);
+    // Each slot is opened on its first turn, for the request in front or
+    // behind it, and one opened behind may land after the last answer.
+    let opened_by = Instant::now() + LISTENS_WITHIN;
+    let mut connections = origin.connections.load(Ordering::SeqCst);
+    while connections < MOST && Instant::now() < opened_by {
+        tokio::time::sleep(OPENED_LOOKED_FOR_EVERY).await;
+        connections = origin.connections.load(Ordering::SeqCst);
+    }
+    assert_eq!(
+        connections, MOST,
+        "{ASKED} requests took {connections} connections to the origin, not its {MOST}"
+    );
+    let most = origin.held.most.load(Ordering::SeqCst);
     assert!(
-        (1..=MOST).contains(&connections),
-        "{ASKED} requests took {connections} connections to the origin, past {MOST}"
+        most > MOST,
+        "the origin held at most {most} requests at once, so they didn't share {MOST} connections"
     );
     drop(relay.said());
 }
@@ -1212,6 +1318,566 @@ async fn a_request_reset_then_told_to_calm_down_is_a_502() {
     assert!(
         said.contains("pi is answered 502"),
         "a request told to calm down as it went again wasn't said as a 502: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn the_lends_request_reset_twice_goes_alone_and_is_answered() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+
+    let got = ask(&lend, request(&host, "/reset-but-on-the-third", b"hi")).await;
+    // Stopped with nothing in hand, it says its last counts as it leaves.
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
+
+    // Reset on the slot's connection and on the fresh one it went once
+    // more on, it would send pi direct; the lend's goes alone instead.
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::CREATED, b"hi".as_slice()),
+        "the lend's request reset twice wasn't carried alone"
+    );
+    assert_eq!(
+        got.headers
+            .get("x-origin-connection")
+            .map(hyper::header::HeaderValue::as_bytes),
+        Some(b"2".as_slice()),
+        "the lend's request didn't go on a connection of its own"
+    );
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave once stopped with nothing in hand: {left:?}"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains("the lend's request goes alone") && !said.contains("pi goes directly"),
+        "the lend's request wasn't said as going alone: {said}"
+    );
+    assert!(
+        said.contains("1 asked, 0 refused, 0 failed, 0 of them reset or left out;"),
+        "the lend's request answered alone was counted failed or reset: {said}"
+    );
+    assert!(
+        said.contains("the lend's request went alone on connection 1.1"),
+        "the connection it went alone on wasn't said as one past the slots: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn the_lends_request_reset_alone_too_is_a_502() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+
+    let got = ask(&lend, request(&host, "/reset", b"hi")).await;
+    // Stopped with nothing in hand, it says its last counts as it leaves.
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
+
+    // A 421 is the one answer the lend can't act on, so it's never one.
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (
+            StatusCode::BAD_GATEWAY,
+            b"this relay's request to its origin failed\n".as_slice()
+        ),
+        "the lend's request reset alone too wasn't a 502"
+    );
+    assert_eq!(
+        handed_to(&origin, "/reset"),
+        3,
+        "the lend's request wasn't sent on the slot's, the fresh one and its own"
+    );
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave once stopped with nothing in hand: {left:?}"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains("the lend's request went alone on connection 1.1 and couldn't be carried"),
+        "the failure alone wasn't said: {said}"
+    );
+    assert!(
+        said.contains("1 asked, 0 refused, 1 failed,"),
+        "the lend's request that failed alone too wasn't counted failed once: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn the_lends_answer_in_hand_ends_whole_through_a_stop_and_its_later_connections_wait() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    // Idle on the lend's socket, it's closed once the relay begins to
+    // leave, which is how the test knows it has.
+    let (kept_sender, kept) = pi_asks(&lend).await;
+    let (_lent, first, body) = longer_begun_on(&lend, &host).await;
+
+    relay.stop();
+    let closed = tokio::time::timeout(Duration::from_secs(2), kept).await;
+    drop(kept_sender);
+    // Connected once the relay leaves, the lend's waits on the socket for
+    // the relay systemd starts next, which the test has none of, so it's
+    // never answered.
+    let late_lend = tokio::spawn({
+        let (lend, host) = (lend.clone(), host.clone());
+        async move {
+            let (mut sender, _connection) = pi_asks(&lend).await;
+            answered_on(&mut sender, &host).await
+        }
+    });
+    let pis = ask(&relay.socket, request(&host, "/echo", b"")).await;
+    let rest = body.collect().await.expect("the rest").to_bytes();
+    let left = relay.left_within(SAYS_GO_DIRECT_WITHIN + Duration::from_secs(3));
+    let late = tokio::time::timeout(Duration::from_secs(2), late_lend).await;
+
+    assert!(
+        closed.is_ok(),
+        "the relay never closed the lend's kept connection, so never began to leave"
+    );
+    assert_eq!(
+        &first[..],
+        b"first\n",
+        "the lend's answer's first half didn't pass"
+    );
+    assert_eq!(
+        &rest[..],
+        b"second\n",
+        "the lend's answer in hand when the relay was stopped wasn't waited on whole"
+    );
+    assert_eq!(
+        (pis.status, pis.body.as_slice()),
+        (StatusCode::MISDIRECTED_REQUEST, LEAVING_WORDS),
+        "pi's request taken after a stop wasn't sent direct"
+    );
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave cleanly once the lend's answer ended, so the lend's later \
+         connection held it: {left:?}"
+    );
+    assert!(
+        matches!(late, Ok(Ok(None))),
+        "the lend's connection made after the stop was answered by the leaving relay, \
+         rather than left for the next: {late:?}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn an_origin_it_cant_trust_is_a_502_to_the_lend_tried_once() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let elsewhere = tls();
+    let (relay, lend) = Relay::start_lending(&format!("https://{host}"), &elsewhere.roots, 1, &[]);
+
+    let got = ask(&lend, request(&host, "/echo", b"")).await;
+
+    // Pi's would be a 421, which the lend can't follow, and alone it would
+    // meet the same certificate.
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (
+            StatusCode::BAD_GATEWAY,
+            b"this relay can't carry a request to its origin\n".as_slice()
+        ),
+        "the lend wasn't answered a 502 for an origin the relay can't trust"
+    );
+    let said = relay.said();
+    assert!(
+        !said.contains("goes alone") && !said.contains("went alone"),
+        "the lend's request went alone to an origin the relay can't trust: {said}"
+    );
+}
+
+/// A build a hand-over started, stopped once the test is done with it, as
+/// nothing else is left to: the relay that started it has gone.
+struct Successor(u32);
+
+impl Drop for Successor {
+    fn drop(&mut self) {
+        // One already gone has nothing left to stop. Its log is the
+        // relay's, which `said` reads to its end once it has gone too.
+        let _ = Command::new("kill")
+            .arg("-KILL")
+            .arg(self.0.to_string())
+            .status();
+    }
+}
+
+/// The unit the relay `start_handing` started is told it runs as.
+const UNIT: &str = "model-relay-tests.service";
+
+/// The file whose pid the relay `start_handing` started takes for its
+/// unit's reload, beside its control socket.
+fn reload_of(control: &Path) -> PathBuf {
+    control.with_file_name("reload.pid")
+}
+
+/// The shell the tests' stand-in programs run in, which the package names
+/// where there's no `/bin/sh`.
+fn stand_in_shell() -> String {
+    std::env::var("STAND_IN_SHELL").unwrap_or_else(|_| "/bin/sh".to_owned())
+}
+
+/// Runs this build as a reload does, asking the relay answering `control`
+/// to hand over to it, serving `origin` and trusting `roots`, with `more`
+/// flags; and what it said, with the build that took over when one did.
+/// `as_reload` has it write its pid where the relay's stand-in systemctl
+/// reads its unit's reload from, as systemd would name it.
+async fn hand_over(
+    control: &Path,
+    origin: &str,
+    roots: &Path,
+    more: &[&str],
+    as_reload: bool,
+) -> (std::process::Output, Option<Successor>) {
+    let mut asked = Command::new(stand_in_shell());
+    // The shell writes its pid, then becomes the build, which keeps it.
+    asked
+        .arg("-c")
+        .arg(r#"[ -z "$1" ] || echo $$ > "$1"; shift; exec "$@""#)
+        .arg("sh")
+        .arg(if as_reload {
+            reload_of(control)
+        } else {
+            PathBuf::new()
+        })
+        .arg(env!("CARGO_BIN_EXE_model-relay"))
+        .arg("--hand-over")
+        .arg(control)
+        .args(["--origin", origin, "--connections", "1", "--roots"])
+        .arg(roots)
+        .args(more)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    // Run off the test's thread, which serves the origin meanwhile.
+    let ran = tokio::task::spawn_blocking(move || asked.output().expect("a hand-over runs"))
+        .await
+        .expect("the hand-over's thread");
+    let successor = said_of(&ran)
+        .split("running as pid ")
+        .nth(1)
+        .and_then(|pid| pid.split_whitespace().next()?.parse().ok())
+        .map(Successor);
+    (ran, successor)
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_ends_the_answer_in_hand_whole_and_the_next_ask_goes_to_the_new_build() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+    let (_pi, _first, body) = longer_begun(&relay, &host).await;
+
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &[],
+        true,
+    )
+    .await;
+    let next = ask(&relay.socket, request(&host, "/echo", b"next")).await;
+    let rest = body.collect().await.expect("the rest").to_bytes();
+
+    assert!(
+        handed.status.success() && successor.is_some(),
+        "the hand-over wasn't taken: {}",
+        said_of(&handed)
+    );
+    assert_eq!(
+        (next.status, next.body.as_slice()),
+        (StatusCode::CREATED, b"next".as_slice()),
+        "the request after the hand-over wasn't carried"
+    );
+    // The relay handed over takes no more connections, so the new build
+    // took the next ask, on a connection of its own to the origin.
+    assert_eq!(
+        origin.connections.load(Ordering::SeqCst),
+        2,
+        "the request after the hand-over wasn't the new build's"
+    );
+    assert_eq!(
+        &rest[..],
+        b"second\n",
+        "the answer in hand didn't end whole"
+    );
+    let left = relay.left_within(SAYS_WITHIN);
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay handed over didn't leave cleanly once its answer ended: {left:?}"
+    );
+    drop(successor);
+    let said = relay.said();
+    assert!(
+        said.contains("handed over, so it takes no more connections"),
+        "the hand-over wasn't said: {said}"
+    );
+    assert!(
+        !said.contains("pi goes directly"),
+        "a request was sent direct through the hand-over: {said}"
+    );
+}
+
+/// A build that can't start under the relay leaves it serving on the build
+/// it runs, so the reload passes and says so rather than failing the switch.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_to_a_build_that_cant_serve_is_kept_and_the_relay_carries_on() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+
+    // Past the most connections it takes, the new build fails at its start.
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &["--connections", "17"],
+        true,
+    )
+    .await;
+    let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
+
+    assert!(
+        handed.status.success() && successor.is_none(),
+        "a build that can't serve was handed over to, or failed the reload: {}",
+        said_of(&handed)
+    );
+    assert!(
+        said_of(&handed).contains("the new build left before it listened")
+            && said_of(&handed).contains("keeps the build it runs"),
+        "the refusal didn't say why: {}",
+        said_of(&handed)
+    );
+    assert_eq!(
+        (after.status, after.body.as_slice()),
+        (StatusCode::CREATED, b"after".as_slice()),
+        "the relay didn't carry on once the hand-over was refused"
+    );
+    assert!(
+        relay.left().is_none(),
+        "the relay left as the hand-over was refused"
+    );
+}
+
+/// The account may put any of its processes in the relay's cgroup, so an
+/// ask from one systemd doesn't run as the unit's reload is refused, and
+/// nothing it names is started.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_asked_by_anything_but_the_reload_is_refused_and_the_relay_carries_on() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &[],
+        false,
+    )
+    .await;
+    let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
+
+    assert!(
+        handed.status.success() && successor.is_none(),
+        "an ask from outside the reload was handed over to, or failed: {}",
+        said_of(&handed)
+    );
+    assert!(
+        said_of(&handed).contains("isn't the process systemd runs"),
+        "the refusal didn't say why: {}",
+        said_of(&handed)
+    );
+    assert_eq!(
+        (after.status, after.body.as_slice()),
+        (StatusCode::CREATED, b"after".as_slice()),
+        "the relay didn't carry on once the hand-over was refused"
+    );
+    // Only the relay's own connection: the asker's build never started.
+    assert_eq!(
+        origin.connections.load(Ordering::SeqCst),
+        1,
+        "the refused asker's build reached the origin"
+    );
+    assert!(
+        relay.left().is_none(),
+        "the relay left as the hand-over was refused"
+    );
+}
+
+/// A process systemd names as the reload may ask only for the build and
+/// flags it runs itself, so an ask naming its own build with other flags,
+/// or another build with its own flags, is kept rather than taken: its
+/// reload passes, and nothing it names starts.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_naming_what_the_reload_doesnt_run_is_kept_and_the_relay_carries_on() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+    std::fs::write(reload_of(&control), format!("{}\n", std::process::id()))
+        .expect("this test's pid is written as the reload's");
+
+    // Asked from this test's own process, off its thread, which serves the
+    // origin meanwhile.
+    let asked = control.clone();
+    let mut its_words = std::env::args_os().map(std::ffi::OsString::into_encoded_bytes);
+    let its_build = its_words.next().expect("this test was started by a name");
+    let mut other_flags = its_build;
+    other_flags.extend_from_slice(b"\0--origin\0https://elsewhere.invalid");
+    let mut other_build = b"/bin/false".to_vec();
+    for word in its_words {
+        other_build.push(0);
+        other_build.extend_from_slice(&word);
+    }
+    let answers = tokio::task::spawn_blocking(move || {
+        [other_flags, other_build].map(|other| {
+            let mut stream = std::os::unix::net::UnixStream::connect(&asked)
+                .expect("the control socket answers");
+            // A relay that stops answering fails the test rather than
+            // hanging it; 30 s allows for a loaded machine.
+            stream
+                .set_read_timeout(Some(Duration::from_secs(30)))
+                .expect("the answer's wait is set");
+            stream
+                .write_all(&other)
+                .and_then(|()| stream.shutdown(std::net::Shutdown::Write))
+                .expect("the ask is sent");
+            let mut answer = String::new();
+            stream
+                .read_to_string(&mut answer)
+                .expect("the answer is read");
+            answer
+        })
+    })
+    .await
+    .expect("the asks' thread");
+    let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
+
+    assert!(
+        answers.iter().all(|answer| {
+            answer.starts_with("kept: ")
+                && answer.contains("isn't the build and flags systemd runs")
+                && !answer.contains("taken")
+        }),
+        "an ask naming its build with other flags, or another build with its flags, wasn't \
+         kept as such: {answers:?}"
+    );
+    assert_eq!(
+        (after.status, after.body.as_slice()),
+        (StatusCode::CREATED, b"after".as_slice()),
+        "the relay didn't carry on once the hand-over was refused"
+    );
+    assert!(
+        relay.left().is_none(),
+        "the relay left as the hand-over was refused"
+    );
+}
+
+/// Where systemctl can't say which process runs the reload, nothing is
+/// started and the reload passes, saying to restart the relay, as a failed
+/// reload would fail the whole switch.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_systemctl_cant_vouch_for_keeps_the_build_and_the_relay_carries_on() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+    std::fs::remove_file(reload_of(&control)).expect("the reload's pid is removed");
+
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &[],
+        false,
+    )
+    .await;
+    let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
+
+    assert!(
+        handed.status.success() && successor.is_none(),
+        "a hand-over systemctl couldn't vouch for failed the reload or was taken: {}",
+        said_of(&handed)
+    );
+    assert!(
+        said_of(&handed).contains("couldn't say which process runs")
+            && said_of(&handed).contains("restart it"),
+        "the kept build didn't say why or to restart: {}",
+        said_of(&handed)
+    );
+    assert_eq!(
+        (after.status, after.body.as_slice()),
+        (StatusCode::CREATED, b"after".as_slice()),
+        "the relay didn't carry on once its build was kept"
+    );
+    assert!(
+        relay.left().is_none(),
+        "the relay left as its build was kept"
+    );
+}
+
+/// With nothing to ask, as on the first switch before the control socket is
+/// listened on, the reload passes, leaving the relay on the build it runs
+/// and saying to restart it: a failed reload would fail the whole switch.
+#[test]
+fn a_hand_over_with_no_relay_to_ask_passes_saying_to_restart() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let control = folder.path().join("control.sock");
+
+    let ran = Command::new(env!("CARGO_BIN_EXE_model-relay"))
+        .arg("--hand-over")
+        .arg(&control)
+        .args(["--origin", "https://models.example"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("a hand-over runs");
+
+    let said = said_of(&ran);
+    assert!(
+        ran.status.success() && said.contains("nothing answers"),
+        "a hand-over with nobody to ask failed, which fails the switch, or didn't say why: {said}"
+    );
+    // The relay may be running all the same, where a start would do nothing.
+    assert!(
+        said.contains("systemctl --user restart model-relay-agents"),
+        "a hand-over with nobody to ask didn't say to restart the relay: {said}"
+    );
+}
+
+/// A relay started before it could hand over, beside a control socket
+/// systemd holds for it, takes no ask: the reload passes within the ask's
+/// time, leaving it on the build it runs and saying to restart it.
+#[test]
+fn a_hand_over_nothing_takes_passes_in_good_time_saying_to_restart() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let control = folder.path().join("control.sock");
+    let _held = std::os::unix::net::UnixListener::bind(&control).expect("a socket held");
+
+    let began = Instant::now();
+    let ran = Command::new(env!("CARGO_BIN_EXE_model-relay"))
+        .arg("--hand-over")
+        .arg(&control)
+        .args(["--origin", "https://models.example"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("a hand-over runs");
+    let took = began.elapsed();
+
+    let said = said_of(&ran);
+    assert!(
+        ran.status.success() && said.contains("nothing took the ask"),
+        "a hand-over nothing took failed, which fails the switch, or didn't say why: {said}"
+    );
+    assert!(
+        said.contains("systemctl --user restart model-relay-agents"),
+        "a hand-over nothing took didn't say to restart the relay: {said}"
+    );
+    assert!(
+        took < Duration::from_secs(15),
+        "a hand-over nothing took waited {took:?}, past the ask's time"
     );
 }
 
@@ -2495,7 +3161,19 @@ async fn longer_begun(
     Bytes,
     Incoming,
 ) {
-    let (mut sender, connection) = pi_asks(&relay.socket).await;
+    longer_begun_on(&relay.socket, host).await
+}
+
+/// A `/longer` answer begun as `longer_begun`'s is, on `socket`.
+async fn longer_begun_on(
+    socket: &Path,
+    host: &str,
+) -> (
+    hyper::client::conn::http1::SendRequest<Full<Bytes>>,
+    Bytes,
+    Incoming,
+) {
+    let (mut sender, connection) = pi_asks(socket).await;
     let response = sender
         .send_request(request(host, "/longer", b""))
         .await

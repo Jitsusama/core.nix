@@ -30,19 +30,23 @@ public:
     // what its strings and objects hold beyond the heap; and `free`, of what
     // it holds, the resident pages with nothing in them, which could go
     // back to the kernel without moving anything, or -1 as `resident` is;
-    // `chunks`, what its
-    // chunks hold, large items aside; `collectsAt`, what they may hold
-    // before a miss in the free lists starts the collector; and
-    // `collectsOutsideAt`, what may be held outside before the collector
-    // starts. Read after a collection, live is what survived it.
+    // `chunks`, what its chunks hold, large items aside; `collectsAt`, what
+    // they may hold before a miss in the free lists starts the collector;
+    // and `collectsOutsideAt`, what may be held outside before the
+    // collector starts. Read after a collection, live is what survived it.
     Q_INVOKABLE QVariantMap weigh() const;
 
     // Where the heap stands against the collector, as weigh() says it but
     // without walking a chunk, so it's cheap enough to read as an opening
     // is asked: `chunks`, `collectsAt`, `outside` and `collectsOutsideAt`,
-    // in megabytes, and `collecting`, whether a collection is under way
-    // between its slices. Openings whose longest stall the collector ran
-    // in say it, read once their room is left: the room each limit had
+    // in megabytes; `roomsCapAt`, where the rooms alone cap the chunks
+    // before what the sweeps keep moves it, or -1 with no room left;
+    // `collectsBy`, which limit sets `collectsAt`: `sweep` (Qt's own, from
+    // what the last sweep kept), `room` (the room past what the chunks
+    // held), `rooms` (the two rooms' cap) or `kept` (that cap and what the
+    // sweeps kept since); and `collecting`, whether a collection is under
+    // way between its slices. Openings whose longest stall the collector
+    // ran in say it, read once their room is left: the room each limit had
     // as they began, which nothing else says.
     Q_INVOKABLE QVariantMap standing() const;
 
@@ -51,6 +55,24 @@ public:
     // timed from one reading to the next says how much of it was the
     // collector's (Joel's slowest keys waited on it, 2026-11-12).
     Q_INVOKABLE double collected() const;
+
+    // Starts a collection in Qt's own slices, as a miss in its free lists
+    // starts one, rather than all at once, as gc() runs one, and says
+    // whether it did: none starts while one is under way, Qt's or one
+    // asked here, nor while Qt holds the collector off, so asking again
+    // mid-cycle starts no second. The first slice runs here, and the event
+    // loop runs the rest (heap.cpp), so a key heard between them waits for
+    // one slice, not the whole collection. slicesEnded() is emitted once
+    // it's ended, however it ends: by its own slices, by one a miss steps on
+    // (qtdeclarative-collector-keeps-up.patch), or finished by gc().
+    Q_INVOKABLE bool collectInSlices();
+
+    // The collection collectInSlices() last started, so far: `total`, the
+    // collector's milliseconds in it; `longest`, the most of them in one
+    // slice, its first or one the event loop ran, which is what a key heard
+    // between them may wait for; and `slices`, how many those were. A
+    // slice a miss stepped on inside other work is in the total only.
+    Q_INVOKABLE QVariantMap slices() const;
 
     // What jemalloc, which Quickshell allocates through, holds outside the
     // heap, in megabytes: `used`, what's allocated and not yet freed;
@@ -144,18 +166,42 @@ public:
     // through every other property of the objects those reach. Every other
     // holder stays as it is, so memory it shares with another is kept by
     // that other. What an object nothing reaches holds, the sweep's
-    // anyway, isn't counted. It counts the heap's own items: the text a
-    // string keeps outside the heap, and what C++ keeps for an object the
-    // collector would delete, aren't counted, nor is the storage of an
-    // object of the holder's own file that only the holder keeps, a few
-    // bytes each, though all its values reach is. `held`, whether any property
-    // so named holds a value the heap keeps; `freed`, its megabytes;
+    // anyway, isn't counted. It counts the heap's own items, and the text
+    // their strings keep outside the heap that letting go would really
+    // free: text only those strings share is counted once, and text shared
+    // with a QString still reached beyond them, or one no collection has
+    // freed yet, isn't counted: the first keeps it, and the second can't
+    // be told apart from the first until a collection frees it.
+    // So it differs from weigh()'s `outside`, Qt's own count, which charges
+    // each string for its text whether it's shared or not. What C++ keeps
+    // for an object the collector would delete isn't counted, nor is the
+    // storage of an object of the holder's own file that only the holder
+    // keeps, a few bytes each, though all its values reach is.
+    // `held`, whether any property so named holds a value the heap keeps;
+    // `freed`, its megabytes; `outside`, the megabytes of that text;
     // `count`; `ms`; `said`, one line naming it, or saying no property
     // holds anything so named; and, only when one holds something,
     // `holder`. It marks with the collector's own marks and clears them, so
     // it answers `busy`, and `marked`, as holders() does.
     Q_INVOKABLE QVariantMap freedBy(const QString &holder) const;
 
+signals:
+    // The collection collectInSlices() started has ended (slices()).
+    void slicesEnded();
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
+    // Times one slice the event loop runs of a collection asked here, and
+    // says it's ended once none is under way.
+    void sliceRun(double ms);
+
     QJSEngine *engine;
+    // The collection asked here: whether its slices are still being timed,
+    // the collector's count as it began, its longest slice and how many.
+    bool slicing = false;
+    double slicedFrom = 0;
+    double longestSlice = 0;
+    int slicesRun = 0;
 };

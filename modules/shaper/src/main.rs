@@ -13,7 +13,7 @@
 //! round trip (src/trips.rs). Which tin a connection
 //! goes to, nftables decides from the cgroup of the socket that opened it
 //! (the table in nixos.nix): the shaper keeps that table's sets of cgroups
-//! current (src/classes.rs), and its queues on each uplink (src/qdisc.rs).
+//! current (src/classes/), and its queues on each uplink (src/qdisc.rs).
 //!
 //! `shaper --help`, and each command's, say what each takes
 //! (src/commands.rs); `SHAPER_HOSTS` stands for `--hosts`, and
@@ -64,10 +64,10 @@ use rate::{Bounds, Direction, float};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Write;
+use std::io::{self, Read, Write};
 use std::net::SocketAddrV4;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
+use std::process::{Child, Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
@@ -360,6 +360,10 @@ struct Shaped {
     /// The share of its lane the VPN riding the link is held to, while it
     /// waits inside its tunnel (src/tunnel.rs).
     vpn_share: f64,
+    /// The share at or under which the VPN's CAKE on this link stays at its
+    /// floor for what goes ahead of bulk (src/lanes.rs's `vpn_least`), or
+    /// none while no VPN rides it.
+    vpn_least: f64,
     /// The share of their split agents straight on the link are held to,
     /// while the VPN's flow waits beside what they send.
     agents_share: f64,
@@ -380,12 +384,13 @@ struct Shaped {
     /// The line its download is held under for a call, its own or its
     /// network's, as the last step read it (src/networks.rs).
     line: Option<u64>,
-    /// Whether the journal has been told the link's line (`line_said`).
-    line_told: bool,
+    /// Whether the journal has been told the link's line, and the line it
+    /// was told, kept through a step its network isn't known (`line_said`).
+    line_told: (bool, Option<u64>),
     /// What the controller held its download to at the last step, apart
     /// from a call's hold, and whether it left the download unlimited:
     /// what a follower takes (`hold_followers`).
-    asked_down: (u64, bool),
+    asked_down: Asked,
     /// The bytes the upload's CAKE had sent at its last good read, and at
     /// the last good read before the controller was last told, each with
     /// when it was read: what crossed the line, apart from the home
@@ -398,15 +403,20 @@ struct Shaped {
     split: lanes::Split,
     split_at: Option<f64>,
     straight_tins: qdisc::TinRates,
+    /// What the model relay sent and was kept at the last split of the
+    /// VPN riding the link, for its status; nothing while none rides it.
+    relayed: lanes::Relayed,
 }
 
 impl Shaped {
     /// Splits the upload between its lanes, at `t` seconds, from what
     /// Joel's and agents' straight on the link carried and hold, and what
-    /// Joel sent inside the VPN riding it and its agents hold, `inside`;
-    /// and puts the split on the link's classes when one moved. Answers
-    /// the VPN's class's rate, in kbit/s.
-    fn share_lanes(&mut self, inside: (f64, lanes::Agents), t: f64) -> f64 {
+    /// Joel sent inside the VPN riding it and its agents hold, `inside`,
+    /// with the least lane the VPN needs for the model relay and what the
+    /// relay sent direct, `relay`, in kbit/s (`lanes::relay_lane`); and
+    /// puts the split on the link's classes when one moved. Answers the
+    /// VPN's class's rate, in kbit/s.
+    fn share_lanes(&mut self, inside: (f64, lanes::Agents), relay: (f64, f64), t: f64) -> f64 {
         let json = sh(&words(&format!(
             "tc -s -j qdisc show dev {}",
             self.uplink.name
@@ -415,10 +425,11 @@ impl Shaped {
         let tins = qdisc::tins(&json);
         self.straight_tins
             .take(tins.iter().map(|tin| tin.bytes).collect(), t);
-        let joel = self
-            .straight_tins
-            .kbit()
-            .map_or(0.0, |k| float(k.best + k.video + k.voice));
+        // The relay's calls sent direct leave by these tins, but they're
+        // the VPN's to carry, not Joel's.
+        let joel = self.straight_tins.kbit().map_or(0.0, |k| {
+            lanes::joel_straight((float(k.best), float(k.video + k.voice)), relay.1)
+        });
         let bulk = tins
             .first()
             .map_or_else(lanes::Agents::default, |tin| lanes::Agents {
@@ -434,6 +445,7 @@ impl Shaped {
             agents_straight: bulk,
             agents_vpn: inside.1,
             agents_held: lanes::held_to(self.agents_share),
+            relay_lane: relay.0,
         };
         let dt = self.split_at.replace(t).map_or(1.0, |at| t - at);
         let split = self.lanes.split(&seen, dt);
@@ -739,6 +751,7 @@ fn start(
         ahead_us: 0,
         vpn_reads: (0, 0),
         vpn_share: 1.0,
+        vpn_least: 0.0,
         agents_share: 1.0,
         split_agents_share: 1.0,
         drops: None,
@@ -747,14 +760,18 @@ fn start(
         download: Download::Turned,
         room: room::Room::default(),
         line: None,
-        line_told: false,
-        asked_down: (down, true),
+        line_told: (false, None),
+        asked_down: Asked {
+            down,
+            unlimited: true,
+        },
         sent_read: None,
         sent_told: None,
         lanes,
         split,
         split_at: None,
         straight_tins: qdisc::TinRates::default(),
+        relayed: lanes::Relayed::default(),
     };
     shaped.read_upload();
     Some(shaped)
@@ -1122,6 +1139,7 @@ fn primary_after<V>(
 fn local(shaped: &BTreeMap<String, Shaped>, vpns: &BTreeMap<String, Vpn>) -> classes::Local {
     let mut local = classes::Local::default();
     local.links.extend(vpns.keys().cloned());
+    local.vpn_links.extend(vpns.keys().cloned());
     local
         .marks
         .extend(vpns.values().filter_map(|v| v.mark.clone()));
@@ -1154,42 +1172,38 @@ const CALL_EVERY: Duration = Duration::from_secs(2);
 /// until a-call-is-on answers again (download hold round 2's F2 and F20).
 const CALL_UNSURE: Duration = Duration::from_secs(60);
 
-/// Whether a call is on in any account, as a-call-is-on last said, when it
-/// was last asked, since when it hasn't answered, and whether a call was
-/// taken to have ended for its silence.
+/// How long a-call-is-on may take before it's stopped and taken as unable
+/// to answer. It takes about 40 ms, and two seconds more while something
+/// records, since it counts a recording that goes on (a-call-is-on's
+/// `STARTS_AFTER`), so one past ten has hung, as on a PipeWire that
+/// doesn't answer.
+const CALL_LONGEST: Duration = Duration::from_secs(10);
+
+/// Whether a call is on in any account, as a-call-is-on last said, since
+/// when it hasn't answered, whether a call was taken to have ended for its
+/// silence, and the asking under way.
 #[derive(Default)]
 struct Call {
     on: bool,
-    asked: Option<Instant>,
     unsure: Option<Instant>,
     unheard: bool,
+    asking: Asking,
 }
 
 impl Call {
-    /// Asks a-call-is-on again once `CALL_EVERY` has passed, says so in the
-    /// journal when the answer changes, and gives the `calling` set's
-    /// members. When it can't tell, what was last known stands, for under
-    /// `CALL_UNSURE`, after which a call is taken to have ended. It asks
-    /// about this machine alone (`--here`), since the set holds this
-    /// machine's own UDP: a call on a laptop beside it would only put this
-    /// machine's traffic ahead of the laptop's call on the same uplink.
-    fn heed(&mut self, now: Instant, users: &Path) -> Vec<String> {
-        if self.asked.is_none_or(|at| now - at >= CALL_EVERY) {
-            self.asked = Some(now);
-            let asked = Command::new("a-call-is-on")
-                .arg("--here")
-                .arg(users)
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-            let on = match asked.map(|s| s.code()) {
-                Ok(Some(0)) => Some(true),
-                Ok(Some(1)) => Some(false),
-                _ => None,
-            };
-            if let Some(said) = self.answered(on, now) {
-                eprintln!("{said}");
-            }
+    /// Takes what asking whether a call is on gave this step, `heard`:
+    /// none while no answer has come, and otherwise a-call-is-on's answer,
+    /// none within it where it couldn't tell. It says so in the journal
+    /// when the answer changes, and gives the `calling` set's members.
+    /// When it can't tell, what was last known stands, for under
+    /// `CALL_UNSURE`, after which a call is taken to have ended, though
+    /// typed turns go as if one may be on until it answers
+    /// (`may_be_on_for_typed`).
+    fn heed(&mut self, now: Instant, heard: Answer) -> Vec<String> {
+        if let Answer::Said(on) = heard
+            && let Some(said) = self.answered(on, now)
+        {
+            eprintln!("{said}");
         }
         classes::calling(self.on)
     }
@@ -1199,11 +1213,20 @@ impl Call {
     /// What was last known stands through answers missed for under
     /// `CALL_UNSURE`, and a call is taken to have ended after that. The
     /// pin's rounds, held off meanwhile, are said to go again once it
-    /// answers that no call is on (download hold round 3's F4).
+    /// answers that no call is on (download hold round 3's F4). With no
+    /// call known, the first answer missed is said, since typed turns then
+    /// go as best effort, and so is the answer that ends it.
     fn answered(&mut self, on: Option<bool>, now: Instant) -> Option<&'static str> {
         let Some(on) = on else {
+            let first = self.unsure.is_none();
             let since = *self.unsure.get_or_insert(now);
-            if !self.on || now.saturating_duration_since(since) < CALL_UNSURE {
+            if !self.on {
+                return first.then_some(
+                    "a-call-is-on can't answer, so a call may be on, and typed turns go as \
+                     best effort until it answers",
+                );
+            }
+            if now.saturating_duration_since(since) < CALL_UNSURE {
                 return None;
             }
             self.on = false;
@@ -1213,12 +1236,19 @@ impl Call {
                  and the VPN's pin starts no round of probes until it answers",
             );
         };
-        self.unsure = None;
+        let was_unsure = self.unsure.take().is_some();
         let was_unheard = std::mem::take(&mut self.unheard);
         if on == self.on {
-            return was_unheard.then_some(
-                "a-call-is-on answers again with no call on, so the pin's rounds go again",
-            );
+            return if was_unheard {
+                Some("a-call-is-on answers again with no call on, so the pin's rounds go again")
+            } else if was_unsure && !on {
+                Some(
+                    "a-call-is-on answers again with no call on, so typed turns go as video \
+                     again",
+                )
+            } else {
+                None
+            };
         }
         self.on = on;
         Some(if on {
@@ -1233,6 +1263,137 @@ impl Call {
     fn may_be_on(&self) -> bool {
         self.on || self.unheard
     }
+
+    /// Whether a call may be on, for where a typed turn goes: as
+    /// `may_be_on`, and too from the first answer a-call-is-on misses with
+    /// no call known until it answers again. Sent as video meanwhile, a
+    /// typed turn would go beside a call nothing sees for as long as
+    /// a-call-is-on stays broken, and as best effort it goes as it did
+    /// before typed turns went as video. The VPN's pin keeps to
+    /// `may_be_on`, unchanged, holding its rounds off only for a call it
+    /// knew of that went silent.
+    fn may_be_on_for_typed(&self) -> bool {
+        self.may_be_on() || self.unsure.is_some()
+    }
+}
+
+/// a-call-is-on while it runs, from when, when it was last started, and
+/// why it last couldn't answer. The shaper never waits for it: while a
+/// program records, a-call-is-on takes two seconds to answer, and waited
+/// on, it would hold the shaper's 200 ms steps through every call (shaper
+/// hears calls round 1's F13).
+#[derive(Default)]
+struct Asking {
+    running: Option<(Child, Instant)>,
+    started: Option<Instant>,
+    why: Option<String>,
+}
+
+/// What asking whether a call is on gave at a step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    /// a-call-is-on still runs, or isn't due to be asked.
+    Awaited,
+    /// a-call-is-on answered: whether a call is on, or none where it
+    /// couldn't tell.
+    Said(Option<bool>),
+}
+
+impl Asking {
+    /// What asking gave at `now`. It starts a-call-is-on, by `start`, once
+    /// `CALL_EVERY` has passed since it last started, takes its answer in
+    /// a later step once it has exited, and stops one that has run
+    /// `CALL_LONGEST`, which couldn't tell.
+    fn poll(&mut self, now: Instant, start: impl FnOnce() -> io::Result<Child>) -> Answer {
+        if let Some((child, since)) = &mut self.running {
+            let (on, why) = match child.try_wait() {
+                Ok(Some(status)) => match meaning(status.code()) {
+                    Some(on) => (Some(on), None),
+                    None => (None, Some(said_on(child))),
+                },
+                Ok(None) if now.saturating_duration_since(*since) < CALL_LONGEST => {
+                    return Answer::Awaited;
+                }
+                Ok(None) | Err(_) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    (
+                        None,
+                        Some(format!("it ran past {}s", CALL_LONGEST.as_secs())),
+                    )
+                }
+            };
+            self.running = None;
+            self.say_why(why);
+            return Answer::Said(on);
+        }
+        if self
+            .started
+            .is_some_and(|at| now.saturating_duration_since(at) < CALL_EVERY)
+        {
+            return Answer::Awaited;
+        }
+        self.started = Some(now);
+        match start() {
+            Ok(child) => {
+                self.running = Some((child, now));
+                Answer::Awaited
+            }
+            Err(error) => {
+                self.say_why(Some(format!("it couldn't start: {error}")));
+                Answer::Said(None)
+            }
+        }
+    }
+
+    /// Says in the journal why a-call-is-on couldn't answer, once for each
+    /// reason, so the reason it never answered can't hide again (shaper
+    /// hears calls round 1's F18).
+    fn say_why(&mut self, why: Option<String>) {
+        if let Some(why) = &why
+            && self.why.as_ref() != Some(why)
+        {
+            eprintln!("a-call-is-on couldn't answer: {why}");
+        }
+        self.why = why;
+    }
+}
+
+/// What a-call-is-on's exit code says: a call is on, none is, or none
+/// where it couldn't tell.
+fn meaning(code: Option<i32>) -> Option<bool> {
+    match code {
+        Some(0) => Some(true),
+        Some(1) => Some(false),
+        _ => None,
+    }
+}
+
+/// What a-call-is-on said on its way out, its last line, or that it said
+/// nothing.
+fn said_on(child: &mut Child) -> String {
+    let mut said = String::new();
+    if let Some(err) = child.stderr.as_mut() {
+        let _ = err.take(4096).read_to_string(&mut said);
+    }
+    said.lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .map_or_else(|| "it said nothing".into(), str::to_owned)
+}
+
+/// Starts a-call-is-on, which says whether a call is on in any account. It
+/// asks about this machine alone (`--here`), since the `calling` set holds
+/// this machine's own UDP: a call on a laptop beside it would only put
+/// this machine's traffic ahead of the laptop's call on the same uplink.
+fn ask_here(users: &Path) -> io::Result<Child> {
+    Command::new("a-call-is-on")
+        .arg("--here")
+        .arg(users)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
 }
 
 /// Each set's members at this step: the slices as they stand, the sessions
@@ -1245,10 +1406,29 @@ fn sorted(
     now: Instant,
 ) -> classes::Sets {
     let mut sets = classes::read(&options.cgroups);
-    (sets.bulk5, sets.typed5) = classes::by_typing(&options.cgroups, sessions);
-    sets.calling = call.heed(now, &options.users);
+    let typed;
+    (sets.bulk5, typed) = classes::by_typing(&options.cgroups, sessions);
+    let heard = call.asking.poll(now, || ask_here(&options.users));
+    place_for_the_call(&mut sets, typed, call, now, heard);
     sets.first = first.heed(&options.cgroups, &options.users);
     sets
+}
+
+/// Hears whether a call is on, by what asking gave, `heard`, and puts the
+/// units running a typed turn, `typed`, where that says. It hears first, so a call that
+/// starts this step takes a typed turn out of the video tin this step too,
+/// and it places them by whether a call may be on, so a call a-call-is-on
+/// has gone silent on still keeps them out of it (model calls ahead round
+/// 2's F25 and F29), as does a-call-is-on that can't answer at all.
+fn place_for_the_call(
+    sets: &mut classes::Sets,
+    typed: Vec<String>,
+    call: &mut Call,
+    now: Instant,
+    heard: Answer,
+) {
+    sets.calling = call.heed(now, heard);
+    classes::place_typed(sets, typed, call.may_be_on_for_typed());
 }
 
 /// Runs each of `texts` through nft as a transaction of its own, so one
@@ -1312,7 +1492,9 @@ fn started_live(options: &Options) -> live::Live {
     live
 }
 
-fn run(options: &Options) -> Result<(), Failure> {
+/// Makes the state and runtime folders, and takes away what earlier
+/// shapers kept there that nothing reads now.
+fn start_afresh(options: &Options) {
     let _ = fs::create_dir_all(&options.state);
     let _ = fs::create_dir_all(&options.runtime);
     // Where each network's rates were kept from one stay to the next, by
@@ -1321,6 +1503,10 @@ fn run(options: &Options) -> Result<(), Failure> {
     for kept in ["connections.json", "learned.json", "learned.json.new"] {
         let _ = fs::remove_file(options.state.join(kept));
     }
+}
+
+fn run(options: &Options) -> Result<(), Failure> {
+    start_afresh(options);
     let (send, echoes): (_, Receiver<Echo>) = channel();
     let mut shaped: BTreeMap<String, Shaped> = BTreeMap::new();
     let began = Instant::now();
@@ -1338,8 +1524,14 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut last_resent: Option<(u64, Instant)> = None;
     let mut heard: BTreeMap<String, Heard> = BTreeMap::new();
     let mut up_tins = qdisc::TinRates::default();
+    let mut relay = rate::Counted::default();
+    let mut direct = rate::Counted::default();
     let mut primary: Option<String> = None;
+    let mut seen = classes::agents::Seen::default();
     let mut call = Call::default();
+    // Whether the last sets let a typed turn go as video, which tells its
+    // video from a call's (src/realtime.rs).
+    let mut typed_lifted = false;
     let mut live = started_live(options);
     // Each network's ceiling holds its links whatever the controller asks,
     // or before it asks anything (`led`), and so does its house's.
@@ -1372,20 +1564,17 @@ fn run(options: &Options) -> Result<(), Failure> {
             }
             primary = primary_after(order.as_deref(), &shaped, primary);
             let rides = primary.as_ref().and_then(|p| shaped.get_mut(p));
-            let read = follow_vpns(&mut vpns, &options.vpns, rides, (up_tins.kbit(), t));
+            let inside = (up_tins.kbit(), (relay.kbit(), direct.kbit()), t);
+            let read = follow_vpns(&mut vpns, &options.vpns, rides, inside);
             // A restart left the old shaper's queues; once this one has
             // taken up the links and VPNs it shapes, the rest go.
             if !swept && may_sweep(read, order.as_deref(), &shaped) {
                 swept = true;
                 sweep(&held(&shaped, &vpns.0));
             }
-            for (name, s) in &mut shaped {
-                if primary.as_ref() != Some(name) {
-                    s.share_lanes((0.0, lanes::Agents::default()), t);
-                }
-            }
+            unshare_all_but(&mut shaped, primary.as_ref(), t);
             reach = local(&shaped, &vpns.0);
-            watch_real_time(&mut shaped, (now - began).as_secs_f64());
+            watch_real_time(&mut shaped, (now - began).as_secs_f64(), typed_lifted);
             live.tune(live::trial(&options.trial));
             tell_live(
                 &mut live,
@@ -1399,8 +1588,11 @@ fn run(options: &Options) -> Result<(), Failure> {
         // step. nixos-rebuild loads the table afresh on a switch, empty, so
         // the sets are also written every few seconds, changed or not.
         let sets = sorted(options, &sessions, &mut call, &mut first, now);
+        seen.heed(&sets, t, counters);
+        typed_lifted = !sets.typed_video5.is_empty();
         let rides = primary.as_ref().and_then(|p| shaped.get_mut(p));
-        read_vpns(&vpns.0, (&mut heard, &mut up_tins), rides, t);
+        let relayed = (&mut relay, &mut direct);
+        read_vpns(&vpns.0, (&mut heard, &mut up_tins, relayed), rides, t);
         let on_a_call = call.may_be_on();
         let text = [
             classes::transaction(TABLE, &sets, &reach),
@@ -1415,16 +1607,34 @@ fn run(options: &Options) -> Result<(), Failure> {
         let (house, steady) = most.house(Instant::now());
         let ceilings = (&most.written, &house, steady);
         step_links(&mut shaped, &mut live, ceilings, (call.on, &most.lines));
-        hold_followers(&mut shaped);
+        // Until a start has read the recorder's backlog, a follower keeps
+        // the hold `start` gave it too: its leader's asked rates are still
+        // start's, which would send its download straight in (a start
+        // hears its stop round 2's F15).
+        if live.caught_up() {
+            hold_followers(&mut shaped);
+        }
         let heard = live.heard().map(|(link, mut h)| {
             h.up_tins_kbit = up_tins.kbit();
             (link, h)
         });
-        write_status(&options.runtime, &shaped, heard.as_ref());
+        write_status(&options.runtime, &shaped, heard.as_ref(), seen.said());
         if let Some(second) = live.traced() {
             traces.write(&traced(second, &shaped, &house));
         }
         thread::sleep(STEP);
+    }
+}
+
+/// Gives every link but the primary, which no VPN rides, no lanes to
+/// split and no relay to make room for, at `t` seconds.
+fn unshare_all_but(shaped: &mut BTreeMap<String, Shaped>, primary: Option<&String>, t: f64) {
+    for (name, s) in shaped {
+        if primary != Some(name) {
+            s.share_lanes((0.0, lanes::Agents::default()), (0.0, 0.0), t);
+            s.vpn_least = 0.0;
+            s.relayed = lanes::Relayed::default();
+        }
     }
 }
 
@@ -1548,12 +1758,17 @@ fn since(before: Option<u64>, now: u64) -> u64 {
 
 /// Counts each VPN's CAKE at every step, at `t` seconds: whether any held
 /// a queue, and what they dropped, are counted to the primary uplink they
-/// ride, whose queue it is, and what each of their tins sent to `tins`.
-/// The VPN's tins are read rather than the uplink's, where the tunnel's
-/// packets all wait in best effort, whatever class they carry.
+/// ride, whose queue it is, and what each of their tins sent to `tins`,
+/// with what the model relay sent inside them and outside them to
+/// `relay`. The VPN's tins are read rather than the uplink's, where the
+/// tunnel's packets all wait in best effort, whatever class they carry.
 fn read_vpns(
     vpns: &BTreeMap<String, Vpn>,
-    (heard, tins): (&mut BTreeMap<String, Heard>, &mut qdisc::TinRates),
+    (heard, tins, (relay, direct)): (
+        &mut BTreeMap<String, Heard>,
+        &mut qdisc::TinRates,
+        (&mut rate::Counted, &mut rate::Counted),
+    ),
     primary: Option<&mut Shaped>,
     t: f64,
 ) {
@@ -1581,11 +1796,30 @@ fn read_vpns(
         }
     }
     tins.take(sent, t);
+    // Read beside the tins, so the relay's rates span the same seconds.
+    // With no VPN all it sends is direct, and none of it is the VPN's to
+    // carry, so neither is read.
+    let counted = |name: &str| {
+        let counter = format!("nft -j list counter inet {TABLE} {name}");
+        (!vpns.is_empty())
+            .then(|| sh(&words(&counter)).ok())
+            .flatten()
+            .as_deref()
+            .and_then(cost::counter_bytes)
+    };
+    relay.take(counted(lanes::RELAY_COUNTER), t);
+    direct.take(counted(lanes::RELAY_DIRECT_COUNTER), t);
     if let Some(s) = primary {
         s.vpn_reads.0 += read.0;
         s.vpn_reads.1 += read.1;
         s.dropped += dropped;
     }
+}
+
+/// What every counter in the shaper's table has counted, as nft prints
+/// it, read in one call, or none where nft couldn't say.
+fn counters() -> Option<String> {
+    sh(&words(&format!("nft -j list counters table inet {TABLE}"))).ok()
 }
 
 /// The mark a VPN's own packets carry, read from the routing rules.
@@ -1603,32 +1837,13 @@ fn moved(applied: Option<u64>, kbit: u64) -> bool {
 
 /// The VPNs the shaper holds, with what their packets cost the uplink past
 /// their count.
-type Vpns = (BTreeMap<String, Vpn>, cost::Cost);
+type Vpns = (BTreeMap<String, Vpn>, cost::Cost, lanes::Relay);
 
-/// Keeps a CAKE on each VPN that's there, each way: up, under the class
-/// the primary uplink's lanes give the VPNs riding it, less what their own
-/// packets cost the uplink past what their CAKE counts; down, at a share
-/// of the uplink's rate. Splits the primary uplink's lanes on the way,
-/// from what was sent inside the VPNs, `inside`, and what their bulk
-/// holds. Lets go of one that's gone or has no uplink to ride. What a VPN
-/// receives goes straight in, past its IFB, while the uplink's does. Read
-/// at `t` seconds. Gives whether every VPN there was taken up: one whose
-/// read failed is left as it was, and one with no link to ride is let go.
-fn follow_vpns(
-    (applied, spent): &mut Vpns,
-    names: &[String],
-    primary: Option<&mut Shaped>,
-    (inside, t): (Option<qdisc::Tins>, f64),
-) -> bool {
-    let mut every_read = true;
-    let read: Vec<String> = applied
-        .keys()
-        .map(|name| sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default())
-        .collect();
-    let counted: Option<u64> = read.iter().map(|json| qdisc::counted_bytes(json)).sum();
-    // The drops are counted only while every VPN's CAKE was read, so one
-    // missed reads as a fresh count rather than a press.
-    let agents = read.iter().map(|json| qdisc::bulk(json)).fold(
+/// What the VPNs' bulk tins hold, summed from each CAKE's `read` JSON. The
+/// drops are counted only while every VPN's CAKE was read, so one missed
+/// reads as a fresh count rather than a press.
+fn bulk_of(read: &[String]) -> lanes::Agents {
+    read.iter().map(|json| qdisc::bulk(json)).fold(
         lanes::Agents {
             dropped: Some(0),
             ..lanes::Agents::default()
@@ -1644,15 +1859,33 @@ fn follow_vpns(
                 ..all
             },
         },
-    );
-    let joel = inside.map_or(0.0, |k| float(k.best + k.video + k.voice));
-    let base = primary.map(|s| {
-        let vpn = s.share_lanes((joel, agents), t);
-        // Held under its tunnel's pace while it waits inside it, so the
-        // queue stands in this CAKE; agents' direct lane borrows the rest.
-        let held = vpn * lanes::VPN_HELD * s.vpn_share;
-        (rate::whole(held), s.applied.1, s.download.straight())
-    });
+    )
+}
+
+/// Keeps a CAKE on each VPN that's there, each way: up, under the class
+/// the primary uplink's lanes give the VPNs riding it, less what their own
+/// packets cost the uplink past what their CAKE counts; down, at a share
+/// of the uplink's rate. Splits the primary uplink's lanes on the way,
+/// from what was sent inside the VPNs ahead of bulk, `inside`, the model
+/// relay's part of it and what it sent outside them, `relay`, and what
+/// their bulk holds. Lets go of one that's gone or has no uplink to ride.
+/// What a VPN receives goes straight in, past its IFB, while the uplink's
+/// does. Read at `t` seconds. Gives whether every VPN there was taken up:
+/// one whose read failed is left as it was, and one with no link to ride
+/// is let go.
+fn follow_vpns(
+    (applied, spent, pressing): &mut Vpns,
+    names: &[String],
+    primary: Option<&mut Shaped>,
+    (inside, (relay, direct), t): (Option<qdisc::Tins>, (Option<u64>, Option<u64>), f64),
+) -> bool {
+    let mut every_read = true;
+    let read: Vec<String> = applied
+        .keys()
+        .map(|name| sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default())
+        .collect();
+    let counted: Option<u64> = read.iter().map(|json| qdisc::counted_bytes(json)).sum();
+    let agents = bulk_of(&read);
     let carried = sh(&words(&format!(
         "nft -j list counter inet {TABLE} {}",
         cost::COUNTER
@@ -1664,6 +1897,31 @@ fn follow_vpns(
         (Some(carried), Some(counted)) => spent.sample(carried, counted, t),
         _ => 0,
     };
+    // Joel's and agents' model calls, counted up to the floor's most (F46).
+    let ahead = inside.map_or(0.0, |k| float(k.best + k.video + k.voice));
+    let relay = relay.map_or(0.0, float);
+    let direct = direct.map_or(0.0, float);
+    let best = inside.map_or(0.0, |k| float(k.best));
+    let relayed = pressing.read(qdisc::best_dropped(&read), relay, best);
+    let given = applied.values().map(|v| float(v.up)).reduce(f64::max);
+    // The relay's part of the floor this second, as `vpn_given` keeps it
+    // below, so the split gives the lane it needs: split without it, a
+    // pressed tin raised a floor the lane had already capped.
+    let kept = lanes::relay_kept(relayed.0, given, relayed.1);
+    let needs = (lanes::relay_lane(kept, float(extra), direct), direct);
+    let base = primary.map(|s| {
+        let vpn = s.share_lanes((lanes::joel_inside(ahead, relay), agents), needs, t);
+        s.relayed = lanes::Relayed {
+            kept,
+            direct,
+            pressed: relayed.1,
+        };
+        // Held under its tunnel's pace while it waits inside it, so the
+        // queue stands in this CAKE; agents' direct lane borrows the rest.
+        let (held, least) = lanes::vpn_given(vpn, s.vpn_share, ahead, relayed, given, float(extra));
+        s.vpn_least = least;
+        (rate::whole(held), s.applied.1, s.download.straight())
+    });
     for name in names {
         let dir = Path::new("/sys/class/net").join(name);
         let index = read_number(&dir.join("ifindex")).and_then(|i| u32::try_from(i).ok());
@@ -1673,7 +1931,7 @@ fn follow_vpns(
             continue;
         };
         let ifb = qdisc::ifb(index);
-        let up = up.saturating_sub(extra).max(FLOOR.up);
+        let up = up.max(FLOOR.up);
         let down = qdisc::vpn_rate(down).max(FLOOR.down);
         let was = applied.get(name);
         // A VPN brought back up is a new device, with a new index.
@@ -1817,9 +2075,10 @@ fn look(
 }
 
 /// Follows whether real-time traffic crosses each link, from the packets
-/// its video tins sent each way, for its status, and tells the journal
-/// when that changes.
-fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64) {
+/// its video tins sent each way, and whether a typed turn's may be all of
+/// it, from whether the sets let one go as video, `typed_lifted`, for its
+/// status, and tells the journal when that changes.
+fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64, typed_lifted: bool) {
     for (name, s) in shaped {
         let packets = [&s.uplink.name, &s.ifb]
             .iter()
@@ -1828,13 +2087,13 @@ fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64) {
                     .map_or(0, |json| qdisc::video_packets(&json))
             })
             .sum();
-        let was = s.real_time.flows();
-        let live = s.real_time.count(packets, t);
-        if live != was {
-            if live {
-                eprintln!("{name}: real-time traffic flows now");
+        let was = s.real_time.flowing();
+        let flowing = s.real_time.count(packets, t, typed_lifted);
+        if flowing != was {
+            if let Some(said) = flowing.said() {
+                eprintln!("{name}: {said}");
             } else {
-                // Worded apart from the line it ends, which the VM tests
+                // Worded apart from the lines it ends, which the VM tests
                 // look for.
                 eprintln!("{name}: the real-time traffic stopped");
             }
@@ -1842,15 +2101,57 @@ fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64) {
     }
 }
 
-/// What a follower takes from the link it follows (`hold_followers`): its
-/// upload's rate and most, what the controller asked of its download and
-/// whether it left it unlimited, and its steady ceiling.
-#[derive(Clone, Copy)]
-struct Leader {
+/// What a link gives the links following it (`hold_followers`): its
+/// upload's rate and the most its CAKE is told, what the controller asked
+/// of its download and whether it left it unlimited (`Shaped::asked_down`),
+/// and its steady ceiling (a link's own line round 8's F2 and F6).
+struct Followed {
     up: u64,
-    asked_down: (u64, bool),
-    most: u64,
+    up_most: u64,
+    asked_down: Asked,
     under: Option<u64>,
+}
+
+/// What a follower is held to (`taken`): its upload's rate and the most
+/// its CAKE is told, its download's rate and whether it goes straight in,
+/// and its steady ceiling.
+#[derive(Debug, PartialEq, Eq)]
+struct Taken {
+    up: u64,
+    up_most: u64,
+    down: (u64, bool),
+    under: Option<u64>,
+}
+
+/// What a follower takes from the link it `follows`, under its own call's
+/// `room` and its own link's `most` each way: the leader's upload rate and
+/// steady ceiling, so the two together are held under it exactly, and
+/// what the controller asked of the leader's download, held under the
+/// follower's room, never the leader's. Its download and the most its
+/// upload's CAKE is told are no more than the follower's own link carries
+/// (a link's own line round 7's F5 and F12); its upload rate and steady
+/// ceiling are the leader's as they stand, which may pass it (ceilings
+/// named apart round 2's F12). A leader the controller
+/// leaves unlimited is told its own link's most,
+/// which says nothing of the follower's, so the follower takes its own
+/// most then, under its room: a cable's wire never holds the Wi-Fi
+/// following it (a link's own line round 9's F2).
+fn taken(follows: &Followed, room: Option<u64>, most: Held) -> Taken {
+    let asked = if follows.asked_down.unlimited {
+        Asked {
+            down: most.down,
+            unlimited: true,
+        }
+    } else {
+        follows.asked_down
+    };
+    let (down, straight) = held_down(asked, room);
+    Taken {
+        up: follows.up,
+        up_most: follows.up_most.min(most.up),
+        down: (down.min(most.down), straight),
+        under: follows.under,
+    }
 }
 
 /// Holds each follower to its leader's rates; its own pings still say its
@@ -1863,36 +2164,32 @@ struct Leader {
 /// judged against the lower of its leader's ceiling and its own, so its
 /// CAKE is never told a rate its own link can't carry.
 fn hold_followers(shaped: &mut BTreeMap<String, Shaped>) {
-    let rates: BTreeMap<String, Leader> = shaped
+    let followed: BTreeMap<String, Followed> = shaped
         .iter()
         .map(|(n, s)| {
-            let leader = Leader {
+            let gives = Followed {
                 up: s.up.rate,
+                up_most: s.up.bounds.max,
                 asked_down: s.asked_down,
-                most: s.up.bounds.max,
                 under: s.under,
             };
-            (n.clone(), leader)
+            (n.clone(), gives)
         })
         .collect();
     for s in shaped.values_mut() {
-        let leader = s.follows.as_ref().and_then(|l| rates.get(l));
-        if let Some(&Leader {
-            up,
-            asked_down,
-            most,
-            under,
-        }) = leader
-        {
-            let (down, straight) = held_down(asked_down, s.room.held());
-            s.up.rate = up;
-            s.down.rate = down;
-            // A follower takes its leader's ceiling, so the two together
-            // are held under it exactly too.
-            s.under = under;
-            apply(s, most.min(s.up.bounds.max));
-            go_straight(s, straight);
-        }
+        let Some(follows) = s.follows.as_ref().and_then(|l| followed.get(l)) else {
+            continue;
+        };
+        let most = Held {
+            up: s.up.bounds.max,
+            down: s.down.bounds.max,
+        };
+        let held = taken(follows, s.room.held(), most);
+        s.up.rate = held.up;
+        s.down.rate = held.down.0;
+        s.under = held.under;
+        apply(s, held.up_most);
+        go_straight(s, held.down.1);
     }
 }
 
@@ -1902,14 +2199,17 @@ fn hold_followers(shaped: &mut BTreeMap<String, Shaped>) {
 /// `was`, so a link whose name its network's line doesn't match is seen
 /// to take none (a link's own line round 1's F14). A link named by itself
 /// waits for its router to answer, so its line isn't said to be none
-/// before its network is known (round 3's F2, F12 and F17).
+/// before its network is known (round 3's F2, F12 and F17), and what was
+/// told before it lost its router's name is kept, so a move through an
+/// unnamed step to a network declaring none is said (round 4's F1, F4,
+/// F5, F8 and F10). A link no router ever names says nothing of its line.
 fn line_said(
     (name, network): (&str, &str),
     (told, was): (bool, Option<u64>),
     now: Option<u64>,
-) -> (bool, Option<String>) {
+) -> ((bool, Option<u64>), Option<String>) {
     if pin::unnamed(network) {
-        return (told, None);
+        return ((told, was), None);
     }
     let said = (!told || was != now).then(|| match now {
         Some(line) => {
@@ -1917,25 +2217,49 @@ fn line_said(
         }
         None => format!("{name}: no line is declared for the download, so a call holds none"),
     });
-    (true, said)
+    ((true, now), said)
+}
+
+/// What the controller asked of a link's download at a step, apart from
+/// a call's hold: the rate it held it to, and whether it left it unlimited
+/// (a link's own line round 8's F6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Asked {
+    down: u64,
+    unlimited: bool,
+}
+
+impl Asked {
+    /// What the controller's `rates` ask of a download held to `down`: one
+    /// it gives no rate goes unlimited.
+    fn of(down: u64, rates: replay::Rates) -> Self {
+        Self {
+            down,
+            unlimited: rates.down.is_none(),
+        }
+    }
 }
 
 /// What a link's download is held to, and whether it goes straight in,
-/// given what the controller holds it to and whether it leaves it
-/// unlimited, and a call's `room`: under both, never over what the
-/// controller asks, and straight in only where neither holds it.
-fn held_down((down, unheld): (u64, bool), room: Option<u64>) -> (u64, bool) {
+/// given what the controller `asked` of it and a call's `room`: under
+/// both, never over what the controller asks, and straight in only where
+/// neither holds it.
+fn held_down(asked: Asked, room: Option<u64>) -> (u64, bool) {
     (
-        lower(Some(down), room).unwrap_or(down),
-        unheld && room.is_none(),
+        lower(Some(asked.down), room).unwrap_or(asked.down),
+        asked.unlimited && room.is_none(),
     )
 }
 
 /// One step of the controller, `live`, over every uplink that leads its
-/// router: a follower takes its leader's rates after. While a call is on,
-/// `calling`, a link whose network declares its download's line in
-/// `lines` is given the call's room under it (src/room.rs), under
-/// whatever the controller asks.
+/// router: a follower takes its leader's rates after. Each link takes its
+/// own download line from `lines`, or its network's where it has none
+/// (`networks::line_of`), and the journal says it as it changes
+/// (`line_said`). While a call is on, `calling`, a leader under a line is
+/// given the call's room as its download fills it (`room::Room::step`),
+/// under whatever the controller asks, and a follower under one is held
+/// at its room for the whole call (`room::Room::follow`; a link's own
+/// line round 9's F4).
 fn step_links(
     shaped: &mut BTreeMap<String, Shaped>,
     live: &mut live::Live,
@@ -1957,10 +2281,19 @@ fn step_links(
     // rates, the reason and the VPN's share judge the recorder's silence
     // alike.
     let now = SystemTime::now();
-    let (link, rates) = match live.poll(now) {
-        Some((link, rates)) => (Some(link.to_string()), rates),
-        None => (None, replay::Rates::default()),
-    };
+    // The VPN's hold judges its wait knowing where its cuts stop lowering
+    // the CAKE (src/tunnel.rs).
+    live.vpn_floor(shaped.values().map(|s| s.vpn_least).fold(0.0, f64::max));
+    let polled = live
+        .poll(now)
+        .map(|(link, rates)| (Some(link.to_string()), rates));
+    // Until a start has read the recorder's backlog, each link keeps the
+    // hold `start` gave it, rather than going at its whole rate while no
+    // link is named (a start hears its stop round 1's F7).
+    if !live.caught_up() {
+        return;
+    }
+    let (link, rates) = polled.unwrap_or((None, replay::Rates::default()));
     let why = live.why(now);
     let controller_ceiling = live.ceiling();
     let share = live.vpn_share(now);
@@ -1984,28 +2317,30 @@ fn step_links(
         if s.agents_share >= 1.0 {
             s.let_agents_go();
         }
-        let own_line = networks::line_of(lines, &s.network, name);
-        let (told, said) = line_said((name, s.network.as_str()), (s.line_told, s.line), own_line);
+        // The line the link takes: its own, or its network's where it has
+        // none (a link's own line round 5's F1).
+        let taken_line = networks::line_of(lines, &s.network, name);
+        let (told, said) = line_said((name, s.network.as_str()), s.line_told, taken_line);
         if let Some(said) = said {
             eprintln!("{said}");
         }
-        (s.line, s.line_told) = (own_line, told);
+        (s.line, s.line_told) = (taken_line, told);
         if let Some(leader) = &s.follows {
             // A follower takes its leader's rates, and a call's room of
             // its own line, unmeasured (download hold round 1's F3; a
             // link's own line round 3's F1 and F4).
             if let (_, Some(said)) =
                 s.room
-                    .follow((name, leader.as_str()), &s.network, calling, own_line)
+                    .follow((name, leader.as_str()), &s.network, calling, taken_line)
             {
                 eprintln!("{said}");
             }
             continue;
         }
-        let (most, steady_under) = upload_ceilings(
+        let upload = upload_ceilings(
             held,
             ceilings.get(&s.network).copied().map(rate::whole),
-            house.get(&s.network).map(|&(_, most)| most),
+            house.get(&s.network),
             controller_ceiling,
         );
         let (room, said) = s.room.step(
@@ -2022,9 +2357,9 @@ fn step_links(
         if let Some(said) = said {
             eprintln!("{said}");
         }
-        let rates = led(rates, held, most);
+        let rates = led(rates, held, upload.rate);
         let why = if held { &why } else { &why::Judged::Nothing };
-        s.under = steady_under;
+        s.under = upload.queues;
         hold(s, rates, why, room);
     }
 }
@@ -2274,7 +2609,7 @@ fn hold(s: &mut Shaped, rates: replay::Rates, why: &why::Judged, room: Option<u6
     };
     let spell = spell(&s.uplink.name, (s.told, s.ceiling), rates, most, why);
     s.up.rate = spell.held.up;
-    s.asked_down = (spell.held.down, rates.down.is_none());
+    s.asked_down = Asked::of(spell.held.down, rates);
     let (down, state, straight) = under_room(rates, spell.held.down, room);
     (s.down.rate, s.state) = (down, state);
     if let Some(line) = &spell.said {
@@ -2285,18 +2620,34 @@ fn hold(s: &mut Shaped, rates: replay::Rates, why: &why::Judged, room: Option<u6
     go_straight(s, straight);
 }
 
-/// The ceilings a link's upload is held under at a step, in kbit/s: the
-/// one its rate is held under, the lower of its network's `written` one
-/// and its house's of this second, `house`; and the steady one its queues
-/// are put exactly under (`under`), which leaves the house's of this
-/// second out (exact ceiling round 2's F1 and F4).
+/// The ceilings a link's upload is held under at a step, in kbit/s, each
+/// named, so the one meant for the rate can't be taken for the queues'
+/// (exact ceiling round 3's F3 and F12).
+#[derive(Debug, PartialEq, Eq)]
+struct UploadCeilings {
+    /// What its rate is held under: the lower of its network's written
+    /// one and its house's of this second.
+    rate: Option<u64>,
+    /// What its queues are put exactly under: its steady one (`under`).
+    queues: Option<u64>,
+}
+
+/// The ceilings a link's upload is held under at a step, from its
+/// network's `written` one, its house's hold of this second, `house`, as
+/// `HouseHolds` keeps it, and the controller's `steady` one: the house's
+/// reaches the rate and not the queues (exact ceiling round 2's F1 and
+/// F4). The house's comes as its own type, so it can't be handed over in
+/// the steady one's place (round 3's F6).
 fn upload_ceilings(
     held: bool,
     written: Option<u64>,
-    house: Option<u64>,
+    house: Option<&(u64, u64)>,
     steady: Option<u64>,
-) -> (Option<u64>, Option<u64>) {
-    (lower(written, house), under(held, written, steady))
+) -> UploadCeilings {
+    UploadCeilings {
+        rate: lower(written, house.map(|&(_, most)| most)),
+        queues: under(held, written, steady),
+    }
 }
 
 /// The steady ceiling a link's upload is held under, in kbit/s: its
@@ -2305,9 +2656,10 @@ fn upload_ceilings(
 /// controller holds it, `steady`. A house's ceiling of each second, which
 /// moves with the other machine's sawtooth, is left out (exact ceiling
 /// round 1's F1, F10 and F12). The rate still follows that ceiling, so
-/// the queues take it once it moves them by more than 1%, but not
-/// exactly: they may sit up to 1% over what the house leaves a second
-/// (exact ceiling round 2's F3, F5, F7 and F8).
+/// the queues take it once it moves them by more than a hundredth of what
+/// they hold, but not exactly: they may sit over what the house leaves a
+/// second by up to that hundredth, a little over 1% of the house's hold
+/// (exact ceiling round 2's F3, F5, F7 and F8, round 3's F4 and F11).
 fn under(held: bool, written: Option<u64>, steady: Option<u64>) -> Option<u64> {
     if held {
         lower(written, steady)
@@ -2321,7 +2673,8 @@ fn under(held: bool, written: Option<u64>, steady: Option<u64>) -> Option<u64> {
 /// that wavers doesn't change the queues each second, or when what they
 /// hold is over the steady ceiling the upload is held `under` and the rate
 /// isn't, so that ceiling holds exactly rather than up to 1% over; a
-/// house's hold of each second is kept only to within 1%. On 23 November
+/// house's hold of each second is kept only to within a hundredth of what
+/// the queues hold. On 23 November
 /// the call test read 6035 kbit/s held under a trial's 6000: the queues
 /// kept a rate 0.58% over it, a move under 1% being left alone.
 fn due(rate: u64, applied: u64, under: Option<u64>) -> bool {
@@ -2341,7 +2694,7 @@ fn under_room(rates: replay::Rates, down: u64, room: Option<u64>) -> (u64, State
     } else {
         State::Resting
     };
-    let (held, straight) = held_down((down, rates.down.is_none()), room);
+    let (held, straight) = held_down(Asked::of(down, rates), room);
     (held, state, straight)
 }
 
@@ -2508,6 +2861,10 @@ struct LinkStatus {
     /// Whether real-time traffic crosses the link now.
     #[serde(default)]
     live: bool,
+    /// Whether it was seen only while a typed turn could go as video, so
+    /// it may be the turn's alone (src/realtime.rs).
+    #[serde(default)]
+    live_typed: bool,
     /// Whether what the link receives goes straight in, past its IFB.
     #[serde(default)]
     straight: bool,
@@ -2524,12 +2881,17 @@ struct LinkStatus {
     /// round 2's F19).
     #[serde(default)]
     room: Option<u64>,
+    /// What the mycelium nodes and the rest of agents.slice send, the
+    /// machine's and so the same on each link (src/classes/agents.rs).
+    #[serde(default)]
+    agents: classes::agents::Said,
 }
 
 fn write_status(
     runtime: &Path,
     shaped: &BTreeMap<String, Shaped>,
     heard: Option<&(&str, live::Heard)>,
+    agents: &classes::agents::Said,
 ) {
     let all: Vec<LinkStatus> = shaped
         .values()
@@ -2542,13 +2904,15 @@ fn write_status(
             state: format!("{:?}", s.state).to_lowercase(),
             baselines: s.trips.quiet(),
             follows: s.follows.clone(),
-            live: s.real_time.flows(),
+            live: s.real_time.flowing() != realtime::Flowing::Nothing,
+            live_typed: s.real_time.flowing() == realtime::Flowing::Typed,
             straight: s.download.straight(),
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),
-            lanes: s.lanes.said(&s.split),
+            lanes: s.lanes.said(&s.split).map(|said| s.relayed.onto(said)),
             room: s.room.held(),
+            agents: agents.clone(),
         })
         .collect();
     let path = runtime.join("status.json");
@@ -2713,20 +3077,27 @@ mod tests {
     fn the_journal_says_the_line_a_link_takes_as_it_changes() {
         let none = "wlan0: no line is declared for the download, so a call holds none";
         let line = "wlan0: the download's line is 20000 kbit/s, for a call to hold it under";
+        // A link coming up unnamed says its line once its router answers,
+        // a line of none too, and one roaming through an unnamed step
+        // says the line it comes to, none too, and only if it changed
+        // (a link's own line round 4's F1, F4, F5, F8 and F10).
         let steps = [
             ("link wlan0", None, None),
             ("link wlan0", None, None),
+            ("office", None, Some(none)),
             ("home", Some(20_000), Some(line)),
             ("home", Some(20_000), None),
+            ("link wlan0", None, None),
             ("home", Some(20_000), None),
+            ("link wlan0", None, None),
             ("hotel", None, Some(none)),
             ("hotel", None, None),
         ];
-        let (mut told, mut was) = (false, None);
+        let mut told = (false, None);
         for (network, now, expected) in steps {
-            let (said_now, said) = line_said(("wlan0", network), (told, was), now);
-            assert_eq!(said.as_deref(), expected, "on {network}, after {was:?}");
-            (told, was) = (said_now, now);
+            let (told_now, said) = line_said(("wlan0", network), told, now);
+            assert_eq!(said.as_deref(), expected, "on {network}, after {told:?}");
+            told = told_now;
         }
         assert_eq!(
             line_said(("wlan0", "home"), (false, None), None)
@@ -2767,7 +3138,10 @@ mod tests {
         let mut cable = room::Room::default();
         let cable_line = networks::line_of(&lines, "home", "enp0s20f0u2u2");
         let (followed, _) = cable.follow(("enp0s20f0u2u2", "wlp0s20f3"), "home", true, cable_line);
-        let unlimited = (2_000_000, true);
+        let unlimited = Asked {
+            down: 2_000_000,
+            unlimited: true,
+        };
         assert_eq!(held_down(unlimited, held), (18_000, false), "Wi-Fi leading");
         assert_eq!(
             held_down(unlimited, followed),
@@ -2775,16 +3149,119 @@ mod tests {
             "the cable following it, under the network's line, not Wi-Fi's"
         );
         assert_eq!(
-            held_down((10_000, false), followed),
+            held_down(
+                Asked {
+                    down: 10_000,
+                    unlimited: false,
+                },
+                followed
+            ),
             (10_000, false),
             "never over what the controller asks of the one connection"
         );
-        assert_eq!(held_down(unlimited, None), unlimited, "no call");
-        let (leader, _, straight) = under_room(replay::Rates::default(), 2_000_000, held);
+        assert_eq!(held_down(unlimited, None), (2_000_000, true), "no call");
+    }
+
+    // What the controller asked is what a follower takes, so a download
+    // it gives a rate must read as held, and one it gives none as
+    // unlimited, whatever it's held to (a link's own line round 9's F6).
+    #[test]
+    fn a_download_the_controller_gives_no_rate_is_asked_unlimited() {
+        let held = replay::Rates {
+            up: None,
+            down: Some(50_000),
+        };
         assert_eq!(
-            (leader, straight),
-            held_down(unlimited, held),
-            "a leader's download, as hold() works it out, by the same rule"
+            Asked::of(50_000, held),
+            Asked {
+                down: 50_000,
+                unlimited: false,
+            },
+            "a download given a rate is held to it"
+        );
+        let unheld = replay::Rates {
+            up: Some(9_000),
+            down: None,
+        };
+        assert_eq!(
+            Asked::of(83_000, unheld),
+            Asked {
+                down: 83_000,
+                unlimited: true,
+            },
+            "a download given no rate goes unlimited, at its link's most"
+        );
+    }
+
+    // What a follower takes is worked out apart from its link, so each
+    // field can be told from the others: a swap of the upload's rate and
+    // most, the leader's room taken for the follower's, or a steady
+    // ceiling left behind each fails (a link's own line round 7's F2, F7
+    // and F14, round 8's F1 and F3), and an unlimited leader's own most
+    // taken for the follower's (round 9's F2).
+    #[test]
+    fn a_follower_takes_each_of_its_leader_s_rates_under_its_own_link() {
+        let follows = Followed {
+            up: 9_000,
+            up_most: 12_000,
+            asked_down: Asked {
+                down: 50_000,
+                unlimited: false,
+            },
+            under: Some(10_800),
+        };
+        let most = Held {
+            up: 11_000,
+            down: 400_000,
+        };
+        assert_eq!(
+            taken(&follows, Some(18_000), most),
+            Taken {
+                up: 9_000,
+                up_most: 11_000,
+                down: (18_000, false),
+                under: Some(10_800),
+            },
+            "held under its own room and the lower of the two links' most"
+        );
+        assert_eq!(
+            taken(&follows, None, most).down,
+            (50_000, false),
+            "outside a call, what the controller asked of its leader"
+        );
+        let unlimited = Followed {
+            asked_down: Asked {
+                down: 2_000_000,
+                unlimited: true,
+            },
+            ..follows
+        };
+        assert_eq!(
+            taken(&unlimited, None, most).down,
+            (400_000, true),
+            "left unlimited, straight in, and never told more than its own link"
+        );
+        assert_eq!(
+            taken(&unlimited, Some(18_000), most).down,
+            (18_000, false),
+            "a call's room holds it though its leader goes unlimited"
+        );
+        let wired = Followed {
+            asked_down: Asked {
+                down: 83_000,
+                unlimited: true,
+            },
+            ..follows
+        };
+        assert_eq!(
+            taken(&wired, Some(360_000), most).down,
+            (360_000, false),
+            "an unlimited leader's own most never holds it: its room does"
+        );
+        assert_eq!(
+            taken(&wired, None, most).down,
+            (400_000, true),
+            "outside a call, its own most"
         );
     }
 
@@ -2814,9 +3291,15 @@ mod tests {
             !due(6_040, 6_035, Some(6_000)),
             "a rate over the ceiling too leaves the queues, so it can't move them each second"
         );
+        // The band a house's hold of each second is kept within, a
+        // hundredth of what the queues hold (exact ceiling round 3's F2).
         assert!(
-            !due(5_960, 6_000, Some(6_000)),
-            "a house's hold of a second dipping under the queues by less than 1%"
+            !due(5_940, 6_000, Some(6_000)),
+            "a fall of a hundredth of what the queues hold is left"
+        );
+        assert!(
+            due(5_939, 6_000, Some(6_000)),
+            "past it the queues take the rate"
         );
         assert!(due(7_000, 6_000, Some(9_000)), "a move past 1%");
         assert!(due(5_000, 6_000, None), "a move past 1% down");
@@ -2850,28 +3333,36 @@ mod tests {
     // A house's hold of each second moves with the other machine's
     // sawtooth, so it reaches the rate but not the ceiling the queues are
     // put exactly under, which would rewrite them on most falling seconds
-    // (exact ceiling round 1's F1 and F12, round 2's F1 and F4).
+    // (exact ceiling round 1's F1 and F12, round 2's F1 and F4, round 3's
+    // F17).
     #[test]
     fn a_house_s_hold_of_each_second_reaches_the_rate_alone() {
+        let ceilings = |rate, queues| UploadCeilings { rate, queues };
+        let house = |most| (0, most);
         assert_eq!(
-            upload_ceilings(true, Some(9_000), Some(5_960), Some(6_000)),
-            (Some(5_960), Some(6_000)),
+            upload_ceilings(true, Some(9_000), Some(&house(5_960)), Some(6_000)),
+            ceilings(Some(5_960), Some(6_000)),
             "the rate under this second's, the queues under the steady one"
         );
         assert_eq!(
-            upload_ceilings(true, None, Some(5_200), Some(5_250)),
-            (Some(5_200), Some(5_250)),
+            upload_ceilings(true, None, Some(&house(5_200)), Some(5_250)),
+            ceilings(Some(5_200), Some(5_250)),
             "no ceiling written"
         );
         assert_eq!(
-            upload_ceilings(true, Some(5_000), Some(5_960), Some(6_000)),
-            (Some(5_000), Some(5_000)),
+            upload_ceilings(true, Some(5_000), Some(&house(5_960)), Some(6_000)),
+            ceilings(Some(5_000), Some(5_000)),
             "a written ceiling under both holds both"
         );
         assert_eq!(
             upload_ceilings(false, Some(9_000), None, Some(6_000)),
-            (Some(9_000), Some(9_000)),
+            ceilings(Some(9_000), Some(9_000)),
             "a link the controller doesn't hold"
+        );
+        assert_eq!(
+            upload_ceilings(false, Some(9_000), Some(&house(5_960)), Some(6_000)),
+            ceilings(Some(5_960), Some(9_000)),
+            "a link the controller doesn't hold, on a network a house holds"
         );
     }
 
@@ -3018,6 +3509,254 @@ mod tests {
             "a minute counted across an answer ended the call"
         );
         assert!(call.on, "a call heard 30 s ago was ended");
+    }
+
+    const WINDOW: &str = "user.slice/user-1000.slice/user@1000.service/app.slice/pi-window.service";
+
+    /// The step `sorted` takes to place a typed turn, with a-call-is-on's
+    /// answer `heard` at `now`.
+    fn placed(call: &mut Call, heard: Option<bool>, now: Instant) -> classes::Sets {
+        let mut sets = classes::Sets::default();
+        place_for_the_call(
+            &mut sets,
+            vec![WINDOW.into()],
+            call,
+            now,
+            Answer::Said(heard),
+        );
+        sets
+    }
+
+    /// Starts `script` in a shell, as a stand-in for a-call-is-on.
+    fn stand_in(script: &str) -> io::Result<Child> {
+        Command::new("sh")
+            .args(["-c", script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+    }
+
+    /// What asking gives at `now` once the stand-in already running has
+    /// exited, waiting for it at most five seconds of the test's own time.
+    fn answer(asking: &mut Asking, now: Instant) -> Answer {
+        for _ in 0..100 {
+            let heard = asking.poll(now, || unreachable!("started again"));
+            if heard != Answer::Awaited {
+                return heard;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        Answer::Awaited
+    }
+
+    // A call being on makes a-call-is-on take two seconds, and waited on,
+    // it held every 200 ms step through the call; one that hangs held the
+    // shaper for good (shaper hears calls round 1's F13 and F20). Asking
+    // never waits, and one past CALL_LONGEST is stopped and can't answer.
+    #[test]
+    fn asking_never_waits_on_a_call_is_on() {
+        let start = Instant::now();
+        let mut asking = Asking::default();
+        let began = Instant::now();
+        assert_eq!(
+            asking.poll(start, || stand_in("exec sleep 30")),
+            Answer::Awaited
+        );
+        assert_eq!(
+            asking.poll(start + CALL_EVERY, || unreachable!("started again")),
+            Answer::Awaited,
+            "a-call-is-on was taken as answering while it ran"
+        );
+        assert_eq!(
+            asking.poll(start + CALL_LONGEST, || unreachable!("started again")),
+            Answer::Said(None),
+            "a-call-is-on that hung wasn't stopped and taken as unable to answer"
+        );
+        assert!(
+            began.elapsed() < Duration::from_secs(5),
+            "asking waited {:?} on a-call-is-on",
+            began.elapsed()
+        );
+        assert!(asking.running.is_none(), "the hung a-call-is-on was kept");
+        assert_eq!(asking.why.as_deref(), Some("it ran past 10s"));
+    }
+
+    // Each answer is taken in the step after a-call-is-on exits, and it's
+    // started again only once CALL_EVERY has passed since it last was.
+    #[test]
+    fn asking_takes_each_answer_once_it_comes() {
+        let start = Instant::now();
+        let mut asking = Asking::default();
+        assert_eq!(asking.poll(start, || stand_in("exit 0")), Answer::Awaited);
+        assert_eq!(
+            answer(&mut asking, start),
+            Answer::Said(Some(true)),
+            "a call wasn't heard"
+        );
+        assert_eq!(
+            asking.poll(start + CALL_EVERY / 2, || unreachable!("started early")),
+            Answer::Awaited,
+            "a-call-is-on was asked again before CALL_EVERY"
+        );
+        assert_eq!(
+            asking.poll(start + CALL_EVERY, || stand_in("exit 1")),
+            Answer::Awaited
+        );
+        assert_eq!(
+            answer(&mut asking, start + CALL_EVERY),
+            Answer::Said(Some(false)),
+            "no call wasn't heard"
+        );
+        assert_eq!(asking.why, None, "an answer kept a reason it couldn't");
+    }
+
+    // a-call-is-on that couldn't tell says why on its way out, which the
+    // shaper threw away, so it never answered for a month unseen (shaper
+    // hears calls round 1's F18). Its last line is kept, and one that
+    // can't start can't answer at once.
+    #[test]
+    fn asking_keeps_why_a_call_is_on_couldn_t_answer() {
+        let start = Instant::now();
+        let mut asking = Asking::default();
+        let script = "echo reading >&2; echo pw-dump as 1000: not permitted >&2; exit 69";
+        assert_eq!(asking.poll(start, || stand_in(script)), Answer::Awaited);
+        assert_eq!(answer(&mut asking, start), Answer::Said(None));
+        assert_eq!(
+            asking.why.as_deref(),
+            Some("pw-dump as 1000: not permitted")
+        );
+        let gone = || Err(io::Error::new(io::ErrorKind::NotFound, "no such program"));
+        assert_eq!(
+            asking.poll(start + CALL_EVERY, gone),
+            Answer::Said(None),
+            "a-call-is-on that couldn't start was waited for"
+        );
+        assert_eq!(
+            asking.why.as_deref(),
+            Some("it couldn't start: no such program")
+        );
+    }
+
+    // A call heard this step takes a typed turn out of the video tin this
+    // step, not the next (model calls ahead round 2's F25).
+    #[test]
+    fn a_typed_turn_goes_as_best_effort_once_a_call_is_heard() {
+        let start = Instant::now();
+        let mut call = Call::default();
+        let sets = placed(&mut call, Some(false), start);
+        assert_eq!(
+            sets.typed_video5,
+            [WINDOW],
+            "with no call on, a typed turn didn't go as video"
+        );
+        let sets = placed(&mut call, Some(true), start + CALL_EVERY);
+        assert_eq!(
+            sets.calling,
+            classes::calling(true),
+            "the call wasn't heard"
+        );
+        assert!(
+            sets.typed_video5.is_empty(),
+            "a typed turn went as video in the step a call was heard: {sets:?}"
+        );
+        assert_eq!(
+            sets.typed5,
+            [WINDOW],
+            "during a call a typed turn left best effort"
+        );
+    }
+
+    // a-call-is-on silent for a minute empties the calling set, but the call
+    // may go on, so a typed turn stays out of its tin (model calls ahead
+    // round 2's F29).
+    #[test]
+    fn a_call_gone_silent_still_keeps_a_typed_turn_out_of_video() {
+        let start = Instant::now();
+        let at = |s: u64| start + Duration::from_secs(s);
+        let mut call = Call::default();
+        placed(&mut call, Some(true), start);
+        for s in (2..=60).step_by(2) {
+            placed(&mut call, None, at(s));
+        }
+        let sets = placed(&mut call, None, at(62));
+        assert!(
+            sets.calling.is_empty(),
+            "a minute's silence kept apps' UDP in the video tin"
+        );
+        assert!(
+            sets.typed_video5.is_empty(),
+            "a typed turn went as video while a call may be on: {sets:?}"
+        );
+        assert_eq!(
+            sets.typed5,
+            [WINDOW],
+            "a typed turn left best effort while a call may be on"
+        );
+        let sets = placed(&mut call, Some(false), at(64));
+        assert_eq!(
+            sets.typed_video5,
+            [WINDOW],
+            "an answer of no call kept a typed turn out of video"
+        );
+    }
+
+    // a-call-is-on that can't answer, with no call known, hasn't said no
+    // call is on, so a typed turn goes as best effort until it answers, and
+    // the journal says so once each way. As video meanwhile it would go
+    // beside a call nothing sees for as long as a-call-is-on stays broken.
+    // The VPN's pin still waits out a minute's silence of a call it knew.
+    #[test]
+    fn a_typed_turn_goes_as_best_effort_while_a_call_is_on_can_t_answer() {
+        let start = Instant::now();
+        let at = |s: u64| start + Duration::from_secs(s);
+        let mut call = Call::default();
+        let sets = placed(&mut call, None, start);
+        assert!(
+            sets.typed_video5.is_empty(),
+            "a typed turn went as video though a-call-is-on couldn't answer: {sets:?}"
+        );
+        assert_eq!(
+            sets.typed5,
+            [WINDOW],
+            "a typed turn left best effort while a-call-is-on couldn't answer"
+        );
+        let sets = placed(&mut call, Some(false), at(2));
+        assert_eq!(
+            sets.typed_video5,
+            [WINDOW],
+            "an answer of no call kept a typed turn out of video"
+        );
+
+        let mut call = Call::default();
+        assert_eq!(
+            call.answered(None, start),
+            Some(
+                "a-call-is-on can't answer, so a call may be on, and typed turns go as \
+                 best effort until it answers"
+            ),
+            "a-call-is-on unanswered wasn't said"
+        );
+        assert_eq!(call.answered(None, at(2)), None, "no answer was said twice");
+        assert_eq!(
+            call.answered(None, at(90)),
+            None,
+            "a minute unanswered with no call known was said again"
+        );
+        assert!(
+            !call.may_be_on(),
+            "a-call-is-on unanswered with no call known held the pin's rounds"
+        );
+        assert_eq!(
+            call.answered(Some(false), at(92)),
+            Some("a-call-is-on answers again with no call on, so typed turns go as video again"),
+            "an answer after none wasn't said"
+        );
+        assert_eq!(
+            call.answered(Some(false), at(94)),
+            None,
+            "no call said twice"
+        );
     }
 
     // The controller's holds land on a link only while it holds the

@@ -24,7 +24,8 @@ negotiated bill, and spend-watch has the bill.
 
 ## Asking
 
-Reports answer from the history, whether the daemon runs or not. Add
+Reports answer whether the daemon runs or not: a period cut one way from
+the daemon's last pass while it runs, everything else from the history. Add
 `--json` for a machine to read, or `--format markdown` or `csv` to quote. A
 JSON answer names its shape in `schema`, and a failure is said on stderr with
 an exit that says why, which `spend-watch --help` lists.
@@ -66,6 +67,12 @@ machine.
   into dollars. The whole across budgets is billed spend: what was metered
   and each plan's price, never its use. A budget marked undeclared was
   named in a log but not in the config; its spend still counts.
+- A period cut one way comes from the watch's last pass while it runs,
+  and says which pass. With no watch, a read of the history that takes
+  longer than 4 seconds gives what the watch last wrote for that report,
+  or nothing, and exits 75. With `--wait` that read has no deadline,
+  though a writer holding the history past 10 seconds still ends it as
+  busy. The watch's pass still answers first when there is one.
 - A forecast's range is its 80% one, checked against the history by
   `spend-watch backtest`.
 - A finding marked expected (`spend-watch findings <key> expect`) stays in

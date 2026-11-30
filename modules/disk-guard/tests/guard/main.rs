@@ -24,6 +24,7 @@ mod desktop;
 mod discover;
 mod disks;
 mod entries;
+mod filesystem;
 mod finished;
 mod footprint;
 #[cfg(target_os = "linux")]
@@ -44,6 +45,8 @@ mod locks;
 mod logs;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "linux")]
+mod marks;
 mod memorystatus;
 mod nix_builds;
 #[cfg(target_os = "linux")]
@@ -71,12 +74,17 @@ mod sandbox;
 mod scratch;
 #[cfg(target_os = "linux")]
 mod serve;
+mod sizes;
 mod snapshots;
 mod socket;
 mod state;
+#[cfg(target_os = "linux")]
+mod steps;
 mod store_roots;
 mod survey;
 mod survey_trees;
+#[cfg(target_os = "linux")]
+mod surveying;
 mod telling;
 mod temp;
 mod trash;

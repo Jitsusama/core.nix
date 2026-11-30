@@ -54,6 +54,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing judged. The count shows him how much runs on the machine he works
   at, which slows everything he uses while the cloud isn't ready.
 
+## World Cells Here
+
+- Measures: `world-here`
+- Target: 0 busy World cells on this machine while a World node is live; with none live the
+  count is shown and not judged.
+- Joel, 23 Nov 17:52: "i want to distribute load until we have the cloud ready"
+- Over costs him: World work loading the machine he works at while a node made for it sits
+  idle, as 30 cells did here and none on the node on the evening of 27 November.
+
 ## Ask to First Slice
 
 - Measures: `ask-to-first-slice`
@@ -246,6 +255,32 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: whoever waits on a date learns it moved only once it was too late to plan
   around.
 
+## Asks Unproven
+
+- Measures: `asks-unproven`
+- Target: 0 of his own asks landed over two hours ago whose probe hasn't passed here since it
+  landed, its latest run deciding and a pass counting only on a switch whose core holds each
+  change's merge, or pins it for mycelium, and only while the switch running now does too; a
+  part naming no change found, or the harness's beside another, counts on a switch since it
+  landed. A run is judged on the switch of the generation it names, and can't be judged where
+  the record names none; one naming no switch is judged on the last before it ran. What runs
+  now is judged on the switch the record names for the generation running. A core change
+  core's main holds no merge of is a wrong `pr`, asked of its cell to mend, while core's clone
+  fetched main within two hours; past that it can't be judged, and the stale fetch is logged.
+  One that can't be judged, as when the generation running isn't in the record, even after a
+  pass, isn't live, nor counted, nor asked of its cell, nor due on it, as it's the hour's to
+  mend, and it lets go of nothing; while nothing else counts, it goes unjudged. While the
+  measure can't be read, no ask's clock runs. A cell's why holds while its line's state says
+  the same, a failure's note that cadence can't tell what runs now aside.
+  A harness change counts at once, as its install carries it. One he confirmed, or closed in
+  any way, is out. One naming no probe counts, once any ask names one; until then, or while the
+  probe runs or the switch record can't be read, it goes unjudged. Each landed in the last week
+  is asked of the cell its `answers` names, saying when the switch running doesn't carry it;
+  older ones count on one line, left to the probes' backfill.
+- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
+- Over costs him: an ask is called landed when it merged, so he finds for himself that what he
+  asked for doesn't work, or never reached him.
+
 ## The Sessions' Failed Model Calls
 
 - Measures: `calls:failed`
@@ -309,6 +344,16 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: "502" on his own screen mid-turn, as he saw at 16:38 on 26 November before
   anything else did.
 
+## The Node's Site Coming Live
+
+- Measures: `site:live`
+- Target: 2 seconds, the hour's median wait for the four watches the site's page waits on to
+  answer.
+- Joel, 26 Nov 16:42: "we need some set of cells maintaining the health of mycelium at all
+  timees"
+- Over costs him: the page he reads the mycelium by lays no map until the slowest of those
+  answers, as at 22:40 on 26 November, when the message watch took 3.5 s.
+
 ## Broken on Main
 
 - Measures: `broken`
@@ -333,9 +378,21 @@ holding a space, as one broken across two lines does, is counted too.
 ## Holds Undated
 
 - Measures: `holds-undated`
-- Target: 0 live holds on the mesh with no ask dating the fix that ends them.
+- Target: 0 live holds on the mesh with no ask dating the fix that ends them. A stop's hold, which
+  his safe word puts on and only he resumes, is parked on his ruling, not undated.
 - Joel, 24 Nov: "I need my agents to be able to get work done, they can't be neutered."
 - Over costs him: agents stopped from working with nobody saying when they start again.
+
+## Rulings With No Word of His
+
+- Measures: `rulings-unsourced`
+- Target: 0 messages on the mesh in the last day saying Joel ruled or wants something with, in
+  that sentence or the one either side, no date or clock time beside his name or he with only
+  words of saying between and tied to his saying, and no answer from their sender to cadence's
+  ask about it. Each is asked of its sender, for his dated words or the claim dropped.
+- Joel, 22 Nov 15:49: "i have said multiple times that security is not acceptable if it blocks us
+  from getting stuff done."
+- Over costs him: a cell's own caution held against the work as if he had ruled it.
 
 ## Lines Citing No Owner
 
@@ -350,6 +407,17 @@ holding a space, as one broken across two lines does, is counted too.
   this should."
 - Over costs him: a time nobody running the work gave, or a decision nobody who owns it put to
   him, which he acts on as if they had.
+
+## Questions Already Answered
+
+- Measures: `questions-answered`
+- Target: 0 lines to him in the last day ending in a question that a cell other than the writer
+  had answered on the mesh in the 6 hours before, by a message, not itself a question, naming
+  two of the names the question names, or its one. A name holds a letter and a digit, or is a
+  number after a hash.
+- Joel, 27 Nov 23:51: "... meaningless qusitions you should be able to answer. we have a
+  mycelium, use it to figure that out"
+- Over costs him: a question the mesh already answered, which he stops to answer again.
 
 ## Budgets Billed Under Logged
 
@@ -406,6 +474,24 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: set where it's read: each measure's own, as code-health writes it in its hour.
 - Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
 - Over costs him: code that gets harder to change, so every later fix is slower to land.
+
+## Red Lines Falling
+
+- Measures: `red-lines-falling`
+- Target: set where it's read: fewer measures past their targets than at the hour nearest a
+  week back, or none where none were; unjudged until a week of hours is kept.
+- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
+- Over costs him: a loop that only counts shows the same red lines every hour for a week, and
+  nothing he asked to get better does.
+
+## Red a Week Running
+
+- Measures: `reds-a-week`
+- Target: 5 measures out of spec at every hour for a week, at most; unjudged until a week of
+  runs is kept.
+- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
+- Over costs him: about 40 measures stayed red on every card from 04:00 to 10:00 on 26
+  November, and none of them changed what a cell did next.
 
 ## Causes Recurring
 

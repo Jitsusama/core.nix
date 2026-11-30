@@ -30,15 +30,17 @@ const PERIODS: [&str; 7] = [
 ];
 
 /// The ways a report is cut.
-const CUTS: [&str; 9] = [
-    "quest", "model", "agent", "repo", "session", "tool", "day", "source", "budget",
+const CUTS: [&str; 10] = [
+    "quest", "model", "agent", "repo", "session", "tool", "day", "source", "budget", "machine",
 ];
 
 /// Its own flags, beside the kit's.
-const OPTIONS: [&str; 2] = ["--config", "--session"];
+const OPTIONS: [&str; 3] = ["--config", "--session", "--wait"];
 
+mod cut;
 mod failures;
 mod help;
+use cut::cut_command;
 use failures::{broke, held, running, stopped, unread, wrote};
 pub use help::help;
 
@@ -59,16 +61,19 @@ fn default_config(context: &Context) -> PathBuf {
 }
 
 /// What's left of the command line once the kit's flags and its own are
-/// taken: the config, a session to name, and the words.
+/// taken: the config, a session to name, whether to wait out a whole
+/// read, and the words.
 struct Asked {
     config: PathBuf,
     session: Option<String>,
+    wait: bool,
     words: Vec<String>,
 }
 
 fn asked(context: &Context) -> Result<Asked, Failure> {
     let mut config = default_config(context);
     let mut session = None;
+    let mut wait = false;
     let mut words = Vec::new();
     let mut args = context.args.iter();
     while let Some(arg) = args.next() {
@@ -88,6 +93,7 @@ fn asked(context: &Context) -> Result<Asked, Failure> {
         match flag {
             "--config" => config = PathBuf::from(value("a file")?),
             "--session" => session = Some(value("a session's id")?),
+            "--wait" => wait = true,
             // The kit reads these itself to say a failure in full.
             "--verbose" | "-v" => {}
             _ if flag.starts_with('-') && flag.len() > 1 => {
@@ -99,6 +105,7 @@ fn asked(context: &Context) -> Result<Asked, Failure> {
     Ok(Asked {
         config,
         session,
+        wait,
         words,
     })
 }
@@ -108,6 +115,7 @@ pub fn act(context: &Context, help: &Help) -> Result<(), Failure> {
     let Asked {
         config: path,
         session,
+        wait,
         words,
     } = asked(context)?;
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -115,9 +123,18 @@ pub fn act(context: &Context, help: &Help) -> Result<(), Failure> {
         return Err(Failure::new(Exit::Usage, "--session is for budgets alone")
             .try_this("spend-watch budgets --session <id>"));
     }
+    if wait
+        && !matches!(
+            words.as_slice(),
+            [] | ["report", ..] | ["sessions" | "session"]
+        )
+    {
+        return Err(Failure::new(Exit::Usage, "--wait is for reports alone")
+            .try_this("spend-watch report today by budget --wait"));
+    }
     match words.as_slice() {
-        [] => report_command(context, &config(&path)?, &[]),
-        ["report", rest @ ..] => report_command(context, &config(&path)?, rest),
+        [] => report_command(context, &config(&path)?, &[], wait),
+        ["report", rest @ ..] => report_command(context, &config(&path)?, rest, wait),
         ["budgets"] => budgets(context, &config(&path)?, session.as_deref()),
         ["findings"] => findings(context, &config(&path)?),
         // The old order first, which notices written before still say.
@@ -134,7 +151,9 @@ pub fn act(context: &Context, help: &Help) -> Result<(), Failure> {
         }
         ["tokens", "replay", from, to] => replay(context, &config(&path)?, from, to),
         ["refresh"] => refresh(context, &config(&path)?),
-        ["sessions" | "session"] => report_command(context, &config(&path)?, &["by", "session"]),
+        ["sessions" | "session"] => {
+            report_command(context, &config(&path)?, &["by", "session"], wait)
+        }
         ["sessions" | "session", id] => session_spend(context, &config(&path)?, id),
         ["sessions" | "session", session, "go"] | ["go", session] => {
             go(context, &config(&path)?, session)
@@ -289,30 +308,19 @@ fn give_report(
     }
 }
 
-/// `report`: the week at a glance, one focus, or a period cut one way.
-fn report_command(context: &Context, config: &Config, rest: &[&str]) -> Result<(), Failure> {
-    let (history, picture) = picture(context, config)?;
+/// The words of a report: a focus's, or a period cut one way.
+enum Words {
+    Focus(String),
+    Cut(Period, Cut),
+}
+
+/// What a report's words ask for: a focus, or `<period> [by <cut>]`, or
+/// `by <cut>` for this week.
+fn report_words(rest: &[&str]) -> Result<Words, Failure> {
     let joined = rest.join(" ").to_lowercase();
-    let focused = match joined.as_str() {
-        "waste" => Some(report::waste(&picture)),
-        "caps" => Some(report::caps(&picture)),
-        "quests" => Some(report::quests(&picture, Period::Days30)),
-        "outliers" => Some(report::outliers(
-            &picture,
-            config.detectors.false_discovery,
-            config.detectors.floor,
-        )),
-        "forecast" => Some(report::forecast(&picture)),
-        "" => Some(report::summary(
-            &picture,
-            &crate::findings::standing(&history).map_err(unread)?,
-        )),
-        _ => None,
-    };
-    if let Some(report) = focused {
-        return give_report(context, "spend-watch.report/1", &report, joined.is_empty());
+    if FOCUSES.contains(&joined.as_str()) {
+        return Ok(Words::Focus(joined));
     }
-    // "<period> [by <cut>]", or "by <cut>" for this week.
     let (period_words, cut_words) = match joined.split_once(" by ") {
         Some((period, cut)) => (period.trim().to_owned(), Some(cut.trim().to_owned())),
         None => match joined.strip_prefix("by ") {
@@ -333,8 +341,51 @@ fn report_command(context: &Context, config: &Config, rest: &[&str]) -> Result<(
         Some(words) => Cut::parse(&words).ok_or_else(|| flags::unknown("cut", &words, &CUTS))?,
         None => Cut::Quest,
     };
-    let report = report::cut(&picture, period, cut, 25);
-    give_report(context, "spend-watch.report/1", &report, false)
+    Ok(Words::Cut(period, cut))
+}
+
+/// The focused reports, by the word that asks for each; nothing asks for
+/// the week at a glance.
+const FOCUSES: [&str; 6] = ["waste", "caps", "quests", "outliers", "forecast", ""];
+
+/// `report`: the week at a glance, one focus, or a period cut one way.
+fn report_command(
+    context: &Context,
+    config: &Config,
+    rest: &[&str],
+    wait: bool,
+) -> Result<(), Failure> {
+    let joined = match report_words(rest)? {
+        Words::Cut(period, cut) => return cut_command(context, config, period, cut, wait),
+        Words::Focus(_) if wait => {
+            return Err(
+                Failure::new(Exit::Usage, "--wait is for a period cut one way alone")
+                    .try_this("spend-watch report today by budget --wait"),
+            );
+        }
+        Words::Focus(joined) => joined,
+    };
+    let (history, picture) = picture(context, config)?;
+    let focused = match joined.as_str() {
+        "waste" => Some(report::waste(&picture)),
+        "caps" => Some(report::caps(&picture)),
+        "quests" => Some(report::quests(&picture, Period::Days30)),
+        "outliers" => Some(report::outliers(
+            &picture,
+            config.detectors.false_discovery,
+            config.detectors.floor,
+        )),
+        "forecast" => Some(report::forecast(&picture)),
+        "" => Some(report::summary(
+            &picture,
+            &crate::findings::standing(&history).map_err(unread)?,
+        )),
+        _ => None,
+    };
+    match focused {
+        Some(report) => give_report(context, "spend-watch.report/1", &report, joined.is_empty()),
+        None => Err(Failure::new(Exit::Bug, format!("no focus called {joined}"))),
+    }
 }
 
 /// How old the daemon's last word on the budgets may be and still be how

@@ -212,10 +212,10 @@ let
   # outside to take, and gives it back before it ends anything, where a
   # hard one would end work as from 4 to 6 November.
   # Every slice above claims both kinds of floor, since the kernel protects a
-  # slice only as far as each slice above it is protected. Hard, 24% covers
-  # app.slice's 8.1 GiB, session.slice's 4.5 and agents.slice's 2 on a
-  # 62 GiB machine, and no more: with memory_recursiveprot a floor its
-  # children don't claim is
+  # slice only as far as each slice above it is protected. Hard, the account
+  # covers app.slice's 13%, session.slice's 4.5 GiB and agents.slice's hard
+  # floor, summed below (account), and no more: with memory_recursiveprot a
+  # floor its children don't claim is
   # shared among them by use, which would hand it to agents' sessions, and
   # hard floors kept for idle sessions are what ended work from 4 to 6
   # November. Soft, 38% covers app.slice's 20%, session.slice's 4.5 GiB
@@ -225,14 +225,38 @@ let
   apps = "13%";
   appsSoft = "20%";
   agents = "10%";
-  # agents.slice's hard floor backs the kitty drawing every session's window
-  # (512M, below) and the 512M hard floor jobs-sorter gives the pi or the
-  # conversation of each window Joel is at (src/holds.rs), at most three
-  # (src/focus.rs): 1.5 GiB more. A soft floor alone gave way where it
-  # mattered: on 21 November one pi's window had the kernel reclaim below
-  # its floor 3,610,883 times. While fewer are held, what they leave goes
-  # to the sessions by use.
-  agentsHeld = "2048M";
+  # agents.slice's hard floor backs the hard floors of the account's own
+  # services inside it, each said beside its unit: the kitty drawing every
+  # session's window (Quickshell's sessions-kitty) and the mycelium node
+  # every session's socket goes through. It backs too the 512M hard floor
+  # jobs-sorter gives the pi or the conversation of each window Joel is at
+  # (src/holds.rs), at most three (src/focus.rs): 1.5 GiB more. A soft
+  # floor alone gave way where it mattered: on 21 November one pi's window
+  # had the kernel reclaim below its floor 3,610,883 times. While fewer are
+  # held, what they leave goes to the sessions by use. The units' floors are
+  # summed here rather than restated, so a floor said beside a unit is kept
+  # without a number changed here; of several accounts, the most any holds.
+  mib =
+    size:
+    if lib.hasSuffix "G" size then
+      lib.toInt (lib.removeSuffix "G" size) * 1024
+    else if lib.hasSuffix "M" size then
+      lib.toInt (lib.removeSuffix "M" size)
+    else
+      throw "a hard floor in agents.slice is said in M or G, so it can be summed, not as ${size}";
+  heldIn =
+    slice: user:
+    lib.foldl' (sum: unit: sum + mib unit.MemoryMin) 0 (
+      lib.filter (unit: (unit.Slice or null) == slice && unit ? MemoryMin) (
+        map (unit: unit.Service or { }) (lib.attrValues user.systemd.user.services)
+      )
+    );
+  agentsHeldMib =
+    3 * 512
+    + lib.foldl' lib.max 0 (
+      map (heldIn "agents.slice") (lib.attrValues (config.home-manager.users or { }))
+    );
+  agentsHeld = "${toString agentsHeldMib}M";
   session = "4608M";
 
   # Past a ceiling, the sessions reclaim their own memory rather than the
@@ -261,7 +285,7 @@ let
   # swap. kswapd gave up, and every program that needed a page reclaimed
   # one itself, the shell among them, which froze. The sessions' 42%, 26
   # GiB, jobs' 26% and shared's 10% sum with Joel's hard floors, app.slice's
-  # 13% and session.slice's 7%, to 98% of memory, agents.slice's own 2 GiB hard
+  # 13% and session.slice's 7%, to 98% of memory, agents.slice's own hard
   # floor inside its 42%, so a burst in any of them reclaims its own pages
   # first.
   agentsHigh = "42%";
@@ -270,7 +294,16 @@ let
   # A percentage as an Exec line takes it: systemd reads a % there as the
   # start of a specifier, even inside quotes.
   unitPercent = lib.replaceStrings [ "%" ] [ "%%" ];
-  account = "24%";
+  # The account's hard floor is what the hard floors inside it come to:
+  # app.slice's share, and session.slice's and agents.slice's sizes. A share
+  # and sizes can't be summed as systemd reads them, so it's the share they
+  # come to on the 62 GiB machine the floors above were measured on, rounded
+  # up; the-account-covers-its-hard-floors checks it. On 2026-11-28 the
+  # mycelium node's 2.5 GiB floor took it from 24% to 28%.
+  measuredOnMib = 62 * 1024;
+  share = percent: lib.toInt (lib.removeSuffix "%" percent);
+  hardFloorsMib = share apps * measuredOnMib / 100 + mib session + agentsHeldMib;
+  account = "${toString ((hardFloorsMib * 100 + measuredOnMib - 1) / measuredOnMib)}%";
   above = "38%";
 
   # The system's own services a call or the desktop waits on keep a soft
@@ -587,9 +620,10 @@ in
     # The disk's weight is ten times too, as session.slice's is, since
     # io.cost on a measured disk shares it by weight: at systemd's 100 his
     # programs would get no more of it than agents' sessions. The latency
-    # target a disk with no model keeps ignores it, and systemd scales it
-    # down for the BFQ scheduler, 1000 to 181 against 100 left at 100, so
-    # on a disk BFQ runs his programs get under twice agents' share.
+    # target a disk with no model keeps ignores it. For the BFQ scheduler
+    # systemd scales a weight above 100 down, 1000 to 181, while
+    # agents.slice's 100 stays 100, so on a disk BFQ runs his programs get
+    # under twice agents' share.
     systemd.user.slices.app.sliceConfig = {
       CPUWeight = 1000;
       IOWeight = 1000;
@@ -616,7 +650,7 @@ in
     # window Joel is at, which a child has only as far as its slice has one.
     # Soft alone, the kernel took kitty's back 285,154 times in 40 minutes
     # of the account swapping on 2026-11-10, and Joel's typing stalled each
-    # time a session opened. Inside the account's 24% it sits beside
+    # time a session opened. Inside the account's hard floor it sits beside
     # session.slice's 4.5 GiB and app.slice's 8.1.
     systemd.user.slices.agents.sliceConfig = {
       MemoryLow = agents;
@@ -1060,7 +1094,8 @@ in
             # jobs-work.slice, at the weight pi's sessions give the quest by
             # its priority, so a quest Joel drives gets more of what agents'
             # work gets, and never more than that. The disk's share acts only
-            # under io.cost or BFQ, not on io.latency targets alone.
+            # under io.cost or BFQ, not on io.latency targets alone, and BFQ
+            # squeezes a weight above 100: 400 becomes about 127.
             "--by-quest"
             "jobs-work.slice"
             "--quests"

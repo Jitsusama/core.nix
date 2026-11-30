@@ -4,6 +4,8 @@
 //! Each finding goes into the ledger (findings.rs), and each owner is
 //! told of its new ones.
 //! A program does it, not a session, so the loop costs no model turns.
+//! Long because the day's run and the rerun's hours since, which decide
+//! together what the ledger takes, are read and tested as one.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -50,10 +52,18 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let held = |unit: &str| holders::owner(unit, &told.owners, &known).is_some();
     let today = read(state_home, now - DAY, now, &held);
     let before = kept(&days, now);
-    let judged = judge::judge(&today, &before);
+    let mut judged = judge::judge(&today, &before);
+    let host = terminal_kit::environment::machine();
+    on_machine(&mut judged.worse, &host, today.to);
     let kept_at = folder.join("findings.jsonl");
     let _held = findings::lock(&kept_at)?;
-    let mut ledger = findings::read(&kept_at);
+    let mut ledger = findings::read(&kept_at)?;
+    // The note and the day's record keep every finding found; only the
+    // ledger's lines are held to the hours since (#6959's sixth round,
+    // F137).
+    let refreshed = found_since(&judged.worse, &ledger, now, |from| {
+        found_again(from, now, &held)
+    });
     // An owner with no session to answer leaves its findings with the
     // watcher, and the orchestrator hears which flags to change.
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
@@ -67,14 +77,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     };
     let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, now);
     let flagged = gone::to_flag(&told.owners, &ledger, &gone);
-    gone::update_without(
-        &mut ledger,
-        &today,
-        &judged.worse,
-        &told.owners,
-        &known,
-        &gone,
-    );
+    gone::update_without(&mut ledger, &today, &refreshed, &told.owners, &known, &gone);
     // A typed run tells nobody, so it marks nobody told or late.
     let sending = told.orchestrator.is_some();
     let (late, put) = if sending {
@@ -90,8 +93,11 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     findings::keep(&kept_at, &ledger)?;
     // Kept after the ledger, so a need is never kept for a put the ledger
     // lost; one that can't be kept is said, and the day goes on, since
-    // its holder is told it with the day's findings all the same.
-    let needs = hubs::needs(&put, crate::FROM, now * 1000, mesh.known().len());
+    // its holder is told it with the day's findings all the same. Its
+    // cells are the sessions there now: every address ever known would
+    // count a cell of two addresses twice, and one long gone.
+    let live = mesh.living(running);
+    let needs = hubs::needs(&put, crate::FROM, now * 1000, live);
     if let Err(error) = hubs::keep(&mesh.root, &needs) {
         eprintln!("cadence day: the needs for late findings put to hubs weren't kept: {error}");
     }
@@ -243,7 +249,7 @@ fn failed(
     until: &str,
     runs: &holders::Runs,
     held: &dyn Fn(&str) -> bool,
-) -> BTreeMap<String, u32> {
+) -> io::Result<BTreeMap<String, u32>> {
     let failed = command(
         "journalctl",
         &[
@@ -254,8 +260,47 @@ fn failed(
             until,
             "MESSAGE_ID=d9b373ed55a64feb8242e02dbe79a49c",
         ],
+    )?;
+    Ok(day::failed_units(&failed, runs, held))
+}
+
+/// The crashes and failed units from `from` to `to`, the two kinds a
+/// finding read again is judged by, and nothing else, as the ledger is
+/// held while they're read. A kind that couldn't be read is left out and
+/// said why, so its findings stay found rather than read as none.
+fn found_again(from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
+    let since = format!("--since=@{from}");
+    let until = format!("--until=@{to}");
+    let mut day = Day {
+        date: local_date(to),
+        from,
+        to,
+        ..Day::default()
+    };
+    let dumps = command(
+        "coredumpctl",
+        &["--json=short", "list", &since, &until, "--no-pager"],
     );
-    day::failed_units(&failed.unwrap_or_default(), runs, held)
+    // coredumpctl says it found none with a failure, which is no crash.
+    let crashes = match dumps {
+        Ok(json) => Some(day::crashes(&json)),
+        Err(err) if err.to_string().contains("No coredumps found") => Some(BTreeMap::new()),
+        Err(err) => {
+            eprintln!("cadence: the crashes since the last read are unread: {err}");
+            None
+        }
+    };
+    if let Some(crashes) = crashes {
+        day.named.insert("crashes".to_owned(), crashes);
+    }
+    let runs = systemd_runs(from, &until);
+    match failed(&since, &until, &runs, held) {
+        Ok(units) => {
+            day.named.insert("failed".to_owned(), units);
+        }
+        Err(err) => eprintln!("cadence: the failed units since the last read are unread: {err}"),
+    }
+    day
 }
 
 fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
@@ -278,8 +323,10 @@ fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> D
         day::crashes(&dumps.unwrap_or_default()),
     );
     let runs = systemd_runs(from, &until);
-    day.named
-        .insert("failed".to_owned(), failed(&since, &until, &runs, held));
+    day.named.insert(
+        "failed".to_owned(),
+        failed(&since, &until, &runs, held).unwrap_or_default(),
+    );
 
     let kernel = command(
         "journalctl",
@@ -379,9 +426,393 @@ fn utc_date(at: i64) -> String {
         .unwrap_or_default()
 }
 
+/// Says in each of `worse` that names a unit or a program which machine
+/// read it and when its day ended, so its owner reads the same journal over
+/// the same hours: a unit's failure is in no other machine's records, and
+/// a day run by hand ends at any hour, in the zone it ended in. A machine
+/// that can't name itself is "this machine", as terminal-kit says it. Only
+/// a unit's failure, a program's crash or an unstamped run is named so: a
+/// flaky test or a queue isn't the machine's.
+fn on_machine(worse: &mut [judge::Finding], machine: &str, to: i64) {
+    let ended = ended(to);
+    let read = format!("read on {machine} over the day to {ended}");
+    let of_machine = |f: &judge::Finding| {
+        ["failed:", "crashes:", "unstamped:"]
+            .iter()
+            .any(|kind| f.key.starts_with(kind))
+    };
+    for finding in worse.iter_mut().filter(|f| of_machine(f)) {
+        finding.words = format!("{}, {read}", finding.words);
+    }
+}
+
+/// Leaves out of `worse` each unit's failure or program's crash that a run
+/// again within half a day of the read that last found it finds none of
+/// since that read. Such a run, typed or a timer that fired twice, reads
+/// mostly the same hours, so its day's count can't tell a failure slid out
+/// of the day from one new; only the hours since the last read say whether
+/// it failed again. Left out, its line keeps the first read's words and
+/// hours, any fix said since and the day its close is counted from. Any
+/// other finding, and one failed again since, is found as ever, and
+/// forgets a fix said before, as is one whose kind the hours since
+/// couldn't read. `since` reads the day from a moment to now, each kind
+/// it couldn't read left out, and is read only when a finding may be
+/// left out, once from each last
+/// read, so a finding is judged by the hours since its own: one run files
+/// most findings, so there are seldom more than one or two.
+fn found_since(
+    worse: &[judge::Finding],
+    ledger: &[findings::Entry],
+    now: i64,
+    mut since: impl FnMut(i64) -> Day,
+) -> Vec<judge::Finding> {
+    fn named(key: &str) -> Option<(&str, &str)> {
+        key.split_once(':')
+            .filter(|(kind, _)| matches!(*kind, "failed" | "crashes"))
+    }
+    let last_read = |key: &str| {
+        ledger
+            .iter()
+            .rev()
+            // Only a line of cadence's own was dated by a read; a must's
+            // time is its filing, and a read ahead of now never happened.
+            .find(|e| e.key == key && e.kind.is_none())
+            .filter(|e| e.open && e.last_to <= now && now - e.last_to < DAY / 2)
+            .map(|e| e.last_to)
+    };
+    let gaps: BTreeMap<i64, Day> = worse
+        .iter()
+        .filter(|f| named(&f.key).is_some())
+        .filter_map(|f| last_read(&f.key))
+        .collect::<std::collections::BTreeSet<i64>>()
+        .into_iter()
+        .map(|from| (from, since(from)))
+        .collect();
+    let found = |f: &judge::Finding| {
+        let Some((kind, name)) = named(&f.key) else {
+            return true;
+        };
+        let Some(gap) = last_read(&f.key).and_then(|read| gaps.get(&read)) else {
+            return true;
+        };
+        // A kind the hours since couldn't read leaves its finding found.
+        let Some(names) = gap.named.get(kind) else {
+            return true;
+        };
+        names.get(name).is_some_and(|&times| times > 0)
+    };
+    worse.iter().filter(|f| found(f)).cloned().collect()
+}
+
+/// When a day that ended at `to` ended, to the minute, with its zone.
+fn ended(to: i64) -> String {
+    Timestamp::from_second(to)
+        .map(|t| {
+            t.to_zoned(TimeZone::system())
+                .strftime("%Y-%m-%d %H:%M %:z")
+                .to_string()
+        })
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
+
+    /// A crash of tec found over the day to `DAY` and its fix said, then
+    /// the day read again `after` seconds on, finding `again` over its
+    /// day and `since` over the hours since the first read; the line as
+    /// it stands after, and whether those hours were read.
+    fn read_again(after: i64, again: &str, since: u32) -> (findings::Entry, bool) {
+        let crash = |key: &str, words: &str| judge::Finding {
+            key: key.to_owned(),
+            bar: None,
+            before: Some(0.0),
+            now: 1.0,
+            words: words.to_owned(),
+        };
+        let day = |to: i64| Day {
+            date: "d1".to_owned(),
+            from: to - DAY,
+            to,
+            ..Day::default()
+        };
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        let mut ledger = Vec::new();
+        let first = [crash(again, "a crash of tec, read over the day to 10:00")];
+        findings::update(&mut ledger, &day(DAY), &first, &owners, &known);
+        ledger[0].fixed = Some("core #6000".to_owned());
+        let worse = vec![crash(again, "a crash of tec, read over the day to 13:00")];
+        let mut read = false;
+        let worse = found_since(&worse, &ledger, DAY + after, |from| {
+            read = true;
+            assert_eq!(from, DAY, "the hours since weren't read from the last read");
+            let mut gap = day(DAY + after);
+            gap.from = from;
+            gap.named.insert(
+                "crashes".to_owned(),
+                [("tec".to_owned(), since)].into_iter().collect(),
+            );
+            gap
+        });
+        findings::update(&mut ledger, &day(DAY + after), &worse, &owners, &known);
+        (ledger.swap_remove(0), read)
+    }
+
+    #[test]
+    fn a_run_again_the_same_evening_keeps_a_fix_unless_it_failed_since() {
+        let (kept, read) = read_again(3 * 3600, "crashes:tec", 0);
+        assert_eq!(
+            (
+                kept.fixed.as_deref(),
+                kept.last_to,
+                kept.words.as_str(),
+                read
+            ),
+            (
+                Some("core #6000"),
+                DAY,
+                "a crash of tec, read over the day to 10:00",
+                true
+            ),
+            "a run again that evening, with no crash since, forgot the fix, put off its close \
+             or took its own hours' words"
+        );
+        // The day's count is the same, one, but the crash it holds is a new
+        // one: the first slid out of the day as the day moved on.
+        let (slid, _) = read_again(3 * 3600, "crashes:tec", 1);
+        assert_eq!(
+            (slid.fixed, slid.last_to),
+            (None, DAY + 3 * 3600),
+            "a crash since the last read, the day's count no higher, kept the fix"
+        );
+        let (late, read) = read_again(13 * 3600, "crashes:tec", 0);
+        assert_eq!(
+            (late.fixed, read),
+            (None, false),
+            "a run again past half a day kept the fix, or read the hours since"
+        );
+        let (flaky, read) = read_again(3 * 3600, "flaky:vm-a", 0);
+        assert_eq!(
+            (flaky.fixed, read),
+            (None, false),
+            "a finding of no unit or program kept its fix through a run again"
+        );
+    }
+
+    #[test]
+    fn hours_since_that_couldnt_be_read_leave_a_finding_found() {
+        // Read as none, a crash or a failure again would keep its fix and
+        // go unsaid (#6959's second round, F41, F48).
+        let finding = |key: &str| judge::Finding {
+            key: key.to_owned(),
+            bar: None,
+            before: Some(0.0),
+            now: 1.0,
+            words: format!("{key} again"),
+        };
+        let day = Day {
+            date: "d1".to_owned(),
+            from: 0,
+            to: DAY,
+            ..Day::default()
+        };
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        let mut ledger = Vec::new();
+        let both = [finding("crashes:tec"), finding("failed:a.service")];
+        findings::update(&mut ledger, &day, &both, &owners, &known);
+        let worse = found_since(&both, &ledger, DAY + 3600, |from| Day {
+            date: "d1".to_owned(),
+            from,
+            to: DAY + 3600,
+            ..Day::default()
+        });
+        let left: Vec<&str> = worse.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(
+            left,
+            ["crashes:tec", "failed:a.service"],
+            "a finding whose hours since couldn't be read was taken as not found again"
+        );
+    }
+
+    #[test]
+    fn each_finding_is_judged_by_the_hours_since_its_own_last_read() {
+        // Read from the earliest last read, a crash a later read already
+        // found would count as new and forget its fix (#6959's round, F19).
+        let crash = |key: &str| judge::Finding {
+            key: key.to_owned(),
+            bar: None,
+            before: Some(0.0),
+            now: 1.0,
+            words: format!("a crash of {key}"),
+        };
+        let day = |to: i64| Day {
+            date: "d1".to_owned(),
+            from: to - DAY,
+            to,
+            ..Day::default()
+        };
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        let mut ledger = Vec::new();
+        findings::update(
+            &mut ledger,
+            &day(DAY),
+            &[crash("crashes:tec")],
+            &owners,
+            &known,
+        );
+        let later = DAY + 2 * 3600;
+        findings::update(
+            &mut ledger,
+            &day(later),
+            &[crash("crashes:vim")],
+            &owners,
+            &known,
+        );
+        let worse = vec![crash("crashes:tec"), crash("crashes:vim")];
+        let mut reads = Vec::new();
+        let worse = found_since(&worse, &ledger, DAY + 3 * 3600, |from| {
+            reads.push(from);
+            let mut gap = day(DAY + 3 * 3600);
+            gap.from = from;
+            // vim crashed an hour after the day's end, before its own read.
+            let vim = u32::from(from < DAY + 3600);
+            gap.named.insert(
+                "crashes".to_owned(),
+                [("vim".to_owned(), vim)].into_iter().collect(),
+            );
+            gap
+        });
+        let left: Vec<&str> = worse.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(
+            (left, reads),
+            (vec![], vec![DAY, later]),
+            "a crash found by a finding's own later read counted as new, or the hours since \
+             each last read weren't read once each"
+        );
+    }
+
+    #[test]
+    fn only_a_read_of_cadences_own_and_not_ahead_of_now_is_a_findings_last_read() {
+        // A must filed over a crash's key, or a read dated ahead of now,
+        // would have the hours since read from then, and a crash in the
+        // day go unsaid with its fix held (#6959's sixth round, F141).
+        let crash = judge::Finding {
+            key: "crashes:tec".to_owned(),
+            bar: None,
+            before: Some(0.0),
+            now: 1.0,
+            words: "a crash of tec".to_owned(),
+        };
+        let day = Day {
+            date: "d1".to_owned(),
+            from: 0,
+            to: DAY,
+            ..Day::default()
+        };
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        let now = DAY + 20 * 3600;
+        let none_since = |from: i64| {
+            let mut gap = Day {
+                date: "d1".to_owned(),
+                from,
+                to: now,
+                ..Day::default()
+            };
+            gap.named.insert("crashes".to_owned(), BTreeMap::new());
+            gap
+        };
+        let mut owed = Vec::new();
+        let crashed = std::slice::from_ref(&crash);
+        findings::update(&mut owed, &day, crashed, &owners, &known);
+        let mut must = owed[0].clone();
+        must.kind = Some("hole".to_owned());
+        must.last_to = DAY + 10 * 3600;
+        owed.push(must);
+        let mut ahead = Vec::new();
+        findings::update(&mut ahead, &day, crashed, &owners, &known);
+        ahead[0].last_to = now + 3600;
+        let kept = |ledger: &[findings::Entry]| {
+            found_since(crashed, ledger, now, none_since)
+                .iter()
+                .map(|f| f.key.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            (kept(&owed), kept(&ahead)),
+            (
+                vec!["crashes:tec".to_owned()],
+                vec!["crashes:tec".to_owned()]
+            ),
+            "a must's filing, or a read ahead of now, was taken as the crash's last read"
+        );
+    }
+
+    #[test]
+    fn a_units_finding_names_the_machine_and_the_hours_it_was_read_over() {
+        let first = judge::Finding {
+            key: "failed:serve-a-*.service".to_owned(),
+            bar: None,
+            before: Some(0.0),
+            now: 1.0,
+            words: "a failure of serve-a-*.service, new, once".to_owned(),
+        };
+        let other = |key: &str, words: &str| judge::Finding {
+            key: key.to_owned(),
+            words: words.to_owned(),
+            ..first.clone()
+        };
+        let mut worse = vec![
+            first.clone(),
+            other("oom.machine", "kills went from 0 to 2"),
+            other("flaky:vm-a", "a flaky test"),
+            other("code.queued-on:a", "a queue"),
+            other("crashes:tec", "a crash of tec"),
+            other("unstamped:a.service", "a run of a.service unstamped"),
+        ];
+        on_machine(&mut worse, "host-a", 10 * DAY);
+        let ended = ended(10 * DAY);
+        let zone = ended.rsplit(' ').next().unwrap_or_default().as_bytes();
+        assert!(
+            zone.len() == 6 && (zone[0] == b'+' || zone[0] == b'-') && zone[3] == b':',
+            "the day's end didn't say its zone: {ended}"
+        );
+        let said: Vec<&str> = worse.iter().map(|f| f.words.as_str()).collect();
+        assert_eq!(
+            said,
+            [
+                format!(
+                    "a failure of serve-a-*.service, new, once, read on host-a over the day \
+                     to {ended}"
+                )
+                .as_str(),
+                "kills went from 0 to 2",
+                "a flaky test",
+                "a queue",
+                format!("a crash of tec, read on host-a over the day to {ended}").as_str(),
+                format!("a run of a.service unstamped, read on host-a over the day to {ended}")
+                    .as_str(),
+            ],
+            "a unit's or a program's finding didn't name where and when it was read, \
+             or another's did"
+        );
+        let mut unnamed = vec![other("failed:a.service", "a failure of a.service")];
+        on_machine(
+            &mut unnamed,
+            &terminal_kit::environment::machine(),
+            10 * DAY,
+        );
+        assert!(
+            unnamed[0]
+                .words
+                .starts_with("a failure of a.service, read on ")
+                && !unnamed[0].words.contains("read on  "),
+            "the machine's own name didn't name where it was read: {}",
+            unnamed[0].words
+        );
+    }
 
     #[test]
     fn a_day_kept_today_isnt_held_against_itself() {

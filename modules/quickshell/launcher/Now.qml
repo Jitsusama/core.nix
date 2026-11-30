@@ -26,6 +26,7 @@ import "../When.js" as When
 import "Ago.js" as Ago
 import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
+import "ForYouDrawers.js" as ForYouDrawers
 import "ForYouFilter.js" as Filter
 import "Lately.js" as Lately
 import "LookForm.js" as LookForm
@@ -993,6 +994,8 @@ Provider {
         key: "on:waiting:later",
         verb: "more",
         stays: true,
+        thing: true,
+        drawer: () => provider.laterDrawer(),
         name: Words.name("on:waiting:later"),
         glyph: Words.glyph("on:waiting:later"),
         hue: "muted",
@@ -1005,6 +1008,25 @@ Provider {
         targets: () => WaitingOnYou.later.map(each => provider.item(each)),
         run: () => provider.launcher?.enter(provider.laterRow)
     })))
+    // Later's drawer, a place's (ForYouDrawers.js's laterDrawer): what
+    // each it holds waits for, as its own row in Later says it at its
+    // side, and how long it has waited, by its whole name; where none
+    // says either, their names, as any place's.
+    function laterDrawer() {
+        const now = Date.now();
+        const name = Words.name("on:waiting:later");
+        const eyebrow = (Words.field.drawer ?? {}).place ?? "";
+        const items = WaitingOnYou.later;
+        return ForYouDrawers.laterDrawer(name, items.map(each => {
+            const span = NeedsYou.waited(each.raisedAt, now);
+            return {
+                name: each.title,
+                waits: [ownerSaid(each), sideOf(each)].filter(part => part !== "")
+                    .join(" \u00b7 "),
+                waited: span === "" ? "" : waitingSaid("waitedFor", { span: span })
+            };
+        }), eyebrow) ?? PlaceRow.drawer(name, items.map(each => each.title), eyebrow);
+    }
     // What moved for each workstream since Joel last looked, one row
     // stepping into a row for each quest, as the quests daemon serves them
     // (Quests.qml's moved), so he needn't ask for updates (Joel,
@@ -1036,6 +1058,8 @@ Provider {
             note: rows.map(one => one.name).join(", "),
             empty: Words.of("on:moved").empty,
             nested: true,
+            thing: true,
+            drawer: () => provider.movedDrawer(rows),
             verbs: () => rows,
             targets: () => rows,
             stepped: () => {
@@ -1045,6 +1069,41 @@ Provider {
             run: () => provider.launcher?.enter(provider.movedRow)
         });
     })
+
+    // What Moved's drawer: how many of the asks that moved landed, and the
+    // workstream where most moved, since its note already names each one
+    // (Joel, 2026-11-11 22:00: every row has a drawer giving a little more
+    // than its line). Holding none, once he's stepped in and it was all
+    // looked at elsewhere, it says nothing moved. While the daemon gave
+    // no count for one workstream, every fact is left out rather than
+    // said as nought, since a total or a busiest without it would be
+    // wrong. Busiest is said only where one workstream moved more than
+    // every other: with one, it would say the note again, and on a tie it
+    // would call one busiest that isn't. Leading alone among two, it
+    // moved at least two, so its count is always said as many.
+    function movedDrawer(rows) {
+        const title = Words.name("on:moved");
+        if (rows.length === 0)
+            return { title, body: Words.of("on:moved").empty ?? "" };
+        const said = Words.of("on:moved").said ?? {};
+        if (rows.some(row => !row.movedAsks))
+            return null;
+        const asks = rows.map(row => row.movedAsks);
+        const total = which => asks.reduce((sum, one) => sum + one[which], 0);
+        const most = Math.max(...asks.map(one => one.moved));
+        const busiest = asks.findIndex(one => one.moved === most);
+        const alone = asks.filter(one => one.moved === most).length === 1;
+        const facts = [total("moved") === 0 ? null : {
+            label: Words.name("on:moved:landed"),
+            value: String(total("landed")),
+            qualifier: ForYou.filled(said.ofMoved, { count: total("moved") })
+        }, most === 0 || rows.length < 2 || !alone ? null : {
+            label: Words.name("on:moved:busiest"),
+            value: rows[busiest].name,
+            qualifier: ForYou.filled(said.asks, { count: asks[busiest].moved })
+        }].filter(fact => fact !== null);
+        return facts.length === 0 ? null : { title, facts };
+    }
 
     // For You's own rows, Later and For You itself, each kept while what
     // it says reads the same: each was made anew as anything it counts
@@ -1096,6 +1155,34 @@ Provider {
 
     function looksHeard() {
         looksTold(lookStream?.held ?? {});
+        lookJudged();
+    }
+    // A whole answer holding no looks changes no revision, so its being
+    // answered judges a waiting link too: queued after the revision's
+    // looksHeard where both come, so the looks are taken first.
+    onLooksAnsweredChanged: Qt.callLater(lookJudged)
+
+    // Hands the launcher the look a link waits on, once the looks are told.
+    function lookJudged() {
+        if (lookWaiting === "" || !looksAnswered)
+            return;
+        const id = lookWaiting;
+        lookWaiting = "";
+        launcher?.lookLinkHeard?.(id);
+    }
+
+    // Whether the stream has told the looks once, so a look For You lacks
+    // is known not held rather than not yet heard, as just after the shell
+    // starts or while the to-do daemon has never answered.
+    property bool looksAnswered: lookStream?.answered === true
+    // The look a link named before the stream told the looks, judged once
+    // it has (Launcher.qml's lookLinkHeard); none while no link waits.
+    property string lookWaiting: ""
+
+    // Keeps the look a link names to judge once the looks are told,
+    // unless they're told already, as lookPlace judged it then.
+    function awaitLook(id) {
+        lookWaiting = looksAnswered ? "" : String(id ?? "");
     }
 
     // The looks as `records` tells them, the stream's records by key, with
@@ -1391,8 +1478,8 @@ Provider {
     // an answer since replaced changes nothing (`sent`).
     function answerLook(one, choice) {
         if (Looks.awaiting(one, lookAnswers)) {
-            console.warn(`Now: not sending ${JSON.stringify(choice.label)} to look`
-                + ` ${JSON.stringify(one.id)}, whose answer may still reach its session`);
+            console.warn(`Now: not sending ${Presented.quoted(choice.label)} to look`
+                + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
             return;
         }
         answersSent += 1;
@@ -1400,9 +1487,9 @@ Provider {
         const at = Date.now();
         const told = Looks.answer(one, choice, lookCell(one), at);
         if (told === null) {
-            console.warn(`Now: nobody to tell the answer to look ${JSON.stringify(one.id)}:`
-                + ` address ${JSON.stringify(one.address ?? null)},`
-                + ` quest ${JSON.stringify(one.quest ?? null)}`);
+            console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
+                + ` address ${Presented.quoted(one.address ?? null)},`
+                + ` quest ${Presented.quoted(one.quest ?? null)}`);
             lookAnswers = Object.assign({}, lookAnswers, { [one.id]: { label: choice.label,
                 at: at, sent: sent, failed: "nobody" } });
             return;
@@ -1422,12 +1509,19 @@ Provider {
             const words = {
                 unsent: "never sent, with no node connected",
                 dropped: "sent, but the node went before saying it took it",
-                untaken: answer?.error?.message
-                    ? `not given by the node, which said ${JSON.stringify(answer.error.message)}`
+                // The node's refusal by its codes, its words said only by how
+                // many letters while reports are off, which the journal
+                // doesn't keep (#5949); one with words and no code is still
+                // a refusal that said why.
+                untaken: answer?.error
+                    ? `not given by the node, which refused it as ${ActsSaid.errorShown(
+                        answer.error, Options.reports)}`
                     : "not given by the node, which said nothing of why"
             };
-            console.warn(`Now: the answer to look ${JSON.stringify(one.id)} for`
-                + ` ${JSON.stringify(told.address)} was ${words[failed]}`);
+            // Its id and address quoted with the line ends JSON leaves raw
+            // escaped too, since a reader may split on any of them.
+            console.warn(`Now: the answer to look ${Presented.quoted(one.id)} for`
+                + ` ${Presented.quoted(told.address)} was ${words[failed]}`);
             left[one.id] = { label: choice.label, at: Date.now(), sent: sent, failed: failed };
             provider.lookAnswers = left;
         });
@@ -1475,7 +1569,19 @@ Provider {
             : [];
         const choices = followed.length > 0 ? []
             : [fact("choices", offered.map(choice => choice.label).join(" \u00b7 "))];
+        // A choice held back is named as left out, with why, rather than
+        // gone without a word (docs/design.md, a figure shown or named as
+        // left out), each cause counted apart so each says only what's true
+        // of its own (#6562, 229 and 235): most are held for a character the
+        // launcher can't vouch for, not for their words.
+        const held = waits ? one.offers.filter(choice => !offered.includes(choice)) : [];
+        const heldSaid = [["worded", "heldBack"], ["character", "heldUnvouched"],
+            ["length", "heldLong"]].map(([cause, id]) => {
+            const count = held.filter(choice => LookForm.heldFor(choice.label) === cause).length;
+            return count > 0 ? waitingSaid(id, { count: count }) : "";
+        }).filter(part => part !== "").join(" \u00b7 ");
         const facts = followed.concat(choices, [
+            fact("heldBack", heldSaid),
             fact("ifNothing", waits ? Looks.ifNothingOf(one) || lookLapses(one, say) : ""),
             fact("since", one.since === null ? "" : say.clock(one.since)),
             fact("resolved", waits ? "" : ForYou.historySide(one, say)),
@@ -1638,7 +1744,8 @@ Provider {
             return ForYou.historySide(one, say);
         const reason = ForYou.reason(lookThing(one), now, say);
         if (LookForm.secondForm(one))
-            return [LookForm.asksBack(one) ? waitingSaid("asksYou", {}) : "", reason]
+            return [LookForm.asksBack(one, lookOffers(one)) ? waitingSaid("asksYou", {}) : "",
+                reason]
                 .filter(part => part !== "").join(" \u00b7 ");
         return Looks.askOf(one) || reason;
     }
@@ -1938,10 +2045,41 @@ Provider {
         note: (Words.of("on:waiting:history").said ?? {}).note ?? "",
         empty: Words.of("on:waiting:history").empty,
         nested: true,
+        thing: true,
+        drawer: () => provider.historyDrawer(),
         verbs: () => provider.historyRows(),
         targets: () => provider.historyRows(),
         run: () => provider.launcher?.enter(provider.historyRow)
     }))
+    // History's drawer, a place's (ForYouDrawers.js's historyDrawer): how
+    // many it keeps from each source, as resolvedCount counts them, For
+    // You's own first, its to-dos and looks, then the mail, Slack and the
+    // desktop's notices, then what other sources gave it, each named as
+    // :filter's head names it, and last those naming no source, under a
+    // word of their own: dropped as named nothing, the drawer said fewer
+    // than its row (#7188's review, finding 5).
+    function historyDrawer() {
+        const came = from => cameDone.filter(one => one.source === from).length;
+        const gave = {};
+        for (const one of given.done) {
+            const from = String(one.row.forYou?.source ?? "");
+            gave[from] = (gave[from] ?? 0) + 1;
+        }
+        const named = Object.keys(gave).filter(from => from !== "");
+        const unnamed = { name: Words.name("on:waiting:history:elsewhere"),
+            count: gave[""] ?? 0 };
+        const kept = [
+            { name: Words.name("for-you:kind:do"), count: doneItems.length },
+            { name: Words.name("on:waiting:history:looks"), count: looks.history.length },
+            { name: Words.name("for-you:source:mail"), count: came("mail") },
+            { name: Words.name("for-you:source:slack"),
+                count: came("slack") + pastKept("slack") },
+            { name: Words.name("for-you:source:desktop"), count: pastKept("desktop") }
+        ].concat(named.map(from => ({ name: Filter.sourceName(from, filterSaid),
+            count: gave[from] })), [unnamed]);
+        return ForYouDrawers.historyDrawer(Words.name("on:waiting:history"), kept,
+            (Words.field.drawer ?? {}).place ?? "");
+    }
 
     // How many History keeps, said as what it counts, "1 kept", never a
     // bare number, and "none" while it keeps nothing, as every place says
@@ -2215,7 +2353,7 @@ Provider {
     // the session, which answers nothing. The session
     // says it took the answer by its want leaving, which takes the row
     // out of For You. Its answers are the agents daemon's, which takes the
-    // answer too, naming the want itself; the rows are still made here
+    // answer too, naming the want this row was made from; the rows are still made here
     // until it serves For You's rows ready, as it does Agents'.
     function answerRow(made, madeFrom, asked, resting, answers) {
         const key = `on:waiting:want:${madeFrom.address}`;
@@ -2229,15 +2367,28 @@ Provider {
         // answers a question in full); "" where it says no more.
         const whole = () => TalkAnswers.whole(provider.source("agents")?.wantOf(address) ?? null);
         // Said answered only once the node has put it in the session's
-        // inbox, since one it couldn't put never reached the session.
+        // inbox, since one it couldn't put never reached the session. It names the want this
+        // row was made from (a changed one makes it anew), so the node refuses it once the
+        // session asks something else (wants.rs's answer_of), as a Talk's answer is. It's kept
+        // among the session's answers as a Talk's is (Agents.qml's answerKept), so its Talk
+        // shows it, and a Return there right after doesn't send a second.
         const answer = (fields, label) => {
             const agents = provider.source("agents");
-            const answered = put => {
-                if (put)
+            // One nothing said of may have arrived, so the foot says so rather than nothing;
+            // one refused (a second, as answerKept refuses) says why, as it never went.
+            const answered = (put, why, unheard, refused) => {
+                if (refused === true)
+                    provider.launcher?.say([[why, ""]], true);
+                else if (put)
                     provider.launcher?.say([[filledIn(said.answered ?? "", { label }), ""]]);
+                else if (unheard === true)
+                    provider.launcher?.say([[filledIn(
+                        Words.of("verb:agent:talk").said?.unheardWhy ?? "",
+                        { name: session().title ?? address }), ""]]);
             };
             if (agents)
-                agents.answerWant(address, fields, answered);
+                agents.answerKept(address, Object.assign({ want: answers.want }, fields),
+                    { label, typed: label, answers }, answered);
         };
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),
@@ -2366,6 +2517,8 @@ Provider {
             make: now => provider.item(each, now)
         })), looks.waiting.map(one => ({
             kind: "look",
+            // Its id, so a link finds where it stands (lookPlace).
+            look: one.id,
             thing: provider.lookThing(one),
             cell: () => provider.lookCell(one),
             // Read here so an answer given relists it, saying so.
@@ -2374,6 +2527,7 @@ Provider {
         })), looks.reading.map(one => ({
             // A look that asks nothing, To Read's, its row a look's as any.
             kind: "read",
+            look: one.id,
             thing: provider.lookThing(one),
             cell: () => provider.lookCell(one),
             answered: null,
@@ -2441,9 +2595,15 @@ Provider {
     // many milliseconds each as it holds items (2026-11-10). The agents
     // daemon takes the banding over once it serves them banded, with the
     // time each changes (KP0L6A, 2026-11-14).
+    // A read at another minute than this one, as a case reading home later
+    // makes, is banded apart, so it never puts the live bands out of the
+    // kept (#7014's review, F4).
     function bandsAt(now) {
         const items = forYouItems;
         const minute = Math.floor(now / 60000);
+        if (minute !== Math.floor(Math.max(liftedAt, Date.now()) / 60000)) {
+            return ForYou.banded(items, now);
+        }
         if (bandsKept.items !== items || bandsKept.minute !== minute) {
             bandsKept.items = items;
             bandsKept.minute = minute;
@@ -2630,6 +2790,33 @@ Provider {
         }
         lap("letting go");
         return rows;
+    }
+
+    // Where the row of the look `id` stands in Now, as a mycelium:look/ link
+    // asks to open it (Launcher.qml's showLook): the steady ids of the rows
+    // stepped through from home, and the look's own, or null where For You
+    // holds no look of that id. Among what needs Joel now it stands inside
+    // Agents when a cell left it, under that cell's heading, which is no
+    // step, and in For You itself when none did, as cellRows lays them out
+    // from the same groups (#6583's ninth round, 57 and 62);
+    // else in To Look At, To Read or History. Read from the bands For You
+    // lists (waitingRows) and from History's looks, never by listing For
+    // You, since each asking of it is a pass of its keeping.
+    function lookPlace(id) {
+        const bands = bandsAt(Date.now());
+        const holds = band => band.some(item => item.look === id);
+        const celled = cellsOf(bands.all).some(group => group.cell !== null
+            && group.items.some(item => item.look === id));
+        const through = celled ? ["on:waitingOnYou:kind:agent"]
+            : holds(bands.all) ? []
+            : holds(bands.look) ? ["on:waitingOnYou:kind:look"]
+            : holds(bands.read) ? ["on:waitingOnYou:kind:read"]
+            : looks.history.some(one => one.id === id)
+                || lookedRows().some(row => row.look === id) ? ["on:waiting:history"] : null;
+        return through === null ? null : {
+            trail: ["collection:on", "on:waitingOnYou"].concat(through),
+            spot: `on:look:${id}`
+        };
     }
 
     // Every row For You's :filter narrows, each one by one, as For You
@@ -3360,8 +3547,8 @@ Provider {
     // at \u00b7 2 to try"; and with none of those, nothing, since a calm home
     // says nothing (VKCF3Z, bd5cb965, a31a0e1b, 3a92c450). For You is his
     // one place for attention, so home leads with it.
-    function homeSays() {
-        return homeItems().map(item => item.said).join(" \u00b7 ");
+    function homeSays(clock = Date.now()) {
+        return homeItems(clock).map(item => item.said).join(" \u00b7 ");
     }
 
     // Never how many rows it holds, which tells Joel nothing: calm, its
@@ -3375,17 +3562,22 @@ Provider {
     // never give way (Reading.js's keptItems).
     // It leads with what needs him now, never a later item as `first`
     // falls back to, so "N more" counts the rest of what needs him now,
-    // never what To Look At and To Try hold.
-    function homeItems() {
-        if (toDoCount === 0) {
-            return ForYou.bandsRun({ look: toLookAtCount, try: toTryCount },
+    // never what To Look At and To Try hold. It's read at `clock`, now but
+    // for a case reading it later, as time alone moves what leads: what
+    // leads, how many more and whether any need him, all from one banding
+    // at it (#7014's review, F2).
+    function homeItems(clock = Date.now()) {
+        const bands = bandsAt(clock);
+        const toDo = bands.now.length + bands.agent.length + criticalNotices.length;
+        if (toDo === 0) {
+            return ForYou.bandsRun({ look: bands.look.length, try: bands.try.length },
                 Words.of("on:waiting").said ?? {});
         }
         // The row of Lately's that leads For You (waitingRows) leads home
         // too, by the same test over the same bands, never making its rows,
         // so home names what Return, Return reaches: its critical notice,
         // or the row's own name once that's read or has no summary.
-        const leading = latelyBands(Date.now()).bands.map(band => band.source)
+        const leading = latelyBands(clock).bands.map(band => band.source)
             .find(source => latelyComingIn({ forYou: { source: source } })) ?? null;
         const held = leading === null ? [] : latelyCriticalHeld[leading] ?? [];
         const critical = leading === null ? ""
@@ -3397,12 +3589,12 @@ Provider {
         // to-do of a session asking nothing among them (round 5, F43).
         // Banded at this minute, as waitingRows is, since time alone moves a
         // to-do's weight and forYouBands isn't banded again for it (round 6).
-        const led = critical === "" ? Cells.leading(cellsOf(bandsAt(Date.now()).all)) : null;
+        const led = critical === "" ? Cells.leading(cellsOf(bands.all)) : null;
         const asker = led?.item.kind === "agent" ? led.item.cell() : null;
         const lead = led?.item.toDo ?? null;
         const title = critical !== "" ? critical
             : asker ? `${asker.title} ${Sessions.wanted(asker.presence?.wants?.kind)}`
-            : lead ? lead.title : led?.item.make(Date.now())?.name ?? "";
+            : lead ? lead.title : led?.item.make(clock)?.name ?? "";
         if (title === "") {
             return [];
         }
@@ -3410,7 +3602,7 @@ Provider {
             ? waitingSaid("minutes", { minutes: lead.minutes }) : "";
         // What it names is one of what needs him now, but for a row whose
         // notice is read while the launcher is open, which nothing counts.
-        const more = toDoCount - (critical !== "" && held.length === 0 ? 0 : 1);
+        const more = toDo - (critical !== "" && held.length === 0 ? 0 : 1);
         return [{ said: title, keep: 1, words: true, stays: true },
             { said: minutes, keep: 2, stays: true },
             { said: more > 0 ? waitingSaid("more", { count: more }) : "", keep: 3, stays: true }]

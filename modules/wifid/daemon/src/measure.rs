@@ -43,15 +43,18 @@ use tokio::task::JoinSet;
 use tokio::time::{Duration, Instant, MissedTickBehavior, interval};
 
 use crate::air::Heard;
+use crate::boot;
 use crate::calling::Calling;
-use crate::choose::{self, Chooser};
+use crate::choose::{self, Chooser, Refusal};
 use crate::echo::{Class, Echoer, LOST, Late};
 use crate::fading;
 use crate::learn::{self, Here, Learned};
 use crate::moves;
+use crate::moves::Back;
 use crate::nl80211::{Nl80211, Station};
 use crate::service::Ask;
 use crate::state::{Joined, State};
+use crate::worse::Worse;
 
 /// How far back an access point's figures reach: long enough for a p95 of
 /// one echo a second to mean something, short enough to follow a move to
@@ -166,6 +169,14 @@ impl Measures {
     #[cfg(test)]
     pub fn echoed(&mut self, point: &str, at: Instant, echo: Echo) {
         self.echoed_as(Class::BestEffort, point, at, echo);
+    }
+
+    /// Takes in that the machine woke: all that was measured is dropped.
+    /// It's timed on tokio's clock, which stops while the machine sleeps,
+    /// so the span before the sleep would read as the span up to now,
+    /// chosen and learned by as this hour's, wherever the machine woke.
+    pub fn slept(&mut self) {
+        self.points.clear();
     }
 
     /// Takes in an echo of the gateway sent in the class given.
@@ -360,6 +371,69 @@ const EACH: Duration = Duration::from_secs(1);
 /// How often what's measured is logged.
 const TOLD: Duration = Duration::from_secs(60);
 
+/// How much further the boot clock may move than tokio's between two
+/// readings before the machine is taken to have slept between them.
+/// tokio's clock stops while the machine sleeps and the boot clock
+/// doesn't; busy or idle, the two move together, read a moment apart.
+/// A stall of as long between the two reads of one reading is taken for
+/// a sleep too, which only forgets what was measured a moment early.
+const ASLEEP_PAST: Duration = Duration::from_secs(2);
+
+/// Both clocks read at one moment: tokio's, which stops while the machine
+/// sleeps, and the boot clock, which doesn't.
+type Reading = (Instant, boot::Instant);
+
+/// Reads both clocks at once.
+fn reading() -> Reading {
+    (Instant::now(), boot::Instant::now())
+}
+
+/// The two clocks as last read, so a sleep between readings is told by
+/// the boot clock having moved further than tokio's. It's told from the
+/// clocks themselves, not logind's word that the machine woke, which
+/// comes on the bus some time after it does, while the first tick after
+/// waking may already be judging (`awake_at`).
+struct Clocks {
+    now: Instant,
+    booted: boot::Instant,
+}
+
+impl Clocks {
+    fn read(now: Instant, booted: boot::Instant) -> Clocks {
+        Clocks { now, booted }
+    }
+
+    /// Takes in the clocks read again, saying whether the machine slept
+    /// since they were last read.
+    fn slept(&mut self, now: Instant, booted: boot::Instant) -> bool {
+        let awake = now.saturating_duration_since(self.now);
+        let passed = booted.saturating_duration_since(self.booted);
+        *self = Clocks { now, booted };
+        passed.saturating_sub(awake) > ASLEEP_PAST
+    }
+}
+
+/// Forgets what was measured, and each chooser's give-way not yet judged
+/// (`Measures::slept`, `Chooser::slept`), where the machine slept between
+/// the clocks' last reading and `now`, and hands `now` back. Every arm of
+/// `follow` judges with the reading this hands back, taken after its last
+/// await, so no sleep can fall between the check and the judging.
+fn awake_at(
+    clocks: &mut Clocks,
+    now: Reading,
+    measures: &mut Measures,
+    choosers: &mut HashMap<String, Chooser>,
+) -> Reading {
+    if clocks.slept(now.0, now.1) {
+        println!("<6>The machine slept, so what was measured before it is forgotten");
+        measures.slept();
+        for chooser in choosers.values_mut() {
+            chooser.slept();
+        }
+    }
+    now
+}
+
 /// Measures the access point each card is on, for as long as wifid runs,
 /// and logs each one's figures every minute, saying when a call was on,
 /// learning from them what each carries at each hour. A card is chosen for
@@ -370,37 +444,43 @@ pub async fn follow(
     calling: watch::Receiver<Calling>,
     asks: mpsc::Sender<Ask>,
     mut learned: Learned,
+    mut worse: Worse,
 ) {
     let mut echoers: HashMap<String, Echoers> = HashMap::new();
     let mut choosers: HashMap<String, Chooser> = HashMap::new();
     let mut kernel: Option<Nl80211> = None;
     let mut measures = Measures::default();
-    let (looked, mut ended) = mpsc::channel(1);
+    let (back, mut came) = mpsc::channel(1);
     let mut each = interval(EACH);
     each.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut told = interval(TOLD);
     told.set_missed_tick_behavior(MissedTickBehavior::Skip);
     told.tick().await;
+    let (now, booted) = reading();
+    let mut clocks = Clocks::read(now, booted);
     loop {
         tokio::select! {
             _ = each.tick() => {
                 let joined = state.borrow().joined();
                 echoers.retain(|card, _| joined.iter().any(|on| on.card == *card));
                 measure(&joined, &mut echoers, &mut kernel, &mut measures, &state).await;
-                let now = Instant::now();
+                // After the await, so a sleep during the echoes forgets
+                // them too, rather than reading them as late or lost.
+                let (now, booted) = awake_at(&mut clocks, reading(), &mut measures, &mut choosers);
                 if calling.borrow().on(now) {
                     for on in &joined {
-                        let chooser = choosers.entry(on.card.clone()).or_default();
-                        let with = (&asks, &state, &looked);
-                        moves::give_way(chooser, now, on, &measures, with);
+                        let chooser = chooser_of(&mut choosers, &mut worse, on, booted);
+                        let with = (&asks, &state, &back);
+                        moves::give_way(chooser, (now, booted), on, &measures, with);
                     }
                 }
             }
             _ = told.tick() => {
-                let (now, hour) = (Instant::now(), learn::hour_here());
+                let (now, booted) = awake_at(&mut clocks, reading(), &mut measures, &mut choosers);
+                let hour = learn::hour_here();
                 let joined = state.borrow().joined();
                 let call = calling.borrow().on(now);
-                choosers.retain(|card, _| joined.iter().any(|on| on.card == *card));
+                keep_with_cards(&mut choosers, &joined, |card| state.borrow().has_card(card));
                 forget_the_forgotten(&mut learned, &state.borrow().saved_names());
                 for on in joined {
                     let carried = measures.of(&on.point, now);
@@ -411,23 +491,28 @@ pub async fn follow(
                     let video = measures.video_of(&on.point, now);
                     println!("<6>{}", said(&on, (&best, &carried), video, call));
                     let around = state.borrow().around(&on.card);
-                    learn_from(&mut learned, &on, &carried, &around, hour);
-                    let chooser = choosers.entry(on.card.clone()).or_default();
+                    learn_from(&mut learned, &on, &carried, &around, (booted.since_boot(), hour));
+                    let chooser = chooser_of(&mut choosers, &mut worse, &on, booted);
                     if let Some(minute) = measures.minute_of(&on.point, now) {
-                        chooser.took_minute(now, &on.point, &minute);
+                        chooser.took_minute(booted, &on.point, &minute);
                     }
                     moves::choose(
                         chooser,
-                        (now, hour),
+                        (now, booted, hour),
                         (&on, &carried),
                         (&measures, &learned),
-                        (&asks, &state, &looked),
+                        (&asks, &state, &back),
                         call,
                     );
+                    keep_found_worse(&mut worse, &on.card, chooser);
                 }
             }
-            Some(card) = ended.recv() => {
-                let (now, hour) = (Instant::now(), learn::hour_here());
+            Some(answer) = came.recv() => {
+                let (now, booted) = awake_at(&mut clocks, reading(), &mut measures, &mut choosers);
+                let Some(card) = took_back(&mut choosers, answer, booted) else {
+                    continue;
+                };
+                let hour = learn::hour_here();
                 let call = calling.borrow().on(now);
                 let joined = state.borrow().joined();
                 let Some(on) = joined.into_iter().find(|on| on.card == card) else {
@@ -436,17 +521,120 @@ pub async fn follow(
                 let Some(carried) = measures.of(&on.point, now) else {
                     continue;
                 };
-                let chooser = choosers.entry(on.card.clone()).or_default();
-                chooser.looked_over(now);
+                let chooser = chooser_of(&mut choosers, &mut worse, &on, booted);
+                chooser.looked_over(booted);
                 moves::choose(
                     chooser,
-                    (now, hour),
+                    (now, booted, hour),
                     (&on, &carried),
                     (&measures, &learned),
-                    (&asks, &state, &looked),
+                    (&asks, &state, &back),
                     call,
                 );
+                keep_found_worse(&mut worse, &on.card, chooser);
             }
+        }
+    }
+}
+
+/// Drops the chooser of each card no longer `there`, and has each of a
+/// card there but not `joined` forget the point it was found on
+/// (`Chooser::unjoined`). A chooser goes only with its card: one between
+/// points as it roams, or dropped a moment, is still the card that gave
+/// way, spurned and kept off, so it keeps all it knows, but for its holds
+/// once on another network (`chooser_of`).
+fn keep_with_cards(
+    choosers: &mut HashMap<String, Chooser>,
+    joined: &[Joined],
+    there: impl Fn(&str) -> bool,
+) {
+    choosers.retain(|card, _| there(card));
+    for (card, chooser) in choosers {
+        if !joined.iter().any(|on| on.card == *card) {
+            chooser.unjoined();
+        }
+    }
+}
+
+/// The chooser of the card `on` names, made for a card first found, and
+/// started afresh for one found on another network than it was last
+/// (`Chooser::on_network`). One first made takes in the points its card
+/// found worse before wifid restarted, `now` on the boot clock, and says
+/// each (worse.rs).
+fn chooser_of<'a>(
+    choosers: &'a mut HashMap<String, Chooser>,
+    worse: &mut Worse,
+    on: &Joined,
+    now: boot::Instant,
+) -> &'a mut Chooser {
+    let chooser = choosers.entry(on.card.clone()).or_insert_with(|| {
+        let mut chooser = Chooser::default();
+        let taken = worse.take_in(&on.card, &mut chooser, now);
+        for said in taken.forgotten {
+            eprintln!("<4>wifid {said}");
+        }
+        for said in taken.kept {
+            println!("<6>{said}");
+        }
+        chooser
+    });
+    chooser.on_network(&on.network, on.trusted);
+    chooser
+}
+
+/// Keeps what the card's chooser found worse on a trusted network past a
+/// restart, where that changed, saying a write that fails: the next
+/// change writes them all again.
+fn keep_found_worse(worse: &mut Worse, card: &str, chooser: &mut Chooser) {
+    if let Err(error) = worse.keep(card, chooser) {
+        eprintln!("<4>can't keep the access points {card} found worse: {error}");
+    }
+}
+
+/// Hands what came back of a move to its card's chooser, and gives back
+/// the card whose look ended, which is chosen for again at once. A refusal
+/// that undoes nothing is said as what it was, so it isn't lost unseen: of
+/// a card gone, whose chooser went with it; of a trial's way back; or of
+/// an earlier move than the chooser's last, or one the card is on already.
+/// `now` is when it came back, on the boot clock the chooser keeps.
+fn took_back(
+    choosers: &mut HashMap<String, Chooser>,
+    answer: Back,
+    now: boot::Instant,
+) -> Option<String> {
+    match answer {
+        Back::Looked(card) => Some(card),
+        Back::Answered { card, to, asked } => {
+            if let Some(chooser) = choosers.get_mut(&card) {
+                chooser.answered(now, &to, asked);
+            }
+            None
+        }
+        Back::OutOfReach { card, to, asked } => {
+            let way_back = choosers
+                .get_mut(&card)
+                .and_then(|chooser| chooser.out_of_reach(now, &to, asked));
+            if way_back.is_some() {
+                println!("<6>{card}'s way back to {to} found it unheard, so it stays where it is");
+            }
+            None
+        }
+        Back::Refused { card, to, asked } => {
+            let Some(chooser) = choosers.get_mut(&card) else {
+                println!("<6>{card}'s move to {to} was refused once the card was gone");
+                return None;
+            };
+            match chooser.refused(now, &to, asked) {
+                Refusal::Undone => {}
+                Refusal::WayBack => {
+                    println!("<6>{card}'s way back to {to} was refused, so it stays where it is");
+                }
+                Refusal::Stale => println!(
+                    "<6>{card}'s refused move to {to} was of no give-way or trial still open, \
+                     so nothing it asked is undone"
+                ),
+            }
+            None
         }
     }
 }
@@ -678,8 +866,15 @@ fn counted(station: &Station) -> Option<Counts> {
 }
 
 /// Folds what the access point a card is on carried into what it's learned
-/// to carry at this hour, heard as loud as it's heard now.
-fn learn_from(learned: &mut Learned, on: &Joined, carried: &Measured, around: &[Heard], hour: u8) {
+/// to carry at this hour, heard as loud as it's heard now, as of `booted`
+/// on the boot clock (`learn::booted`).
+fn learn_from(
+    learned: &mut Learned,
+    on: &Joined,
+    carried: &Measured,
+    around: &[Heard],
+    (booted, hour): (Duration, u8),
+) {
     let Some(heard) = around.iter().find(|heard| heard.bssid == on.point) else {
         return;
     };
@@ -689,6 +884,7 @@ fn learn_from(learned: &mut Learned, on: &Joined, carried: &Measured, around: &[
         hour,
         signal: heard.signal,
         trusted: on.trusted,
+        booted,
     };
     if let Err(error) = learned.carried(&here, carried) {
         eprintln!("<4>can't keep what {} carried: {error}", on.point);
@@ -929,9 +1125,10 @@ fn per_hundred(part: usize, whole: usize) -> f64 {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::choose::tests::{found_on, found_on_at, sent_back_from_the_hall};
 
-    const DESK: &str = "6c:ae:f6:c1:84:26";
-    const HALL: &str = "6c:ae:f6:c1:84:28";
+    const DESK: &str = "02:00:00:00:a4:00";
+    const HALL: &str = "02:00:00:00:a6:00";
 
     fn ms(millis: u64) -> Duration {
         Duration::from_millis(millis)
@@ -986,7 +1183,7 @@ pub(crate) mod tests {
         let now = start + Duration::from_secs(15);
 
         let lately = kept.lately(DESK, now, Duration::from_secs(10));
-        let unmeasured = kept.lately("6c:ae:f6:ba:85:86", now, Duration::from_secs(10));
+        let unmeasured = kept.lately("02:00:00:00:a1:00", now, Duration::from_secs(10));
 
         assert_eq!(
             lately,
@@ -1328,6 +1525,108 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn nothing_measured_before_the_machine_slept_is_read_once_it_woke() {
+        let start = Instant::now();
+        let mut kept = Measures::default();
+        echoed(&mut kept, DESK, start, &[None, None, Some(500)]);
+        echoed_in_video(&mut kept, DESK, start, &[Some(500)]);
+        kept.unsent(DESK, start);
+        // tokio's clock stops while the machine sleeps, so the echoes
+        // before it are a moment old on waking.
+        kept.slept();
+        let woke = start + Duration::from_secs(3);
+
+        assert!(
+            kept.of(DESK, woke).is_none(),
+            "the span before the sleep was read as the span up to waking"
+        );
+        assert!(
+            kept.video_of(DESK, woke).is_none(),
+            "video sent before the sleep was read as sent since waking"
+        );
+        assert_eq!(
+            kept.lately(DESK, woke, fading::WINDOW),
+            (0, None),
+            "echoes lost before the sleep were read as a call's link fading since waking"
+        );
+    }
+
+    #[test]
+    fn a_sleep_is_told_by_the_boot_clock_moving_further_than_tokios() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+        // tokio's clock stops for the twenty minutes asleep; the boot
+        // clock counts them.
+        let woke = (start + EACH, booted + EACH + Duration::from_mins(20));
+
+        assert!(
+            clocks.slept(woke.0, woke.1),
+            "twenty minutes asleep went untold"
+        );
+        assert!(
+            !clocks.slept(woke.0 + EACH, woke.1 + EACH),
+            "the sleep was told again at the reading after waking"
+        );
+    }
+
+    #[test]
+    fn clocks_moving_together_tell_no_sleep_however_long_between_readings() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+
+        assert!(
+            !clocks.slept(start + TOLD, booted + TOLD),
+            "a minute awake between readings was told as a sleep"
+        );
+        // Read a moment apart, the two may differ by as much.
+        let later = (start + TOLD + EACH, booted + TOLD + EACH + ASLEEP_PAST);
+        assert!(
+            !clocks.slept(later.0, later.1),
+            "the clocks read a moment apart were told as a sleep"
+        );
+        let past = Duration::from_millis(1);
+        assert!(
+            clocks.slept(later.0 + EACH, later.1 + EACH + ASLEEP_PAST + past),
+            "the boot clock moving past ASLEEP_PAST further than tokio's went untold"
+        );
+    }
+
+    #[test]
+    fn a_reading_after_a_sleep_forgets_what_was_measured_before_it() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+        let mut kept = Measures::default();
+        let mut choosers = HashMap::new();
+        echoed(&mut kept, DESK, start, &[Some(500), Some(500)]);
+        let woke = (start + EACH, booted + EACH + Duration::from_mins(20));
+
+        assert!(
+            awake_at(&mut clocks, woke, &mut kept, &mut choosers) == woke,
+            "the reading judged with was not the reading checked for a sleep"
+        );
+        assert!(
+            kept.of(DESK, woke.0).is_none(),
+            "what was measured before the sleep was kept to be judged with"
+        );
+    }
+
+    #[test]
+    fn a_reading_awake_keeps_what_was_measured() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+        let mut kept = Measures::default();
+        let mut choosers = HashMap::new();
+        echoed(&mut kept, DESK, start, &[Some(500), Some(500)]);
+        let awake = (start + EACH, booted + EACH);
+
+        awake_at(&mut clocks, awake, &mut kept, &mut choosers);
+        assert!(
+            kept.of(DESK, awake.0).is_some(),
+            "a second awake was taken for a sleep, forgetting what was measured"
+        );
+    }
+
+    #[test]
     fn each_access_point_is_measured_on_its_own() {
         let start = Instant::now();
         let mut kept = Measures::default();
@@ -1358,7 +1657,7 @@ pub(crate) mod tests {
         let both = (&measured, &measured);
         assert_eq!(
             said(&on, both, None, false),
-            "wlan2 on 6c:ae:f6:c1:84:26: gateway 5.1 ms at p50, 15.0 ms at p95, 0.0% of 120 \
+            "wlan2 on 02:00:00:00:a4:00: gateway 5.1 ms at p50, 15.0 ms at p95, 0.0% of 120 \
              echoes lost; video unmeasured; 1.25 in 100 frames sent again, 0.00 lost; \
              signal -47 dBm",
             "one line says all of it, and that video went unmeasured"
@@ -1812,6 +2111,150 @@ pub(crate) mod tests {
         );
     }
 
+    #[test]
+    fn each_minute_a_chooser_goes_with_its_card_and_forgets_where_it_was_found_unjoined() {
+        let (desk, hall) = ("02:00:00:00:01:00", "02:00:00:00:02:00");
+        let start = boot::Instant::now();
+        let mut choosers = HashMap::from([
+            ("wlan2".to_owned(), found_on_at(desk, start)),
+            ("wlan3".to_owned(), found_on_at(hall, start)),
+            ("wlan4".to_owned(), found_on_at(hall, start)),
+        ]);
+
+        keep_with_cards(&mut choosers, &[joined(desk)], |card| card != "wlan4");
+
+        let joined_on = choosers.get("wlan2").map(found_on);
+        let unjoined_on = choosers.get("wlan3").map(found_on);
+        assert_eq!(
+            joined_on,
+            Some(Some(desk)),
+            "a joined card's chooser forgot the point it was found on"
+        );
+        assert_eq!(
+            unjoined_on,
+            Some(None),
+            "an unjoined card's chooser still held the point it was found on"
+        );
+        assert!(
+            !choosers.contains_key("wlan4"),
+            "the chooser of a card gone stayed"
+        );
+    }
+
+    #[test]
+    fn a_move_refused_is_taken_back_by_its_card_s_chooser_as_never_asked() {
+        let start = boot::Instant::now();
+        let mut gave = Chooser::default();
+        gave.gave_way(start, (DESK, HALL), fading::Why::Lossy(2));
+        let mut choosers = HashMap::from([("wlan2".to_owned(), gave)]);
+        let refused = Back::Refused {
+            card: "wlan2".into(),
+            to: HALL.into(),
+            asked: start,
+        };
+
+        let refused_at = start + Duration::from_secs(1);
+        let chosen = took_back(&mut choosers, refused, refused_at);
+        let looked = took_back(&mut choosers, Back::Looked("wlan2".into()), start);
+        let later = start + fading::BETWEEN;
+        let chooser = choosers.get_mut("wlan2").expect("a chooser was dropped");
+        let gives_way = chooser.may_give_way(refused_at + fading::WINDOW, false);
+        chooser.followed(later, DESK);
+
+        assert_eq!(chosen, None, "a card was chosen for on a move refused");
+        // Unrefused, the give-way would still be followed, and hold the next.
+        assert!(
+            gives_way,
+            "the refusal never reached the chooser, which still followed its give-way"
+        );
+        assert_eq!(
+            looked.as_deref(),
+            Some("wlan2"),
+            "a card whose look ended wasn't chosen for again"
+        );
+        assert!(
+            !chooser.keeps_off(HALL, later),
+            "a give-way refused was followed as one never reached, keeping the hall off"
+        );
+    }
+
+    #[test]
+    fn a_way_back_out_of_reach_is_taken_back_as_refused() {
+        let start = boot::Instant::now();
+        let (sent_back, back) = sent_back_from_the_hall(start);
+        let mut choosers = HashMap::from([("wlan2".to_owned(), sent_back)]);
+        let out_of_reach = Back::OutOfReach {
+            card: "wlan2".into(),
+            to: DESK.into(),
+            asked: back,
+        };
+
+        let chosen = took_back(&mut choosers, out_of_reach, back + Duration::from_secs(1));
+
+        assert_eq!(
+            chosen, None,
+            "a card was chosen for on a way back out of reach"
+        );
+        let chooser = choosers.get("wlan2").expect("a chooser was dropped");
+        assert_eq!(
+            found_on(chooser),
+            None,
+            "a way back refused as the desk was unheard was taken as answered, so the \
+             chooser still found the card on the desk it never went back to"
+        );
+    }
+
+    #[test]
+    fn a_give_way_out_of_reach_is_followed_as_one_never_reached() {
+        let start = boot::Instant::now();
+        let mut gave = Chooser::default();
+        gave.gave_way(start, (DESK, HALL), fading::Why::Lossy(2));
+        let mut choosers = HashMap::from([("wlan2".to_owned(), gave)]);
+        let out_of_reach = Back::OutOfReach {
+            card: "wlan2".into(),
+            to: HALL.into(),
+            asked: start,
+        };
+
+        let answered_at = start + Duration::from_secs(1);
+        took_back(&mut choosers, out_of_reach, answered_at);
+        let later = answered_at + fading::BETWEEN;
+        let chooser = choosers.get_mut("wlan2").expect("a chooser was dropped");
+        chooser.followed(later, DESK);
+
+        assert!(
+            chooser.keeps_off(HALL, later),
+            "a give-way to a point out of reach wasn't followed, so it wasn't kept off \
+             as never reached"
+        );
+    }
+
+    #[test]
+    fn a_move_answered_is_followed_by_its_card_s_chooser_from_the_answer() {
+        let start = boot::Instant::now();
+        let mut gave = Chooser::default();
+        gave.gave_way(start, (DESK, HALL), fading::Why::Lossy(2));
+        let mut choosers = HashMap::from([("wlan2".to_owned(), gave)]);
+        let answered = Back::Answered {
+            card: "wlan2".into(),
+            to: HALL.into(),
+            asked: start,
+        };
+
+        let answered_at = start + Duration::from_secs(1);
+        let chosen = took_back(&mut choosers, answered, answered_at);
+        let later = answered_at + fading::BETWEEN;
+        let chooser = choosers.get_mut("wlan2").expect("a chooser was dropped");
+        chooser.followed(later, DESK);
+
+        assert_eq!(chosen, None, "a card was chosen for on a move answered");
+        // Unanswered, the give-way would still be on its way, judged never.
+        assert!(
+            chooser.keeps_off(HALL, later),
+            "the answer never reached the chooser, so a give-way never reached was kept on"
+        );
+    }
+
     /// A card joined to Lantern through the access point given, which
     /// moves.rs's tests join through too.
     pub(crate) fn joined(point: &str) -> Joined {
@@ -1821,6 +2264,7 @@ pub(crate) mod tests {
             gateway: std::net::Ipv4Addr::new(10, 43, 0, 1),
             network: "Lantern".into(),
             trusted: true,
+            security: Some(crate::state::Security::Personal),
         }
     }
 }

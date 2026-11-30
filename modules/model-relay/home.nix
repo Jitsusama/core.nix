@@ -16,6 +16,12 @@
 # directly, as before. Those rules are pi's own, held where its fetch is
 # wrapped for the proxy; nothing here can make a pi keep them.
 #
+# Beside agents.sock, lend.sock answers a client of the account's that has
+# no way to the origin but the relay, such as the node's lend carrying a
+# cloud room's requests, which can't follow a 421 direct. There, where pi
+# would be sent direct, the request goes once more alone on a connection
+# of its own, and failing that it's a 502, for the client's own retry.
+#
 # The relay trusts the public roots built into it, so an origin whose
 # certificate chains to a private root isn't reached: each request is
 # answered as a 421, which sends pi direct, and the journal says why. A
@@ -33,8 +39,10 @@
 # never sends every agent past it at once.
 #
 # The relay runs in background.slice, which the shaper sends in the agents'
-# lane, and its connections are the account's own, so they ride the work VPN
-# as pi's did. It holds no credential: each request's own goes as it came.
+# lane, though it names the relay's own unit apart and sends what it carries
+# as best effort, ahead of agents' uploads (modules/shaper/shaper.nft says
+# why). Its connections are the account's own, so they ride the work VPN as
+# pi's did. It holds no credential: each request's own goes as it came.
 # A fence keeps the runtime folder from what it runs, so a fenced command
 # can't reach the socket, and the folder mustn't be bound into one: it is a
 # way to the origin with whatever key the asker holds. A unit of the account
@@ -65,6 +73,29 @@ let
   # one connection they took 10 to 17 s and some were reset, over four
   # 7 to 9 s, and over ten 3 to 4 s with none reset.
   connections = 16;
+  # What it serves with, started or handed over to: a reload runs the new
+  # build with these, so whatever flags a switch changes come with it.
+  # The new build is started by the old one, so it keeps the old one's
+  # sandbox and environment: a switch that changes any other setting of
+  # the service takes hold only once the relay is restarted.
+  # systemctl is how it asks which process runs its unit's reload, the one
+  # asker it takes a hand-over from; its unit is named here, as the account
+  # could move it into another unit's cgroup.
+  flags = [
+    "--systemctl"
+    config.systemd.user.systemctlPath
+    "--unit"
+    "model-relay-agents.service"
+    "--connections"
+    (toString connections)
+    "--drain-within"
+    (toString drainsWithin)
+    "--origin"
+    cfg.origin
+  ];
+  # Where it's asked to hand over, bound into its sandbox, which hides the
+  # runtime folder, so the reload, run in the same sandbox, reaches it.
+  control = "%t/${folder}/control.sock";
 in
 {
   options.jitsusama.model-relay.origin = lib.mkOption {
@@ -94,6 +125,43 @@ in
         # A socket left with nothing behind it would be asked and refuse;
         # one removed is passed by, and pi connects directly.
         RemoveOnStop = true;
+        FileDescriptorName = "agents";
+      };
+      Install.WantedBy = [ "sockets.target" ];
+    };
+
+    systemd.user.sockets.model-relay-lend = {
+      Unit.Description = "Where requests that can't go direct are relayed from";
+      Socket = {
+        ListenStream = "%t/${folder}/lend.sock";
+        SocketMode = "0600";
+        DirectoryMode = "0700";
+        RemoveOnStop = true;
+        # The relay tells it from pi's by this name, which its source's
+        # LEND holds.
+        FileDescriptorName = "lend";
+        Service = "model-relay-agents.service";
+      };
+      Install.WantedBy = [ "sockets.target" ];
+    };
+
+    # Only the reload asks here, as the relay's own new build. Any process
+    # of the account's that sees the runtime folder could connect, even one
+    # kept off the network, so the relay takes an ask only from the process
+    # its user manager says runs the unit's reload, which nothing else can
+    # be; being in the unit's cgroup proves nothing, as the account may move
+    # its own processes there.
+    systemd.user.sockets.model-relay-control = {
+      Unit.Description = "Where the model relay is asked to hand over to a new build";
+      Socket = {
+        ListenStream = control;
+        SocketMode = "0600";
+        DirectoryMode = "0700";
+        RemoveOnStop = true;
+        # The relay tells it from pi's by this name, which its source's
+        # CONTROL holds.
+        FileDescriptorName = "control";
+        Service = "model-relay-agents.service";
       };
       Install.WantedBy = [ "sockets.target" ];
     };
@@ -101,8 +169,16 @@ in
     systemd.user.services.model-relay-agents = {
       Unit = {
         Description = "Relays the agents' model requests over a few shared connections";
-        Requires = [ "model-relay-agents.socket" ];
-        After = [ "model-relay-agents.socket" ];
+        Requires = [
+          "model-relay-agents.socket"
+          "model-relay-lend.socket"
+          "model-relay-control.socket"
+        ];
+        After = [
+          "model-relay-agents.socket"
+          "model-relay-lend.socket"
+          "model-relay-control.socket"
+        ];
         # A restart lets each answer the relay is streaming, each a turn
         # some agent is taking, end first, sending every new request direct
         # meanwhile, and cuts one still going after drainsWithin. A second
@@ -112,26 +188,42 @@ in
         # doesn't linger, gives it only the user manager's own stop timeout,
         # 5 s under this repository's systemd module, so a busy relay is
         # killed mid-drain, with what it cuts and its last counts unsaid. A
-        # lingering account's logout leaves it running. A restart sends a busy machine's
-        # agents past the relay for as long as its longest answer, so a
-        # switch leaves it be. It leaves on its own once it has forwarded
-        # nothing for two minutes,
-        # and its socket starts the new build and origin at the next
-        # request. Agents busy enough never to leave it two quiet minutes
-        # keep the old one until they do, or until it's restarted by hand
-        # with systemctl --user restart model-relay-agents.
-        X-SwitchMethod = "keep-old";
+        # lingering account's logout leaves it running. A restart sends a
+        # busy machine's agents past the relay for as long as its longest
+        # answer, so a switch reloads it instead, and the reload hands it
+        # over to the new build, which starts beside it on the same sockets:
+        # it then takes no more connections and leaves once those it holds
+        # have answered, sending none direct. A new build that doesn't say
+        # it listens within 30 s is stopped, and the old one carries on.
+        X-SwitchMethod = "reload";
       };
       Service = {
-        ExecStart = lib.escapeShellArgs [
-          (lib.getExe package)
-          "--connections"
-          (toString connections)
-          "--drain-within"
-          (toString drainsWithin)
-          "--origin"
-          cfg.origin
+        # Each is handed it, whichever started it.
+        Sockets = [
+          "model-relay-agents.socket"
+          "model-relay-lend.socket"
+          "model-relay-control.socket"
         ];
+        ExecStart = lib.escapeShellArgs ([ (lib.getExe package) ] ++ flags);
+        # The new build, run as the reload, asks the running one to hand
+        # over to it; where it's refused, or the relay can't be asked, the
+        # relay keeps its build and the reload passes saying why, since a
+        # failed reload fails the switch.
+        ExecReload = lib.escapeShellArgs (
+          [
+            (lib.getExe package)
+            "--hand-over"
+            control
+          ]
+          ++ flags
+        );
+        # The relay handing over makes the new build the main process, and
+        # only it may say so.
+        NotifyAccess = "main";
+        # A reload is held to the start timeout, and the new build has 30 s
+        # (its source's READY_WITHIN) to say it listens, and the ask five
+        # more (ASKED_WITHIN) to arrive.
+        TimeoutStartSec = 60;
         TimeoutStopSec = drainsWithin + 10;
         # The agents' lane, never app.slice, where it would ride Joel's.
         Slice = "background.slice";
@@ -142,10 +234,27 @@ in
         # its own making. A user manager takes these by putting it in a
         # user namespace of its own, so a kernel refusing unprivileged ones
         # fails the unit, and its socket, after a few tries, refuses pi, who
-        # then goes direct. Its socket comes from systemd, so the runtime
-        # folder it hides isn't needed.
+        # then goes direct. Its sockets come from systemd, so of the runtime
+        # folder it hides it sees only systemd's notify socket, to say a
+        # build it hands over to is the main process now, the user manager's
+        # own socket, to ask it which process runs the reload, and its
+        # control socket, for the reload to ask on. The user manager's socket
+        # lets the relay ask the manager for anything the account may, such
+        # as a unit of its own outside this sandbox; that is taken for now,
+        # as the relay already runs as the account with every agent's key,
+        # until a checker outside the sandbox asks in its place. The control
+        # socket may be missing, as on
+        # the first switch to a build with it, if the reload runs before
+        # its socket starts; the reload then says nothing answers there
+        # and to restart the relay, leaving it on the build it runs, rather
+        # than failing to set up its sandbox.
         ProtectSystem = "strict";
-        ProtectHome = true;
+        ProtectHome = "tmpfs";
+        BindPaths = [
+          "%t/systemd/notify"
+          "%t/systemd/private"
+          "-${control}"
+        ];
         PrivateTmp = true;
         CapabilityBoundingSet = "";
         RestrictNamespaces = true;

@@ -72,6 +72,26 @@ QtObject {
             Mending.deepByKind(undefined, ["presence"]), {});
         Expect.same("a watch asking nothing deep is said nothing deep",
             Mending.deepByKind(offered, undefined), {});
+        // Parsed, since a literal's `__proto__` sets what it inherits rather than a key.
+        const odd = Mending.deepByKind(JSON.parse(
+            '{"__proto__": {"deep": ["presence"]}, "constructor": {"deep": ["step"]}}'),
+            ["presence", "step"]);
+        Expect.same("a kind the hello names as what every object inherits is a kind of its own",
+            [Mending.deepOf(odd, { key: "__proto__:kestrel" }),
+                Mending.deepOf(odd, { key: "machine:tern", kind: "constructor" }),
+                Mending.deepOf(odd, { key: "toString" })],
+            [["presence"], ["step"], []]);
+        // A plain object's `__proto__` reads back what it was set to, so
+        // only the keys tell a kind kept from what it inherits.
+        Expect.same("and each is a key of its own", Object.keys(odd).sort(),
+            ["__proto__", "constructor"]);
+        const protoField = Mending.mended(
+            JSON.parse('{"key": "session:kestrel", "__proto__": {"step": 1, "at": 1}}'),
+            JSON.parse('{"__proto__": {"step": 2}}'), ["__proto__"]);
+        Expect.same("a field named as what a record inherits is a field of its own, mended deep",
+            [Object.keys(protoField), "step" in protoField,
+                Object.getPrototypeOf(protoField) === Object.prototype, protoField.__proto__],
+            [["key", "__proto__"], false, true, { step: 2, at: 1 }]);
 
         const by = { session: ["presence"] };
         Expect.same("a change's kind is the one it says",
@@ -80,5 +100,13 @@ QtObject {
             Mending.deepOf(by, { key: "session:kestrel:two" }), ["presence"]);
         Expect.same("a kind offering nothing deep has nothing deep",
             Mending.deepOf(by, { key: "machine:tern" }), []);
+        Expect.same("a key naming what a plain object inherits has nothing deep",
+            ["constructor", "toString", "__proto__", "hasOwnProperty:kestrel"]
+                .map(key => Mending.deepOf(by, { key })),
+            [[], [], [], []]);
+        Expect.same("and a change to it is mended whole",
+            Mending.mended({ key: "constructor", step: 1 },
+                { key: "constructor", step: 2 }, Mending.deepOf(by, { key: "constructor" })),
+            { key: "constructor", step: 2 });
     }
 }

@@ -7,6 +7,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// The kind of system the machine runs, which decides how it's switched.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -122,6 +123,12 @@ pub struct Config {
     /// doesn't answer: four minutes unless given.
     #[serde(default = "silent_for")]
     pub silent_for: u64,
+    /// How long a failed fetch waits before each try again: always
+    /// `git::FETCH_AGAIN`, since no config file may name it. Only the tests
+    /// shorten it, where a fetch that can never succeed would otherwise
+    /// wait out a minute and a quarter of real time.
+    #[serde(skip, default = "fetch_again")]
+    pub fetch_again: Vec<Duration>,
     /// The programs it runs, by their paths in the store.
     pub tools: Tools,
     /// How a command is run in an account's login session, where a Mac's
@@ -335,6 +342,11 @@ pub struct Follow {
     pub repository: String,
     pub branch: String,
     pub signers: Signers,
+    /// Whether it moves only when an ask names a commit of it, rather
+    /// than whenever its main does: for an input whose every move costs
+    /// a restart someone has to be told of first.
+    #[serde(default)]
+    pub asked: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -373,6 +385,10 @@ pub struct Session {
 
 fn silent_for() -> u64 {
     240
+}
+
+fn fetch_again() -> Vec<Duration> {
+    crate::git::FETCH_AGAIN.to_vec()
 }
 
 impl Config {
@@ -415,6 +431,12 @@ impl Config {
         self.state.join("boots")
     }
 
+    /// The file holding the system update-to-main last left the boot
+    /// default, beside where the profile pointed then.
+    pub fn boot_default_file(&self) -> PathBuf {
+        self.state.join("boot-default")
+    }
+
     /// The link that keeps the system being built from being collected.
     pub fn building_link(&self) -> PathBuf {
         self.state.join("building")
@@ -441,6 +463,15 @@ impl Config {
     /// The keyring holding only the PGP keys that count.
     pub fn keyring(&self) -> PathBuf {
         self.state.join("gnupg")
+    }
+
+    /// The inputs it follows only when asked, by name.
+    pub fn only_asked(&self) -> Vec<String> {
+        self.follows
+            .iter()
+            .filter(|(_, follow)| follow.asked)
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     /// The folder root keeps each followed input's copy and keyring in.
@@ -477,6 +508,25 @@ mod tests {
             Config::program_in(&path),
             Some(PathBuf::from("/run/current-system/sw/bin/update-to-main")),
             "the program is read from it all the same"
+        );
+    }
+
+    // The tests shorten how long a failed fetch waits, so only this says
+    // a machine's config can't: one naming it would let a config file
+    // make every fetch to a loaded host fail at once.
+    #[test]
+    fn no_config_names_how_long_a_failed_fetch_waits() {
+        let (_dir, path) = written(r#"{"fetch_again": [0, 0]}"#);
+        let read = Config::read(&path);
+        assert!(
+            read.as_ref()
+                .is_err_and(|e| e.contains("unknown field `fetch_again`")),
+            "a config naming how long a failed fetch waits wasn't refused for it: {read:?}"
+        );
+        assert_eq!(
+            fetch_again(),
+            crate::git::FETCH_AGAIN,
+            "a config read waits other than a machine's before each fetch again"
         );
     }
 

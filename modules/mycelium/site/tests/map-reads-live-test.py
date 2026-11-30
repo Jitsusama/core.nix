@@ -6,9 +6,11 @@ realm under test names, node.json, through the node feed exactly as home.nix
 declares it for a machine in a realm (NODE_KINDS). It must say it's live with
 the realm drawn, its networks and the lines joining them and their cells
 in one window that opens a cell clicked, follow a change within its pace,
-two cells sharing a title moving among them, say broken when the node
-stops while keeping the realm drawn, and live again when it's back, say stale
-when the server goes, draw a record's words as words and never as markup,
+two cells sharing a title moving among them, tell a network titled as one
+of its own groups from the group, say broken when the node
+stops while keeping the realm drawn, and live again when it's back, say
+broken when a reading fails to draw and live again once the next draws, say
+stale when the server goes, draw a record's words as words and never as markup,
 list what each cell, machine, network and branch spent today, most first,
 say what waits on a cell and what holds stand, as the node judges them,
 draw every cell until one is too small to read, thin every line as the map
@@ -17,13 +19,15 @@ line until it or a cell it touches opens,
 draw a receptor's feeding of a cell while the node says it and not after,
 grow one network out of another while a forage says a cell of the one
 started a cell of the other, and across machines while the cell's own
-record says so,
+record says so, draw itself in shapes alone, with no raster picture fetched,
+shown, styled, decoded or painted onto its canvases, whatever its address,
 answer a key of each kind keys.ts decides (the keys dialog, find and its
 field, stepping through what was found, Escape's order, the walk, the
 machines, Now and Escape closing it, the view zoomed about its middle,
 panned across and down and fitted, -
 climbing from a cell to its network, the tree's steps, branches and
-Return, and the theme switch), and pass the web-design
+Return, and the theme switch), draw a realm of ten thousand cells and answer
+Return, j then Return and Now there within budgets of time, and pass the web-design
 skill's page checks and the map's own (site-checks.js) at a phone's width
 and a desk's in both looks. Any error the page logs fails it, since that is
 how the map froze on "reading" unseen, and how the drawing says a key
@@ -39,18 +43,21 @@ import copy
 import json
 import os
 import re
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from live_page import LOOKS, SIZES, Budget, Opened, Served, serving
-from playwright.sync_api import Browser, Page, expect
+from live_page import LOOKS, SIZES, Budget, Opened, Served, readied, serving
+from playwright.sync_api import Browser, Locator, Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from stand_in_daemon import StandIn, standing_in
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator, Mapping
+
+    from playwright.sync_api import Request, Response
 
 HERE = Path(__file__).parent
 # The map redraws at most every 2 seconds, so a change must show well inside this.
@@ -66,31 +73,53 @@ REDRAWN_MS = 2500
 # What node.json's realm comes to on the map, every part of the count.
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
-# What a first visit to the map may cost, drawn from the stand-in's cells:
-# 33 files since the balance, who started each cell, the tree beside the map,
-# what each thing is in words, how a time is said, how each thing stands, what
-# each is doing, what each spent, what waits, how wide each line is drawn, how
-# a cell is named, how the map's motion is timed, where everything stands,
-# what the ground layer's canvas touches, a reading's shape, what new work
-# hands the Launcher and what a cell's drawer offers were read in modules of
-# their own; about 668 KB since the builders, the legend's moving samples and
-# new work's line, and since no comment is sent, view.js's and the styles'
-# included, a little more with the drawer's acts and its whole question, and
-# 677.4 KB once a network's label keeps what tells it apart, and 678.2 KB
-# once a cloud machine says it's kept, a little more once a long lease counts
-# days, about 0.4 KB more once every label is kept apart and in its room,
-# about 2.4 KB more once a machine's drawer starts new work on it, 686.0 KB
-# once what each cell split from is read, about 0.9 KB more once new work
-# keeps to the machine chosen, and a little more once the kit draws a field's
-# placeholder in muted, under the 689 KB allowed; new work's line and its
-# hidden controls draw about 20 elements of the 611.
-BUDGET = Budget(files=33, kilobytes=689, elements=620)
+# What a first visit to the map may cost, drawn from the stand-in's cells: its
+# measured cost when this line was last set, 36 files, 710.0 KB and 626
+# elements, once the node's networks of ties are drawn, plus room for four
+# files, 8 KB and 16 elements, so most changes never touch the line and
+# parallel ones never clash on it. The room lets the
+# map grow that much unnoticed. Every run's summary says what the map cost, and
+# a change that grows it says in its commit what it cost and why that's worth
+# it. One that would pass the line sets it again to its measured cost plus the
+# room, writing that cost here. Two that each fit can pass it together, as
+# neither moves this file, so a change that grows the map runs this test again
+# at its head over main once main's moves have changed this check's derivation
+# since (local-sites/AGENTS.md).
+BUDGET = Budget(files=40, kilobytes=718, elements=642)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
 TWIN_RECEPTORS = 4
-# How long a twin of ten thousand cells may take to read and draw.
+# How long the checks wait for a twin of ten thousand cells to be read and judged, which is
+# patience, not a budget: a busy builder takes what it takes.
 TWIN_MS = 60_000
+# A builder's load moves a time by as much as twice between runs (docs/testing.md).
+LOAD_SPREAD = 2
+# The slowest the twin was seen to take in a build's sandbox, in milliseconds. A builder stood it
+# drawn at 2.2 s, answered Return in 210 ms (its longest task 157 ms), j and Return in 113 and .
+# in 105, read by an earlier stopwatch that also counted the driver's round trips and ended at
+# the map's script. Timed by the page itself, a World node painted it at 751 ms from the page
+# opening, 242 ms of it the take, answered Return in 67 ms, the slowest key, and was held by no
+# long task (28 November); the builder that took 2.2 s was about three times as slow, so its take
+# would be about 730 ms. Each run prints what the page timed
+# (test_the_map_answers_its_keys_at_ten_thousand).
+TWIN_DRAWN_SEEN_MS = 2200
+TWIN_TOOK_SEEN_MS = 730
+TWIN_KEY_SEEN_MS = 210
+TWIN_TASK_SEEN_MS = 157
+# The budgets the twin is held to, in milliseconds: its whole realm painted, from the page
+# opening; the take itself, from the reading being taken to its paint, which the page's load
+# leaves out; a key answered and painted, from the key going down; and the longest the page is
+# held by one task meanwhile. Each stands past the spread of the slowest seen, so a loaded
+# builder can't fail it alone (test_the_twin_budgets_stand_past_the_load_spread), and within
+# what a reader would feel: the realm's paint waits on the page's load too, which a busy builder
+# slows as well; a take past 1.5 s leaves the page under half a second free of each 2 s between
+# readings (site.ts's FLOOR_MS), as long as a key may wait; half a second is past which a key
+# reads as lag; and a task past 400 ms drops frames he would see.
+TWIN_DRAWN_MS = 6000
+TWIN_TOOK_MS = 1500
+TWIN_KEY_MS = 500
+TWIN_TASK_MS = 400
 # A crowd of networks, past the seven names a screen holds, around one cell
 # that needs him, which must take a name before any of them.
 CROWD_NETWORKS = 20
@@ -141,6 +170,18 @@ GROWN_FROM_TITLE = "Rig the Skiff for the Season"
 GROWN_CELL = "HERON1"
 GROWN_BY = "SKIFF1"
 GROWN_BY_TITLE = "Rig The Skiff"
+# A network of ties the node weaves round SKIFF1 from who works with whom:
+# SKIFF1, TERN03 of Mend the Sails and HERON1 of Chart the Harbour, HERON1
+# bridging it to its own network, each two of them tied; and the title the
+# node gives its network, as a repository holding half its cells would.
+WOVEN = "ties.skiff1"
+WOVEN_KEY = "woven:skiff1"
+WOVEN_TITLE = "Scrape the Keel"
+WOVEN_CELLS = ["SKIFF1", "TERN03", "HERON1"]
+WOVEN_BRIDGES = ["HERON1"]
+# Each two of its cells tied, the strongest first.
+WOVEN_TIES = [("HERON1", "SKIFF1"), ("SKIFF1", "TERN03"), ("HERON1", "TERN03")]
+WOVEN_KNOT = f'#world g.knot[data-key="n:{WOVEN}"]'
 # A cell's membrane in the map's units (view.js's R), the radius on screen it
 # draws from (view.js's FOLD_PX), and the radius one step out from node.json's
 # whole map stays under at a desk's width, 8 px across, where a hundred cells
@@ -366,10 +407,138 @@ def namesakes() -> dict[str, list[dict[str, object]]]:
     return {**reading, "unanswered": [{**asked, "waiting_on": list(NAMESAKES)}]}
 
 
+# A network titled as one of the page's own groups, and what tells the two
+# apart: its id after its title. The groups are the receptors at the realm's
+# edge, and the sessions in no network gathered by a machine, as LONER is on
+# osprey, so the page tells a network from each it draws. Every cell of
+# node.json's own is in a network, so the page draws no machine's group
+# without LONER.
+OWN_TITLED = "orchestration.tern01"
+LONER = "TERN09"
+OWN_GROUPS = {
+    "Receptors": "Receptors (TERN01)",
+    "Sessions on osprey": "Sessions on osprey (TERN01)",
+}
+
+
+def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with OWN_TITLED titled as the page's own `group`, and LONER."""
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    networks = copy.deepcopy(reading["network"])
+    for network in networks:
+        if network["name"] == OWN_TITLED:
+            network["title"] = group
+    on_osprey = next(cell for cell in reading["cell"] if cell["name"] == "GULL01")
+    loner = {
+        **copy.deepcopy(on_osprey),
+        "key": f"cell:{LONER}",
+        "id": "01a1a877-0000-7000-8000-200000000001",
+        "name": LONER,
+        "networks": [],
+        "leads": [],
+    }
+    return {**reading, "network": networks, "cell": [*reading["cell"], loner]}
+
+
+# Sessions in no network that say nothing of themselves but one thing each,
+# as a node said them before it said titles: a plan's next step, a subject,
+# a quest, a tree in the harbour repository, who started it, and nothing
+# but its folder, with pi's own window title, as its window or, as World
+# sends it, its title; and a lane in a window start-world titled, saying
+# its quest, its owner and its title. Each one the map can name by
+# its one thing but gather only by its machine, the map's check names
+# ungrouped; the one it can name only by its place, unnamed; and none for
+# the one its repository gathers, nor the one its starter's network holds.
+# None has a starter, so each is said with no owner: the hour then asks its
+# own owner once for them all, rather than each cell for itself.
+STARTER = "TERN03"
+SAID: dict[str, dict[str, object]] = {
+    "PLAN01": {"plan": {"plan": "PLAN-20261116-HULL", "item": 3, "next": "Caulk the Hull"}},
+    "SUBJ01": {"subjects": ["Tide tables for the bay"]},
+    "QUES01": {"quest": "QEST-20261116-QUES01"},
+    "TREE01": {"trees": [{"key": "t", "repo": "github:shore/harbour", "branch": "jsama/tides"}]},
+    "STRT01": {"started_by": STARTER},
+    "WORLD1": {"cwd": "/home/tester/world", "window": "π - world", "machine": "osprey"},
+    "WORLD2": {"cwd": "/home/tester/world", "title": "π - world", "machine": "osprey"},
+    "LANE01": {"window": "π - QEST-20261116-LANE01 TERN03 Caulk the Hull - Port Side"},
+}
+UNSAID = {"quest": None, "repo": None, "title": None, "window": None, "plan": None}
+UNSAID_FAILURES = {
+    "PLAN01": "ungrouped",
+    "SUBJ01": "ungrouped",
+    "QUES01": "ungrouped",
+    "WORLD1": "unnamed",
+    "WORLD2": "unnamed",
+    "LANE01": "ungrouped",
+}
+
+
+def unsaid() -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with each of SAID a session in no network, saying only its one thing."""
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    session = next(cell for cell in reading["cell"] if cell["name"] == STARTER)
+    cells = [
+        {
+            **copy.deepcopy(session),
+            **UNSAID,
+            "key": f"cell:{name}",
+            "id": f"01a1a877-0000-7000-8000-1000000000{n:02d}",
+            "name": name,
+            "cwd": "/home/tester",
+            "networks": [],
+            "leads": [],
+            **said,
+        }
+        for n, (name, said) in enumerate(SAID.items())
+    ]
+    return {**reading, "cell": reading["cell"] + cells}
+
+
 def foraging() -> dict[str, list[dict[str, object]]]:
     """Node.json's realm with forages served, none of them yet, as a node serves the kind."""
     reading = json.loads((HERE / "node.json").read_text())["kinds"]
     return {**reading, "forage": []}
+
+
+def woven_by(cells: list[str], bridges: list[str]) -> dict[str, object]:
+    """Make the network of ties WOVEN of `cells`, as the node serves its woven kind."""
+    return {
+        "key": WOVEN_KEY,
+        "kind": "woven",
+        "heard": int(datetime.now(UTC).timestamp() * 1000),
+        "name": WOVEN.removeprefix("ties."),
+        "cells": cells,
+        "bridges": bridges,
+    }
+
+
+def weaving() -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with WOVEN woven of WOVEN_CELLS, each two tied, and its network titled."""
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    heard = int(datetime.now(UTC).timestamp() * 1000)
+    ties = [
+        {"key": f"tie:{one}~{other}", "heard": heard, "strength": strength, "today": [1, 1]}
+        for (one, other), strength in zip(WOVEN_TIES, [3, 2, 1], strict=True)
+    ]
+    # The node names the network as it names the woven record, and the map
+    # takes only its title from it, so the network is drawn once.
+    network = {
+        "key": f"network:{WOVEN}",
+        "name": WOVEN,
+        "shape": "ties",
+        "short": WOVEN,
+        "title": WOVEN_TITLE,
+        "within": None,
+        "glyph": None,
+        "machines": ["kestrel", "osprey"],
+        "cells": WOVEN_CELLS,
+    }
+    return {
+        **reading,
+        "network": [*reading["network"], network],
+        "tie": ties,
+        "woven": [woven_by(WOVEN_CELLS, WOVEN_BRIDGES)],
+    }
 
 
 def told(sender: str, nth: int) -> dict[str, object]:
@@ -468,6 +637,18 @@ def namesakes_served(tmp_path: Path, namesakes_node: StandIn) -> Iterator[Served
 
 
 @pytest.fixture
+def own_titled_node(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[StandIn]:
+    stand_in = StandIn(tmp_path / "own-titled.sock", "node", own_titled(request.param)).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def own_titled_served(tmp_path: Path, own_titled_node: StandIn) -> Iterator[Served]:
+    yield from serve(tmp_path, own_titled_node)
+
+
+@pytest.fixture
 def forage_node(tmp_path: Path) -> Iterator[StandIn]:
     stand_in = StandIn(tmp_path / "forage.sock", "node", foraging()).start()
     yield stand_in
@@ -477,6 +658,25 @@ def forage_node(tmp_path: Path) -> Iterator[StandIn]:
 @pytest.fixture
 def forage_served(tmp_path: Path, forage_node: StandIn) -> Iterator[Served]:
     yield from serve(tmp_path, forage_node)
+
+
+@pytest.fixture
+def woven_node(tmp_path: Path) -> Iterator[StandIn]:
+    stand_in = StandIn(tmp_path / "woven.sock", "node", weaving()).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def woven_served(tmp_path: Path, woven_node: StandIn) -> Iterator[Served]:
+    yield from serve(tmp_path, woven_node)
+
+
+@pytest.fixture
+def unsaid_served(tmp_path: Path) -> Iterator[Served]:
+    stand_in = StandIn(tmp_path / "unsaid.sock", "node", unsaid()).start()
+    yield from serve(tmp_path, stand_in)
+    stand_in.leave()
 
 
 @pytest.fixture
@@ -522,6 +722,565 @@ def test_the_map_draws_the_realm_live(mycelium_opened: Opened) -> None:
     the_map_stands(page, "live")
     expect(page.locator("#world .hub").first, "the map drew no network").to_be_visible()
     the_map_counts(page, COUNTED, "the map miscounted the realm")
+
+
+# On 26 November Joel asked why the map wasn't working, then said "oh, it's
+# just really, really slow": the node took 14 s to first answer its watch of
+# messages, 12,179 of them, and the map drew nothing until it had. Where the
+# node serves the ties the map draws talk from, it draws without them, and
+# says it is still reading them.
+READING_TALK = "Reading what passed between cells."
+# A pair the node serves no tie for, so its drawer counts the talk from the
+# messages, and the words its drawer says that in.
+UNTIED = f"c:HERON2|c:{HEARD}"
+UNTIED_TALK = "Talk on the mesh in the last ten minutes"
+# A pair the node ties, so its drawer counts the talk from the tie.
+TIED = f"c:HERON1|c:{HEARD}"
+# How node.json's cells head their drawers and name a talk's ends (view.js's
+# shortName): by their window's middle where one is open, else by their title.
+HEADED = {
+    "TERN01": "Mend the Sails",
+    "HERON1": "Chart the Harbour",
+    "HERON2": "Sound the Channel",
+    HEARD: "Count the Cleats",
+}
+
+
+def the_drawer_is(page: Page, *named: str, why: str) -> None:
+    """Wait until the drawer shown is the one headed by each of `named`, in order.
+
+    A drawer keeps its words on screen until the one opened is drawn, and Now,
+    a cell's drawer and another talk's say the same of messages yet to answer,
+    so a drawer's words are read only once its heading shows it is the one meant.
+    """
+    heading = re.compile(".*".join(map(re.escape, named)), re.IGNORECASE)
+    expect(page.locator("#panel-title"), why).to_have_text(heading)
+
+
+def cell_opens(page: Page, cell: str) -> None:
+    """Open `cell`'s drawer by its hash, and wait until it is the drawer shown."""
+    page.evaluate(f"location.hash = '#cell={cell}'")
+    the_drawer_is(page, HEADED[cell], why=f"{cell}'s drawer never opened")
+
+
+def talk_opens(page: Page, pair: str) -> None:
+    """Open the talk drawer of `pair` by its hash, and wait until it is the drawer shown."""
+    page.evaluate(f"location.hash = '#talk=' + encodeURIComponent('{pair}')")
+    ends = [HEADED[end.removeprefix("c:")] for end in pair.split("|")]
+    the_drawer_is(page, *ends, why=f"the talk drawer of {pair} never opened")
+
+
+@pytest.fixture
+def slow_talk_node(tmp_path: Path) -> Iterator[StandIn]:
+    heard = int(datetime.now(UTC).timestamp() * 1000)
+    tie = {"key": f"tie:HERON1~{HEARD}", "heard": heard, "strength": 1, "today": [3, 0]}
+    stand_in = StandIn(tmp_path / "slow.sock", "node", {**talking(), "tie": [tie]}).start()
+    stand_in.withhold("message")
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def slow_talk_served(tmp_path: Path, slow_talk_node: StandIn) -> Iterator[Served]:
+    yield from serve(tmp_path, slow_talk_node)
+
+
+def test_the_map_draws_before_the_node_says_what_passed(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    the_map_counts(page, COUNTED, "the map waited for the messages to draw the realm")
+    expect(page.locator("#asof"), "the map didn't say it was reading what passed").to_contain_text(
+        READING_TALK
+    )
+    x, y = aimed(page, '#world circle.cell[data-key="c:TERN01"]', "c:TERN01", "TERN01's click")
+    clicked_open(page, x, y, "TERN01")
+    the_drawer_is(page, HEADED["TERN01"], why="a click on TERN01 didn't open its drawer")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "a cell's drawer said nothing passed before it was heard").to_contain_text(
+        "Still reading"
+    )
+    # HERON2 has no tie, so its talk is counted from the messages alone, and
+    # the counts line stays hidden rather than saying none passed.
+    talk_opens(page, UNTIED)
+    expect(drawer, "an untied talk's drawer didn't say it was untied").to_contain_text(UNTIED_TALK)
+    expect(
+        drawer, "an untied talk's drawer said nothing passed before it was heard"
+    ).to_contain_text("Still reading")
+    expect(
+        drawer.locator(".counts"), "an untied talk counted messages before they were heard"
+    ).to_have_count(0)
+    talk_opens(page, TIED)
+    expect(drawer, "a talk's drawer said nothing passed before it was heard").to_contain_text(
+        "Still reading"
+    )
+    slow_talk_node.answer("message")
+    expect(
+        page.locator("#asof"), "the map still said it was reading what passed"
+    ).not_to_contain_text(READING_TALK, timeout=PACE_MS)
+    # The drawer open as the messages first answer lists them, rather than
+    # saying nothing passed until the next change draws it again.
+    expect(
+        drawer.locator(".lately li"), "a talk's drawer open as messages answered listed none"
+    ).to_have_count(TALKERS["HERON1"])
+    talk_opens(page, UNTIED)
+    expect(drawer.locator(".counts"), "an untied talk didn't count what was heard").to_have_text(
+        re.compile(rf"^{TALKERS['HERON2']} message\b")
+    )
+    opened.close()
+
+
+# A node that serves no waits leaves who owes an answer to be guessed from
+# its messages (view.js), so before they answer Now says it doesn't know yet
+# rather than that nobody owes one.
+OWED_UNKNOWN = "Not known: Still reading the node's latest messages."
+
+
+def test_now_says_who_owes_an_answer_is_unknown_until_messages_answer(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    page.keyboard.press(".")
+    expect(page.locator("#panel-title"), ". didn't open Now").to_have_text("Now")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "Now said nobody owed an answer before it could know").to_contain_text(
+        OWED_UNKNOWN
+    )
+    slow_talk_node.answer("message")
+    expect(drawer, "Now still didn't know who owed once the messages answered").not_to_contain_text(
+        OWED_UNKNOWN, timeout=PACE_MS
+    )
+    expect(drawer, "Now said owed answers where none are owed").not_to_contain_text("Answers Owed")
+    opened.close()
+
+
+# Who owes an answer is unknown for as long as the messages are unread, said as the line and
+# every drawer say how they stand: waited on past the patience, unreadable once the map isn't
+# live.
+OWED_WAITING = "Not known: Still waiting on the node's latest messages."
+OWED_BROKEN = "Not known: Couldn't read the node's latest messages."
+
+
+def test_who_owes_an_answer_is_unknown_as_the_messages_stand(
+    browser: Browser, slow_talk_served: Served
+) -> None:
+    root, server = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    page.keyboard.press(".")
+    expect(page.locator("#panel-title"), ". didn't open Now").to_have_text("Now")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "Now said who owes was unknown as reading past its patience").to_contain_text(
+        OWED_WAITING, timeout=TALK_PATIENCE_MS + PACE_MS
+    )
+    opened.loses(server)
+    the_map_stands(page, "stale")
+    expect(drawer, "Now said who owes was unknown as reading on a stale map").to_contain_text(
+        OWED_BROKEN, timeout=PACE_MS
+    )
+    opened.close()
+
+
+# Messages that never answer leave the map drawn, and past ten seconds it
+# says it is still waiting on them rather than reading them for good. A
+# busy node took 14 s on 26 November, so a slow one is said as waited on too.
+WAITING_TALK = "Still waiting on what passed between cells."
+TALK_PATIENCE_MS = 10_000
+# What a drawer says of messages yet to answer, as the line says it (view.js).
+DRAWER_READING = "Still reading the node's latest messages."
+DRAWER_WAITING = "Still waiting on the node's latest messages."
+DRAWER_BROKEN = "Couldn't read the node's latest messages."
+# Counts each reading handed to the drawing from here on (site.ts's mycelium:now), each of
+# which draws the whole map again.
+COUNT_READINGS = """() => {
+  window.readings = 0;
+  document.addEventListener("mycelium:now", () => { window.readings += 1; });
+}"""
+
+
+def test_now_and_a_network_say_their_talk_is_still_read(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    page.keyboard.press(".")
+    expect(page.locator("#panel-title"), ". didn't open Now").to_have_text("Now")
+    drawer = page.locator("#panel-body")
+    # Before the messages answer, a talk line would be missing rather than
+    # saying none passed, so Now says they are still read in its place.
+    expect(drawer, "Now said nothing of talk yet to be read").to_contain_text(DRAWER_READING)
+    page.evaluate(f"location.hash = '#net={TALKED_WITH}'")
+    the_drawer_is(page, "Chart the Harbour", why=f"{TALKED_WITH}'s drawer never opened")
+    expect(drawer, "a network said nothing of talk yet to be read").to_contain_text(DRAWER_READING)
+    slow_talk_node.answer("message")
+    expect(
+        drawer.locator(".talk-line"), "a network open as messages answered said no talk"
+    ).to_be_visible(timeout=PACE_MS)
+    expect(drawer, "a network still read talk that had answered").not_to_contain_text(
+        DRAWER_READING
+    )
+    # With nothing chosen the drawer is Now again, since . opened it.
+    page.evaluate("location.hash = ''")
+    expect(page.locator("#panel-title"), "Now didn't open again").to_have_text("Now")
+    expect(drawer.locator(".talk-line"), "Now said no talk once it answered").to_be_visible()
+    expect(drawer, "Now still read talk that had answered").not_to_contain_text(DRAWER_READING)
+    opened.close()
+
+
+def test_the_map_says_it_still_waits_on_messages_that_never_answer(
+    browser: Browser, slow_talk_served: Served
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    asof = page.locator("#asof")
+    expect(asof, "the map didn't say it was reading what passed").to_contain_text(READING_TALK)
+    # A drawer open as the line passes its patience says what the line says.
+    cell_opens(page, "TERN01")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "a cell's drawer didn't say it was reading").to_contain_text(DRAWER_READING)
+    # With the node still, once a reading already timed has landed, the drawer's words move
+    # with no reading handed over: one would draw the whole map again for a line of words.
+    page.wait_for_timeout(FLOOR_MS + 500)
+    page.evaluate(COUNT_READINGS)
+    expect(asof, "the map still said it was reading what never answered").to_contain_text(
+        WAITING_TALK, timeout=TALK_PATIENCE_MS + PACE_MS
+    )
+    expect(asof, "the map said it was reading and waiting at once").not_to_contain_text(
+        READING_TALK
+    )
+    expect(asof, "a map waiting on its messages wasn't said live").to_contain_text("Live from")
+    expect(drawer, "a cell's drawer was still reading what the line waits on").to_contain_text(
+        DRAWER_WAITING, timeout=PACE_MS
+    )
+    expect(drawer, "a cell's drawer said reading and waiting at once").not_to_contain_text(
+        DRAWER_READING
+    )
+    readings = page.evaluate("() => window.readings")
+    assert readings == 0, f"the map was drawn again {readings} times for its drawer's words"
+    talk_opens(page, TIED)
+    expect(drawer, "a talk's drawer was still reading what the line waits on").to_contain_text(
+        DRAWER_WAITING
+    )
+    opened.close()
+
+
+# What the map's line says when a reading fails to draw (view.js).
+COULDNT_DRAW = "The map couldn't draw"
+# The least time between two readings handed to the drawing (site.ts).
+FLOOR_MS = 2000
+# The page as hidden, as a tab put behind another is, and shown again.
+HIDDEN = "Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })"
+SHOWN = "delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))"
+
+
+def test_a_line_saying_the_map_couldnt_draw_outlasts_its_patience_with_messages(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened.expecting("a reading failed to draw")
+    page = opened.page
+    the_map_stands(page, "live")
+    asof = page.locator("#asof")
+    expect(asof, "the map didn't say it was reading what passed").to_contain_text(READING_TALK)
+    # A hidden page hands the drawing nothing, so no reading that draws comes between the one
+    # that fails and the patience; one already timed lands within the floor.
+    page.evaluate(HIDDEN)
+    page.wait_for_timeout(FLOOR_MS + 500)
+    # A reading with nothing in it fails to draw, as a broken one would.
+    page.evaluate("document.dispatchEvent(new CustomEvent('mycelium:now', { detail: null }))")
+    expect(asof, "a reading that failed to draw wasn't said").to_contain_text(COULDNT_DRAW)
+    # Past the patience the line would move to waiting, and a second more is enough to see it.
+    page.wait_for_timeout(TALK_PATIENCE_MS + 1000)
+    expect(asof, "the patience with messages wiped what the drawing said").to_contain_text(
+        COULDNT_DRAW
+    )
+    # It is that reading's line alone: the next, which draws, says how the map stands again.
+    page.evaluate(SHOWN)
+    slow_talk_node.tell("cell", changed=[{"key": f"cell:{HEARD}", "standing": "moving"}])
+    expect(asof, "a reading that drew kept the line of one that couldn't").not_to_contain_text(
+        COULDNT_DRAW, timeout=PACE_MS
+    )
+    expect(asof, "a reading that drew didn't say the map live again").to_contain_text("Live from")
+    opened.close()
+
+
+# A tab's timers can run late, as Chrome throttles a hidden one's, so the map's patience with
+# its messages can pass before its own timer (site.ts's, at TALK_PATIENCE_MS + 1) says so; this
+# holds that timer back by PATIENCE_LATE_MS, from before the page's first script.
+PATIENCE_LATE_MS = 6000
+PATIENCE_RUNS_LATE = f"""(() => {{
+  const set = globalThis.setTimeout;
+  globalThis.setTimeout = (run, wait, ...rest) =>
+    set(run, wait === {TALK_PATIENCE_MS + 1} ? wait + {PATIENCE_LATE_MS} : wait, ...rest);
+}})();"""
+# The next reading handed to the drawing fails to draw, as a broken one would, once site.ts
+# has handed it over: what the drawing first reads of it throws.
+BREAK_NEXT_READING = """() => {
+  const broken = { get() { throw new Error("a broken reading"); } };
+  const breaks = (e) => Object.defineProperty(e.detail, "machines", broken);
+  addEventListener("mycelium:now", breaks, { capture: true, once: true });
+}"""
+
+
+def test_a_drawer_hears_its_messages_waited_on_after_a_reading_that_couldnt_draw(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened.expecting("a reading failed to draw")
+    page = opened.page
+    page.add_init_script(PATIENCE_RUNS_LATE)
+    page.reload()
+    the_map_stands(page, "live")
+    cell_opens(page, "TERN01")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "a cell's drawer didn't say it was reading").to_contain_text(DRAWER_READING)
+    # Past the patience, with its timer yet to say so, a reading handed over says the messages
+    # are waited on, and fails to draw, so the drawer still says they are read.
+    page.wait_for_timeout(TALK_PATIENCE_MS + 500)
+    page.evaluate(BREAK_NEXT_READING)
+    slow_talk_node.tell("cell", changed=[{"key": f"cell:{HEARD}", "standing": "moving"}])
+    asof = page.locator("#asof")
+    expect(asof, "a reading that failed to draw wasn't said").to_contain_text(
+        COULDNT_DRAW, timeout=PACE_MS
+    )
+    # Once the timer says the patience has passed, the drawer is told, as the reading that
+    # would have told it never drew.
+    expect(drawer, "a drawer kept reading what a reading that never drew waits on").to_contain_text(
+        DRAWER_WAITING, timeout=PATIENCE_LATE_MS + PACE_MS
+    )
+    opened.close()
+
+
+def test_a_stale_map_says_nothing_of_reading_its_messages(
+    browser: Browser, slow_talk_served: Served
+) -> None:
+    root, server = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    asof = page.locator("#asof")
+    expect(asof, "the map didn't say it was reading what passed").to_contain_text(READING_TALK)
+    cell_opens(page, "TERN01")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "a cell's drawer didn't say it was reading").to_contain_text(DRAWER_READING)
+    opened.loses(server)
+    the_map_stands(page, "stale")
+    expect(asof, "a stale map said it was reading what it can't").not_to_contain_text(READING_TALK)
+    expect(drawer, "a stale map's drawer said it was reading what it can't").to_contain_text(
+        DRAWER_BROKEN, timeout=PACE_MS
+    )
+    opened.close()
+
+
+def test_a_stale_map_says_nothing_of_waiting_on_its_messages(
+    browser: Browser, slow_talk_served: Served
+) -> None:
+    root, server = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    asof = page.locator("#asof")
+    cell_opens(page, "TERN01")
+    drawer = page.locator("#panel-body")
+    # Past its patience the line waits on the messages, and so does the drawer.
+    expect(asof, "the map never said it was waiting on its messages").to_contain_text(
+        WAITING_TALK, timeout=TALK_PATIENCE_MS + PACE_MS
+    )
+    expect(drawer, "a cell's drawer never said it was waiting").to_contain_text(
+        DRAWER_WAITING, timeout=PACE_MS
+    )
+    opened.loses(server)
+    the_map_stands(page, "stale")
+    expect(asof, "a stale map said it was waiting on what it can't read").not_to_contain_text(
+        WAITING_TALK
+    )
+    expect(
+        drawer, "a stale map's drawer said it was waiting on what it can't read"
+    ).to_contain_text(DRAWER_BROKEN, timeout=PACE_MS)
+    expect(drawer, "a stale map's drawer said waiting and broken at once").not_to_contain_text(
+        DRAWER_WAITING
+    )
+    opened.close()
+
+
+def asked_of(node: StandIn, kind: str) -> dict[str, object]:
+    """Give what the server's watch of `kind` asked `node`, once it has, within PACE_MS."""
+    deadline = time.monotonic() + PACE_MS / 1000
+    while (asked := node.asked.get(kind)) is None:
+        assert time.monotonic() < deadline, f"the server never watched {kind} on the node"
+        time.sleep(0.05)
+    return asked
+
+
+# The map keeps the latest LATEST_MESSAGES messages (model.ts), and the node
+# feed asks the node for its `latest` (home.nix), so a node with 12,179 of
+# them sends only those. The two numbers live in two files, so the watch the
+# server opens is held to what the served page keeps: a node asked for fewer
+# leaves the map short of talk, and one asked for more sends what it drops.
+KEPT = re.compile(r"const LATEST_MESSAGES = (\d+);")
+
+
+def test_the_message_watch_asks_for_as_many_as_the_map_keeps(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    kept = KEPT.search((Path(os.environ["MYCELIUM_SITE"]) / "model.js").read_text())
+    assert kept, "the served model.js keeps no LATEST_MESSAGES"
+    asked = asked_of(slow_talk_node, "message")
+    assert asked.get("latest") == int(kept[1]), (
+        f"the message watch asked {asked} of the node, but the map keeps {kept[1]}"
+    )
+    opened.close()
+
+
+# A node too old to serve ties gives the map its talk only from its messages,
+# so there the map waits for them before it draws, as every map did before it
+# learnt to draw ahead of them: a map drawn without them would say nobody
+# talked rather than that it hadn't heard yet.
+@pytest.fixture
+def tieless_node(tmp_path: Path) -> Iterator[StandIn]:
+    stand_in = StandIn(tmp_path / "tieless.sock", "node", talking()).start()
+    stand_in.withhold("message")
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def tieless_served(tmp_path: Path, tieless_node: StandIn) -> Iterator[Served]:
+    yield from serve(tmp_path, tieless_node)
+
+
+def test_a_node_serving_no_ties_has_the_map_wait_for_its_messages(
+    browser: Browser, tieless_served: Served, tieless_node: StandIn
+) -> None:
+    root, _ = tieless_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    for kind in ("network", "cell", "machine"):
+        asked_of(tieless_node, kind)
+    # Past one hand-over a map that drew without its messages would show.
+    page.wait_for_timeout(REDRAWN_MS)
+    expect(
+        page.locator("#world .hub"), "the map drew before the messages it draws talk from"
+    ).to_have_count(0)
+    expect(
+        page.locator("#asof"), "a map not yet drawn said it was reading what passed"
+    ).not_to_contain_text(READING_TALK)
+    tieless_node.answer("message")
+    the_map_counts(page, COUNTED, "the map never drew once its messages answered")
+    expect(page.locator("#world .hub").first, "the map drew no network").to_be_visible()
+    opened.close()
+
+
+# What the standing line says of a watch that isn't live (kit/status.ts).
+NOT_LIVE = "Not live since"
+
+
+# A message watch that breaks before it first answers leaves the map drawn
+# from its ties, and the line says the map isn't live and why, as it says any
+# broken watch, rather than that it is reading or waiting on what passed: the
+# server tells it broken until the node answers a watch asked again.
+def test_messages_broken_before_they_answer_are_said_broken(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    asof = page.locator("#asof")
+    expect(asof, "the map didn't say it was reading what passed").to_contain_text(READING_TALK)
+    cell_opens(page, "TERN01")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "a cell's drawer didn't say it was reading").to_contain_text(DRAWER_READING)
+    slow_talk_node.cut("message")
+    the_map_stands(page, "broken")
+    expect(asof, "broken messages weren't said as not live").to_contain_text(NOT_LIVE)
+    expect(asof, "broken messages were said as read for").not_to_contain_text(READING_TALK)
+    expect(asof, "broken messages were said as waited on").not_to_contain_text(WAITING_TALK)
+    the_map_counts(page, COUNTED, "the map dropped the realm when its messages broke")
+    # The drawer open as they broke says so, as the line does, and one opened since.
+    expect(drawer, "a cell's drawer was still reading what broke").to_contain_text(
+        DRAWER_BROKEN, timeout=PACE_MS
+    )
+    talk_opens(page, TIED)
+    expect(drawer, "a talk's drawer was still reading what broke").to_contain_text(DRAWER_BROKEN)
+    expect(drawer, "a talk's drawer said reading what broke").not_to_contain_text(DRAWER_READING)
+    opened.close()
+
+
+# A map that isn't live reads nothing, whatever its message watch says, so a cell watch breaking
+# while the messages are still read leaves the line saying nothing of reading them and the
+# drawer open beside it saying it can't; once the cells answer again, neither says so.
+def test_a_map_not_live_says_its_messages_unread_alike_in_the_line_and_drawer(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    asof = page.locator("#asof")
+    expect(asof, "the map didn't say it was reading what passed").to_contain_text(READING_TALK)
+    cell_opens(page, "TERN01")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "a cell's drawer didn't say it was reading").to_contain_text(DRAWER_READING)
+    slow_talk_node.withhold("cell")
+    slow_talk_node.cut("cell")
+    the_map_stands(page, "broken")
+    expect(asof, "a broken cell watch wasn't said as not live").to_contain_text(NOT_LIVE)
+    expect(asof, "a map not live was said reading its messages").not_to_contain_text(READING_TALK)
+    expect(drawer, "a drawer read the messages of a map the line says isn't live").to_contain_text(
+        DRAWER_BROKEN, timeout=PACE_MS
+    )
+    expect(drawer, "a drawer said reading and broken at once").not_to_contain_text(DRAWER_READING)
+    slow_talk_node.answer("cell")
+    the_map_stands(page, "live", timeout=BACK_MS)
+    # Past its patience by now or not, the line and the drawer no longer say the map can't read.
+    expect(asof, "a map live again was still said not live").not_to_contain_text(NOT_LIVE)
+    expect(drawer, "a drawer still couldn't read with the map live again").not_to_contain_text(
+        DRAWER_BROKEN, timeout=PACE_MS
+    )
+    opened.close()
+
+
+# Messages that answered and then lose their watch, as when the node drops it,
+# are said broken while the server watches again, and live once they answer
+# again. They were read once, so the line never says it is reading them.
+def test_messages_watched_again_after_answering_are_said_broken_then_live(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    asof = page.locator("#asof")
+    slow_talk_node.answer("message")
+    expect(asof, "messages that answered were still read for").not_to_contain_text(
+        READING_TALK, timeout=PACE_MS
+    )
+    slow_talk_node.withhold("message")
+    slow_talk_node.cut("message")
+    the_map_stands(page, "broken")
+    expect(asof, "a dropped message watch wasn't said as not live").to_contain_text(NOT_LIVE)
+    expect(asof, "messages read once were said as read for again").not_to_contain_text(READING_TALK)
+    slow_talk_node.answer("message")
+    the_map_stands(page, "live", timeout=BACK_MS)
+    expect(asof, "messages back weren't said live").to_contain_text("Live from")
+    expect(asof, "messages back were said as read for").not_to_contain_text(READING_TALK)
+    opened.close()
 
 
 # The networks node.json's realm leads, each drawn as a hub, and the one
@@ -577,10 +1336,8 @@ def test_the_map_draws_how_cells_connect_and_answers_a_click_in_one_window(
     )
     assert window[1] <= window[0], f"the map's page scrolls: {window[1]} px in {window[0]}"
     assert window[2] <= window[0], f"the map runs {window[2]} px down a {window[0]} px window"
-    box = page.locator('#world circle.cell[data-key="c:TERN03"]').bounding_box()
-    assert box, "the map drew no TERN03 to click"
-    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    expect(page, "a click on a cell didn't open it").to_have_url(re.compile("#cell=TERN03$"))
+    x, y = aimed(page, '#world circle.cell[data-key="c:TERN03"]', "c:TERN03", "TERN03's click")
+    clicked_open(page, x, y, "TERN03")
     expect(
         page.locator('#panel-body a[href^="mycelium:cell/TERN03"][href$="/go"]'),
         "a click on a cell left its drawer shut",
@@ -590,8 +1347,10 @@ def test_the_map_draws_how_cells_connect_and_answers_a_click_in_one_window(
 # On 15 November 2026 Joel said of the map: "clicking on networks is
 # confusing, often the entire line isn't put into view", and "when I select a
 # network lane, nodes directly connected to it should be more prominent". The
-# skiff's network, opened, is fitted whole with its branch, clear of its
-# drawer; the cells it joins stay strong while the heron's step back.
+# skiff's network, opened from the heron's, which leaves it out of view, is
+# fitted whole with its branch, clear of its drawer; the cells it joins stay
+# strong while the heron's step back. Opened from the whole map instead, the
+# whole map's own fit would hold it in view with no network fit at all.
 SKIFF_TITLE = "Rig the Skiff for the Season"
 SKIFF_JOINS = ("SKIFF1", "TERN01", "TERN02", "GULL01", "TERN03")
 SKIFF_LEAVES = ("HERON1", "HERON2")
@@ -601,12 +1360,112 @@ HERONS_TITLE = "Chart the Harbour"
 # .focused .far is 0.22), with room either side for a mark's own opacity.
 STRONG_ALPHA = 0.9
 STEPPED_BACK_ALPHA = 0.5
-RECT = "(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }"
+# The view's box, the drawer's and each named cell's, read in one task. A cell
+# found in one call and measured in the next can be redrawn between the two,
+# and a circle taken out of the page measures all zeros, as on 27 November.
+BOXES = """(keys) => [document.getElementById('map-view'), document.getElementById('panel'),
+  ...keys.map((key) => document.querySelector(`#world circle.cell[data-key="c:${key}"]`))]
+  .map((e) => { if (!e || !e.isConnected) return null; const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.right, r.bottom]; })"""
+DRAWN = f"(keys) => ({BOXES})(keys).every((box) => box !== null && box[2] > box[0])"
+# A health said for one thing: its verdict, then why.
+HEALTH_SAID = re.compile(r"^(Well|Watch|Tend): \S")
+# The middle of a mark and what a pointer let go there opens, read in one
+# task as the map's own release reads it: under elementFromPoint, the
+# nearest data-key, else data-mark, copied from view.js's keyUnder. The two
+# must agree, or the aim waits on a key the map's release never opens, or
+# passes one it doesn't. A mark taken out, drawn with no width or covered
+# by another mark is aimed at nowhere. This narrows the gap between reading
+# and clicking but doesn't close it: the click is a task of its own, so a
+# redraw between the two can still put another mark under the point, and
+# clicked_open checks what the click opened.
+AIM = """([selector, key]) => { const e = document.querySelector(selector);
+  const r = e && e.isConnected ? e.getBoundingClientRect() : null;
+  if (!r || !(r.right > r.left && r.bottom > r.top)) return { at: null, under: null };
+  const x = (r.left + r.right) / 2; const y = (r.top + r.bottom) / 2;
+  const hit = document.elementFromPoint(x, y);
+  const under = hit?.closest('[data-key]')?.dataset.key
+    || hit?.closest('[data-mark]')?.dataset.mark;
+  return { at: [x, y], under: under || null }; }"""
+# The wait keeps the last reading it judged, so a wait that times out says
+# what it saw rather than what a later read of AIM finds once the map moved.
+AIMED = f"""(aim) => {{ const seen = ({AIM})(aim); window.lastAimed = seen;
+  return seen.under === aim[1] ? seen.at : null; }}"""
+
+
+def is_drawn(box: list[float] | None) -> bool:
+    """Say whether a box read from the page holds a mark as drawn, with width."""
+    return box is not None and box[2] > box[0]
+
+
+def drawn_boxes(page: Page, cells: list[str], why: str) -> list[list[float]]:
+    """Give the view's box, the drawer's and each cell's, once every cell is drawn.
+
+    A cell that never draws, or one redrawn away or to no width between the
+    wait and the read, fails by name.
+    """
+    try:
+        page.wait_for_function(DRAWN, arg=cells, timeout=PACE_MS)
+    except PlaywrightTimeoutError as undrawn:
+        boxes = page.evaluate(BOXES, cells)[2:]
+        missing = [cell for cell, box in zip(cells, boxes, strict=True) if not is_drawn(box)]
+        message = f"{why}: {missing or cells} undrawn"
+        raise AssertionError(message) from undrawn
+    view, drawer, *boxes = page.evaluate(BOXES, cells)
+    assert view, f"{why}: the map's view went from the page"
+    assert drawer, f"{why}: the drawer went from the page"
+    gone = [cell for cell, box in zip(cells, boxes, strict=True) if not is_drawn(box)]
+    assert not gone, f"{why}: {gone} redrawn away once drawn"
+    return [view, drawer, *boxes]
+
+
+def aimed(page: Page, selector: str, key: str, why: str) -> tuple[float, float]:
+    """Give the point a pointer opens the mark keyed key at, once the map opens it there.
+
+    A mark never drawn there fails saying what its middle opened when the wait
+    last read it.
+    """
+    page.evaluate("window.lastAimed = { at: null, under: null }")
+    try:
+        at = page.wait_for_function(AIMED, arg=[selector, key], timeout=PACE_MS).json_value()
+    except PlaywrightTimeoutError as missed:
+        seen = page.evaluate("window.lastAimed")
+        message = f"{why}: the middle of {selector}, at {seen['at']}, opens {seen['under']}"
+        raise AssertionError(message) from missed
+    return at[0], at[1]
+
+
+# The drawer a click opened, by the cell its hash names, kept as the wait
+# last read it, as AIMED keeps its aim.
+CLICK_OPENED = "(want) => { window.lastOpened = location.hash; return location.hash === want; }"
+
+
+def clicked_open(page: Page, x: float, y: float, cell: str) -> None:
+    """Click at x, y and wait until the drawer it opened is `cell`'s own.
+
+    The aim and the click run as tasks of their own, so a redraw between the
+    two can put another mark under the point. A click that opens another
+    cell's drawer, or none, fails saying what it opened.
+    """
+    page.evaluate("window.lastOpened = null")
+    page.mouse.click(x, y)
+    try:
+        page.wait_for_function(CLICK_OPENED, arg=f"#cell={cell}", timeout=PACE_MS)
+    except PlaywrightTimeoutError as missed:
+        opened = page.evaluate("window.lastOpened") or "nothing"
+        message = f"a click aimed at {cell} opened {opened}, not #cell={cell}"
+        raise AssertionError(message) from missed
 
 
 def strongest(page: Page, cell: str) -> float:
     """Say the alpha of the strongest mark a cell is drawn with."""
     return max(float(mark["alpha"] or 0) for mark in marks_of(page, f"c:{cell}"))
+
+
+def inside(view: list[float], box: list[float]) -> bool:
+    """Say whether a box measured as left, top, right and bottom is wholly inside the view's."""
+    left, top, right, bottom = box
+    return view[0] <= left and right <= view[2] and view[1] <= top and bottom <= view[3]
 
 
 def test_a_network_opened_is_put_into_view_whole_and_what_it_joins_stands_out(
@@ -620,19 +1479,26 @@ def test_a_network_opened_is_put_into_view_whole_and_what_it_joins_stands_out(
     settled(page, "0 didn't fit the whole map")
     for cell in SKIFF_LEAVES:
         assert strongest(page, cell) >= STRONG_ALPHA, f"{cell} stepped back with nothing open"
+    page.evaluate(f"location.hash = '#net={HERONS}'")
+    expect(page.locator("#panel-title"), "the heron's drawer never opened").to_contain_text(
+        HERONS_TITLE
+    )
+    settled(page, "the heron's network never stood still once opened")
+    view, _, *joins = drawn_boxes(page, list(SKIFF_JOINS), "opening the heron's left cells")
+    out = [cell for cell, box in zip(SKIFF_JOINS, joins, strict=True) if not inside(view, box)]
+    assert out, (
+        "the heron's network, opened, left every cell of the skiff's in view: opening a "
+        "network no longer fits the view to it, or the stand-in's skiff no longer lies outside"
+    )
     page.evaluate(f"location.hash = '#net={BRANCHED_FROM}'")
     expect(page.locator("#panel-title"), "the skiff's drawer never opened").to_have_text(
         SKIFF_TITLE
     )
     settled(page, "the skiff's network never stood still once opened")
-    view = page.locator("#map-view").evaluate(RECT)
-    drawer = page.locator("#panel").evaluate(RECT)
-    for cell in SKIFF_JOINS:
-        left, top, right, bottom = page.locator(
-            f'#world circle.cell[data-key="c:{cell}"]'
-        ).evaluate(RECT)
-        inside = view[0] <= left and right <= view[2] and view[1] <= top and bottom <= view[3]
-        assert inside, f"opening the skiff left {cell} at {left, top, right, bottom} outside {view}"
+    view, drawer, *boxes = drawn_boxes(page, list(SKIFF_JOINS), "opening the skiff left cells")
+    for cell, (left, top, right, bottom) in zip(SKIFF_JOINS, boxes, strict=True):
+        box = [left, top, right, bottom]
+        assert inside(view, box), f"opening the skiff left {cell} at {box} outside {view}"
         under = left < drawer[2] and drawer[0] < right and top < drawer[3] and drawer[1] < bottom
         assert not under, f"opening the skiff left {cell} under its drawer at {drawer}"
         assert strongest(page, cell) >= STRONG_ALPHA, f"{cell}, joined to the skiff, stepped back"
@@ -659,19 +1525,25 @@ def test_a_network_pointed_at_says_what_it_is_for_and_how_it_stands_unopened(
     the_map_stands(page, "live")
     peek = page.locator("#peek")
     expect(peek, "a peek stood with nothing pointed at").to_be_hidden()
-    # The map taking focus walks to the first machine and peeks at it in
-    # the corner, so the pointer's peek must then name the heron's instead.
+    # The map taking focus walks to the first thing the feed names, with
+    # the machines hidden the skiff's network, and peeks at it in the
+    # corner, so only the heron's name in the peek shows the pointer's.
     page.locator("#map-view").focus()
     page.keyboard.press("0")
     settled(page, "0 didn't fit the whole map")
-    before = page.url
-    ring = page.locator(f'#world .hub[data-key="h:{HERONS}"] .m-hub').bounding_box()
-    assert ring, "the map drew no ring for the heron's network to point at"
-    page.mouse.move(ring["x"] + ring["width"] / 2, ring["y"] + ring["height"] / 2)
-    expect(peek, "pointing at a network said nothing of it").to_be_visible()
     said = peek.locator("p")
+    expect(said.first, "the walk's own peek already named the heron's").not_to_have_text(
+        HERONS_TITLE
+    )
+    before = page.url
+    ring = f'#world .hub[data-key="h:{HERONS}"] .m-hub'
+    x, y = aimed(page, ring, f"h:{HERONS}", "the heron's network to point at")
+    page.mouse.move(x, y)
+    expect(said.first, "pointing at the heron's network never peeked at it").to_have_text(
+        HERONS_TITLE
+    )
+    expect(peek, "the pointer's peek was hidden").to_be_visible()
     expect(said, "the peek should say a name, a purpose and a health").to_have_count(3)
-    expect(said.nth(0), "the peek misnamed the network").to_have_text(HERONS_TITLE)
     expect(said.nth(1), "the peek said nothing of what it is for").to_have_text(re.compile(r"\S"))
     expect(said.nth(2), "the peek said nothing of how it stands").to_have_text(re.compile(r": \S"))
     assert page.url == before, f"pointing at a network went from {before} to {page.url}"
@@ -690,7 +1562,8 @@ def test_a_cell_and_a_network_each_open_on_its_purpose_doing_and_health(
     the_map_stands(page, "live")
     glance = page.locator("#panel-body dl.glance").first
     page.evaluate("location.hash = '#cell=TERN01'")
-    # A cell's title is set in title case, as its drawer names it.
+    # A cell's drawer is titled by its window's name, which node.json writes
+    # "Mend The Sails" for TERN02 too; what it's doing tells the two apart.
     expect(page.locator("#panel-title"), "TERN01's drawer never opened").to_contain_text(
         "Mend The Sails"
     )
@@ -701,10 +1574,10 @@ def test_a_cell_and_a_network_each_open_on_its_purpose_doing_and_health(
     expect(told.nth(1), "the cell's glance missed what it's doing").to_contain_text(
         "Stitch the jib"
     )
-    for n in (0, 2):
-        expect(told.nth(n), f"the cell's glance left its row {n} empty").to_have_text(
-            re.compile(r"\S")
-        )
+    expect(told.nth(0), "the cell's glance said nothing of what it's for").to_have_text(
+        re.compile(r"\S")
+    )
+    expect(told.nth(2), "the cell's glance said no health").to_have_text(HEALTH_SAID)
     page.evaluate(f"location.hash = '#net={BRANCHED_FROM}'")
     expect(page.locator("#panel-title"), "the skiff's drawer never opened").to_have_text(
         SKIFF_TITLE
@@ -712,6 +1585,9 @@ def test_a_cell_and_a_network_each_open_on_its_purpose_doing_and_health(
     expect(glance.locator("dt"), "a network's drawer opened on no glance").to_have_text(
         ["Purpose", "Doing", "Health"]
     )
+    for n, what in ((0, "what it's for"), (1, "what it's doing")):
+        said = glance.locator("dd").nth(n)
+        expect(said, f"the skiff's glance said nothing of {what}").to_have_text(re.compile(r"\S"))
     levels = glance.locator("dd").nth(2).locator(".row .name")
     expect(levels, "the skiff's health wasn't said by its cells, its branch and all").to_have_text(
         [
@@ -720,9 +1596,10 @@ def test_a_cell_and_a_network_each_open_on_its_purpose_doing_and_health(
             re.compile(r"^All \d+ together$"),
         ]
     )
-    expect(
-        glance.locator(f'dd .row[data-go="net={BRANCH}"]'), "the branch's health opens no branch"
-    ).to_be_visible()
+    glance.locator(f'dd .row[data-go="net={BRANCH}"]').click()
+    expect(page, "the branch's health row didn't open the branch").to_have_url(
+        re.compile(rf"#net={re.escape(BRANCH)}$")
+    )
 
 
 def test_a_cell_that_moves_is_drawn_moving(mycelium_opened: Opened, mycelium_node: StandIn) -> None:
@@ -731,6 +1608,29 @@ def test_a_cell_that_moves_is_drawn_moving(mycelium_opened: Opened, mycelium_nod
     the_map_counts(page, COUNTED, "the map miscounted the realm")
     mycelium_node.tell("cell", changed=[{"key": "cell:TERN03", "standing": "moving"}])
     the_map_counts(page, "8 cells, 3 moving, 1 stuck", "the moved cell wasn't drawn moving")
+
+
+# The wall clock set back an hour, as a clock corrected can be. The floor between readings runs
+# on the page's own clock, which never steps back, so the map still moves within its pace.
+CLOCK_SET_BACK = """() => {
+  const wall = Date.now;
+  Date.now = () => wall() - 3_600_000;
+}"""
+
+
+def test_a_wall_clock_set_back_leaves_the_map_moving(
+    mycelium_opened: Opened, mycelium_node: StandIn
+) -> None:
+    page = mycelium_opened.page
+    the_map_stands(page, "live")
+    the_map_counts(page, COUNTED, "the map miscounted the realm")
+    # The readings first drawn land before the clock moves, so none already timed carries the next.
+    page.wait_for_timeout(FLOOR_MS + 500)
+    page.evaluate(CLOCK_SET_BACK)
+    mycelium_node.tell("cell", changed=[{"key": "cell:TERN03", "standing": "moving"}])
+    the_map_counts(
+        page, "8 cells, 3 moving, 1 stuck", "a wall clock set back held the map's next reading"
+    )
 
 
 # The two cells node.json names "Mend the Sails": the first moving, the
@@ -787,6 +1687,24 @@ def test_cells_sharing_a_title_that_move_are_drawn_moving(
         assert "m-nucleus" in standing_of(page, second), f"{second} stopped being drawn moving"
         still_owe(page, f"once {first} went quiet")
         the_map_stands(page, "live")
+    finally:
+        opened.close()
+
+
+@pytest.mark.parametrize(
+    ("own_titled_node", "told_as"), OWN_GROUPS.items(), indirect=["own_titled_node"]
+)
+def test_a_network_titled_as_the_pages_own_group_carries_its_id(
+    browser: Browser, own_titled_served: Served, told_as: str
+) -> None:
+    root, _ = own_titled_served
+    opened = Opened(browser, f"{root}mycelium/#net={OWN_TITLED}", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        expect(
+            page.locator("#panel-title"), "a network titled as the page's own group read as it"
+        ).to_have_text(told_as)
     finally:
         opened.close()
 
@@ -1808,6 +2726,221 @@ def test_the_map_reaches_every_cell_of_ten_thousand(browser: Browser, twin_serve
     assert said["failures"] == [], f"the map misses {said['failures'][:5]} of {said['count']}"
 
 
+def test_the_map_says_which_cells_saying_little_it_can_name_or_group(
+    browser: Browser, unsaid_served: Served
+) -> None:
+    root, _ = unsaid_served
+    said = reach(browser, root)
+    assert said["cells"] == CELLS + len(SAID), f"the map judged {said['cells']} cells"
+    failures = {each["cell"]: each for each in said["failures"]}
+    expected = {
+        cell: {"cell": cell, "orchestration": None, "why": why}
+        for cell, why in UNSAID_FAILURES.items()
+    }
+    assert failures == expected, f"the map misses {said['failures']}"
+
+
+# The group TREE01 gathers in, by its tree's whole repository, and what its
+# drawer says it is: in no network, said once.
+TREE_GROUP = "#repository.github:shore/harbour"
+TREE_GROUP_SAYS = (
+    "1 cell on kestrel, in no network: cells working in the harbour repository at "
+    "github:shore/harbour."
+)
+# The group WORLD1 and WORLD2 gather in, on their machine, whose drawer says
+# the same once, its own words ending without saying so again.
+MACHINE_GROUP = "#machine.osprey"
+MACHINE_GROUP_SAYS = re.compile(r"^\d+ cells on .+, in no network: cells on osprey\.$")
+
+
+def test_a_group_in_no_network_says_so_once(browser: Browser, unsaid_served: Served) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.evaluate("(key) => { location.hash = `#net=${encodeURIComponent(key)}`; }", TREE_GROUP)
+        expect(
+            page.locator("#panel-body .carries").first, "a group's drawer said what it is twice"
+        ).to_have_text(TREE_GROUP_SAYS)
+        page.evaluate(
+            "(key) => { location.hash = `#net=${encodeURIComponent(key)}`; }", MACHINE_GROUP
+        )
+        expect(
+            page.locator("#panel-body .carries").first, "a machine's drawer said what it is twice"
+        ).to_have_text(MACHINE_GROUP_SAYS)
+    finally:
+        opened.close()
+
+
+# The map's own measure of taking a reading (view.js): its model, its draw, the drawer and the
+# status line, named so a run's log and a profile read alike.
+DRAW_MEASURE = "mycelium-redraw"
+# Once a frame first shows every one of the twin's networks as a hub on the map, when the reader
+# first saw them: the next frame's start, which comes only once this frame has painted, on the
+# page's own clock from its opening, and how long from the reading being taken to then, or null
+# where the map left no measure. #6620 holds the budget to what the reader sees, so it counts
+# the drawer, the status line and the paint, not the draw alone. Watched from each frame, as the
+# feed may draw the realm in parts, and the measure read at once, since each take replaces it.
+WATCH_DRAWN = """({ networks, measure }) => {
+  const twin = '#world .hub[data-key^="h:orchestration.skf"]';
+  const look = () => {
+    if (document.querySelectorAll(twin).length < networks) return requestAnimationFrame(look);
+    const taken = performance.getEntriesByName(measure, "measure").at(-1);
+    requestAnimationFrame(() => {
+      const painted = performance.now();
+      window.drawn = taken ? { at: painted, took: painted - taken.startTime } : null;
+    });
+  };
+  requestAnimationFrame(look);
+}"""
+# Every long task the page runs from here on, and when the last key of each answer went down,
+# both on the page's own clock: the reader waits from the key that asks, not from the walk's
+# key before it, whose own tasks the longest still counts.
+WATCH_LONG = """() => {
+  window.longTasks = [];
+  window.longWatch = new PerformanceObserver((list) => {
+    for (const task of list.getEntries()) window.longTasks.push(task);
+  });
+  window.longWatch.observe({ type: "longtask" });
+  addEventListener("keydown", (e) => { window.keyDown = e.timeStamp; }, { capture: true });
+}"""
+# Before the keys, a watch on the element the answer is said in: once its words hold `has`, or
+# are `is`, and differ from `unlike`, the frame after the one that showed them. Timed in the page,
+# so the driver's round trips to press the keys and see the answer count for nothing. The watch is
+# on `within`, the answer's own element unless it's said, and the answer is found again at each
+# change, since an answer can be a new element, as Now's title replaces a cell's in the panel, and
+# a watch on the old one would never hear it.
+ARM = """({ selector, has, is, unlike, within }) => {
+  const said = () =>
+    (document.querySelector(selector)?.textContent ?? "").replace(/\\s+/gu, " ").trim();
+  const answers = (words) => (is ? words === is : words.includes(has)) && words !== unlike;
+  window.answered = new Promise((done) => {
+    const seen = new MutationObserver(() => {
+      if (!answers(said())) return;
+      seen.disconnect();
+      requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now())));
+    });
+    const watched = document.querySelector(within || selector);
+    seen.observe(watched, { childList: true, characterData: true, subtree: true });
+  });
+}"""
+# When the answer's frame was painted, from the last key, and the longest task from the first
+# key to then, taken from the observer's records rather than waiting on its delivery. The
+# check before it saw the answer read, so one never painted within `pace` ms fails the case;
+# evaluate has no clock of its own, and a wait on it would hold the build to its limit. The
+# clock is stopped once the race settles, so no timer outlives the answer it timed.
+KEY_PAINTED = """async (pace) => {
+  let clock;
+  const late = new Promise((_, missed) => {
+    clock = setTimeout(() => missed(new Error(`no answer painted within ${pace} ms`)), pace);
+  });
+  const painted = await Promise.race([window.answered, late]).finally(() => clearTimeout(clock));
+  window.longTasks.push(...window.longWatch.takeRecords());
+  const within = window.longTasks.filter(
+    (task) => task.startTime + task.duration > window.firstKey && task.startTime < painted,
+  );
+  return { took: painted - window.keyDown, longest: Math.max(0, ...within.map((t) => t.duration)) };
+}"""
+
+
+def words_of(at: Locator) -> str:
+    """Read the words `at` holds, spaced as ARM reads them."""
+    return " ".join((at.text_content() or "").split())
+
+
+def answered_in(
+    page: Page, keys: str, answer: dict[str, str], check: Callable[[], object]
+) -> dict[str, float]:
+    """How long the last of the keys took to be answered and painted, and the longest task.
+
+    `answer` says what the answer reads (see ARM); `check` says, readably, when it never came.
+    """
+    page.evaluate(ARM, {"has": "", "is": "", "unlike": "", "within": "", **answer})
+    page.evaluate("() => { window.firstKey = performance.now(); }")
+    for key in keys.split():
+        page.keyboard.press(key)
+    check()
+    answered: dict[str, float] = page.evaluate(KEY_PAINTED, PACE_MS)
+    return {measure: round(value) for measure, value in answered.items()}
+
+
+def test_the_map_answers_its_keys_at_ten_thousand(
+    browser: Browser, twin_served: Served, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, _ = twin_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+
+    def stands_drawn(page: Page) -> None:
+        page.evaluate(WATCH_DRAWN, {"networks": TWIN_NETWORKS, "measure": DRAW_MEASURE})
+        the_map_stands(page, "live", TWIN_MS)
+        page.wait_for_function("() => window.drawn !== undefined", timeout=TWIN_MS)
+
+    try:
+        # The heaviest page here, so a renderer a busy builder kills is opened once more.
+        opened.first(stands_drawn)
+        page = opened.page
+        drew = page.evaluate("() => window.drawn")
+        assert drew is not None, f"the map drew ten thousand cells with no {DRAW_MEASURE} measure"
+        drawn, took = round(drew["at"]), round(drew["took"])
+        page.evaluate(WATCH_LONG)
+        where = page.locator("#where")
+        page.locator("#map-view").focus()
+        # Return opens the network the walk starts on, and goes down to its middle cell.
+        first = answered_in(
+            page,
+            "Enter",
+            {"selector": "#where", "has": "Opened", "unlike": words_of(where)},
+            lambda: expect(where, "Return opened nothing").to_contain_text(
+                "Opened", timeout=PACE_MS
+            ),
+        )
+        # Return again opens that cell; j then walks to its neighbour and Return opens that one.
+        # The twin's cells all read alike, so the address tells the two apart: j went somewhere
+        # only if the cell opened isn't the first. Saying it again is a mutation of its own, so
+        # the answer is the first words to say Opened after the keys.
+        opened_network = words_of(where)
+        page.keyboard.press("Enter")
+        expect(where, "Return opened no cell").not_to_have_text(opened_network, timeout=PACE_MS)
+        opened_first = page.evaluate("() => location.hash")
+        step = answered_in(
+            page,
+            "j Enter",
+            {"selector": "#where", "has": "Opened"},
+            lambda: page.wait_for_function(
+                "(was) => location.hash !== was", arg=opened_first, timeout=PACE_MS
+            ),
+        )
+        title = page.locator("#panel-title")
+        now = answered_in(
+            page,
+            ".",
+            {"selector": "#panel-title", "is": "Now", "within": "#panel"},
+            lambda: expect(title, ". opened no Now").to_have_text("Now", timeout=PACE_MS),
+        )
+        # Said whether it passes, past pytest's capture, so each run's log adds a measure the
+        # budgets can be read against.
+        with capsys.disabled():
+            print(f"drawn at {drawn} ms, in {took}; Return {first}; j Return {step}; . {now}")
+        assert drawn <= TWIN_DRAWN_MS, f"ten thousand cells were painted only at {drawn} ms"
+        assert took <= TWIN_TOOK_MS, f"taking ten thousand cells cost {took} ms to its paint"
+        for keys, answered in (("Return", first), ("j and Return", step), (".", now)):
+            assert answered["took"] <= TWIN_KEY_MS, f"{keys} was answered in {answered}"
+            assert answered["longest"] <= TWIN_TASK_MS, f"{keys} held the page: {answered}"
+    finally:
+        opened.close()
+
+
+def test_the_twin_budgets_stand_past_the_load_spread() -> None:
+    for budget, seen in (
+        (TWIN_DRAWN_MS, TWIN_DRAWN_SEEN_MS),
+        (TWIN_TOOK_MS, TWIN_TOOK_SEEN_MS),
+        (TWIN_KEY_MS, TWIN_KEY_SEEN_MS),
+        (TWIN_TASK_MS, TWIN_TASK_SEEN_MS),
+    ):
+        assert seen * LOAD_SPREAD <= budget, f"{seen} ms twice over passes its budget of {budget}"
+
+
 def test_a_cell_that_needs_you_takes_a_name_before_the_networks(
     browser: Browser, crowd_served: Served
 ) -> None:
@@ -1926,6 +3059,20 @@ def test_a_basin_passes_the_maps_own_checks(browser: Browser, basins_served: Ser
         opened.close()
 
 
+def test_sessions_in_no_network_pass_the_maps_own_checks(
+    browser: Browser, unsaid_served: Served
+) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        the_map_stands(opened.page, "live")
+        # They open the drawer of each group its sessions in no network gather in.
+        found = opened.page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a realm with sessions in no network found {found}"
+    finally:
+        opened.close()
+
+
 def test_a_receptor_feeding_a_cell_something_is_drawn_between_the_two(
     browser: Browser, fed_served: Served, fed_node: StandIn
 ) -> None:
@@ -1971,6 +3118,70 @@ def test_a_receptor_feeding_a_cell_something_is_drawn_between_the_two(
         page.wait_for_function(
             "document.getElementById('map-ground').painted().fed === 0", timeout=PACE_MS
         )
+    finally:
+        opened.close()
+
+
+# Who works with whom now, as the node weaves it (mycelium's networks of
+# ties): the map draws each network of ties once, as a knot of its own
+# joined to its cells by their ties, finds it by its title and its whole
+# name, says which of its cells bridge it to others, and follows the node
+# as it weaves the network anew or lets it go.
+def test_a_network_of_ties_is_drawn_found_and_followed(
+    browser: Browser, woven_served: Served, woven_node: StandIn
+) -> None:
+    root, _ = woven_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        the_map_counts(page, COUNTED, "a network of ties changed the count")
+        knot = page.locator(WOVEN_KNOT)
+        expect(knot, "the network of ties wasn't drawn once").to_have_count(1)
+        # Its own ties join its cells, as few as join them all at least, and
+        # its knot hangs from its strongest cell alone.
+        # Waited for, since the knot can be drawn before the ties are heard.
+        page.wait_for_function(
+            f"(p => p.ties >= {len(WOVEN_CELLS) - 1} && p.hung === 1)"
+            "(document.getElementById('map-ground').painted())",
+            timeout=PACE_MS,
+        )
+        ties = page.evaluate("document.getElementById('map-ground').painted().ties")
+        found = page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a realm with a network of ties found {found}"
+        # Find finds it by its title, as its knot is labelled, and by its
+        # whole name, and opens its drawer, which names its bridges.
+        title, body = page.locator("#panel-title"), page.locator("#panel-body")
+        for sought in (WOVEN_TITLE, WOVEN):
+            page.locator("#map-view").focus()
+            page.keyboard.press("/")
+            page.keyboard.type(sought)
+            page.keyboard.press("Enter")
+            expect(title, f"find never opened the network of ties by {sought}").to_have_text(WOVEN)
+            expect(body, "its drawer named none of its bridges").to_contain_text("Its Bridges")
+            expect(body, "its drawer didn't say what wove it").to_contain_text(
+                "who works with whom"
+            )
+            # Escape closes find, then lets go, so the next find opens it afresh.
+            page.keyboard.press("Escape")
+            page.keyboard.press("Escape")
+            expect(page, "Escape didn't let go of the network").to_have_url(
+                re.compile(r"/mycelium/$")
+            )
+        # Woven anew without TERN03, it loses that cell's lines; let go, its knot.
+        woven_node.tell("woven", changed=[woven_by(["SKIFF1", "HERON1"], WOVEN_BRIDGES)])
+        page.wait_for_function(
+            f"document.getElementById('map-ground').painted().ties < {ties}", timeout=PACE_MS
+        )
+        expect(knot, "the network woven anew wasn't drawn").to_have_count(1)
+        # Its ties lapsed, each of its cells hangs from its knot instead.
+        woven_node.tell("tie", gone=[f"tie:{one}~{other}" for one, other in WOVEN_TIES])
+        page.wait_for_function(
+            "(p => p.ties === 0 && p.hung === 2)(document.getElementById('map-ground').painted())",
+            timeout=PACE_MS,
+        )
+        woven_node.tell("woven", gone=[WOVEN_KEY])
+        expect(knot, "the network let go was still drawn").to_have_count(0, timeout=PACE_MS)
     finally:
         opened.close()
 
@@ -2172,6 +3383,197 @@ def test_a_node_that_stops_is_said_broken_with_the_realm_kept_then_live(
     # A change after it's back shows the watch delivers again, not just the old map.
     mycelium_node.tell("cell", changed=[{"key": "cell:TERN03", "standing": "moving"}])
     the_map_counts(page, "8 cells, 3 moving, 1 stuck", "the map back live missed a change")
+
+
+# A reading the drawing can make nothing of, handed it as site.ts hands each, as a fault in the
+# drawing would leave one.
+UNDRAWABLE = """() => document.dispatchEvent(new CustomEvent("mycelium:now", { detail: null }))"""
+# Longer than site.ts's floor between two readings handed over (FLOOR_MS), so a quiet that long
+# leaves none queued.
+QUIET_MS = 2500
+# The same, once no reading has been drawn for `quiet` milliseconds, so none handed over already
+# can clear the failure before it's read.
+UNDRAWABLE_ONCE_QUIET = """(quiet) => new Promise((done) => {
+  const drawn = () => {
+    clearTimeout(waiting);
+    waiting = setTimeout(fail, quiet);
+  };
+  const fail = () => {
+    document.removeEventListener("mycelium:modelled", drawn);
+    document.dispatchEvent(new CustomEvent("mycelium:now", { detail: null }));
+    done();
+  };
+  let waiting = setTimeout(fail, quiet);
+  document.addEventListener("mycelium:modelled", drawn);
+})"""
+# Every reading from now on, handed the drawing as one it can make nothing of, so none drawn
+# whole can clear the failure while a feed's standing moves. A listener on the document that
+# captures runs before view.js's.
+UNDRAWABLE_FROM_NOW = """() => {
+  document.addEventListener("mycelium:now", (event) => {
+    if (event.detail === null) return;
+    event.stopImmediatePropagation();
+    document.dispatchEvent(new CustomEvent("mycelium:now", { detail: null }));
+  }, { capture: true });
+  document.dispatchEvent(new CustomEvent("mycelium:now", { detail: null }));
+}"""
+
+
+def test_a_reading_that_fails_to_draw_is_said_broken_until_the_next_draws(
+    mycelium_opened: Opened, mycelium_node: StandIn
+) -> None:
+    page = mycelium_opened.page
+    the_map_stands(page, "live")
+    the_map_counts(page, COUNTED, "the map miscounted the realm")
+    mycelium_opened.expecting("mycelium: a reading failed to draw")
+    page.evaluate(UNDRAWABLE_ONCE_QUIET, QUIET_MS)
+    the_map_stands(page, "broken")
+    asof = page.locator("#asof")
+    expect(asof, "the map didn't say it couldn't draw").to_contain_text("The map couldn't draw")
+    # The node stays live throughout, so only the next reading drawn whole can say so again.
+    mycelium_node.tell("cell", changed=[{"key": "cell:TERN03", "standing": "moving"}])
+    the_map_counts(page, "8 cells, 3 moving, 1 stuck", "the map missed the next reading")
+    the_map_stands(page, "live")
+    expect(asof, "the map still said it couldn't draw").not_to_contain_text("couldn't draw")
+
+
+def test_a_reading_that_fails_to_draw_is_said_though_a_feeds_standing_moves(
+    mycelium_opened: Opened, mycelium_served: Served
+) -> None:
+    page = mycelium_opened.page
+    the_map_stands(page, "live")
+    # Only once the first reading is drawn can none but the next clear the failure.
+    the_map_counts(page, COUNTED, "the map miscounted the realm")
+    mycelium_opened.expecting("mycelium: a reading failed to draw")
+    page.evaluate(UNDRAWABLE_FROM_NOW)
+    the_map_stands(page, "broken")
+    asof = page.locator("#asof")
+    expect(asof, "the map didn't say it tries again").to_contain_text("It tries again")
+    # Every watch goes stale once the server goes, and no change can come: the
+    # line says both, and stays broken.
+    _, server = mycelium_served
+    mycelium_opened.loses(server)
+    expect(asof, "the failure hid that the server went").to_contain_text(
+        "the sites' server can't be reached", timeout=PACE_MS
+    )
+    the_map_stands(page, "broken")
+    expect(asof, "a feed's standing hid that the map couldn't draw").to_contain_text(
+        "The map couldn't draw"
+    )
+    expect(asof, "the map promised a change that can't come").not_to_contain_text("It tries again")
+
+
+def test_a_reading_that_fails_to_draw_is_said_though_the_node_stops(
+    mycelium_opened: Opened, mycelium_node: StandIn
+) -> None:
+    page = mycelium_opened.page
+    the_map_stands(page, "live")
+    the_map_counts(page, COUNTED, "the map miscounted the realm")
+    mycelium_opened.expecting("mycelium: a reading failed to draw")
+    page.evaluate(UNDRAWABLE_FROM_NOW)
+    the_map_stands(page, "broken")
+    asof = page.locator("#asof")
+    # The node going leaves the server reached and every watch broken, so no
+    # change can come: the line says how the feeds stand, and stays broken.
+    mycelium_node.leave()
+    expect(asof, "the failure hid that the node went").to_contain_text(
+        "Not live since", timeout=PACE_MS
+    )
+    the_map_stands(page, "broken")
+    expect(asof, "a feed's standing hid that the map couldn't draw").to_contain_text(
+        "The map couldn't draw"
+    )
+    expect(asof, "the map promised a change that can't come").not_to_contain_text("It tries again")
+
+
+# Every reading site.ts hands over, held back from the map, the last kept, until the test lets them
+# through; run ahead of the page's own scripts, so even the first is held.
+READINGS_HELD = """
+window.held = null;
+const holding = (event) => {
+  if (event.detail === null) return;
+  event.stopImmediatePropagation();
+  window.held = event.detail;
+};
+document.addEventListener("mycelium:now", holding, { capture: true });
+window.letReadingsThrough = () => {
+  document.removeEventListener("mycelium:now", holding, { capture: true });
+  document.dispatchEvent(new CustomEvent("mycelium:now", { detail: window.held }));
+};
+window.passHeld = () => {
+  document.removeEventListener("mycelium:now", holding, { capture: true });
+  document.dispatchEvent(new CustomEvent("mycelium:now", { detail: window.held }));
+  document.addEventListener("mycelium:now", holding, { capture: true });
+};
+"""
+
+# A drawer that refuses its next `panelFails` writings, so a whole reading fails part way
+# through the first path, after it was read and sown, as no reading of nothing can.
+PANEL_FAILS = """
+window.panelFails = 0;
+const inner = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+Object.defineProperty(Element.prototype, "innerHTML", {
+  ...inner,
+  set(html) {
+    if (this.id === "panel-body" && window.panelFails > 0) {
+      window.panelFails -= 1;
+      throw new Error("a drawer that can't be written");
+    }
+    inner.set.call(this, html);
+  },
+});
+"""
+
+
+def test_a_first_reading_that_fails_twice_still_opens_the_cell_the_address_names(
+    browser: Browser, mycelium_served: Served
+) -> None:
+    root, _ = mycelium_served
+    address = f"{root}mycelium/#cell={SOUGHT}"
+    opened = Opened(
+        browser, address, SIZES[-1], "dark", before=readied(READINGS_HELD + PANEL_FAILS)
+    )
+    try:
+        page = opened.page
+        page.wait_for_function("window.held !== null", timeout=PACE_MS)
+        # Two whole readings that fail inside the first path leave it to the ordinary one.
+        opened.expecting("mycelium: a reading failed to draw")
+        page.evaluate("window.panelFails = 2; passHeld(); passHeld()")
+        the_map_stands(page, "broken")
+        failed = page.evaluate("window.panelFails")
+        assert failed == 0, f"the first path wasn't failed twice, {failed} failings left"
+        page.evaluate("letReadingsThrough()")
+        # Its cells are heard as a first rather than compared with none, so it draws whole.
+        the_map_counts(page, COUNTED, "the first reading drawn whole failed")
+        the_map_stands(page, "live")
+        talk = page.locator(f'#panel-body a[href^="mycelium:cell/{SOUGHT}"]')
+        expect(talk.first, "the address's cell wasn't opened").to_be_visible()
+    finally:
+        opened.close()
+
+
+def test_a_first_reading_that_fails_once_is_drawn_whole_by_the_first_path(
+    browser: Browser, mycelium_served: Served
+) -> None:
+    root, _ = mycelium_served
+    opened = Opened(
+        browser, f"{root}mycelium/#cell={SOUGHT}", SIZES[-1], "dark", before=readied(READINGS_HELD)
+    )
+    try:
+        page = opened.page
+        page.wait_for_function("window.held !== null", timeout=PACE_MS)
+        # One first reading that fails leaves the first path to try the next whole once more.
+        opened.expecting("mycelium: a reading failed to draw")
+        page.evaluate(UNDRAWABLE)
+        the_map_stands(page, "broken")
+        page.evaluate("letReadingsThrough()")
+        # The first path's second try draws it whole, choosing the address's cell as it goes.
+        the_map_counts(page, COUNTED, "the first path's second try failed")
+        the_map_stands(page, "live")
+        talk = page.locator(f'#panel-body a[href^="mycelium:cell/{SOUGHT}"]')
+        expect(talk.first, "the address's cell wasn't opened").to_be_visible()
+    finally:
+        opened.close()
 
 
 def test_a_server_that_goes_is_said_stale(mycelium_opened: Opened, mycelium_served: Served) -> None:
@@ -2999,23 +4401,195 @@ def test_the_map_keeps_to_its_budget(browser: Browser, mycelium_served: Served) 
         opened.close()
 
 
-# Every raster the page fetched, shows as an image or paints from a style, by
-# its address: a file of a raster kind, or a raster's data written inline.
+# A watch set before the page's own scripts run, since what they paint onto
+# a canvas or load off the document leaves nothing to read afterwards. It
+# notes each picture painted onto a canvas, by drawImage or as a pattern:
+# an image, a bitmap, a video, or a canvas that holds one, though a canvas
+# of paths, text and gradients alone draws freely. It notes each bitmap
+# decoded, each address an image is given, in the document or not, and
+# what each blob address made holds, which is all a blob's address says.
+WATCHING_RASTERS = r"""(() => {
+  const watch = { painted: [], decoded: [], given: [], blobs: {} };
+  watch.absolute = (address) => {
+    try {
+      return new URL(address, document.baseURI).href;
+    } catch {
+      return address;
+    }
+  };
+  // A srcset's candidates are split by commas after an address, never in
+  // one, since a data address holds commas of its own.
+  watch.candidates = (srcset) => {
+    const found = [];
+    let wanted = true;
+    for (const token of srcset.match(/\S+/gu) ?? []) {
+      if (wanted) {
+        found.push(token.replace(/,+$/u, ""));
+        wanted = token.endsWith(",");
+      } else if (token.endsWith(",")) {
+        wanted = true;
+      }
+    }
+    return found.filter(Boolean);
+  };
+  Object.defineProperty(window, "rasterWatch", { value: watch });
+  const named = (source) =>
+    `${source?.constructor?.name ?? source} ${source?.currentSrc || source?.src || ""}`.trim();
+  const holding = new WeakSet();
+  const canvases = [globalThis.HTMLCanvasElement, globalThis.OffscreenCanvas].filter(Boolean);
+  const picture = (source) =>
+    canvases.some((kind) => source instanceof kind) ? holding.has(source) : source != null;
+  const contexts = [
+    globalThis.CanvasRenderingContext2D,
+    globalThis.OffscreenCanvasRenderingContext2D,
+  ].filter(Boolean);
+  for (const context of contexts) {
+    for (const method of ["drawImage", "createPattern"]) {
+      const own = context.prototype[method];
+      context.prototype[method] = function (source, ...rest) {
+        if (picture(source)) {
+          watch.painted.push(`${method} of ${named(source)}`);
+          holding.add(this.canvas);
+        }
+        return own.call(this, source, ...rest);
+      };
+    }
+  }
+  const decode = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = function (source, ...rest) {
+    watch.decoded.push(source instanceof Blob ? `Blob ${source.type}` : named(source));
+    return decode.call(this, source, ...rest);
+  };
+  const objectURL = URL.createObjectURL;
+  URL.createObjectURL = function (made) {
+    const address = objectURL.call(this, made);
+    watch.blobs[address] = made instanceof Blob ? made.type.toLowerCase() : "media";
+    return address;
+  };
+  const give = (name, value) => {
+    const said = String(value);
+    const addresses = /srcset/iu.test(name) ? watch.candidates(said) : [said];
+    watch.given.push(...addresses.filter(Boolean).map(watch.absolute));
+  };
+  for (const name of ["src", "srcset"]) {
+    const own = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, name);
+    Object.defineProperty(HTMLImageElement.prototype, name, {
+      ...own,
+      set(value) {
+        give(name, value);
+        own.set.call(this, value);
+      },
+    });
+  }
+  const setAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (name, value) {
+    if (this instanceof HTMLImageElement && /^src(set)?$/iu.test(name)) {
+      give(name, value);
+    }
+    return setAttribute.call(this, name, value);
+  };
+})();"""
+# What the watch saw, with every picture the document shows as an image and
+# every address a style paints from, on an element or its ::before and
+# ::after, in each property that takes a picture; or null when no watch was
+# set. Which of them is a raster is judged by what each address holds.
 RASTERS = r"""() => {
-  const raster = /\.(png|jpe?g|gif|webp|avif|bmp|ico)([?#]|$)|^data:image\/(?!svg)/iu;
-  const fetched = performance.getEntriesByType("resource").map((each) => each.name);
+  const watch = window.rasterWatch;
+  if (watch === undefined) {
+    return null;
+  }
   const shown = [...document.querySelectorAll("img, picture source, image, input[type=image]")]
-    .map((each) => each.currentSrc || each.src || each.getAttribute("href") || each.srcset || "");
+    .flatMap((each) => [
+      each.currentSrc,
+      each.getAttribute("src"),
+      each.getAttribute("href") ?? each.getAttribute("xlink:href"),
+      ...watch.candidates(each.getAttribute("srcset") ?? ""),
+    ])
+    .filter(Boolean)
+    .map((address) => ["shown", watch.absolute(address)]);
+  const given = watch.given.map((address) => ["given", address]);
   const url = /url\("?([^")]*)"?\)/gu;
-  const painted = [...document.querySelectorAll("*")].flatMap((each) =>
-    [...getComputedStyle(each).backgroundImage.matchAll(url)].map((found) => found[1])
+  const properties = [
+    "background-image",
+    "content",
+    "list-style-image",
+    "border-image-source",
+    "mask-image",
+    "cursor",
+  ];
+  const styled = [...document.querySelectorAll("*")].flatMap((each) =>
+    [null, "::before", "::after"].flatMap((pseudo) => {
+      const style = getComputedStyle(each, pseudo);
+      return properties.flatMap((property) =>
+        [...style.getPropertyValue(property).matchAll(url)].map((found) => [
+          `${each.localName}${pseudo ?? ""} ${property}`,
+          found[1],
+        ])
+      );
+    })
   );
   return {
-    fetched: fetched.filter((each) => raster.test(each)),
-    shown: shown.filter((each) => raster.test(each)),
-    painted: painted.filter((each) => raster.test(each)),
+    painted: watch.painted,
+    decoded: watch.decoded,
+    blobs: watch.blobs,
+    shown: [...shown, ...given],
+    styled,
   };
 }"""
+# What an SVG says it is, in its answer or its data address; every other
+# picture is a raster, and one with no answer yet can't show it isn't one.
+VECTOR = "image/svg+xml"
+UNANSWERED = "unanswered"
+
+
+class Fetched:
+    """Every file a tab asks for from when this is made, and what kind each answer says it is."""
+
+    def __init__(self, page: Page) -> None:
+        """Listen on `page` for what it asks for and what it's answered."""
+        self.asked: list[tuple[str, str]] = []
+        self.kinds: dict[str, str] = {}
+        page.on("request", self._asked)
+        page.on("response", self._answered)
+
+    def _asked(self, request: Request) -> None:
+        self.asked.append((request.url, request.resource_type))
+
+    def _answered(self, response: Response) -> None:
+        said = response.headers.get("content-type", "")
+        self.kinds[response.url] = said.split(";", 1)[0].strip().lower()
+
+
+def kind_of(address: str, kinds: Mapping[str, str]) -> str:
+    """Say what `address` holds: what its data says, else what its blob or its answer said."""
+    if address.startswith("data:"):
+        return address.removeprefix("data:").split(",", 1)[0].split(";", 1)[0].strip().lower()
+    return kinds.get(address.split("#", 1)[0], UNANSWERED)
+
+
+def rasters(page: Page, fetched: Fetched) -> dict[str, list[str]]:
+    """Say each raster the page fetched, showed, styled, decoded or painted on a canvas."""
+    seen = page.evaluate(RASTERS)
+    assert seen is not None, "no raster watch was set before the page loaded, so none was seen"
+    kinds = fetched.kinds | seen["blobs"]
+
+    def raster(address: str) -> bool:
+        return kind_of(address, kinds) != VECTOR
+
+    # A file is a picture when the browser fetched it as one, from an image
+    # or a style, or when its answer says it is, whatever its name.
+    pictures = [
+        address
+        for address, fetched_as in fetched.asked
+        if fetched_as == "image" or kinds.get(address, "").startswith("image/")
+    ]
+    return {
+        "fetched": [address for address in pictures if raster(address)],
+        "shown": [f"{how} {address}" for how, address in seen["shown"] if raster(address)],
+        "styled": [f"{where} {address}" for where, address in seen["styled"] if raster(address)],
+        "decoded": seen["decoded"],
+        "painted": seen["painted"],
+    }
 
 
 def test_the_map_is_drawn_as_vectors_with_no_raster_picture(
@@ -3025,12 +4599,17 @@ def test_the_map_is_drawn_as_vectors_with_no_raster_picture(
     root, _ = mycelium_served
     opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
     try:
-        the_map_stands(opened.page, "live")
-        the_map_counts(opened.page, COUNTED, "the map didn't draw")
-        found = opened.page.evaluate(RASTERS)
-        assert found == {"fetched": [], "shown": [], "painted": []}, (
-            f"the map fetched, showed or painted a raster picture: {found}"
-        )
+        page = opened.page
+        # Opened loads the page as it opens, before a script can be set to
+        # run ahead of the page's own, so the page is loaded once more with
+        # the watch in place, and heard from then on.
+        fetched = Fetched(page)
+        page.add_init_script(WATCHING_RASTERS)
+        page.reload()
+        the_map_stands(page, "live")
+        the_map_counts(page, COUNTED, "the map didn't draw")
+        found = rasters(page, fetched)
+        assert not any(found.values()), f"the map fetched, showed or painted a raster: {found}"
     finally:
         opened.close()
 

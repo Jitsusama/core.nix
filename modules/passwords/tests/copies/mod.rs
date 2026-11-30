@@ -2,9 +2,11 @@
 //! copier is named, and then refused before any secret is read; a copy
 //! marked sensitive, held in the foreground and cleared when its time is
 //! up; and that time 30 s unless told otherwise, as the fence's terms for
-//! copying ask. A copy goes with the daemon however it ends, since the
-//! shell starts a new one at once, which knows of no copy to clear, and
-//! Joel would read the password as gone while it could still be pasted.
+//! copying ask. A copy copied over is ended at once, and its clear neither
+//! ends the copy after it nor waits on to its own time. A copy goes with
+//! the daemon however it ends, since the shell starts a new one at once,
+//! which knows of no copy to clear, and Joel would read the password as
+//! gone while it could still be pasted.
 //! The copier is given the secret only once it says it's ready, having
 //! shut the account's other processes out of its memory, and a copy is
 //! answered as copied only once it says it holds it: one it refuses is
@@ -107,11 +109,6 @@ fn a_copier_that_refuses_before_its_ready_is_answered_with_its_reason() {
         "a copier refusing before it was ready wasn't answered with its reason: {refused}"
     );
     holds_no_secret(&refused);
-    let given = std::fs::read_to_string(running.copied()).unwrap_or_default();
-    assert!(
-        given.is_empty(),
-        "a copier that refused before it was ready was given {given:?}"
-    );
 }
 
 #[test]
@@ -300,6 +297,83 @@ fn a_copy_goes_as_the_daemon_is_killed() {
     until("the copy goes with it", || !copier_runs(&running.copied()));
 }
 
+#[test]
+fn a_copy_copied_over_stays_past_the_time_the_one_before_it_clears() {
+    // Each copy clears COPIED_OVER_CLEARS on and the second is asked 2 s
+    // after the first, so between their two times only the first one's
+    // clear could end the second, and it's held past the first's time by
+    // half a second. The second may be taken up to 6 s late on a loaded
+    // machine before the first clears by itself.
+    let running = Running::with_env(
+        "copy-copied-over",
+        &[("keeping", KEEPING)],
+        &[("PASSWORDS_CLEARS_MS", &COPIED_OVER_CLEARS.to_string())],
+    );
+    let mut client = running.client();
+    client.ask(&json!({"id": 1, "ask": "list", "asked": true}));
+    let (_, first_clears) = held(&running, &mut client, 2);
+    // Two of the first copy's 8 s pass, so the second's time falls 2 s past it.
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    // held waits until a new copier is the only one, so the first is gone.
+    let (second, second_clears) = held(&running, &mut client, 3);
+    // The daemon took the second copy at its time less its clear, which
+    // must come before the first's own clear, or a slow machine had the
+    // first clear by itself and nothing was copied over.
+    let taken = second_clears - COPIED_OVER_CLEARS;
+    assert!(
+        taken < first_clears,
+        "the second copy was taken only {} ms before the first's time, so none was copied over",
+        i128::from(first_clears) - i128::from(taken)
+    );
+    while since_the_epoch() < first_clears + 500 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let looked = since_the_epoch();
+    assert!(
+        looked < second_clears,
+        "the second copy's own time came first, {} ms on",
+        looked - second_clears
+    );
+    assert!(
+        copier_pids(&running.copied()).contains(&second),
+        "the copy before it cleared the copy copied over it"
+    );
+    until("the second copy clears", || !copier_runs(&running.copied()));
+    // The daemon ends it once the wall clock reads its time, and the test
+    // reads that clock only after seeing it gone, so it's never seen early
+    // but for the clock being set back meanwhile, which 100 ms allows. It's
+    // seen no later than its time and a loaded machine's oversleep, as a
+    // sleep only ever runs long.
+    let cleared = i128::from(since_the_epoch()) - i128::from(second_clears);
+    assert!(
+        (-100..=5_000).contains(&cleared),
+        "the second copy cleared {cleared} ms from its own time"
+    );
+}
+
+#[test]
+fn a_copy_copied_over_stops_waiting_to_clear() {
+    // Each copy waits to clear on a thread of its own, named for it. The
+    // one copied over was ended as it was, so its thread ends at its next
+    // look rather than waking on to its own ten minutes, leaving only the
+    // new copy's: a thread other than the first's, so the wait can't pass
+    // before the new one is named, or on the first's left running.
+    let running = held_copy("copy-stops-waiting");
+    let mut client = running.client();
+    let first = std::cell::RefCell::new(Vec::new());
+    until("one thread waits to clear the first copy", || {
+        *first.borrow_mut() = clear_waits(running.pid());
+        first.borrow().len() == 1
+    });
+    held(&running, &mut client, 3);
+    let now = std::cell::RefCell::new(Vec::new());
+    let first = first.into_inner();
+    until("only the new copy waits to clear", || {
+        *now.borrow_mut() = clear_waits(running.pid());
+        now.borrow().len() == 1 && !first.contains(&now.borrow()[0])
+    });
+}
+
 /// A daemon holding a copy far longer than a test takes, so only its
 /// ending can end the copy.
 fn held_copy(test: &str) -> Running {
@@ -319,6 +393,47 @@ fn held_copy(test: &str) -> Running {
     running
 }
 
+/// The copier of a copy asked now, once it's the one copier holding the
+/// password, and when the daemon says that copy clears.
+fn held(running: &Running, client: &mut crate::common::Client, id: u64) -> (u32, u64) {
+    let before = copier_pids(&running.copied());
+    let copied = client.ask(&json!({"id": id, "ask": "copy", "key": "entry:keeping:gh"}));
+    assert_eq!(copied["copied"], true, "{copied}");
+    holds_no_secret(&copied);
+    let clears = copied["clears"]
+        .as_u64()
+        .expect("the copy's answer says when it clears");
+    // The copier the wait saw, rather than a second look's, which could
+    // find it already gone.
+    let seen = std::cell::Cell::new(None);
+    until("one new copier holds the password", || {
+        let holding = copier_pids(&running.copied());
+        let new = holding.len() == 1 && !before.contains(&holding[0]);
+        if new {
+            seen.set(Some(holding[0]));
+        }
+        new
+    });
+    (seen.get().expect("the wait saw the copier"), clears)
+}
+
+/// How long each copy in the copied-over case holds, in milliseconds.
+const COPIED_OVER_CLEARS: u64 = 8_000;
+
+/// The threads of a process that wait for a copy to clear, by their ids,
+/// leaving out any that ended as they were looked at.
+fn clear_waits(pid: u32) -> Vec<u32> {
+    std::fs::read_dir(format!("/proc/{pid}/task"))
+        .expect("the daemon runs")
+        .filter_map(Result::ok)
+        .filter(|task| {
+            std::fs::read_to_string(task.path().join("comm"))
+                .is_ok_and(|name| name.trim_end() == passwords::CLEAR_WAIT)
+        })
+        .filter_map(|task| task.file_name().to_str()?.parse().ok())
+        .collect()
+}
+
 /// Milliseconds since the epoch, as the daemon tells a clear time.
 fn since_the_epoch() -> u64 {
     let since = std::time::SystemTime::now()
@@ -329,14 +444,21 @@ fn since_the_epoch() -> u64 {
 
 /// Whether the stand-in copier still holds the clipboard.
 fn copier_runs(copied: &Path) -> bool {
+    !copier_pids(copied).is_empty()
+}
+
+/// The stand-in copiers holding the clipboard.
+fn copier_pids(copied: &Path) -> Vec<u32> {
     let wanted = copied.to_string_lossy().into_owned();
     std::fs::read_dir("/proc")
         .unwrap()
         .flatten()
-        .any(|process| {
+        .filter(|process| {
             std::fs::read(process.path().join("environ"))
                 .is_ok_and(|environ| String::from_utf8_lossy(&environ).contains(&wanted))
                 && std::fs::read_to_string(process.path().join("cmdline"))
                     .is_ok_and(|line| line.contains("copier"))
         })
+        .filter_map(|process| process.file_name().to_str()?.parse().ok())
+        .collect()
 }

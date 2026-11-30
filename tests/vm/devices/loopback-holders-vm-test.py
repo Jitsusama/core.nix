@@ -53,6 +53,9 @@ class Camera:
         self.doze: str = values["doze"]
         # Takes the name it's given, then holds the camera it's given open.
         self.renamed: str = values["renamed"]
+        # Make a mount namespace of a person's own, and bind the node in it.
+        self.unshare: str = values["unshare"]
+        self.mount: str = values["mount"]
 
     def device(self) -> str:
         """Give the loopback the stand-in's service made, once udev has it."""
@@ -67,6 +70,13 @@ class Camera:
     def holding(self, program: str, camera: str) -> str:
         """Give how to run a program with the camera it's given held open."""
         return f"{self.bash} -c 'exec 3< {camera}; exec {program} 300'"
+
+    def relay_holds(self, device: str) -> None:
+        """Wait until the relay, the stand-in's service, holds that loopback open."""
+        relay = self.machine.succeed("systemctl show -P MainPID stand-in.service").strip()
+        self.machine.wait_until_succeeds(
+            f"readlink /proc/{relay}/fd/* | grep -q -x -F {device}", timeout=FOLLOWING
+        )
 
     def named(self, name: str) -> None:
         """Wait until the file names that program."""
@@ -135,13 +145,41 @@ def pointed(camera: Camera) -> Iterator[Callable[[str], None]]:
 
 def test_the_relay_holding_the_camera_isnt_named(camera: Camera) -> None:
     """The relay holding the camera isn't named, since the holders leave out its unit."""
-    device = camera.device()
-    relay = camera.machine.succeed("systemctl show -P MainPID stand-in.service").strip()
-    camera.machine.wait_until_succeeds(
-        f"readlink /proc/{relay}/fd/* | grep -q -x -F {device}", timeout=FOLLOWING
-    )
+    camera.relay_holds(camera.device())
     camera.machine.sleep(duration=NOTICING)
     assert camera.holders() == []
+
+
+def test_a_persons_own_unit_named_as_the_relays_is_named(camera: Camera) -> None:
+    """A person's own unit named as the relay's is named, while the relay's own still isn't.
+
+    Anyone may start a unit of that name under their own manager, so leaving it out would let
+    them hide a camera reader as the relay. Only the system's manager puts the relay's unit
+    where the holders leave it out.
+    """
+    device = camera.device()
+    camera.relay_holds(device)
+    uid = camera.machine.succeed("id -u someone").strip()
+    # Started, not only waited for, since another test's ending stops whatever someone runs,
+    # their manager too.
+    camera.machine.succeed(f"systemctl start user@{uid}.service")
+    camera.machine.wait_for_unit(f"user@{uid}.service")
+    try:
+        camera.machine.succeed(
+            "systemd-run --user --machine=someone@.host --unit=stand-in -p Type=exec -- "
+            + camera.holding(camera.sleep, device)
+        )
+        camera.named("sleep")
+        assert camera.holders() == ["sleep"]
+    finally:
+        # A unit that never started can't be stopped, and the bus it was asked through may be
+        # what failed, so whatever someone runs goes too, as the hold fixture's ending does;
+        # only then can the file naming nobody say the reader is gone.
+        camera.machine.succeed(
+            "systemctl --user --machine=someone@.host stop stand-in.service || true"
+        )
+        camera.machine.succeed("pkill -u someone || true")
+    camera.nobody()
 
 
 def test_each_program_another_account_has_it_open_with_is_named(
@@ -256,4 +294,51 @@ def test_it_waits_while_the_camera_isnt_there_and_finds_it_when_it_is(
     camera.machine.succeed(f"echo {device} > {DEVICE}")
     camera.said_as(device)
     hold("found", camera.holding(camera.sleep, device))
+    camera.named("sleep")
+
+
+def test_a_node_bound_elsewhere_in_a_namespace_of_its_own_is_named(
+    camera: Camera, hold: Callable[..., None]
+) -> None:
+    """A node bound elsewhere in a mount namespace of a person's own is named.
+
+    Anyone may bind the camera's node anywhere in a namespace of their own, and missing its
+    reader would show a camera in use as off.
+    """
+    bound = (
+        f"{camera.unshare} -Urm {camera.bash} -c ': > /tmp/bound-camera; "
+        f"{camera.mount} --bind {camera.device()} /tmp/bound-camera; "
+        f"exec 3< /tmp/bound-camera; exec {camera.doze} 300'"
+    )
+    hold("bound", bound)
+    camera.named("doze")
+    assert camera.holders() == ["doze"]
+
+
+def test_a_run_killed_keeps_its_holder_said_until_its_next_run(
+    camera: Camera, hold: Callable[..., None]
+) -> None:
+    """A run killed while the camera is held keeps its holder said until its next run says it.
+
+    The unit empties the file only after a run that ended well, so a camera held never reads as
+    off between a run that failed and the next, which starts a second after.
+    """
+    hold("held", camera.holding(camera.sleep, camera.device()))
+    camera.named("sleep")
+    unit = "stand-in-holders.service"
+    restarts = int(camera.machine.succeed(f"systemctl show -P NRestarts {unit}"))
+    camera.machine.succeed(f"systemctl kill --signal=SIGKILL {unit}")
+    # The file as it is while the unit waits to start the run again, once what it runs as a run
+    # stops has run, read in the same look so the next run can't have written it first. The
+    # wait is a second, and each look takes a hundredth of one before looking again.
+    waiting = camera.machine.succeed(
+        "for _ in $(seq 300); do "
+        f'if [ "$(systemctl show -P SubState {unit})" = auto-restart ]; then '
+        f"exec cat {camera.file}; fi; sleep 0.01; done; exit 1"
+    )
+    assert waiting.split("\n")[:-1] == ["sleep"], "a killed run's holder was said off"
+    camera.machine.wait_until_succeeds(
+        f'test "$(systemctl show -P NRestarts {unit})" = {restarts + 1}', timeout=FOLLOWING
+    )
+    camera.machine.wait_for_unit(unit)
     camera.named("sleep")

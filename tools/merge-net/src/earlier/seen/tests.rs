@@ -34,6 +34,7 @@ fn change_read(commit: char) -> Read {
     Read {
         commit: id(commit),
         from: None,
+        below: None,
     }
 }
 
@@ -75,6 +76,34 @@ fn a_collected_round_reads_its_witness() {
         ]}))]),
         [id('a')]
     );
+}
+
+// A stack round reads each change over the one below it, so each witness
+// but the lowest keeps the one before it as its witness below, one that's
+// no commit id standing as none; a council's witness has none.
+#[test]
+fn a_stack_round_keeps_the_witness_below_each_but_its_lowest() {
+    let reads = |extra: &Value| {
+        let mut reads: Vec<(String, Option<String>)> =
+            read_in(&json!({"change": {}, "runs": [round(extra)]}).to_string())
+                .into_iter()
+                .map(|read| (read.commit, read.below))
+                .collect();
+        reads.sort();
+        reads
+    };
+    let stack =
+        |witnesses: Value| json!({"round": "stack", "witness": null, "witnesses": witnesses});
+    assert_eq!(
+        reads(&stack(json!([id('c'), id('d'), id('e')]))),
+        [
+            (id('c'), None),
+            (id('d'), Some(id('c'))),
+            (id('e'), Some(id('d')))
+        ]
+    );
+    assert_eq!(reads(&stack(json!(["main", id('d')]))), [(id('d'), None)]);
+    assert_eq!(reads(&json!({})), [(id('a'), None)]);
 }
 
 // A witness that isn't a full commit id, which git would read as
@@ -207,10 +236,12 @@ fn every_change_s_rounds_are_read_from_the_folder() {
     let ranged = Read {
         commit: id('b'),
         from: Some("origin/main".to_owned()),
+        below: None,
     };
     let recorded = Read {
         commit: id('c'),
         from: Some(id('8')),
+        below: None,
     };
     // A change's round keeps no base even when it records one, since
     // the host keeps a change's base.
@@ -267,7 +298,8 @@ fn a_range_round_reads_from_the_base_it_records() {
             seen,
             HashSet::from([Read {
                 commit: id('c'),
-                from: read.clone()
+                from: read.clone(),
+                below: None,
             }]),
             "a round on {base}..c recording {from:?} read from the wrong base"
         );
@@ -344,14 +376,17 @@ fn every_mirrored_node_is_read_in_name_order() {
     let by_ref = Read {
         commit: id('e'),
         from: Some(String::new()),
+        below: None,
     };
     let by_commit = Read {
         commit: id('f'),
         from: Some(id('9')),
+        below: None,
     };
     let recorded = Read {
         commit: id('7'),
         from: Some(id('8')),
+        below: None,
     };
     assert_eq!(
         mirrored.rounds,
@@ -486,6 +521,7 @@ fn a_mirrored_base_stands_here_only_as_a_commit_id() {
         let here = as_read_here(Read {
             commit: id('c'),
             from: from.clone(),
+            below: None,
         });
         assert_eq!(
             here.from, stands,

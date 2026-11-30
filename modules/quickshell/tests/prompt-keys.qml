@@ -24,8 +24,10 @@ Item {
     width: 640
     height: 48
 
-    // How often the line asked whether Tab goes in, and what it was told.
+    // How often the line asked whether Tab goes in, in which mode, and
+    // what it was told: the launcher reads the mode to know which row.
     property int intoAsked: 0
+    property string intoMode: ""
     property bool intoGoes: false
     // How often it asked whether Ctrl+Y leaves a place, and what it was told.
     property int fillAsked: 0
@@ -36,8 +38,9 @@ Item {
 
         anchors.fill: parent
         modal: true
-        intoHere: () => {
+        intoHere: mode => {
             root.intoAsked += 1;
+            root.intoMode = mode;
             return root.intoGoes;
         }
         fillLeaves: () => {
@@ -84,13 +87,19 @@ Item {
         function init() {
             line.confirming = false;
             line.answerTaken = () => true;
+            line.keyNow = () => Date.now();
+            // A link's quiet left by a case that failed inside it would
+            // drop the next case's keys.
+            line.unlinked();
             line.drawerHere = false;
             line.reselectable = false;
             line.registers = false;
             line.words = false;
             line.visualOperated = null;
+            line.wait = 300;
             line.text = "";
             root.intoAsked = 0;
+            root.intoMode = "";
             root.intoGoes = false;
             root.fillAsked = 0;
             root.leaving = false;
@@ -169,6 +178,7 @@ Item {
             keyClick(Qt.Key_Tab);
             verify(line.keyActed, "Tab on the find");
             verify(line.keyMoved, "Tab going on to the next row, said as a move");
+            compare(root.intoMode, "find", "the find's Tab asks of the find");
             root.intoGoes = true;
             keyClick(Qt.Key_Tab);
             verify(line.keyActed, "Tab into a row");
@@ -238,6 +248,7 @@ Item {
             compare(root.fillAsked, 0, "nor where Ctrl+Y goes");
             keyClick(Qt.Key_Tab);
             compare(root.intoAsked, 1, "Tab asks, once");
+            compare(root.intoMode, "normal", "and of the mode it's pressed in");
             verify(!line.keyActed, "Tab with nothing to go into");
             root.intoGoes = true;
             keyClick(Qt.Key_Tab);
@@ -327,6 +338,12 @@ Item {
             compare(registered.signalArguments[0][0], "a");
             compare(line.text, "", "the register's letter typed nothing");
             verify(!line.keyActed, "the register's letter");
+            // Return, which acts in insert, is held idle only by the
+            // register's guard once Ctrl+R waits for a name.
+            keyClick(Qt.Key_R, Qt.ControlModifier);
+            keyClick(Qt.Key_Return);
+            compare(registered.count, 2, "Return names a register after Ctrl+R");
+            verify(!line.keyActed, "Return naming a register");
         }
 
         // Under an ask taking every key, so only the register's own guard
@@ -339,8 +356,9 @@ Item {
             verify(!line.keyActed, "Ctrl+R waiting for a register, though the ask takes it");
             keyClick("a");
             compare(registered.count, 1);
-            // Control, pressed alone before R, is the ask's to hear, as a
-            // key with no name, which Confirm.answer says is early.
+            // Control, pressed alone before R, is the ask's to hear as a key
+            // with no name (init's ask takes even that; the launcher's says
+            // it's early), so only named keys are held to the register.
             const heard = [];
             for (let i = 0; i < answered.count; ++i)
                 heard.push(answered.signalArguments[i][0]);
@@ -349,7 +367,12 @@ Item {
             verify(!line.keyActed, "the register's letter, though the ask takes it");
         }
 
+        // Each operator-again case waits as long as it takes for the second
+        // d. Here that keeps a slow runner from failing it, as a late d
+        // begins an operator j would end; in the ask's case below it keeps
+        // a slow runner from passing it whichever of the two heard d first.
         function test_theOperatorAgainIsSwallowed() {
+            line.wait = 60000;
             toNormal();
             keyClick("V");
             compare(line.mode, "visual");
@@ -369,16 +392,16 @@ Item {
             compare(stepped.signalArguments[0][0], "next");
         }
 
-        // The ask as the launcher asks it (Launcher.qml's answerTaken and
-        // askSaid): any named key past its guard answers, x as no, and a key
-        // inside the guard is early and taken as nothing.
+        // The prompt's timing, given the launcher's rule (Confirm.takes of
+        // Confirm.said, as Launcher.qml's answerTaken reads through askSaid),
+        // not the launcher's own binding: any named key past its guard answers, x as no, and a
+        // key inside the guard is early and taken as nothing.
         function test_anAskActsWhereItTakesTheKey() {
             toNormal();
             line.confirming = true;
             const ask = { at: Date.now() };
             let guard = 0;
-            line.answerTaken = (key, at) => !["", "early"].includes(
-                Confirm.answer(ask, key, at, guard));
+            line.answerTaken = (key, at) => Confirm.takes(Confirm.said(ask, key, at, guard));
             keyClick("x");
             compare(answered.count, 1);
             verify(line.keyActed, "x past the guard, answering no");
@@ -399,18 +422,184 @@ Item {
             toNormal();
             line.confirming = true;
             const asked = [];
+            // The ask takes a few milliseconds, so a clock read again after
+            // it, rather than the key's own time, would answer later.
+            line.answerTaken = (key, at) => {
+                asked.push(at);
+                // Its turns are capped too, so a clock stepped back fails
+                // the case by name rather than spinning to the check's end.
+                const until = Date.now() + 3;
+                for (let turn = 0; turn < 1e7 && Date.now() < until; turn += 1) {}
+                return true;
+            };
+            const before = Date.now();
+            keyClick(Qt.Key_Return);
+            const after = Date.now();
+            compare(asked.length, 1, "the ask asked once");
+            compare(answered.count, 1);
+            verify(asked[0] >= before && asked[0] <= after, "asked with when the key came");
+            compare(answered.signalArguments[0][1], asked[0], "answered at that time");
+        }
+
+        // The ask and visual's operator are timed on the clock the prompt is
+        // given, as the launcher gives KeyTimes' and puts its ask on it, never
+        // the wall clock: a clock read nowhere else gives each key its time.
+        function test_aKeyIsTimedOnTheClockThePromptIsGiven() {
+            line.keyNow = () => 5000;
+            toNormal();
+            keyClick("V");
+            keyClick("d");
+            compare(line.visualOperated?.at, 5000, "visual's operator timed on it");
+            line.confirming = true;
+            const asked = [];
             line.answerTaken = (key, at) => {
                 asked.push(at);
                 return true;
             };
+            line.keyNow = () => 5400;
             keyClick(Qt.Key_Return);
-            compare(asked.length, 1, "the ask asked once");
+            compare(asked.join(" "), "5400", "the ask asked with the key's time on it");
             compare(answered.count, 1);
-            verify(asked[0] > 0, "asked with when the key came");
-            compare(answered.signalArguments[0][1], asked[0], "answered at that time");
+            compare(answered.signalArguments[0][1], 5400, "and answered at that time");
         }
 
+        // A link's quiet is timed on that clock too, so a wall clock
+        // stepped back inside it can't drop every key for as long as the
+        // step: a key in its 700 ms is dropped, and one after is taken. The
+        // clock moves on as it's read, the quiet reading the one it was set
+        // on (the case after).
+        function test_aLinksQuietIsTimedOnTheClockThePromptIsGiven() {
+            let now = 5000;
+            line.keyNow = () => now;
+            line.linked(false);
+            now = 5100;
+            keyClick(Qt.Key_Left);
+            compare(line.quietDropped, 1, "a key inside the quiet, dropped");
+            now = 5800;
+            keyClick(Qt.Key_Left);
+            compare(line.quietDropped, 1, "and one after it, taken");
+            line.unlinked();
+        }
+
+        // The quiet stays on the clock it was set on, whatever keyNow is
+        // given while it stands: set on the wall's (about 1.8e12 ms) and read
+        // on KeyTimes' (about 1e8), it would drop every key, Escape among
+        // them, for decades, and set on KeyTimes' and read on the wall's, it
+        // would drop none.
+        function test_aLinksQuietEndsThroughASwapOfClock() {
+            let since = 0;
+            line.keyNow = () => 1.8e12 + since;
+            line.linked(false);
+            line.keyNow = () => 1e8 + since;
+            since = 800;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 0, "Escape past the quiet, taken");
+            verify(line.keyActed, "and it acts, leaving the find");
+            compare(line.mode, "normal");
+        }
+
+        // And the other way round, a key inside it is still dropped.
+        function test_aLinksQuietHoldsThroughASwapOfClock() {
+            let since = 0;
+            line.keyNow = () => 1e8 + since;
+            line.linked(false);
+            line.keyNow = () => 1.8e12 + since;
+            since = 100;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 1, "Escape inside the quiet, dropped");
+            compare(line.mode, "find", "so it leaves nothing");
+            since = 800;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 1, "and one after it, taken");
+            compare(line.mode, "normal");
+        }
+
+        // The quiet is ISXEG8's 700 ms from the link, to the millisecond:
+        // a key one short of it is dropped, and one on it is taken, so
+        // neither a quiet a millisecond shorter nor one that also holds
+        // its last millisecond passes.
+        function test_aLinksQuietEndsOnItsEdge() {
+            let now = 5000;
+            line.keyNow = () => now;
+            line.linked(false);
+            now = 5699;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 1, "Escape a millisecond short of 700 ms, dropped");
+            compare(line.mode, "find", "so it leaves nothing");
+            now = 5700;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 1, "Escape on 700 ms, taken");
+            compare(line.mode, "normal");
+        }
+
+        // Once the quiet is over, its clock is read no more, so a clock
+        // going back after it can't bring the quiet back: a wall clock
+        // stepped back an hour past the quiet's end would otherwise drop
+        // every key, Escape among them, for that hour.
+        function test_aLinksQuietStaysOverThoughItsClockGoesBack() {
+            let now = 5000;
+            line.keyNow = () => now;
+            line.linked(false);
+            now = 5800;
+            keyClick(Qt.Key_Left);
+            compare(line.quietDropped, 0, "a key past the quiet, taken");
+            now = 5100;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 0, "Escape once the clock went back, taken");
+            compare(line.mode, "normal");
+        }
+
+        // A line put away (unlinked) lets go of the clock its quiet was
+        // set on, so no key after reads it: the clock given since is the
+        // only one a key is timed on, and a stale one can't drop a key.
+        function test_unlinkingLetsGoOfTheQuietsClock() {
+            let stale = 0;
+            line.keyNow = () => {
+                stale += 1;
+                return 5000;
+            };
+            line.linked(false);
+            line.unlinked();
+            line.keyNow = () => 5100;
+            stale = 0;
+            keyClick(Qt.Key_Escape);
+            compare(stale, 0, "the unlinked quiet's clock, read for a key");
+            compare(line.quietDropped, 0, "Escape, taken");
+            compare(line.mode, "normal");
+        }
+
+        // The operator again is timed on that clock too, both its own time
+        // and the one it's taken against. d 100 ms after visual's, on that
+        // clock, is still taken with it, where the wall's would read it as
+        // long after. d 400 ms after, past the wait on that clock though
+        // the wall's barely moved, begins an operator, which j then ends
+        // as dj, so neither read can go back to the wall unseen.
+        function test_theOperatorAgainIsTimedOnTheClockThePromptIsGiven() {
+            line.keyNow = () => 5000;
+            toNormal();
+            keyClick("V");
+            keyClick("d");
+            compare(operated.count, 1);
+            line.keyNow = () => 5100;
+            keyClick("d");
+            verify(!line.keyActed, "d again, swallowed on the given clock");
+            keyClick("j");
+            compare(operated.count, 1, "j after it only moves");
+            compare(stepped.count, 1);
+            line.keyNow = () => 6000;
+            keyClick("V");
+            keyClick("d");
+            compare(operated.count, 2);
+            line.keyNow = () => 6400;
+            keyClick("d");
+            keyClick("j");
+            compare(operated.count, 3, "d past the wait on the given clock, an operator");
+        }
+
+        // Unhurried, the ask hears d again only if it's asked before the
+        // operator is, so this fails were the two asked the other way.
         function test_anAskTakesTheOperatorAgainBeforeTheOperator() {
+            line.wait = 60000;
             toNormal();
             keyClick("V");
             keyClick("d");

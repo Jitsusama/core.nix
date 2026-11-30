@@ -98,15 +98,37 @@
 //! seconds waits on the socket for the relay systemd starts next. A second
 //! SIGTERM cuts everything at once.
 //!
-//! A switch leaves a running relay be, since a restart would send every
-//! request direct until each answer still streaming ended, and cut those
-//! that outlast the drain. So it leaves on its own once nothing has been
-//! forwarded for a while, with no answer in flight: it stops taking
-//! connections, gives one it took just then a moment to say its request,
-//! then closes each as its answer ends. systemd keeps the socket, so
-//! whoever asks next is answered by whatever build and origin the machine
-//! now names. A request refused as another host's isn't counted, so a
-//! relay left naming an origin the machine no longer does still leaves.
+//! A second socket, `--lend-socket`, answers a client that has no way to
+//! the origin but the relay: the node's lend, carrying a cloud room's
+//! requests, which can't follow a 421 direct and on 27 November failed
+//! each one it was sent. There, wherever pi would be sent direct, the
+//! request goes once more alone instead, on a connection opened for it and
+//! closed with its answer, and failing that too it's a 502, for the lend's
+//! own retry. An origin the relay can't carry to at all, its certificate
+//! untrusted or its HTTP/2 missing, is a 502 at once, as alone it would
+//! fail the same way. At most `ALONE_AT_MOST` go alone at once, past which
+//! it's a 502 too, so a run of resets can't open a connection for each.
+//! Those it saves are counted as answered, not failed. The lend's socket
+//! takes no connection once the relay begins to leave: they wait on it for
+//! the relay systemd starts next, since one taken would hold the leaving
+//! relay for its whole answer. A request on one taken before goes alone,
+//! and its answer is waited on as any other is.
+//!
+//! A switch doesn't restart a running relay, since a restart would send
+//! every request direct until each answer still streaming ended, and cut
+//! those that outlast the drain. It hands it over instead (src/main.rs
+//! says how): the build the machine now names starts beside it on the same
+//! sockets, and once that one listens, this one takes no more connections
+//! and closes each it holds as its answer ends, carrying every request on
+//! them meanwhile, so no pi is sent direct and no answer is cut but one
+//! still streaming after `HANDED_OVER_ANSWERS_WITHIN`. It also leaves on
+//! its own once nothing has been forwarded for a while, with no answer in
+//! flight: it stops taking connections, gives one it took just then a
+//! moment to say its request, then closes each as its answer ends. systemd
+//! keeps the socket, so whoever asks next is answered by whatever build
+//! and origin the machine now names. A request refused as another host's
+//! isn't counted, so a relay left naming an origin the machine no longer
+//! does still leaves.
 //!
 //! Long because the pool, the drain and the forwarding each read and set
 //! the same few counters and slots under one relay, and split apart they
@@ -135,7 +157,7 @@ use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, ServerName};
 use tokio::net::{TcpStream, UnixListener};
-use tokio::sync::{Mutex, Notify, mpsc, watch};
+use tokio::sync::{Mutex, Notify, mpsc, oneshot, watch};
 use tokio_rustls::TlsConnector;
 
 /// The port an https origin names when it names none.
@@ -214,6 +236,12 @@ const COUNTS_EVERY: Duration = Duration::from_secs(600);
 const ACCEPT_AGAIN_AFTER: Duration = Duration::from_millis(100);
 /// The most times a request hyper handed back unsent goes again.
 const SENT_AGAIN_AT_MOST: usize = 2;
+/// The most of the lend's requests going alone at once, each on a
+/// connection of its own past the slots' retire allowance. Resets ran at
+/// 16 an hour on 28 November with every slot's connection open, so a
+/// handful is room for a burst, and a storm gets 502s for the lend's own
+/// retry rather than a TLS handshake each.
+const ALONE_AT_MOST: usize = 4;
 /// How long after an attempt to open a connection failed before one is
 /// opened behind others again.
 const OPEN_BEHIND_AGAIN_AFTER: Duration = Duration::from_secs(30);
@@ -227,6 +255,10 @@ const SAYS_GO_DIRECT_WITHIN: Duration = Duration::from_secs(5);
 /// How long a connection taken just as the relay leaves has to say its
 /// request, which pi sends as it connects.
 const LEAVING_GRACE: Duration = Duration::from_millis(500);
+/// How long a relay handed over waits on the answers it holds before it
+/// cuts them. Nothing waits on it to leave, so it's longer than a stop's
+/// drain: a model's answer that streams for ten minutes is a stuck one.
+pub const HANDED_OVER_ANSWERS_WITHIN: Duration = Duration::from_secs(600);
 /// How far the wall clock may run ahead of the relay's own between two
 /// requests before the machine is taken to have slept.
 const SLEPT_AT_LEAST: Duration = Duration::from_secs(10);
@@ -786,6 +818,26 @@ impl Busy {
 /// given up on.
 struct InHand(Arc<Busy>);
 
+/// What keeps a relay from leaving idle while it holds work no request
+/// does, as a hand-over under way.
+#[derive(Clone)]
+pub struct Stay(Arc<Busy>);
+
+impl Stay {
+    /// Kept from leaving idle until what's returned is dropped.
+    #[must_use]
+    pub fn keep(&self) -> Staying {
+        Staying {
+            _in_hand: self.0.one(),
+        }
+    }
+}
+
+/// A relay kept from leaving idle, until it's dropped.
+pub struct Staying {
+    _in_hand: InHand,
+}
+
 impl Drop for InHand {
     fn drop(&mut self) {
         if self.0.now.fetch_sub(1, Ordering::SeqCst) == 1 {
@@ -839,6 +891,38 @@ impl Unreachable {
             Unreachable::Unfit => said(StatusCode::MISDIRECTED_REQUEST, CANT_CARRY),
         }
     }
+
+    /// What the lend is answered: as pi is, but a 502 where pi's 421 would
+    /// send it direct, since the lend can't go direct, and alone it would
+    /// meet the same certificate or the same missing HTTP/2.
+    fn said_to_the_lend(self) -> Response<Body> {
+        match self {
+            Unreachable::Unfit => said(
+                StatusCode::BAD_GATEWAY,
+                "this relay can't carry a request to its origin\n",
+            ),
+            reachable_later => reachable_later.said(),
+        }
+    }
+}
+
+/// Why a request wasn't carried.
+enum NotCarried {
+    /// What it's answered, counted already.
+    Answered(Box<Response<Body>>),
+    /// The lend's, which goes alone where pi's would go direct, counted by
+    /// how that ends.
+    GoesAlone,
+}
+
+/// Why a relay stops taking connections as it did.
+enum Ends {
+    /// It has had nothing in hand for its idle time.
+    Idle,
+    /// systemd stopped it.
+    Stopped,
+    /// Another build took its sockets over.
+    HandedOver,
 }
 
 /// How far a relay is through leaving, as each connection it took hears.
@@ -1311,6 +1395,18 @@ pub struct Relay {
     late: Arc<Connections>,
     counts: Arc<Counts>,
     busy: Arc<Busy>,
+    /// How many connections it has opened for one of the lend's requests
+    /// alone, each said as one past the slots.
+    alone: AtomicU64,
+    /// Those of the lend's requests going alone now, each held until its
+    /// answer has streamed or failed.
+    alone_now: Arc<Connections>,
+}
+
+/// The sockets a relay answers: pi's, and the lend's when it's given one.
+struct Ears {
+    agents: UnixListener,
+    lend: Option<UnixListener>,
 }
 
 /// A connection just opened: what to send requests down, and the TCP
@@ -1379,7 +1475,16 @@ impl Relay {
                 now: AtomicUsize::new(0),
                 quiet_since: Held::new(Instant::now()),
             }),
+            alone: AtomicU64::new(0),
+            alone_now: Arc::new(Connections::default()),
         })
+    }
+
+    /// What keeps it from leaving idle, for work it holds that no request
+    /// does.
+    #[must_use]
+    pub fn stay(&self) -> Stay {
+        Stay(Arc::clone(&self.busy))
     }
 
     /// Answers `listener` until it has sat idle as long as its clocks say,
@@ -1395,11 +1500,22 @@ impl Relay {
     /// it's stopped as it leaves idle. It says its counts as it begins to
     /// leave; what it hands back says them last, for the answers it cut,
     /// which end only as its runtime drops them.
+    ///
+    /// `lend`, when given, is answered alike, except that a request taken
+    /// there goes alone where one of `listener`'s would go direct, as the
+    /// module's documentation says. Once `handed_over` says so, it leaves
+    /// as `leave_handed_over` says.
     pub async fn serve_until(
         self,
         listener: UnixListener,
+        lend: Option<UnixListener>,
         mut stops: mpsc::Receiver<()>,
+        handed_over: oneshot::Receiver<()>,
     ) -> LastWord {
+        let listener = Ears {
+            agents: listener,
+            lend,
+        };
         eprintln!(
             "model-relay: forwarding to {} over at most {} connections",
             self.origin.authority,
@@ -1409,16 +1525,33 @@ impl Relay {
         tokio::spawn(say_counts(Arc::clone(&relay.counts)));
         tokio::spawn(notice_sleeps(Arc::downgrade(&relay)));
         let (leave, leaving) = watch::channel(Leave::Not);
+        // A sender dropped unsent is a hand-over that never comes.
+        let handed_over = async move {
+            if handed_over.await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        };
+        tokio::pin!(handed_over);
         let was_stopped = loop {
-            let stopping = tokio::select! {
+            let ends = tokio::select! {
                 never = relay.accept(&listener, &leaving) => match never {},
-                () = relay.idle() => false,
-                () = stopped(&mut stops) => true,
+                () = relay.idle() => Ends::Idle,
+                () = stopped(&mut stops) => Ends::Stopped,
+                () = &mut handed_over => Ends::HandedOver,
             };
-            // A stop leaves whatever comes, so it gives nothing more the
-            // moment to begin an answer it would then wait on.
-            if stopping {
-                break true;
+            match ends {
+                // A stop leaves whatever comes, so it gives nothing more the
+                // moment to begin an answer it would then wait on.
+                Ends::Stopped => break true,
+                Ends::HandedOver => {
+                    relay.counts.say();
+                    let last_word = LastWord(Arc::clone(&relay.counts));
+                    relay
+                        .leave_handed_over(&listener, &leave, &leaving, &mut stops)
+                        .await;
+                    return last_word;
+                }
+                Ends::Idle => {}
             }
             // Taking no more, it gives a connection it took just now the
             // moment pi needs to say its request, which then holds it here.
@@ -1456,6 +1589,10 @@ impl Relay {
         let taking = tokio::select! {
             never = relay.accept(&listener, &leaving) => match never {},
             () = tokio::time::sleep(taking_for) => None,
+            // Handed over as it leaves, it takes no more, so the build it
+            // handed over to answers pi's late connections on the same
+            // socket rather than this one telling them to go direct.
+            () = &mut handed_over => None,
             () = &mut drained => Some(false),
             () = stopped(&mut stops) => Some(true),
         };
@@ -1479,11 +1616,62 @@ impl Relay {
         last_word
     }
 
+    /// Leaves once handed over to another build: it takes no more
+    /// connections, since the build it handed over to takes them on the
+    /// same sockets, and closes each it holds as its answer ends, carrying
+    /// every request on them meanwhile, as nothing about its origin has
+    /// changed. It cuts what's left after `HANDED_OVER_ANSWERS_WITHIN`, and
+    /// stopped meanwhile, it leaves as a stopped relay does.
+    async fn leave_handed_over(
+        self: &Arc<Relay>,
+        listener: &Ears,
+        leave: &watch::Sender<Leave>,
+        leaving: &watch::Receiver<Leave>,
+        stops: &mut mpsc::Receiver<()>,
+    ) {
+        eprintln!(
+            "model-relay: handed over, so it takes no more connections and leaves once the {} \
+             it holds have answered, {} s at most",
+            self.connections.now.load(Ordering::SeqCst),
+            HANDED_OVER_ANSWERS_WITHIN.as_secs()
+        );
+        // Closed at once, an idle connection could drop a request pi had
+        // just begun to write on it, so it gives pi the moment it gives a
+        // late connection as it leaves idle; one written after that is
+        // the race any keep-alive close runs.
+        tokio::time::sleep(LEAVING_GRACE).await;
+        // Nobody is left to tell when every connection has gone already.
+        let _ = leave.send(Leave::AsAnswersEnd);
+        let began = Instant::now();
+        let ended = tokio::select! {
+            () = self.connections.none_held() => Some(true),
+            () = tokio::time::sleep(HANDED_OVER_ANSWERS_WITHIN) => Some(false),
+            () = stopped(stops) => None,
+        };
+        match ended {
+            Some(true) => eprintln!(
+                "model-relay: the connections it held ended within {} s",
+                began.elapsed().as_secs()
+            ),
+            Some(false) => {
+                eprintln!(
+                    "model-relay: {} connections it held hadn't ended within {} s, so they're cut",
+                    self.connections.now.load(Ordering::SeqCst),
+                    HANDED_OVER_ANSWERS_WITHIN.as_secs()
+                );
+                self.counts.cutting.store(true, Ordering::SeqCst);
+                // Nobody is left to tell when every connection has gone.
+                let _ = leave.send(Leave::Now);
+            }
+            None => self.leave_as_stopped(listener, leave, leaving, stops).await,
+        }
+    }
+
     /// Leaves as `serve_until` says once stopped, leaving its last counts
     /// to the word `serve_until` hands back.
     async fn leave_as_stopped(
         self: &Arc<Relay>,
-        listener: &UnixListener,
+        listener: &Ears,
         leave: &watch::Sender<Leave>,
         leaving: &watch::Receiver<Leave>,
         stops: &mut mpsc::Receiver<()>,
@@ -1557,17 +1745,51 @@ impl Relay {
         }
     }
 
-    /// Answers each connection `listener` takes, for as long as it's asked
-    /// to. One taken before `leaving` says so is closed as its answer ends
-    /// once it does, or cut when it says to; one taken after answers a
-    /// request and closes.
+    /// Answers each connection either of `ears` takes, for as long as it's
+    /// asked to, as `accept_on` says.
     async fn accept(
         self: &Arc<Relay>,
+        ears: &Ears,
+        leaving: &watch::Receiver<Leave>,
+    ) -> Infallible {
+        let Some(lend) = &ears.lend else {
+            return self.accept_on(&ears.agents, false, leaving).await;
+        };
+        tokio::select! {
+            never = self.accept_on(&ears.agents, false, leaving) => never,
+            never = self.accept_on(lend, true, leaving) => never,
+        }
+    }
+
+    /// Answers each connection `listener` takes, for as long as it's asked
+    /// to, as the lend's when it `lends`. One taken before `leaving` says
+    /// so is closed as its answer ends once it does, or cut when it says
+    /// to; one of pi's taken after answers a request and closes.
+    ///
+    /// The lend's listener takes nothing once `leaving` says so. Its
+    /// connections wait on the socket, which systemd holds, for the relay
+    /// it starts next, rather than holding this one: pi can be sent direct
+    /// meanwhile, but the lend can't, so each one taken would hold a stop's
+    /// drain, or an idle leave, for its whole answer while pi's waited.
+    async fn accept_on(
+        self: &Arc<Relay>,
         listener: &UnixListener,
+        lends: bool,
         leaving: &watch::Receiver<Leave>,
     ) -> Infallible {
         loop {
-            match listener.accept().await {
+            let taken = if lends {
+                let mut told = leaving.clone();
+                tokio::select! {
+                    taken = listener.accept() => taken,
+                    _ = told.wait_for(|leave| *leave != Leave::Not) => {
+                        return std::future::pending().await;
+                    }
+                }
+            } else {
+                listener.accept().await
+            };
+            match taken {
                 Ok((stream, _)) => {
                     let relay = Arc::clone(self);
                     let mut leaving = leaving.clone();
@@ -1575,13 +1797,20 @@ impl Relay {
                     // connection taken before it as kept, on any runtime.
                     let holding = self.connections.one();
                     let late = *leaving.borrow_and_update() != Leave::Not;
-                    let which = if late { &self.late } else { &self.kept };
+                    // The lend's taken just as the relay began leaving was
+                    // taken before it, as far as the lend can tell, so a
+                    // stop waits on its answer as on any other kept.
+                    let which = if late && !lends {
+                        &self.late
+                    } else {
+                        &self.kept
+                    };
                     let which = which.one();
                     tokio::spawn(async move {
                         let (_holding, _which) = (holding, which);
                         let service = hyper::service::service_fn(move |request| {
                             let relay = Arc::clone(&relay);
-                            async move { Ok::<_, Infallible>(relay.forward(request).await) }
+                            async move { Ok::<_, Infallible>(relay.forward(request, lends).await) }
                         });
                         let connection = hyper::server::conn::http1::Builder::new()
                             .timer(TokioTimer::new())
@@ -1639,8 +1868,9 @@ impl Relay {
         })
     }
 
-    /// Carries one request to the origin and its answer back.
-    async fn forward(self: &Arc<Relay>, request: Request<Incoming>) -> Response<Body> {
+    /// Carries one request to the origin and its answer back, as the
+    /// lend's when it `lends`.
+    async fn forward(self: &Arc<Relay>, request: Request<Incoming>, lends: bool) -> Response<Body> {
         self.counts.asked.fetch_add(1, Ordering::Relaxed);
         let (mut parts, body) = request.into_parts();
         let host = parts
@@ -1670,6 +1900,9 @@ impl Relay {
         if let Err(why @ (Unread::Gone | Unread::Late)) = read {
             return self.unread(why);
         }
+        // The lend's too: its client names the origin it asks, so one
+        // naming another is no request of the lend's to carry, and nothing
+        // sent alone would answer it either.
         if !names_origin {
             self.counts.refused.fetch_add(1, Ordering::Relaxed);
             return said(
@@ -1677,14 +1910,17 @@ impl Relay {
                 "this relay forwards to its own origin alone\n",
             );
         }
-        if self.leaving.load(Ordering::SeqCst) {
+        let leaving = self.leaving.load(Ordering::SeqCst);
+        if leaving && !lends {
             self.counts.refused.fetch_add(1, Ordering::Relaxed);
             return said(
                 StatusCode::MISDIRECTED_REQUEST,
                 "this relay is leaving, so go directly\n",
             );
         }
-        self.retire_after_a_sleep();
+        if !leaving {
+            self.retire_after_a_sleep();
+        }
         let whole = match read {
             Ok(whole) => whole,
             Err(unread) => return self.unread(unread),
@@ -1692,22 +1928,94 @@ impl Relay {
         if let Err(refused) = self.pointed(&mut parts) {
             return *refused;
         }
-        let (answer, on_the_way) = match self.carry(&parts, &whole).await {
+        if leaving {
+            eprintln!("model-relay: the lend asked as it leaves, so its request goes alone");
+            return self.alone(&parts, &whole, in_hand).await;
+        }
+        let (answer, on_the_way) = match self.carry(&parts, &whole, lends).await {
             Ok(answered) => answered,
-            Err(not_carried) => return *not_carried,
+            Err(NotCarried::GoesAlone) => return self.alone(&parts, &whole, in_hand).await,
+            Err(NotCarried::Answered(answer)) => return *answer,
         };
-        let (mut parts, body) = answer.into_parts();
-        parts.version = Version::HTTP_11;
-        without_connection_headers(&mut parts.headers);
-        // The request stays in hand until its answer is sent or given up on,
-        // so the relay never leaves mid-answer.
-        let body = Answering::new(body, on_the_way).map_err(move |why| {
-            let _ = &in_hand;
-            why
-        });
-        Response::from_parts(parts, body.boxed())
+        answered(answer, on_the_way, in_hand)
     }
 
+    /// Sends the lend's request once on a connection opened for it alone,
+    /// where pi's would go direct, and answers what the origin says, or a
+    /// 502 when that fails too. The connection isn't one of the slots', so
+    /// it's asked nothing more, and closes once its answer has streamed.
+    async fn alone(
+        self: &Arc<Relay>,
+        parts: &hyper::http::request::Parts,
+        whole: &Bytes,
+        in_hand: Option<InHand>,
+    ) -> Response<Body> {
+        let going = self.alone_now.one();
+        if self.alone_now.now.load(Ordering::SeqCst) > ALONE_AT_MOST {
+            self.counts.failed.fetch_add(1, Ordering::Relaxed);
+            eprintln!(
+                "model-relay: {ALONE_AT_MOST} of the lend's requests already go alone, so one \
+                 more is answered 502"
+            );
+            return not_answered();
+        }
+        let named = Named {
+            at: self.slots.len(),
+            number: self.alone.fetch_add(1, Ordering::Relaxed) + 1,
+        };
+        let Ok((mut sender, _)) = self.connect(named).await else {
+            // `connect` has said why.
+            self.counts.failed.fetch_add(1, Ordering::Relaxed);
+            eprintln!(
+                "model-relay: the lend's request had no connection to go alone on, so it's \
+                 answered 502"
+            );
+            return not_answered();
+        };
+        let tally = Arc::new(Tally::of(named.at, named.number));
+        let on_the_way = OnTheWay::sent(&tally, &self.counts);
+        let sent = match sender.ready().await {
+            Ok(()) => sender.send_request(sendable(parts, whole)).await,
+            Err(why) => Err(why),
+        };
+        match sent {
+            Ok(answer) => {
+                eprintln!("model-relay: the lend's request went alone on {named}");
+                answered(answer, on_the_way, (in_hand, going))
+            }
+            Err(why) => {
+                on_the_way.end();
+                self.counts.failed.fetch_add(1, Ordering::Relaxed);
+                eprintln!(
+                    "model-relay: the lend's request went alone on {named} and couldn't be \
+                     carried, so it's answered 502: {}",
+                    with_causes(&why)
+                );
+                not_answered()
+            }
+        }
+    }
+}
+
+/// The origin's `answer` as pi is handed it, what it `holds` (its request
+/// in hand, so the relay never leaves mid-answer, and for the lend's alone
+/// its place among those) held until the answer is sent or given up on.
+fn answered<H: Send + Sync + 'static>(
+    answer: Response<Incoming>,
+    on_the_way: OnTheWay,
+    holds: H,
+) -> Response<Body> {
+    let (mut parts, body) = answer.into_parts();
+    parts.version = Version::HTTP_11;
+    without_connection_headers(&mut parts.headers);
+    let body = Answering::new(body, on_the_way).map_err(move |why| {
+        let _ = &holds;
+        why
+    });
+    Response::from_parts(parts, body.boxed())
+}
+
+impl Relay {
     /// Points a request pi asked of the origin at the origin itself, or
     /// says why pi is refused.
     fn pointed(&self, parts: &mut hyper::http::request::Parts) -> Result<(), Box<Response<Body>>> {
@@ -1773,12 +2081,19 @@ impl Relay {
     }
 
     /// Sends a request to the origin until its answer begins, or says what
-    /// pi is answered when it never does.
+    /// pi is answered when it never does, or for the lend's, when it
+    /// `lends`, that it goes alone where pi's would go direct.
     async fn carry(
         self: &Arc<Relay>,
         parts: &hyper::http::request::Parts,
         whole: &Bytes,
-    ) -> Result<(Response<Incoming>, OnTheWay), Box<Response<Body>>> {
+        lends: bool,
+    ) -> Result<(Response<Incoming>, OnTheWay), NotCarried> {
+        let direct = if lends {
+            "the lend's request goes alone"
+        } else {
+            "pi goes directly"
+        };
         let mut request = sendable(parts, whole);
         let mut sent = 0;
         let mut taken = self.sender_waited_on().await;
@@ -1800,11 +2115,19 @@ impl Relay {
             ) = match taken {
                 Ok(taken) => taken,
                 Err(why) => {
-                    self.counts.failed.fetch_add(1, Ordering::Relaxed);
                     let Some(was) = reset_on else {
-                        return Err(Box::new(why.said()));
+                        self.counts.failed.fetch_add(1, Ordering::Relaxed);
+                        let said = if lends {
+                            why.said_to_the_lend()
+                        } else {
+                            why.said()
+                        };
+                        return Err(NotCarried::Answered(Box::new(said)));
                     };
-                    return Err(Box::new(self.not_sent_again(was, left_out)));
+                    if lends && matches!(why, Unreachable::Unfit) {
+                        return Err(self.unfit_again());
+                    }
+                    return Err(self.not_sent_again(was, left_out, direct, lends));
                 }
             };
             // Dropped while it waits for the answer, as when pi hangs up, it's
@@ -1881,22 +2204,48 @@ impl Relay {
                 }
             }
         };
-        answered.map_err(|why| Box::new(self.not_carried(&why, &down, reset_on)))
+        answered.map_err(|why| self.not_carried(&why, &down, reset_on, direct, lends))
+    }
+
+    /// What the lend is answered for a request reset that met an origin it
+    /// can't carry to on its way again: a 502 now, since alone it would meet
+    /// the same, counted as a reset request that failed.
+    fn unfit_again(&self) -> NotCarried {
+        self.counts.failed.fetch_add(1, Ordering::Relaxed);
+        self.counts.reset.fetch_add(1, Ordering::Relaxed);
+        // Said as the lend's other 502s are, so cadence counts it with them.
+        eprintln!(
+            "model-relay: the lend's request was reset and no connection fit to carry it \
+             again, so it's answered 502"
+        );
+        NotCarried::Answered(Box::new(Unreachable::Unfit.said_to_the_lend()))
     }
 
     /// What pi is answered for a request first failed on slot `was_at`'s
     /// connection `was` that no other connection would take again: the 421
-    /// that sends pi direct.
-    fn not_sent_again(&self, (was_at, was): (usize, u64), left_out: bool) -> Response<Body> {
-        // Reset or left out, and then not sent again, so it's counted with
-        // the requests reset or left out that failed, and sent direct.
-        self.counts.reset.fetch_add(1, Ordering::Relaxed);
+    /// that sends pi direct, or for the lend's, when it `lends`, its going
+    /// alone. `direct` says what follows the 421.
+    fn not_sent_again(
+        &self,
+        (was_at, was): (usize, u64),
+        left_out: bool,
+        direct: &str,
+        lends: bool,
+    ) -> NotCarried {
         let how = if left_out { "left out" } else { "reset" };
         eprintln!(
             "model-relay: a request {how} on connection {was_at}.{was} couldn't be sent \
-             again, as no other connection would take it; pi goes directly"
+             again, as no other connection would take it; {direct}"
         );
-        goes_directly()
+        // The lend's is counted by how it ends alone.
+        if lends {
+            return NotCarried::GoesAlone;
+        }
+        // Reset or left out, and then not sent again, so it's counted failed
+        // with the requests reset or left out that failed, and sent direct.
+        self.counts.failed.fetch_add(1, Ordering::Relaxed);
+        self.counts.reset.fetch_add(1, Ordering::Relaxed);
+        NotCarried::Answered(Box::new(goes_directly()))
     }
 
     /// A connection for a request reset on slot `at`'s `number` to go once
@@ -1920,16 +2269,23 @@ impl Relay {
 
     /// What pi is answered for a request that went `down` a connection and
     /// came back with no answer, and won't be sent again; `reset_on` is the
-    /// connection that reset it before, if one did and it was sent again.
+    /// connection that reset it before, if one did and it was sent again,
+    /// and `direct` what follows a 421, which for the lend's, when it
+    /// `lends`, is its going alone, counted by how that ends.
     fn not_carried(
         &self,
         why: &hyper::Error,
         down: &Down,
         reset_on: Option<(usize, u64)>,
-    ) -> Response<Body> {
+        direct: &str,
+        lends: bool,
+    ) -> NotCarried {
+        let alone = lends && goes_direct(why, reset_on.is_some());
         // hyper's error says what failed, never what was sent, which a
         // test holds it to.
-        self.counts.failed.fetch_add(1, Ordering::Relaxed);
+        if !alone {
+            self.counts.failed.fetch_add(1, Ordering::Relaxed);
+        }
         // Reset once and sent again, a request that still went unanswered
         // goes direct with the relay's own 421, rather than as a 502 pi
         // would retry: pi sends a 502's request again whole, so going
@@ -1941,7 +2297,9 @@ impl Relay {
         // than the path's, so it's a 502, for pi's retry to wait out, as
         // `fails_the_path` tells them apart.
         let (answer, then) = if goes_direct(why, reset_on.is_some()) {
-            (goes_directly(), "pi goes directly")
+            (goes_directly(), direct)
+        } else if lends {
+            (not_answered(), "the lend's request is answered 502")
         } else {
             (not_answered(), "pi is answered 502")
         };
@@ -1954,13 +2312,17 @@ impl Relay {
             let (at, number, _) = down;
             let retiring = self.slots[*at].end_for(*number, why);
             Relay::said_reset(why, down, &retiring, then);
-            self.counts.reset.fetch_add(1, Ordering::Relaxed);
+            if !alone {
+                self.counts.reset.fetch_add(1, Ordering::Relaxed);
+            }
         } else if let Some((was_at, was)) = reset_on {
             // Reset or left out by a goodbye, then lost some other way, or
             // left out again, when it went again, so it's still counted
             // with the requests reset that failed, and said as the 421 or
             // the 502 chosen above.
-            self.counts.reset.fetch_add(1, Ordering::Relaxed);
+            if !alone {
+                self.counts.reset.fetch_add(1, Ordering::Relaxed);
+            }
             eprintln!(
                 "model-relay: a request sent again from connection {was_at}.{was} couldn't be \
                  carried again, so {then}: {}",
@@ -1972,7 +2334,11 @@ impl Relay {
                 with_causes(why)
             );
         }
-        answer
+        if alone {
+            NotCarried::GoesAlone
+        } else {
+            NotCarried::Answered(Box::new(answer))
+        }
     }
 
     /// Says the origin reset a request on connection `at`'s `number`, what

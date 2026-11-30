@@ -5,7 +5,8 @@
 // ones, so nothing shows while it's in shadow. Its rows are To Do's, as
 // Sound's offer is, read whole from the daemon's records, which hold every
 // fact and a title in the launcher's own words; nothing here words a stop.
-// Return opens where it was said; its verbs ask the daemon back on the
+// Return opens where it was said, where that's a web link, and the foot
+// names no Return where it isn't; its verbs ask the daemon back on the
 // same socket, and the daemon acts only for this shell's own process and
 // only on a row it serves now, so a press here is the one way in.
 import qs
@@ -72,6 +73,11 @@ Provider {
             clock: at => Qt.formatDateTime(new Date(at), "ddd d MMM, HH:mm")
         });
         const told = Words.of("for-you:source:pineapple").said ?? {};
+        // A row Return opens nothing from, as Joel's own stop on every
+        // agent, whose where is words, is told without saying it does.
+        const tells = Words.of("for-you:source:pineapple").tells ?? {};
+        const body = (provider.opens(one) ? undefined : tells[`${one.what}:unlinked`])
+            ?? tells[one.what] ?? "";
         const fact = (id, value) => ({ label: Words.name(id), value: String(value ?? "") });
         const count = Number(one.count ?? 1);
         return {
@@ -85,8 +91,27 @@ Provider {
                 fact("on:waiting:since", one.since ? say.clock(one.since) : ""),
                 fact("pineapple:fact:count", count > 1 ? ForYou.filled(told.count, { count }) : "")
             ].filter(each => each.value !== ""),
-            body: String((Words.of("for-you:source:pineapple").tells ?? {})[one.what] ?? "")
+            body: String(body),
+            acts: actsOf(one)
         };
+    }
+
+    // The drawer's acts, given rather than taken from the row's verbs
+    // (Showing.acted), which would mark the first verb by Return: Return on
+    // the row opens where it was said, its run, so that's what ↵ names, and
+    // only where there's a web link to open. Resume and the rest are inside.
+    function actsOf(one) {
+        const open = provider.opens(one)
+            ? [{ name: Words.name("pineapple:act:open"), key: "\u21b5" }] : [];
+        const verbs = (Array.isArray(one.acts) ? one.acts : [])
+            .map(act => ({ name: Words.name(act.key), key: "" }));
+        return open.concat(verbs);
+    }
+
+    // Whether Return on a stop's row opens where it was said: only a web
+    // link does. Joel's own stop on every agent says its where in words.
+    function opens(one) {
+        return typeof one.link === "string" && /^https?:\/\//.test(one.link);
     }
 
     function rowOf(one) {
@@ -100,11 +125,17 @@ Provider {
             glyph: Words.glyph("for-you:source:pineapple"),
             hue: one.what === "stop" ? "strong" : "action",
             stays: true,
+            // Return opens nothing without a web link, so the foot names no
+            // Return there (launcher/FootReturn.js), rather than "open".
+            returnsNothing: !provider.opens(one),
+            // A thing, so the launcher draws its drawer (Launcher.qml's
+            // detailed): what was said, where, and the acts (actsOf).
+            thing: true,
             drawer: () => provider.drawerOf(one),
             verbs: () => verbs,
             targets: () => verbs,
             run: () => {
-                if (typeof one.link === "string" && one.link !== "")
+                if (provider.opens(one))
                     Niri.spawn(["xdg-open", one.link]);
             }
         });

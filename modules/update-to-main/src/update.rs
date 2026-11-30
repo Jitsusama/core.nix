@@ -11,8 +11,11 @@
 //! switch the follower asked for waits, once built, while someone is at the
 //! machine. With a boot check, a system whose kernel, initrd or kernel
 //! parameters changed becomes what the machine boots only once it passes.
-//! Each step is told as it starts.
+//! Each step is told as it starts. Long because these steps are one ordered
+//! sequence over shared state, and each going back must see the switch it
+//! undoes, so splitting them would scatter one update across files.
 
+use crate::boot_default;
 use crate::busy;
 use crate::config::{Config, Kind};
 use crate::follows;
@@ -190,6 +193,8 @@ fn run(
     tell: &mut dyn FnMut(&Line),
 ) -> Line {
     let last = last(config);
+    // Every judgement of the holds this update makes shares what it fetched.
+    let mut copies = held::Copies::default();
     if let Some(why) = paused(config, following)
         .or_else(|| too_low(config))
         .or_else(|| busy::now(config))
@@ -209,7 +214,7 @@ fn run(
         && at
             .iter()
             .all(|(name, commit)| waiting.followed.get(name) == Some(commit))
-        && held::stops(config, &waiting.commit, &waiting.followed).is_none()
+        && held::stops(config, &waiting.commit, &waiting.followed, &mut copies).is_none()
     {
         return switch_waiting(config, waiting, last, tell);
     }
@@ -231,19 +236,26 @@ fn run(
         Ok(head) => head,
         Err(failure) => return failed(last, failure),
     };
+    // An unsigned main's lock is whoever pushed it, so a main that moved
+    // is judged before its lock sends anything to be fetched or judged.
+    let moved = last.as_deref() != Some(head.as_str());
+    if moved && let Some(refused) = untrusted(config, &main, last.as_deref(), &head) {
+        return refused;
+    }
     let last_followed = follows::last(config);
-    let followed = match follows::heads(config, &head, &last_followed, at) {
+    let followed = match follows::heads(config, &head, &last_followed, &waited_asks(config), at) {
         Ok(Ok(followed)) => followed,
         Ok(Err(why)) => return Line::Refused { commit: last, why },
         Err(failure) => return failed(last, failure),
     };
     if last.as_deref() == Some(head.as_str()) && followed == last_followed {
+        call_off(config, at);
         return unchanged(head, followed);
     }
-    if let Some(refused) = untrusted(config, &main, last.as_deref(), &head) {
+    if !moved && let Some(refused) = untrusted(config, &main, last.as_deref(), &head) {
         return refused;
     }
-    if let Some(why) = held::stops(config, &head, &followed) {
+    if let Some(why) = held::stops(config, &head, &followed, &mut copies) {
         return Line::Refused { commit: last, why };
     }
 
@@ -276,8 +288,7 @@ fn run(
     // another machine's files, switch nothing, and so restart nothing a
     // switch would.
     if runs_wholly(config, &built) {
-        if let Err(e) = remember(config, &head).and_then(|()| follows::remember(config, &followed))
-        {
+        if let Err(e) = ran_wholly(config, &head, &followed) {
             return failed(Some(head), e);
         }
         return unchanged(head, followed);
@@ -287,7 +298,7 @@ fn run(
     if let Some(why) = busy::quiet(config, following)
         .or_else(|| busy::now(config))
         .or_else(|| paused(config, following))
-        .or_else(|| held::stops(config, &head, &followed))
+        .or_else(|| held::stops(config, &head, &followed, &mut copies))
     {
         return Line::Refused { commit: last, why };
     }
@@ -316,12 +327,82 @@ fn paused(config: &Config, following: &dyn Fn() -> bool) -> Option<String> {
     held::paused(config).filter(|_| following())
 }
 
+/// Each asked input a build waiting for a hold was built at, and each one a
+/// switch left unended was for, since what that switch followed was never
+/// remembered. An ask at an
+/// input that moves only when asked is one whose move most often waits for
+/// a hold, and its commit is remembered only once it switches: without
+/// this, the next update builds that input at its pin, and its switch, or
+/// a newer wait, spends the ask. It's kept, never a floor, since it never
+/// ran, so a later ask may still step behind it. One a hold keeps off is
+/// let go, so the hold stops that ask rather than every update of main's.
+/// A switch cut off, as a Mac's activation cuts its daemon, would otherwise
+/// be undone by the next update, restarting what it restarted twice.
+fn waited_asks(config: &Config) -> follows::Followed {
+    let waiting = waited(config)
+        .map(|waiting| waiting.followed)
+        .unwrap_or_default();
+    let left = begun(config)
+        .map(|begun| begun.followed)
+        .unwrap_or_default();
+    let mut asks = follows::Followed::new();
+    for (name, commit) in waiting.into_iter().chain(left) {
+        if !asks.contains_key(&name)
+            && config.follows.get(&name).is_some_and(|f| f.asked)
+            && !held::keeps_off(config, &name, &commit)
+        {
+            asks.insert(name, commit);
+        }
+    }
+    asks
+}
+
+/// Remembers main at `head` and its inputs at `followed` as what runs,
+/// when it builds what the machine already runs. A build that waited for
+/// a hold is let go then: what ran since is a later ask's, so the next
+/// update mustn't build the wait again.
+fn ran_wholly(config: &Config, head: &str, followed: &follows::Followed) -> Result<(), Failure> {
+    remember(config, head)?;
+    follows::remember(config, followed)?;
+    let _ = fs::remove_file(waiting_file(config));
+    Ok(())
+}
+
+/// Lets go of a build that waited for a hold when `at`, an ask that ends at
+/// what already runs, names an input that build has at another commit: the
+/// ask calls the wait off, as one that builds does in `ran_wholly`, though
+/// it builds nothing. Kept, the wait is built again by the next update, and
+/// by every merge of main's after it. The whole wait goes, not the asked
+/// entries alone, since its system was built with the commit called off and
+/// a grant would still switch to it.
+fn call_off(config: &Config, at: &follows::Followed) {
+    let Some(waiting) = waited(config) else {
+        return;
+    };
+    if at
+        .iter()
+        .any(|(name, commit)| waiting.followed.get(name) != Some(commit))
+    {
+        let _ = fs::remove_file(waiting_file(config));
+    }
+}
+
 /// A built system whose switch waits for a hold to be given.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Waiting {
     commit: String,
     followed: follows::Followed,
     system: std::path::PathBuf,
+}
+
+/// The commit of the build waiting for a hold, read as written: its
+/// system may be gone, but the read of it is still let go of only once
+/// the wait is.
+pub fn waiting_commit(config: &Config) -> Option<String> {
+    // No file, or none written whole, is no build waiting, so no read is kept for one.
+    let text = fs::read_to_string(waiting_file(config)).ok()?;
+    let waiting: Waiting = serde_json::from_str(&text).ok()?;
+    Some(waiting.commit)
 }
 
 fn waiting_file(config: &Config) -> std::path::PathBuf {
@@ -462,6 +543,13 @@ fn switch(
     head: String,
     followed: follows::Followed,
 ) -> Line {
+    // Read before this switch moves the profile, which would leave it
+    // naming another than the profile the boot default was kept beside.
+    // One a switch left unended moved stays its own.
+    let ours: Vec<std::path::PathBuf> = begun(config)
+        .map(|left| std::iter::once(left.system).chain(left.previous).collect())
+        .unwrap_or_default();
+    let default = boot_default::kept(config, &ours);
     // After a switch its daemon left, what runs was never checked, so a
     // switch now goes back, if it must, to what ran before that one
     // began, whatever main builds since.
@@ -470,11 +558,18 @@ fn switch(
             system: left,
             previous: Some(previous),
             failed: Some(why),
+            ..
         }) if fs::canonicalize(&left).ok() == fs::canonicalize(built.system).ok() => {
             // Going back from this very system didn't finish, cut off as
             // a Mac's is when going back reloads its daemon too, or
             // failed: it's made again, not the broken switch.
-            let mut failure = going_back(config, built.system, Failure::new(why), Some(previous));
+            let mut failure = going_back(
+                config,
+                built.system,
+                Failure::new(why),
+                Some(previous),
+                default,
+            );
             failure
                 .why
                 .push_str(", making again a going back that didn't finish");
@@ -511,11 +606,12 @@ fn switch(
         system: built.system.to_path_buf(),
         previous: previous.clone(),
         failed: None,
+        followed: followed.clone(),
     };
     if let Err(failure) = begin(config, &begun) {
         return failed(last, failure);
     }
-    switch_from(config, built, last, head, followed, previous)
+    switch_from(config, built, last, head, followed, previous, default)
 }
 
 /// Whether the machine runs `built` as a switch to it leaves it: running
@@ -544,6 +640,11 @@ struct Begun {
     /// back cut off is finished rather than the switch made again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     failed: Option<String>,
+    /// The inputs the switch builds at their followed commits, which are
+    /// remembered only once it ends, so an ask a cut-off switch was for is
+    /// kept by the next update. None while going back, which asks nothing.
+    #[serde(default, skip_serializing_if = "follows::Followed::is_empty")]
+    followed: follows::Followed,
 }
 
 fn begun_file(config: &Config) -> std::path::PathBuf {
@@ -577,6 +678,7 @@ fn switch_from(
     head: String,
     followed: follows::Followed,
     previous: Option<std::path::PathBuf>,
+    default: Result<std::path::PathBuf, String>,
 ) -> Line {
     // Whatever waited for a hold is older than what switches now.
     let _ = fs::remove_file(waiting_file(config));
@@ -591,8 +693,13 @@ fn switch_from(
             // the head to build again, not a checked switch marked unended.
             if switched.unbooted {
                 keep_boots(config, built.system, UNCHECKED);
+                // The boot default stays, beside the profile as it points now.
+                if let Ok(default) = &default {
+                    boot_default::keep(config, default);
+                }
             } else {
                 booted_as_run(config);
+                boot_default::keep(config, built.system);
             }
             end_switch(config);
             if let Err(e) =
@@ -606,7 +713,10 @@ fn switch_from(
             let mut boots = None;
             if switched.unbooted {
                 match system::boot_once_checked(config, built, &head) {
-                    Ok(()) => booted_as_run(config),
+                    Ok(()) => {
+                        booted_as_run(config);
+                        boot_default::keep(config, built.system);
+                    }
                     Err(failure) => {
                         switched.restart = None;
                         let why = format!(
@@ -628,19 +738,24 @@ fn switch_from(
                 followed,
             }
         }
-        Err(failure) => failed(last, going_back(config, built.system, failure, previous)),
+        Err(failure) => failed(
+            last,
+            going_back(config, built.system, failure, previous, default),
+        ),
     }
 }
 
 /// Goes back from `system`, whose switch failed as `failure` says, to
 /// `previous`, saying how that went. Going back is marked begun first,
 /// so one its daemon is cut off in, as a Mac's going back can reload it
-/// as surely as going forward, is finished by the next update.
+/// as surely as going forward, is finished by the next update. `default`
+/// is the boot default update-to-main left before `system`'s switch.
 fn going_back(
     config: &Config,
     system: &std::path::Path,
     mut failure: Failure,
     previous: Option<std::path::PathBuf>,
+    default: Result<std::path::PathBuf, String>,
 ) -> Failure {
     let Some(previous) = previous else {
         failure.why.push_str("; there was no system to go back to");
@@ -650,16 +765,26 @@ fn going_back(
         system: system.to_path_buf(),
         previous: Some(previous.clone()),
         failed: Some(failure.why.clone()),
+        followed: follows::Followed::new(),
     };
     if let Err(unmarked) = begin(config, &begun) {
         eprintln!("{}", unmarked.why);
     }
-    match system::go_back(config, &previous, unchecked(config, &previous)) {
+    let unchecked = unchecked(config, &previous);
+    match system::go_back(config, &previous, unchecked) {
         Ok(()) => {
-            end_switch(config);
             failure
                 .why
                 .push_str("; the machine went back to what it ran");
+            if unchecked {
+                boot_default::boots_as_before(config, system, default, &mut failure);
+            } else {
+                // Going back switched, which made it the boot default.
+                boot_default::keep(config, &previous);
+            }
+            // Ended only once the boot default is back, so a daemon cut
+            // off before then leaves the switch to go back from again.
+            end_switch(config);
         }
         Err(back) => {
             failure.why.push_str("; going back failed too: ");
