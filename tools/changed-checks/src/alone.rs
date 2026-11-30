@@ -68,8 +68,8 @@ use crate::evaluating;
 use crate::gathered;
 use crate::gating;
 use crate::reads::{self, Reads};
+use crate::reads::{inputs, touched};
 use crate::runs::{Evaluation, Run};
-use crate::touched;
 
 /// How many checks are traced at once, each in a process of its own, far
 /// lighter than a chunk's, off a builder made for the run and fewest on
@@ -338,7 +338,7 @@ fn traced<'a>(
 ) -> BTreeMap<&'a str, Reads> {
     let checks = format!("path:{source}#checks.{system}");
     let strace = reads::strace();
-    let known = crate::inputs::known_at(source);
+    let known = inputs::known_at(source);
     let numbered: Vec<(usize, &String)> = names.iter().copied().enumerate().collect();
     let began = Instant::now();
     let asked = gating::Asked::default();

@@ -87,7 +87,6 @@ mod evaluating;
 mod first;
 mod gathered;
 mod gating;
-mod inputs;
 mod keep;
 mod pressure;
 mod quarantine;
@@ -96,7 +95,6 @@ mod runs;
 #[cfg(test)]
 mod scratch;
 mod there;
-mod touched;
 mod turn;
 mod whole;
 

@@ -53,7 +53,7 @@ pub fn touched_since(root: &str, base: &str, to: Option<&str>) -> Option<Vec<(St
     asked.extend(to);
     let touched = touched(&crate::run("git", &asked).ok()?)?;
     Some(inputs_apart(touched, || {
-        crate::inputs::moved_since(root, base, to)
+        super::inputs::moved_since(root, base, to)
     }))
 }
 

@@ -305,7 +305,6 @@
   "tools/changed-checks/src/gathered.rs" = 1;
   "tools/changed-checks/src/main.rs" = 1;
   "tools/changed-checks/src/pressure.rs" = 2;
-  "tools/changed-checks/src/reads.rs" = 1;
   "tools/changed-checks/src/there.rs" = 2;
   "tools/merge-net/src/earlier/seen.rs" = 1;
   "tools/merge-net/src/gated.rs" = 1;

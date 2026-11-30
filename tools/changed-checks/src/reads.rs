@@ -44,6 +44,9 @@ use crate::checks::{self, Derivations};
 use crate::evaluating;
 use crate::runs::{Evaluation, Run};
 
+pub mod inputs;
+pub mod touched;
+
 /// What evaluating the VM tests read, each by its path from the
 /// repository's root.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -79,7 +82,7 @@ const STRACE_BUILT: &str = match option_env!("CHANGED_CHECKS_STRACE") {
 };
 
 /// The files every evaluation of a flake reads, whatever its checks read.
-const EVERY: [&str; 2] = ["flake.nix", crate::touched::LOCK];
+const EVERY: [&str; 2] = ["flake.nix", touched::LOCK];
 
 /// How a change touched a file, as `git diff --name-status` says, or an
 /// input the lock moved, named by the store path its source sat at.
@@ -101,7 +104,7 @@ impl Reads {
         let mut reads = Self::default();
         let mut inputs = BTreeSet::new();
         for line in trace.lines() {
-            inputs.extend(crate::inputs::sources_in(line, source));
+            inputs.extend(inputs::sources_in(line, source));
             if line.contains(source) {
                 reads
                     .take(line, source)
@@ -529,7 +532,7 @@ pub fn unread(
         .collect();
     let named: BTreeSet<&String> = vm.iter().collect();
     let at = keeping(&crate::cache(), base, system);
-    if !kept.keys().eq(named) || !crate::touched::untouched(&at, root, base, None) {
+    if !kept.keys().eq(named) || !touched::untouched(&at, root, base, None) {
         return None;
     }
     let short = base.get(..12).unwrap_or(base);
@@ -607,7 +610,7 @@ fn traced(
     at_once: usize,
 ) -> Result<(Derivations, Reads, String, Evaluation), String> {
     let (tree, source) = source(root, base)?;
-    let known = crate::inputs::known_at(&source);
+    let known = inputs::known_at(&source);
     let checks = format!("path:{source}#checks.{system}");
     let chunks: Vec<(usize, &[String])> = checks::chunks(vm).into_iter().enumerate().collect();
     let strace = strace();

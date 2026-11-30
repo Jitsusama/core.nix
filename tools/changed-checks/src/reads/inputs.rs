@@ -23,7 +23,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::touched::LOCK;
+use super::touched::LOCK;
 
 /// The name Nix gives a flake input's source in the store.
 const NAMED: &str = "source";
