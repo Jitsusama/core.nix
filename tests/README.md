@@ -11,7 +11,8 @@ The rest of the tests sit beside the code they prove, in `src/`.
   the journal's and none where it isn't, words mycelium itself
   refuses 64 with their line, a group with none of its commands
   showing its help and ending 64, help, the version and bare
-  `mycelium` 0, and a run's own failure still 1 with its line
+  `mycelium` 0, and a run's own failure still 1 with its line, marked
+  where stderr is the journal's
 - `declared.rs`: a node given `--declared` saying its machine as that
   file declares, never as the account's own declaration says
 - `forages.rs`: the node's forage records made for ten thousand cells
@@ -70,11 +71,13 @@ The rest of the tests sit beside the code they prove, in `src/`.
   however the wait ends and failing unless the machine holds it
 - `receptors.rs`: what `mycelium receptors say` leaves on disk, its
   owner's alone, and each word it refuses, so nothing a receptor read can
-  reach the file
+  reach the file, each ending 64 but a process that isn't running
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
   that took it in says
-- `ssh.rs`: what another machine's link key may run, as SSH runs it
+- `ssh.rs`: what another machine's link key may run, as SSH runs it,
+  a host its key asks for that isn't one failing rather than asked
+  wrongly
 - `stopped.rs`: a node told to stop while a client watches it, letting
   go, taking its socket away and ending well
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person

@@ -317,7 +317,45 @@ fn slack_names_a_change_asking_review_and_never_an_event() {
         "{refusal}"
     );
     let said = slack(&["--owner", "jsama", "--item", "tern/skiff#3"]);
-    assert!(!said.status.success(), "slack named another owner's change");
+    assert_eq!(
+        said.status.code(),
+        Some(64),
+        "slack named another owner's change"
+    );
+}
+
+/// The words of `source` reading every two minutes, and `more`.
+fn reading<'a>(source: &'a str, more: &[&'a str]) -> Vec<&'a str> {
+    let mut words = vec![source, "--state", "reading", "--every", "120"];
+    words.extend_from_slice(more);
+    words
+}
+
+#[test]
+fn words_a_receptor_may_not_say_end_as_asked_wrongly_and_a_gone_process_as_failed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let pid = std::process::id().to_string();
+    for words in [
+        reading("calls", &["--pid", &pid, "--event", "Standup"]),
+        reading(
+            "github",
+            &["--pid", &pid, "--owner", "jsama", "--item", "foo"],
+        ),
+        reading(
+            "slack",
+            &["--pid", &pid, "--today", "1", "--addressed", "5"],
+        ),
+    ] {
+        let said = say(dir.path(), &words);
+        let refusal = String::from_utf8_lossy(&said.stderr);
+        assert_eq!(said.status.code(), Some(64), "{words:?}: {refusal}");
+        assert!(refusal.starts_with("mycelium: "), "{words:?}: {refusal}");
+    }
+    // Whether a process runs is the machine's to say, not the words'.
+    let said = say(dir.path(), &reading("slack", &["--pid", "4194304"]));
+    let refusal = String::from_utf8_lossy(&said.stderr);
+    assert_eq!(said.status.code(), Some(1), "{refusal}");
+    assert!(refusal.contains("isn't running"), "{refusal}");
 }
 
 /// Calls' receptor saying it reads, with `more` after its standing words.

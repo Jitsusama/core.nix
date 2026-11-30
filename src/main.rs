@@ -1600,6 +1600,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
         .map(|event| {
             mycelium::feed::event_of(event)
                 .map(|named| (named, mycelium::feed::Reason::SummaryWritten))
+                .map_err(|error| asked_wrongly_by(error.to_string()))
         })
         .collect::<io::Result<Vec<_>>>()?;
     let items = match source {
@@ -1609,6 +1610,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
                 .map(|item| {
                     mycelium::feed::change_of(item, &said.owners)
                         .map(|named| (named, mycelium::feed::Reason::ReviewAsked))
+                        .map_err(|error| asked_wrongly_by(error.to_string()))
                 })
                 .collect::<io::Result<Vec<_>>>()?,
         ),
@@ -1633,6 +1635,9 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
     };
     let folder = receptor::folder(&said.state_folder.unwrap_or_else(place::state));
     let realm = record.realm.clone();
+    // The round and counts are the words' own, so bounds they break are
+    // asked wrongly; whether the process lives is judged after, by admits.
+    receptor::sound(&record).map_err(|error| asked_wrongly_by(error.to_string()))?;
     receptor::admits(&record, &realm, &receptor::Here)?;
     // The items go first, so the node, woken by the record, reads the
     // items it was written beside rather than those before them.
@@ -2333,8 +2338,8 @@ fn said_text(text: String, input: impl io::Read) -> io::Result<String> {
     use std::io::Read as _;
     let refused = |why: String| io::Error::new(io::ErrorKind::InvalidInput, why);
     if text != "-" {
-        // Said on the command line, so nothing there is a wrong ask; what
-        // stdin holds is input, refused as a failure.
+        // An empty text on the command line is asked wrongly; what stdin
+        // holds is input, and refused as a failure.
         return if text.is_empty() {
             Err(asked_wrongly_by("nothing is said"))
         } else {
@@ -4069,7 +4074,8 @@ fn attach_hosted(realm: &str, host: &str, session: &str) -> io::Result<ExitCode>
     let runtime_dir = place::login_runtime().ok_or_else(|| {
         io::Error::new(io::ErrorKind::NotFound, "this login has no runtime folder")
     })?;
-    let socket = hosted_attach::socket(&runtime_dir, realm, host).map_err(asked_wrongly_by)?;
+    let socket = hosted_attach::socket(&runtime_dir, realm, host)
+        .map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
     // A host started before the runtime folder moved still serves where it
     // was, until it restarts.
     let socket = place::found(
@@ -4150,6 +4156,9 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
             attach_on(realm, socket, &on, target, words, waits)
         }
         (None, rejoin::Target::Hosted { host, conversation }) => {
+            // Judged here, where the host is this command line's word, and
+            // not in attach_hosted, which a link key's ask reaches too.
+            hosted_attach::host_of(realm, &host).map_err(asked_wrongly_by)?;
             attach_hosted(realm, &host, &conversation)
         }
         (None, rejoin::Target::Held(_)) => unreachable!("a held session here is read as its tree"),
@@ -4406,10 +4415,19 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, held_through, in_place, is_asked_wrongly, journal_marked, kit, mistake,
-        need, orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width,
-        within, write_line,
+        asked_wrongly_by, demand_given, held_through, in_place, is_asked_wrongly, journal_marked,
+        kit, mistake, need, orchestrates, processes_here, reader_left, said_text, swarm_asked,
+        tree, width, within, write_line,
     };
+
+    #[test]
+    fn a_via_marks_naming_no_via_is_asked_wrongly() {
+        let marks = mycelium::made::Via::of("nowhere={}").expect("marks");
+        let Err(refused) = demand_given(&[], vec![marks], None) else {
+            panic!("no --via dials it, so it is refused");
+        };
+        assert!(is_asked_wrongly(&refused), "{refused}");
+    }
 
     #[test]
     fn only_a_refusal_made_as_asked_wrongly_ends_as_one() {
@@ -4553,6 +4571,14 @@ mod tests {
         ] {
             assert_eq!(said(text, input), Err(io::ErrorKind::InvalidInput), "{why}");
         }
+        let refusal = |text: &str, input: &[u8]| {
+            is_asked_wrongly(&said_text(text.to_owned(), input).expect_err("refused"))
+        };
+        assert!(refusal("", b""), "words given empty are asked wrongly");
+        assert!(
+            !refusal("-", b"\n"),
+            "what input holds is the input's failure"
+        );
         let most = "a".repeat(SAID_MOST);
         assert_eq!(
             said("-", format!("{most}\r\n").as_bytes()).map(|text| text.len()),

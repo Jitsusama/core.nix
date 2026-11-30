@@ -34,9 +34,9 @@ fn said(output: &[u8]) -> String {
 }
 
 /// What `words` say on a stderr that is the journal's, as a service's
-/// is: a file named in `JOURNAL_STREAM` by its device and inode. It ends
-/// as asked wrongly.
-fn journal_said(words: &[&str]) -> String {
+/// is: a file named in `JOURNAL_STREAM` by its device and inode, ending
+/// `code`.
+fn journal_said(words: &[&str], code: i32) -> String {
     use std::os::unix::fs::MetadataExt as _;
     let home = tempfile::tempdir().expect("a home");
     let journal = home.path().join("journal");
@@ -53,7 +53,7 @@ fn journal_said(words: &[&str]) -> String {
         .stderr(stream)
         .output()
         .expect("mycelium runs");
-    assert_eq!(ran.status.code(), Some(64), "{words:?}");
+    assert_eq!(ran.status.code(), Some(code), "{words:?}");
     std::fs::read_to_string(&journal).expect("what it said")
 }
 
@@ -144,6 +144,20 @@ fn a_journal_stream_inherited_onto_another_stderr_marks_no_line() {
     assert_eq!(ran.status.code(), Some(64), "{stderr}");
     assert!(!stderr.contains("<3>"), "no journal marks: {stderr}");
     assert!(stderr.contains("netwerks"), "{stderr}");
+    // And so does a refusal mycelium makes itself, said by main's own arm.
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "no/such", "sessions"])
+        .env("HOME", home.path())
+        .env("JOURNAL_STREAM", "0:0")
+        .env_remove("MYCELIUM_REALM")
+        .output()
+        .expect("mycelium runs");
+    let stderr = said(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(64), "{stderr}");
+    assert!(
+        stderr.starts_with("mycelium: "),
+        "no journal marks: {stderr}"
+    );
 }
 
 #[test]
@@ -189,8 +203,14 @@ fn a_failure_of_the_work_still_ends_one() {
     let ran = mycelium(&["--socket", socket, "sessions"], Some("work"));
     let stderr = said(&ran.stderr);
     assert_eq!(ran.status.code(), Some(1), "{stderr}");
-    assert!(stderr.starts_with("mycelium: "), "said as before: {stderr}");
+    let said_first = format!("mycelium: no node answers at {socket}: ");
+    assert!(stderr.starts_with(&said_first), "said as before: {stderr}");
     assert_eq!(stderr.lines().count(), 1, "one line: {stderr}");
+    // Into the journal, the same line is marked an error too.
+    let words = ["--realm", "work", "--socket", socket, "sessions"];
+    let marked = journal_said(&words, 1);
+    assert!(marked.starts_with(&format!("<3>{said_first}")), "{marked}");
+    assert_eq!(marked.lines().count(), 1, "one line: {marked}");
 }
 
 #[test]
@@ -210,6 +230,35 @@ fn words_mycelium_itself_refuses_end_as_asked_wrongly_with_their_line() {
             ],
             "mycelium: --tree is for holds ID end",
         ),
+        (
+            &["--realm", "work", "swarm", "say"],
+            "mycelium: say which team?\n",
+        ),
+        (
+            &[
+                "--realm",
+                "work",
+                "send",
+                "--from",
+                "HARBOR",
+                "--text",
+                "",
+                "peer.4uhc5q",
+            ],
+            "mycelium: nothing is said\n",
+        ),
+        (
+            &[
+                "--realm",
+                "work",
+                "attach",
+                "--host",
+                "elsewhere-attended",
+                "--session",
+                "s1",
+            ],
+            "mycelium: \"elsewhere-attended\" is no host of realm work",
+        ),
     ] {
         let ran = mycelium(words, None);
         let stderr = said(&ran.stderr);
@@ -220,7 +269,7 @@ fn words_mycelium_itself_refuses_end_as_asked_wrongly_with_their_line() {
 
 #[test]
 fn words_mycelium_itself_refuses_are_marked_errors_in_the_journal() {
-    let said = journal_said(&["--realm", "no/such", "sessions"]);
+    let said = journal_said(&["--realm", "no/such", "sessions"], 64);
     assert_eq!(
         said,
         "<3>mycelium: \"no/such\" is not a realm: use letters, digits, - and _\n"
@@ -229,7 +278,7 @@ fn words_mycelium_itself_refuses_are_marked_errors_in_the_journal() {
 
 #[test]
 fn a_wrong_ask_said_into_the_journal_marks_every_line_an_error() {
-    let said = journal_said(&["netwerks"]);
+    let said = journal_said(&["netwerks"], 64);
     assert!(!said.is_empty(), "it said something");
     assert!(
         said.lines().all(|line| line.starts_with("<3>")),

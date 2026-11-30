@@ -152,11 +152,21 @@ impl Left {
 ///
 /// When `key` isn't `<realm>-attended` or `<realm>-background`.
 pub fn socket(runtime: &Path, realm: &str, key: &str) -> Result<PathBuf, String> {
+    host_of(realm, key).map(|()| runtime.join("pi-host").join(format!("{key}.sock")))
+}
+
+/// Whether `key` names a host of `realm`, as [`socket`] judges it, so the
+/// words asking for one can be refused before anything is reached.
+///
+/// # Errors
+///
+/// When `key` isn't `<realm>-attended` or `<realm>-background`.
+pub fn host_of(realm: &str, key: &str) -> Result<(), String> {
     let kind = key
         .strip_prefix(realm)
         .and_then(|rest| rest.strip_prefix('-'));
     match kind {
-        Some("attended" | "background") => Ok(runtime.join("pi-host").join(format!("{key}.sock"))),
+        Some("attended" | "background") => Ok(()),
         _ => Err(format!(
             "{key:?} is no host of realm {realm}, which are {realm}-attended and {realm}-background"
         )),
