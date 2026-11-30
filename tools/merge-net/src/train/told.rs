@@ -21,8 +21,7 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
-use std::thread::JoinHandle;
+use std::sync::{Condvar, Mutex, PoisonError};
 
 use serde_json::json;
 
@@ -43,8 +42,11 @@ const MYCELIUM: &str = "/nonexistent/mycelium";
 /// long one that won't stop then has before it's killed.
 const WAITED: [&str; 3] = ["-k", "5", "20"];
 
-/// The sends still running, waited for by [`settle`].
-static SENDING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+/// How many sends are still running, and the signal each gives as it
+/// ends, waited on by [`settle`]. A count rather than the threads
+/// themselves, so one settling can't take another's to wait on and
+/// return while its own still run.
+static SENDING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
 
 /// The mesh address of whoever asks `ready` now, if any.
 pub(super) fn asker() -> Option<String> {
@@ -90,25 +92,33 @@ pub(super) fn tell(root: &Path, to: Option<&str>, text: &str) {
     let Some(to) = to else {
         return;
     };
-    let (root, to, text): (PathBuf, String, String) = (root.into(), to.into(), text.into());
-    let sending = std::thread::spawn(move || tell_by(&root, &[MYCELIUM], Some(&to), &text));
-    SENDING
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .push(sending);
+    let (count, ended) = &SENDING;
+    *count.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+    let (owned_root, owned_to, owned_text): (PathBuf, String, String) =
+        (root.into(), to.into(), text.into());
+    let spawned = std::thread::Builder::new()
+        .name("merge-net-tell".to_owned())
+        .spawn(move || {
+            tell_by(&owned_root, &[MYCELIUM], Some(&owned_to), &owned_text);
+            *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+            ended.notify_all();
+        });
+    // A thread the system refuses would otherwise end the train mid-landing
+    // over an fyi, so the send goes here instead, bounded as ever.
+    if spawned.is_err() {
+        *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        tell_by(root, &[MYCELIUM], Some(to), text);
+    }
 }
 
 /// Wait for every send still running, so none is cut short as the train
 /// ends or hands over.
 pub(super) fn settle() {
-    let sending = std::mem::take(
-        &mut *SENDING
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner),
-    );
-    for send in sending {
-        let _ = send.join();
-    }
+    let (count, ended) = &SENDING;
+    let running = count.lock().unwrap_or_else(PoisonError::into_inner);
+    let _ended = ended
+        .wait_while(running, |running| *running > 0)
+        .unwrap_or_else(PoisonError::into_inner);
 }
 
 /// Tell `to` `text` by `program`, its words before `send`, as
@@ -190,7 +200,12 @@ mod tests {
             format!("send\n--from\nmerge-net\n--intent\nfyi\n--text\n{word}\npeer.cgfuht\n"),
             "the asker wasn't sent the landing as mycelium takes it"
         );
-        tell_by(&root, &[MYCELIUM], Some("cgfuht"), "fell");
+        let fell = fell_word(&"c".repeat(40), "jitsusama/x", "it conflicts with main");
+        assert!(
+            fell.contains("it conflicts with main") && !fell.contains("ready"),
+            "a fall wasn't told its why alone, without an order to ask again: {fell}"
+        );
+        tell_by(&root, &[MYCELIUM], Some("cgfuht"), &fell);
         tell_by(&root, &[MYCELIUM], None, "nobody");
         let kept = std::fs::read_to_string(folder(&root).join("told.jsonl")).unwrap();
         let lines: Vec<serde_json::Value> = kept
