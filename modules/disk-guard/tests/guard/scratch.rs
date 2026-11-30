@@ -92,6 +92,33 @@ fn a_quests_tmp_and_the_folders_right_in_it_are_heard_never_through_a_link() {
     assert_eq!(heard, [tmp.clone(), tmp.join("lab")]);
 }
 
+// Fanotify groups run out before marks do, and the share goes to folders in
+// the order they're listed, so a quest written lately, likeliest live, must
+// come before one left for days. Six quests written in an order no listing
+// by name gives, so one in the directory's own order passes 1 time in 720.
+#[test]
+fn the_quest_written_last_is_heard_first() {
+    let root = tempfile::tempdir().unwrap();
+    let workspaces = root.path().join("workspaces");
+    let tmp = |name: &str| workspaces.join(format!("QEST-20200101-{name}/tmp"));
+    // Made in one order and written in another, so the newest written
+    // first (B F A D C E) is neither the order they were made in, nor its
+    // reverse, as tmpfs lists them, nor their names' order either way.
+    for name in ["C", "F", "A", "E", "B", "D"] {
+        fs::create_dir_all(tmp(name)).unwrap();
+    }
+    let mut newest_first = Vec::new();
+    for (at, name) in (1_000..).step_by(1_000).zip(["E", "C", "D", "A", "F", "B"]) {
+        touch(&tmp(name), at);
+        newest_first.insert(0, tmp(name));
+    }
+    assert_eq!(
+        heard_folders(&workspaces),
+        newest_first,
+        "the quests' tmp/ folders weren't listed newest written first"
+    );
+}
+
 #[test]
 fn a_missing_scratch_directory_has_nothing_in_it() {
     assert_eq!(entries(Path::new("/nonexistent/scratch")), []);
