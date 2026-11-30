@@ -430,6 +430,15 @@ fn the_card_is_kept_in_its_folder_and_sent_whole_to_no_session() {
             && !keepers[0].contains("Cells:"),
         "the wish list's keeper wasn't asked his pains alone: {keepers:?}"
     );
+    assert!(
+        sent.iter()
+            .any(|text| text.contains("@88LQC0") && text.contains("lines are yours"))
+            && sent
+                .iter()
+                .all(|text| !text.contains("@WCJQSG") || !text.contains("His pains:")),
+        "the miss's owner wasn't asked its lines, or the orchestrator was sent the pains a \
+         keeper was asked: {sent:?}"
+    );
 }
 
 /// A drag that stood still long enough asks the orchestrator to steer it,
@@ -476,8 +485,39 @@ fn the_orchestrator_is_sent_the_drag_to_steer_and_not_the_card() {
         steer.len() == 1
             && steer[0].contains(r#""intent":"finding""#)
             && steer[0].contains("Orchestrator: please steer it.")
+            && steer[0].contains("His pains:")
             && !steer[0].contains("cadence hour at "),
-        "the orchestrator wasn't sent the drag to steer alone: {steer:?}"
+        "the orchestrator wasn't sent the drag to steer and, with no keeper named, his \
+         pains alone: {steer:?}"
+    );
+}
+
+/// A wish list's keeper who is the orchestrator is sent his pains once,
+/// with its own lines, rather than asked them apart as well.
+#[test]
+fn a_keeper_who_is_the_orchestrator_is_sent_the_pains_once() {
+    let account = account();
+    let hearer = account.path().join("state/pain-points");
+    fs::create_dir_all(&hearer).expect("the pain listener's folder");
+    fs::write(hearer.join("routes.json"), r#"{"ledgers": "WCJQSG"}"#).expect("the routes");
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    assert!(
+        ran.status.success(),
+        "cadence failed: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let messages = account
+        .path()
+        .join("state/pi/agentic-harness.pi/mesh-workflow/messages");
+    let to_it: Vec<String> = files(&messages)
+        .iter()
+        .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
+        .filter(|text| text.contains("@WCJQSG") && text.contains("His pains:"))
+        .collect();
+    assert!(
+        to_it.len() == 1 && to_it[0].contains(r#""intent":"finding""#),
+        "the keeper who is the orchestrator wasn't sent his pains once, with its lines: {to_it:?}"
     );
 }
 

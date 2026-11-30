@@ -274,8 +274,9 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
 /// `state_home` name only the lines each is the one to act on, where
 /// `reached` says the mesh reaches it: the orchestrator a finding, read
 /// with its next turn, and the keeper a question, so its turn starts on
-/// re-ranking his wish list. A keeper who is the orchestrator, or gone,
-/// is sent nothing apart, rather than a question waiting on no one.
+/// re-ranking his wish list. With no other keeper named and reached, as
+/// where it's the orchestrator or gone, his pains go to the orchestrator
+/// with its lines, rather than a question waiting on no one.
 fn keep_card(
     mesh: &Mesh,
     reached: &impl Fn(&str) -> bool,
@@ -285,8 +286,15 @@ fn keep_card(
     card: &str,
 ) -> io::Result<()> {
     write_whole(&folder.join(CARD), card)?;
-    let (orchestrators, pains) = own_lines(card);
+    let (mut orchestrators, pains) = own_lines(card);
     let whole = format!("the whole card is in cadence's {CARD}");
+    // No routes, or none readable, name no keeper, as the measure reads them.
+    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
+    let keeper = measures::keeper(routes.as_deref())
+        .filter(|keeper| !keeper.is_empty() && keeper != to && reached(keeper));
+    if keeper.is_none() {
+        orchestrators.extend(&pains);
+    }
     if !orchestrators.is_empty() {
         let text = format!(
             "cadence hour, yours to act on ({whole}):\n{}\n",
@@ -294,10 +302,6 @@ fn keep_card(
         );
         mesh.send(&message(to, "finding", text))?;
     }
-    // No routes, or none readable, name no keeper, as the measure reads them.
-    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
-    let keeper = measures::keeper(routes.as_deref())
-        .filter(|keeper| !keeper.is_empty() && keeper != to && reached(keeper));
     if let Some(keeper) = keeper.filter(|_| !pains.is_empty()) {
         let text = format!(
             "cadence hour, his pains, by which to re-rank Joel's wish list ({whole}):\n{}\n",

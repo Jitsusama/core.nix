@@ -17,7 +17,7 @@ use super::ledger::Seen;
 use super::lines::{figure, shown_lines};
 use super::measures::{Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, drag, worst};
 use super::owing::by_owner;
-use super::stuck::Out;
+use super::stuck::{Out, THREE_DAYS};
 use crate::write_whole;
 
 /// How many hours a drag may stay unmoved before the orchestrator is
@@ -440,16 +440,21 @@ pub fn owner_or_none(owner: &str) -> &str {
 }
 
 /// The lines of `card` that aren't any owner's to answer, each kept for
-/// whom it's meant: the orchestrator's, those it carries to Joel and the
-/// drag it's asked to steer, and the wish list's keeper's, his pains, by
-/// which it re-ranks his wish list each hour (WCJQSG, 19 November). The
-/// card itself goes to no session, so these would otherwise reach no one.
+/// whom it's meant: the orchestrator's, those it carries to Joel, the
+/// drag it's asked to steer and the day's measures out three days
+/// running, and the wish list's keeper's, his pains, by which it re-ranks
+/// his wish list each hour (WCJQSG, 19 November). The card itself goes to
+/// no session, so these would otherwise reach no one.
 #[must_use]
 pub fn own_lines(card: &str) -> (Vec<&str>, Vec<&str>) {
-    let orchestrators = card
-        .lines()
-        .filter(|line| line.starts_with(FOR_JOEL) || line.ends_with(STEER))
-        .collect();
+    let mut orchestrators = Vec::new();
+    let mut three_days = false;
+    for line in card.lines() {
+        three_days = line == THREE_DAYS || three_days && line.starts_with("  - ");
+        if three_days || line.starts_with(FOR_JOEL) || line.ends_with(STEER) {
+            orchestrators.push(line);
+        }
+    }
     let heading = format!("{}:", capitalised(Class::Pains.name()));
     let pains = card
         .lines()
@@ -1052,7 +1057,9 @@ mod tests {
              Cells:\n  driving: 4 · WCJQSG\n\
              Drag: merges a day, 80ECO2 to move it.\n\
              Last hour's drag, merges a day, hasn't moved in 3 hours: still 3, with 80ECO2.{STEER}\n\
-             {FOR_JOEL}what you ran into on 16 Nov, \"history stopped\"{FIXED} Nothing to do.\n"
+             {FOR_JOEL}what you ran into on 16 Nov, \"history stopped\"{FIXED} Nothing to do.\n\
+             {THREE_DAYS}\n  - merges a day: 3 against at most 4, out since 26 Nov, 80ECO2\n\
+             Why didn't our checks catch these?\n  - the notice stayed up · 88LQC0\n"
         );
         let (orchestrators, pains) = own_lines(&card);
         assert_eq!(
@@ -1064,8 +1071,11 @@ mod tests {
                 format!(
                     "{FOR_JOEL}what you ran into on 16 Nov, \"history stopped\"{FIXED} Nothing to do."
                 ),
+                THREE_DAYS.to_owned(),
+                "  - merges a day: 3 against at most 4, out since 26 Nov, 80ECO2".to_owned(),
             ],
-            "the orchestrator wasn't kept the drag to steer and Joel's line, or was kept more"
+            "the orchestrator wasn't kept the drag to steer, Joel's line and the three days \
+             out, or was kept more"
         );
         assert_eq!(
             pains,
