@@ -2933,8 +2933,9 @@ pub(super) mod tests {
         );
         assert_eq!(
             one_line("\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}"),
-            "\"\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}\"",
-            "a joiner after a mark on a letter, and an emoji's own selector, stay as they are"
+            "\"\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\\u{fe0f}\"",
+            "a joiner after a mark on a letter stays as it is, and a selector, which Rust's \
+             debug form doesn't print, goes as its code, as main's did"
         );
         assert_eq!(
             one_line("tern's \u{A0}stay"),
