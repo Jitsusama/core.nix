@@ -3302,6 +3302,51 @@ mod tests {
         );
     }
 
+    // #649's round (F4, F10): a mark read as a file waited on a FIFO for
+    // a writer that never came, holding the thread that read it.
+    #[test]
+    fn a_mark_that_is_no_plain_file_reads_as_garbled_and_never_waits() {
+        let (_dir, store) = store();
+        for mark in ["kestrel.newer", "kestrel.linked", "kestrel.admitted", "kestrel.held"] {
+            let made = std::process::Command::new("mkfifo")
+                .arg(store.claims.join(mark))
+                .status()
+                .expect("mkfifo runs");
+            assert!(made.success(), "the FIFO is made");
+        }
+        fs::create_dir(store.claims.join("osprey.newer")).expect("a folder for a mark");
+        // Read off the test's thread, so a read that waits for a writer
+        // fails the test in time rather than hanging it.
+        let (told, heard) = std::sync::mpsc::channel();
+        let reader = store.clone();
+        std::thread::spawn(move || {
+            told.send((
+                reader.superseded("kestrel").map_err(|error| error.kind()),
+                reader.linked_until("kestrel"),
+                reader.admitted_at("kestrel"),
+                reader.held_back("kestrel", 0),
+                reader.superseded("osprey").map_err(|error| error.kind()),
+                reader.supersede("kestrel").map_err(|error| error.kind()),
+            ))
+            .expect("the test waits");
+        });
+        let (newer, linked, admitted, held, folder, asked) = heard
+            .recv_timeout(Duration::from_secs(30))
+            .expect("a FIFO for a mark never holds the read");
+        assert_eq!(newer, Err(io::ErrorKind::InvalidData), "a FIFO is no ask");
+        assert_eq!((linked, admitted), (None, None), "a FIFO is no mark");
+        assert!(held.is_empty(), "a FIFO holds nothing back");
+        assert_eq!(folder, Err(io::ErrorKind::InvalidData), "a folder is no ask");
+        assert_eq!(asked, Ok(()), "an ask writes over a FIFO");
+        assert!(
+            store
+                .superseded("kestrel")
+                .expect("the mark reads now")
+                .is_some(),
+            "the ask's own mark stands in the FIFO's place"
+        );
+    }
+
     #[test]
     fn two_asks_for_a_claim_in_one_millisecond_are_told_apart() {
         let (_dir, store) = store();
