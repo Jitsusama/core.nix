@@ -755,26 +755,15 @@ fn a_head_moved_past_its_round_by_tests_alone_is_read() {
         Ok(()),
         "a rebase past its round by tests was refused"
     );
-    assert!(
-        search(&coded, &base).is_err(),
-        "a head past its round by code was read"
-    );
-    assert!(
-        search(&ruled, &base).is_err(),
-        "a head past its round by a file under tests/ was read"
-    );
-    assert!(
-        search(&named, &base).is_err(),
-        "a head past its round by a *_tests.rs was read"
-    );
-    assert!(
-        search(&binary, &base).is_err(),
-        "a head past its round by a binary named tests.rs was read"
-    );
-    assert!(
-        search(&tests_more, &main).is_err(),
-        "a change of tests alone was read by another"
-    );
+    for (head, on, what) in [
+        (&coded, &base, "a line of code"),
+        (&ruled, &base, "a file under tests/"),
+        (&named, &base, "a *_tests.rs"),
+        (&binary, &base, "a binary named tests.rs"),
+        (&tests_more, &main, "tests alone, read by another round"),
+    ] {
+        assert!(search(head, on).is_err(), "a head moved by {what} was read");
+    }
     fs::remove_dir_all(&repo).unwrap();
 }
 
