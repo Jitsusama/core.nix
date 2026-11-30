@@ -12,10 +12,14 @@
 //! no one makes. Those count on the card too, asked of no one; an undated
 //! hold is still asked of its holder, since that asks for a date, not
 //! after one.
+//!
+//! The same switch spares the orchestrator the cite asked for each time it
+//! tells Joel: it suspended that ledger with the dates at 19:24 that day.
+//! The card still counts the lines citing no one's word.
 
 use std::path::Path;
 
-use super::super::{Class, Measure, at_risk, slips, told_late};
+use super::super::{Class, Measure, at_risk, cited, slips, told_late};
 use super::UNTESTED;
 
 /// The file home.nix writes in the account's config folder when its
@@ -38,12 +42,17 @@ const UNASKED: &str = " (asks switched off: no owner is asked)";
 /// their asks are off, as no one keeps the dates.
 const UNKEPT: &str = " (no one keeps dates since 29 November: no owner is asked)";
 
+/// What the card adds to the lines citing no owner while the dates' asks
+/// are off, as the cite ledger was suspended with them.
+const UNCITED: &str = " (the cite ledger is suspended since 29 November: no one is asked)";
+
 /// Whom the hour asks of the lines its switches cover.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Asking {
     /// Whether the owners of Joel's misses are asked of them.
     pub misses: bool,
-    /// Whether owners are asked of their slipped dates and dates at risk.
+    /// Whether owners are asked of their slipped dates and dates at risk,
+    /// and the orchestrator of the cites for the times it tells Joel.
     pub dates: bool,
 }
 
@@ -71,7 +80,7 @@ impl Asking {
     /// Whether the hour asks of `m`'s lines, as far as the switches say.
     #[must_use]
     pub fn of(self, m: &Measure) -> bool {
-        (self.misses || !of_misses(m)) && (self.dates || !of_dates(m))
+        (self.misses || !of_misses(m)) && (self.dates || !of_dates(m) && !of_cites(m))
     }
 }
 
@@ -87,6 +96,20 @@ pub fn of_misses(m: &Measure) -> bool {
 #[must_use]
 pub fn of_dates(m: &Measure) -> bool {
     m.class == Class::Slip && of_dates_key(&m.key)
+}
+
+/// Whether `m` counts the lines to Joel citing no owner's word, whose
+/// cites the dates' switch spares.
+#[must_use]
+pub fn of_cites(m: &Measure) -> bool {
+    m.class == Class::Cells && of_cites_key(&m.key)
+}
+
+/// Whether the measure keyed `key`, or an ask filed under it, counts the
+/// lines citing no owner's word.
+#[must_use]
+pub fn of_cites_key(key: &str) -> bool {
+    key == cited::KEY || key.starts_with(&format!("{}:", cited::KEY))
 }
 
 /// Whether the measure keyed `key` counts the asks list's own dates: its
@@ -105,14 +128,20 @@ pub fn of_dates_key(key: &str) -> bool {
 /// hour's drag nor is named first work for an owner no one asks.
 #[must_use]
 pub fn unasked(m: &Measure) -> bool {
-    m.says.contains(UNASKED) || m.says.contains(UNKEPT)
+    m.says.contains(UNASKED) || m.says.contains(UNKEPT) || m.says.contains(UNCITED)
 }
 
 /// Marks each measure among `measures` that `asking` asks no one of, so
 /// the card says so where it shows the count.
 pub fn spared(measures: &mut [Measure], asking: Asking) {
     for m in measures.iter_mut().filter(|m| !asking.of(m)) {
-        m.says.push_str(if of_dates(m) { UNKEPT } else { UNASKED });
+        m.says.push_str(if of_dates(m) {
+            UNKEPT
+        } else if of_cites(m) {
+            UNCITED
+        } else {
+            UNASKED
+        });
     }
 }
 
@@ -162,6 +191,54 @@ mod tests {
                 dates: false
             },
             "a config folder that couldn't be read asked owners a switch may spare"
+        );
+    }
+
+    #[test]
+    fn the_lines_citing_no_one_say_the_cite_ledger_is_suspended_only_with_the_dates_asks_off() {
+        let uncited = || Measure {
+            key: cited::KEY.to_owned(),
+            class: Class::Cells,
+            says: "count".to_owned(),
+            now: 1.0,
+            target: Some(0.0),
+            owner: "WCJQSG".to_owned(),
+            behind: Vec::new(),
+        };
+        let mut asked = [uncited()];
+        spared(&mut asked, Asking::ALL);
+        assert_eq!(
+            asked[0].says, "count",
+            "asking every owner, the uncited lines said no one is asked"
+        );
+        let mut misses_off = [uncited()];
+        spared(
+            &mut misses_off,
+            Asking {
+                misses: false,
+                dates: true,
+            },
+        );
+        assert_eq!(
+            misses_off[0].says, "count",
+            "the misses' asks off, the uncited lines said no one is asked"
+        );
+        let mut off = [uncited()];
+        spared(
+            &mut off,
+            Asking {
+                misses: true,
+                dates: false,
+            },
+        );
+        assert_eq!(
+            off[0].says,
+            format!("count{UNCITED}"),
+            "the dates' asks off, the uncited lines didn't say the cite ledger is suspended"
+        );
+        assert!(
+            unasked(&off[0]),
+            "the uncited lines marked suspended weren't read as asked of no one"
         );
     }
 
