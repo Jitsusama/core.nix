@@ -5,7 +5,8 @@
 // `qml -platform offscreen held.qml`. Each case is a promise Joel leans on
 // as agents change under a place he's stepped into: the step says the row
 // as it is now, and a row that now offers nothing is left rather than
-// kept showing what it offered before.
+// kept showing what it offered before. Long because every case is one
+// module's, Held.js, and shares the rows and steps built at its top.
 import QtQuick
 import "Held.js" as Held
 import "Thrown.js" as Thrown
