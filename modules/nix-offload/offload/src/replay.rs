@@ -90,11 +90,14 @@ pub fn kept_in(listing: &str, system: &str) -> HashSet<String> {
 
 /// The trees whose checks for `system` a builder's `listing` keeps.
 pub fn trees_kept_in(listing: &str, system: &str) -> HashSet<String> {
-    let trees: String = listing
+    let trees = listing
         .lines()
         .filter_map(|name| name.trim().strip_prefix("trees/"))
-        .map(|name| format!("{name}\n"))
-        .collect();
+        .fold(String::new(), |mut trees, name| {
+            trees.push_str(name);
+            trees.push('\n');
+            trees
+        });
     kept_in(&trees, system)
 }
 
