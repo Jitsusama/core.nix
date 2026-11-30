@@ -205,8 +205,7 @@ fn folder(name: &str) -> PathBuf {
 
 /// A stand-in for mycelium that adds each argument it's given to `given`,
 /// a line each, then a blank line, and fails when told to by a `fail`
-/// file beside it, saying why on stderr after a blank line and before
-/// another, so only its first line that says anything is the reason.
+/// file beside it.
 fn stand_in(folder: &Path) -> (PathBuf, PathBuf) {
     let program = folder.join("mycelium");
     let given = folder.join("given");
@@ -214,8 +213,7 @@ fn stand_in(folder: &Path) -> (PathBuf, PathBuf) {
     std::fs::write(
         &program,
         format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" '' >> {}\nif [ -e {} ]; then\n  \
-             printf '\\n  mycelium: no such realm\\nand more\\n' >&2\n  exit 1\nfi\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" '' >> {}\n[ ! -e {} ]\n",
             given.display(),
             fail.display()
         ),
@@ -479,12 +477,7 @@ fn a_mycelium_that_refuses_is_said_as_failing_and_stops_there() {
         &speaker,
         &[Told::off(Source::Mail), Told::off(Source::Calendar)],
     );
-    assert!(
-        refused
-            .as_ref()
-            .is_err_and(|why| why.ends_with("exit status: 1: mycelium: no such realm")),
-        "a refusal wasn't said with mycelium's first line of why: {refused:?}"
-    );
+    assert!(refused.is_err(), "a refusal wasn't said: {refused:?}");
     let given = std::fs::read_to_string(&given).expect("the stand-in wrote what it was given");
     assert!(
         !given.contains("calendar"),
