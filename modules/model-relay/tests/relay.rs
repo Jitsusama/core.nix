@@ -957,11 +957,14 @@ async fn the_lends_plain_body_goes_coded_and_reads_back_whole() {
 async fn a_body_the_origin_wont_take_coded_goes_again_plain_and_coding_rests() {
     let origin = origin().await;
     let host = origin.address.to_string();
-    let (relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
     let plain = a_plain_body(4 * 1024);
 
     let got = ask(&lend, json(&host, "/plain-only", plain)).await;
     let again = ask(&lend, json(&host, "/plain-only", plain)).await;
+    // Stopped with nothing in hand, it says its last counts as it leaves.
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
 
     for (which, answer) in [("first", &got), ("next", &again)] {
         assert_eq!(
@@ -984,7 +987,25 @@ async fn a_body_the_origin_wont_take_coded_goes_again_plain_and_coding_rests() {
         [true, false, false],
         "it didn't go coded once, then plain, with coding resting for the next"
     );
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave once stopped with nothing in hand: {left:?}"
+    );
     let said = relay.said();
+    assert!(
+        said.contains("2 asked, 0 refused, 0 failed, 0 of them reset or left out;")
+            && said.contains("; pi cancelled 0;"),
+        "a refusal read to its end was counted failed or cancelled: {said}"
+    );
+    assert!(
+        said.contains(&format!(
+            "1 plain bodies sent coded, {} bytes that went as {}; 1 of them refused coded and \
+             sent plain too",
+            plain.len(),
+            handed[0].body.len() + plain.len()
+        )),
+        "the coding line didn't count the refused body's bytes both ways: {said}"
+    );
     assert!(
         said.contains(&format!(
             "the origin refused /plain-only coded, {} bytes from {}, so it goes again plain \
@@ -1023,6 +1044,9 @@ async fn a_body_pi_coded_goes_as_it_came_and_a_refusal_comes_back() {
 
     let echoed = ask(&relay.socket, coded_json(&host, "/echo", coded)).await;
     let refused = ask(&relay.socket, coded_json(&host, "/plain-only", coded)).await;
+    // A refusal of pi's own coding is pi's to answer, so the relay's
+    // coding doesn't rest for it.
+    let plain_after = ask(&relay.socket, json(&host, "/echo", coded)).await;
 
     assert_eq!(
         (echoed.status, echoed.body.as_slice()),
@@ -1034,8 +1058,22 @@ async fn a_body_pi_coded_goes_as_it_came_and_a_refusal_comes_back() {
         StatusCode::UNSUPPORTED_MEDIA_TYPE,
         "the origin's refusal of pi's coding didn't come back to pi"
     );
-    let handed = origin.handed.lock().expect("the record").clone();
-    assert_eq!(handed.len(), 2, "pi's coded bodies didn't each go once");
+    assert_eq!(
+        plain_after.status,
+        StatusCode::CREATED,
+        "a plain body after pi's refusal wasn't answered"
+    );
+    let mut handed = origin.handed.lock().expect("the record").clone();
+    assert_eq!(handed.len(), 3, "each body didn't go once");
+    let after = handed.pop().expect("the plain body after");
+    assert!(
+        after
+            .headers
+            .iter()
+            .any(|(name, value)| name == "content-encoding" && value == b"zstd")
+            && after.body != coded,
+        "pi's own refused coding rested the relay's coding"
+    );
     for one in &handed {
         let codings: Vec<&[u8]> = one
             .headers
@@ -1049,6 +1087,36 @@ async fn a_body_pi_coded_goes_as_it_came_and_a_refusal_comes_back() {
             "a body pi coded went coded again or changed"
         );
     }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_lent_body_that_goes_alone_goes_plain() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (_relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let plain = a_plain_body(4 * 1024);
+
+    let got = ask(&lend, json(&host, "/reset-but-on-the-third", plain)).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::CREATED, plain),
+        "the lend's body reset twice wasn't carried alone, plain"
+    );
+    let handed = origin.handed.lock().expect("the record").clone();
+    let codings: Vec<bool> = handed
+        .iter()
+        .map(|one| {
+            one.headers
+                .iter()
+                .any(|(name, _)| name == "content-encoding")
+        })
+        .collect();
+    assert_eq!(
+        codings,
+        [true, true, false],
+        "it didn't go coded on the slots' connections, then plain alone"
+    );
 }
 
 #[tokio::test(flavor = "current_thread")]

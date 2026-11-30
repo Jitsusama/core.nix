@@ -505,9 +505,11 @@ struct Counts {
     /// What the counts were when last said, but for how many connections
     /// were taking requests.
     said_as: Held<[u64; 9]>,
-    /// Plain bodies the relay coded, so what coding saved the uplink reads
-    /// from its journal: how many, their bytes plain and coded, and how
-    /// many the origin refused coded and took plain.
+    /// Plain bodies the origin was sent coded, so what coding saved the
+    /// uplink reads from its journal: how many, their bytes plain and the
+    /// bytes that went for them, and how many the origin refused coded and
+    /// was sent plain too. One coded that went nowhere, or went alone
+    /// plain, isn't among them, so an outage can't read as a saving.
     coded: AtomicU64,
     coded_from: AtomicU64,
     coded_to: AtomicU64,
@@ -528,7 +530,7 @@ impl Counts {
         }
     }
 
-    /// A plain body of `from` bytes coded as `to`.
+    /// A plain body of `from` bytes that went to the origin as `to`.
     fn coded(&self, from: usize, to: usize) {
         self.coded.fetch_add(1, Ordering::Relaxed);
         self.coded_from
@@ -559,8 +561,8 @@ impl Counts {
         }
         let [coded, from, to, refused] = now;
         Some(format!(
-            "model-relay: {coded} plain bodies coded, {from} bytes going as {to}; {refused} of \
-             them refused coded and sent plain"
+            "model-relay: {coded} plain bodies sent coded, {from} bytes that went as {to}; \
+             {refused} of them refused coded and sent plain too"
         ))
     }
 
@@ -2053,7 +2055,6 @@ impl Relay {
         if coded.len() >= whole.len() {
             return None;
         }
-        self.counts.coded(whole.len(), coded.len());
         let (mut coded_parts, ()) = Request::new(()).into_parts();
         coded_parts.method = parts.method.clone();
         coded_parts.uri = parts.uri.clone();
@@ -2089,8 +2090,10 @@ impl Relay {
             Err(NotCarried::Answered(answer)) => return Coded::Answered(answer),
         };
         if answer.status() != StatusCode::UNSUPPORTED_MEDIA_TYPE {
+            self.counts.coded(plain, coded_whole.len());
             return Coded::Carried(answer, on_the_way);
         }
+        self.counts.coded(plain, coded_whole.len() + plain);
         *self
             .coding_refused
             .lock()
@@ -3465,13 +3468,13 @@ mod tests {
         let counts = Counts::default();
         assert_eq!(counts.coding_line(), None, "coding that never ran was said");
         counts.coded(3000, 1000);
-        counts.coded(600, 200);
+        counts.coded(600, 800);
         counts.refused_coded.store(1, Ordering::Relaxed);
         assert_eq!(
             counts.coding_line().as_deref(),
             Some(
-                "model-relay: 2 plain bodies coded, 3600 bytes going as 1200; 1 of them refused \
-                 coded and sent plain"
+                "model-relay: 2 plain bodies sent coded, 3600 bytes that went as 1800; 1 of them \
+                 refused coded and sent plain too"
             ),
             "what coding did wasn't said as its counts read"
         );
