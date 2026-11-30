@@ -1,14 +1,10 @@
-//! The drive io.cost paces and the CPUs left idle, over a window, for
-//! cadence's hour to tell a slow drive from work held back while the drive
-//! and the CPUs had room. Never trouble here: neither is a wait of Joel's.
+//! The drive io.cost paces, over a window, for cadence's hour to tell a
+//! slow drive from work held back while the drive had room. Never trouble
+//! here: neither is a wait of Joel's.
 
 use serde::{Deserialize, Serialize};
 
 use crate::window::{Snapshot, float};
-
-/// How many clock ticks /proc/stat counts a second: `USER_HZ`, which the
-/// kernel holds at 100 for what it shows programs, whatever it ticks at.
-const TICKS_A_SECOND: f64 = 100.0;
 
 /// The drive io.cost paces, over a window: the reads it completed and the
 /// milliseconds it spent reading, so a minute's mean read is the one sum
@@ -37,12 +33,4 @@ pub fn drive(then: &Snapshot, now: &Snapshot, seconds: f64) -> Option<Drive> {
         used: float(is.usage_us.saturating_sub(was.usage_us)) / (seconds * 1e6),
         vrate: is.vrate,
     })
-}
-
-/// How many CPUs sat idle or waiting on a disk, on average, between two
-/// snapshots `seconds` apart, where both read it.
-pub fn idle_cpus(then: &Snapshot, now: &Snapshot, seconds: f64) -> Option<f64> {
-    then.idle_ticks
-        .zip(now.idle_ticks)
-        .map(|(was, is)| float(is.saturating_sub(was)) / TICKS_A_SECOND / seconds)
 }

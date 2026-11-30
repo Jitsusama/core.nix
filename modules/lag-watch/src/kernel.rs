@@ -333,17 +333,6 @@ pub fn reads(diskstats: &str, device: &str) -> Option<Reads> {
     })
 }
 
-/// The clock ticks every CPU has spent idle or waiting on a disk since
-/// boot, from the first row of `/proc/stat`, the machine's.
-pub fn idle_ticks(stat: &str) -> Option<u64> {
-    let row = stat.lines().find_map(|l| l.strip_prefix("cpu "))?;
-    let ticks: Vec<u64> = row
-        .split_whitespace()
-        .map(|w| w.parse().ok())
-        .collect::<Option<_>>()?;
-    Some(ticks.get(3)? + ticks.get(4)?)
-}
-
 /// A thread worth watching: a process by its name, and within it the
 /// threads named so, or its main thread for an empty name.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -5,41 +5,39 @@ use super::*;
 /// The end of the hour judged, on a minute's start.
 const NOW: i64 = 1_794_700_800;
 
-/// A slice's stalls in a window: its group, and how much of the window it
-/// waited for a CPU, on memory and on the disk, in percent.
+/// A slice's stalls in a window: its group, and how much of the window
+/// some of it waited for a CPU, on memory and on the disk, in percent;
+/// all of it waited half that, so which a line reads is told apart.
 type Stalled = (&'static str, f64, f64, f64);
 
-/// What the drive and the CPUs said in a window: reads, milliseconds
-/// reading, the share of the drive io.cost reckons used, its rate, and
-/// the CPUs idle.
+/// What the drive said in a window: reads, milliseconds reading, the
+/// share of it io.cost reckons used, and its rate.
 #[derive(Clone, Copy)]
 struct Room {
     reads: u64,
     read_ms: u64,
     used: f64,
     vrate: f64,
-    idle: f64,
 }
 
 /// A drive at its usual 0.8 ms a read on 1,200 reads a window, a tenth
-/// used, at full rate, with eight CPUs idle.
+/// used, at full rate.
 const ROOMY: Room = Room {
     reads: 1_200,
     read_ms: 960,
     used: 0.1,
     vrate: 100.0,
-    idle: 8.0,
 };
 
-/// A ten-second window ending at `ended`, with `stalls`, and the drive
-/// and CPUs as `room` says where it says.
+/// A ten-second window ending at `ended`, with `stalls`, and the drive as
+/// `room` says where it says.
 fn window(ended: i64, stalls: &[Stalled], room: Option<Room>) -> String {
     let stalls: serde_json::Map<String, Value> = stalls
         .iter()
         .map(|&(group, cpu, memory, io)| {
             let stall = serde_json::json!({
-                "cpu_some": cpu, "cpu_full": 0.0, "memory_some": memory,
-                "memory_full": memory, "io_some": io, "io_full": io
+                "cpu_some": cpu, "cpu_full": cpu / 2.0, "memory_some": memory,
+                "memory_full": memory / 2.0, "io_some": io, "io_full": io / 2.0
             });
             (group.to_owned(), stall)
         })
@@ -50,19 +48,18 @@ fn window(ended: i64, stalls: &[Stalled], room: Option<Room>) -> String {
             "reads": room.reads, "read_ms": room.read_ms,
             "used": room.used, "vrate": room.vrate
         });
-        window["idle_cpus"] = room.idle.into();
     }
     window.to_string()
 }
 
 /// Joel's slices quiet, and the agents' and the machine's loaded as the
-/// old line judged them past: the agents waiting 30% for a CPU, the
-/// machine 50%, 10% on memory and 20% on the disk.
+/// old line judged them past: the agents waiting 30% for a CPU and 40% on
+/// the disk, the machine 50%, 10% on memory and 20% on the disk.
 const QUIET: [Stalled; 5] = [
     ("app", 0.5, 0.0, 0.0),
     ("session", 0.5, 0.0, 0.0),
     ("jobs", 0.0, 0.0, 0.0),
-    ("agents", 30.0, 0.0, 0.0),
+    ("agents", 30.0, 0.0, 40.0),
     ("machine", 50.0, 10.0, 20.0),
 ];
 
@@ -93,7 +90,10 @@ fn lines(text: &str) -> [Measure; 3] {
 
 #[test]
 fn the_machine_loaded_by_the_agents_alone_is_no_line_past() {
-    let text = hour(60, |_| (QUIET.to_vec(), Some(ROOMY)));
+    // The agents wait on a drive with no room: io.cost holding them back,
+    // as it is meant to.
+    let busy = Room { used: 0.7, ..ROOMY };
+    let text = hour(60, |_| (QUIET.to_vec(), Some(busy)));
     let [slowed, held, drive] = lines(&text);
     for m in [&slowed, &held, &drive] {
         assert!(
@@ -101,6 +101,16 @@ fn the_machine_loaded_by_the_agents_alone_is_no_line_past() {
             "the agents waiting behind Joel read as a line past: {m:?}"
         );
     }
+    assert_eq!(
+        held.behind,
+        ["720 s waited on the disk, 0 s of it with room"],
+        "the agents' waiting wasn't read"
+    );
+    assert_eq!(
+        [slowed.class, held.class, drive.class],
+        [Class::Apps, Class::Queues, Class::Apps],
+        "the agents' held work was filed with Joel's apps, or his lines away from them"
+    );
     assert_eq!(
         drive.behind,
         [
@@ -162,39 +172,47 @@ fn a_minute_is_judged_by_its_windows_average_not_its_worst() {
 }
 
 #[test]
-fn the_work_s_waiting_is_held_with_room_only_while_the_drive_or_cpus_had_it() {
-    // jobs waits 10% on the disk and background 10% for a CPU all hour.
-    // The CPUs have room in minutes 0 to 14 only. The drive has room in
-    // minutes 0 to 14 too: in 15 to 29 io.cost slows it, and after that
-    // it's over half used.
+fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
+    // jobs waits 10% of the time all hour, every part of it. The drive
+    // has room in minutes 0 to 14 only: in 15 to 29 io.cost slows it, and
+    // after that it's over half used, while Nix's builds wait 20% more.
+    // The agents and Joel's daemons wait for a CPU alone, which isn't
+    // judged. By its time, 90 s of 720 waited with room: 12.5%, where a
+    // mean of the minutes' shares would say 25.
     let text = hour(60, |minute| {
         let mut stalls = QUIET.to_vec();
-        stalls[2].3 = 10.0;
-        stalls.push(("background", 10.0, 0.0, 0.0));
+        stalls[2].3 = 20.0;
+        stalls[3].3 = 0.0;
+        stalls.push(("background", 50.0, 0.0, 0.0));
         let mut room = ROOMY;
-        if minute >= 15 {
-            room.idle = 0.5;
-        }
         if (15..30).contains(&minute) {
             room.vrate = 80.0;
         } else if minute >= 30 {
             room.used = 0.6;
+            stalls.push(("build", 0.0, 0.0, 40.0));
         }
         (stalls, Some(room))
     });
     let [_, held, _] = lines(&text);
     assert_eq!(
-        held.now, 25.0,
+        held.now, 12.5,
         "the share held with room was misjudged: {held:?}"
     );
-    assert_eq!(held.past(), Some(0.25), "25% wasn't past 20%");
     assert_eq!(
         held.behind,
-        [
-            "on the disk: 360 s waited, 25% of it with room",
-            "on a CPU: 360 s waited, 25% of it with room"
-        ],
-        "what the work waited on wasn't said"
+        ["720 s waited on the disk, 90 s of it with room"],
+        "how long the work waited wasn't said"
+    );
+    let held_all_hour = hour(60, |_| {
+        let mut stalls = QUIET.to_vec();
+        stalls[2].3 = 20.0;
+        (stalls, Some(ROOMY))
+    });
+    let [_, held, _] = lines(&held_all_hour);
+    assert_eq!(
+        (held.now, held.past()),
+        (100.0, Some(4.0)),
+        "work held while the drive had room all hour wasn't past"
     );
 }
 
@@ -238,12 +256,16 @@ fn an_hour_too_little_watched_or_missing_a_part_is_unread_never_passing() {
     let half = hour(30, |_| (QUIET.to_vec(), Some(ROOMY)));
     let older = hour(60, |_| (QUIET.to_vec(), None));
     let no_jobs = hour(60, |_| (QUIET[..2].to_vec(), Some(ROOMY)));
-    let work = "the drive's use, the CPUs idle and the work's waits read in 0 of 60 minutes";
+    let work = "the drive io.cost paces and the agents' work read in 0 of 60 minutes";
     for (text, line, why) in [
         (half.as_str(), 0, "30 of 60 minutes watched by lag-watch"),
         ("", 2, "0 of 60 minutes watched by lag-watch"),
         (older.as_str(), 1, work),
-        (older.as_str(), 2, "the drive read in 0 of 60 minutes"),
+        (
+            older.as_str(),
+            2,
+            "the drive io.cost paces read in 0 of 60 minutes",
+        ),
         (no_jobs.as_str(), 1, work),
     ] {
         let m = &lines(text)[line];

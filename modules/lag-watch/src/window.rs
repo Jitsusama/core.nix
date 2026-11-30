@@ -10,7 +10,7 @@
 //! for cadence's hour to hold to the limits set for how loaded it may be;
 //! they never make trouble here.
 
-use crate::drive::{Drive, drive, idle_cpus};
+use crate::drive::{Drive, drive};
 use crate::kernel::{CALLERS, Group, Paced, Reads, Sched, Stall, Thread};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -51,8 +51,6 @@ pub struct Snapshot {
     pub paced: Option<Paced>,
     /// That drive's reads, from its own row of /proc/diskstats.
     pub reads: Option<Reads>,
-    /// Every CPU's clock ticks idle or waiting on a disk, from /proc/stat.
-    pub idle_ticks: Option<u64>,
     /// Each of app.slice's own units and scopes, by its name: what an app
     /// is to Joel isn't always what runs there, so a stall names its unit.
     pub apps: BTreeMap<String, Group>,
@@ -276,11 +274,6 @@ pub struct Window {
     /// paced, and of windows written before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drive: Option<Drive>,
-    /// How many CPUs sat idle or waiting on a disk, on average over the
-    /// window. Left out where /proc/stat didn't say, and of windows
-    /// written before.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub idle_cpus: Option<f64>,
     pub niri: Answers,
     /// What counted as Joel waiting, in words.
     pub trouble: Vec<String>,
@@ -452,7 +445,6 @@ pub fn between(then: &Snapshot, now: &Snapshot, niri: Answers, ended: u64, syste
         unwatched: now.unwatched.clone(),
         available_mib: now.available_mib,
         drive: drive(then, now, seconds),
-        idle_cpus: idle_cpus(then, now, seconds),
         niri,
         trouble: Vec::new(),
         worst: String::new(),

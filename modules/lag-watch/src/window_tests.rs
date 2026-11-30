@@ -73,7 +73,7 @@ fn work_waiting_on_work_is_no_trouble() {
 }
 
 /// A snapshot at `at` with io.cost pacing `device`, `usage_us` used, and
-/// that drive's `reads` and `read_ms`, with as many ticks idle as reads.
+/// that drive's `reads` and `read_ms`.
 fn on_the_drive(at: f64, device: &str, usage_us: u64, reads: u64, read_ms: u64) -> Snapshot {
     Snapshot {
         at,
@@ -83,16 +83,14 @@ fn on_the_drive(at: f64, device: &str, usage_us: u64, reads: u64, read_ms: u64) 
             vrate: 90.0,
         }),
         reads: Some(Reads { reads, read_ms }),
-        idle_ticks: Some(reads),
         ..Snapshot::default()
     }
 }
 
 #[test]
-fn a_window_says_the_drive_s_reads_its_use_and_the_cpus_idle() {
+fn a_window_says_the_drive_s_reads_and_its_use() {
     let then = on_the_drive(0.0, "259:0", 1_000_000, 4_000, 3_000);
-    // 10 s on: 12,000 reads in 9,600 ms, 2.5 s of its time used, and
-    // 12,000 ticks idle, 12 CPUs' worth at 100 a second.
+    // 10 s on: 12,000 reads in 9,600 ms, and 2.5 s of its time used.
     let now = on_the_drive(10.0, "259:0", 3_500_000, 16_000, 12_600);
     let w = between(&then, &now, quiet_niri(), 0, "gen");
     assert_eq!(
@@ -105,7 +103,6 @@ fn a_window_says_the_drive_s_reads_its_use_and_the_cpus_idle() {
         }),
         "the drive's window was misread"
     );
-    assert_eq!(w.idle_cpus, Some(12.0), "the CPUs idle were misread");
     let moved = on_the_drive(10.0, "8:0", 3_500_000, 16_000, 12_600);
     assert_eq!(
         between(&then, &moved, quiet_niri(), 0, "gen").drive,

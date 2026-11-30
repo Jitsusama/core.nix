@@ -127,7 +127,6 @@ mod tests {
             unwatched: BTreeMap::new(),
             available_mib: None,
             drive: None,
-            idle_cpus: None,
             niri: Answers {
                 p50_ms: 1.2,
                 p99_ms: 3.4,

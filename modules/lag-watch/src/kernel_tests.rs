@@ -85,17 +85,6 @@ fn a_drive_s_reads_come_from_its_own_row_not_a_layer_over_it() {
 }
 
 #[test]
-fn idle_ticks_are_the_machine_s_idle_and_iowait_together() {
-    let stat = "cpu  100 5 50 7000 300 1 2 0 0 0\ncpu0 10 0 5 700 30 0 0 0 0 0\n";
-    assert_eq!(idle_ticks(stat), Some(7300), "idle or iowait misread");
-    assert_eq!(
-        idle_ticks("cpu0 1 2 3 4 5\n"),
-        None,
-        "one CPU read as the machine"
-    );
-}
-
-#[test]
 fn a_keyed_file_gives_the_field_named_and_not_one_it_starts() {
     let text = "workingset_refault_anon 12\nworkingset_refault_anon_x 99\nanon 4096\n";
     assert_eq!(field(text, "workingset_refault_anon"), 12);

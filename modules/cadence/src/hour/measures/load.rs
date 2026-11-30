@@ -7,9 +7,12 @@
 //!
 //! - Joel slowed: minutes his apps or his desktop waited on a CPU, memory
 //!   or the disk past 2% of the minute.
-//! - The agents held with room: of the time the work behind him (jobs and
-//!   background) waited on the disk or a CPU, the share it waited while
-//!   the drive and the CPUs had room, which holding it back can't explain.
+//! - The agents held with room: of the time the agents' work (pi itself,
+//!   the commands it runs, and Nix's builds) waited on the disk, the share
+//!   it waited while the drive had room, which holding it back can't
+//!   explain. Its CPU waits aren't judged: the work is kept to its own
+//!   cores and quotas by design, so idle CPUs elsewhere are no room of
+//!   its, and the research's target speaks of the drive alone.
 //! - The drive slow: minutes the drive itself, never a layer over it, took
 //!   over 3 ms a read on average, among minutes busy enough to tell.
 //!
@@ -53,9 +56,9 @@ pub const DRIVE_TARGET: f64 = 2.0;
 /// November.
 const MACHINE_OWNER: &str = "16V6F4";
 
-/// Who answers for the work held with room: the orchestrator, until the
-/// jobs queue's keeper takes it.
-const HELD_OWNER: &str = "WCJQSG";
+/// Who answers for the work held with room: the jobs queue's keeper, who
+/// took it on 30 November.
+const HELD_OWNER: &str = "1OGSE7";
 
 /// Where lag-watch keeps its windows, a file a day by the UTC date.
 const FOLDER: &str = "lag-watch";
@@ -86,17 +89,15 @@ const HIS: [(&str, &str, &str); 6] = [
     ("session", "io_some", "his desktop waiting on the disk"),
 ];
 
-/// The slices holding the work behind him; jobs must be read, background
-/// counts where it is.
-const WORK: [&str; 2] = ["jobs", "background"];
+/// The slices holding the agents' work: the commands they run, Nix's
+/// builds, and pi itself. jobs must be read; the others count where they
+/// are. background.slice is left out, since Joel's own daemons run there.
+const WORK: [&str; 3] = ["jobs", "build", "agents"];
 
 /// The drive has room while io.cost reckons under half its time used and
 /// lets it run at full rate or more, so it isn't missing its latency goal.
 const ROOM_USED: f64 = 0.5;
 const ROOM_VRATE: f64 = 100.0;
-
-/// The CPUs have room while more than one sits idle on average.
-const ROOM_CPUS: f64 = 1.0;
 
 /// Reads a minute must hold for its mean to tell the drive slow: fewer
 /// are noise (J3CCRG's guard).
@@ -107,14 +108,12 @@ const BUSY_READS: u64 = 1_000;
 /// while its slow ones read 3.2 to 8.8.
 const SLOW_MS: f64 = 3.0;
 
-/// How long the work waited, weighted by each window's length, on the
-/// disk and on a CPU: all of it, and that while there was room.
+/// How long the work waited on the disk, weighted by each window's
+/// length: all of it, and that while the drive had room.
 #[derive(Default)]
 struct Held {
     disk: f64,
-    disk_room: f64,
-    cpu: f64,
-    cpu_room: f64,
+    room: f64,
 }
 
 /// One minute's windows.
@@ -149,22 +148,15 @@ impl Minute {
             .as_f64()
             .zip(drive["vrate"].as_f64())
             .map(|(used, vrate)| used < ROOM_USED && vrate >= ROOM_VRATE);
-        let idle = window["idle_cpus"].as_f64().map(|idle| idle > ROOM_CPUS);
-        if let (Some(disk_room), Some(cpu_room), true) = (room, idle, stalls[WORK[0]].is_object()) {
-            let waited = |field: &str| -> f64 {
-                WORK.iter()
-                    .filter_map(|group| stalls[group][field].as_f64())
-                    .sum::<f64>()
-                    * seconds
-            };
-            let (disk, cpu) = (waited("io_full"), waited("cpu_some"));
+        if let (Some(room), true) = (room, stalls[WORK[0]].is_object()) {
+            let disk = WORK
+                .iter()
+                .filter_map(|group| stalls[group]["io_full"].as_f64())
+                .sum::<f64>()
+                * seconds;
             self.held.disk += disk;
-            self.held.cpu += cpu;
-            if disk_room {
-                self.held.disk_room += disk;
-            }
-            if cpu_room {
-                self.held.cpu_room += cpu;
+            if room {
+                self.held.room += disk;
             }
             self.held_read += seconds;
         }
@@ -254,11 +246,12 @@ pub fn load(text: &str, now: i64) -> [Measure; 3] {
     [slowed(&watched), held(&watched), drive(&watched)]
 }
 
-/// A line read from too little of the hour, unjudged and saying `why`.
-fn unread(key: &str, says: &str, owner: &str, why: &str) -> Measure {
+/// A line of `class` read from too little of the hour, unjudged and
+/// saying `why`.
+fn unread(key: &str, class: Class, says: &str, owner: &str, why: &str) -> Measure {
     Measure {
         key: key.to_owned(),
-        class: Class::Apps,
+        class,
         says: format!("{says}, unread: {why}"),
         now: 0.0,
         target: None,
@@ -286,7 +279,7 @@ fn slowed(watched: &[&Minute]) -> Measure {
         .min()
         .unwrap_or((0, 0));
     if let Some(why) = short(watched.len(), fewest, HIS[i].2) {
-        return unread(SLOWED, SAYS, MACHINE_OWNER, &why);
+        return unread(SLOWED, Class::Apps, SAYS, MACHINE_OWNER, &why);
     }
     let mut past = [(0_u32, 0.0_f64); HIS.len()];
     let mut over = 0_u32;
@@ -334,45 +327,37 @@ fn percent(part: f64, whole: f64) -> f64 {
     }
 }
 
-/// The share of the work's waiting that fell while the drive or the CPUs
-/// had room, in percent, with what it waited on each.
+/// The share of the work's waiting on the disk that fell while the drive
+/// had room, in percent, with how long it waited. Filed with the queues,
+/// since it is the agents' work held rather than Joel slowed, so it never
+/// leads the drag over his own lines.
 fn held(watched: &[&Minute]) -> Measure {
-    const SAYS: &str = "% of the agents' waiting held while the drive and CPUs had room, this hour";
+    const SAYS: &str = "% of the agents' disk waiting held while the drive had room, this hour";
     let read: Vec<&&Minute> = watched
         .iter()
         .filter(|m| m.held_read >= m.seconds / 2.0)
         .collect();
-    let what = "the drive's use, the CPUs idle and the work's waits";
+    let what = "the drive io.cost paces and the agents' work";
     if let Some(why) = short(watched.len(), read.len(), what) {
-        return unread(HELD, SAYS, HELD_OWNER, &why);
+        return unread(HELD, Class::Queues, SAYS, HELD_OWNER, &why);
     }
-    let mut all = Held::default();
-    for each in &read {
-        all.disk += each.held.disk;
-        all.disk_room += each.held.disk_room;
-        all.cpu += each.held.cpu;
-        all.cpu_room += each.held.cpu_room;
-    }
+    let (disk, room) = read.iter().fold((0.0, 0.0), |(disk, room), m| {
+        (disk + m.held.disk, room + m.held.room)
+    });
     // Each wait is a share of its window in percent, weighted by the
     // window's seconds, so a hundredth of it is seconds waited.
-    let said = |on: &str, whole: f64, room: f64| {
-        format!(
-            "on {on}: {} s waited, {}% of it with room",
-            figure(whole / 100.0),
-            figure(percent(room, whole))
-        )
-    };
     Measure {
         key: HELD.to_owned(),
-        class: Class::Apps,
+        class: Class::Queues,
         says: SAYS.to_owned(),
-        now: percent(all.disk_room + all.cpu_room, all.disk + all.cpu),
+        now: percent(room, disk),
         target: Some(HELD_TARGET),
         owner: HELD_OWNER.to_owned(),
-        behind: vec![
-            said("the disk", all.disk, all.disk_room),
-            said("a CPU", all.cpu, all.cpu_room),
-        ],
+        behind: vec![format!(
+            "{} s waited on the disk, {} s of it with room",
+            figure(disk / 100.0),
+            figure(room / 100.0)
+        )],
     }
 }
 
@@ -384,8 +369,8 @@ fn drive(watched: &[&Minute]) -> Measure {
         .iter()
         .filter(|m| m.drive_read >= m.seconds / 2.0)
         .count();
-    if let Some(why) = short(watched.len(), read, "the drive") {
-        return unread(DRIVE, SAYS, MACHINE_OWNER, &why);
+    if let Some(why) = short(watched.len(), read, "the drive io.cost paces") {
+        return unread(DRIVE, Class::Apps, SAYS, MACHINE_OWNER, &why);
     }
     let busy: Vec<f64> = watched.iter().filter_map(|m| m.mean_read_ms()).collect();
     let slow = busy.iter().filter(|&&ms| ms > SLOW_MS).count();

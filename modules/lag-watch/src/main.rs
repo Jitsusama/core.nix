@@ -8,9 +8,9 @@
 //! memory and the disk, and the agents', the work's and the machine's
 //! with its memory left, for cadence's hour, which also takes the drive
 //! io.cost paces (its reads, how long they took, how much of its time
-//! io.cost reckons used and how hard it holds work back) and the CPUs
-//! left idle, to tell a slow drive from work held back while the drive
-//! and the CPUs had room; what their memory lost to
+//! io.cost reckons used and how hard it holds work back), to tell a slow
+//! drive from work held back while the drive had room; what their memory
+//! lost to
 //! swap; how long niri's main thread and PipeWire's data loops waited for
 //! a CPU each time they were ready, and in a call the worst of Tuple's
 //! and of Chrome's call threads, each apart; how long Chrome's and Slack's
@@ -206,7 +206,6 @@ fn snapshot(
         ("session", account.join("session.slice")),
         ("app", account.join("app.slice")),
         ("jobs", account.join("jobs.slice")),
-        ("background", account.join("background.slice")),
         ("agents", account.join("agents.slice")),
         ("build", cgroups.join("build.slice")),
     ] {
@@ -226,7 +225,6 @@ fn snapshot(
         .paced
         .as_ref()
         .and_then(|paced| kernel::reads(&kernel::text(&proc.join("diskstats")), &paced.device));
-    s.idle_ticks = kernel::idle_ticks(&kernel::text(&proc.join("stat")));
     for entry in fs::read_dir(account.join("app.slice"))
         .into_iter()
         .flatten()

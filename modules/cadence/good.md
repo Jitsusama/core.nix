@@ -50,11 +50,11 @@ holding a space, as one broken across two lines does, is counted too.
 ## The Agents Held With Room
 
 - Measures: `agents-held-with-room`
-- Target: 20 percent of the agents' waiting in the hour.
+- Target: 20 percent of the agents' waiting on the disk in the hour.
 - Joel, 14 Nov: "something constantly evaluating how we can ship more and faster while also
   delivering insane quality"
-- Over costs him: the agents' work waits on the disk or a CPU while both had room to spare, so it
-  lands later for nothing he gains; holding it back behind him is meant only when there's no room.
+- Over costs him: the agents' work waits on the disk while the drive had room to spare, so it lands
+  later for nothing he gains; holding it back behind him is meant only when there's no room.
 
 ## The Drive Slow
 
