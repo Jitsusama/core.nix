@@ -68,6 +68,97 @@ function held(shown, now, id) {
     return { rows: out.slice(0, shown.length), waiting: out.length - shown.length };
 }
 
+// Each row offered by its key, as `renamed` asks: the first of that key
+// not gone, or undefined. Indexed once a refresh, since each row shown
+// looked through every row offered, twice: 448,490 looks over 52 refreshes
+// with 135 sessions held in the keys lab, a change in Agents costing more
+// the more sessions there were (2026-11-29). Keys are texts; any other is
+// looked for among them all, as before, so nothing reads differently.
+function onOfferIn(rows) {
+    const byKey = Object.create(null);
+    for (const row of rows) {
+        const key = row.key;
+        if (typeof key === "string" && !row.gone && byKey[key] === undefined) {
+            byKey[key] = row;
+        }
+    }
+    return key => typeof key === "string" ? byKey[key]
+        : rows.find(row => row.key === key && !row.gone);
+}
+
+// A place's rows, as `list` lists them, `listing` saying whose ({ source,
+// kind }, the place and which listing it is), listed once for as long as
+// the list is said again: `refresh` holds the places it says again
+// (`due`) and those listed since it began (`listed`), or is null outside
+// one, when each is listed every time it's asked. A change in Agents
+// held open listed its sessions three times, for the step it made again,
+// the rows the step offers and the search over them, each time every
+// session (the keys lab, 135 held, 2026-11-29). A place it doesn't say
+// again is listed afresh, since another's refresh can change what it
+// would list, as a step made again changes whether it's wanted. A
+// listing holds only while the places the held `steps` go into stay
+// those it was listed under: what a place lists can turn on whether it's
+// wanted, which turns on them (Wanted.js), as Agents lists its own rows
+// only while they're read, so a step one place's refresh leaves lists the
+// rest again.
+function listedOnce(refresh, listing, list, steps) {
+    const { source, kind } = listing;
+    if (refresh === null || !refresh.due.includes(source)) {
+        return list();
+    }
+    const under = steps.map(step => step.row?.from ?? null);
+    const at = refresh.listed.findIndex(one => one.source === source && one.kind === kind);
+    const known = refresh.listed[at];
+    if (known !== undefined && sameAll(known.under, under)) {
+        return known.rows;
+    }
+    const rows = list();
+    // Found again, not by `at`: a listing can list another as it lists, as
+    // a place's whole lists its everything, which moves those after it.
+    if (known !== undefined) {
+        refresh.listed.splice(refresh.listed.indexOf(known), 1);
+    }
+    refresh.listed.push({ source, kind, rows, under });
+    return rows;
+}
+
+// Whether two lists hold the same things in the same order.
+function sameAll(one, other) {
+    return one.length === other.length && one.every((thing, at) => thing === other[at]);
+}
+
+// The rows shown that are still offered (`offered`, a key's row now or
+// undefined) though not among those `found`, each as it's offered now, in
+// the order shown: a Play that Return made a Pause shows Pause, rather
+// than going, though what's typed no longer finds it. Each row is looked
+// at once, where each row shown looked through all those found too.
+function renamed(shown, found, offered) {
+    const listed = Object.create(null);
+    const listedElse = [];
+    for (const one of found) {
+        const key = one.key;
+        if (typeof key === "string") {
+            listed[key] = true;
+        } else {
+            listedElse.push(key);
+        }
+    }
+    const out = [];
+    for (const row of shown) {
+        if (row.gone) {
+            continue;
+        }
+        const key = row.key;
+        const now = offered(key);
+        const listedNow = typeof key === "string" ? listed[key] === true
+            : listedElse.some(one => one === key);
+        if (now && !listedNow) {
+            out.push(now);
+        }
+    }
+    return out;
+}
+
 // The rows without those that left since they were shown, as a key makes
 // the list afresh; a row its source draws dimmed stays where it stands.
 function forgotten(rows) {
