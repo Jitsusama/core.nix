@@ -413,6 +413,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "receptor-say"
+version = "0.1.0"
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -529,6 +533,7 @@ version = "0.1.0"
 dependencies = [
  "daemon-serve",
  "ready-rows",
+ "receptor-say",
  "serde",
  "serde_json",
  "sign-in-program",
