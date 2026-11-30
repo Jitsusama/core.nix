@@ -389,13 +389,22 @@ pub fn hear(
                 continue;
             }
             if entry.shown.word.as_ref().is_none_or(|word| word.at < at) {
-                // A new word keeps how the last stood until the hour judges
+                // A new word keeps the last one's merge until the hour judges
                 // it, since an hour that can't would otherwise leave it not
-                // merged, and a fall that hour would lose it.
+                // merged, and a fall that hour would lose it. It never keeps
+                // the last one's running, which closes a line as fixed on a
+                // change the hour must see for itself.
                 let said = match (said, entry.shown.word.as_ref().map(|w| &w.said)) {
-                    (Said::Change { text, .. }, Some(Said::Change { live, .. })) => {
-                        Said::Change { text, live: *live }
-                    }
+                    (
+                        Said::Change { text, .. },
+                        Some(Said::Change {
+                            live: Live::Merged | Live::Runs,
+                            ..
+                        }),
+                    ) => Said::Change {
+                        text,
+                        live: Live::Merged,
+                    },
                     (said, _) => said,
                 };
                 entry.shown.word = Some(Word { said, at });

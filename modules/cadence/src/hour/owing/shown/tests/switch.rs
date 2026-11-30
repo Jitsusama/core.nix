@@ -138,12 +138,24 @@ fn an_unread_switches_journal_leaves_each_named_fix_as_it_stood() {
     );
 }
 
-/// A new reply heard in an hour that can't judge it keeps how the last
-/// word stood, so a fall that hour still waits on the switch rather than
-/// losing the owner's word.
+/// A new reply heard in an hour that can't judge it keeps the last word's
+/// merge, so a fall that hour still waits on the switch rather than losing
+/// the owner's word, but never its running, which would close the line as
+/// fixed on a change the hour never saw.
 #[test]
 fn a_new_reply_an_hour_can_t_judge_keeps_how_the_last_stood() {
+    for last in [Live::Merged, Live::Runs] {
+        a_new_reply_unjudged_after(last);
+    }
+}
+
+fn a_new_reply_unjudged_after(last: Live) {
     let (mut ledger, dir, mesh) = named_and_merged();
+    let filed = start_of("2026-11-14");
+    judge(
+        &mut ledger,
+        &BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), last)]),
+    );
     let asked = ledger[0].asked[0].clone();
     let text = "OWNER: Fixed: core #7196, and harness #12.";
     let reply = message(NOW + 4000, "OWNER", "CADENCE", Some(&asked), text);
@@ -172,7 +184,8 @@ fn a_new_reply_an_hour_can_t_judge_keeps_how_the_last_stood() {
     assert_eq!(
         live_of(&ledger),
         Some(Live::Merged),
-        "a new reply in an hour that couldn't judge it lost how the last stood"
+        "a new reply in an hour that couldn't judge it, after one judged {last:?}, \
+         lost the last one's merge or kept its running"
     );
 }
 
