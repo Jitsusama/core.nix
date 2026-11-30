@@ -34,6 +34,7 @@ SETTLED = time.time() - 7200
 DAY = datetime.fromtimestamp(SETTLED, UTC).date().isoformat()
 # When a log nothing vouches for was last written, to have ended: two days before the run.
 LONG_QUIET = time.time() - 2 * 86400
+MACHINE = "--machine=a-machine"
 # A record that says nothing of how its session closed, as one that died leaves.
 KNOWN = {"quest": QUEST}
 PARENT = "/home/joel/.pi/agent/sessions/--home-joel-src--/2026-11-29T19-00-00-000Z_parent.jsonl"
@@ -111,10 +112,10 @@ class Machine:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(held))
 
-    def process(self, pid: int, comm: str, script: str = "other.ts") -> None:
-        """Have a process run in this boot."""
+    def process(self, pid: int, comm: bytes, script: str = "other.ts") -> None:
+        """Have a process run in this boot, under a name the kernel may have cut anywhere."""
         (self.root / f"proc/{pid}").mkdir(parents=True, exist_ok=True)
-        (self.root / f"proc/{pid}/comm").write_text(comm + "\n")
+        (self.root / f"proc/{pid}/comm").write_bytes(comm + b"\n")
         (self.root / f"proc/{pid}/cmdline").write_bytes(f"node\0/x/scripts/{script}\0".encode())
         boot = self.root / "proc/sys/kernel/random/boot_id"
         boot.parent.mkdir(parents=True, exist_ok=True)
@@ -123,8 +124,10 @@ class Machine:
     def run(self, *asked: str) -> subprocess.CompletedProcess[str]:
         """Run the program over the machine, in a zone that's the same everywhere."""
         places = [f"--{name}={self.root / name}" for name in ("sessions", "state", "humus", "proc")]
+        # The command as built runs by its own first line; the file alone, by this Python.
+        built = os.access(self.program, os.X_OK)
         return subprocess.run(
-            [sys.executable, self.program, *asked, *places, "--machine=a-machine"],
+            [*([] if built else [sys.executable]), self.program, *asked, *places, MACHINE],
             capture_output=True,
             text=True,
             check=False,
@@ -288,11 +291,20 @@ def a_cell_the_harness_saw_die_is_lost(machine: Machine) -> None:
     closed = datetime.fromtimestamp(SETTLED + 1, UTC).isoformat()
     record = {"closedAt": closed, "endReason": "died", "process": {"pid": 41, "bootToken": BOOT}}
     # The pid it ran as is another pi's by now, and its record's close still ends it.
-    machine.process(41, "pi")
+    machine.process(41, b"pi")
     machine.keep("quest-workflow/sessions", "died", record)
     machine.sweep()
     kept = machine.kept("how", "end_reason")
     assert kept == {"how": "lost", "end_reason": "died"}, kept
+
+
+def a_cell_that_quit_having_landed_nothing_isnt_known(machine: Machine) -> None:
+    machine.log("quit", assistant("2026-11-29T20:00:00.000Z", 0.1))
+    closed = datetime.fromtimestamp(SETTLED + 1, UTC).isoformat()
+    machine.keep("quest-workflow/sessions", "quit", {"closedAt": closed, "endReason": "quit"})
+    machine.sweep()
+    kept = machine.kept("how", "end_reason")
+    assert kept == {"how": "unknown", "end_reason": "quit"}, kept
 
 
 def a_cell_the_harness_never_knew_isnt_known(machine: Machine) -> None:
@@ -330,12 +342,43 @@ def a_forked_cell_counts_only_its_own(machine: Machine) -> None:
 
 def only_an_ended_cell_leaves_one(machine: Machine) -> None:
     turn = assistant("2026-11-29T20:00:00.000Z", 0.1)
-    machine.process(41, "pi")
-    machine.process(42, "zsh")
-    machine.process(43, "node", "pi-host.ts")
+    machine.process(41, b"pi")
+    machine.process(42, b"zsh")
+    machine.process(43, b"node", "pi-host.ts")
+    # A name cut mid-character, as the kernel cuts one at fifteen bytes.
+    machine.process(44, b"caf\xc3")
+    running = {"pid": 41, "bootToken": BOOT}
     machine.keep("mesh-workflow/presence", "parked", {"session": "parked", "state": "parked"})
     closed = datetime.fromtimestamp(SETTLED + 1, UTC).isoformat()
+    stale = datetime.fromtimestamp(SETTLED - 3600, UTC).isoformat()
     machine.keep("quest-workflow/sessions", "asleep", {"closedAt": closed, "endReason": "parked"})
+    # A swap closes a record and leaves its pi running the session.
+    swapped = {"closedAt": closed, "endReason": "swapped", "process": running}
+    machine.keep("quest-workflow/sessions", "swapped", swapped)
+    # A close from before its last write says nothing of a session whose pi runs.
+    resumed = {"closedAt": stale, "endReason": "quit", "process": running}
+    machine.keep("quest-workflow/sessions", "resumed", resumed)
+    # Each of these two has a record, so only its roster or its fresh log leaves it alone.
+    machine.keep("quest-workflow/sessions", "hosted", KNOWN)
+    machine.keep("quest-workflow/sessions", "writing", KNOWN)
+    # Two files speak for one session: this machine's, whose pi runs, and a mirrored one.
+    machine.keep(
+        "mesh-workflow/presence", "both", {"session": "both", "owner": {"pid": 41, "bootId": BOOT}}
+    )
+    machine.keep(
+        "mesh-workflow/presence",
+        "both-mirrored",
+        {"session": "both", "machine": "another", "ended": "2026-11-29T20:00:01.000Z"},
+    )
+    # One whose presence says it ended by its state, though its pid is a pi's by now.
+    machine.keep(
+        "mesh-workflow/presence",
+        "said",
+        {"session": "said", "state": "ended", "owner": {"pid": 41, "bootId": BOOT}},
+    )
+    machine.keep(
+        "mesh-workflow/presence", "odd", {"session": "odd", "owner": {"pid": 44, "bootId": BOOT}}
+    )
     machine.keep("quest-workflow/sessions", "marked", KNOWN)
     machine.keep("park-workflow/parked", "marked", {"session": "marked"})
     machine.keep("host-rosters", "work-background", {"sessions": [{"sessionId": "hosted"}]})
@@ -367,17 +410,18 @@ def only_an_ended_cell_leaves_one(machine: Machine) -> None:
         {"session": "rebooted", "owner": {"pid": 41, "bootId": "x"}},
     )
     left_alone = ("parked", "asleep", "marked", "hosted", "live", "elsewhere", "recorded")
-    for session in (*left_alone, "unhosted", "reused", "rebooted"):
+    ended = ("odd", "rebooted", "reused", "said", "unhosted")
+    for session in (*left_alone, "swapped", "resumed", "both", *ended):
         machine.log(session, turn)
     machine.log("writing", turn, written=time.time())
     counted = machine.sweep()
     wrote = sorted(str(line["session"]) for line in machine.humus())
-    assert wrote == ["rebooted", "reused", "unhosted"], wrote
-    assert (counted["ended"], counted["written"]) == (3, 3), counted
+    assert wrote == list(ended), wrote
+    assert (counted["ended"], counted["written"]) == (5, 5), counted
 
 
 def a_torn_roster_ends_nothing_a_host_owns(machine: Machine) -> None:
-    machine.process(43, "node", "pi-host.ts")
+    machine.process(43, b"node", "pi-host.ts")
     machine.log("held", assistant("2026-11-29T20:00:00.000Z", 0.1))
     machine.keep(
         "mesh-workflow/presence", "held", {"session": "held", "owner": {"pid": 43, "bootId": BOOT}}
@@ -431,6 +475,9 @@ def a_cell_resumed_and_ended_again_leaves_a_newer_one(machine: Machine) -> None:
     counted = machine.sweep()
     assert (counted["wrote"], counted["ended"], counted["written"]) == (1, 1, 1), counted
     assert [line["turns"] for line in machine.humus()] == [1, 2]
+    # A log back at a size it was read at, as one rewritten shorter is, isn't read again.
+    machine.log("again", turn)
+    assert machine.sweep()["wrote"] == 0, "a log at a size already read is read every sweep"
 
 
 def it_answers_as_a_command_does(machine: Machine) -> None:
@@ -458,6 +505,7 @@ def main() -> None:
         a_landed_cell_leaves_everything,
         a_cell_that_died_with_no_last_act_is_lost,
         a_cell_the_harness_saw_die_is_lost,
+        a_cell_that_quit_having_landed_nothing_isnt_known,
         a_cell_the_harness_never_knew_isnt_known,
         a_forked_cell_counts_only_its_own,
         only_an_ended_cell_leaves_one,

@@ -36,7 +36,8 @@ onLinux {
       "A workstation's account doesn't sweep for necromass every quarter of an hour, sweeps outside background.slice, misses a quarter slept through, or has a timer nothing starts."
       (
         services.necromass.Service.Slice == "background.slice"
-        && lib.hasSuffix " sweep" services.necromass.Service.ExecStart
+        # The account's unit holds its commands as a list.
+        && lib.all (lib.hasSuffix " sweep") (lib.toList services.necromass.Service.ExecStart)
         && timers.necromass.Timer.OnCalendar == "*:0/15"
         && timers.necromass.Timer.Persistent
         && timers.necromass.Install.WantedBy == [ "timers.target" ]

@@ -10,10 +10,11 @@ A sweep reads the session logs and writes a line for each session that has ended
 yet. A session has ended when its log hasn't been written for a while, it isn't parked, no pi
 host's roster holds it, and either its presence on the mesh or the harness's record says it
 ended, or neither names a pi still running in this boot. One that neither knows at all has
-ended once its log has been quiet a day, and one whose presence came from another machine
-only when that presence says so. Dormancy isn't an end, so a parked session is left alone. A
-session resumed and ended again gets a newer line, and a reader takes the newest for a
-session. A log already read at its size isn't read again, so a sweep after the first is cheap.
+ended once its log has been quiet a day, and so has one whose presence came from another
+machine, unless that presence says so sooner. Dormancy isn't an end, so a parked session is
+left alone. A session resumed and ended again gets a newer line, and a reader takes the newest
+for a session. A log already read at its size isn't read again, so a sweep after the first is
+cheap.
 A session forked from another counts only its own entries, not the parent's it began with,
 and names the parent as `before`.
 
@@ -95,8 +96,10 @@ OPENING = 400
 # How far a record's close may sit before the log's last write and still be that write's
 # close: the harness closes a session a moment after pi's last entry, never a minute before.
 SLACK = timedelta(minutes=1)
-# How long a session neither the harness nor the mesh knows must be quiet to have ended,
-# in seconds: a day.
+# The reasons a record closes for that end its session's pi.
+ENDS = frozenset({"quit", "signalled", "died"})
+# How long a session must be quiet to have ended when nothing on this machine can say
+# whether it runs, in seconds: a day.
 UNKNOWN_QUIET = 24 * 3600.0
 # How long a line of a cell's own words may run, in characters.
 LINE_AT_MOST = 300
@@ -372,7 +375,10 @@ class Standing:
         standing = cls(places, now)
         for path in (places.state / "mesh-workflow/presence").glob("*.json"):
             presence = read_json(path)
-            if session := words(within(presence, "session")):
+            session = words(within(presence, "session"))
+            # Where two files speak for a session, this machine's own outranks one the
+            # mesh mirrored from another.
+            if session and (session not in standing.presences or standing.here(presence)):
                 standing.presences[session] = presence
         for path in (places.state / "host-rosters").glob("*.json"):
             roster = read_json(path)
@@ -385,6 +391,10 @@ class Standing:
         except OSError:
             standing.boot = ""
         return standing
+
+    def here(self, presence: object) -> bool:
+        """Say whether a presence is this machine's own, not one mirrored from another."""
+        return words(within(presence, "machine")) in {None, self.places.machine}
 
     def _runs(self, pid: object, boot: object) -> bool:
         """Whether the process a presence or a record names still runs a session.
@@ -402,7 +412,7 @@ class Standing:
             return False
         process = self.places.proc / str(pid)
         try:
-            pi = (process / "comm").read_text().strip() == "pi"
+            pi = (process / "comm").read_bytes().strip() == b"pi"
             host = b"/scripts/pi-host.ts" in (process / "cmdline").read_bytes()
         except OSError:
             return False
@@ -414,11 +424,11 @@ class Standing:
             # Nothing of the harness's vouches for it either way, so only a day's quiet
             # ends it, rather than every pause of a pi the mesh never knew.
             return self.now - last_write < UNKNOWN_QUIET
-        elsewhere = words(within(presence, "machine"))
-        if elsewhere and elsewhere != self.places.machine:
+        if not self.here(presence):
             # A presence the mesh mirrored from another machine: its session lives there,
-            # its pid and boot are that machine's, and only its state says it ended.
-            return True
+            # its pid and boot are that machine's, and only its own word or a day's quiet
+            # of the log kept here ends it.
+            return self.now - last_write < UNKNOWN_QUIET
         owner = within(presence, "owner")
         process = within(record, "process")
         return self._runs(within(owner, "pid"), within(owner, "bootId")) or self._runs(
@@ -430,8 +440,9 @@ class Standing:
 
         A roster holding it means a host runs it or will resume it. Parked is dormant,
         by its presence, its record's last close or the park's own mark. It ended when
-        its presence says so or its record closed since its last write. Otherwise it
-        lives while anything that vouches for it still runs.
+        its presence says so, or its record closed since its last write for a reason that
+        ends its pi. Otherwise it lives while anything that vouches for it still runs: a
+        swap closes a record and may leave its pi running the session.
         """
         presence = self.presences.get(session)
         record = self.places.record(session)
@@ -443,7 +454,8 @@ class Standing:
             return "live"
         if within(presence, "state") == "parked" or reason == "parked" or marked.exists():
             return "dormant"
-        if within(presence, "ended") is not None or reason is not None:
+        gone = within(presence, "ended") or within(presence, "state") == "ended"
+        if gone or reason in ENDS:
             return "ended"
         return "live" if self._lives(presence, record, last_write) else "ended"
 
@@ -552,9 +564,9 @@ def necromass(
     }
 
 
-def already(places: Places) -> dict[str, int]:
-    """Each log the humus has a line for, with the size it was last read at."""
-    read: dict[str, int] = {}
+def already(places: Places) -> dict[str, set[int]]:
+    """Each log the humus has a line for, with every size it was read at."""
+    read: dict[str, set[int]] = {}
     for day in sorted(places.lines.glob("*.jsonl")):
         # A line a crash cut short, even mid-character, says nothing, and the rest still do.
         with day.open(encoding="utf-8", errors="replace") as lines:
@@ -564,7 +576,7 @@ def already(places: Places) -> dict[str, int]:
                 except ValueError:
                     continue
                 if (log := words(within(kept, "log"))) is not None:
-                    read[log] = max(read.get(log, 0), int(figure(within(kept, "log_bytes"))))
+                    read.setdefault(log, set()).add(int(figure(within(kept, "log_bytes"))))
     return read
 
 
@@ -581,7 +593,7 @@ def keep(day: Path, line: str) -> None:
 
 
 def sweep(
-    places: Places, standing: Standing, read: dict[str, int], now: float
+    places: Places, standing: Standing, read: dict[str, set[int]], now: float
 ) -> tuple[int, list[str]]:
     """Write a line for each ended session without one: how many, and the logs unread.
 
@@ -590,11 +602,11 @@ def sweep(
     wrote = 0
     unread: list[str] = []
     for log, found in places.logs(now):
-        if read.get(str(log)) == found.st_size:
-            continue
-        if standing.of(session_of(log), found.st_mtime) != "ended":
+        if found.st_size in read.get(str(log), ()):
             continue
         try:
+            if standing.of(session_of(log), found.st_mtime) != "ended":
+                continue
             line = necromass(log, found, places, standing)
             kept = json.dumps(line, ensure_ascii=True)
         except Exception as why:  # noqa: BLE001
@@ -604,13 +616,13 @@ def sweep(
             continue
         ended = moment(line["ended"]) or datetime.fromtimestamp(found.st_mtime, UTC).astimezone()
         keep(places.lines / f"{ended.date().isoformat()}.jsonl", kept)
-        read[str(log)] = found.st_size
+        read.setdefault(str(log), set()).add(found.st_size)
         wrote += 1
     return wrote, unread
 
 
 def count(
-    places: Places, standing: Standing, read: dict[str, int], day: str, now: float
+    places: Places, standing: Standing, read: dict[str, set[int]], day: str, now: float
 ) -> dict[str, object]:
     """Count a day's cells ended, by each log's last write, against those with a line."""
     ended = 0
@@ -621,7 +633,7 @@ def count(
         if standing.of(session_of(log), found.st_mtime) != "ended":
             continue
         ended += 1
-        if read.get(str(log)) != found.st_size:
+        if found.st_size not in read.get(str(log), ()):
             without.append({"session": session_of(log), "log": str(log)})
     return {
         "schema": "necromass.count/1",
@@ -682,7 +694,9 @@ def asked(arguments: list[str]) -> argparse.Namespace:
     ask.add_argument("--sessions", type=Path, default=home / ".pi/agent/sessions")
     ask.add_argument("--state", type=Path, default=state / "pi/agentic-harness.pi")
     ask.add_argument("--humus", type=Path, default=state / "humus")
-    ask.add_argument("--machine", default=socket.gethostname())
+    # The bare name, as the mesh's presences name a machine: a Mac dresses its own with
+    # `.local` or a domain.
+    ask.add_argument("--machine", default=socket.gethostname().split(".", 1)[0])
     ask.add_argument("--settled", type=float, default=30.0)
     ask.add_argument("--proc", type=Path, default=Path("/proc"), help=argparse.SUPPRESS)
     ask.add_argument("--format", choices=["text", "json"], default="text")
