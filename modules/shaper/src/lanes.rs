@@ -430,14 +430,26 @@ impl Lanes {
             }
             self.dropped = (straight.dropped, inside.dropped);
         }
+        let (beside, within) = (
+            straight.waiting(self.lately(self.pressed_at.0)),
+            inside.waiting(self.lately(self.pressed_at.1)),
+        );
         // The nodes' floor comes off first, never past half the rate nor
         // into what Joel needs on his two lanes; the three lanes share
-        // what it leaves.
+        // what it leaves. While agents wait their quarter comes off what
+        // it leaves too, so Joel's needs must fit in the other three
+        // quarters of it: capped at what Joel needs alone, the quarter
+        // came out of him (#7591's round 1, F72 and F73).
         let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
+        let joel_room = if beside || within {
+            joel_needs / (1.0 - AGENTS_FLOOR)
+        } else {
+            joel_needs
+        };
         let nodes = seen
             .nodes
             .min(seen.rate / 2.0)
-            .min(seen.rate - joel_needs)
+            .min(seen.rate - joel_room)
             .max(0.0);
         let rate = seen.rate - nodes;
         if rate <= 0.0 {
@@ -447,10 +459,6 @@ impl Lanes {
             self.due = 0.0;
             return Split::default();
         }
-        let (beside, within) = (
-            straight.waiting(self.lately(self.pressed_at.0)),
-            inside.waiting(self.lately(self.pressed_at.1)),
-        );
         let floor = if beside || within {
             rate * AGENTS_FLOOR
         } else {
@@ -3483,7 +3491,8 @@ mod tests {
             ..busy
         };
         let joel_busy = Lanes::default().split(&joel_busy, 1.0);
-        // He needs 4,000 with a fifth more, and 1,000 inside the VPN.
+        // He needs 4,000 with a fifth more and his least, 5,800, and his
+        // least inside the VPN, 1,000: 6,800 in all.
         assert!(
             (joel_busy.nodes - 4_000.0).abs() < 1e-9,
             "the nodes took {} while Joel needed 6,800 of 10,800",
@@ -3506,6 +3515,46 @@ mod tests {
         assert!(
             sum.abs_diff(10_800) <= 2 * LEAST_KBIT,
             "the classes promise {sum} kbit/s of a 10,800 connection: {assured:?}"
+        );
+    }
+
+    // With agents waiting their quarter comes off what the nodes' floor
+    // leaves, so the floor leaves room for that quarter as well as what
+    // Joel needs, or the quarter comes out of him.
+    #[test]
+    fn the_nodes_floor_leaves_joel_whole_beside_waiting_agents() {
+        let busy = Seen {
+            rate: 10_800.0,
+            nodes: 4_500.0,
+            ..seen((4_000.0, 0.0), (waiting(4), Agents::default()))
+        };
+        let split = Lanes::default().split(&busy, 1.0);
+        let joel_needs = need(4_000.0) + need(0.0);
+        assert!(
+            near(split.nodes, 10_800.0 - joel_needs / (1.0 - AGENTS_FLOOR)),
+            "the nodes took {} beside waiting agents while Joel needed {joel_needs}",
+            split.nodes
+        );
+        assert!(
+            split.joel >= need(4_000.0) - 1.0,
+            "Joel's straight lane got {} of the {} he needs",
+            split.joel,
+            need(4_000.0)
+        );
+        assert!(
+            split.agents >= (10_800.0 - split.nodes) * AGENTS_FLOOR - 1.0,
+            "agents straight got {} of their quarter",
+            split.agents
+        );
+        let calm = Seen {
+            agents_straight: Agents::default(),
+            ..busy
+        };
+        let calm = Lanes::default().split(&calm, 1.0);
+        assert!(
+            near(calm.nodes, 10_800.0 - joel_needs),
+            "with no agent waiting the nodes took {}, not all Joel leaves",
+            calm.nodes
         );
     }
 
