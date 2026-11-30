@@ -50,12 +50,17 @@ judgement, which is why this is a skill and not a script.
    `nix flake update mycelium` once that lands, before step 6 runs
    everything. Until this branch merges, core's main can take no mycelium
    on the new nixpkgs: a mycelium change that must reach core sooner rides
-   this branch.
+   this branch. In that window a machine whose update-to-main follows
+   `core/mycelium` builds mycelium's main on core's old nixpkgs, which no
+   gate built and no cache holds, so its follows takes `asked = true`
+   until this branch merges.
    - When mycelium's gate fails on the new nixpkgs, the failure is fixed
      in mycelium, as step 3 fixes core's.
-   - When this branch is dropped, or the net reverts its merge, move
-     mycelium's lock back to core's nixpkgs through its gate, or every
-     later mycelium lock in core fails the check.
+   - When this branch is dropped, move mycelium's lock back to core's
+     nixpkgs through its gate, or every later mycelium lock in core fails
+     the check. When the net reverts its merge, the revert restores both
+     locks; move mycelium's back only once the move is dropped, rather
+     than for a revert that lands again.
 
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
@@ -137,9 +142,10 @@ mycelium's own gate, about half an hour, and core takes mycelium's main
 with it, whose every commit passed that gate. When that gate fails, fix
 there what fails, as step 2 says: a timing bar that fails once on a busy
 builder is run again once, and a failure the same way twice is a fault.
-There's no way past it, and the check refuses a dropped follows: any
-would ship either a mycelium no gate built on the new nixpkgs, or one on
-the old nixpkgs, which may lack the fix. And if `merge-net needs` names no VM test,
+There's no way past it, and the check refuses a mycelium handed any
+nixpkgs but core's, as a dropped follows hands it: any way past would
+ship either a mycelium no gate built on the new nixpkgs, or one on the
+old nixpkgs, which may lack the fix. And if `merge-net needs` names no VM test,
 `changed-checks` alone gates it ([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md
