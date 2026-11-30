@@ -27,7 +27,8 @@
 //! vouch for keeps its build, saying to restart it, its socket
 //! is the account's alone and never taken from a relay that answers it,
 //! and nothing of a header or a body reaches the relay's log, a failure
-//! included.
+//! included, but for the size of a body the origin reset or left out of
+//! its goodbye.
 //!
 //! A request hyper hands back unsent goes again on another connection;
 //! no test makes that happen when it's wanted, since it needs a goodbye
@@ -126,9 +127,6 @@ const COUNTS_SAID: &str = " taking requests;";
 const USAGE: i32 = 64;
 /// How long the origin holds each request the sharing test sends.
 const HELD: Duration = Duration::from_millis(300);
-/// How often the test of the most connections looks for one still being
-/// opened.
-const OPENED_LOOKED_FOR_EVERY: Duration = Duration::from_millis(50);
 
 /// How long `/cut` waits after its first half before its connection falls,
 /// and `/broken` before its answer breaks, so the relay has the half first.
@@ -1214,7 +1212,7 @@ async fn the_most_connections_it_takes_are_each_opened_and_shared() {
     let opened_by = Instant::now() + LISTENS_WITHIN;
     let mut connections = origin.connections.load(Ordering::SeqCst);
     while connections < MOST && Instant::now() < opened_by {
-        tokio::time::sleep(OPENED_LOOKED_FOR_EVERY).await;
+        tokio::time::sleep(LOOK_EVERY).await;
         connections = origin.connections.load(Ordering::SeqCst);
     }
     assert_eq!(
@@ -1314,10 +1312,25 @@ async fn a_request_reset_then_told_to_calm_down_is_a_502() {
         2,
         "a request reset wasn't sent once more, or was sent more"
     );
+    // The 502 is said on the reset that told it to calm down, not on some
+    // other line of the log, and read as CADENCE reads it.
     let said = relay.said();
-    assert!(
-        said.contains("pi is answered 502"),
-        "a request told to calm down as it went again wasn't said as a 502: {said}"
+    assert_eq!(
+        lines_reading(
+            &said,
+            "the origin reset a request on connection ",
+            " cancelled on it: http2 error: stream error received: detected excessive load \
+             generating behavior; pi is answered 502",
+        )
+        .count(),
+        1,
+        "a request told to calm down as it went again wasn't said as a 502 on its reset, \
+         once: {said}"
+    );
+    assert_eq!(
+        as_cadence_counts(&said),
+        (2, 1),
+        "CADENCE wouldn't count a reset sent once more, then one answered 502: {said}"
     );
 }
 
@@ -1929,10 +1942,28 @@ async fn a_request_the_origin_resets_twice_goes_direct_and_retires_its_connectio
         said.contains("the origin reset a request on connection 0.0, so it's retired"),
         "the reset, or the connection it came on, went unsaid: {said}"
     );
-    assert!(
-        said.contains("connection 0.1, kept, as one was retired lately"),
-        "the second reset's connection wasn't said as kept: {said}"
-    );
+    // Each reset says its own body's size and how long since it went,
+    // straight after how its connection fared, so a size or a time from
+    // another line can't pass for it.
+    for (connection, fared) in [
+        ("0.0", "so it's retired"),
+        ("0.1", "kept, as one was retired lately"),
+    ] {
+        let opens = format!(
+            "connection {connection}, {fared}, its {} bytes handed over ",
+            SECRET_BODY.len()
+        );
+        let before = said
+            .lines()
+            .find_map(|line| line.split_once(opens.as_str()))
+            .and_then(|(_, rest)| rest.split_once(" s before, after "))
+            .and_then(|(seconds, _)| seconds.parse::<f64>().ok());
+        assert!(
+            before.is_some_and(|seconds| seconds < LISTENS_WITHIN.as_secs_f64()),
+            "the reset on {connection} didn't say its body's size and a time since it went \
+             within the test's own: {said}"
+        );
+    }
     assert!(
         said.contains("pi goes directly") && !said.contains("pi is answered 502"),
         "a request reset twice wasn't said as sent direct: {said}"
@@ -2636,14 +2667,29 @@ async fn a_request_a_goodbye_saying_to_calm_down_left_out_is_answered_502() {
         "a request told to calm down was sent again"
     );
     let said = relay.said();
+    let goodbyes: Vec<&str> = lines_reading(
+        &said,
+        "the origin left a request out of its goodbye on connection ",
+        "; pi is answered 502",
+    )
+    .collect();
     assert_eq!(
-        said.lines()
-            .filter(|line| line.contains("out of its goodbye")
-                && line.contains("so it's let go")
-                && line.contains("pi is answered 502"))
-            .count(),
+        goodbyes.len(),
         ASKED_IN_A_ROW,
-        "a goodbye saying to calm down wasn't said, its connection let go: {said}"
+        "a goodbye saying to calm down wasn't said once for each request: {said}"
+    );
+    assert!(
+        goodbyes
+            .iter()
+            .all(|line| line.contains(", so it's let go, ")),
+        "a connection a goodbye saying to calm down ended wasn't let go: {said}"
+    );
+    // CADENCE doesn't yet count a goodbye as a reset, which is its own to
+    // change, so only its 502s are held to here.
+    assert_eq!(
+        as_cadence_counts(&said).1,
+        ASKED_IN_A_ROW,
+        "CADENCE wouldn't count one 502 for each request a goodbye left out: {said}"
     );
     assert!(
         !said.contains(" is sent again on "),
@@ -2787,7 +2833,7 @@ async fn a_reset_saying_to_calm_down_is_a_502_and_goes_no_more() {
     let host = origin.address.to_string();
     let relay = Relay::start(&format!("https://{host}"), &origin.roots, 2);
 
-    let got = ask(&relay.socket, request(&host, "/calm-down", b"")).await;
+    let got = ask(&relay.socket, request(&host, "/calm-down", b"hello")).await;
 
     assert_eq!(
         got.status,
@@ -2799,11 +2845,27 @@ async fn a_reset_saying_to_calm_down_is_a_502_and_goes_no_more() {
         1,
         "a request reset saying to calm down was sent again"
     );
+    // One line says it all, in the words CADENCE's fixtures copy, so an h2
+    // that rewords its reason or a change to how causes are joined fails
+    // here rather than leaving those fixtures reading a line no journal
+    // holds.
     let said = relay.said();
-    assert!(
-        said.contains("the origin reset a request on connection 0.0, so it's retired")
-            && said.contains("pi is answered 502"),
-        "the reset went unsaid: {said}"
+    assert_eq!(
+        lines_reading(
+            &said,
+            "the origin reset a request on connection 0.0, so it's retired, its 5 bytes handed \
+             over ",
+            " cancelled on it: http2 error: stream error received: detected excessive load \
+             generating behavior; pi is answered 502",
+        )
+        .count(),
+        1,
+        "the reset wasn't said once, on one line with its size, its cause and its 502: {said}"
+    );
+    assert_eq!(
+        as_cadence_counts(&said),
+        (1, 1),
+        "CADENCE wouldn't count one reset and one 502: {said}"
     );
 }
 
@@ -2898,9 +2960,14 @@ async fn a_connection_says_how_many_requests_pi_gave_up_on_it() {
     );
     assert!(left.is_some(), "the relay didn't leave once idle");
     let said = relay.said();
+    // One line says both, so the count is the reset connection's own.
     assert!(
-        said.contains("connection 0.0, so it's retired, after 6 asked and"),
-        "the reset didn't say how many requests its connection carried: {said}"
+        said.lines().any(|line| {
+            line.contains("connection 0.0, so it's retired, its ")
+                && line.contains(" s before, after 6 asked and")
+        }),
+        "the reset didn't say its connection was retired and how many requests it carried: \
+         {said}"
     );
     assert!(
         said.contains("connection 0.0 carried 6 asked, 2 of them cancelled and 0 cut"),
@@ -3257,6 +3324,43 @@ async fn a_stopped_relay_cuts_an_answer_longer_than_its_drain() {
         said_once_after(&said, "so they're cut"),
         "it didn't say its counts once after the cut, saying the cut: {said}"
     );
+}
+
+/// The lines of the relay's log that, past its name, open with `opens` and
+/// end with `ends`, as CADENCE reads a reset: by its opening words for the
+/// count, and by its last for the outcome, so words added before or after
+/// either fail here before they quietly change an hour's count there. A
+/// test counts them, since a line said twice is counted twice there too.
+fn lines_reading<'a>(
+    said: &'a str,
+    opens: &'a str,
+    ends: &'a str,
+) -> impl Iterator<Item = &'a str> {
+    said.lines()
+        .map(past_the_name)
+        .filter(move |line| line.starts_with(opens) && line.ends_with(ends))
+}
+
+/// The resets and the 502s in `said` as CADENCE's hour counts pi's, by
+/// every line of any shape, so a second line saying either, which a test
+/// reading its own line's shape can't see, is counted here as it is there.
+fn as_cadence_counts(said: &str) -> (usize, usize) {
+    let lines = || said.lines().map(past_the_name);
+    let resets = lines()
+        .filter(|line| line.starts_with("the origin reset a request"))
+        .count();
+    let answered_502 = lines()
+        .filter(|line| {
+            line.contains("so pi is answered 502: ") || line.ends_with("; pi is answered 502")
+        })
+        .count();
+    (resets, answered_502)
+}
+
+/// A line of the relay's log past its name, as CADENCE reads it: one
+/// without the name is read whole.
+fn past_the_name(line: &str) -> &str {
+    line.strip_prefix("model-relay: ").unwrap_or(line)
 }
 
 /// Whether `said` holds one counts line after `mark`, saying one answer cut.

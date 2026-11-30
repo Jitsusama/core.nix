@@ -118,6 +118,7 @@ fn help() -> Help {
                 .exit(Exit::Failed, "its state couldn't be written"),
         )
         .subcommand(hear::missed::tested::help())
+        .subcommand(hear::aside::help())
 }
 
 /// The flags a subcommand was given, each by its name. The kit has walked
@@ -135,6 +136,7 @@ fn asked(args: &[String]) -> Result<Option<Asked>, Failure> {
     let known: &[&'static str] = match verb.as_str() {
         "hear" => &HEAR_FLAGS,
         "test" => &hear::missed::tested::FLAGS,
+        "aside" => &hear::aside::FLAGS,
         _ => &FLAGS,
     };
     let try_this = format!("pain-points {verb} --help");
@@ -176,6 +178,10 @@ fn main() -> ExitCode {
         };
         if verb == "test" {
             println!("{}", hear::missed::tested::named(&given)?);
+            return Ok(());
+        }
+        if verb == "aside" {
+            println!("{}", hear::aside::set(&given)?);
             return Ok(());
         }
         let home = PathBuf::from(env::var_os("HOME").unwrap_or_default());

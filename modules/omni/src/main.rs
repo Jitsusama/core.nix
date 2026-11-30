@@ -21,6 +21,7 @@ mod table;
 #[cfg(test)]
 mod testing;
 
+use std::ffi::OsString;
 use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::process::{Command, ExitCode};
@@ -45,11 +46,12 @@ fn main() -> ExitCode {
             });
         }
     };
-    let help = commands::help(&table);
+    let typed: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let help = commands::help_for(&table, &typed);
     // A word that isn't text goes to the kit, which refuses it as asked
     // wrongly rather than letting it reach a command.
-    let args: Option<Vec<String>> = std::env::args_os()
-        .skip(1)
+    let args: Option<Vec<String>> = typed
+        .into_iter()
         .map(|arg| arg.into_string().ok())
         .collect();
     match args.map_or(Plan::Kit, |args| resolve::plan(&table, &args)) {

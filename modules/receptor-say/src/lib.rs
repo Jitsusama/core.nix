@@ -22,6 +22,10 @@
 //! - Whose source it is, where that matters, is declared by the machine
 //!   (`Declared`) and compared with what the source itself says, so
 //!   another account's counts are never said in the realm.
+//! - Which owners' changes a receptor may name are declared by the
+//!   machine for its realm (`Owners`), and a name is said only in the
+//!   letters mycelium takes (`named`), so every receptor naming changes
+//!   reads and words them alike.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -236,6 +240,102 @@ impl Speaker {
 
 /// The longest login GitHub gives.
 const LONGEST_LOGIN: usize = 39;
+
+/// The longest owner or repository name mycelium takes.
+pub const LONGEST_NAME: usize = 100;
+
+/// The owners whose changes are a realm's, as the machine declares them,
+/// so a receptor naming changes names only the realm's own and mycelium
+/// can refuse any other.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Owners(Vec<String>);
+
+impl Owners {
+    /// The owners `declared` lists for `realm`, as `realm=owner,owner`
+    /// separated by `;`, less any it lists for another realm too, so an
+    /// owner both claim is named in neither. It's one word, since systemd
+    /// splits an unquoted `Environment=` at whitespace, so a value holding
+    /// any is part of one, a realm's owners perhaps lost, and holds nobody.
+    pub fn of(declared: &str, realm: &str) -> Self {
+        if declared.contains(char::is_whitespace) {
+            return Self(Vec::new());
+        }
+        let listed: Vec<(&str, Vec<&str>)> = declared
+            .split(';')
+            .filter_map(|one| one.split_once('='))
+            .map(|(realm, owners)| (realm, owners.split(',').filter(|o| !o.is_empty()).collect()))
+            .collect();
+        let elsewhere = |owner: &str| {
+            listed.iter().any(|(other, owners)| {
+                *other != realm && owners.iter().any(|o| o.eq_ignore_ascii_case(owner))
+            })
+        };
+        Self(
+            listed
+                .iter()
+                .filter(|(one, _)| *one == realm)
+                .flat_map(|(_, owners)| owners.iter().copied())
+                .filter(|owner| !elsewhere(owner))
+                .map(str::to_owned)
+                .collect(),
+        )
+    }
+
+    /// Whether none is declared, which a receptor reads as undeclared,
+    /// since with none it could name nothing.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether `owner` is one of these, ASCII case aside, as GitHub
+    /// matches one.
+    pub fn hold(&self, owner: &str) -> bool {
+        self.0.iter().any(|one| one.eq_ignore_ascii_case(owner))
+    }
+
+    /// The words naming `items`, each `owner/name#N`, after a receptor's
+    /// counts: each owner that may be named, the declared ones mycelium
+    /// takes and those the items spell, as `--owner` in byte order and
+    /// each once, then each item as `--item` in the order given. The
+    /// owners are named even with no item, so mycelium clears what it
+    /// kept. A declared owner mycelium wouldn't take would make it refuse
+    /// the counts too, so it's left out rather than said. The items are
+    /// passed on as given, so the caller keeps only the realm's own and
+    /// names mycelium takes, as `hold` and `named` tell.
+    pub fn naming(&self, items: &[String]) -> Vec<OsString> {
+        let mut owners: Vec<&str> = self
+            .0
+            .iter()
+            .map(String::as_str)
+            .filter(|owner| named(owner))
+            .collect();
+        owners.extend(
+            items
+                .iter()
+                .filter_map(|item| item.split_once('/'))
+                .map(|(owner, _)| owner),
+        );
+        owners.sort_unstable();
+        owners.dedup();
+        let owners = owners.into_iter().flat_map(|owner| ["--owner", owner]);
+        let items = items.iter().flat_map(|item| ["--item", item.as_str()]);
+        owners.chain(items).map(OsString::from).collect()
+    }
+}
+
+/// Whether `word` is an owner or a repository name as mycelium takes one:
+/// its letters, at most [`LONGEST_NAME`] of them and not dots alone. One
+/// opening with a dash is refused too, since mycelium would read it as a
+/// flag of its own and refuse the counts with it.
+pub fn named(word: &str) -> bool {
+    !word.is_empty()
+        && word.len() <= LONGEST_NAME
+        && !word.starts_with('-')
+        && word.bytes().any(|letter| letter != b'.')
+        && word
+            .bytes()
+            .all(|letter| letter.is_ascii_alphanumeric() || b"-_.".contains(&letter))
+}
 
 /// Whose a source is, as the machine declares it for its realm: compared
 /// with whom the source says it is, so a receptor says only the declared

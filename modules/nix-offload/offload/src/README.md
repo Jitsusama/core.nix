@@ -1,0 +1,15 @@
+# nix-offload's Source
+
+One module for each part of nix-offload: the lender and what it proves of
+its builders (`standing.rs`, `proof.rs`, `lines.rs`), the builds sent there
+and what comes back (`there.rs`, `changed.rs`, `kept.rs`, `passed.rs`), the
+relay to a builder and the ways a copy back takes to it (`relay.rs`,
+`ways.rs`), and the commands Joel and the gates run (`gate.rs`, `queue.rs`,
+`help.rs`). `main.rs` says what each command does and which module holds it.
+
+Many entries because a module with parts of its own is both a file and a
+folder of one name, so the six that have grown parts or tests of their own
+take twelve entries, and each of the rest is one command or one reader that
+`main.rs` calls on its own: grouping them by kind would put a command's
+file away from the folder holding its parts. A part that grows parts of
+its own takes a folder.

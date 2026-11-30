@@ -22,7 +22,7 @@
 
 use std::ffi::OsString;
 
-use receptor_say::{Declared, Source, Speaker, State, Told};
+use receptor_say::{Declared, Owners, Source, Speaker, State, Told, named};
 
 use crate::github::Seen;
 use crate::model::Change;
@@ -38,51 +38,12 @@ const HOUR: u64 = 3_600;
 /// no more than this for a receptor.
 const MOST_ITEMS: usize = 200;
 
-/// The owners whose repositories are the realm's, as the machine declares
-/// them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Owners(Vec<String>);
-
-impl Owners {
-    /// The owners `declared` lists for `realm`, as `realm=owner,owner`
-    /// separated by `;`, less any it lists for another realm too. It's one
-    /// word, since systemd splits an unquoted `Environment=` at whitespace,
-    /// so a value holding any is part of one, a realm's owners perhaps
-    /// lost, and holds nobody.
-    pub fn of(declared: &str, realm: &str) -> Self {
-        if declared.contains(char::is_whitespace) {
-            return Self(Vec::new());
-        }
-        let listed: Vec<(&str, Vec<&str>)> = declared
-            .split(';')
-            .filter_map(|one| one.split_once('='))
-            .map(|(realm, owners)| (realm, owners.split(',').filter(|o| !o.is_empty()).collect()))
-            .collect();
-        let elsewhere = |owner: &str| {
-            listed.iter().any(|(other, owners)| {
-                *other != realm && owners.iter().any(|o| o.eq_ignore_ascii_case(owner))
-            })
-        };
-        Self(
-            listed
-                .iter()
-                .filter(|(one, _)| *one == realm)
-                .flat_map(|(_, owners)| owners.iter().copied())
-                .filter(|owner| !elsewhere(owner))
-                .map(str::to_owned)
-                .collect(),
-        )
-    }
-
-    /// Whether the repository keyed `key` is one of these owners', its
-    /// owner matched as GitHub matches one, ASCII case aside.
-    pub fn hold(&self, key: &str) -> bool {
-        let owner = key
-            .strip_prefix("github:")
-            .and_then(|path| path.split_once('/'))
-            .map(|(owner, _)| owner);
-        owner.is_some_and(|owner| self.0.iter().any(|one| one.eq_ignore_ascii_case(owner)))
-    }
+/// Whether the repository keyed `key` is one of `owners`', its owner
+/// matched as GitHub matches one, ASCII case aside.
+fn holds(owners: &Owners, key: &str) -> bool {
+    key.strip_prefix("github:")
+        .and_then(|path| path.split_once('/'))
+        .is_some_and(|(owner, _)| owners.hold(owner))
 }
 
 /// What the receptor says of what a refresh saw at `now`, in seconds: as
@@ -97,13 +58,13 @@ pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
     let read: Vec<&Change> = seen
         .changes
         .iter()
-        .filter(|(key, _)| owners.hold(key))
+        .filter(|(key, _)| holds(owners, key))
         .flat_map(|(_, changes)| changes)
         .collect();
     let within_the_hour = (now.saturating_sub(HOUR) + 1)..=now;
     let unread = seen.unread.iter().any(|why| {
         why.split_once(": ")
-            .is_some_and(|(key, _)| owners.hold(key))
+            .is_some_and(|(key, _)| holds(owners, key))
     });
     let addressed = count(
         read.iter()
@@ -141,15 +102,13 @@ pub fn asked(seen: &Seen, owners: &Owners, login: &Declared) -> Vec<String> {
     let mut asked: Vec<(u64, String)> = seen
         .changes
         .iter()
-        .filter(|(key, _)| owners.hold(key))
+        .filter(|(key, _)| holds(owners, key))
         .flat_map(|(_, changes)| changes)
         .filter(|change| change.review_asked_of.iter().any(|one| login.is(one)))
         .filter_map(|change| {
             let github = change.github.as_ref()?;
             let item = spelled(&github.url, github.number)?;
-            owners
-                .hold(&format!("github:{item}"))
-                .then_some((change.updated_at, item))
+            holds(owners, &format!("github:{item}")).then_some((change.updated_at, item))
         })
         .collect();
     // Each change's newest first, so the one kept of two is the newest.
@@ -179,23 +138,6 @@ fn spelled(url: &str, number: u64) -> Option<String> {
     sound.then(|| format!("{owner}/{name}#{number}"))
 }
 
-/// Whether `word` is an owner or a repository name as mycelium takes one:
-/// its letters, at most [`LONGEST_NAME`] of them and not dots alone. One
-/// opening with a dash is refused too, since mycelium would read it as a
-/// flag of its own and refuse the counts with it.
-fn named(word: &str) -> bool {
-    !word.is_empty()
-        && word.len() <= LONGEST_NAME
-        && !word.starts_with('-')
-        && word.bytes().any(|letter| letter != b'.')
-        && word
-            .bytes()
-            .all(|letter| letter.is_ascii_alphanumeric() || b"-_.".contains(&letter))
-}
-
-/// The longest owner or repository name mycelium takes.
-const LONGEST_NAME: usize = 100;
-
 /// How many there are, as mycelium counts.
 fn count<T>(items: impl Iterator<Item = T>) -> u64 {
     u64::try_from(items.count()).unwrap_or(u64::MAX)
@@ -222,7 +164,7 @@ impl Receptor {
     ) -> Option<Self> {
         let realm = realm?.into_string().ok()?;
         let owners = Owners::of(&owners?.into_string().ok()?, &realm);
-        if owners.0.is_empty() {
+        if owners.is_empty() {
             return None;
         }
         Some(Self {
@@ -250,39 +192,16 @@ impl Receptor {
             .arguments_with(told, EVERY, pid, self.items(seen, told.state))
     }
 
-    /// The words naming the changes asking review, after the counts: each
-    /// owner that may be named, the declared ones mycelium takes and those
-    /// the items spell (each one of the declared, ASCII case aside), as
-    /// `--owner`, then each change as `--item`. The owners are
-    /// named even with no item, so mycelium clears what it kept. None is
-    /// said while a repository went unread, since its changes are then
-    /// missing rather than closed, and clearing them would feed every cell
-    /// again once the read came back.
+    /// The words naming the changes asking review, after the counts, as
+    /// `Owners::naming` words them; each item's owner is one of the
+    /// declared, ASCII case aside. None is said while a repository went
+    /// unread, since its changes are then missing rather than closed, and
+    /// clearing them would feed every cell again once the read came back.
     fn items(&self, seen: &Seen, state: State) -> Vec<OsString> {
         if state == State::Failing {
             return Vec::new();
         }
-        let asked = asked(seen, &self.owners, &self.login);
-        // A declared owner mycelium wouldn't take would make it refuse the
-        // counts too, so it's left out rather than said.
-        let mut owners: Vec<&str> = self
-            .owners
-            .0
-            .iter()
-            .map(String::as_str)
-            .filter(|owner| named(owner))
-            .collect();
-        owners.extend(
-            asked
-                .iter()
-                .filter_map(|item| item.split_once('/'))
-                .map(|(o, _)| o),
-        );
-        owners.sort_unstable();
-        owners.dedup();
-        let owners = owners.into_iter().flat_map(|owner| ["--owner", owner]);
-        let items = asked.iter().flat_map(|item| ["--item", item.as_str()]);
-        owners.chain(items).map(OsString::from).collect()
+        self.owners.naming(&asked(seen, &self.owners, &self.login))
     }
 
     /// Says what a refresh saw at `now`.

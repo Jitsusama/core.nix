@@ -16,7 +16,9 @@
 //! to watch, and searching Slack when Joel asks is
 //! [`search`]'s, which that program answers over the socket it holds as
 //! Slack's daemon ([`daemon`]), beside each message wanting Joel, held
-//! until he's read it in Slack ([`messages`]).
+//! until he's read it in Slack ([`messages`]). Each round also says
+//! Slack's receptor to the realm's mycelium node, naming each change a
+//! waiting message links to ([`receptor`]).
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -32,6 +34,7 @@ pub mod message_rows;
 pub mod messages;
 pub mod person;
 pub mod posted;
+pub mod receptor;
 pub mod rows;
 pub mod search;
 pub mod unreads;
@@ -850,6 +853,20 @@ pub fn plain(text: &str, names: &[(&str, &str)]) -> String {
         .replace("&gt;", ">")
         .replace("&amp;", "&");
     cut(out.trim(), LONGEST)
+}
+
+/// Each web address a message's markup links to, in order: the target of
+/// each `<https://...>` or `<https://...|label>`, never its label, which
+/// a sender writes as they please. `&amp;` in it is Slack's own escape,
+/// so it's read back as `&`.
+pub fn links(text: &str) -> Vec<String> {
+    text.split('<')
+        .skip(1)
+        .filter_map(|piece| piece.split_once('>'))
+        .map(|(inside, _)| inside.split_once('|').map_or(inside, |(target, _)| target))
+        .filter(|target| target.starts_with("https://"))
+        .map(|target| target.replace("&amp;", "&"))
+        .collect()
 }
 
 /// What one piece of Slack's markup, between `<` and `>`, shows as.

@@ -1,8 +1,8 @@
 // The node weaves networks of ties from who works with whom (its `woven`
 // kind): these prove the map keeps each as its name, title, cells and
-// bridges, joins its cells by their strongest ties, each cell's eight
-// unless that leaves one with none, and reads a node too old to weave
-// them as one that says nothing.
+// bridges, one network to a name, joins its cells by their strongest ties,
+// each cell's eight unless that leaves one with none, and reads a node too
+// old to weave them as one that says nothing.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -72,6 +72,32 @@ it("a woven record with no name, or fewer than two cells, is no network", () => 
   const { name: _name, ...nameless } = woven("kite", ["KITE01", "KITE02"]);
   const heard = told([], [], [nameless, woven("tern", ["TERN01"])]);
   assert.deepEqual(nowOf(heard, AT).woven, []);
+});
+
+it("two woven records of one name draw one network, the larger, else the first", () => {
+  // The node keys each record apart, so one name may come under two keys.
+  const again = (record: ReturnType<typeof woven>, at: number) => ({
+    ...record,
+    key: `${record.key}-${at}`,
+  });
+  const heard = told(
+    [],
+    [],
+    [
+      woven("osprey", ["OSPREY", "TERN01"]),
+      again(woven("osprey", ["OSPREY", "TERN01", "GULL01"]), 2),
+      again(woven("osprey", ["OSPREY", "PUFFIN", "HERON1"]), 3),
+      woven("skiff", ["SKIFF1", "DORY01"]),
+      again(woven("skiff", ["SKIFF1", "KETCH1"]), 2),
+    ],
+  );
+  assert.deepEqual(
+    nowOf(heard, AT).woven?.map(({ name, cells }) => [name, cells]),
+    [
+      ["ties.osprey", ["OSPREY", "TERN01", "GULL01"]],
+      ["ties.skiff", ["SKIFF1", "DORY01"]],
+    ],
+  );
 });
 
 it("a cell of a network of ties with room is joined by its eight strongest ties", () => {

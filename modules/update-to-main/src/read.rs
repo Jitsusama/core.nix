@@ -20,6 +20,7 @@
 
 use crate::config::{Config, Hosted};
 use crate::git::{self, Repo};
+use crate::limit::{FAILED_ANSWER, rate_limited};
 use crate::run::{self, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -113,8 +114,9 @@ pub fn read(
 /// failures are passed on in the host's own words: neither reads as the
 /// host not knowing the commit, so the hold stays untold either way. A
 /// second ask answered 401 or 403 says the token was refused, so the stop
-/// says so rather than send a person after the host; a 403 may be a rate
-/// limit too, which the code it names lets a person tell.
+/// says so rather than send a person after the host. A 403 that carries
+/// the host's rate-limit headers is a limit, not a refusal, so the stop
+/// says the limit stopped it and leaves the token out of it.
 pub fn holds(
     config: &Config,
     api: &str,
@@ -129,6 +131,15 @@ pub fn holds(
             .map_err(|shown| (refused_token(&shown), shown));
         match shown {
             Ok(seen) if seen["sha"].as_str() == Some(head) => failure,
+            Err((Some("403"), shown)) if rate_limited(&shown) => Failure {
+                why: format!(
+                    "the host's rate limit stopped it showing main at {} (it answered 403), \
+                     so its word on {} can't be read until the limit lifts",
+                    git::short(head),
+                    git::short(commit)
+                ),
+                lines: failure.lines.into_iter().chain(shown.lines).collect(),
+            },
             Err((Some(code), shown)) => Failure {
                 why: format!(
                     "the host refused the account's token ({code}) when asked for main at {}, \
@@ -491,8 +502,10 @@ impl<'a> Host<'a> {
                 "Accept: application/json",
                 // Which answer failed, and how, for the journal: curl's
                 // own error doesn't say which of its parallel asks it was.
+                // The second line keeps the rate-limit headers, since a
+                // limit and a refused token are both answered 403.
                 "--write-out",
-                "%{onerror}%{url} answered %{http_code}\n",
+                FAILED_ANSWER,
             ]
             .map(OsString::from),
         );

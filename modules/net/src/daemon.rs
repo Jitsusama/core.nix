@@ -129,16 +129,7 @@ pub fn run() -> Result<(), String> {
     let mut eero_stamp = awake::Stamp::default();
     let mut switch_stamp = awake::Stamp::default();
     loop {
-        let now = time::now();
         let heard = read_eero(&eero);
-        let eero_age = aged(
-            &mut eero_stamp,
-            heard.as_ref().ok().and_then(eero::stamp),
-            now,
-        );
-        let switch = read_switch(Path::new(switch::REPORT));
-        let switch_at = switch.as_ref().ok().map(|report| report.read_at);
-        let switch_age = aged(&mut switch_stamp, switch_at, now);
         let receivers = heard
             .as_ref()
             .map(sony::listed)
@@ -163,10 +154,22 @@ pub fn run() -> Result<(), String> {
         let televisions = samsung::ask(&mut tvs, &heard, |address| {
             read_television(&at_home, address)
         });
+        let modem = read_modem(&agent);
+        let switch = read_switch(Path::new(switch::REPORT));
+        // Taken once every read is in, so the round's time and the ages it
+        // judges never lead what they stamp, however long a read waited.
+        let now = time::now();
+        let eero_age = aged(
+            &mut eero_stamp,
+            heard.as_ref().ok().and_then(eero::stamp),
+            now,
+        );
+        let switch_at = switch.as_ref().ok().map(|report| report.read_at);
+        let switch_age = aged(&mut switch_stamp, switch_at, now);
         let said = Said {
             eero: heard,
             eero_age,
-            modem: read_modem(&agent),
+            modem,
             switch,
             switch_age,
             receivers,

@@ -101,9 +101,11 @@ pub struct Measured {
     pub p95: Option<Duration>,
     /// The share of echoes lost, in percent.
     pub lost: f64,
-    /// Frames sent again and frames lost, per hundred sent.
-    pub retried: f64,
-    pub failed: f64,
+    /// Frames sent again and frames lost, per hundred sent, or unknown
+    /// where the kernel's counts of both never moved since the card joined
+    /// (`filled`). Each is said in the journal alone, never judged by.
+    pub retried: Option<f64>,
+    pub failed: Option<f64>,
     pub signal: Option<i32>,
     /// What the card moved both ways over the span, in Mbit/s, where the
     /// kernel says.
@@ -344,13 +346,14 @@ impl Measures {
             }
         }
         let (sent, retries, failed) = sent_since(&counts);
+        let filled = filled(&counts);
         Some(Measured {
             echoes: echoes.len(),
             p50,
             p95,
             lost,
-            retried: per_hundred(retries, sent),
-            failed: per_hundred(failed, sent),
+            retried: filled.then(|| per_hundred(retries, sent)),
+            failed: filled.then(|| per_hundred(failed, sent)),
             signal: counts.last().and_then(|counts| counts.signal),
             moving: moving(&kept.counts, now),
             // The most it sent at, since rate control may drop a quiet
@@ -949,17 +952,21 @@ fn said(
     } else {
         ""
     };
+    let frames = match (measured.retried, measured.failed) {
+        (Some(retried), Some(failed)) => {
+            format!("{retried:.2} in 100 frames sent again, {failed:.2} lost")
+        }
+        _ => "frames sent again and lost unknown, uncounted since it joined".into(),
+    };
     format!(
         "{} on {}: gateway {} at p50, {} at p95, {:.1}% of {} echoes lost{video}; \
-         {:.2} in 100 frames sent again, {:.2} lost; signal {signal}{moving}{own}{}",
+         {frames}; signal {signal}{moving}{own}{}",
         on.card,
         on.point,
         ms(best.p50),
         ms(best.p95),
         best.lost,
         best.echoes,
-        measured.retried,
-        measured.failed,
         if call { ", during a call" } else { "" },
     )
 }
@@ -1110,6 +1117,20 @@ fn sent_since(counts: &[Counts]) -> (usize, usize, usize) {
         totals.2 += usize::try_from(failed).unwrap_or(usize::MAX);
     }
     totals
+}
+
+/// Whether the kernel's counts of frames sent again and lost are counted
+/// at all, as their latest reading says: each counts from the card's join,
+/// so one where neither has moved since is a driver's unfilled zero, not a
+/// measurement. iwlwifi's said 0 sent again and 0 lost through the 29 Nov
+/// 2026 spell that lost a card 15 to 33% of its echoes, and on every
+/// minute before it, where a driver that counts them counts a retry within
+/// a few frames of any real air. A span whose counts didn't move, after a
+/// count that did, is a real zero.
+fn filled(counts: &[Counts]) -> bool {
+    counts
+        .last()
+        .is_some_and(|last| last.retries > 0 || last.failed > 0)
 }
 
 /// `part` of `whole`, per hundred; none of nothing is none.
@@ -1394,8 +1415,8 @@ pub(crate) mod tests {
             p50: None,
             p95: None,
             lost: 0.0,
-            retried: 0.0,
-            failed: 0.0,
+            retried: Some(0.0),
+            failed: Some(0.0),
             signal: None,
             moving: Some(12),
             room: Some(286),
@@ -1421,8 +1442,8 @@ pub(crate) mod tests {
             p50: Some(ms(6)),
             p95: Some(ms(143)),
             lost: 0.0,
-            retried: 0.0,
-            failed: 0.0,
+            retried: Some(0.0),
+            failed: Some(0.0),
             signal: Some(-36),
             moving: Some(52),
             room: Some(1200),
@@ -1647,8 +1668,8 @@ pub(crate) mod tests {
             p50: Some(Duration::from_micros(5_100)),
             p95: Some(ms(15)),
             lost: 0.0,
-            retried: 1.25,
-            failed: 0.0,
+            retried: Some(1.25),
+            failed: Some(0.0),
             signal: Some(-47),
             moving: None,
             room: None,
@@ -2078,13 +2099,13 @@ pub(crate) mod tests {
         let measured = kept.of(DESK, start + Duration::from_secs(60));
         let measured = measured.expect("an access point counted on is measured");
         assert!(
-            (measured.retried - 5.0).abs() < 1e-9,
-            "100 again of 2,000: {}",
+            near(measured.retried, 5.0),
+            "100 again of 2,000: {:?}",
             measured.retried
         );
         assert!(
-            (measured.failed - 0.2).abs() < 1e-9,
-            "4 lost of 2,000: {}",
+            near(measured.failed, 0.2),
+            "4 lost of 2,000: {:?}",
             measured.failed
         );
         assert_eq!(measured.signal, Some(-47), "the latest signal is said");
@@ -2100,14 +2121,75 @@ pub(crate) mod tests {
         let measured = kept.of(DESK, start + Duration::from_secs(20));
         let measured = measured.expect("an access point counted on is measured");
         assert!(
-            (measured.retried - 2.0).abs() < 1e-9,
-            "20 again of 1,000: {}",
+            near(measured.retried, 2.0),
+            "20 again of 1,000: {:?}",
             measured.retried
         );
         assert!(
-            (measured.failed - 0.2).abs() < 1e-9,
-            "2 lost of 1,000: {}",
+            near(measured.failed, 0.2),
+            "2 lost of 1,000: {:?}",
             measured.failed
+        );
+    }
+
+    /// Whether a figure is known and within rounding of `to`.
+    fn near(figure: Option<f64>, to: f64) -> bool {
+        figure.is_some_and(|figure| (figure - to).abs() < 1e-9)
+    }
+
+    #[test]
+    fn counts_that_never_moved_since_the_join_are_unknown_not_zero() {
+        let start = Instant::now();
+        let mut kept = Measures::default();
+        // As iwlwifi counted through the 29 Nov 2026 spell: frames sent,
+        // none ever sent again or lost.
+        kept.counted(DESK, start, counts(40_000, 0, 0));
+        kept.counted(DESK, start + Duration::from_secs(60), counts(46_000, 0, 0));
+        let measured = kept.of(DESK, start + Duration::from_secs(60));
+        let measured = measured.expect("an access point counted on wasn't measured");
+        let line = said(&joined(DESK), (&measured, &measured), None, false);
+
+        assert_eq!(
+            measured.retried, None,
+            "a count never moved since the join read as known"
+        );
+        assert_eq!(
+            measured.failed, None,
+            "a count never moved since the join read as known"
+        );
+        assert!(
+            line.contains("; frames sent again and lost unknown, uncounted since it joined;"),
+            "counts never moved since the join weren't said unknown: {line}"
+        );
+    }
+
+    #[test]
+    fn counts_that_moved_before_the_span_but_not_in_it_are_a_real_zero() {
+        let start = Instant::now();
+        let mut kept = Measures::default();
+        kept.counted(DESK, start, counts(40_000, 812, 3));
+        kept.counted(
+            DESK,
+            start + Duration::from_secs(60),
+            counts(46_000, 812, 3),
+        );
+        let measured = kept.of(DESK, start + Duration::from_secs(60));
+        let measured = measured.expect("an access point counted on wasn't measured");
+        let line = said(&joined(DESK), (&measured, &measured), None, false);
+
+        assert!(
+            near(measured.retried, 0.0),
+            "a real zero again: {:?}",
+            measured.retried
+        );
+        assert!(
+            near(measured.failed, 0.0),
+            "a real zero lost: {:?}",
+            measured.failed
+        );
+        assert!(
+            line.contains("; 0.00 in 100 frames sent again, 0.00 lost;"),
+            "counts that moved since the join weren't said as their real zero: {line}"
         );
     }
 

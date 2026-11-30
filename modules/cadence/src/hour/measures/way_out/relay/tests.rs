@@ -1,9 +1,13 @@
 use super::super::super::by_key;
 use super::*;
 
+/// A reset as model-relay's `said_reset` writes it since it says the body's
+/// size and the seconds since it went; `RESET_AGAIN` keeps the shape from
+/// before, which a journal across the switch holds too.
 const RESET: &str = "model-relay: the origin reset a request on connection 0.407, kept, as one \
-                     was retired lately, after 60 asked and 6 cancelled on it: http2 error: \
-                     stream error received: unspecific protocol error detected; pi goes directly";
+                     was retired lately, its 48213 bytes handed over 0.8 s before, after 60 \
+                     asked and 6 cancelled on it: http2 error: stream error received: \
+                     unspecific protocol error detected; pi goes directly";
 const RESET_AGAIN: &str = "model-relay: the origin reset a request on connection 2.410, already \
                            out of use, after 55 asked and 8 cancelled on it: http2 error: stream \
                            error received: unspecific protocol error detected; it goes once \
@@ -20,15 +24,48 @@ const ANSWERED_RESET: &str = "model-relay: a request couldn't be carried, so pi 
 
 /// A reset the relay answers 502 rather than sending direct, as
 /// model-relay's `said_reset` writes it: its outcome last, after a `; `.
+/// Its cause says to calm down, the origin's verdict, since a refused
+/// stream goes once more and then direct, never to a 502.
 const RESET_ANSWERED: &str = "model-relay: the origin reset a request on connection 1.12, kept, \
-                              after 40 asked and 2 cancelled on it: http2 error: stream error \
-                              received: refused stream before processing any application logic; \
-                              pi is answered 502";
+                              as one was retired lately, its 2048 bytes handed over 12.4 s \
+                              before, after 40 asked and 2 cancelled on it: http2 error: stream \
+                              error received: detected excessive load generating behavior; pi \
+                              is answered 502";
 
 const UNTAKEN: &str = "model-relay: a request reset on connection 0.272 couldn't be sent again, \
                        as no other connection would take it; pi goes directly";
 const CLOSED: &str =
     "model-relay: connection 1.432 carried 56 asked, 11 of them cancelled and 0 cut";
+
+// A reset said in the shape from before the relay said a body's size, and
+// the same reset said after, read as one cause and one outcome, since a
+// journal across the switch that brought the size in holds both.
+#[test]
+fn a_reset_reads_the_same_with_its_bodys_size_or_without() {
+    let before = "model-relay: the origin reset a request on connection 0.407, kept, as one was \
+                  retired lately, after 60 asked and 6 cancelled on it: http2 error: stream \
+                  error received: unspecific protocol error detected; pi goes directly";
+    let read = tallied(&[before, RESET].join("\n"));
+    assert_eq!(read.resets, 2, "a reset in either shape went uncounted");
+    assert_eq!(
+        read.reset_why.into_iter().collect::<Vec<_>>(),
+        [(
+            "http2 error: stream error received: unspecific protocol error detected".to_owned(),
+            2
+        )],
+        "the two shapes read as different causes"
+    );
+    assert_eq!(
+        read.direct_why.values().sum::<usize>(),
+        2,
+        "a reset in either shape wasn't read as sent direct"
+    );
+    assert_eq!(
+        read.direct_why.len(),
+        1,
+        "the two shapes read as different outcomes"
+    );
+}
 
 /// The relay's ten-minute tally, `asked` since it started.
 fn tally(asked: u64) -> String {
@@ -82,9 +119,10 @@ fn each_line_counts_toward_what_it_says() {
 const LENT_ANSWERED: [&str; 5] = [
     "model-relay: a request couldn't be carried, so the lend's request is answered 502: \
      connection error: connection reset",
-    "model-relay: the origin reset a request on connection 1.12, kept, after 40 asked and 2 \
-     cancelled on it: http2 error: stream error received: refused stream before processing any \
-     application logic; the lend's request is answered 502",
+    "model-relay: the origin reset a request on connection 1.12, kept, as one was retired \
+     lately, its 2048 bytes handed over 12.4 s before, after 40 asked and 2 cancelled on it: \
+     http2 error: stream error received: detected excessive load generating behavior; the \
+     lend's request is answered 502",
     "model-relay: 4 of the lend's requests already go alone, so one more is answered 502",
     "model-relay: the lend's request had no connection to go alone on, so it's answered 502",
     "model-relay: the lend's request went alone on connection 4.17 and couldn't be carried, so \
@@ -102,8 +140,8 @@ fn the_lends_502s_count_with_pis_under_their_own_causes() {
         [
             "2 on connection error: connection reset",
             "1 on 4 of the lend's requests already go alone",
-            "1 on http2 error: stream error received: refused stream before processing any \
-             application logic",
+            "1 on http2 error: stream error received: detected excessive load generating \
+             behavior",
         ],
         "the lend's 502s group by their causes, the most first"
     );
@@ -151,8 +189,8 @@ fn a_reset_answered_502_is_counted_under_its_resets_own_error() {
     assert_eq!(
         by_key(&measures, ANSWERED_502).behind,
         [
-            "2 on http2 error: stream error received: refused stream before processing any \
-          application logic"
+            "2 on http2 error: stream error received: detected excessive load generating \
+             behavior"
         ],
         "a reset's 502 is grouped apart from its own outcome"
     );

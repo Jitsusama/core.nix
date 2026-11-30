@@ -194,7 +194,7 @@ pub fn lock(state: &Path) -> Result<std::fs::File, String> {
 /// The history's lock, or nothing while something else holds it. A
 /// state folder that can't be made or opened is its own error, so a wait
 /// for the lock never waits out a fault nothing will mend.
-fn taken(state: &Path) -> Result<Option<std::fs::File>, String> {
+pub(crate) fn taken(state: &Path) -> Result<Option<std::fs::File>, String> {
     std::fs::create_dir_all(state)
         .map_err(|error| format!("making {}: {error}", state.display()))?;
     let path = state.join("lock");
@@ -828,7 +828,21 @@ fn doer(config: &Config, wake: Sender<Wake>) -> Doer {
         Act::Go(session) => Ok(crate::go::go(&registry, &session)?),
         Act::Launch(command) => acts::launch(&command),
         Act::Expect(key) => {
-            let held = History::open(&history)?;
+            // Never built here: the run holds this history open, so one set
+            // aside from under it would leave the run writing to the file
+            // moved away. The run builds it again as it next starts.
+            let held = History::open_taking(&history, || Ok(None::<()>)).map_err(|why| {
+                if why.contains(crate::history::ONLY_THE_HOLDER) {
+                    format!(
+                        "the history at {} doesn't read, so nothing is marked; \
+                         the watch builds it again as it next starts, as after \
+                         systemctl --user restart spend-watch",
+                        history.display()
+                    )
+                } else {
+                    why
+                }
+            })?;
             crate::findings::mark(&held, &key, time::now())?;
             // Nobody waits on the refresh's answer: the act is done.
             let (reply, _) = mpsc::channel();
@@ -2267,5 +2281,38 @@ mod tests {
             ],
             "a step wasn't charged only what was used since the one before it"
         );
+    }
+
+    // A mark the shell asks for while the run holds the history open never
+    // sets it aside from under that run: it's refused, saying the watch
+    // builds it again as it next starts.
+    #[test]
+    fn a_mark_leaves_a_damaged_history_to_the_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let config: Config = serde_json::from_value(serde_json::json!({
+            "sessions": "/s", "runs": "/r", "registry": "/g",
+            "quests": "/q", "state": dir.path(),
+        }))
+        .unwrap();
+        let damaged = b"not a history, though it holds what one did".repeat(200);
+        std::fs::write(config.history(), &damaged).unwrap();
+        let (wake, _heard) = mpsc::channel();
+        let refused = doer(&config, wake)(Act::Expect("burn:s1".into()))
+            .expect_err("a mark built a history beside the run");
+        assert!(
+            refused.contains("the watch builds it again as it next starts")
+                && refused.contains("systemctl --user restart spend-watch"),
+            "the refusal didn't say who builds it, and how to start that: {refused}"
+        );
+        assert_eq!(
+            std::fs::read(config.history()).unwrap(),
+            damaged,
+            "the damaged history was moved or written over"
+        );
+        let left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["history.db"], "a mark set the history aside");
     }
 }

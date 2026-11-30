@@ -39,7 +39,8 @@ fn starting() -> MutexGuard<'static, ()> {
 /// commit's tree is `tree`'s, or `basetree`; asked to verify it, as keeping
 /// by tree does, git gives `tree.<commit>`'s, or one of the commit's own;
 /// the change from the base
-/// is `diff`, and the base holds the paths `based` lists.
+/// is `diff`, and the base holds the paths `based` lists. A commit's
+/// `flake.lock` is `lock.<commit>`, once a test writes it.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -68,7 +69,11 @@ case "$1" in
         if [ -n "$7" ]; then cat "$STAND_IN/diff.between" 2>/dev/null
         else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
       cat-file) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
-      show) cat "$STAND_IN/quarantine.json" 2>/dev/null || exit 128 ;;
+      show)
+        case "$4" in
+          *:flake.lock) cat "$STAND_IN/lock.${4%%:*}" 2>/dev/null || exit 128 ;;
+          *) cat "$STAND_IN/quarantine.json" 2>/dev/null || exit 128 ;;
+        esac ;;
     esac ;;
 esac
 "#;
@@ -82,7 +87,10 @@ esac
 /// derivations waits for another to be under way beside it before
 /// answering, and fails if none comes within ten seconds. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
-/// build has begun, failing if none begins within ten seconds. Asked how many
+/// build has begun, failing if none begins within ten seconds. Once a test
+/// writes `builds-meet`, a build waits for another under way beside it,
+/// leaving `builds-met` once one is, and fails if none comes within ten
+/// seconds. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -102,6 +110,21 @@ case "$1" in
     shift
     echo "$@" | sed 's/ --option pure-eval true --option accept-flake-config false//' \
       >> "$STAND_IN/built"
+    if [ -e "$STAND_IN/builds-meet" ]; then
+      mkdir "$STAND_IN/building.$$"
+      tries=0
+      until [ -e "$STAND_IN/builds-met" ]; do
+        if [ "$(find "$STAND_IN" -maxdepth 1 -name 'building.*' | wc -l)" -ge 2 ]; then
+          touch "$STAND_IN/builds-met"; break
+        fi
+        tries=$((tries + 1))
+        if [ "$tries" -ge 200 ]; then
+          rmdir "$STAND_IN/building.$$"; echo "built in turn" >&2; exit 1
+        fi
+        sleep 0.05
+      done
+      rmdir "$STAND_IN/building.$$"
+    fi
     exec 3>&2
     for word in "$@"; do
       while read -r check; do
@@ -184,8 +207,13 @@ echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
 /// nix-store as changed-checks asks it what takes the flake's source in:
 /// what `referrers` lists, once a test writes it, and else nothing; and,
 /// once asked of the copy of the source `nix store add` names, what
-/// `copy-referrers` lists too.
+/// `copy-referrers` lists too. Asked where a source with a NAR hash sits,
+/// it says `fixed.<hash>`, once a test writes it.
 const NIX_STORE: &str = r#"#!/bin/sh
+if [ "$1" = --print-fixed-path ]; then
+  cat "$STAND_IN/fixed.$4" 2>/dev/null || exit 1
+  exit 0
+fi
 [ "$1 $2" = "--query --referrers-closure" ] || exit 1
 shift 2
 cat "$STAND_IN/referrers" 2>/dev/null
@@ -365,6 +393,10 @@ const TRACE: &str = r#"openat(AT_FDCWD</tmp>, "SOURCE/flake.nix", O_RDONLY) = 7<
 4243 openat(AT_FDCWD</tmp>, "SOURCE/listed", O_RDONLY|O_DIRECTORY) = 8<SOURCE/listed>
 4243 getdents64(8<SOURCE/listed>, 0x5555 /* 3 entries */, 32768) = 80
 "#;
+
+/// How a check built here is asked for, before its builders and targets:
+/// failed after an hour of silence, as nix-offload's `there` asks too.
+const BUILT: &str = "--no-link --max-silent-time 3600 --keep-going -L";
 
 /// Keeping a base, as keep-main asks for it.
 const KEEPING: [&str; 4] = ["--system", "x86_64-linux", "--keep-base", "--here"];

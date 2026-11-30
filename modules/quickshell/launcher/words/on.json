@@ -767,7 +767,10 @@
       "in": "on",
       "name": "Answer",
       "verb": "answer",
-      "glyph": "reply"
+      "glyph": "reply",
+      "said": {
+        "outside": "a look is answered only from your own Return in the launcher"
+      }
     },
     {
       "id": "verb:on:look:clear",

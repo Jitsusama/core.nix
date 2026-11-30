@@ -55,7 +55,7 @@ fn his_own_asks_ship_and_slip_apart_from_the_lists() {
 }
 
 #[test]
-fn a_slipped_date_naming_no_owner_goes_to_the_dates_keeper() {
+fn a_slipped_date_naming_no_owner_says_no_keeper() {
     let mut ownerless: serde_json::Value =
         serde_json::from_str(&ask("nobody's", None, 20 * 3600)).expect("an ask the tests made");
     ownerless["owner"] = "".into();
@@ -66,12 +66,15 @@ fn a_slipped_date_naming_no_owner_goes_to_the_dates_keeper() {
     let slipped = slips(&text, NOW, Tracking::His);
     assert_eq!(
         slipped.behind,
-        ["nobody's · J7XHQN", "his own · Y2YBTS"],
-        "a date naming no owner was filed to none, so put to nobody, or the dates \
-         weren't ordered by when each was due"
+        [
+            "nobody's · no keeper".to_owned(),
+            "his own · Y2YBTS".to_owned()
+        ],
+        "a date naming no owner didn't say no keeper, or the dates weren't ordered \
+         by when each was due"
     );
     assert_eq!(
-        slipped.owner, "J7XHQN",
+        slipped.owner, "no keeper",
         "an ownerless oldest date left the measure no owner to fall back on"
     );
 }

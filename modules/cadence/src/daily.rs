@@ -1,6 +1,7 @@
 //! `cadence day`: reads the day just ended from the machine's records,
 //! keeps it as `day/<date>.json` beside the days before, holds it against
-//! them, writes the note to `day/<date>.txt`, and sends it to the orchestrator.
+//! them, and writes the note to `day/<date>.txt`, sending it whole into no
+//! session: the orchestrator is sent only the lines its own to act on.
 //! Each finding goes into the ledger (findings.rs), and each owner is
 //! told of its new ones.
 //! A program does it, not a session, so the loop costs no model turns.
@@ -112,9 +113,10 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     }
     // Its own line past the note's room, so it crowds out no finding.
     let mut note = judge::note(&today, &judged, before.len(), &late);
-    if let Some(line) = gone::flags(&told.owners, &flagged, told.watcher.as_deref()) {
+    let flags = gone::flags(&told.owners, &flagged, told.watcher.as_deref());
+    if let Some(line) = &flags {
         note.push_str("- ");
-        note.push_str(&line);
+        note.push_str(line);
         note.push_str(".\n");
     }
     match put.len() {
@@ -142,9 +144,28 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         for (to, text) in asks {
             mesh.send(&message(&to, "finding", text))?;
         }
-        mesh.send(&message(orchestrator, "fyi", note))?;
+        if let Some(text) = orchestrators(&today.date, &late, flags.as_deref()) {
+            mesh.send(&message(orchestrator, "finding", text))?;
+        }
     }
     Ok(())
+}
+
+/// The day's lines the orchestrator is the one to act on, the late
+/// findings no hub took and the flags to change for owners gone, or none.
+/// The note itself goes to no session: sent whole, it filled a turn with
+/// lines no one there could act on (WCJQSG, 29 November, under Joel's
+/// word at 19:27: "have them all drinking from a fire hose prevents them
+/// from having focus").
+fn orchestrators(date: &str, late: &[String], flags: Option<&str>) -> Option<String> {
+    let lines: Vec<&str> = late.iter().map(String::as_str).chain(flags).collect();
+    if lines.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "cadence day {date}, yours to act on (the whole note is in cadence's day/{date}.txt):\n- {}\n",
+        lines.join("\n- ")
+    ))
 }
 
 /// Puts each late finding in `ledger` to its subject's hub, as the node
@@ -552,6 +573,29 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+
+    #[test]
+    fn the_orchestrator_is_sent_only_its_own_lines_and_none_when_it_has_none() {
+        assert_eq!(
+            orchestrators("2026-11-29", &[], None),
+            None,
+            "a day with nothing for the orchestrator to act on still sent it a note"
+        );
+        let late = ["unit:pi-relay, a day past its date · 0FX11G".to_owned()];
+        let text = orchestrators(
+            "2026-11-29",
+            &late,
+            Some("set unit:pi-relay to a live cell"),
+        )
+        .unwrap_or_default();
+        assert_eq!(
+            text,
+            "cadence day 2026-11-29, yours to act on (the whole note is in cadence's \
+             day/2026-11-29.txt):\n- unit:pi-relay, a day past its date · 0FX11G\n- set \
+             unit:pi-relay to a live cell\n",
+            "the orchestrator wasn't sent each late finding and the flags, or was sent more"
+        );
+    }
 
     #[test]
     fn coredumpctl_finding_none_is_no_crash_and_any_other_failure_is_unread() {

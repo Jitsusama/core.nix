@@ -244,6 +244,14 @@ ShellRoot {
         property bool wanting: true
         // Nothing is held, so no step gathers the notices.
         property var held: []
+        // Whether it's walked from outside (Launcher.qml's cataloguing),
+        // and what a walk was told it couldn't do (its walkRefused).
+        property bool cataloguing: false
+        property var walkTold: []
+
+        function walkRefused(why) {
+            walkTold = walkTold.concat([why]);
+        }
 
         function wants(source) {
             return wanting;
@@ -2355,6 +2363,33 @@ ShellRoot {
             untaken?.side === "Keep It not answered \u00b7 the node couldn't give it"
                 && (untaken?.verbs() ?? [])[0]?.key === "verb:on:look:answer:s:Keep It",
             JSON.stringify([untaken?.side, (untaken?.verbs() ?? []).map(act => act.key)]));
+        // An answer goes as Joel's, so a walk from outside (`launcher do`,
+        // which an agent can ask) answers nothing, keeps nothing and is told
+        // why, its choices still there for his own Return (Y2YBTS, 2026-11-30).
+        // The guard reads whether a walk runs as the act runs, so an answer
+        // stays (Launcher.qml runs it within the walk), never later, which
+        // would run once the walk had ended and read as his Return.
+        const answerActs = secondActs.filter(act => act.key.startsWith("verb:on:look:answer:"));
+        expect("an answer runs within the walk that asks it, never later",
+            answerActs.length > 0
+                && answerActs.every(act => act.stays === true && act.later !== true),
+            JSON.stringify(answerActs.map(act => [act.key, act.stays, act.later])));
+        const steersWalked = Sessions.steered.length;
+        const keptWalked = JSON.stringify(now.lookAnswers);
+        theLauncher.walkTold = [];
+        theLauncher.cataloguing = true;
+        try {
+            now.answerLook(onQuestOne, queue);
+        } finally {
+            theLauncher.cataloguing = false;
+        }
+        expect("an answer from a walk steers nothing, keeps nothing and tells the walk why",
+            Sessions.steered.length === steersWalked
+                && JSON.stringify(now.lookAnswers) === keptWalked
+                && JSON.stringify(theLauncher.walkTold) === JSON.stringify(
+                    ["a look is answered only from your own Return in the launcher"]),
+            JSON.stringify([Sessions.steered.slice(steersWalked), now.lookAnswers,
+                theLauncher.walkTold]));
         const nobody = { id: "n", kind: "page", title: "Read N", state: "waiting" };
         const steersNobody = Sessions.steered.length;
         now.answerLook(nobody, { value: "Keep It", label: "Keep It" });

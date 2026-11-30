@@ -42,16 +42,23 @@ impl Walks {
             // Read before the walk, so a root written while it walks is
             // stamped otherwise by the next look, which walks it again.
             let stamp = crate::sizes::stamp(&root);
-            let found = discover::walk_until(
+            // Each folder straight under the root is stamped as the walk
+            // goes into it, so the marks can spare it while it holds.
+            let mut trees = Vec::new();
+            let found = discover::walk_sparing(
                 &root,
                 depth.map(|depth| depth as usize),
                 world.home,
                 world.stop,
+                &mut |tree| {
+                    trees.push((tree.to_owned(), crate::sizes::stamp(tree)));
+                    false
+                },
             )
             .ok()?;
             world
-                .targets
-                .keep((&root, depth), (stamp, world.now), &found);
+                .marks
+                .keep_walk((&root, depth), (stamp, world.now), &found, &trees);
             Some((device, found))
         });
         walked

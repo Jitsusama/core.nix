@@ -472,15 +472,17 @@ fn chosen(
         }
         Choice::Look => {
             // A card held on its wider band looks while it hears narrower
-            // radios, which it may not take.
+            // radios, which it may not take. One hearing none says so only
+            // once the look ends (`asides`), as what it's read before is
+            // wpa_supplicant's last list, which may be old or empty.
             let hears = if others.iter().any(|other| other.point != on.point) {
-                "none of its network it may take off its wider band"
+                "it hears none of its network it may take off its wider band"
             } else {
-                "no other of its network"
+                "its last list holds no other of its network"
             };
             println!(
                 "<6>{} looks for another access point, as {} carried {} at p95 with {:.1}% \
-                 lost, and it hears {hears}",
+                 lost, and {hears}",
                 on.card,
                 on.point,
                 measure::ms(measured.p95),
@@ -565,8 +567,10 @@ async fn roam(
 /// What the journal says beside the choice itself, each said once: an
 /// access point kept off as a move never reached it, a narrower one a
 /// wider band holding well keeps off, a failing link held as the card was
-/// just sent back there, a keep-off giving way to a failing link, and one
-/// a trial standing as the usual ended early.
+/// just sent back there, a keep-off giving way to a failing link, one
+/// a trial standing as the usual ended early, one lifted as the point
+/// gone back to lost alike to the trial, and no other of the network heard
+/// once a look ended.
 fn asides(chooser: &mut Chooser, on: &Joined, measured: &Measured, signal: i16) -> Vec<String> {
     let mut said = Vec::new();
     if let Some((unreached, lasts)) = chooser.unreached() {
@@ -595,6 +599,22 @@ fn asides(chooser: &mut Chooser, on: &Joined, measured: &Measured, signal: i16) 
         said.push(format!(
             "{} no longer keeps off {point}, as it carried as {from} usually does",
             on.card
+        ));
+    }
+    if let Some(point) = chooser.unheard() {
+        said.push(format!(
+            "{} hears no other of its network after looking, so stays on {point}, which \
+             carried {} at p95 with {:.1}% lost",
+            on.card,
+            measure::ms(measured.p95),
+            measured.lost
+        ));
+    }
+    if let Some(lifted) = chooser.lifted() {
+        said.push(format!(
+            "{} no longer keeps off {}, as {} lost {:.1}% over its first span back against \
+             the {:.1}% lost on trial, so the loss was behind both",
+            on.card, lifted.point, lifted.from, lifted.back, lifted.tried
         ));
     }
     said
@@ -742,6 +762,7 @@ fn went_back(
             measured.moving.unwrap_or(0)
         ),
         Some(Against::Badly) => format!("{carried}, badly for a wider band's room{firmly}"),
+        Some(Against::CutOff) => format!("{carried}, cut off there too{firmly}"),
         None => carried,
     };
     format!("{} goes back to {to}, as {because}", on.card)
@@ -865,8 +886,8 @@ mod tests {
             p50: None,
             p95: Some(ms(p95)),
             lost: 0.0,
-            retried: 0.0,
-            failed: 0.0,
+            retried: Some(0.0),
+            failed: Some(0.0),
             signal: None,
             moving: Some(200),
             room: None,
@@ -2138,6 +2159,7 @@ mod tests {
         };
         let slowed = went_back(&on, &cut, DESK, (Some(&Against::Slowed(52)), hour));
         let badly = line(&Against::Badly);
+        let cut_off = line(&Against::CutOff);
 
         let carried =
             format!("goes back to {DESK}, as {HALL} carried 50.0 ms at p95 with 0.0% lost");
@@ -2184,6 +2206,10 @@ mod tests {
         assert!(
             badly.ends_with(&format!("{carried}, badly for a wider band's room{kept}")),
             "a trial for a wider band's room says it carried badly there: {badly}"
+        );
+        assert!(
+            cut_off.ends_with(&format!("{carried}, cut off there too{kept}")),
+            "a trial made cut off says it was cut off there too: {cut_off}"
         );
     }
 
@@ -2310,6 +2336,69 @@ mod tests {
             "a trial standing as the desk usually carries frees the hall, and says only that"
         );
         assert_eq!(again, Vec::<String>::new(), "once");
+    }
+
+    #[test]
+    fn a_card_hearing_no_other_once_its_look_ends_says_so_once() {
+        let start = boot::Instant::now();
+        let after = Duration::from_secs(6);
+        let (mut chooser, _) = choose::tests::looked_hearing_none(after, start);
+        let badly = Measured {
+            lost: 0.5,
+            ..carried(119)
+        };
+        let on = joined(DESK);
+        let before = asides(&mut chooser, &on, &badly, -50);
+        chooser.choose(start + after, (DESK, &badly, -50, 5260), &[], false);
+
+        let said = asides(&mut chooser, &on, &badly, -50);
+        let again = asides(&mut chooser, &on, &badly, -50);
+
+        assert_eq!(
+            before,
+            Vec::<String>::new(),
+            "none heard was said before the look ended"
+        );
+        assert_eq!(
+            said,
+            [format!(
+                "wlan2 hears no other of its network after looking, so stays on {DESK}, which \
+                 carried 119.0 ms at p95 with 0.5% lost"
+            )],
+            "a look come back empty wasn't said as that alone"
+        );
+        assert_eq!(
+            again,
+            Vec::<String>::new(),
+            "a look come back empty was said twice"
+        );
+    }
+
+    #[test]
+    fn a_keep_off_lifted_as_the_point_gone_back_to_lost_alike_is_said_once() {
+        let shared = Measured {
+            lost: 18.0,
+            ..carried(400)
+        };
+        let (mut chooser, _) = choose::tests::tried_the_hall_losing(&shared, boot::Instant::now());
+        let on = joined(DESK);
+
+        let said = asides(&mut chooser, &on, &shared, -50);
+        let again = asides(&mut chooser, &on, &shared, -50);
+
+        assert_eq!(
+            said,
+            [format!(
+                "wlan2 no longer keeps off {HALL}, as {DESK} lost 18.0% over its first span \
+                 back against the 25.0% lost on trial, so the loss was behind both"
+            )],
+            "a keep-off lifted for a spell both points shared wasn't said as that alone"
+        );
+        assert_eq!(
+            again,
+            Vec::<String>::new(),
+            "the lifted keep-off was said twice"
+        );
     }
 
     #[test]

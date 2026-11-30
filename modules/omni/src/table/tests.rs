@@ -21,14 +21,82 @@ const DISK: &str = r#"{ "name": "disk", "plural": "disks", "about": "the disk", 
   { "name": "show", "runs": ["disk-guard", "status"], "about": "how full" }
 ] }"#;
 
+/// Two parts, solum and vita, each holding the nouns given.
+fn parts(solum: &str, vita: &str) -> String {
+    format!(
+        r#"{{
+          "system": {{ "runs": ["system"], "about": "how it stands" }},
+          "parts": [
+            {{ "name": "solum", "about": "the machines", "nouns": [{solum}] }},
+            {{ "name": "vita", "about": "how it lives", "nouns": [{vita}] }}
+          ]
+        }}"#
+    )
+}
+
 #[test]
-fn cores_own_table_reads_and_every_part_holds_a_noun() {
+fn cores_own_table_reads() {
     let table = Table::read(include_str!("../../routes.json"));
     let table = table.unwrap_or_else(|why| panic!("core's routes.json was refused: {why}"));
     assert_eq!(table.system, ["system"]);
-    for part in &table.parts {
-        assert!(!part.nouns.is_empty(), "{} holds no noun", part.name);
-    }
+}
+
+// Every part holding a noun is the reader's rule, not core's table's
+// luck: a part with none is refused as it's read.
+#[test]
+fn a_part_holding_no_noun_is_refused() {
+    let empty = table(DISK).replace(&format!("[{DISK}]"), "[]");
+    assert_eq!(
+        Table::read(&empty).err(),
+        Some("solum has no nouns".to_owned())
+    );
+}
+
+#[test]
+fn a_part_listed_twice_is_refused() {
+    let twice = table(DISK).replace(
+        r#"{ "name": "vita", "about": "how it lives""#,
+        &format!(
+            r#"{{ "name": "solum", "about": "again", "nouns": [{DISK}] }},
+            {{ "name": "vita", "about": "how it lives""#
+        ),
+    );
+    assert_eq!(
+        Table::read(&twice).err(),
+        Some("the part solum is in the table twice".to_owned())
+    );
+}
+
+// Typing a noun alone would reach only the first part holding it, so a
+// noun two parts hold is refused, by its plural as by its name.
+#[test]
+fn a_noun_two_parts_hold_is_refused() {
+    let both = parts(DISK, DISK);
+    assert_eq!(
+        Table::read(&both).err(),
+        Some("disk is a noun of both solum and vita".to_owned())
+    );
+    let plural = parts(
+        DISK,
+        r#"{ "name": "drive", "plural": "disks", "about": "x", "runs": ["x"] }"#,
+    );
+    assert_eq!(
+        Table::read(&plural).err(),
+        Some("disks is a noun of both solum and vita".to_owned())
+    );
+}
+
+#[test]
+fn an_action_a_noun_holds_twice_is_refused() {
+    let twice = table(DISK).replace(
+        r#""about": "how full" }"#,
+        r#""about": "how full" },
+          { "name": "show", "runs": ["df"], "about": "again" }"#,
+    );
+    assert_eq!(
+        Table::read(&twice).err(),
+        Some("disk has the action show twice".to_owned())
+    );
 }
 
 #[test]

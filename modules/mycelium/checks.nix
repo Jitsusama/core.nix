@@ -30,6 +30,27 @@ let
       "two"
     ];
   };
+  # A machine's system linked from two machines of a realm, and the key
+  # lines it writes for them, which both link key checks read from this one
+  # evaluation.
+  linkKeys = {
+    one = "ecdsa-sha2-nistp256 AAAAone";
+    two = "ecdsa-sha2-nistp256 AAAAtwo";
+  };
+  keyed = bareNixos [
+    self.nixosModules.workstation
+    {
+      jitsusama.mycelium = {
+        account = "someone";
+        linkedFrom.personal = linkKeys;
+      };
+    }
+  ];
+  keyLines = map builtins.unsafeDiscardStringContext keyed.config.users.users.someone.openssh.authorizedKeys.keys;
+  # The package the lines pin, by its store path alone, which naming builds
+  # nothing.
+  lockedFor = system: self.inputs.mycelium.packages.${system}.default;
+  keyedFor = lockedFor keyed.pkgs.stdenv.hostPlatform.system;
   # Where a node reads its realm's vias, less the realm's name.
   viasAt = "/home/someone/.config/mycelium/vias";
   ssh = [
@@ -317,6 +338,17 @@ let
   # the text forgets it was built from that path; the words are the same.
   read = text: builtins.fromJSON (builtins.unsafeDiscardStringContext text);
   declared = bare: read (bare { declares = declaring; }).xdg.configFile."mycelium/declared.json".text;
+  # Whether a machine's node asks a-call-is-on by the root-written profile's
+  # link, so a new store path for it restarts no node, and its account's
+  # packages hold what the link names.
+  callByLink =
+    bare:
+    let
+      inherit ((bare { declares = declaring; }).home) packages username;
+      isProbe = p: (p.meta.mainProgram or null) == "a-call-is-on";
+    in
+    lib.head (declared bare).probes.call.run == "/etc/profiles/per-user/${username}/bin/a-call-is-on"
+    && lib.any isProbe packages;
   # A machine within another, and the host it runs in, each naming the other.
   declaredAs =
     extra: read (linux { declares = declaring // extra; }).xdg.configFile."mycelium/declared.json".text;
@@ -1556,7 +1588,7 @@ in
   # One that declares nothing has no file, which mycelium reads as unknown.
   mycelium-declares-what-a-machine-says =
     holds "mycelium-declares-what-a-machine-says"
-      "What a machine declares, its probes of either kind included, isn't written in mycelium's shape, its node doesn't say whether a call is on there with a-call-is-on asked about that machine alone, a held session's outlives isn't each system's, a fence it doesn't say is written, whether pi fences itself isn't written only when a Mac says so beside its fences or isn't refused on Linux, doors it accepts for another machine aren't or take a machine no realm could name, an agent's run in a fenced or strict fence isn't said to start through its system's launcher, an unfenced one's is, one is when runs are refused, a machine of either system can't declare every fence, a machine kept lively doesn't say its ceiling, a memory_full or io_full of 0 and the groups io_full is read from included, one not kept lively says one or one naming no groups names some, or a machine declaring nothing gets a file anyway."
+      "What a machine declares, its probes of either kind included, isn't written in mycelium's shape, its node doesn't say whether a call is on there with a-call-is-on asked about that machine alone and named by the root-written profile's link, which holds it, rather than a store path, a held session's outlives isn't each system's, a fence it doesn't say is written, whether pi fences itself isn't written only when a Mac says so beside its fences or isn't refused on Linux, doors it accepts for another machine aren't or take a machine no realm could name, an agent's run in a fenced or strict fence isn't said to start through its system's launcher, an unfenced one's is, one is when runs are refused, a machine of either system can't declare every fence, a machine kept lively doesn't say its ceiling, a memory_full or io_full of 0 and the groups io_full is read from included, one not kept lively says one or one naming no groups names some, or a machine declaring nothing gets a file anyway."
       (
         declared linux == {
           reach = [ "internet" ];
@@ -1581,6 +1613,8 @@ in
             "a-call-is-on"
             "--here"
           ]
+        && callByLink linux
+        && callByLink mac
         && (declared mac).outlives == [ ]
         && !((declared linux) ? within)
         && !((declared linux) ? hosts)
@@ -3493,27 +3527,13 @@ in
   # package the line names.
   mycelium-takes-its-link-key-s-words =
     let
-      nixos = bareNixos [
-        self.nixosModules.workstation
-        {
-          jitsusama.mycelium = {
-            account = "someone";
-            linkedFrom.personal.one = "ecdsa-sha2-nistp256 AAAAone";
-          };
-        }
-      ];
-      lines = nixos.config.users.users.someone.openssh.authorizedKeys.keys;
       line =
-        assert lib.assertMsg (lines != [ ]) "a machine linked from one is given no key line";
-        lib.head lines;
-      pinned = builtins.match ''.*command="([^ "]*)/bin/mycelium ([^"]*)".*'' (
-        builtins.unsafeDiscardStringContext line
-      );
+        assert lib.assertMsg (keyLines != [ ]) "a machine linked from one is given no key line";
+        lib.head keyLines;
+      pinned = builtins.match ''.*command="([^ "]*)/bin/mycelium ([^"]*)".*'' line;
       words = lib.filter (word: word != "") (lib.splitString " " (lib.elemAt pinned 1));
-      # The package the line pins, by its store path alone, which naming
-      # builds nothing, so the words run here are the ones sshd would run.
-      lockedFor = system: self.inputs.mycelium.packages.${system}.default;
-      linePins = builtins.unsafeDiscardStringContext "${lockedFor nixos.pkgs.stdenv.hostPlatform.system}";
+      # So the words run here are the ones sshd would run.
+      linePins = builtins.unsafeDiscardStringContext "${keyedFor}";
       locked = lockedFor pkgs.stdenv.hostPlatform.system;
       mycelium = lib.getExe (locked.overrideAttrs { doCheck = false; });
     in
@@ -3550,6 +3570,123 @@ in
         "$kept" > /dev/null || {
         echo "mycelium didn't take its link key's words:" ${lib.escapeShellArgs words}
         cat told
+        exit 1
+      }
+      touch $out
+    '';
+
+  # What a link key reaches here is what core names below: each ask a
+  # linked machine may make, each kind of frame its link may carry and each
+  # kind of word of a quest shared over it, as the locked mycelium's
+  # `ssh --acts` lists them. So one mycelium gains fails here until it's
+  # read and named, rather than reaching every linked machine unseen, and
+  # one named that mycelium no longer lists fails too, so the list stays
+  # true. Order is not reach, so it isn't held. Each way of straying is
+  # shown to fail first, beside the list against itself, which must pass.
+  # The acts are listed with the realm and action every key line a
+  # machine's system writes runs mycelium with, its --from and the machine
+  # named dropped for --acts. Every such line, one for each machine linked,
+  # is held whole to sshd's options, the locked mycelium's own path, those
+  # words with its machine's --from and that machine's key, so an option, a
+  # flag, another program or a line more or less fails here too, each such
+  # way shown to fail first. It proves which acts a key reaches, not what
+  # each does or carries, which mycelium's own tests prove.
+  mycelium-link-key-reaches-what-core-names =
+    let
+      program = builtins.unsafeDiscardStringContext (lib.getExe keyedFor);
+      # The lines core owes the machines linked, in no order, since order
+      # is not reach.
+      owed = lib.mapAttrsToList (
+        machine: key: ''restrict,pty,command="${program} --realm personal ssh --from ${machine}" ${key}''
+      ) linkKeys;
+      strays = lines: lib.sort lib.lessThan lines != lib.sort lib.lessThan owed;
+      widened = from: to: map (lib.replaceStrings [ from ] [ to ]);
+      acts = [
+        "--realm"
+        "personal"
+        "ssh"
+        "--acts"
+      ];
+      named = [
+        "ask link"
+        "ask attach"
+        "ask attach-hosted"
+        "frame Hello"
+        "frame Have"
+        "frame Message"
+        "frame Presence"
+        "frame Patch"
+        "frame Ended"
+        "frame Share"
+        "frame Machine"
+        "frame Start"
+        "frame Steer"
+        "frame Update"
+        "frame Carry"
+        "frame End"
+        "frame Follow"
+        "frame Replies"
+        "frame Run"
+        "frame Ran"
+        "frame Taken"
+        "frame Unrun"
+        "frame Lend"
+        "frame Lent"
+        "frame Unlend"
+        "frame Hands"
+        "frame Started"
+        "frame HandedOver"
+        "frame Carries"
+        "share Shares"
+        "share Holds"
+        "share Want"
+        "share Piece"
+        "share File"
+      ];
+      listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
+      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      mycelium = lib.getExe (locked.overrideAttrs { doCheck = false; });
+    in
+    assert lib.assertMsg (!strays owed) "the lines core owes stray from themselves";
+    assert lib.assertMsg (strays (
+      [ (lib.head owed) ] ++ widened "restrict,pty," "restrict,pty,port-forwarding," (lib.tail owed)
+    )) "an sshd option widening a later key line went unseen";
+    assert lib.assertMsg (strays (
+      widened " --from one" " --from one --all" owed
+    )) "a flag widening a key line went unseen";
+    assert lib.assertMsg (strays (
+      widened program "/bin/sh" owed
+    )) "a key line running another program went unseen";
+    assert lib.assertMsg (strays (lib.tail owed)) "a linked machine's key line gone went unseen";
+    assert lib.assertMsg (strays (
+      owed ++ [ "ecdsa-sha2-nistp256 AAAAthree" ]
+    )) "an unpinned key line went unseen";
+    assert lib.assertMsg (!strays keyLines) ''
+      the link key lines reach past what core pins: sshd's options, the locked mycelium, the words and each machine's key:
+      ${lib.concatLines keyLines}'';
+    # Kept in Nix because the locked mycelium, its key line and the names
+    # it's held to come from this evaluation, and a script of its own would
+    # only be handed them back as words, beside a comparison of two lines.
+    pkgs.runCommandLocal "mycelium-link-key-reaches-what-core-names" { } ''
+      # Each act the first list holds and the second doesn't, and each the
+      # second holds and the first doesn't, a line each saying which.
+      strays() {
+        comm -23 <(sort -u "$1") <(sort -u "$2") | sed 's/^/reached, never named: /'
+        comm -13 <(sort -u "$1") <(sort -u "$2") | sed 's/^/named, no longer reached: /'
+      }
+      named=${listOf "named" named}
+      [ -z "$(strays "$named" "$named")" ] \
+        || { echo "the named acts stray from themselves"; exit 1; }
+      [ -n "$(strays ${listOf "gained" (named ++ [ "frame Shell" ])} "$named")" ] \
+        || { echo "an act gained went unseen"; exit 1; }
+      [ -n "$(strays ${listOf "lost" (lib.tail named)} "$named")" ] \
+        || { echo "an act taken away went unseen"; exit 1; }
+      mkdir home
+      HOME="$PWD/home" timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs acts} < /dev/null > listed
+      said=$(strays listed "$named")
+      [ -z "$said" ] || {
+        echo "a link key reaches other acts than core names; read each, then name it here:"
+        echo "$said"
         exit 1
       }
       touch $out

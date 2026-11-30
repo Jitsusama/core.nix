@@ -47,9 +47,13 @@
 # repository's figures that modules/code-health wrote, and the machine's
 # that modules/health wrote: boots, errors by kind, memory, agents that
 # died and the worst moments) against the seven
-# before it, keeps it in day/ beside them, and sends the orchestrator a
-# note of what got worse and better, so a regression is named the day it
-# appears.
+# before it, and keeps it in day/ beside them with a note of what got
+# worse and better, so a regression is named the day it appears. The note
+# goes whole to no session; the orchestrator is sent only its own lines,
+# the late findings no hub took and the flags to change. Sent whole, the
+# notes and cards filled each turn with lines no one there could act on
+# (the orchestrator, 29 November, under Joel's word at 19:27: "have them
+# all drinking from a fire hose prevents them from having focus").
 # Each finding stays in findings.jsonl until its owner has said what fixed
 # it, with `cadence owe --done`, and its figure is back two days. It goes
 # once to the owner `owners` names for it, again once its figure is back
@@ -62,15 +66,16 @@
 # each pi session can say in its mesh presence the prefixes naming its
 # address, and a need about one finds the session that owns it.
 #
-# Each Friday at 18:00, `cadence review` sends the week's noise (what
+# Each Friday at 18:00, `cadence review` keeps the week's noise (what
 # nobody acted on or came again, by sender) and blind spots (where the
-# axes and Joel's pains disagree) to the orchestrator and to the owner
-# `owners` names for `review`.
+# axes and Joel's pains disagree) in review.txt beside the day's, and
+# sends it to no session.
 #
 # Each hour at ten past, `cadence hour` measures what shipped, what broke,
 # what slipped and how clean the code is against their targets, names the
 # one biggest drag and files it with its owner in findings.jsonl, says
-# whether last hour's moved, and sends the card to the orchestrator. Its
+# whether last hour's moved, and keeps the card in hour.txt, sent to no
+# session: each owner is asked only its own lines. Its
 # Queues section reads each queue's wait over the day from the queue's own
 # record (the priority workflow's outcomes, nix-offload's sends, the merge
 # train's landings) against a target for its p90, with its flow beside it,
@@ -124,11 +129,6 @@ let
     ];
     text = builtins.readFile ./site.sh;
   };
-  # Who Friday's review goes to: the orchestrator, and the owner of `review`.
-  reviewed = lib.filter (address: address != null) [
-    cfg.orchestrator
-    (cfg.owners.review or null)
-  ];
   # Who owns what, by the prefix of its key, for the tick's units and the
   # day's findings alike, and for the sessions that read owners.txt: one
   # list of lines, so the flags and the file can't say different things.
@@ -225,8 +225,9 @@ in
         asked the tick's alarms only a switch answers (a merge not on the
         machine, updates failing, the follower held), in place of the
         watcher, and only its replies settle them.
-        The key `review` names who gets Friday's `cadence review` beside the
-        orchestrator. The same lines, `prefix=ADDRESS`, are written to
+        The key `review` names the owner of Friday's `cadence review`,
+        which since 29 November is kept in its folder and sent to no one.
+        The same lines, `prefix=ADDRESS`, are written to
         ~/.config/cadence/owners.txt for the pi sessions that route needs by
         them, and the tick's flags and the file are both split at the first
         `=`, so a prefix holds no `=` and neither holds a newline.
@@ -287,6 +288,30 @@ in
         without a revert.
       '';
     };
+    askMisses = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether the hour asks the owner of each of Joel's misses for the
+        check that would catch it again. Off by default since 29 November,
+        when the orchestrator suspended a test for each old miss as work
+        not worth its cost. Off, the card still counts the misses and asks
+        no one, and the asks already open close at the next hour.
+      '';
+    };
+    askDates = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether the hour asks owners of their slipped dates and dates at
+        risk, and the orchestrator for a cite on each time it tells Joel.
+        Off by default since 29 November, when the dates' keeper left, the
+        orchestrator named none and suspended the cite ledger with them.
+        Off, the card still counts them and asks no one, and the asks
+        already open close at the next hour; an undated hold is still asked
+        of its holder.
+      '';
+    };
     path = lib.mkOption {
       type = lib.types.listOf (lib.types.either lib.types.package lib.types.str);
       default = [ ];
@@ -338,6 +363,18 @@ in
     # either. Forced, since a switch made by hand to stop the asks at once
     # would otherwise leave the activation that declares it refusing to run.
     xdg.configFile."cadence/rulings-asks-off" = lib.mkIf (!cfg.askRulings) {
+      text = "";
+      force = true;
+    };
+
+    # Stops the asks to the misses' owners, as spared.rs reads it, made
+    # and forced the way the rulings' switch is.
+    xdg.configFile."cadence/misses-asks-off" = lib.mkIf (!cfg.askMisses) {
+      text = "";
+      force = true;
+    };
+    # And the asks of slipped dates and dates at risk, the same way.
+    xdg.configFile."cadence/dates-asks-off" = lib.mkIf (!cfg.askDates) {
       text = "";
       force = true;
     };
@@ -427,16 +464,10 @@ in
       Unit.X-SwitchMethod = "keep-old";
       Service = {
         Type = "oneshot";
-        ExecStart = lib.escapeShellArgs (
-          [
-            (lib.getExe package)
-            "review"
-          ]
-          ++ lib.concatMap (address: [
-            "--to"
-            address
-          ]) reviewed
-        );
+        ExecStart = lib.escapeShellArgs [
+          (lib.getExe package)
+          "review"
+        ];
         # git, systemctl and niri, for the axes it reads beside the week:
         # niri's windows are scale's figure, and the user manager hands
         # the service his session's niri socket. Without niri the review

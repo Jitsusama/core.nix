@@ -1,11 +1,12 @@
 use std::cell::RefCell;
 
-use super::telling::{escaped, notice_args};
+use super::telling::{Notice, back_notice, escaped, gone_notice, notice_args};
 use super::*;
 
 mod cut_off;
 mod held;
 mod reach;
+mod together;
 
 const NOW: i64 = 1_795_200_000;
 
@@ -489,13 +490,10 @@ fn a_going_down_is_told_to_joel_the_orchestrator_and_its_owner_each_once() {
     let notices = RefCell::new(Vec::new());
     let findings = RefCell::new(Vec::new());
     let owner = |key: &str| (key == "down:yonder").then(|| "OWNER".to_owned());
-    let notify = |one: &Tell| {
-        notices.borrow_mut().push(format!(
-            "{} {}: {}",
-            one.urgency(),
-            one.machine(),
-            one.notice()
-        ));
+    let notify = |shown: &Notice| {
+        notices
+            .borrow_mut()
+            .push(format!("{} {}: {}", shown.urgency, shown.title, shown.body));
         Some(42)
     };
     let send = |to: &str, text: String| {
@@ -562,7 +560,7 @@ fn spells_are_kept_as_told_before_anything_is_told_and_unkept_tell_nothing() {
     let shown = RefCell::new(0);
     let findings = RefCell::new(0);
     let owner = |_: &str| None;
-    let notify = |_: &Tell| {
+    let notify = |_: &Notice| {
         assert!(
             kept().machines["yonder"].told,
             "Joel was shown a notice before its spell was kept as told"
@@ -614,10 +612,10 @@ fn a_coming_back_replaces_joels_notice_and_goes_to_each_who_had_it() {
         &mut Told::default(),
         "ORCH",
         |_| None,
-        |one| {
+        |shown| {
             notices
                 .borrow_mut()
-                .push(format!("{} {}", one.urgency(), one.notice()));
+                .push(format!("{} {}", shown.urgency, shown.body));
             None
         },
         |to, text| {
@@ -639,14 +637,14 @@ fn a_coming_back_replaces_joels_notice_and_goes_to_each_who_had_it() {
         ],
         "a machine back wasn't told to each who had its going down"
     );
-    let replaced = notice_args(&back);
+    let replaced = notice_args(&back_notice(&[&back], &[], 42));
     assert!(
         replaced.windows(2).any(|pair| pair == ["-r", "42"]) && replaced.contains(&"-p".into()),
         "a coming back wouldn't replace its going down's notice: {replaced:?}"
     );
     let (_, tells) = gone();
     assert!(
-        !notice_args(&tells[0]).contains(&"-r".into()),
+        !notice_args(&gone_notice(&[&tells[0]])).contains(&"-r".into()),
         "a going down would replace some other notice"
     );
 }

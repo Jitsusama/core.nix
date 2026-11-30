@@ -81,7 +81,8 @@
 //! it says them once it has dropped what it cut, so its last counts hold
 //! every cut.
 //! Nothing of a request's or an answer's headers or body is said, a failure
-//! included, and nothing is written to disk. A request it couldn't carry is
+//! included, but for the size of a body the origin reset or left out of its
+//! goodbye, and nothing is written to disk. A request it couldn't carry is
 //! answered as a 502, or a 504 when the origin couldn't be reached in time,
 //! or the 421 that sends pi direct once one reset or left out couldn't be
 //! carried again, never by closing the socket, so pi decides what follows. A
@@ -2133,7 +2134,7 @@ impl Relay {
             // Dropped while it waits for the answer, as when pi hangs up, it's
             // counted as cancelled here.
             let on_the_way = OnTheWay::sent(&tally, &self.counts);
-            down = (at, number, tally);
+            down = (at, number, tally, Went::now(whole.len()));
             let tried = sender.try_send_request(request).await;
             let mut unread = None;
             let failed = match tried {
@@ -2309,7 +2310,7 @@ impl Relay {
             // promises the origin acted on nothing; again, it's the 421 or
             // the 502 chosen above. A goodbye's connection is let go, as on
             // the first try, so no other request is handed it meanwhile.
-            let (at, number, _) = down;
+            let (at, number, _, _) = down;
             let retiring = self.slots[*at].end_for(*number, why);
             Relay::said_reset(why, down, &retiring, then);
             if !alone {
@@ -2343,7 +2344,12 @@ impl Relay {
 
     /// Says the origin reset a request on connection `at`'s `number`, what
     /// `retiring` it did to the connection, and what came of the request.
-    fn said_reset(why: &hyper::Error, (at, number, tally): &Down, retiring: &Retiring, then: &str) {
+    fn said_reset(
+        why: &hyper::Error,
+        (at, number, tally, went): &Down,
+        retiring: &Retiring,
+        then: &str,
+    ) {
         // On 18 November the origin reset 1,545 of 24,218 requests, each
         // within a second of its asking, in spells of minutes that took 10
         // to 15% of every session's: the shape one connection of several
@@ -2351,7 +2357,9 @@ impl Relay {
         // costs one request. The number says whether a fresh connection is
         // reset too, which one bad one wouldn't be, and the tally whether
         // the connections reset carried more of pi's cancels than those
-        // left be.
+        // left be. The body's size and how long since it went tell a reset
+        // the instant a request lands, a refusal, from one after a large
+        // body has crawled up a busy line, which would be a stall.
         let done = retiring.said();
         let what = if goodbye_saying(why).is_some() {
             "left a request out of its goodbye"
@@ -2360,7 +2368,9 @@ impl Relay {
         };
         eprintln!(
             "model-relay: the origin {what} on connection {at}.{number}, {done}, \
-             {}: {}; {then}",
+             its {} bytes handed over {:.1} s before, {}: {}; {then}",
+            went.bytes,
+            went.when.elapsed().as_secs_f64(),
             tally.said(),
             with_causes(why)
         );
@@ -2934,9 +2944,26 @@ fn said(status: StatusCode, why: &'static str) -> Response<Body> {
     answer
 }
 
-/// Where a request went: the slot, the connection's number there, and
-/// the tally that counts what the connection carried.
-type Down = (usize, u64, Arc<Tally>);
+/// Where a request went: the slot, the connection's number there, the
+/// tally that counts what the connection carried, and what went.
+type Down = (usize, u64, Arc<Tally>, Went);
+
+/// A request's body as it went down a connection: its size, and when it
+/// was handed to the connection to send.
+struct Went {
+    bytes: usize,
+    when: Instant,
+}
+
+impl Went {
+    /// A body of `bytes` handed to its connection now.
+    fn now(bytes: usize) -> Went {
+        Went {
+            bytes,
+            when: Instant::now(),
+        }
+    }
+}
 
 /// The request `parts` names with its body `whole`, made afresh each time
 /// it goes, since sending one hands it to hyper.

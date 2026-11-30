@@ -500,6 +500,10 @@ in
   # system account's manager would start PipeWire all the same (round 5's
   # F116). When PipeWire goes, its dump ends, and it comes back every 2s
   # with no limit to strand it, starting PipeWire again by its socket.
+  # Where no PipeWire socket listens it fails every 2s, which costs
+  # little and changes nothing the shaper reads; a condition on the
+  # socket would instead stop it for the whole session the first time
+  # the socket was missing at a restart, leaving the shaper unsure.
   config.systemd.user.services.calls-heard = {
     description = "Keeps whether a call is on where the shaper reads it";
     after = [ "pipewire.service" ];

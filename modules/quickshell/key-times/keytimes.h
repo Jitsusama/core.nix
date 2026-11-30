@@ -56,6 +56,15 @@ public:
     // fault of its own, so none doesn't clear memory.
     Q_INVOKABLE double faulted() const;
 
+signals:
+    // A key, a button or the wheel has just been heard, as lastInputHeard
+    // says, and Qt has yet to hand it on, so what's connected runs before
+    // anything the input does. The desktop test's collection pressed into
+    // by a key begins here (Launcher.qml's collectOnNextInput): a key
+    // aimed by the clock at a collection's start missed every one of 24 on
+    // a loaded builder (2026-11-29).
+    void inputArriving();
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 

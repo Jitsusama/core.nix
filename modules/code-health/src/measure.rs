@@ -6,6 +6,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 
+use crate::opening::says_why_long;
 use crate::{attributes, lints, notes, reached, stale, terraform};
 
 /// A file of the repository: its path from the folder read, and its text.
@@ -27,8 +28,6 @@ pub fn file(path: &str, text: &str) -> File {
 pub const LONG: usize = 800;
 /// Past this many entries a folder is crowded, and needs to say why.
 pub const CROWDED: usize = 40;
-/// How many lines a code file's opening comment is looked for in.
-const OPENING: usize = 40;
 /// How many lines in a row, the same in two places, are a duplicate: fewer
 /// than eight would count a function's usual opening or a list's tail.
 const SAME: usize = 8;
@@ -124,7 +123,7 @@ pub fn measure(paths: &[String], files: &[File], roots: &[String]) -> Health {
 
     let long: Vec<String> = code
         .iter()
-        .filter(|file| file.text.lines().count() > LONG && !says(file, "Long because"))
+        .filter(|file| file.text.lines().count() > LONG && !says_why_long(&file.text))
         .map(|file| file.path.clone())
         .collect();
     let count = long.len();
@@ -278,14 +277,6 @@ fn quarantined(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether a file's opening says `words`, as a sentence of its own.
-fn says(file: &File, words: &str) -> bool {
-    file.text
-        .lines()
-        .take(OPENING)
-        .any(|line| sentence(line, words))
-}
-
 /// Whether a note says `words` anywhere, its lines joined and each word
 /// whole, as core's every-long-file-says-why reads a folder's reason, so
 /// a folder that rule passes isn't counted crowded here.
@@ -296,19 +287,6 @@ fn mentions(file: &File, words: &str) -> bool {
         let before = joined[..at].chars().next_back();
         let after = joined[at + words.len()..].chars().next();
         !before.is_some_and(word) && !after.is_some_and(word)
-    })
-}
-
-/// Whether `words` open a sentence in a line: at its start, after its
-/// comment mark, or after a sentence's end.
-fn sentence(line: &str, words: &str) -> bool {
-    line.match_indices(words).any(|(at, _)| {
-        let before = line[..at].trim_end();
-        let opens = before.is_empty()
-            || before.ends_with(['.', ':', ';', '!', '?'])
-            || before.chars().all(|c| "#/*!-; ".contains(c));
-        let after = line[at + words.len()..].chars().next();
-        opens && !after.is_some_and(char::is_alphanumeric)
     })
 }
 
@@ -482,22 +460,6 @@ mod tests {
     }
 
     #[test]
-    fn a_reason_must_open_a_sentence() {
-        assert!(
-            sentence("# Long because it's a table.", "Long because"),
-            "a reason opening the comment wasn't found"
-        );
-        assert!(
-            sentence("// It grew. Long because it's a table.", "Long because"),
-            "a reason after a sentence's end wasn't found"
-        );
-        assert!(
-            !sentence("// not Long because of anything", "Long because"),
-            "words inside a sentence were taken for its reason"
-        );
-    }
-
-    #[test]
     fn a_suppression_is_read_in_its_own_languages_way() {
         let files = [
             file("a.py", "x = 1  # noqa: E501\ny = '# noqa'\n"),
@@ -589,7 +551,7 @@ mod tests {
     fn a_crowded_folders_reason_is_read_anywhere_in_its_note_as_cores_rule_reads_it() {
         let late = format!(
             "{}Many entries because each is a case.\n",
-            "A line.\n".repeat(OPENING)
+            "A line.\n".repeat(40)
         );
         let notes = [
             file("late/README.md", &late),

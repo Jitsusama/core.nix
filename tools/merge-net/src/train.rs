@@ -539,15 +539,28 @@ fn say_it_runs(candidate: &str, merged: &[String]) {
     );
 }
 
-/// Let fall each rider whose head in `conflicted` conflicts with main at
-/// `base`, from the train under `root`.
-fn fall_conflicting(root: &Path, conflicted: &[String], base: &str) {
+/// Let fall each rider whose head in `conflicted` didn't merge onto main at
+/// `base` after the riders cut before it, from the train under `root`,
+/// saying whether main alone refuses it, as `git` merging it onto `base`
+/// tells: at 04:26 on 30 November #7649 fell as conflicting with main,
+/// though it merged cleanly onto main alone and landed so after.
+fn fall_conflicting(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    conflicted: &[String],
+    base: &str,
+) {
     for head in conflicted {
-        let _ = fall(
-            root,
-            head,
-            &format!("it conflicts with main at {}", short(base)),
-        );
+        let alone = git(&["merge-tree", "--write-tree", "--quiet", base, head]).is_ok();
+        let why = if alone {
+            format!(
+                "it conflicts with the riders merged before it on main at {}",
+                short(base)
+            )
+        } else {
+            format!("it conflicts with main at {}", short(base))
+        };
+        let _ = fall(root, head, &why);
     }
 }
 
@@ -593,9 +606,10 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             git: &git,
             now: crate::state::now(),
         };
+        let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
+        splitting.aboard(&heads);
         let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
-        let mut mergings = aboard.mergings;
-        mergings.truncate(splitting.take());
+        let (mergings, ahead) = this_run(&root, &waiting, aboard.mergings, &mut splitting);
         if mergings.is_empty() {
             // Riders left waiting on GitHub are asked again after a pause,
             // rather than at once and over again while it can't answer.
@@ -604,10 +618,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             }
             continue;
         }
-        git(&["fetch", "--quiet", "origin", "main"])?;
-        let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
-        let done = cut(&git, &base, &mergings)?;
-        fall_conflicting(&root, &done.conflicted, &base);
+        let (base, done) = cut_on_main(&root, &git, &mergings)?;
         if done.merged.is_empty() {
             continue;
         }
@@ -630,6 +641,10 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             // recuts as one (`excused`).
             Gated::Passed => {}
             Gated::Red if red_is_excused(&root, url, code, &gated_red, &mut flakes) => {}
+            Gated::Red if ahead.is_some() => {
+                fall_ahead(&root, &candidate, &log, &done.merged, &mut splitting);
+                continue;
+            }
             Gated::Red => {
                 after_red(
                     &root,
@@ -642,13 +657,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
                 continue;
             }
             Gated::Unsent => {
-                right_of_way::run_ends(&root);
-                // The train stays in its ride rather than waiting for a
-                // ready, since a rider is told it needn't ask again.
-                let now = crate::state::now();
-                if unsent(&root, &candidate, &log, &done.merged, &mut splitting, now) {
-                    std::thread::sleep(UNTAKEN_PAUSE);
-                }
+                after_unsent(&root, &candidate, &log, &done.merged, &mut splitting);
                 continue;
             }
         }
@@ -673,6 +682,91 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         right_of_way::run_ends(&root);
         after_landing(&root, landing, &done.merged, began, &mut splitting);
         println!("merge-net: the landing of {} ends", short(&candidate));
+    }
+}
+
+/// Of the riders the train could cut, `mergings`, of those `waiting`,
+/// the ones this run takes, and the urgent rider riding ahead of a
+/// search, when one does ([`Splitting::ahead`]).
+fn this_run(
+    root: &Path,
+    waiting: &[Rider],
+    mut mergings: Vec<Merging>,
+    splitting: &mut Splitting,
+) -> (Vec<Merging>, Option<String>) {
+    let boarding: Vec<String> = mergings
+        .iter()
+        .map(|merging| merging.head.clone())
+        .collect();
+    let ahead = splitting.ahead(&order::urgent_heads(root, waiting), &boarding);
+    if let Some(head) = &ahead {
+        mergings.retain(|merging| &merging.head == head);
+    } else {
+        mergings.retain(|merging| splitting.may_ride(&merging.head));
+        mergings.truncate(splitting.take());
+    }
+    (mergings, ahead)
+}
+
+/// Fetch main and cut a candidate of `mergings` on it, through `git`,
+/// those that conflict falling: main's head and the cut.
+fn cut_on_main(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    mergings: &[Merging],
+) -> Result<(String, Cut), String> {
+    git(&["fetch", "--quiet", "origin", "main"])?;
+    let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
+    let done = cut(git, &base, mergings)?;
+    fall_conflicting(root, git, &done.conflicted, &base);
+    Ok((base, done))
+}
+
+/// After the candidate `candidate` of the riders `merged`, its words in
+/// `log`, went to no builder: the run ends, and the train stays in its
+/// ride rather than waiting for a ready, since a rider is told it needn't
+/// ask again.
+fn after_unsent(
+    root: &Path,
+    candidate: &str,
+    log: &Path,
+    merged: &[String],
+    splitting: &mut Splitting,
+) {
+    right_of_way::run_ends(root);
+    let now = crate::state::now();
+    if unsent(root, candidate, log, merged, splitting, now) {
+        std::thread::sleep(UNTAKEN_PAUSE);
+    }
+}
+
+/// The urgent rider `merged`, who rode the candidate `candidate` ahead
+/// of a search and failed it, its words in `log`, falls back to running
+/// again alone. The search goes on as it stood, since its red says
+/// nothing of the suspects, and the right of way ends as on every red.
+fn fall_ahead(
+    root: &Path,
+    candidate: &str,
+    log: &Path,
+    merged: &[String],
+    splitting: &mut Splitting,
+) {
+    splitting.red_ahead();
+    way(root, &Ended::Otherwise);
+    println!(
+        "merge-net: the candidate {}, an urgent rider ridden ahead of the train's search, \
+         failed changed-checks, so it falls back to running again alone and the search \
+         goes on",
+        short(candidate)
+    );
+    for head in merged {
+        let said = format!(
+            "the candidate it rode ahead of the train's search, as an urgent rider, {}, \
+             failed changed-checks; its words are in {}",
+            short(candidate),
+            log.display()
+        );
+        let _ = fall(root, head, &said);
     }
 }
 
@@ -705,7 +799,7 @@ fn after_landing(
     };
     match landing {
         Landing::Landed(landed) => {
-            splitting.landed(merged.len());
+            splitting.landed(merged);
             // Read before alighting, which takes each rider's file.
             let boarded = boarded_at(root, merged);
             for head in merged {
@@ -727,7 +821,8 @@ fn after_landing(
             // alone, and those after it stay aboard for the next run.
             // The refused rider leaves the front with those landed, so a
             // search for a red candidate looks past it too.
-            splitting.landed(kept.len() + 1);
+            let left: Vec<String> = kept.iter().chain([&refused]).cloned().collect();
+            splitting.landed(&left);
             let boarded = boarded_at(root, &kept);
             for head in &kept {
                 alight(root, head);
@@ -748,7 +843,7 @@ fn after_landing(
             return;
         }
         Landing::Turned { refused, why } => {
-            if splitting.turned() {
+            if splitting.turned(&refused) {
                 falls(&format!(
                     "{why}, as it refused the train's first rider before, so every rider \
                      leaves the train"
@@ -918,7 +1013,7 @@ fn told_apart(
 /// `log`: the next takes fewer riders, or the rider that rode it alone
 /// falls, or every rider does, as `splitting` says.
 fn red(root: &Path, candidate: &str, log: &Path, merged: &[String], splitting: &mut Splitting) {
-    let (falling, why) = match splitting.red(merged.len()) {
+    let (falling, why) = match splitting.red(merged) {
         After::Falls => (merged.to_vec(), "the candidate it rode alone"),
         After::AllFall => (
             riders(root).into_iter().map(|rider| rider.head).collect(),

@@ -33,6 +33,7 @@ let
     "relay::tests::a_far_side_that_closes_before_speaking_is_dialled_again"
     "relay::tests::a_far_side_that_never_speaks_in_time_is_hung_up_on_once"
     "relay::tests::a_name_is_listened_on_at_every_address_it_gives"
+    "relay::tests::a_relay_told_to_leave_keeps_its_own_way_until_it_goes_quiet"
     "relay::tests::a_relay_told_to_leave_takes_no_new_connection_and_ends_once_its_last_closes"
     "relay::tests::a_relay_whose_far_side_answers_no_caller_for_long_enough_ends"
     "relay::tests::a_successors_relay_listens_on_the_port_beside_the_leaving_ones"

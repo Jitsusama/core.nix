@@ -11,6 +11,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::Duration;
 
+/// How `there` asks Nix for a build, wherever it runs: with the hour of
+/// silence after which Nix fails it (`there::SILENT_LONGEST`).
+const BUILD: &str = "nix build --no-link --max-silent-time 3600";
+
 /// Where a run says it wants `dir`'s lender to lend, as `there::wants_of`
 /// says: beside the folder, by its name.
 fn wants_of(dir: &Path) -> PathBuf {
@@ -213,7 +217,7 @@ fn executable(path: &Path, script: &str) {
 /// give up, and takes the file away. Every copy, up or back, adds the
 /// `SSH_ASKPASS` it was given in brackets (`unset` for none) and its
 /// `SSH_ASKPASS_REQUIRE` to `nix-askpass`, which an ssh with no tty asks
-/// through.
+/// through, and a copy back adds its `NIX_SSHOPTS` to `nix-back-sshopts`.
 const NIX: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 echo "$@" > "$here/nix-was-given"
@@ -222,6 +226,9 @@ echo "${WORK_RUNS_ELSEWHERE:-}" > "$here/nix-marked"
 case "$*" in
   "copy "*) echo "${SSH_ASKPASS+[}${SSH_ASKPASS-unset}${SSH_ASKPASS+]} ${SSH_ASKPASS_REQUIRE-}" \
     >> "$here/nix-askpass" ;;
+esac
+case "$*" in
+  "copy "*"--from "*) echo "${NIX_SSHOPTS:-}" >> "$here/nix-back-sshopts" ;;
 esac
 case "$*" in
   "copy "*"--to "*)
@@ -430,7 +437,7 @@ fn a_check_passed_at_a_commit_isnt_built_again_wherever_it_would_go() {
     assert_eq!(ran.status.code(), Some(1), "{ran:?}");
     assert_eq!(
         sent().as_deref(),
-        Some(format!("nix-offload\nnix build --no-link '{flake}#checks.x.c'\n").as_str())
+        Some(format!("nix-offload\n{BUILD} '{flake}#checks.x.c'\n").as_str())
     );
     let ran = there_asked(folder.path(), &offload, &[&flake, "checks.x.c"]);
     assert_eq!(ran.status.code(), Some(1), "{ran:?}");
@@ -470,7 +477,7 @@ fn a_lent_builder_is_sent_the_build_and_its_status_comes_back() {
     );
     assert_eq!(
         given_to(folder.path()),
-        "nix-offload\nnix build --no-link -L --keep-going 'github:o/r/abc#checks.x.a'\n"
+        format!("nix-offload\n{BUILD} -L --keep-going 'github:o/r/abc#checks.x.a'\n")
     );
     assert!(!folder.path().join("nix-was-given").exists());
     let line = journalled(folder.path());
@@ -494,7 +501,7 @@ fn a_build_asked_to_outlive_its_caller_is_sent_to_go_on_alone() {
         let given = fs::read_to_string(folder.path().join("ssh-was-given")).unwrap();
         assert_eq!(
             given_to(folder.path()),
-            "nix-offload\nnix build --no-link -L --keep-going 'github:o/r/abc#checks.x.a'\n"
+            format!("nix-offload\n{BUILD} -L --keep-going 'github:o/r/abc#checks.x.a'\n")
         );
         given.contains("NIX_OFFLOAD_OUTLIVE") && given.contains("nix-offload-outliving-$$")
     };
@@ -588,17 +595,38 @@ fn a_run_goes_to_the_second_builder_while_root_vouches_only_for_it() {
 /// the test holds every turn at sending up for `held_for`, with how long
 /// it took.
 fn sent_up_while_the_uplink_is_taken(before: &[&str], held_for: Duration) -> (Output, Duration) {
+    sent_up_while_turns_are_taken(before, &[1, 2, 3], 0, &[], held_for)
+}
+
+/// `there` given a derivation of `bytes` the builder lacks, none when
+/// its size can't be read, run with `before` and `envs` while the test
+/// holds the turns at sending up numbered `turns` for `held_for`, with
+/// how long it took.
+fn sent_up_while_turns_are_taken(
+    before: &[&str],
+    turns: &[u32],
+    bytes: u64,
+    envs: &[(&str, &str)],
+    held_for: Duration,
+) -> (Output, Duration) {
     let folder = tempfile::tempdir().unwrap();
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
     fs::write(offload.join("store"), STORE).unwrap();
     stand_ins(folder.path(), 0);
     fs::write(folder.path().join("says"), "/nix/store/aaaa-x.drv\n").unwrap();
-    let turns = folder.path().join("nix-offload-there");
-    fs::create_dir_all(&turns).unwrap();
-    let held: Vec<fs::File> = (1..=3)
+    if bytes > 0 {
+        fs::write(folder.path().join("closure"), "/nix/store/aaaa-x.drv\n").unwrap();
+        let held =
+            format!(r#"{{"/nix/store/aaaa-x.drv": {{"narSize": {bytes}, "signatures": []}}}}"#);
+        fs::write(folder.path().join("held"), held).unwrap();
+    }
+    let folder_of_turns = folder.path().join("nix-offload-there");
+    fs::create_dir_all(&folder_of_turns).unwrap();
+    let held: Vec<fs::File> = turns
+        .iter()
         .map(|turn| {
-            let file = fs::File::create(turns.join(format!("uplink-{turn}"))).unwrap();
+            let file = fs::File::create(folder_of_turns.join(format!("uplink-{turn}"))).unwrap();
             file.lock().unwrap();
             file
         })
@@ -613,6 +641,12 @@ fn sent_up_while_the_uplink_is_taken(before: &[&str], held_for: Duration) -> (Ou
     let ran = there_command(folder.path(), &offload, folder.path())
         .args(before)
         .args(["-L", "/nix/store/aaaa-x.drv"])
+        // Whatever marks the run testing them, no copy here is urgent
+        // but by what the test sets.
+        .env_remove("NIX_OFFLOAD_URGENT")
+        .env_remove("NIX_OFFLOAD_CELL")
+        .env_remove("NIX_OFFLOAD_CLASSES")
+        .envs(envs.iter().copied())
         .output()
         .unwrap();
     let took = began.elapsed();
@@ -756,6 +790,145 @@ fn a_slow_copy_up_gives_its_turn_back_and_sends_only_its_closure() {
     );
 }
 
+// On 27 November a copy of a few megabytes waited 25 minutes behind a
+// copy of 589.6 MB, so the last turn is kept for small copies.
+#[test]
+fn a_small_copy_takes_the_kept_turn_while_two_large_go_up() {
+    let (ran, took) =
+        sent_up_while_turns_are_taken(&[], &[1, 2], 4_200_000, &[], Duration::from_secs(20));
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !said.contains("waits its turn to send"),
+        "a small copy waited with the kept turn free: {said}"
+    );
+    assert!(
+        took < Duration::from_secs(20),
+        "a small copy waited for a large one's turn: {took:?}"
+    );
+}
+
+#[test]
+fn a_large_copy_waits_while_only_the_kept_turn_is_free() {
+    let (ran, took) =
+        sent_up_while_turns_are_taken(&[], &[1, 2], 589_600_000, &[], Duration::from_secs(3));
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(
+        said.matches(
+            "so this waits its turn to send, the last kept for copies under 100 MB or marked \
+             urgent"
+        )
+        .count(),
+        1,
+        "a large copy's wait for the turns open to it wasn't said once: {said}"
+    );
+    assert!(
+        took >= Duration::from_secs(3),
+        "a large copy took the kept turn: {took:?}"
+    );
+}
+
+#[test]
+fn an_urgent_copy_takes_the_kept_turn_whatever_its_size() {
+    let (ran, took) = sent_up_while_turns_are_taken(
+        &[],
+        &[1, 2],
+        589_600_000,
+        &[("NIX_OFFLOAD_URGENT", "yes")],
+        Duration::from_secs(20),
+    );
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !said.contains("waits its turn to send"),
+        "an urgent copy waited with the kept turn free: {said}"
+    );
+    assert!(
+        took < Duration::from_secs(20),
+        "an urgent copy waited for a large one's turn: {took:?}"
+    );
+}
+
+// A small copy may take every turn, the kept one too, so with all three
+// held it waits as any copy does, its line keeping nothing back.
+#[test]
+fn a_small_copy_up_waits_its_turn_while_three_go_up() {
+    let (ran, took) =
+        sent_up_while_turns_are_taken(&[], &[1, 2, 3], 4_200_000, &[], Duration::from_secs(3));
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(
+        said.matches("3 copies already go up").count(),
+        1,
+        "a small copy's wait on every turn wasn't said once: {said}"
+    );
+    assert!(
+        !said.contains("the last kept for"),
+        "a small copy was told a turn is kept from it: {said}"
+    );
+    assert!(
+        took >= Duration::from_secs(3),
+        "a small copy sent before a turn was free: {took:?}"
+    );
+}
+
+// A cell the classes give class 0, its name read with spaces around it
+// aside, sends a large copy as urgent, so it takes the kept turn.
+#[test]
+fn a_copy_from_a_cell_of_class_0_takes_the_kept_turn() {
+    let classes = tempfile::tempdir().unwrap();
+    let at = classes.path().join("classes");
+    fs::write(&at, "# made-up cells\ncell-a 0\ncell-b 1\n").unwrap();
+    let at = at.to_str().unwrap();
+    let envs = [
+        ("NIX_OFFLOAD_CELL", " cell-a\n"),
+        ("NIX_OFFLOAD_CLASSES", at),
+    ];
+    let (ran, took) =
+        sent_up_while_turns_are_taken(&[], &[1, 2], 589_600_000, &envs, Duration::from_secs(20));
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !said.contains("waits its turn to send"),
+        "a class 0 cell's copy waited with the kept turn free: {said}"
+    );
+    assert!(
+        took < Duration::from_secs(20),
+        "a class 0 cell's copy waited for a large one's turn: {took:?}"
+    );
+}
+
+// Classes named but unreadable are said once, rather than leaving a
+// person to wonder why no copy went as urgent.
+#[test]
+fn classes_that_dont_read_are_said_and_the_copy_isnt_urgent() {
+    let missing = tempfile::tempdir().unwrap();
+    let at = missing.path().join("classes");
+    let at = at.to_str().unwrap();
+    let envs = [("NIX_OFFLOAD_CELL", "cell-a"), ("NIX_OFFLOAD_CLASSES", at)];
+    let (ran, took) =
+        sent_up_while_turns_are_taken(&[], &[1, 2], 589_600_000, &envs, Duration::from_secs(3));
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(
+        said.matches(&format!(
+            "nix-offload: NIX_OFFLOAD_CLASSES at {at} doesn't read: "
+        ))
+        .count(),
+        1,
+        "classes that don't read weren't said once: {said}"
+    );
+    assert!(
+        said.contains(", so this run's copies aren't urgent"),
+        "what follows from classes that don't read wasn't said: {said}"
+    );
+    assert!(
+        took >= Duration::from_secs(3),
+        "a copy whose classes don't read took the kept turn: {took:?}"
+    );
+}
+
 #[test]
 fn a_copy_up_sent_first_waits_its_turn_too() {
     // A run sent first once took no turn, and on 27 November the watch's
@@ -814,7 +987,7 @@ fn derivations_go_up_to_the_lent_builder_alone_and_build_there() {
     );
     assert_eq!(
         given_to(folder.path()),
-        "nix-offload\nnix build --no-link -L '/nix/store/aaaa-x.drv^*'\n"
+        format!("nix-offload\n{BUILD} -L '/nix/store/aaaa-x.drv^*'\n")
     );
     // Each step before the build says what it does, since a fresh
     // builder given 104 derivations on 8 November took 15 minutes over
@@ -938,7 +1111,7 @@ fn a_send_that_falls_behind_stops_and_the_builder_builds_the_rest() {
     // The build is still asked for, there.
     assert_eq!(
         given_to(folder.path()),
-        "nix-offload\nnix build --no-link '/nix/store/aaaa-system.drv^*'\n"
+        format!("nix-offload\n{BUILD} '/nix/store/aaaa-system.drv^*'\n")
     );
 }
 
@@ -1024,7 +1197,7 @@ fn what_the_builder_would_build_and_this_machine_holds_goes_up_instead() {
     assert_eq!(commands.len(), 3, "{commands:?}");
     assert_eq!(
         given_to(folder.path()),
-        "nix-offload\nnix build --no-link '/nix/store/aaaa-system.drv^*'\n"
+        format!("nix-offload\n{BUILD} '/nix/store/aaaa-system.drv^*'\n")
     );
 
     // A builder that can't say what it would build is sent nothing more.
@@ -1238,7 +1411,7 @@ fn a_download_this_machine_holds_that_the_builder_cant_fetch_goes_up() {
     );
     assert_eq!(
         given_to(folder.path()),
-        "nix-offload\nnix build --no-link '/nix/store/aaaa-test.drv^*'\n"
+        format!("nix-offload\n{BUILD} '/nix/store/aaaa-test.drv^*'\n")
     );
 
     // Refused one, only it goes up.
@@ -1334,7 +1507,7 @@ fn what_a_stopped_send_leaves_the_builder_to_build_goes_up_from_what_its_built_f
     );
     assert_eq!(
         given_to(folder.path()),
-        "nix-offload\nnix build --no-link '/nix/store/aaaa-test.drv^*'\n"
+        format!("nix-offload\n{BUILD} '/nix/store/aaaa-test.drv^*'\n")
     );
 }
 
@@ -1351,8 +1524,10 @@ fn printing_out_paths_brings_them_here_from_the_builder_and_prints_them() {
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "/nix/store/aaaa-a\n");
     assert_eq!(
         given_to(folder.path()),
-        "nix-offload\nnix build --no-link --print-out-paths -L --keep-going \
-         'github:o/r/abc#checks.x.a'\n"
+        format!(
+            "nix-offload\n{BUILD} --print-out-paths -L --keep-going \
+             'github:o/r/abc#checks.x.a'\n"
+        )
     );
     assert_eq!(
         fs::read_to_string(folder.path().join("nix-was-given")).unwrap(),
@@ -1486,6 +1661,45 @@ fn a_copy_back_that_breaks_off_is_tried_again_and_says_what_it_keeps() {
     );
 }
 
+// A builder handing over to its successor leaves the shared port to the
+// successor's relay, whose host key the store doesn't pin: on 30 November
+// three gates' copies back were refused so while their own builder stood
+// on, finishing, behind its own way.
+#[test]
+fn a_copy_back_the_shared_port_refuses_comes_through_the_builders_own_way() {
+    let folder = tempfile::tempdir().unwrap();
+    let offload = folder.path().join("lenders").join("nix-offload");
+    fs::create_dir_all(offload.join("ways.d")).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    // Held locked for the test's life, as a relay that runs holds its way.
+    let way = offload
+        .join("ways.d")
+        .join(format!("lend-0.{}", std::process::id()));
+    fs::write(&way, "127.0.0.1:4242\n").unwrap();
+    let held = fs::File::open(&way).unwrap();
+    held.lock().unwrap();
+    stand_ins(folder.path(), 0);
+    fs::write(folder.path().join("says"), "/nix/store/aaaa-a\n").unwrap();
+    fs::write(folder.path().join("nix-fails"), "1").unwrap();
+    let ran = there_with(folder.path(), &offload, &["--print-out-paths"]);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "/nix/store/aaaa-a\n");
+    let back = fs::read_to_string(folder.path().join("nix-back-sshopts")).unwrap();
+    let tries: Vec<&str> = back.lines().collect();
+    assert_eq!(tries.len(), 2, "the shared port, then the way: {back}");
+    assert!(!tries[0].contains("Port="), "{back}");
+    assert!(
+        tries[1].ends_with(" -o Port=4242 -o HostKeyAlias=nix-offload"),
+        "{back}"
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        said.contains("so it's tried through the builder's own way, on port 4242"),
+        "{ran:?}"
+    );
+    assert!(!said.contains("tried again"), "{ran:?}");
+}
+
 #[test]
 fn a_copy_back_that_breaks_off_three_times_running_fails_and_says_so() {
     let folder = tempfile::tempdir().unwrap();
@@ -1543,7 +1757,7 @@ fn a_folder_no_commit_names_goes_as_a_tarball_and_builds_there() {
         "{command}"
     );
     assert!(
-        command.contains("nix build --no-link -L 'path:/tmp/nix-offload-there-"),
+        command.contains(&format!("{BUILD} -L 'path:/tmp/nix-offload-there-")),
         "{command}"
     );
     let listed = Command::new("tar")
@@ -1986,7 +2200,7 @@ fn copied_after_a_loss(said: &str) -> (std::process::Output, Vec<String>) {
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     assert_eq!(
         given_to(folder.path()),
-        "nix-offload\nnix build --no-link -L '/nix/store/aaaa-x.drv^*'\n",
+        format!("nix-offload\n{BUILD} -L '/nix/store/aaaa-x.drv^*'\n"),
         "the run wasn't asked to build what it was named"
     );
     let sshopts = fs::read_to_string(folder.path().join("nix-sshopts")).unwrap();
@@ -2170,8 +2384,9 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
         "{given:?}"
     );
     assert!(
-        within_far(given[3])
-            .contains("nix build --no-link -L 'path:.#checks.aarch64-darwin.a'; ended=$?"),
+        within_far(given[3]).contains(&format!(
+            "{BUILD} -L 'path:.#checks.aarch64-darwin.a'; ended=$?"
+        )),
         "{given:?}"
     );
     let sent = Command::new("tar")
@@ -2190,7 +2405,7 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
         fs::read_to_string(bin.join("nix-was-given")).unwrap(),
         format!(
             "copy --no-check-sigs --to ssh-ng://mac /nix/store/abc-mint\n\
-             build --no-link -L {flake}#checks.x86_64-linux.b\n"
+             build --no-link --max-silent-time 3600 -L {flake}#checks.x86_64-linux.b\n"
         ),
         "the pinned input goes to it, and the rest builds here"
     );
@@ -2554,7 +2769,7 @@ fn a_nearby_machine_that_cant_fetch_the_flake_builds_none_of_it() {
     );
     assert_eq!(
         fs::read_to_string(bin.join("nix-was-given")).unwrap(),
-        "build --no-link github:owner/repo/abc#checks.x86_64-linux.b \
+        "build --no-link --max-silent-time 3600 github:owner/repo/abc#checks.x86_64-linux.b \
          github:owner/repo/abc#checks.aarch64-darwin.a\n",
         "what it took goes the other way, with the rest"
     );
@@ -2829,7 +3044,8 @@ fn a_part_for_a_nearby_machine_ssh_cant_reach_goes_with_the_rest() {
     assert_eq!(
         fs::read_to_string(&given).unwrap(),
         format!(
-            "build --no-link -L {flake}#checks.x86_64-linux.b {flake}#checks.aarch64-darwin.a\n"
+            "build --no-link --max-silent-time 3600 -L {flake}#checks.x86_64-linux.b \
+             {flake}#checks.aarch64-darwin.a\n"
         ),
         "asked to, both are built here as one"
     );
@@ -3291,7 +3507,7 @@ fn a_tree_github_lacks_goes_as_a_bundle_over_the_newest_commit_it_has() {
     git(&["update-ref", "refs/remotes/origin/main", head]);
     assert_eq!(
         within_far(&unpushed.there()),
-        format!("nix build --no-link -L 'github:o/r/{head}#checks.x.a'"),
+        format!("{BUILD} -L 'github:o/r/{head}#checks.x.a'"),
         "a clean tree GitHub has goes by its commit"
     );
 }
@@ -3401,7 +3617,7 @@ fn a_tree_is_built_at_the_commit_it_was_at_when_asked_however_long_it_waits() {
     );
     assert_eq!(
         within_far(command),
-        format!("nix build --no-link -L 'github:o/r/{head}#checks.x.a'"),
+        format!("{BUILD} -L 'github:o/r/{head}#checks.x.a'"),
         "{said}"
     );
 }
@@ -3984,6 +4200,40 @@ fn what_each_check_read_alone_is_given_where_no_vm_tests_reads_are_kept() {
             .as_deref(),
         Some("{\"a\":\"x\"}{\"checks\":{}}"),
         "the other builder wasn't given what each check read alone, after the checks"
+    );
+}
+
+#[test]
+fn a_keep_whose_base_kept_no_reads_is_kept_once_its_checks_are_copied() {
+    // A base whose tracing failed keeps its checks and no reads, and a
+    // keep that counted a missing record as a failed copy ended as one
+    // nothing took, to be sent again without end.
+    let changed = Changed::new();
+    let more = changed.second();
+    for host in ["nix-offload", "nix-offload-more"] {
+        fs::write(
+            changed.bin.join(format!("kept-checks-{host}")),
+            "{\"a\":\"x\"}",
+        )
+        .unwrap();
+    }
+    let (ran, _) = changed.run_beside(
+        &["--name-only", "--keep-base", "--system", "x86_64-linux"],
+        &more,
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "a keep with no reads to copy ended as one a builder lacks: {ran:?}"
+    );
+    let took: Vec<String> = ["nix-offload", "nix-offload-more"]
+        .iter()
+        .filter_map(|host| fs::read_to_string(changed.bin.join(format!("took-kept-{host}"))).ok())
+        .collect();
+    assert_eq!(
+        took,
+        ["{\"a\":\"x\"}"],
+        "the other builder wasn't given the keep's checks alone"
     );
 }
 
@@ -5737,7 +5987,7 @@ fn with_no_builder_or_none_reached_it_builds_nothing_unless_asked_to_build_here(
     fs::create_dir(&offload).unwrap();
     stand_ins(folder.path(), 255);
     let given = folder.path().join("nix-was-given");
-    let here = "build --no-link -L --keep-going github:o/r/abc#checks.x.a\n";
+    let here = "build --no-link --max-silent-time 3600 -L --keep-going github:o/r/abc#checks.x.a\n";
 
     let ran = there(folder.path(), &offload);
     assert_eq!(ran.status.code(), Some(75), "{ran:?}");

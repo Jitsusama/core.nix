@@ -36,6 +36,17 @@ pub(super) fn order(root: &Path, riders: &mut [Rider]) {
     });
 }
 
+/// The heads of the urgent riders among `riders`, given the net's state
+/// folder `root`, in the order of `riders`.
+pub(super) fn urgent_heads(root: &Path, riders: &[Rider]) -> Vec<String> {
+    let named = named(root);
+    riders
+        .iter()
+        .filter(|rider| urgent(rider, &named))
+        .map(|rider| rider.head.clone())
+        .collect()
+}
+
 /// Whether `rider` is urgent, given the heads and branches `named`.
 fn urgent(rider: &Rider, named: &[String]) -> bool {
     rider.branch.starts_with(REVERT)

@@ -5,6 +5,8 @@
 //! Command); a part sharing a noun's name lists that noun's actions
 //! beside its other nouns.
 
+use std::ffi::OsString;
+
 use terminal_kit::{Context, Exit, Failure, Help, tree};
 
 use crate::resolve;
@@ -48,6 +50,23 @@ pub fn help(table: &Table) -> Help {
         }
     }
     root
+}
+
+/// omni's help as the kit reads `args` with it: whole, saying no word back
+/// where the line holds a flag omni won't pass on, whose value may be
+/// joined to it, as `-wREASON` is, or a word that isn't text, past which
+/// what the line holds can't be read.
+pub fn help_for(table: &Table, args: &[OsString]) -> Help {
+    let help = help(table);
+    let texts: Option<Vec<String>> = args
+        .iter()
+        .map(|arg| arg.clone().into_string().ok())
+        .collect();
+    if texts.is_some_and(|texts| resolve::says_words(&texts)) {
+        help
+    } else {
+        help.words_unsaid()
+    }
 }
 
 fn part_help(part: &Part) -> Help {

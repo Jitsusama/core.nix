@@ -217,8 +217,12 @@ pub fn named(out: &BTreeMap<String, Out>, measures: &[Measure], now: i64, tz: &T
     if lines.is_empty() {
         return lines;
     }
-    format!("Out of spec three days running, each with its owner:\n{lines}")
+    format!("{THREE_DAYS}\n{lines}")
 }
+
+/// The heading of the day's measures out three days running, the lines
+/// under it each opening `  - `.
+pub(super) const THREE_DAYS: &str = "Out of spec three days running, each with its owner:";
 
 /// The most owners a run's line names before counting the rest: a slips
 /// measure out three days running can hold every owner on the asks list,
