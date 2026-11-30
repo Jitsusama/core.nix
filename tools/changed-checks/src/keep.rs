@@ -48,6 +48,10 @@
 //! with all it started before the next keep, which shares its clone, and
 //! when the keeper ends, and one stopped, failed or never started leaves
 //! the record standing and is tried again at the next keep.
+//!
+//! Long because its tests are nearly half of it, each pinning one path
+//! through the keeper's timing beside the code it pins; they move to a
+//! file of their own once another part grows here.
 
 use std::env;
 use std::io;
