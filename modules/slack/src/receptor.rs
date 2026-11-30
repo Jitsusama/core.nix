@@ -24,6 +24,7 @@
 //! the realm doesn't list is named nowhere, and an owner listed for two
 //! realms is named in neither.
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::time::Duration;
@@ -200,6 +201,9 @@ pub struct Receptor {
     speaker: Speaker,
     hosts: Hosts,
     owners: Owners,
+    /// Whether a round since it started read Slack whole, after which
+    /// what it names never shrinks but by Joel reading.
+    read_whole: Cell<bool>,
 }
 
 impl Receptor {
@@ -223,6 +227,7 @@ impl Receptor {
             speaker: Speaker::named(program, Some(realm.into()))?,
             hosts,
             owners,
+            read_whole: Cell::new(false),
         })
     }
 
@@ -245,17 +250,23 @@ impl Receptor {
     }
 
     /// The words naming the changes, after the counts, as `Owners::naming`
-    /// words them. None is said while Slack couldn't be read, since a
-    /// change then is missing rather than answered, and clearing it would
-    /// feed its cell again once Slack came back. A round Slack answered
-    /// only in part still names them, since every message held is kept
-    /// across rounds until it's read, so once a round has read Slack whole
-    /// what it names is never less than the last round's. Until then, as
-    /// just after a restart, a part round can name fewer, and the next
-    /// whole one feeds a change again; that's one notice twice, never one
-    /// lost.
+    /// words them. Without them mycelium keeps the changes it holds. None
+    /// is said while Slack couldn't be read, since a change then is
+    /// missing rather than answered, and clearing it would feed its cell
+    /// again once Slack came back. Nor is any said until a round since the
+    /// receptor started has read Slack whole: until then a round answered
+    /// in part names fewer than it held before the restart, and the next
+    /// whole one would feed a change again. After it, a part round still
+    /// names them, since every message held is kept across rounds until
+    /// it's read, so what it names is never less than the last round's.
     fn items(&self, said: &Said, state: State) -> Vec<OsString> {
         if state == State::Failing {
+            return Vec::new();
+        }
+        if said.whole {
+            self.read_whole.set(true);
+        }
+        if !self.read_whole.get() {
             return Vec::new();
         }
         self.owners.naming(&asked(said, &self.hosts, &self.owners))
