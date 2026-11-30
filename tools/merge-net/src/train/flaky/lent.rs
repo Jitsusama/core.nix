@@ -3,7 +3,7 @@
 //! apart from the judging, which changes with what a red may excuse, while
 //! this changes only with how nix-offload is asked.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -29,8 +29,18 @@ pub(in crate::train) trait Lent {
         commit: &str,
     ) -> (Option<i32>, String);
 
-    /// The check each derivation name of `checks` builds at `flake`.
-    fn named(&self, checkout: &Path, flake: &str, checks: &[String]) -> BTreeMap<String, String>;
+    /// The check each derivation name of `checks` builds at `flake`; none
+    /// where nix couldn't say.
+    fn named(
+        &self,
+        checkout: &Path,
+        flake: &str,
+        checks: &[String],
+    ) -> Option<BTreeMap<String, String>>;
+
+    /// The name of each derivation `checks` need at `flake`, theirs
+    /// included; none where nix couldn't say.
+    fn needs(&self, checkout: &Path, flake: &str, checks: &[String]) -> Option<BTreeSet<String>>;
 }
 
 /// The lent builders, through nix-offload.
@@ -48,8 +58,17 @@ impl Lent for Lenders {
         build(checkout, flake, log, checks, commit)
     }
 
-    fn named(&self, checkout: &Path, flake: &str, checks: &[String]) -> BTreeMap<String, String> {
+    fn named(
+        &self,
+        checkout: &Path,
+        flake: &str,
+        checks: &[String],
+    ) -> Option<BTreeMap<String, String>> {
         named_at(checkout, flake, checks)
+    }
+
+    fn needs(&self, checkout: &Path, flake: &str, checks: &[String]) -> Option<BTreeSet<String>> {
+        needed_at(checkout, flake, checks)
     }
 }
 
@@ -95,11 +114,11 @@ fn build(
 }
 
 /// The check each derivation name of `checks` builds at `flake`, read on
-/// a lent builder; nothing where it can't be read, or a check isn't
-/// plainly named.
-fn named_at(checkout: &Path, flake: &str, checks: &[String]) -> BTreeMap<String, String> {
+/// a lent builder; none where it can't be read, or a check isn't plainly
+/// named.
+fn named_at(checkout: &Path, flake: &str, checks: &[String]) -> Option<BTreeMap<String, String>> {
     if !checks.iter().all(|check| plainly_named(check)) {
-        return BTreeMap::new();
+        return None;
     }
     let names: Vec<String> = checks
         .iter()
@@ -121,5 +140,53 @@ fn named_at(checkout: &Path, flake: &str, checks: &[String]) -> BTreeMap<String,
         .ok()
         .filter(|ran| ran.status.success())
         .and_then(|ran| serde_json::from_slice::<BTreeMap<String, String>>(&ran.stdout).ok())
-        .unwrap_or_default()
+}
+
+/// The name of each derivation `checks` need at `flake`, theirs included,
+/// read on a lent builder from the store paths of their closures, which
+/// nix names by what each derivation is rather than by a name the flake
+/// says; none where it can't be read, or a check isn't plainly named.
+fn needed_at(checkout: &Path, flake: &str, checks: &[String]) -> Option<BTreeSet<String>> {
+    if !checks.iter().all(|check| plainly_named(check)) {
+        return None;
+    }
+    let installables: Vec<String> = checks
+        .iter()
+        .map(|check| format!("{flake}#checks.{}.{check}", crate::SYSTEM))
+        .collect();
+    let mut asked = vec!["nix", "path-info", "--derivation", "--recursive"];
+    asked.extend(installables.iter().map(String::as_str));
+    let ran = Command::new("nix-offload")
+        .args(crate::world::sent_args(&asked))
+        .current_dir(checkout)
+        .output()
+        .ok()
+        .filter(|ran| ran.status.success())?;
+    derivations_in(&String::from_utf8_lossy(&ran.stdout))
+}
+
+/// The name of each derivation among the store paths `listed`, one a line:
+/// `vm-test-run-vm-pi` for `/nix/store/<hash>-vm-test-run-vm-pi.drv`, as a
+/// failed build names it. A path that isn't a derivation is a source.
+/// None for a listing that can't be a whole closure: one naming no
+/// derivation, since a check's closure holds its own, or with a line that
+/// is no store path. Read as needing nothing, a listing lost or cut short
+/// would let a rider's red be excused as main's flake.
+pub(super) fn derivations_in(listed: &str) -> Option<BTreeSet<String>> {
+    let mut names = BTreeSet::new();
+    for path in listed
+        .lines()
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+    {
+        let file = path.strip_prefix("/nix/store/")?;
+        if file.contains('/') {
+            return None;
+        }
+        let Some(drv) = file.strip_suffix(".drv") else {
+            continue;
+        };
+        names.insert(drv.split_once('-')?.1.to_owned());
+    }
+    (!names.is_empty()).then_some(names)
 }
