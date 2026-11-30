@@ -7,7 +7,9 @@
 //! build on trial as it found it.
 
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::{DirBuilderExt, symlink};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::mpsc;
@@ -104,13 +106,25 @@ fn a_node_started_beside_the_one_serving_leaves_a_build_on_trial_alone() {
         .mode(0o700)
         .create(home.join("r"))
         .expect("its runtime folder is made");
+    let served = home.join("served");
     let serving = mycelium(home, &["node"])
         .env_remove("MYCELIUM_START_COUNTED")
-        .stderr(std::process::Stdio::null())
+        .stderr(fs::File::create(&served).expect("somewhere to say"))
         .spawn()
         .expect("the node starts");
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
+    // It serves once it answers: a socket bound is not yet a node that
+    // hears its service manager's stop.
+    let mut watching = UnixStream::connect(&socket).expect("the node answers");
+    watching
+        .write_all(b"{\"Watch\":{\"groups\":\">\",\"recent\":0}}\n")
+        .expect("a watch asked");
+    let mut first = String::new();
+    BufReader::new(&watching)
+        .read_line(&mut first)
+        .expect("the watch answered");
+    assert!(first.contains("Watching"), "it serves: {first}");
     // A build on trial there, its one start counted.
     let (build, before) = taken_under(home, &state);
     let links = state.join("links");
@@ -146,7 +160,12 @@ fn a_node_started_beside_the_one_serving_leaves_a_build_on_trial_alone() {
 
     let pid = rustix::process::Pid::from_child(&serving);
     rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
-    assert!(ended(serving).success(), "the node that serves ends well");
+    let status = ended(serving);
+    let served = fs::read_to_string(&served).unwrap_or_default();
+    assert!(
+        status.success(),
+        "the node that serves ended {status}: {served}"
+    );
 }
 
 #[test]
