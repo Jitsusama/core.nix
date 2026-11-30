@@ -8210,7 +8210,7 @@ mod tests {
         };
         let said = asked(&socket, crate::take::Kind::Mycelium).await;
         assert!(
-            matches!(&said, Ok(crate::wire::Response::Taken(taken))
+            matches!(&said, Ok(Response::Taken(taken))
                 if taken["ended"] == "restarting" && taken["path"] == "/nix/store/abc-build"),
             "a node taking mycelium stops to restart, so its end answers for it: {said:?}"
         );
