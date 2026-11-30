@@ -398,7 +398,13 @@ or launchd, and [`home.nix`][2] the account's.
   their bytes. The marks come hourly, but walk a cargo root for its
   targets only once its stamp, read as a size's is, moved since the last
   walk of it, a survey's or their own, or that walk is six hours old;
-  otherwise they mark again every target that walk found. A walk a stop
+  otherwise they mark again every target that walk found. A root whose
+  stamp moved is walked only into the folders straight under it whose
+  own stamp moved since the marks walked them, or whose walk is six hours
+  old; the rest keep the targets that walk found, and the journal's walk
+  line says how many were spared. A work tree cut or taken moves its
+  root's stamp each hour, and on 29 and 30 November each hourly walk of
+  every tree read 7.1 to 8.6 GiB. A walk a stop
   cut short is kept by neither, and what's kept lives only in memory. A
   target made deeper than the stamp reads, as a crate's own target three
   levels into a work tree is, waits for the next survey or the six-hour

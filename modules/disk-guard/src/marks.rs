@@ -18,7 +18,7 @@
 //! root once, as before anything was kept.
 
 use crate::discover::{Found, Kind};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// How old a walk may grow, in wall seconds, before the marking walks its
@@ -36,6 +36,12 @@ pub struct Marks {
     /// The targets kept, so the marks walk a root again only once it
     /// changed.
     pub targets: Targets,
+    /// The targets kept for each folder straight under a root, by the
+    /// folder and the depth left below it, so a walk of a changed root
+    /// goes again only into the folders that changed. On 30 November a
+    /// root of about 1,600 work trees moved every hour, as trees came and
+    /// went, and each marks walk read about 8 GB.
+    pub trees: Targets,
 }
 
 /// The targets found under each root, by the root as walked, every link
@@ -68,8 +74,26 @@ impl Targets {
             .filter(|tree| tree.kind == Kind::Target)
             .map(|tree| tree.path.clone())
             .collect();
+        self.keep_paths((root, depth), (stamp, at), targets);
+    }
+
+    /// Keeps `targets` as those a walk of `root` to `depth` found, which
+    /// began at `at` with the root stamped `stamp`.
+    pub fn keep_paths(
+        &mut self,
+        (root, depth): (&Path, Option<u32>),
+        (stamp, at): (f64, f64),
+        targets: Vec<PathBuf>,
+    ) {
         let walked = Walked { stamp, at, targets };
         self.0.insert((root.to_owned(), depth), walked);
+    }
+
+    /// Forgets what was kept for each folder straight under `root` but
+    /// those in `standing`, so a tree gone from it is kept no longer.
+    pub fn keep_only_under(&mut self, root: &Path, standing: &BTreeSet<PathBuf>) {
+        self.0
+            .retain(|(path, _), _| path.parent() != Some(root) || standing.contains(path));
     }
 
     /// The targets the last walk of `root` to `depth` found, while the
