@@ -9317,6 +9317,10 @@ Scope {
         // does, and to search before the making ends; let go, it goes on as
         // it would have.
         function holdSpots(held: bool): void {
+            // Only where a test reads reports, so nothing in Joel's own
+            // session can stall every making unsaid.
+            if (!Options.reports)
+                return;
             root.spotsHeld = held;
             if (held)
                 return;
@@ -9333,8 +9337,10 @@ Scope {
         // Holds a closing's spots from coming due (spotsLater), for a test
         // to reopen before they do however long its own calls take; let
         // go, ones still waiting come due at once, as their half second
-        // has passed.
+        // has passed. Only where a test reads reports, as holdSpots.
         function holdSpotsLater(held: bool): void {
+            if (!Options.reports)
+                return;
             root.spotsLaterHeld = held;
             if (held || !spotsLater.running)
                 return;

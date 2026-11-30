@@ -1078,8 +1078,18 @@ def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
     time.sleep(LANDS)
     since = shell.mark()
     marker.write_text("unlocked\n")
-    heard(shell, stretching, since)
-    heard(shell, lambda said: placed(said) is not None and not stretching(said), shell.mark())
+    stretched = False
+
+    def sat_after_stretching(said: str) -> bool:
+        # Each report is read once, in the order said, so a sit passes only after a stretch.
+        nonlocal stretched
+        if stretching(said):
+            stretched = True
+            return False
+        at = placed(said)
+        return stretched and at is not None and at.get("walk") is None
+
+    heard(shell, sat_after_stretching, since)
 
 
 def test_the_cat_goes_in_fullscreen(shell: Shell) -> None:
