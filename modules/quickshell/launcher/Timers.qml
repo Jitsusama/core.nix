@@ -219,9 +219,14 @@ Provider {
 
     // What the stopwatch's rows say, in the vocabulary's words.
     readonly property var watchSaid: Words.of("stopwatch").said ?? {}
-    // The stopwatch's asks by the act its row names, as a refusal says
-    // what wasn't done: Run is Start and Stop is Pause.
-    readonly property var watchDid: ({ run: "start", stop: "pause" })
+    // The stopwatch's ask by the act its row names, as a refusal says what
+    // wasn't done: Run is Start, or Resume once it's paused, as
+    // stopwatch.json's stopped state words it, and Stop is Pause.
+    function watchDid(act, watch) {
+        if (act === "run" && watch?.state === "stopped")
+            return "resume";
+        return ({ run: "start", stop: "pause" })[act] ?? act;
+    }
 
     // The stopwatch's count now, as it shows it.
     function watchCount(watch) {
@@ -241,11 +246,11 @@ Provider {
     // Asks the daemon to change the stopwatch, saying in the foot why when
     // it won't, by its name and what was asked, as a timer's refusal is: its
     // Stop is the Pause its row says.
-    function watchAsk(act) {
+    function watchAsk(act, watch) {
         const then = answer => {
             if (answer?.error !== undefined)
                 provider.refused("stopwatch", watchSaid[answer.reason] ?? answer.error,
-                    { name: Words.name("stopwatch"), act: provider.watchDid[act] ?? act });
+                    { name: Words.name("stopwatch"), act: provider.watchDid(act, watch) });
         };
         switch (act) {
         case "run":
@@ -291,7 +296,7 @@ Provider {
             record: watch,
             verb: Words.verb("verb:stopwatch:run", watchState(watch)),
             stays: true,
-            run: () => provider.watchAsk(running ? "stop" : "run")
+            run: () => provider.watchAsk(running ? "stop" : "run", watch)
         });
         row.verbs = () => provider.watchActs(watch);
         row.operands = () => provider.watchOperands(watch);
@@ -315,7 +320,7 @@ Provider {
     function watchActsOf(watch) {
         const running = watch.state === "running";
         const rows = [act("verb:stopwatch:run", watchState(watch),
-            { run: () => provider.watchAsk(running ? "stop" : "run") })];
+            { run: () => provider.watchAsk(running ? "stop" : "run", watch) })];
         if (running)
             rows.push(act("verb:stopwatch:lap", "", { run: () => provider.watchAsk("lap") }));
         for (const lap of Timing.laps(watch))
