@@ -426,9 +426,14 @@ fn owners_are_named_sorted_and_once_before_the_items_as_given() {
 fn a_mycelium_that_hangs_is_stopped_within_its_time_and_said_as_failing() {
     let folder = folder("hung");
     let program = folder.join("mycelium");
-    // exec, so the stopped program is the sleep itself and nothing of it
-    // outlives the test.
-    std::fs::write(&program, "#!/bin/sh\nexec sleep 30\n").expect("the stand-in is written");
+    // It writes its pid, then execs, so the sleep keeps that pid and the
+    // test can see it was stopped and reaped rather than left running.
+    let pid = folder.join("pid");
+    std::fs::write(
+        &program,
+        format!("#!/bin/sh\necho $$ > {}\nexec sleep 30\n", pid.display()),
+    )
+    .expect("the stand-in is written");
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700))
         .expect("the stand-in runs");
     let speaker = Speaker::named(Some(program.into()), Some("work".into()))
@@ -443,9 +448,22 @@ fn a_mycelium_that_hangs_is_stopped_within_its_time_and_said_as_failing() {
         "a hung mycelium wasn't said as failing to answer: {hung:?}"
     );
     assert!(
-        waited < Duration::from_secs(10),
+        waited < Duration::from_secs(5),
         "a hung mycelium held the round {waited:?}, past its 200 ms"
     );
+    // A stand-in stopped before it wrote its pid is stopped all the same.
+    if let Ok(pid) = std::fs::read_to_string(&pid) {
+        let alive = std::process::Command::new("/bin/sh")
+            .args(["-c", &format!("kill -0 {}", pid.trim())])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .expect("sh runs");
+        assert!(
+            !alive.success(),
+            "a hung mycelium, pid {}, was left running past its time",
+            pid.trim()
+        );
+    }
     let _ = std::fs::remove_dir_all(folder);
 }
 

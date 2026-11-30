@@ -254,7 +254,13 @@ fn a_round_slack_only_partly_answered_still_names_what_it_holds() {
 #[test]
 fn at_most_the_most_changes_are_named_each_once_in_the_order_linked() {
     let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
-    let text: String = (1..=MOST_ITEMS + 50).chain(1..=10).map(link).collect();
+    // Each change linked twice running, as a bot that links a change by its
+    // title and its button does, so a cap counted before repeats are
+    // dropped would name half as many.
+    let text: String = (1..=MOST_ITEMS + 50)
+        .flat_map(|number| [number, number])
+        .map(link)
+        .collect();
     let round = said(Asked::Ok, vec![message("1.000100", NOW, &text)]);
     let named = asked(
         &round,
