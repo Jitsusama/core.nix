@@ -272,9 +272,12 @@ PanelWindow {
     // under the card, before its first step, by the cat's word (say's
     // walkHeld) rather than a wait. Such a report is no step, though it
     // says the walk, so it says it's of the hold (holdSaid), and a check
-    // counting steps passes it over.
+    // counting steps passes it over. Only a hold's own change says one,
+    // never the reset a fresh walk makes (unheld), which would tell of
+    // the walk before it.
     property bool holdSaid: false
-    onWalkHoldsChanged: {
+    function holdsSaid(holds: var): void {
+        walkHolds = holds;
         holdSaid = true;
         say();
         holdSaid = false;
@@ -893,7 +896,9 @@ PanelWindow {
         }
         byHand = false;
         heldShortOn = null;
-        walkRested = fromRest;
+        // A walk planned again keeps whether the rest set it off, as its
+        // seat moving re-plans it; one the rest plans again is so from now.
+        walkRested = fresh ? fromRest : walkRested || fromRest;
         // Set off before a scroll's spring settled, it walks from where
         // that had it drawn, as its plan does.
         unride();
@@ -1594,7 +1599,7 @@ PanelWindow {
             // One hold open at a time: goes() may have opened it already,
             // for a walk set off in the same change.
             if (!byHand && going !== null && !walkHoldOpen())
-                walkHolds = walkHolds.concat([{ held: walkClock(), released: null }]);
+                holdsSaid(walkHolds.concat([{ held: walkClock(), released: null }]));
             return;
         }
         // None open, as for what his hand set off, or a walk set off by
@@ -1607,7 +1612,7 @@ PanelWindow {
         releasedAt = releasedAt.concat([KeyTimes.now()]);
         const open = walkHolds[walkHolds.length - 1];
         if (going !== null && open !== undefined && open.released === null)
-            walkHolds = walkHolds.slice(0, -1).concat([{ held: open.held, released: walkClock() }]);
+            holdsSaid(walkHolds.slice(0, -1).concat([{ held: open.held, released: walkClock() }]));
     }
 
     // Sets `clock`, the walker, the mover or the yarn's fading, going
@@ -1633,7 +1638,7 @@ PanelWindow {
             // the hold open on it is read from there, never opened twice.
             if (clock === walker) {
                 const closed = walkHoldOpen() ? walkHolds.slice(0, -1) : walkHolds;
-                walkHolds = closed.concat([{ held: walkClock(), released: null }]);
+                holdsSaid(closed.concat([{ held: walkClock(), released: null }]));
             }
         }
     }
