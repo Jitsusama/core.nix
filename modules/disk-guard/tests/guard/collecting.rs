@@ -18,14 +18,20 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// How long a wait on the stand-ins may run before it fails. The guard
-/// starts every command at idle priority, and a test asserts it, so beside
-/// builds at normal priority each stand-in gets a sliver of a core: on 31
-/// October, on a builder at load 97 to 135 on 32 cores, waits of 10 and 30
-/// seconds ran out, though every one passes in under a second here. The
-/// waits end as soon as what they wait on is seen, so this costs only a
-/// test that really hangs, which it fails as the guard's own command
-/// timeout would.
+/// How long a wait on the stand-ins may run on an idle host before it
+/// fails, which test-pace stretches with the host's load. Every wait passes
+/// in under a second on an idle host, but the guard starts every command at
+/// idle priority, and a test asserts it, so beside builds at normal priority
+/// each stand-in gets a sliver of a core: on 31 October, on a builder at
+/// load 97 to 135 on 32 cores, waits of 10 and 30 seconds ran out, and the
+/// five minutes waited since have held there. An idle-priority task slows
+/// by whether normal work fills the cores, not by load per processor, so
+/// pace can't say how far it falls behind: that builder's waits ran over
+/// 30 times their idle time, where pace stretches four at most, and a
+/// desktop filled by its own work at a load of one would pace them not at
+/// all. So the bound stays the five minutes that held. The waits end as
+/// soon as what they wait on is seen, so this costs only a test that
+/// really hangs.
 const AT_IDLE: Duration = Duration::from_secs(300);
 
 fn now() -> f64 {

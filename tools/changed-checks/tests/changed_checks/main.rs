@@ -227,8 +227,11 @@ exit 0
 /// SOURCE in it the flake's source, and it runs what it traces, leaving
 /// `traced` to say it began. A check evaluated alone, NAME, is traced as
 /// `trace.NAME` says, once a test writes it, and waits first until a test
-/// has opened and closed `holds.NAME`, a pipe, once it makes one.
+/// has opened and closed `holds.NAME`, a pipe, once it makes one. It
+/// refuses to trace with `NIX_CACHE_HOME` set, which Nix reads before
+/// `XDG_CACHE_HOME`, so a trace would miss the fresh cache it's given.
 const STRACE: &str = r#"#!/bin/sh
+if [ -n "${NIX_CACHE_HOME+set}" ]; then echo "traced with NIX_CACHE_HOME set" >&2; exit 1; fi
 touch "$STAND_IN/traced"
 trace="$STAND_IN/trace"
 for word in "$@"; do
@@ -338,6 +341,8 @@ impl StandIn {
             .env("PATH", path)
             .env("STAND_IN", &self.folder)
             .env("XDG_CACHE_HOME", self.folder.join("cache"))
+            // Set, as on a machine that names it, so a trace must drop it.
+            .env("NIX_CACHE_HOME", self.folder.join("nix-cache"))
             .env("XDG_STATE_HOME", self.folder.join("state"))
             .env("NIX_OFFLOAD_DIR", self.folder.join("offload"))
             .env(

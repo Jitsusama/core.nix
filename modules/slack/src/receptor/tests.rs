@@ -277,6 +277,81 @@ fn at_most_the_most_changes_are_named_each_once_in_the_order_linked() {
 }
 
 #[test]
+fn more_changes_than_are_named_are_said_as_crowded_and_repeats_are_not() {
+    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let hosts = Hosts::of("code.example");
+    let owners = Owners::of(DECLARED, "work");
+    let crowded_by = |text: String| {
+        crowded(
+            &said(Asked::Ok, vec![message("1.000100", NOW, &text)]),
+            &hosts,
+            &owners,
+        )
+    };
+    let cases = [
+        (
+            "the most, each once",
+            (1..=MOST_ITEMS).map(link).collect::<String>(),
+            false,
+        ),
+        (
+            "the most, then repeats of them",
+            (1..=MOST_ITEMS).chain(1..=10).map(link).collect::<String>(),
+            false,
+        ),
+        (
+            "one past the most",
+            (1..=MOST_ITEMS + 1).map(link).collect::<String>(),
+            true,
+        ),
+        // As a bot links a change by its title and its button, so a
+        // reading that stopped at the first repeat would miss the one past.
+        (
+            "one past the most, each linked twice running",
+            (1..=MOST_ITEMS + 1)
+                .flat_map(|number| [number, number])
+                .map(link)
+                .collect::<String>(),
+            true,
+        ),
+    ];
+    for (case, text, expected) in cases {
+        assert_eq!(
+            crowded_by(text),
+            expected,
+            "{case} was said wrongly as crowded or not"
+        );
+    }
+}
+
+#[test]
+fn crowding_is_said_as_it_starts_and_again_only_once_it_has_ended() {
+    let mut crowding = Crowding::default();
+    let rounds = [false, true, true, false, true, true];
+    let said: Vec<bool> = rounds.map(|crowded| crowding.starts(crowded)).to_vec();
+    assert_eq!(
+        said,
+        [false, true, false, false, true, false],
+        "crowding wasn't said once each time it started"
+    );
+}
+
+#[test]
+fn a_round_slack_couldnt_read_is_never_crowded() {
+    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let text: String = (1..=MOST_ITEMS + 1).map(link).collect();
+    let receptor = receptor("/bin/mycelium");
+    for state in [Asked::Ok, Asked::SignedOut, Asked::Unreachable] {
+        let round = said(state, vec![message("1.000100", NOW, &text)]);
+        assert_eq!(
+            receptor.crowded(&round),
+            state == Asked::Ok,
+            "{state:?} was said wrongly as crowded or not, though it names no change"
+        );
+    }
+}
+
+#[test]
 fn the_hour_counts_only_what_came_within_it() {
     let round = said(
         Asked::Ok,

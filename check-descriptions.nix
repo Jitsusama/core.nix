@@ -2753,8 +2753,9 @@
     the words each link key pins mycelium to, read from every line a machine's system writes, are
     ones the locked mycelium takes: run as sshd runs them for a login, with no command asked, they
     parse whole and reach the action, which refuses the login and keeps the refusal naming the
-    machine that line names, so a renamed or newly required action or flag, or a line's words
-    naming another machine, fails the check rather than the first link or attach
+    machine that line names, so a renamed or newly required action or flag fails the check rather
+    than the first link or attach; mycelium-link-key-reaches-what-core-names holds which machine
+    each line names
   '';
   mycelium-map-check-answers-soon = ''
     mycelium-map-check says what its last reading found and when, with the day if not today, then
@@ -5005,7 +5006,9 @@
   test-pace-stretches-a-bound-with-the-machine = ''
     a timed step of a test is allowed its idle bound and a slack on an idle machine, the bound
     stretched by the machine's ready tasks per processor up to the most pace on a busy one, and a
-    step begun busy keeps that pace; a failure says the time taken against both bounds
+    step begun busy keeps that pace; a bound held short of the wrong behaviour's time stops a slack
+    short of it, and one with no room short of it panics; a failure says the time taken against both
+    bounds
   '';
   test-pace-compiles-for-macos = ''
     test-pace, its Mac reading of the load included, compiles for macOS, clean

@@ -61,6 +61,9 @@ pub struct Reads {
     /// none when that can't be said, as a record kept before inputs were
     /// traced can't, which every change to `flake.lock` reaches.
     pub(crate) inputs: Option<BTreeSet<String>>,
+    /// Why a trace's inputs weren't trusted, as [`inputs::distrusted`] says, or
+    /// [`inputs::UNPLACED`] for an unplaced lock: said once kept, never kept itself.
+    pub(crate) distrusted: Option<&'static str>,
 }
 
 /// The calls strace is asked to trace: each that opens, looks up, follows
@@ -118,6 +121,8 @@ impl Reads {
                     .ok_or_else(|| line.chars().take(LINE_SHOWN).collect::<String>())?;
             }
         }
+        reads.distrusted = inputs::distrusted(&inputs, known, fetched)
+            .or_else(|| known.is_none().then_some(inputs::UNPLACED));
         reads.inputs = inputs::trusted(inputs, known.filter(|_| !fetched));
         Ok(reads)
     }
@@ -187,6 +192,7 @@ impl Reads {
         self.read.extend(other.read);
         self.missing.extend(other.missing);
         self.listed.extend(other.listed);
+        self.distrusted = self.distrusted.or(other.distrusted);
         self.inputs = self
             .inputs
             .take()
@@ -274,6 +280,7 @@ impl Reads {
             missing: paths("missing")?,
             listed: paths("listed")?,
             inputs: paths("inputs"),
+            distrusted: None,
         })
     }
 }
@@ -708,11 +715,14 @@ fn sweep(folder: &Path) {
     }
 }
 
-/// Keep `reads`, read from `tree`, at `at`, whole or not at all.
+/// Keep `reads`, read from `tree`, at `at`, whole or not at all, saying
+/// why it keeps no inputs when a trace said; one carried forward says not.
 pub(crate) fn write(at: &Path, reads: &Reads, tree: &str) -> Result<(), String> {
     let writing = at.with_extension("writing");
     let failed = |error: std::io::Error| format!("{}: {error}", at.display());
-    crate::whole::written(at, &writing, &reads.kept(tree).to_string()).map_err(failed)
+    crate::whole::written(at, &writing, &reads.kept(tree).to_string()).map_err(failed)?;
+    inputs::say_distrusted([reads], "for the VM tests");
+    Ok(())
 }
 
 /// The tree `base` holds, and its source as a plain path, which a trace is

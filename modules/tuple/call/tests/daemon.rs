@@ -460,7 +460,10 @@ fn a_sign_in_tuple_finishes_once_it_reaches_its_servers_is_heard() {
 fn tuple_starting_is_followed_at_once() {
     // The daemon looks once as it starts and again five seconds on, so a
     // start heard only at that next look comes five seconds after this at
-    // the least: held short of that, it fails however busy the machine.
+    // the least: begun before the daemon is, and held short of that, the
+    // wrong behaviour fails however busy the machine. Begun once its
+    // socket is seen, the time to see it would come off those five
+    // seconds, and a busy host's wrong one could pass.
     let looked = Timed::start().short_of(Duration::from_secs(5));
     let mut running = Running::start("starts", false);
     let mut client = running.client();
@@ -493,10 +496,12 @@ fn tuple_starting_is_followed_at_once() {
         "followed slowly: it {}",
         began.said(Duration::from_secs(3))
     );
+    // The daemon's start, the client's connect and watch, the 300 ms past
+    // the first look and the follow itself, at idle.
     assert!(
-        looked.within(Duration::from_millis(4500)),
+        looked.within(Duration::from_secs(4)),
         "followed only at the next look: since the daemon started it {}",
-        looked.said(Duration::from_millis(4500))
+        looked.said(Duration::from_secs(4))
     );
     assert_eq!(running.read("bin/followed").len(), 1);
 }

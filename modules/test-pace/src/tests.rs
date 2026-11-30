@@ -53,6 +53,34 @@ fn the_last_minutes_ready_tasks_come_first_in_the_load_average() {
 }
 
 #[test]
+fn the_host_says_how_many_tasks_were_ready() {
+    // Linux's build sandbox leaves /proc/loadavg, and a Mac's getloadavg(3)
+    // answers in one, so a bound paced as on an idle host is a fault here.
+    let ready = ready_last_minute();
+
+    assert!(
+        ready
+            .as_ref()
+            .is_ok_and(|ready| ready.is_finite() && *ready >= 0.0),
+        "the host's load: {ready:?}"
+    );
+}
+
+#[test]
+fn only_the_processors_a_build_may_run_on_are_counted() {
+    // A build held to a few processors waits behind the tasks on those, so
+    // counting the host's whole would pace it as idle where it's most
+    // confined.
+    let ours = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+
+    assert_eq!(
+        usize::try_from(processors()).ok(),
+        Some(ours),
+        "processors counted besides the {ours} this test may run on"
+    );
+}
+
+#[test]
 fn a_step_shorter_than_its_bound_is_within_it() {
     let timed = Timed::start();
 
@@ -71,6 +99,7 @@ fn a_step_longer_than_any_pace_allows_is_not_within_it() {
             .expect("the host has run for a minute"),
         busy: 0.0,
         wrong: None,
+        judged: Cell::new(None),
     };
 
     assert!(
@@ -86,6 +115,7 @@ fn a_step_begun_on_a_busy_host_keeps_that_pace_though_the_host_quietens() {
         began: Instant::now(),
         busy: MOST_PACE,
         wrong: None,
+        judged: Cell::new(None),
     };
 
     assert!(
@@ -103,6 +133,7 @@ fn a_bound_held_short_stops_short_of_the_wrong_behaviours_time() {
         began: Instant::now(),
         busy: MOST_PACE,
         wrong: None,
+        judged: Cell::new(None),
     }
     .short_of(Duration::from_secs(5));
 
@@ -113,7 +144,7 @@ fn a_bound_held_short_stops_short_of_the_wrong_behaviours_time() {
 }
 
 #[test]
-fn a_bound_held_short_still_allows_its_idle_time_and_stretches_below_the_wrong_one() {
+fn a_bound_held_short_keeps_a_stretch_short_of_the_wrong_time() {
     assert_eq!(
         held_short(
             Duration::from_secs(3),
@@ -124,15 +155,6 @@ fn a_bound_held_short_still_allows_its_idle_time_and_stretches_below_the_wrong_o
         "a stretch short of the wrong time is kept"
     );
     assert_eq!(
-        held_short(
-            Duration::from_secs(9),
-            Duration::from_secs(6),
-            Some(Duration::from_secs(5))
-        ),
-        Duration::from_secs(6),
-        "an idle bound already past the wrong time is left as it is"
-    );
-    assert_eq!(
         held_short(Duration::from_secs(9), Duration::from_secs(2), None),
         Duration::from_secs(9),
         "with no wrong time the stretch stands"
@@ -140,15 +162,62 @@ fn a_bound_held_short_still_allows_its_idle_time_and_stretches_below_the_wrong_o
 }
 
 #[test]
+#[should_panic(expected = "a bound of 2s at idle can't tell a step from the wrong behaviour's 2s")]
+fn an_idle_bound_at_the_wrong_time_panics_as_it_is_judged() {
+    let timed = Timed::start().short_of(Duration::from_secs(2));
+
+    let _ = timed.within(Duration::from_secs(2));
+}
+
+#[test]
+#[should_panic(expected = "hold it under 1.75s, 250ms short of it")]
+fn an_idle_bound_inside_the_slack_of_the_wrong_time_panics_too() {
+    let _ = held_short(
+        Duration::from_secs(2),
+        Duration::from_millis(1800),
+        Some(Duration::from_secs(2)),
+    );
+}
+
+#[test]
 fn what_a_failure_says_names_both_bounds() {
+    // Begun at the most pace, so the bound on this machine is the most
+    // whatever the host's load now.
     let timed = Timed {
         began: Instant::now(),
-        busy: 0.0,
+        busy: MOST_PACE,
         wrong: None,
+        judged: Cell::new(None),
     };
 
     let said = timed.said(Duration::from_secs(2));
 
-    assert!(said.contains("where 2s is allowed at idle"), "{said}");
-    assert!(said.contains("on this machine"), "{said}");
+    assert!(
+        said.ends_with("where 2s is allowed at idle and 8.25s on this machine"),
+        "{said}"
+    );
+}
+
+#[test]
+fn what_a_failure_says_is_what_was_judged() {
+    let timed = Timed {
+        began: Instant::now()
+            .checked_sub(Duration::from_secs(60))
+            .expect("the host has run for a minute"),
+        busy: 0.0,
+        wrong: None,
+        judged: Cell::new(None),
+    };
+    let judged = timed.within(Duration::from_millis(10));
+
+    let said = timed.said(Duration::from_millis(10));
+
+    assert!(!judged, "{said}");
+    let Some(Judged { took, allowed, .. }) = timed.judged.get() else {
+        panic!("within kept nothing of what it judged: {said}");
+    };
+    assert_eq!(
+        said,
+        format!("took {took:?}, where 10ms is allowed at idle and {allowed:?} on this machine")
+    );
 }

@@ -21,15 +21,20 @@
 //! a fixed five seconds' grace. Stretching such a bound past five seconds
 //! would pass the wrong behaviour too, so a step like that is started with
 //! [`Timed::short_of`], naming the fixed time the wrong behaviour takes,
-//! and its bound stretches only to [`SLACK`] short of it.
+//! and its bound stretches only to [`SLACK`] short of it. An idle bound
+//! that leaves no room short of it can't tell the two apart on any host,
+//! so judging one panics, saying so, rather than passing the wrong one.
 //!
 //! The load average is the host's. Linux says it in `/proc/loadavg`, which
 //! a build sandbox doesn't hide; a Mac says it to `getloadavg(3)`, read in
 //! the process, as Python's `os.getloadavg`, which `vm_helpers` reads,
 //! takes it on each. Where it can't be read the pace is one and the bound
-//! is the idle one plus the slack.
+//! is the idle one plus the slack, and the test says why on stderr once,
+//! so a failure on a busy host isn't taken for one on an idle host.
 
-use std::thread;
+use std::cell::Cell;
+use std::io::Write;
+use std::sync::Once;
 use std::time::{Duration, Instant};
 
 /// The most times longer than its idle bound a step may take on a busy
@@ -47,12 +52,26 @@ pub const SLACK: Duration = Duration::from_millis(250);
 #[cfg(not(target_os = "macos"))]
 const LOAD_AVERAGE: &str = "/proc/loadavg";
 
+/// Whether a load that couldn't be read has been said, so a test of many
+/// steps says it once.
+static UNREAD_SAID: Once = Once::new();
+
 /// A timed step of a test, begun when it was started.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Timed {
     began: Instant,
     busy: f64,
     wrong: Option<Duration>,
+    judged: Cell<Option<Judged>>,
+}
+
+/// What [`Timed::within`] last judged: the time the step had taken, the
+/// idle bound, and what the host's pace then allowed.
+#[derive(Debug, Clone, Copy)]
+struct Judged {
+    took: Duration,
+    idle: Duration,
+    allowed: Duration,
 }
 
 impl Timed {
@@ -65,13 +84,15 @@ impl Timed {
             busy: busyness(),
             began: Instant::now(),
             wrong: None,
+            judged: Cell::new(None),
         }
     }
 
     /// Hold the step's bound short of the fixed time the behaviour it
     /// tells apart from takes, however busy the host: a stretched bound
     /// stops [`SLACK`] short of `wrong`, so the wrong behaviour fails on
-    /// any host. An idle bound already past that is left as it is.
+    /// any host. An idle bound not short of that tells nothing apart, so
+    /// judging one panics.
     #[must_use]
     pub fn short_of(self, wrong: Duration) -> Self {
         Self {
@@ -100,17 +121,33 @@ impl Timed {
     #[must_use]
     pub fn within(&self, idle: Duration) -> bool {
         let allowed = self.allowed(idle);
-        self.elapsed() <= allowed
+        let took = self.elapsed();
+        self.judged.set(Some(Judged {
+            took,
+            idle,
+            allowed,
+        }));
+        took <= allowed
     }
 
     /// Say how long the step took against how long it may, for a failed
-    /// assert's message.
+    /// assert's message: what [`Timed::within`] last judged against the
+    /// same idle bound, rather than a time and a load read later, or else
+    /// the step and the host as they are now.
     #[must_use]
     pub fn said(&self, idle: Duration) -> String {
+        let judged = self
+            .judged
+            .get()
+            .filter(|judged| judged.idle == idle)
+            .unwrap_or_else(|| Judged {
+                took: self.elapsed(),
+                idle,
+                allowed: self.allowed(idle),
+            });
         format!(
             "took {:?}, where {idle:?} is allowed at idle and {:?} on this machine",
-            self.elapsed(),
-            self.allowed(idle)
+            judged.took, judged.allowed
         )
     }
 }
@@ -123,11 +160,23 @@ pub fn allowance(idle: Duration, busy: f64) -> Duration {
 }
 
 /// A stretched bound held [`SLACK`] short of the time the wrong behaviour
-/// takes, where there is one, but never below the idle bound.
+/// takes, where there is one.
+///
+/// # Panics
+///
+/// When the idle bound isn't short of that, since a step within it may be
+/// the wrong behaviour itself: the test's bounds want changing, not the
+/// host.
 #[must_use]
 pub fn held_short(allowed: Duration, idle: Duration, wrong: Option<Duration>) -> Duration {
     wrong.map_or(allowed, |wrong| {
-        allowed.min(wrong.saturating_sub(SLACK)).max(idle)
+        let most = wrong.saturating_sub(SLACK);
+        assert!(
+            idle < most,
+            "a bound of {idle:?} at idle can't tell a step from the wrong behaviour's \
+             {wrong:?}: hold it under {most:?}, {SLACK:?} short of it"
+        );
+        allowed.min(most)
     })
 }
 
@@ -144,31 +193,59 @@ pub fn pace(busy: f64) -> f64 {
 }
 
 /// How many tasks the host has had ready to run each minute, per
-/// processor, or none where that can't be read.
+/// processor, or none where that can't be read, which is said on stderr
+/// the first time.
 #[must_use]
 pub fn busyness() -> f64 {
-    let processors = thread::available_parallelism()
+    match ready_last_minute() {
+        Ok(ready) => ready / f64::from(processors()),
+        Err(why) => {
+            UNREAD_SAID.call_once(|| {
+                // Written to stderr itself rather than by eprintln!, which
+                // libtest captures for the test that happens to read first
+                // and shows only if that one fails: said once, the note
+                // would then be lost to the test that does fail.
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "test-pace: {why}, so each bound is paced as on an idle host"
+                );
+            });
+            0.0
+        }
+    }
+}
+
+/// How many processors this process may run on, as `available_parallelism`
+/// says from its affinity and its cgroup's quota. A build held to a few,
+/// as core's build slice holds one to the efficient cores, waits behind
+/// every task on those, and the host's whole count would read it as idle
+/// just where it's most confined: eight tasks ready on 4 of 16 processors
+/// would pace at one, not two. Where a build isn't held, the two counts
+/// agree. `vm_helpers` counts the host whole, as `os.cpu_count()` does,
+/// so a confined build may pace a Rust step more than a VM test's wait;
+/// the step is only allowed longer, never cut shorter than idle.
+fn processors() -> u32 {
+    std::thread::available_parallelism()
         .ok()
         .and_then(|count| u32::try_from(count.get()).ok())
-        .unwrap_or(1);
-    ready_last_minute().map_or(0.0, |ready| ready / f64::from(processors))
+        .unwrap_or(1)
 }
 
-/// How many tasks were ready to run over the last minute, or none where
-/// the host won't say.
+/// How many tasks were ready to run over the last minute, or why the
+/// host won't say, as a sandbox without /proc.
 #[cfg(not(target_os = "macos"))]
-fn ready_last_minute() -> Option<f64> {
-    // A host with no load average to read, as a sandbox without /proc,
-    // says nothing of its load, so the bound keeps its idle value.
-    ready_each_minute(&std::fs::read_to_string(LOAD_AVERAGE).ok()?)
+fn ready_last_minute() -> Result<f64, String> {
+    let said = std::fs::read_to_string(LOAD_AVERAGE)
+        .map_err(|error| format!("couldn't read {LOAD_AVERAGE}: {error}"))?;
+    ready_each_minute(&said).ok_or_else(|| format!("{LOAD_AVERAGE} said no load: {said:?}"))
 }
 
-/// How many tasks were ready to run over the last minute, or none where
-/// the host won't say. A Mac says it to `getloadavg(3)`, from inside the
+/// How many tasks were ready to run over the last minute, or why the
+/// host won't say. A Mac says it to `getloadavg(3)`, from inside the
 /// process, so a build sandbox that can't run `sysctl` still reads it and
 /// a step judged every few milliseconds starts no process to do so.
 #[cfg(target_os = "macos")]
-fn ready_last_minute() -> Option<f64> {
+fn ready_last_minute() -> Result<f64, String> {
     unsafe extern "C" {
         fn getloadavg(averages: *mut f64, count: std::ffi::c_int) -> std::ffi::c_int;
     }
@@ -176,7 +253,11 @@ fn ready_last_minute() -> Option<f64> {
     // SAFETY: getloadavg writes at most `count` doubles into `averages`,
     // which holds exactly one, and keeps no pointer past the call.
     let said = unsafe { getloadavg(averages.as_mut_ptr(), 1) };
-    (said == 1).then_some(averages[0])
+    if said == 1 {
+        Ok(averages[0])
+    } else {
+        Err(format!("getloadavg(3) gave {said} loads, not one"))
+    }
 }
 
 /// The tasks ready to run over the last minute, from what Linux's
