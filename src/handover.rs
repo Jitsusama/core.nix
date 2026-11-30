@@ -27,12 +27,14 @@ use crate::steer::Steer;
 /// time to commit and push what it has and say what's next.
 pub const HANDOVER: SignedDuration = SignedDuration::from_mins(10);
 
-/// The first time a declared leaving reads as none. A provider that keeps
-/// a machine for good says so as a leaving at the start of the year 9999,
-/// near the last time it can write, rather than declaring nothing; no
-/// machine leaves that late in truth, and one taken at its word would be
-/// let go as soon as its last session ended.
-pub const KEPT_FROM: Timestamp = Timestamp::constant(253_370_764_800, 0);
+/// The first time a declared leaving reads as none, the start of the
+/// year 3000. A provider that keeps a machine for good says so as a
+/// leaving far off, such as the start of the year 9999, near the last
+/// time it can write, rather than declaring nothing; no machine leaves
+/// that late in truth, and one taken at its word would be let go as soon
+/// as its last session ended. Far short of such a mark, so one written a
+/// little earlier reads as kept too.
+pub const KEPT_FROM: Timestamp = Timestamp::constant(32_503_680_000, 0);
 
 /// When a machine that declares it leaves at `leaves` truly leaves: never,
 /// where it declares nothing or a time from [`KEPT_FROM`] on.
@@ -63,7 +65,7 @@ impl Told {
         now: Timestamp,
         sessions: &[Session],
     ) -> Vec<Steer> {
-        let Some(leaves) = leaves else {
+        let Some(leaves) = leaving(leaves) else {
             return Vec::new();
         };
         if now < leaves - HANDOVER {
@@ -285,8 +287,13 @@ mod tests {
     fn a_machine_kept_for_good_never_hands_over() {
         let kept: Timestamp = "9999-01-01T00:00:00Z".parse().expect("a time");
         assert_eq!(
-            kept, KEPT_FROM,
-            "a provider's kept machine leaves from there"
+            KEPT_FROM,
+            "3000-01-01T00:00:00Z".parse::<Timestamp>().expect("a time"),
+            "kept from the year 3000 on"
+        );
+        assert!(
+            !handed_over(Some(KEPT_FROM), leaves(), true, 0),
+            "one declaring the mark itself is kept"
         );
         assert!(
             !handed_over(Some(kept), leaves(), true, 0),
@@ -306,6 +313,14 @@ mod tests {
             handed_over(Some(last), leaves(), true, 0),
             "and hands over once its sessions end, as any lent machine does"
         );
+    }
+
+    #[test]
+    fn a_machine_kept_for_good_tells_nobody() {
+        let sessions = [session("AAAAAA", "lent", "busy")];
+        let (never, now) = (Some(Timestamp::MAX), Timestamp::MAX);
+        let due = Told::default().due("lent", never, now, &sessions);
+        assert!(due.is_empty(), "nobody is told: {:?}", addresses(&due));
     }
 
     #[test]

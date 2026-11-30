@@ -1612,9 +1612,9 @@ impl Wrote {
     }
 }
 
-/// How many times in a row an end saying it has handed over, for a
-/// machine that declares it stays, is heard between each time that is
-/// said: an hour of it, as it says so at each minute's machine.
+/// How many times an end saying it has handed over, for a machine that
+/// declares it stays, is heard between each time that is said: about an
+/// hour of it, as an end says so at each minute's machine.
 const KEPT_SAID_EVERY: u64 = 60;
 
 /// Where a machine's handover stands, at one end of a link.
@@ -1634,9 +1634,9 @@ struct Handover {
     /// When the other end's machine leaves, as it last declared, which
     /// its word that it has handed over is judged by.
     other_leaves: Option<jiff::Timestamp>,
-    /// How many times in a row the other end said it has handed over
-    /// though its machine declares it stays, so that is said only now
-    /// and then.
+    /// How many times over this link the other end said it has handed
+    /// over though its machine declares it stays, so that is said only
+    /// every [`KEPT_SAID_EVERY`]th time.
     kept_heard: u64,
     /// Whether this end skipped a share of a kind it doesn't know, which
     /// may have named a file it then never heard of.
@@ -3082,7 +3082,9 @@ impl<S: Store> End<S> {
                         |at| format!("it stays ({at})"),
                     );
                 eprintln!(
-                    "{} says it has handed over, but it declares {declares}, so it isn't let go",
+                    "{} says it has handed over, but it declares {declares}, so it isn't let go: \
+                     an older node hands over a machine kept for good too, and it stays held \
+                     until its maker declares a leaving",
                     self.other
                 );
             }
@@ -8591,7 +8593,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_link_that_can_release_ends_once_the_other_machine_hands_over() {
-        let (ended, skiff) = handed_over_after(Some(in_an_hour()), &[]).await;
+        let (ended, skiff) = handed_over_after(&[lent_leaving(Some(in_an_hour()))], &[]).await;
         assert_eq!(
             ended.expect("the link doesn't fail"),
             Ending::HandedOver,
@@ -8601,26 +8603,36 @@ mod tests {
     }
 
     /// An end of an older build says it has handed over for a machine
-    /// kept for good too, so its word is judged by what its machine
-    /// declares: one that declares it stays, or declares no leaving, or
-    /// whose leaving went unheard, is never let go on it.
+    /// kept for good too, so its word is judged by what its machine last
+    /// declared: one that declares it stays, or declares no leaving, or
+    /// whose leaving went unheard, is never let go on it, and one that
+    /// declared it stays and then a leaving is.
     #[tokio::test]
     async fn a_handover_from_a_machine_that_stays_doesnt_release() {
         let one_second_short = handover::KEPT_FROM - jiff::SignedDuration::from_secs(1);
-        let (ended, _) = handed_over_after(Some(one_second_short), &[]).await;
-        assert!(
-            matches!(ended, Ok(Ending::HandedOver)),
-            "one leaving a second before the kept mark leaves: {ended:?}"
+        let (kept, leaving) = (
+            lent_leaving(Some(handover::KEPT_FROM)),
+            lent_leaving(Some(one_second_short)),
         );
-        for leaves in [
-            Some(handover::KEPT_FROM),
-            Some(jiff::Timestamp::MAX),
-            None,
-        ] {
-            let (ended, _) = handed_over_after(leaves, &[]).await;
+        for said in [vec![leaving.clone()], vec![kept.clone(), leaving.clone()]] {
+            let (ended, _) = handed_over_after(&said, &[]).await;
             assert!(
-                !matches!(ended, Ok(Ending::HandedOver)),
-                "one declaring {leaves:?} isn't let go: {ended:?}"
+                matches!(ended, Ok(Ending::HandedOver)),
+                "one last leaving a second before the kept mark leaves: {ended:?}"
+            );
+        }
+        let staying = [
+            vec![kept.clone()],
+            vec![lent_leaving(Some(jiff::Timestamp::MAX))],
+            vec![lent_leaving(None)],
+            Vec::new(),
+            vec![leaving, kept],
+        ];
+        for said in staying {
+            let (ended, _) = handed_over_after(&said, &[]).await;
+            assert!(
+                matches!(ended, Ok(Ending::Left)),
+                "one last saying {said:?} isn't let go, but left: {ended:?}"
             );
         }
     }
@@ -8631,7 +8643,7 @@ mod tests {
     #[tokio::test]
     async fn a_handover_after_a_skipped_share_doesnt_release() {
         let skipped = ["{\"Share\":{\"Murmur\":{\"quest\":\"q\"}}}"];
-        let (ended, _) = handed_over_after(Some(in_an_hour()), &skipped).await;
+        let (ended, _) = handed_over_after(&[lent_leaving(Some(in_an_hour()))], &skipped).await;
         assert!(
             !matches!(ended, Ok(Ending::HandedOver)),
             "the link ends as the other end leaves, not as handed over: {ended:?}"
@@ -8756,13 +8768,10 @@ mod tests {
     }
 
     /// How a link that can release ends when the other machine says its
-    /// hello and what it has, that it leaves at `leaves`, then `before`,
-    /// then that it has handed over, and leaves; and the store at this
-    /// end.
-    async fn handed_over_after(
-        leaves: Option<jiff::Timestamp>,
-        before: &[&str],
-    ) -> (io::Result<Ending>, Memory) {
+    /// hello and what it has, then `said`, such as what it declares of
+    /// its leaving, then the lines `before`, then that it has handed over,
+    /// and leaves; and the store at this end.
+    async fn handed_over_after(said: &[Frame], before: &[&str]) -> (io::Result<Ending>, Memory) {
         let skiff = Memory::default();
         let store = skiff.clone();
         let (skiff_end, far_reading, mut far_writing) = skiff_over(
@@ -8792,10 +8801,10 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
-                lent_leaving(leaves),
             ],
         )
         .await;
+        says(&mut far_writing, said).await;
         for line in before {
             far_writing
                 .write_all(format!("{line}\n").as_bytes())

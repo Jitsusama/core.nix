@@ -868,7 +868,8 @@ fn a_node_started_again_keeps_world_machines_off_ground_work() {
 }
 
 /// A way in to wren, whose far end says its hello, that it holds nothing,
-/// and that it has handed over, each time it is dialled, and which tells
+/// that it leaves within a day, and that it has handed over, each time it
+/// is dialled, and which tells
 /// `released` each time it lets wren go.
 struct HandsOver {
     dialled: mpsc::UnboundedSender<()>,
