@@ -961,8 +961,11 @@ struct Node {
     health_socket: Option<PathBuf>,
     /// The one key a build of mycelium this machine takes must be
     /// signed by (`mycelium take`), as nix writes a key it trusts: its
-    /// name, a colon and the key. Unnamed, the node takes no build of
-    /// mycelium.
+    /// name, a colon and the key. A unit that may start a build from
+    /// before takes gives it as `MYCELIUM_TAKE_KEY` in the node's
+    /// environment instead, which such a build ignores; the node then
+    /// starts itself again without it there, so nothing it starts is
+    /// given it. Unnamed both ways, the node takes no build of mycelium.
     #[arg(long, value_name = "NAME:KEY", value_parser = mycelium::take::key)]
     take_key: Option<String>,
     #[command(flatten)]
@@ -2750,6 +2753,7 @@ fn starter_here() -> io::Result<Starter> {
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
+    key_kept_from_what_it_starts(node.take_key.as_deref())?;
     raise_open_files();
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = mycelium::take::Given::here(&state, Arc::new(restart_as_stopped));
@@ -2862,6 +2866,34 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // service.
     std::mem::forget(runtime);
     ran
+}
+
+/// Where this node was given the key it takes mycelium by in its
+/// environment ([`mycelium::take::KEY_GIVEN`]), starts it again as it
+/// was asked for, with the key as its flag, unless `flagged` says it
+/// was given one so, and without it in its environment. Whatever the
+/// node starts inherits its environment, and a node a session started
+/// with the key there would take builds by it. It returns only where
+/// the node wasn't given it there.
+///
+/// # Errors
+///
+/// When what it was given is no key ([`mycelium::take::key`]), or the
+/// node can't be started again.
+fn key_kept_from_what_it_starts(flagged: Option<&str>) -> io::Result<()> {
+    use std::os::unix::process::CommandExt as _;
+    let Some(given) = std::env::var_os(mycelium::take::KEY_GIVEN) else {
+        return Ok(());
+    };
+    let mut again = std::process::Command::new(std::env::current_exe()?);
+    again
+        .args(std::env::args_os().skip(1))
+        .env_remove(mycelium::take::KEY_GIVEN);
+    if flagged.is_none() {
+        let key = mycelium::take::key(&given.to_string_lossy()).map_err(io::Error::other)?;
+        again.arg(format!("--take-key={key}"));
+    }
+    Err(again.exec())
 }
 
 /// The build of mycelium this machine's node starts on that has yet to

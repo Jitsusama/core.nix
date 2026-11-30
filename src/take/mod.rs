@@ -116,6 +116,12 @@ const TAKES: &str = "frame Take";
 /// where that was the second.
 pub const START_COUNTED: &str = "MYCELIUM_START_COUNTED";
 
+/// The variable a unit gives a node the one key it takes mycelium by
+/// in, as `mycelium node --take-key` does. A unit starts whichever build
+/// its link names, and a build from before takes refuses a flag it
+/// doesn't know and ignores a variable.
+pub const KEY_GIVEN: &str = "MYCELIUM_TAKE_KEY";
+
 /// The most of nix's words a refusal carries, its last lines.
 const MOST_WORDS: usize = 8;
 
