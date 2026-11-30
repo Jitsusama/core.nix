@@ -61,9 +61,8 @@ pub struct Reads {
     /// none when that can't be said, as a record kept before inputs were
     /// traced can't, which every change to `flake.lock` reaches.
     pub(crate) inputs: Option<BTreeSet<String>>,
-    /// Why the inputs a trace read weren't trusted, as [`inputs::distrusted`]
-    /// says, or [`inputs::UNPLACED`] when the lock's couldn't be placed:
-    /// said once the record is kept, and never kept itself.
+    /// Why a trace's inputs weren't trusted, as [`inputs::distrusted`] says, or
+    /// [`inputs::UNPLACED`] for an unplaced lock: said once kept, never kept itself.
     pub(crate) distrusted: Option<&'static str>,
 }
 
