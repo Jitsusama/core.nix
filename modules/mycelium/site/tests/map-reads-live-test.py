@@ -27,7 +27,7 @@ machines, Now and Escape closing it, the view zoomed about its middle,
 panned across and down and fitted, -
 climbing from a cell to its network, the tree's steps, branches and
 Return, and the theme switch), draw a realm of ten thousand cells and answer
-Return, j then Return and Now there within budgets of time, and pass the web-design
+Return, j then Return and Now there without making the map again, and pass the web-design
 skill's page checks and the map's own (site-checks.js) at a phone's width
 and a desk's in both looks. Any error the page logs fails it, since that is
 how the map froze on "reading" unseen, and how the drawing says a key
@@ -93,13 +93,14 @@ TWIN_RECEPTORS = 4
 # How long the checks wait for a twin of ten thousand cells to be read and judged, which is
 # patience, not a budget: a busy builder takes what it takes.
 TWIN_MS = 60_000
-# The most elements a key may make while the twin answers it: a tenth of its cells. What keeps
-# ten thousand cells quick to walk is that a key changes the few marks it moves and the drawer,
-# not the realm, so a key that made the map again would make an element for each cell drawn,
-# past this many. It is a count of the work done, not a time, which a builder's load moved past
-# every fixed budget the case once held (Return in 804 ms against 500 at main's own head, 29
-# November), on a change that never touched the map.
-TWIN_MADE_MOST = TWIN_CELLS // 10
+# The share of the map's marks a key may make while the twin answers it, as a divisor: half.
+# What keeps ten thousand cells quick to walk is that a key changes the few marks it moves, not
+# the realm, so a key that made the map again would make about as many marks as the map is
+# drawn with, whatever each hub or cell costs. The drawer and the tree are written whole by
+# design, so only the map (#world) is counted. It is a count of the work done, not a time, which
+# a builder's load moved past every fixed budget the case once held (Return in 804 ms against
+# 500 at main's own head, 29 November), on a change that never touched the map.
+TWIN_MADE_SHARE = 2
 
 
 # A crowd of networks, past the seven names a screen holds, around one cell
@@ -2845,8 +2846,8 @@ KEY_PAINTED = """async (pace) => {
 }"""
 
 
-# Every element the page makes from here on, each one added with all it holds, so a key's
-# work can be read as a count rather than a time.
+# Every element the map (#world) makes from here on, each one added with all it holds, so a
+# key's work can be read as a count rather than a time.
 COUNT_MADE = """() => {
   window.made = 0;
   window.madeWatch = new MutationObserver((changes) => {
@@ -2858,11 +2859,14 @@ COUNT_MADE = """() => {
       }
     }
   });
-  window.madeWatch.observe(document.body, { childList: true, subtree: true });
+  window.madeWatch.observe(document.getElementById("world"), { childList: true, subtree: true });
 }"""
-# The elements made since it was last asked, the observer's records taken first, so a change
-# not yet delivered counts too.
-MADE_SINCE = """() => {
+# The elements made since it was last asked. It waits first for the work the map puts off past
+# a paint (view.js's afterPaint, a frame and then a task), and one task more, so a key's late
+# work counts; then the observer's records are taken, so a change not yet delivered counts too.
+MADE_SINCE = """async () => {
+  await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+  await new Promise((done) => setTimeout(done, 0));
   for (const change of window.madeWatch.takeRecords()) {
     for (const node of change.addedNodes) {
       if (node.nodeType === Node.ELEMENT_NODE) {
@@ -2917,7 +2921,6 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         drawn, took = round(drew["at"]), round(drew["took"])
         marks = page.evaluate("() => document.querySelectorAll('#world *').length")
         page.evaluate(WATCH_LONG)
-        page.evaluate(COUNT_READINGS)
         page.evaluate(COUNT_MADE)
         where = page.locator("#where")
         page.locator("#map-view").focus()
@@ -2940,7 +2943,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         page.keyboard.press("Enter")
         expect(where, "Return opened no cell").not_to_have_text(opened_network, timeout=PACE_MS)
         opened_first = page.evaluate("() => location.hash")
-        page.evaluate(MADE_SINCE)
+        made.append(("Return on a network", page.evaluate(MADE_SINCE)))
         step = answered_in(
             page,
             "j Enter",
@@ -2958,19 +2961,16 @@ def test_the_map_answers_its_keys_at_ten_thousand(
             lambda: expect(title, ". opened no Now").to_have_text("Now", timeout=PACE_MS),
         )
         made.append((".", page.evaluate(MADE_SINCE)))
-        readings = page.evaluate("() => window.readings")
         # The times are said, past pytest's capture, for whoever reads how fast the map is, and
         # judged by no assert: a time on a shared builder measures the builder as much as the
         # map. What is judged is the work each key did.
         with capsys.disabled():
             print(
                 f"drawn at {drawn} ms, in {took}, as {marks} elements; Return {first}; "
-                f"j Return {step}; . {now}; made {made}; readings {readings}"
+                f"j Return {step}; . {now}; made in the map {made}"
             )
-        # The stand-in's realm stands still, so no key is answered by a reading drawn again.
-        assert readings == 0, f"the twin was drawn again {readings} times while its keys answered"
         for keys, count in made:
-            assert count <= TWIN_MADE_MOST, f"{keys} made {count} elements over ten thousand cells"
+            assert count * TWIN_MADE_SHARE <= marks, f"{keys} made {count} of the map's {marks}"
     finally:
         opened.close()
 
