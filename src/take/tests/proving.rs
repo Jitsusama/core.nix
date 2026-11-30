@@ -11,6 +11,10 @@ use crate::wire::{Reply, Request, Response};
 const STARTED_TWICE: &str =
     "it was started a second time before its health passed, so it crashed or was stopped first";
 
+/// What follows why a build should have been pointed back, where its
+/// link couldn't be.
+const LINK_STAYS: &str = "; its link couldn't be pointed back, and still names it";
+
 /// A machine whose link a take pointed at the build `name` from the
 /// build before, as its node starts again, as that build. Pointed
 /// without nix, so a test of a wait runs no program on a paused clock.
@@ -251,12 +255,74 @@ fn a_link_that_cant_be_pointed_back_is_left_and_the_node_runs_on() {
         Started::Standing,
         "it runs on, rather than end to be started on the same build again"
     );
-    assert_eq!(tern.linked(), Some(path), "its link names the build still");
     assert_eq!(
-        tern.fact(),
-        None,
-        "and no ending that didn't happen is said"
+        tern.linked(),
+        Some(path.clone()),
+        "its link names the build still"
     );
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["path"], &fact["ended"], &fact["why"]),
+        (
+            &json!(path),
+            &json!("unproved"),
+            &json!(format!("{STARTED_TWICE}{LINK_STAYS}"))
+        ),
+        "its `taken` fact says the build stands unproved, not an ending that didn't happen: \
+         {fact}"
+    );
+    assert!(
+        !beside(&tern, "mycelium.was") && !beside(&tern, "mycelium.started"),
+        "and its trial is over, so the next take isn't refused for it"
+    );
+    assert_eq!(started::started(&tern.given), Started::Standing);
+}
+
+// A node restarted here would start on the same build, whose link still
+// names it, and find its trial still open.
+#[tokio::test]
+async fn a_build_failing_its_health_whose_link_cant_be_pointed_back_stands_unproved() {
+    let (tern, _, path) = restarted_on("ttt-mycelium");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    // A folder that holds something sits where a new link is made.
+    let stuck = tern.given.links.join(".mycelium.new");
+    std::fs::create_dir_all(stuck.join("kept")).expect("a folder in the way");
+    let health = async { Err("no node answers at work.sock".to_owned()) };
+    let taken = started::settle(&tern.given, &was, health).await;
+    let why = format!("its health failed: no node answers at work.sock{LINK_STAYS}");
+    assert_eq!(
+        (taken.ended.as_str(), taken.why.as_deref()),
+        ("unproved", Some(why.as_str())),
+        "it answers that the build stands unproved"
+    );
+    assert_eq!(
+        tern.restarts.load(Ordering::SeqCst),
+        0,
+        "its node isn't asked to restart, which would start the same build again"
+    );
+    assert_eq!(
+        tern.linked(),
+        Some(path.clone()),
+        "its link names the build still"
+    );
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["path"], &fact["ended"], &fact["why"]),
+        (&json!(path), &json!("unproved"), &json!(why)),
+        "its `taken` fact says so, so whoever asked isn't left waiting: {fact}"
+    );
+    assert!(
+        !beside(&tern, "mycelium.was") && !beside(&tern, "mycelium.started"),
+        "its trial is over"
+    );
+    // Once what was in the way is gone, the next build is taken.
+    std::fs::remove_dir_all(&stuck).expect("what was in the way goes");
+    let next = tern.build("uuu-mycelium", true);
+    let taken = here(&tern.given, &mycelium_at(&next)).await;
+    assert!(taken.is_ok(), "a later take isn't refused: {taken:?}");
+    assert_eq!(tern.linked(), Some(next), "and its link is pointed at it");
 }
 
 #[test]
