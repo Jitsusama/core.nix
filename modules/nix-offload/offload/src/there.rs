@@ -6364,6 +6364,9 @@ pub fn note(journal: &Path, at: u64, seconds: u64, waited: Option<u64>, asked: &
     if let Some(waited) = waited {
         line["waited"] = waited.into();
     }
+    // One write of the whole line: `writeln!` on a file writes each piece
+    // the line formats into on its own, and runs beside each other append
+    // to the same journal, so their lines would tear into each other.
     let written = journal
         .parent()
         .map_or(Ok(()), fs::create_dir_all)
@@ -6373,7 +6376,7 @@ pub fn note(journal: &Path, at: u64, seconds: u64, waited: Option<u64>, asked: &
                 .append(true)
                 .open(journal)
         })
-        .and_then(|mut file| writeln!(file, "{line}"));
+        .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
     if let Err(error) = written {
         eprintln!(
             "nix-offload: couldn't journal the build in {}: {error}",
@@ -6395,6 +6398,7 @@ pub fn note_already(journal: &Path, at: u64, asked: &Asked, already: &[String]) 
         "sent": null,
         "already": true,
     });
+    // One write of the whole line, as `note` makes.
     let written = journal
         .parent()
         .map_or(Ok(()), fs::create_dir_all)
@@ -6404,7 +6408,7 @@ pub fn note_already(journal: &Path, at: u64, asked: &Asked, already: &[String]) 
                 .append(true)
                 .open(journal)
         })
-        .and_then(|mut file| writeln!(file, "{line}"));
+        .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
     if let Err(error) = written {
         eprintln!(
             "nix-offload: couldn't journal the build in {}: {error}",

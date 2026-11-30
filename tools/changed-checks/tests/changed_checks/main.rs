@@ -82,7 +82,10 @@ esac
 /// derivations waits for another to be under way beside it before
 /// answering, and fails if none comes within ten seconds. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
-/// build has begun, failing if none begins within ten seconds. Asked how many
+/// build has begun, failing if none begins within ten seconds. Once a test
+/// writes `builds-meet`, a build waits for another under way beside it,
+/// leaving `builds-met` once one is, and fails if none comes within ten
+/// seconds. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -102,6 +105,21 @@ case "$1" in
     shift
     echo "$@" | sed 's/ --option pure-eval true --option accept-flake-config false//' \
       >> "$STAND_IN/built"
+    if [ -e "$STAND_IN/builds-meet" ]; then
+      mkdir "$STAND_IN/building.$$"
+      tries=0
+      until [ -e "$STAND_IN/builds-met" ]; do
+        if [ "$(find "$STAND_IN" -maxdepth 1 -name 'building.*' | wc -l)" -ge 2 ]; then
+          touch "$STAND_IN/builds-met"; break
+        fi
+        tries=$((tries + 1))
+        if [ "$tries" -ge 200 ]; then
+          rmdir "$STAND_IN/building.$$"; echo "built in turn" >&2; exit 1
+        fi
+        sleep 0.05
+      done
+      rmdir "$STAND_IN/building.$$"
+    fi
     exec 3>&2
     for word in "$@"; do
       while read -r check; do

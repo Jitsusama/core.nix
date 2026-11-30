@@ -120,7 +120,8 @@ fn a_check_main_quarantines_is_built_alone_and_its_failure_blocks_nothing() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.a\n{BUILT} {flake}.new\n")
+        format!("{BUILT} {flake}.a\n{BUILT} {flake}.new\n"),
+        "the quarantined check wasn't built alone, after the rest"
     );
     assert_eq!(stand_in.runs()[0]["built"]["passed"], true);
 
@@ -129,6 +130,58 @@ fn a_check_main_quarantines_is_built_alone_and_its_failure_blocks_nothing() {
     let _ = fs::remove_file(stand_in.path("built"));
     let ran = stand_in.run(&["--system", "x86_64-linux"]);
     assert!(!ran.status.success(), "{}", text(&ran.stderr));
+}
+
+// Checks main quarantines are built beside each other, each alone, so a
+// gate waits on the longest of them rather than on all of them in turn: on
+// 30 November one built five in turn for 27 of its 39 minutes.
+#[test]
+fn checks_main_quarantines_are_built_beside_each_other_each_alone() {
+    let stand_in = StandIn::new("quarantined-beside");
+    stand_in.checks("base", BASE);
+    stand_in.checks("working", WORKING);
+    fs::write(
+        stand_in.path("quarantine.json"),
+        r#"[{"test": "new", "reason": "r", "owner_pr": 7},
+            {"test": "a", "reason": "r", "owner_pr": 8}]"#,
+    )
+    .expect("written");
+    fs::write(stand_in.path("failing"), "new\na\n").expect("written");
+    fs::write(stand_in.path("builds-meet"), "").expect("written");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    // A build that waited for another in vain fails, which quarantine
+    // excuses, so what it said is read too.
+    assert!(
+        stand_in.path("builds-met").exists() && !text(&ran.stderr).contains("built in turn"),
+        "the quarantined checks were built in turn, not beside each other: {}",
+        text(&ran.stderr)
+    );
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    let mut built: Vec<String> = stand_in.built().lines().map(str::to_owned).collect();
+    built.sort();
+    assert_eq!(
+        built,
+        [format!("{BUILT} {flake}.a"), format!("{BUILT} {flake}.new")],
+        "each quarantined check wasn't built once, alone"
+    );
+    // Each is said, in the order the run named them, however they ended.
+    let said = text(&ran.stderr);
+    let excused: Vec<Option<usize>> = [("new", 7), ("a", 8)]
+        .iter()
+        .map(|(name, owner)| {
+            said.find(&format!(
+                "{name} failed, but main quarantines it (r; #{owner} owns it), so it blocks nothing"
+            ))
+        })
+        .collect();
+    assert!(
+        matches!(excused[..], [Some(new), Some(a)] if new < a),
+        "the excuses weren't each said, new's before a's: {said}"
+    );
 }
 
 #[test]
