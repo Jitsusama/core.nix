@@ -56,7 +56,9 @@ impl Stood {
 /// A machine's places, with stand-ins for nix that say what they were
 /// asked: its `nix-store` fetches any path but one naming `unfetched`,
 /// and its `nix` finds any signed but one naming `unsigned`, each
-/// refusing in words of its own.
+/// refusing in words of its own. Its `nix` describes a path naming
+/// `added` as content-addressed, as an older nix writes it, and any
+/// other as signed, as a newer one does.
 fn stood() -> Stood {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let at = |name: &str| dir.path().join(name);
@@ -74,7 +76,11 @@ fn stood() -> Stood {
         &at("nix"),
         &format!(
             "#!/bin/sh\necho \"nix $*\" >> '{asked}'\ncase \"$*\" in *unsigned*) \
-             echo \"error: path '$6' is untrusted\" >&2; exit 1;; esac\n"
+             echo \"error: path '$6' is untrusted\" >&2; exit 1;; \
+             path-info*added*) printf '[{{\"path\":\"%s\",\"narHash\":\"sha256-AAAA\",\
+             \"ca\":\"fixed:r:sha256:1b\"}}]\\n' \"$3\";; \
+             path-info*) printf '{{\"%s\":{{\"narHash\":\"sha256-AAAA\",\"ca\":null,\
+             \"signatures\":[\"cache.example:c2ln\"]}}}}\\n' \"$3\";; esac\n"
         ),
     );
     for folder in ["store", "asks", "profiles"] {
@@ -170,8 +176,10 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
                 "nix store verify --sigs-needed 1 --recursive {}",
                 path.display()
             ),
+            format!("nix path-info --json {}", path.display()),
         ],
-        "the path is fetched, then checked as signed, with no key of the ask's"
+        "the path is fetched, checked as signed, then asked what it is, with no key of \
+         the ask's"
     );
     assert_eq!(
         tern.linked(),
@@ -224,6 +232,65 @@ async fn an_unsigned_build_is_refused_in_nixs_words_and_nothing_is_pointed() {
         0,
         "nor its node restarted"
     );
+}
+
+#[tokio::test]
+async fn a_build_anyone_could_have_added_is_refused_though_nix_asks_it_no_signature() {
+    let tern = stood();
+    let added = tern.build("ggg-added-mycelium", true);
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&added)).await,
+        Err(format!(
+            "{} is content-addressed, which nix takes unsigned from anyone who can add to \
+             its store, so it isn't taken",
+            added.display()
+        )),
+        "a path named by its own content proves no signer"
+    );
+    assert_eq!(tern.linked(), None, "no link is pointed");
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_build_is_signed_only_where_nix_describes_one_path_that_isnt_content_addressed() {
+    let path = Path::new("/nix/store/hhh-mycelium");
+    for signed in [
+        json!([{"path": path, "narHash": "sha256-AAAA", "signatures": ["cache.example:c2ln"]}]),
+        json!({"/nix/store/hhh-mycelium": {"narHash": "sha256-AAAA", "ca": null}}),
+        json!({"version": 2, "info": {"hhh-mycelium": {"narHash": "sha256-AAAA"}}}),
+    ] {
+        assert_eq!(
+            super::signed(path, signed.to_string().as_bytes()),
+            Ok(()),
+            "{signed}"
+        );
+    }
+    let content_addressed = json!({"/nix/store/hhh-mycelium": {
+        "narHash": "sha256-AAAA",
+        "ca": {"method": "nar", "hash": "sha256-AAAA"},
+    }});
+    assert!(
+        super::signed(path, content_addressed.to_string().as_bytes())
+            .is_err_and(|why| why.contains("is content-addressed")),
+        "however nix writes what addresses it"
+    );
+    for unread in [
+        "",
+        "[]",
+        "{}",
+        "error",
+        r#"[{"narHash": "a"}, {"narHash": "b"}]"#,
+    ] {
+        assert_eq!(
+            super::signed(path, unread.as_bytes()),
+            Err(
+                "nix described /nix/store/hhh-mycelium as nothing that says whether it is \
+                 content-addressed, so it isn't known to be signed and isn't taken"
+                    .to_owned()
+            ),
+            "{unread}"
+        );
+    }
 }
 
 #[tokio::test]

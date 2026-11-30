@@ -23011,13 +23011,14 @@ esac
     /// Stand-ins for nix beside the node on `socket`, in a folder that is
     /// already there: its `nix-store` fetches every path, and its `nix`
     /// finds every path signed but one naming `unsigned`, refused in
-    /// words of its own. Its store is made beside them.
+    /// words of its own, and describes each as no content-addressed one.
+    /// Its store is made beside them.
     fn stand_in_nix(socket: &Path) -> PathBuf {
         crate::stand_in::program(&socket.with_file_name("nix-store"), "#!/bin/sh\n");
         crate::stand_in::program(
             &socket.with_file_name("nix"),
             "#!/bin/sh\ncase \"$*\" in *unsigned*) echo \"error: path '$6' is untrusted\" >&2; \
-             exit 1;; esac\n",
+             exit 1;; path-info*) echo '[{\"narHash\":\"sha256-AAAA\"}]';; esac\n",
         );
         let store = socket.with_file_name("store");
         fs::create_dir(&store).expect("its store is made");
