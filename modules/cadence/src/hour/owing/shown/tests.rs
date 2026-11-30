@@ -6,6 +6,7 @@ use super::*;
 use crate::findings::hubs::put_late;
 use crate::findings::shown::{LIVE_WITHIN, Shown};
 
+mod falls;
 mod hearing;
 
 const NOW: i64 = 1_800_000_000;
@@ -349,7 +350,8 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
 /// closed does: the line reopens, counted, due afresh and asked again, and
 /// the word said of its fix, which didn't hold, is gone with the run. So
 /// it does within the day it was filed, which holds other lines asked
-/// that day from being asked again.
+/// that day from being asked again. A change named that merged but waits
+/// on a switch is another matter (`falls`).
 #[test]
 fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
     let mut ledger = Vec::new();
@@ -358,7 +360,7 @@ fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
     ledger[0].shown.word = Some(Word {
         said: Said::Change {
             text: "core #7196".to_owned(),
-            live: Live::Merged,
+            live: Live::No,
         },
         at: NOW + 5400,
     });

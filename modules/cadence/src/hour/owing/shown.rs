@@ -136,7 +136,8 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
 /// back `UNEXPLAINED_DAYS` with no word, each counted apart. Until then it
 /// is marked back, so it goes late to nobody, and as it is open it is
 /// asked nothing more. Every fall is stamped, so a fix named is judged
-/// from the last. A fall while marked back ends its run as fallen, which
+/// from the last. A fall while its named change waits on a switch only
+/// unmarks it back. Any other fall while marked back ends its run as fallen, which
 /// the day's hold on asking again passes over, so the same hour reopens
 /// it, counted, due afresh and asked, since what was said of its fix
 /// didn't hold; one that hour doesn't file again stays open as it was
@@ -151,6 +152,14 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
     match back {
         Back::Fallen => {
             entry.shown.red_at = Some(now);
+            // A change named that merged but doesn't run here yet can't
+            // have shown itself, so a fall says nothing of it: the line is
+            // red again, not back, and keeps its word and its filing, by
+            // which the change is judged until it runs.
+            if entry.shown.awaits_switch(now) {
+                entry.back = None;
+                return;
+            }
             if entry.back.take().is_some() {
                 entry.open = false;
                 entry.shown.ended = Some(Ended {
