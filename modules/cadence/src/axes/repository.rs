@@ -851,7 +851,7 @@ mod tests {
     #[test]
     fn a_walk_kept_for_main_as_it_stands_is_not_written_again() {
         let kept = kept_at("unmoved");
-        // A seed that never landed would read as a walk not written again.
+        // A seed that fails says so here, rather than as a walk written again.
         fs::create_dir_all(kept.parent().expect("a folder")).expect("the folder made");
         let written = serde_json::json!({
             "at": "new", "folder": DOTS, "merges": "", "locks": "", "by": "hand",
@@ -919,9 +919,12 @@ mod tests {
     fn a_log_kept_before_walks_were_kept_reads_as_no_walk_kept() {
         let kept = kept_at("older");
         // A seed that never landed would read as no walk kept, as asserted.
+        // It names this folder, so only its missing merges can refuse it.
         fs::create_dir_all(kept.parent().expect("a folder")).expect("the folder made");
-        fs::write(&*kept, r#"{"at":"main1","main":"aaa 1 A","reverts":""}"#)
-            .expect("the old log seeded");
+        let old = serde_json::json!({
+            "at": "main1", "folder": DOTS, "main": "aaa 1 A", "reverts": "",
+        });
+        fs::write(&*kept, old.to_string()).expect("the old log seeded");
         assert_eq!(
             kept_walk(&kept, DOTS),
             None,
