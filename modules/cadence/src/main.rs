@@ -841,12 +841,18 @@ mod tests {
         );
     }
 
-    /// Runs git in `at` with nobody's config, committing at `when`.
+    /// Runs git in `at` with nobody's config, committing at `when`. A
+    /// repository named by a hook's environment is unset too, since `-C`
+    /// doesn't override it, and this resets and merges.
     fn git_at(at: &Path, when: &str, args: &[&str]) -> String {
         let out = Command::new("git")
             .arg("-C")
             .arg(at)
             .args(args)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .env_remove("GIT_OBJECT_DIRECTORY")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_AUTHOR_NAME", "here")
