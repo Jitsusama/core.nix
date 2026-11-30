@@ -380,7 +380,10 @@ mod tests {
             .expect("one on the thread made its own beside one being made, never waiting");
         drop(making);
         let taken = away.join().expect("the caller away from the thread");
-        assert!(Arc::ptr_eq(&here, &taken), "the one away took the reading made");
+        assert!(
+            Arc::ptr_eq(&here, &taken),
+            "the one away took the reading made"
+        );
     }
 
     #[test]

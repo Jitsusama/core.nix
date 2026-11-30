@@ -2532,7 +2532,8 @@ impl<S: Store> End<S> {
                 "kept {}'s unkept as they were, as presence moved through each of \
                  {SETTLING_READS} readings, {} passes in a row; looks put them again \
                  until it settles",
-                self.other, self.unsettled + 1
+                self.other,
+                self.unsettled + 1
             );
         }
         self.unsettled = self.unsettled.saturating_add(1);
