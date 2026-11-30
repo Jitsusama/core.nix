@@ -523,7 +523,13 @@ fn word_of(item: &str) -> Option<Said> {
 fn after_joining(text: &str) -> &str {
     let text = text.trim_start();
     match text.split_once(' ') {
-        Some((word, rest)) if JOINING.iter().any(|j| word.eq_ignore_ascii_case(j)) => rest,
+        Some((word, rest))
+            if JOINING
+                .iter()
+                .any(|j| word.trim_end_matches(':').eq_ignore_ascii_case(j)) =>
+        {
+            rest
+        }
         _ => text,
     }
 }

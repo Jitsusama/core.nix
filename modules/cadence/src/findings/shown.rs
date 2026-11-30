@@ -103,8 +103,9 @@ pub enum Said {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Live {
-    /// None has merged in a repository cadence reads, or its main went
-    /// unread.
+    /// None has merged in a repository cadence reads, or none has been
+    /// judged yet; a change in a main that went unread leaves a judged
+    /// one as it stood.
     #[default]
     No,
     /// One has merged, but none runs here yet.

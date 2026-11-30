@@ -86,6 +86,8 @@ fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
         "fixed: went red after core #6865, and core #7196 stops it.",
         "Fixed by core #7196.",
         "fixed in core#7196",
+        "Fixed core #7196.",
+        "Fixed by: core #7196",
     ] {
         let said = fix.trim_start_matches('*');
         assert_eq!(word_of(fix), change(said), "{fix:?} wasn't read as its fix");
@@ -99,6 +101,7 @@ fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
         "Fixed",
         "Fixed by restarting it.",
         "Fixed by restarting it; it went red after core #50.",
+        "Fixed by the restart, then core #7196.",
         "Fixed it, after core #50 broke it.",
         "Fixed-ish, see #7196",
     ] {

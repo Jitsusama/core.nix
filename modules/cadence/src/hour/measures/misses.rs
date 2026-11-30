@@ -1464,11 +1464,14 @@ mod tests {
         let checkouts = [format!("elsewhere={}", repo.display())];
         let live = live(&said, &root, &checkouts, "").expect("the changes judged");
         assert_eq!(
-            live.judged,
-            BTreeMap::from([
-                (("elsewhere #100".to_owned(), filed), Live::No),
-                (("elsewhere #200".to_owned(), filed), Live::Runs),
-            ]),
+            live,
+            Lives {
+                judged: BTreeMap::from([
+                    (("elsewhere #100".to_owned(), filed), Live::No),
+                    (("elsewhere #200".to_owned(), filed), Live::Runs),
+                ]),
+                merged_at_least: BTreeSet::new(),
+            },
             "a change merged before its line was filed counted as its fix, \
              or one merged since didn't"
         );
