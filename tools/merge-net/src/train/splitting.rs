@@ -126,6 +126,7 @@ impl Splitting {
             fell_alone: !twice,
             turned: false,
             untaken_since: None,
+            riding_ahead: false,
         };
         if twice { After::AllFall } else { After::Falls }
     }
