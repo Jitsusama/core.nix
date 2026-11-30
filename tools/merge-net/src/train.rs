@@ -623,6 +623,13 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     loop {
         let waiting = riders(&root);
         if waiting.is_empty() {
+            // The sends still running are waited for here, while the unit
+            // still reads as going, so a change that boards in the wait is
+            // ridden rather than left aboard a train that has stopped.
+            told::settle();
+            if !riders(&root).is_empty() {
+                continue;
+            }
             println!("merge-net: no one waits on the train");
             return Ok(ExitCode::SUCCESS);
         }

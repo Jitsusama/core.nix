@@ -115,23 +115,30 @@ pub(super) fn fell_word(head: &str, branch: &str, why: &str) -> String {
 /// Tell `to` `text` on the mesh, keeping it in the train's record under
 /// `root`, on a thread of its own.
 pub(super) fn tell(root: &Path, to: Option<&str>, text: &str) {
+    tell_with(root, &[MYCELIUM], to, text);
+}
+
+/// [`tell`], by `program` as [`tell_by`] takes it.
+fn tell_with(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
     let Some(to) = to else {
         return;
     };
     let sending = Sending::start();
     let (owned_root, owned_to, owned_text): (PathBuf, String, String) =
         (root.into(), to.into(), text.into());
+    let owned_program: Vec<String> = program.iter().map(|&word| word.to_owned()).collect();
     let spawned = std::thread::Builder::new()
         .name("merge-net-tell".to_owned())
         .spawn(move || {
             let _sending = sending;
-            tell_by(&owned_root, &[MYCELIUM], Some(&owned_to), &owned_text);
+            let program: Vec<&str> = owned_program.iter().map(String::as_str).collect();
+            tell_by(&owned_root, &program, Some(&owned_to), &owned_text);
         });
     // A thread the system refuses would otherwise end the train mid-landing
     // over an fyi, so the send goes here instead, bounded as ever. The
     // refused closure, and the share it held, are dropped with the error.
     if spawned.is_err() {
-        tell_by(root, &[MYCELIUM], Some(to), text);
+        tell_by(root, program, Some(to), text);
     }
 }
 
@@ -212,6 +219,36 @@ mod tests {
             began.elapsed() < SETTLED_LONGEST,
             "settle waited out its bound on a send that had panicked"
         );
+    }
+
+    // A send still running holds the train's end until it ends, and its
+    // end wakes the train at once, rather than settle returning mid-send
+    // or waiting out its bound.
+    #[test]
+    fn the_train_settles_as_its_send_ends() {
+        let root = super::super::tests::root("told-settles");
+        std::fs::create_dir_all(folder(&root)).unwrap();
+        let program = root.join("mycelium");
+        // A send that takes a second, long past settle's start, so a guard
+        // dropped early lets settle return before its line is kept.
+        std::fs::write(&program, "sleep 1\n").unwrap();
+        let stand_in = program.to_string_lossy();
+        tell_with(&root, &["/bin/sh", &stand_in], Some("cgfuht"), "landed");
+        let began = std::time::Instant::now();
+        settle();
+        // A record not yet written reads as no line kept, which the count
+        // below says is what went wrong.
+        let kept = std::fs::read_to_string(folder(&root).join("told.jsonl")).unwrap_or_default();
+        assert_eq!(
+            kept.lines().count(),
+            1,
+            "settle returned before the send it waited on was kept: {kept:?}"
+        );
+        assert!(
+            began.elapsed() < SETTLED_LONGEST,
+            "settle waited out its bound rather than being woken as the send ended"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
