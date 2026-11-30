@@ -6409,8 +6409,19 @@ def test_a_part_served_before_a_closing_is_found_from_the_root_at_the_next_openi
     shell.reported("spots made while closed", lambda _: True, made)
     shell.as_account(shell.ipc("holdSpots", "true"))
     try:
-        shell.answer("battery")
-        shell.launcher_until(lambda shown: shown["kind"] == "answer")
+        # Into Battery's own rows, as the charge case goes, since the battery answer lists its
+        # headline alone, so Health heard is seen as a row there.
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.type_in("machine", selecting="Machine")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Power" in shown["rows"])
+        shell.down_to("Power")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Battery" in shown["rows"])
+        shell.down_to("Battery")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Charge" in shown["rows"])
         deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
         assert machine.watching("place:power", deadline), "the shell never watched Power's rows"
         machine.told(records, [])
