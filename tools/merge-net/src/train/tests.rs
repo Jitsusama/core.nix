@@ -465,7 +465,7 @@ fn a_run_is_clear_only_one_red_or_refusal_from_emptying_nothing() {
 #[test]
 fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_train() {
     let root = root("turned-twice");
-    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30), ("d4", 40)] {
+    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30), ("d4", 40), ("r9", 50)] {
         board(&root, &rider(head, at)).unwrap();
     }
     let mut splitting = Splitting::default();
@@ -485,7 +485,22 @@ fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_trai
         1,
         "the search forgot the red lies among the three riders after the refused one"
     );
+    // An urgent rider refused ahead of the search counts toward no run.
+    let boarding = heads(&["b2", "r9"]);
+    let ahead = splitting.ahead(&heads(&["r9"]), &boarding);
+    assert_eq!(ahead.as_deref(), Some("r9"), "the revert didn't ride ahead");
+    after_landing(&root, turned("r9"), &heads(&["r9"]), 0, &mut splitting);
+    assert_eq!(
+        splitting.take(),
+        1,
+        "a refusal ahead of the search ended it"
+    );
     let riding: Vec<String> = ["b2"].map(str::to_owned).into();
+    assert_eq!(
+        splitting.ahead(&[], &boarding),
+        None,
+        "no urgent rider waits"
+    );
     after_landing(&root, turned("b2"), &riding, 0, &mut splitting);
     let why = fell(&root, "b2").unwrap_or_default();
     assert!(
@@ -605,16 +620,31 @@ fn heads(said: &[&str]) -> Vec<String> {
 #[test]
 fn an_urgent_rider_the_search_doesnt_lie_among_rides_ahead_of_it() {
     let mut splitting = Splitting::default();
-    assert!(
-        splitting.ahead(&heads(&["r9"])).is_empty(),
+    let boarding = heads(&["a1", "b2", "c3", "d4", "r8", "r9"]);
+    assert_eq!(
+        splitting.ahead(&heads(&["r9"]), &boarding),
+        None,
         "an urgent rider rode apart with no search to ride ahead of"
     );
     splitting.red(&heads(&["a1", "b2", "c3", "d4"]));
     assert_eq!(
-        splitting.ahead(&heads(&["b2", "r9"])),
-        heads(&["r9"]),
-        "a revert that boarded mid-search waited it out, or a suspect rode ahead of its own search"
+        splitting.ahead(&heads(&["b2", "r9", "r8"]), &boarding),
+        Some("r9".to_owned()),
+        "a revert that boarded mid-search waited it out, a suspect rode ahead of its own \
+         search, or two urgent riders rode together"
     );
+    assert_eq!(
+        splitting.ahead(&heads(&["r7", "r9"]), &boarding),
+        Some("r9".to_owned()),
+        "an urgent rider that can't board yet held the search up"
+    );
+    splitting.red_ahead();
+    assert_eq!(
+        splitting.take(),
+        2,
+        "a red ahead of the search changed what it searches"
+    );
+    assert!(!splitting.clear(), "a red ahead of the search ended it");
     splitting.landed(&heads(&["r9"]));
     assert_eq!(
         splitting.take(),

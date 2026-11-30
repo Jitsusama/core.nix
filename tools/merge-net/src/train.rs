@@ -596,14 +596,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
         splitting.aboard(&heads);
         let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
-        let ahead = splitting.ahead(&order::urgent_heads(&root, &waiting));
-        let mut mergings = aboard.mergings;
-        if ahead.is_empty() {
-            mergings.retain(|merging| splitting.may_ride(&merging.head));
-            mergings.truncate(splitting.take());
-        } else {
-            mergings.retain(|merging| ahead.contains(&merging.head));
-        }
+        let (mergings, ahead) = riding(&root, &waiting, aboard.mergings, &mut splitting);
         if mergings.is_empty() {
             // Riders left waiting on GitHub are asked again after a pause,
             // rather than at once and over again while it can't answer.
@@ -612,10 +605,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             }
             continue;
         }
-        git(&["fetch", "--quiet", "origin", "main"])?;
-        let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
-        let done = cut(&git, &base, &mergings)?;
-        fall_conflicting(&root, &done.conflicted, &base);
+        let (base, done) = cut_on_main(&root, &git, &mergings)?;
         if done.merged.is_empty() {
             continue;
         }
@@ -638,11 +628,8 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             // recuts as one (`excused`).
             Gated::Passed => {}
             Gated::Red if red_is_excused(&root, url, code, &gated_red, &mut flakes) => {}
-            // Urgent riders that rode ahead of a search fall alone, the
-            // search going on as it stood: their red says nothing of it.
-            Gated::Red if !ahead.is_empty() => {
-                splitting.taken();
-                fall_ahead(&root, &candidate, &log, &done.merged);
+            Gated::Red if ahead.is_some() => {
+                fall_ahead(&root, &candidate, &log, &done.merged, &mut splitting);
                 continue;
             }
             Gated::Red => {
@@ -657,13 +644,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
                 continue;
             }
             Gated::Unsent => {
-                right_of_way::run_ends(&root);
-                // The train stays in its ride rather than waiting for a
-                // ready, since a rider is told it needn't ask again.
-                let now = crate::state::now();
-                if unsent(&root, &candidate, &log, &done.merged, &mut splitting, now) {
-                    std::thread::sleep(UNTAKEN_PAUSE);
-                }
+                after_unsent(&root, &candidate, &log, &done.merged, &mut splitting);
                 continue;
             }
         }
@@ -691,16 +672,80 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     }
 }
 
-/// The urgent riders `merged`, who rode the candidate `candidate` ahead
-/// of a search and failed it, its words in `log`, fall back to running
-/// again alone.
-fn fall_ahead(root: &Path, candidate: &str, log: &Path, merged: &[String]) {
+/// Of the riders the train could cut, `mergings`, of those `waiting`,
+/// the ones this run takes, and the urgent rider riding ahead of a
+/// search, when one does ([`Splitting::ahead`]).
+fn riding(
+    root: &Path,
+    waiting: &[Rider],
+    mut mergings: Vec<Merging>,
+    splitting: &mut Splitting,
+) -> (Vec<Merging>, Option<String>) {
+    let boarding: Vec<String> = mergings
+        .iter()
+        .map(|merging| merging.head.clone())
+        .collect();
+    let ahead = splitting.ahead(&order::urgent_heads(root, waiting), &boarding);
+    match &ahead {
+        Some(head) => mergings.retain(|merging| &merging.head == head),
+        None => {
+            mergings.retain(|merging| splitting.may_ride(&merging.head));
+            mergings.truncate(splitting.take());
+        }
+    }
+    (mergings, ahead)
+}
+
+/// Fetch main and cut a candidate of `mergings` on it, through `git`,
+/// those that conflict falling: main's head and the cut.
+fn cut_on_main(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    mergings: &[Merging],
+) -> Result<(String, Cut), String> {
+    git(&["fetch", "--quiet", "origin", "main"])?;
+    let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
+    let done = cut(git, &base, mergings)?;
+    fall_conflicting(root, &done.conflicted, &base);
+    Ok((base, done))
+}
+
+/// After the candidate `candidate` of the riders `merged`, its words in
+/// `log`, went to no builder: the run ends, and the train stays in its
+/// ride rather than waiting for a ready, since a rider is told it needn't
+/// ask again.
+fn after_unsent(
+    root: &Path,
+    candidate: &str,
+    log: &Path,
+    merged: &[String],
+    splitting: &mut Splitting,
+) {
+    right_of_way::run_ends(root);
+    let now = crate::state::now();
+    if unsent(root, candidate, log, merged, splitting, now) {
+        std::thread::sleep(UNTAKEN_PAUSE);
+    }
+}
+
+/// The urgent rider `merged`, who rode the candidate `candidate` ahead
+/// of a search and failed it, its words in `log`, falls back to running
+/// again alone. The search goes on as it stood, since its red says
+/// nothing of the suspects, and the right of way ends as on every red.
+fn fall_ahead(
+    root: &Path,
+    candidate: &str,
+    log: &Path,
+    merged: &[String],
+    splitting: &mut Splitting,
+) {
+    splitting.red_ahead();
+    way(root, &Ended::Otherwise);
     println!(
-        "merge-net: the candidate {}, of {} urgent riders ridden ahead of the train's search, \
-         failed changed-checks, so they fall back to running again alone and the search \
+        "merge-net: the candidate {}, an urgent rider ridden ahead of the train's search, \
+         failed changed-checks, so it falls back to running again alone and the search \
          goes on",
-        short(candidate),
-        merged.len()
+        short(candidate)
     );
     for head in merged {
         let said = format!(
