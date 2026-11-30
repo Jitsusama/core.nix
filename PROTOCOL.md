@@ -765,12 +765,18 @@ hearing the other end is said at the next look:
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end
-  takes a piece of any length and asks next from where it ends, so the
-  sender alone sets the size. It stages it under
-  `~/.local/state/mycelium/pieces/<machine>/` and asks for the next, so
-  the link's messages pass between pieces. Once whole, it is taken as a
-  `File`; a piece that doesn't follow what is staged is passed over, and
-  a link's start clears what an earlier one left.
+  takes a piece of any length and asks next from where it ends. It
+  stages it under `~/.local/state/mycelium/pieces/<machine>/` and asks
+  for more, so the link's messages pass between pieces. As the first
+  piece comes it asks the next few at once, one for each of the
+  quest's eight turns that no asked file or piece holds, and the one
+  that many past each piece after, so a lone large file keeps eight
+  pieces in flight rather than one. Asking ahead takes a file's
+  pieces to share the first one's length, so a first piece over
+  64 KiB keeps one in flight. The pieces come back in the order asked.
+  Once whole, it is taken as a `File`; a piece that doesn't follow
+  what is staged is passed over, and a link's start clears what an
+  earlier one left.
 - `{"File": {"quest", "file", "state", "body", "mode"}}`: the file, in
   base64, or no body once deleted, and its mode's permission bits, so a
   secret at 0600 lands at 0600. Its hash is checked before it is written,
