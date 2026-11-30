@@ -4438,6 +4438,82 @@ fn a_pinned_switch_left_unended_is_made_again_at_its_pin() {
     );
 }
 
+/// A pin a switch left unended that can't be judged now is let go, and
+/// main's head built, rather than fail every plain update after it.
+#[test]
+fn a_left_pin_that_cant_be_judged_is_let_go_for_main_s_head() {
+    let world = World::new();
+    let one = world.signed("one");
+    let first = world.system(&one);
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "main's head wasn't switched to"
+    );
+    let unknown = "0123456789abcdef0123456789abcdef01234567";
+    let left = world.system(unknown);
+    let head = world.signed("head");
+    let system = world.system(&head);
+    fs::write(
+        world.config.state.join("switching.json"),
+        serde_json::json!({ "system": left, "previous": first, "pinned": unknown }).to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        world.update().1,
+        done(&head),
+        "a left pin that couldn't be judged wasn't let go for main's head"
+    );
+    assert_eq!(world.running(), system, "another system runs");
+}
+
+/// A granted switch of a build that waited at a pin is marked begun at
+/// that pin, so a cut-off one is made again there.
+#[test]
+fn a_granted_switch_of_a_pinned_wait_is_begun_at_its_pin() {
+    let mut world = World::new();
+    hold_the_daemon(&mut world, "old");
+    let one = world.signed("one");
+    let waited = world.system(&one);
+    daemon_unit(&waited, "new");
+    world.signed("two");
+    assert!(
+        matches!(world.update_at("self", &one), Line::Refused { .. }),
+        "a held daemon's restart should be refused without a grant"
+    );
+    let kept: serde_json::Value = serde_json::from_str(&world.read("state/waiting.json")).unwrap();
+    assert_eq!(
+        kept["pinned"].as_str(),
+        Some(one.as_str()),
+        "the wait didn't keep its pin"
+    );
+    let program = waited.join("bin/switch-to-configuration");
+    let real = waited.join("bin/switch-to-configuration.real");
+    fs::rename(&program, &real).unwrap();
+    write_program(
+        &program,
+        &format!(
+            "{}\ncp {} {}\nexec {} \"$@\"\n",
+            stand_in_head(),
+            world.config.state.join("switching.json").display(),
+            world.root.join("begun-seen").display(),
+            real.display()
+        ),
+    );
+    fs::write(world.root.join("given"), "").unwrap();
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "what waited wasn't switched to"
+    );
+    let begun: serde_json::Value = serde_json::from_str(&world.read("begun-seen")).unwrap();
+    assert_eq!(
+        begun["pinned"].as_str(),
+        Some(one.as_str()),
+        "the granted switch wasn't begun at its pin"
+    );
+}
+
 /// A pin a switch left unended that main no longer holds is let go, and
 /// main's head built.
 #[test]
@@ -4649,14 +4725,13 @@ fn a_hosted_ask_at_self_ahead_of_what_runs_with_the_same_folder_is_built() {
     world.hosted_commit("newer", None);
     world.answer();
     world.system(&two);
-    let ending = world.update_at("self", &two);
-    assert!(
-        matches!(
-            &ending,
-            Line::Done { commit, .. } | Line::Unchanged { commit, .. } if *commit == two
-        ),
-        "a pin ahead of what runs with its folder unchanged wasn't taken: {ending:?}"
+    let system = world.system(&two);
+    assert_eq!(
+        world.update_at("self", &two),
+        done(&two),
+        "a pin ahead of what runs with its folder unchanged wasn't built"
     );
+    assert_eq!(world.running(), system, "another system runs");
     assert!(!world.checkout_has(&two), "main was fetched");
 }
 

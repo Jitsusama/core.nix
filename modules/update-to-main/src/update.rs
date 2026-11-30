@@ -220,7 +220,7 @@ fn run(
             .all(|(name, commit)| waiting.followed.get(name) == Some(commit))
         && held::stops(config, &waiting.commit, &waiting.followed, &mut copies).is_none()
     {
-        return switch_waiting(config, waiting, last, tell);
+        return switch_waiting(config, waiting, last, own, tell);
     }
     // Switching what waited for a grant builds nothing, so a check that
     // refuses the ask alone is asked only past it: the memory it reads may
@@ -232,7 +232,8 @@ fn run(
     }
     tell(&Line::Fetching);
     let main = Repo::main(config);
-    let (head, pinned) = match pinned_head(config, &main, own.as_deref(), last.as_deref()) {
+    let pinned = pinned_head(config, &main, own.as_deref(), last.as_deref(), &mut copies);
+    let (head, pinned) = match pinned {
         Ok(Ok(found)) => found,
         Ok(Err(why)) => return Line::Refused { commit: last, why },
         Err(failure) => return failed(last, failure),
@@ -282,7 +283,7 @@ fn run(
         return Line::Refused { commit: last, why };
     }
     if let Some(why) = held(config, &built, granted) {
-        keep_waiting(config, &head, &followed, &built);
+        keep_waiting(config, &head, &followed, &built, pinned.as_deref());
         return Line::Refused { commit: last, why };
     }
     // Heads that moved without moving the system, such as a merge of
@@ -366,24 +367,34 @@ fn main_head(
 /// left unended was pinned to, with the pin it gives, if any. A switch cut
 /// off, as a Mac's activation cuts its daemon, would otherwise be undone by
 /// a head that moved since, restarting what it restarted twice, as
-/// `waited_asks` keeps an input's ask. A left pin main no longer holds is
-/// let go, and main's head built.
+/// `waited_asks` keeps an input's ask. A left pin main no longer holds, one
+/// that can't be judged now, or one a hold keeps off, is let go, and main's
+/// head built, as a plain update would without it: a pin kept then would
+/// stop every plain update after it.
 fn pinned_head(
     config: &Config,
     main: &Repo<'_>,
     own: Option<&str>,
     last: Option<&str>,
+    copies: &mut held::Copies,
 ) -> Result<Result<(String, Option<String>), String>, Failure> {
     if own.is_none()
-        && let Some(left) = begun(config).and_then(|begun| begun.pinned)
+        && let Some(unended) = begun(config)
+        && let Some(left) = unended.pinned
     {
-        match main_head(config, main, Some(&left), last)? {
-            Ok(head) => return Ok(Ok((head, Some(left)))),
-            Err(why) => eprintln!(
-                "update-to-main: {why}, so main's head is built, not the pin a switch left \
-                 unended was for"
-            ),
-        }
+        let why = match main_head(config, main, Some(&left), last) {
+            Ok(Ok(head)) => match held::stops(config, &head, &unended.followed, copies) {
+                None => return Ok(Ok((head, Some(left)))),
+                Some(why) => why,
+            },
+            Ok(Err(why)) => why,
+            Err(failure) => format!("{} can't be judged now: {}", git::short(&left), failure.why),
+        };
+        eprintln!(
+            "update-to-main: {why}, so main's head is built, not the pin {} a switch left \
+             unended was for",
+            git::short(&left)
+        );
     }
     Ok(main_head(config, main, own, last)?.map(|head| (head, own.map(str::to_owned))))
 }
@@ -473,6 +484,10 @@ struct Waiting {
     commit: String,
     followed: follows::Followed,
     system: std::path::PathBuf,
+    /// The commit an ask pinned main to, when it was built at one, so its
+    /// switch, once granted, is marked begun at that pin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pinned: Option<String>,
 }
 
 /// The commit of the build waiting for a hold, read as written: its
@@ -496,24 +511,30 @@ fn keep_waiting(
     head: &str,
     followed: &follows::Followed,
     built: &std::path::Path,
+    pinned: Option<&str>,
 ) {
     let waiting = Waiting {
         commit: head.to_owned(),
         followed: followed.clone(),
         system: built.to_path_buf(),
+        pinned: pinned.map(str::to_owned),
     };
     if let Ok(text) = serde_json::to_string(&waiting) {
         let _ = fs::write(waiting_file(config), text);
     }
 }
 
-/// Switches to the system that waited for the hold now granted.
+/// Switches to the system that waited for the hold now granted, pinned at
+/// `own` when the grant's ask pinned main to its commit, or at the pin it
+/// was built at.
 fn switch_waiting(
     config: &Config,
     waiting: Waiting,
     last: Option<String>,
+    own: Option<String>,
     tell: &mut dyn FnMut(&Line),
 ) -> Line {
+    let pinned = own.or_else(|| waiting.pinned.clone());
     let _ = fs::remove_file(waiting_file(config));
     tell(&Line::Building {
         commit: waiting.commit.clone(),
@@ -543,7 +564,14 @@ fn switch_waiting(
         flake: &flake,
         overrides: &overrides,
     };
-    switch(config, &built, last, waiting.commit, waiting.followed, None)
+    switch(
+        config,
+        &built,
+        last,
+        waiting.commit,
+        waiting.followed,
+        pinned,
+    )
 }
 
 /// The flake a system that waited was built from, for its boot check: root's
