@@ -5010,6 +5010,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_reply_naming_a_message_held_back_goes_only_once_its_peer_is_there() {
+        // Proves a reply from the far end that names a message held back
+        // from it still has that message judged: it goes there once its
+        // peer's presence comes, never with the reply alone.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(0, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let judged = recent(0, "16V6F4", 1);
+        said(&skiff, &judged, "@CIJMZQ");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &judged)).await;
+        let reply = recent(0, "7ARV2T", 0);
+        says(
+            &mut far_writing,
+            &[Frame::Message {
+                id: reply.clone(),
+                body: json!({"id": reply, "to": ["@16V6F4"], "re": held, "text": "seen"}),
+            }],
+        )
+        .await;
+        until(&skiff, |store| store.message(&reply).is_some()).await;
+        let marker = recent(0, "16V6F4", 2);
+        said(&skiff, &marker, "@CIJMZQ");
+        early.extend(heard_until(&mut lines, |frame| message_of(frame, &marker)).await);
+        says(
+            &mut far_writing,
+            &[Frame::Presence {
+                session: "kestrel-1".to_owned(),
+                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }],
+        )
+        .await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &held)),
+            "a reply sent kestrel a message for osprey's peer: {early:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_message_whose_addressing_cant_be_judged_goes_everywhere() {
         // Proves a message sent to no target a link can judge, or to none
         // at all, goes to a far end with no peer it names.
