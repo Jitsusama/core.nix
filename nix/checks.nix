@@ -82,24 +82,30 @@ let
           touch $out
         '';
 
-    # The crate builds and its tests pass, on a Mac too, where the package
-    # alone runs none (nix/package.nix). On a Mac it asks to be built
+    # The crate builds and its tests pass, which the package alone never
+    # runs (nix/package.nix). On a Mac it asks to be built
     # outside Nix's sandbox, which refuses FSEvents and listeners there, so
     # a Mac whose sandbox is on refuses it by name rather than failing 80
     # tests; the lent Mac builds with no sandbox. The assertions keep the
-    # split: a Mac's package runs no tests, and this runs them all. Its
+    # split: the package runs no tests, and this runs them all. Its
     # tests run in a release build, the one tests/cells.rs and
     # tests/ties.rs hold to their absolute time bars; a debug build is held
     # by growth alone, so a check built for debug would hold no bar.
     mycelium =
       let
-        tested = package.override { macTests = true; };
+        tested = package.override { gateTests = true; };
         mac = pkgs.stdenv.hostPlatform.isDarwin;
       in
       assert tested.doCheck;
       assert tested.cargoCheckType == "release";
-      assert mac -> !package.doCheck;
+      assert !package.doCheck;
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
+
+    # The package itself, as a machine takes it, so the gate builds the very
+    # derivation and the lent builder's cache holds it: core.nix, whose
+    # mycelium follows the nixpkgs this flake locks, then fetches it rather
+    # than building it again.
+    mycelium-as-shipped = package;
 
     # clippy finds nothing, tests included, at the lints Cargo.toml sets.
     mycelium-passes-clippy = package.overrideAttrs (old: {

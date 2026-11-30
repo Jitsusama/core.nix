@@ -1,13 +1,17 @@
-# The `mycelium` command, built from the crate with its tests run as it
-# builds.
+# The `mycelium` command, built from the crate. Its tests run in the
+# gate's `mycelium` check (nix/checks.nix), never as it builds here, so a
+# machine taking it fetches what the gate built rather than running them
+# again: on 30 November core.nix's gate spent 1,843 of 2,227 s building it
+# with its tests, though mycelium's own gate had run them at that commit.
 {
   lib,
   stdenv,
   rustPlatform,
   git,
   util-linux,
-  # Whether the tests run as it builds on a Mac (see `doCheck`).
-  macTests ? false,
+  # Whether the tests run as it builds, as only the gate's check asks.
+  # Not `tests`, which callPackage would fill with nixpkgs' own.
+  gateTests ? false,
 }:
 rustPlatform.buildRustPackage {
   pname = "mycelium";
@@ -35,11 +39,10 @@ rustPlatform.buildRustPackage {
   # most of tests/. No build can tell the sandbox from inside it. A skip
   # list cut by a refusal to list /Users missed on 20 November, as one
   # Mac's sandbox let `ls /Users` through that another's refused, and two
-  # tests added since weren't on it; that Mac's system didn't build. So a
-  # Mac's build runs no tests, and the Mac's gate check, built outside the
-  # sandbox at the same commit, runs them all (nix/checks.nix), as Linux's
-  # build does.
-  doCheck = !stdenv.hostPlatform.isDarwin || macTests;
+  # tests added since weren't on it; that Mac's system didn't build. That
+  # is a second reason the package runs none: the gate's check runs them
+  # all, on a Mac outside the sandbox (nix/checks.nix).
+  doCheck = gateTests;
   meta = {
     description = "A nimble core for agent networks";
     license = lib.licenses.mit;

@@ -31,7 +31,8 @@ pass() {
   local check
   for check in agents-cargo-goes-through-nix-offload counts-name-their-lines \
     counts-only-fall markdown-is-clean merge-gate-holds \
-    mycelium mycelium-needs-no-libraries mycelium-passes-clippy names-stay-out \
+    mycelium mycelium-as-shipped mycelium-needs-no-libraries mycelium-passes-clippy \
+    names-stay-out \
     nix-is-clean rust-is-formatted toml-is-clean tree-keeps-its-rules; do
     if [[ " $* " != *" ${check} "* ]]; then
       printf '{"check":"checks.x86_64-linux.%s","dir":null}\n' "${check}"

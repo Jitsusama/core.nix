@@ -57,10 +57,10 @@
 
       devShells = each (pkgs: {
         default = pkgs.mkShell {
-          # The package as its check builds it, since a Mac's runs no tests and
-          # so would bring none of what they need, Nix's git among them.
+          # The package as its check builds it, since the package runs no tests
+          # and so would bring none of what they need, Nix's git among them.
           inputsFrom = [
-            (self.packages.${pkgs.stdenv.hostPlatform.system}.default.override { macTests = true; })
+            (self.packages.${pkgs.stdenv.hostPlatform.system}.default.override { gateTests = true; })
           ];
           packages = [
             # Ahead of cargo itself, so an agent's whole suite goes to a lent
