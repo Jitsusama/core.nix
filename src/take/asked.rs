@@ -89,3 +89,122 @@ fn names(taken: &Value, path: &Path) -> bool {
         .as_str()
         .is_some_and(|named| Path::new(named) == path)
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// What tern's asker is answered for a take of mycelium kestrel `said`
+    /// this to, kestrel's `taken` fact being `before` and then, once told
+    /// it moved, each of `then` in turn.
+    async fn answered(
+        said: Result<Reply, Unsent>,
+        before: Option<Value>,
+        then: Vec<Option<Value>>,
+    ) -> Reply {
+        let take = Take {
+            kind: Kind::Mycelium,
+            path: "/nix/store/qqq-mycelium".into(),
+        };
+        let (tells, moved) = watch::channel(0_u64);
+        let fact = std::sync::Mutex::new(before.clone());
+        let then = std::sync::Mutex::new(then.into_iter());
+        let taken = || {
+            // Each read past the first is one the watch woke: the fact has
+            // moved on to the next it says.
+            let now = fact.lock().expect("the fact").clone();
+            if let Some(next) = then.lock().expect("what follows").next() {
+                *fact.lock().expect("the fact") = next;
+                tells.send_modify(|moved| *moved += 1);
+            }
+            now
+        };
+        outcome(("kestrel", &take), said, before, moved, taken).await
+    }
+
+    /// A `taken` fact of the build asked, ended as `ended` at `at`.
+    fn fact(ended: &str, at: &str) -> Value {
+        json!({"kind": "mycelium", "path": "/nix/store/qqq-mycelium", "ended": ended, "at": at})
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_asker_of_a_restarting_machine_is_answered_by_its_fact_once_it_moves() {
+        let restarting = || Ok(Ok(Response::Taken(fact("restarting", "12:00"))));
+        let other = json!({"kind": "mycelium", "path": "/nix/store/rrr-mycelium", "ended": "took",
+            "at": "11:00"});
+        assert_eq!(
+            answered(
+                restarting(),
+                Some(other.clone()),
+                vec![Some(other.clone()), None, Some(fact("took", "12:01"))]
+            )
+            .await,
+            Ok(Response::Taken(fact("took", "12:01"))),
+            "a fact of another build, and none while its link is down, are waited past"
+        );
+        assert_eq!(
+            answered(
+                restarting(),
+                Some(fact("took", "09:00")),
+                vec![
+                    Some(fact("took", "09:00")),
+                    Some(fact("pointed back", "12:02"))
+                ]
+            )
+            .await,
+            Ok(Response::Taken(fact("pointed back", "12:02"))),
+            "the same build taken before isn't read as this take's ending"
+        );
+        let dropped = Unsent {
+            why: "the link to kestrel dropped before it answered".to_owned(),
+            sent: true,
+        };
+        assert_eq!(
+            answered(Err(dropped), None, vec![None, Some(fact("took", "12:03"))]).await,
+            Ok(Response::Taken(fact("took", "12:03"))),
+            "a link that dropped before its answer is one restarting, so the fact answers"
+        );
+    }
+
+    // Paused, so the five minutes a link has to return are waited on no clock.
+    #[tokio::test(start_paused = true)]
+    async fn the_asker_is_told_a_link_isnt_back_after_five_minutes() {
+        let restarting = Ok(Ok(Response::Taken(fact("restarting", "12:00"))));
+        assert_eq!(
+            answered(restarting, None, vec![None]).await,
+            Err(
+                "kestrel said it restarts on /nix/store/qqq-mycelium, and its link isn't back to \
+                 say how that ended after 300s; its `taken` fact says once it is"
+                    .to_owned()
+            )
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_refusal_and_a_harness_taken_are_answered_as_the_machine_said_them() {
+        let took = json!({"kind": "harness", "path": "/nix/store/qqq-mycelium", "ended": "took",
+            "at": "12:00"});
+        assert_eq!(
+            answered(Ok(Ok(Response::Taken(took.clone()))), None, Vec::new()).await,
+            Ok(Response::Taken(took)),
+            "an ending said is the answer"
+        );
+        let refused = "kestrel takes a build only when asked over a link its key proved";
+        assert_eq!(
+            answered(Ok(Err(refused.to_owned())), None, Vec::new()).await,
+            Err(refused.to_owned()),
+            "a refusal is answered at once"
+        );
+        let unsent = Unsent {
+            why: "no link reaches kestrel now".to_owned(),
+            sent: false,
+        };
+        assert_eq!(
+            answered(Err(unsent), None, Vec::new()).await,
+            Err("no link reaches kestrel now".to_owned()),
+            "a take never sent waits on nothing"
+        );
+    }
+}
