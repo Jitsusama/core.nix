@@ -5068,16 +5068,20 @@ def test_a_held_arrow_makes_one_drawer_once_it_rests(shell: Shell) -> None:
             said, _ = shell.said_since(since)
             followed = [report for report in said if report.startswith("drawer follows ")]
             # The teaching is judged by what it does, before the count it keeps from flaking:
-            # the drawer last made is the rested window's, and one taught dear never joins its
-            # key's frame. A kind that drifts from "home window", by its place or its key, leaves
-            # the teaching unread, which then fails on any builder, not only a quiet one (#7603's
-            # council, 2026-11-29). Its timing is kept a frame after it's made, so it's waited on.
+            # the drawer last made is the rested window's, and one taught dear never comes in
+            # its key's frame. Only a drawer already out can, and only one out is presented and
+            # logged, so those logged are judged. A kind drifted from "home window" is dear anyway
+            # where a loaded builder makes windows slowly; on a quiet one, where the flake
+            # lived, these name it rather than the count (#7603's council, 2026-11-29).
             key = followed[-1].removeprefix("drawer follows ")
             assert key.startswith("window:"), f"the drawer followed no window: {followed}"
             assert key.endswith(f":{rested['name']}"), f"not the rested row's: {key}, {rested}"
-            shell.launcher_until(lambda shown: (shown["drawer"]["timed"] or {}).get("key") == key)
-            came = shell.showing()["drawer"]["timed"].get("came")
-            assert came != "in the key's frame", f"a window taught dear joined its key: {came}"
+            # Each is logged by its row as Presented.rowShown names it, not by its key, and every
+            # row the Downs reach is a window, so any drawer logged since then is one of them.
+            logged = launcher_said(shell, since)
+            presented = [one for one in logged if "launcher: drawer for " in one]
+            joined = [one for one in presented if ", in the key's frame" in one]
+            assert not joined, f"a window taught dear came in its key's frame: {joined}"
             assert len(followed) == 1, f"the drawer was made for each key: {followed}"
             assert shell.showing()["selected"] == rested, rested
         finally:
