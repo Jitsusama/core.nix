@@ -362,6 +362,61 @@ fn a_cut_of_a_history_of_an_older_shape_moves_it() {
     );
 }
 
+// Beside a daemon, a read and a period's cut that find the history
+// damaged leave it where it is for the daemon to build again, and are to
+// try again, so neither sets it aside from under the daemon.
+#[test]
+fn a_damaged_history_beside_a_daemon_is_left_to_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = config_in(dir.path()).history();
+    std::fs::create_dir_all(path.parent().expect("a state folder")).expect("it's made");
+    let damaged = b"not a history, though it holds what one did".repeat(200);
+    std::fs::write(&path, &damaged).expect("the damaged history is written");
+    let _held = crate::daemon::lock(&dir.path().join("state")).expect("the lock is free");
+    for line in [&["findings"][..], &["report", "today", "by", "budget"]] {
+        let read = ran(dir.path(), line);
+        assert_eq!(read.exit, Exit::TryAgain, "{line:?}: {}", read.stderr);
+        // Only the words a history left for its holder gives point at a
+        // restart; a busy one points at trying again in a moment.
+        assert!(
+            read.stderr.contains("systemctl --user restart spend-watch"),
+            "{line:?} wasn't told a restart builds the history: {}",
+            read.stderr
+        );
+        assert_eq!(
+            std::fs::read(&path).expect("the history is still there"),
+            damaged,
+            "{line:?} moved or wrote over the damaged history"
+        );
+    }
+    let mut left: Vec<_> = std::fs::read_dir(path.parent().expect("a state folder"))
+        .expect("the state folder reads")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    left.sort();
+    assert_eq!(
+        left,
+        ["history.db", "lock"],
+        "a reader set the history aside"
+    );
+}
+
+// With no daemon, a period's cut that finds the history damaged builds it
+// again in the read with no deadline, so the build isn't cut off partway.
+#[test]
+fn a_cut_of_a_damaged_history_with_no_daemon_builds_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = config_in(dir.path()).history();
+    std::fs::create_dir_all(path.parent().expect("a state folder")).expect("it's made");
+    std::fs::write(&path, b"not a history".repeat(400)).expect("it's written");
+    let read = ran(dir.path(), &["report", "today", "by", "budget"]);
+    assert_eq!(read.exit, Exit::Done, "{}", read.stderr);
+    History::open_taking(&path, || -> Result<Option<()>, String> {
+        panic!("the cut left a history that doesn't read")
+    })
+    .expect("the history built again reads");
+}
+
 // Beside a daemon that holds a history of this shape, a read reads.
 #[test]
 fn a_read_beside_a_running_daemon_reads() {
