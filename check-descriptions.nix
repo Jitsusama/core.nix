@@ -6536,12 +6536,13 @@
     file for a window it moves to
   '';
   still-windows-draw-nothing-as-animations-start-on-niri = ''
-    a window the shell shows standing still draws no frame while two other windows' squares
-    start moving ten times, one by a NumberAnimation and one by an XAnimator, through Qt's
-    threaded render loop, Qt logging its timer starting over all three windows straight after
-    its animationStarted() within at least half of those starts; each moving window draws a
-    frame in every start and at least two in all but one, and the still one draws when its
-    colour changes
+    a window the shell shows standing still is asked for no update while two other windows'
+    squares start moving ten times, one by a NumberAnimation and one by an XAnimator, through
+    Qt's threaded render loop: Qt's lines name each window, and none asks the still one for an
+    update after an animationStarted() its timer ran through, with nothing of the window's own
+    since; Qt starts its timer over all three windows straight after animationStarted() in at
+    least half of those starts, names the moving window's updates in every start, and the
+    still window draws when its colour changes, judged by order alone
   '';
   the-shell-hands-over-only-once-its-surfaces-are-shut = ''
     the old shell is ended in a handover only once its launcher and Super+S's line are shut,
