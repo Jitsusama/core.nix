@@ -3077,10 +3077,7 @@ impl<S: Store> End<S> {
                 let declares = self
                     .handover
                     .other_leaves
-                    .map_or_else(
-                        || "no leaving".to_owned(),
-                        |at| format!("it stays ({at})"),
-                    );
+                    .map_or_else(|| "no leaving".to_owned(), |at| format!("it stays ({at})"));
                 eprintln!(
                     "{} says it has handed over, but it declares {declares}, so it isn't let go: \
                      an older node hands over a machine kept for good too, and it stays held \
