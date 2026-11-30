@@ -53,7 +53,9 @@ judgement, which is why this is a skill and not a script.
    this branch. In that window a machine whose update-to-main follows
    `core/mycelium` builds mycelium's main on core's old nixpkgs, which no
    gate built and no cache holds, so its follows takes `asked = true`
-   until this branch merges.
+   until core's main locks a mycelium on the new nixpkgs, and gives it
+   back then. A revert of the move reopens the window, and the follows
+   takes it again until the move lands again.
    - When mycelium's gate fails on the new nixpkgs, the failure is fixed
      in mycelium, as step 3 fixes core's.
    - When this branch is dropped, move mycelium's lock back to core's
@@ -145,7 +147,12 @@ builder is run again once, and a failure the same way twice is a fault.
 There's no way past it, and the check refuses a mycelium handed any
 nixpkgs but core's, as a dropped follows hands it: any way past would
 ship either a mycelium no gate built on the new nixpkgs, or one on the
-old nixpkgs, which may lack the fix. And if `merge-net needs` names no VM test,
+old nixpkgs, which may lack the fix. The bump carries every mycelium
+change on main since core last locked it, so a VM test one of them
+breaks has the net revert the fix with it. Land the lock move on
+mycelium's main as a commit of its own, before any queued work, and run
+the VM tests that mycelium reaches before the merge, rather than after
+it as lock-after.txt allows. And if `merge-net needs` names no VM test,
 `changed-checks` alone gates it ([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md

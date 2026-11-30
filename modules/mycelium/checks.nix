@@ -693,15 +693,18 @@ in
   # which the follows leaves unread, against the nixpkgs core hands mycelium,
   # which must be core's own: a mycelium handed another, as a dropped follows
   # does, would match its own lock while lacking every fix core's carries.
-  # Core locks mycelium's main, whose every commit passed that gate, never a
-  # branch, a commit or a fork. The package must run no tests, as it builds
-  # or after it installs, on any system mycelium builds for: wherever no
-  # cache holds it, as on every system but x86_64-linux, core builds it, and
-  # its tests' timing bars fail on busy builders (mycelium's gate refuses
-  # tests as it builds). It covers core's lock alone, not a machine that
-  # follows mycelium's main through update-to-main. Stand-ins prove what is
-  # read from core's inputs and both locks, and that each fault alone, and
-  # none, decides as it should.
+  # Core's lock asks for mycelium's main, never a branch, a commit or a
+  # fork, and locks the commit core evaluates; whether that commit is on
+  # main can't be seen as it evaluates, so that rests on main moving only
+  # through its gate. The package must ask for no tests, as it builds or
+  # after it installs, on any system mycelium builds for: wherever no cache
+  # holds it, as on every system but x86_64-linux, core builds it, and its
+  # tests' timing bars fail on busy builders (mycelium's gate refuses tests
+  # as it builds). It reads the flags of mycelium's own package, a bare
+  # rustPlatform.buildRustPackage, not of what one might wrap. It covers
+  # core's lock alone, not a machine that follows mycelium's main through
+  # update-to-main. Stand-ins prove what is read from core's inputs and both
+  # locks, and that each fault alone, and none, decides as it should.
   mycelium-is-tested-on-core-s-nixpkgs =
     let
       # The revision of the nixpkgs a lock's root names, or null where it
@@ -712,14 +715,25 @@ in
           named = lock.nodes.root.inputs.nixpkgs or null;
         in
         if builtins.isString named then lock.nodes.${named}.locked.rev or null else null;
-      # Whether a lock's root takes mycelium's own main.
+      # Whether a lock's root asks for mycelium's own main, and locks the
+      # commit rev from it.
       onMain =
-        lock:
+        lock: rev:
         let
           named = lock.nodes.root.inputs.mycelium or null;
-          original = if builtins.isString named then lock.nodes.${named}.original or { } else { };
+          node = if builtins.isString named then lock.nodes.${named} else { };
+          original = node.original or { };
+          locked = node.locked or { };
+          where = removeAttrs locked [
+            "rev"
+            "narHash"
+            "lastModified"
+          ];
         in
-        removeAttrs original [ "ref" ] == main && original.ref or "main" == "main";
+        removeAttrs original [ "ref" ] == main
+        && original.ref or "main" == "main"
+        && where == main
+        && locked.rev or null == rev;
       main = {
         owner = "Jitsusama";
         repo = "mycelium";
@@ -754,23 +768,26 @@ in
           core = revOf "core's nixpkgs" inputs.nixpkgs;
           handed = revOf "the nixpkgs core hands mycelium" inputs.mycelium.inputs.nixpkgs;
           gated = gatedOn myceliumLock;
-          fromMain = onMain coreLock;
-          testless = lib.all (system: untested system.default) built;
+          fromMain = onMain coreLock (inputs.mycelium.rev or null);
+          testless = lib.all (outputs: untested outputs.default) built;
         };
       # A root input that follows another's, as a lock writes it.
       followed = [
         "other"
         "nixpkgs"
       ];
-      gate = r: if r.gated == null then "a nixpkgs it can't read (none, or a follow)" else r.gated;
+      unread = "a nixpkgs it can't read (none, a follow or no revision)";
+      gate = r: if r.gated == null then unread else r.gated;
       parted =
         r:
         lib.concatStringsSep " " [
           "Core builds its locked mycelium on nixpkgs ${r.handed}, but mycelium's lock, and so"
           "its gate, names ${gate r}: core would ship a build its gate never made, and build it"
-          "rather than fetch it. If core's nixpkgs is moving, lock a mycelium whose lock takes"
-          "${r.core} through its gate, on the branch moving it; if mycelium's lock moved alone,"
-          "move it back to ${r.core} (the take-new-inputs skill, step 2)."
+          "rather than fetch it. Where this branch moves core's nixpkgs, lock a mycelium whose"
+          "lock takes ${r.core} through its gate. Where mycelium's lock names a newer nixpkgs,"
+          "another branch may be moving core's: take mycelium on that branch, or keep the"
+          "mycelium core's main locks, rather than move mycelium's lock back. Move it back to"
+          "${r.core} only once no move is under way (the take-new-inputs skill, step 2)."
         ];
       unfollowed =
         r:
@@ -816,15 +833,31 @@ in
           nixpkgs_2.locked.rev = other;
         };
       };
-      # A core lock whose root takes mycelium from original, beside a node
-      # named mycelium on main that the root doesn't name.
-      locking = original: {
-        nodes = {
-          root.inputs.mycelium = "mycelium_2";
-          mycelium.original = main;
-          mycelium_2.original = original;
+      # A core lock whose root asks for mycelium as original says and locks
+      # it as locked says, beside a node named mycelium on main that the
+      # root doesn't name.
+      locking =
+        {
+          original ? main,
+          locked ? main // {
+            rev = own;
+          },
+        }:
+        {
+          nodes = {
+            root.inputs.mycelium = "mycelium_2";
+            # A node the root doesn't name.
+            mycelium = {
+              original = main;
+              locked = main // {
+                rev = own;
+              };
+            };
+            mycelium_2 = { inherit original locked; };
+          };
         };
-      };
+      # A core lock asking for mycelium as original says.
+      asking = original: locking { inherit original; };
       quiet = pkgs.hello.overrideAttrs {
         doCheck = false;
         doInstallCheck = false;
@@ -834,10 +867,12 @@ in
         doInstallCheck = false;
       };
       # Core's inputs as a stand-in: its nixpkgs on its own revision, and a
-      # mycelium handed another, building for two systems.
+      # mycelium on its own commit handed another, building for each system
+      # packages names.
       inputsWith = packages: {
         nixpkgs.rev = own;
         mycelium = {
+          rev = own;
           inputs.nixpkgs.rev = other;
           packages = lib.mapAttrs (_: default: { inherit default; }) packages;
         };
@@ -847,12 +882,21 @@ in
       gatedOn elsewhere == other
     ) "mycelium-is-tested-on-core-s-nixpkgs: the reading didn't follow the root's nixpkgs";
     assert lib.assertMsg (
-      onMain (locking main)
-      && onMain (locking (main // { ref = "main"; }))
-      && !onMain (locking (main // { ref = "next"; }))
-      && !onMain (locking (main // { rev = other; }))
-      && !onMain (locking (main // { owner = "kestrel"; }))
-      && !onMain { nodes.root.inputs = { }; }
+      onMain (locking { }) own
+      && onMain (asking (main // { ref = "main"; })) own
+      && !onMain (asking (main // { ref = "next"; })) own
+      && !onMain (asking (main // { rev = other; })) own
+      && !onMain (asking (main // { owner = "kestrel"; })) own
+      && !onMain (locking {
+        locked = main // {
+          owner = "kestrel";
+          rev = own;
+        };
+      }) own
+      # A commit core evaluates that the lock doesn't name, as an override
+      # of the input gives.
+      && !onMain (locking { }) other
+      && !onMain { nodes.root.inputs = { }; } own
     ) "mycelium-is-tested-on-core-s-nixpkgs: the reading of mycelium's main didn't hold";
     assert lib.assertMsg (
       read {
@@ -860,7 +904,7 @@ in
           skiff = quiet;
           tern = tested;
         };
-        coreLock = locking (main // { ref = "next"; });
+        coreLock = asking (main // { ref = "next"; });
         myceliumLock = elsewhere;
       } == {
         core = own;
@@ -869,22 +913,52 @@ in
         fromMain = false;
         testless = false;
       }
-      && (read {
+      # The tested system first, so a reading of the last alone is refused.
+      && !(read {
         inputs = inputsWith {
-          skiff = quiet;
+          skiff = tested;
           tern = quiet;
         };
-        coreLock = locking main;
+        coreLock = locking { };
         myceliumLock = elsewhere;
       }).testless
+      && (
+        let
+          shipped = read {
+            inputs = inputsWith {
+              skiff = quiet;
+              tern = quiet;
+            };
+            coreLock = locking { };
+            myceliumLock = elsewhere;
+          };
+        in
+        shipped.testless && shipped.fromMain
+      )
       && !(builtins.tryEval
         (read {
           inputs = inputsWith { } // {
             nixpkgs = { };
           };
-          coreLock = locking main;
+          coreLock = locking { };
           myceliumLock = elsewhere;
         }).core
+      ).success
+      && !(builtins.tryEval
+        (read {
+          inputs =
+            let
+              standing = inputsWith { };
+            in
+            standing
+            // {
+              mycelium = standing.mycelium // {
+                inputs.nixpkgs = { };
+              };
+            };
+          coreLock = locking { };
+          myceliumLock = elsewhere;
+        }).handed
       ).success
     ) "mycelium-is-tested-on-core-s-nixpkgs: what was read from core's inputs wasn't theirs";
     assert lib.assertMsg (

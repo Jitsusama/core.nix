@@ -2684,14 +2684,15 @@
     realm nor a node
   '';
   mycelium-is-tested-on-core-s-nixpkgs = ''
-    core locks mycelium's main and builds it on core's own nixpkgs, which mycelium's own lock
-    names, and its package runs no tests as it builds or installs on any system it builds for,
+    core's lock asks for mycelium's main and locks the commit core builds, on core's own
+    nixpkgs, which mycelium's own lock names, and its package asks for no tests as it builds or
+    installs on any system it builds for,
     so on x86_64-linux core's mycelium is the package mycelium's gate built beside its tests on
     that toolchain, which core fetches, and elsewhere core builds it without timing bars;
     stand-ins prove what is read from core's inputs and both locks, that a missing revision
     fails this check alone, that a build running either kind of test parts, and that a
-    mycelium handed another nixpkgs, parted locks, a commit off main and a tested build each
-    fail alone
+    mycelium handed another nixpkgs, parted locks, a lock asking for a branch, a commit or a
+    fork and a tested build each fail alone
   '';
   mycelium-carry-guards-match-its-lock = ''
     the mycelium core locks has a line of code matching each of carry-guards.nix's patterns, so
