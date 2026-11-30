@@ -388,13 +388,18 @@ fn ships(path: &str) -> bool {
 /// Whether the Rust file `path` is one Cargo builds for tests alone, as
 /// the repo at `repo` holds it at both of `commits`: under the `tests`
 /// folder beside a crate's `Cargo.toml`, its integration tests, or under
-/// the folder of a `tests.rs`, that test module's own modules. On 30
-/// November #7736 moved past its round by model-relay's `tests/relay.rs`
-/// alone and was refused. A `tests` folder beside neither stays code, as
-/// core's rules and the planted crates its checks read are. The marker
-/// must stand at both, since a `tests.rs` is a test itself, left out of
-/// the patch id, so a head adding one would make the code beside it a
-/// test and merge on an older round.
+/// the folder of a `tests.rs` inside a crate, that test module's own
+/// modules. On 30 November #7736 moved past its round by model-relay's
+/// `tests/relay.rs` alone and was refused. A `tests` folder beside neither
+/// stays code, as core's rules and the planted crates its checks read are.
+/// The marker must stand at both, since a `tests.rs` is a test itself,
+/// left out of the patch id, so a head adding one would make the code
+/// beside it a test and merge on an older round. And a `tests.rs` counts
+/// only below a `Cargo.toml` standing at both, which is code and so read:
+/// one that reached main unread, beside core's own `tests/rules`, would
+/// otherwise make every later change to those rules a test. Inside a
+/// crate its folder is built only through a reviewed `mod tests;`, so it
+/// reaches no further than the `tests.rs` itself, already a test.
 fn cargo_test(repo: &Path, commits: (&str, &str), path: &str) -> bool {
     let Some((folder, _)) = path
         .strip_suffix(".rs")
@@ -408,18 +413,18 @@ fn cargo_test(repo: &Path, commits: (&str, &str), path: &str) -> bool {
             .all(|commit| git_at(repo, &["cat-file", "-e", &format!("{commit}:{file}")]).is_ok())
     };
     let parts: Vec<&str> = folder.split('/').collect();
-    parts.iter().enumerate().any(|(at, part)| {
-        *part == "tests" && {
-            let above = parts[..at].join("/");
-            let beside = |name: &str| {
-                if above.is_empty() {
-                    name.to_owned()
-                } else {
-                    format!("{above}/{name}")
-                }
-            };
-            holds(&beside("Cargo.toml")) || holds(&beside("tests.rs"))
+    let within = |depth: usize, name: &str| {
+        if depth == 0 {
+            name.to_owned()
+        } else {
+            format!("{}/{name}", parts[..depth].join("/"))
         }
+    };
+    let in_crate = |depth: usize| (0..=depth).any(|up| holds(&within(up, "Cargo.toml")));
+    parts.iter().enumerate().any(|(at, part)| {
+        *part == "tests"
+            && (holds(&within(at, "Cargo.toml"))
+                || (holds(&within(at, "tests.rs")) && in_crate(at)))
     })
 }
 

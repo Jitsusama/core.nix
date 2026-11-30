@@ -9,12 +9,18 @@ use crate::tests::git_in;
 // A head moved past its round only by a crate's integration test, or by
 // a module of a test module, is read; one moved by a Rust file under a
 // tests folder no crate or test module holds is not, as core's planted
-// crates aren't.
+// crates aren't, nor one beside a tests.rs no crate holds, as core's own
+// rules would be beside a tests.rs at its root.
 #[test]
 fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
     let repo = env::temp_dir().join(format!("merge-net-cargo-tests-{}", std::process::id()));
     let _ = fs::remove_dir_all(&repo);
-    for folder in ["relay/tests", "relay/src/far/tests", "planted/tests"] {
+    for folder in [
+        "relay/tests/deep",
+        "relay/src/far/tests",
+        "planted/tests",
+        "tests/rules",
+    ] {
         fs::create_dir_all(repo.join(folder)).unwrap();
     }
     for (file, words) in [
@@ -24,7 +30,10 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
         ("relay/src/far/tests.rs", "mod case;\n"),
         ("relay/src/far/tests/case.rs", "one\n"),
         ("relay/tests/relay.rs", "one\n"),
+        ("relay/tests/deep/case.rs", "one\n"),
         ("planted/tests/lib.rs", "one\n"),
+        ("tests.rs", ""),
+        ("tests/rules/x.rs", "one\n"),
     ] {
         fs::write(repo.join(file), words).unwrap();
     }
@@ -62,6 +71,11 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
         past(&planted).is_empty(),
         "a head moved by a planted crate's file was read"
     );
+    let rules = moved("tests/rules/x.rs");
+    assert!(
+        past(&rules).is_empty(),
+        "a head moved by a rule beside a tests.rs no crate holds was read"
+    );
     // A head that adds the marker itself, a test left out of the patch
     // id, can't make the code beside it a test.
     git_in(&repo, &["checkout", "-q", &reviewed]);
@@ -80,8 +94,10 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
     );
     for (path, cargo) in [
         ("relay/tests/relay.rs", true),
+        ("relay/tests/deep/case.rs", true),
         ("relay/src/far/tests/case.rs", true),
         ("planted/tests/lib.rs", false),
+        ("tests/rules/x.rs", false),
         ("relay/src/lib.rs", false),
         ("relay/tests/relay.txt", false),
         // Only the folder right above a tests folder says what it holds,
