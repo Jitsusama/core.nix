@@ -5,8 +5,9 @@
 //! the runs nix-offload sent, the net's round, the machine's pressure and
 //! memory), writes the last hour's card to `card.txt` in its state folder,
 //! and asks the watcher, by its mesh address, a question for each target
-//! newly missed. A card overdue it sends the orchestrator above the
-//! watcher itself. When the watcher leaves a question unanswered for
+//! newly missed. It sends the card itself into no session: sent whole, it
+//! filled the orchestrator's turn with lines no one there could act on
+//! (the orchestrator, 29 November). When the watcher leaves a question unanswered for
 //! twenty minutes, or is gone for ten, it asks that orchestrator instead,
 //! once. Given no watcher, it writes the card alone.
 //!
@@ -361,14 +362,6 @@ fn run(args: &Args) -> io::Result<()> {
         if let Some(key) = &question.key {
             state.asked_as(key, &message.id, now, &question.text, by);
         }
-    }
-    if asking::card_due(&snapshot, &state) {
-        let text = format!(
-            "{card}Sent by cadence, as the session keeping the cycle fast sent none this hour; \
-             tokens, sessions and the top bottleneck come with its next."
-        );
-        mesh.send(&message(orchestrator, "fyi", text))?;
-        state.carded = Some(now);
     }
     write_whole(&path, &serde_json::to_string_pretty(&state)?)
 }

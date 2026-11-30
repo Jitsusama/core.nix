@@ -11,12 +11,11 @@ use crate::tracking::{self, Tracking};
 /// extend.
 pub const SLIPS: &str = "slips";
 
-/// Who a slipped date naming no owner goes to: the cell keeping the
-/// list's dates, which can name its owner. Filed to no owner, its line
-/// would be put to nobody, and following the oldest slip's owner, it
-/// would move whenever that one did (#7532's second round, F25, F26).
-/// It's the asks list's keeper, named once (#7532's whole round, F51,
-/// F60, F64, F70).
+/// Who a slipped date naming no owner goes to: the asks list's keeper,
+/// named once (#7532's whole round, F51, F60, F64, F70). Following the
+/// oldest slip's owner instead, it would move whenever that one did
+/// (#7532's second round, F25, F26). Nobody keeps the list's dates since
+/// 29 November, so its line says no keeper, and no one is asked of it.
 pub const KEEPER: &str = super::unproven::KEEPER;
 
 /// A date that slipped: when it was due, the ask's words and its owner.

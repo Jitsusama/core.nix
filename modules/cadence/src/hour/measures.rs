@@ -61,7 +61,7 @@ pub use locked::read as unlocked;
 pub use misses::{
     BLIND, FINDINGS, HELD, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED, checked_beside, findings,
     forget_unfixed, held, held_for_good, held_unseen, hosts_started, ledger, said, said_none,
-    untested,
+    spared, untested,
 };
 pub use pains::{keeper, pains, summary};
 pub use parked::parked;
@@ -164,7 +164,10 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// leading, it would hide the line that moves it. Nor does a count of the
 /// way the calls go out (the relay, pi's calls and the path), filed to its
 /// keeper apart each hour it is past, so it never takes the place of what
-/// else drags.
+/// else drags. Nor does a count the card marks as asked of no one, slipped
+/// dates or dates at risk or misses while their asks are off: leading, it
+/// would name an owner and ask the orchestrator to steer a line no one is
+/// asked of.
 #[must_use]
 pub fn drag(measures: &[Measure]) -> Option<&Measure> {
     worst(measures, 1).into_iter().next()
@@ -187,6 +190,7 @@ pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
         .filter(|m| m.key != super::stuck::A_WEEK_KEY)
         .filter(|m| m.key != unproven::KEY && !way_out::on_the_way(&m.key))
         .filter(|m| m.class != Class::Queues)
+        .filter(|m| !spared::unasked(m))
         .filter_map(|m| m.past().map(|past| (m, past)))
         .collect();
     // Stable, so of two alike the first listed leads, as `min_by` chose.

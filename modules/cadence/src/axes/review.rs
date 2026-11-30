@@ -1,6 +1,6 @@
-//! `cadence review [--to ADDRESS]...`: the week's noise and blind spots,
-//! every Friday evening to the improvement system's owner and the
-//! orchestrator. Noise is what nobody acted on or what came again, by
+//! `cadence review`: the week's noise and blind spots, every Friday
+//! evening, kept in cadence's folder as `review.txt` and sent into no
+//! session. Noise is what nobody acted on or what came again, by
 //! sender (noise.rs). Blind spots are where the axes and Joel disagree:
 //! pains he had in an area no reading from his side names, axes with no
 //! reading from his side at all, and readings in spec in an area his
@@ -26,8 +26,7 @@ use super::messages::{self, Note};
 use super::readings::{gather as gather_axes, read};
 use super::{Axis, Reading};
 use crate::day::Day;
-use crate::mesh::Mesh;
-use crate::{DAY, failed, folders, message, now_ms, wrongly};
+use crate::{DAY, failed, folders, now_ms, write_whole, wrongly};
 use noise::{Tallies, unacted_words};
 
 /// The places Joel meets, each with the words that name it in his lines,
@@ -137,30 +136,24 @@ pub struct Blind {
     pub in_spec: Vec<String>,
 }
 
-/// `cadence review [--to ADDRESS]...`: prints the week's review, and sends
-/// it to each address given.
+/// The week's review, kept in cadence's folder, the one place it's read.
+/// Sent whole, it filled each recipient's turn with lines no one there
+/// could act on (WCJQSG, 29 November, under Joel's word at 19:27: "have
+/// them all drinking from a fire hose prevents them from having focus").
+pub const KEPT: &str = "review.txt";
+
+/// `cadence review`: prints the week's review, and keeps it as [`KEPT`].
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
-    let mut to = Vec::new();
-    while let Some(flag) = args.next() {
-        let ("--to", Some(address)) = (flag.as_str(), args.next()) else {
-            return Err(wrongly(
-                "review",
-                format!("{flag} isn't a flag it takes, or has no value"),
-            ));
-        };
-        to.push(address);
+    if let Some(flag) = args.next() {
+        return Err(wrongly("review", format!("{flag} isn't a flag it takes")));
     }
-    let sent = folders().and_then(|(_, state_home, folder)| {
+    let kept = folders().and_then(|(_, state_home, folder)| {
         let now = now_ms() / 1000;
         let page = page(&gather(&folder, &state_home, now));
         print!("{page}");
-        let mesh = Mesh {
-            root: state_home.join("pi/agentic-harness.pi"),
-        };
-        to.iter()
-            .try_for_each(|address| mesh.send(&message(address, "fyi", page.clone())))
+        write_whole(&folder.join(KEPT), &page)
     });
-    sent.map_err(failed)
+    kept.map_err(failed)
 }
 
 /// Reads the week ending at `now` from the machine. The mesh's week is
