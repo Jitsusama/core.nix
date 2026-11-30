@@ -1007,7 +1007,7 @@ fn decide_at(
             if one.declared.as_ref().is_some_and(Declared::is_worker)
                 && one.held_for != HeldFor::Agents
                 && !names_worker(work, &lasting)
-                && !work.needs.contains(&Need::Machine(one.name.clone()))
+                && !names_by_name(work, &one.name)
             {
                 judged.hard.push(worker_refuses());
             }
@@ -1470,7 +1470,7 @@ fn lasting_reach(machines: &[Machine]) -> BTreeSet<&str> {
 /// Whether `work` needs a network none of the person's `lasting` machines
 /// reach, as `aquifer` is, which names the workers that do, or needs a
 /// cloud machine ([`Need::Cloud`]). Work names a worker otherwise only by
-/// needing it by name: tolerating its refusal
+/// its name, needed or preferred ([`names_by_name`]): tolerating its refusal
 /// isn't naming it, nor is needing a system, an architecture or an
 /// accelerator, so work that says nothing of where it goes never goes to
 /// a machine that costs money, leaves, or holds what only it was lent.
@@ -1480,6 +1480,17 @@ fn names_worker(work: &Work, lasting: &BTreeSet<&str>) -> bool {
         Need::Cloud => true,
         _ => false,
     })
+}
+
+/// Whether `work` names the machine `name` outright, needed or only
+/// preferred: whoever may say it would rather a machine may say it needs
+/// it, so either names a worker, while a preference for what a worker is,
+/// as the cloud, names none.
+fn names_by_name(work: &Work, name: &str) -> bool {
+    work.needs
+        .iter()
+        .chain(&work.prefers)
+        .any(|need| matches!(need, Need::Machine(machine) if machine == name))
 }
 
 /// A worker's refusal of work that doesn't name it, saying how to.
@@ -3657,6 +3668,21 @@ pub(crate) mod tests {
             placed(&place(&tolerant, &realm)),
             Some("skiff"),
             "tolerating isn't naming"
+        );
+        // Rather a worker by name is naming it, as needing it is, since
+        // whoever may say one may say the other; rather the cloud isn't.
+        let workers = &realm[1..];
+        let mut rather = needing(Vec::new());
+        rather.prefers = vec![Need::Machine("lent".to_owned()), Need::Cloud];
+        assert_eq!(
+            placed(&place(&rather, workers)),
+            Some("lent"),
+            "work that would rather a worker by name names it"
+        );
+        rather.prefers = vec![Need::Cloud];
+        assert!(
+            matches!(place(&rather, workers), Placement::Refused { .. }),
+            "while rather the cloud names none"
         );
         // A network the person's own machines reach now and then is theirs
         // too, whether or not its probe answers this minute.

@@ -121,6 +121,19 @@ pub struct Declared {
         deserialize_with = "rules_read"
     )]
     pub needs_in: Vec<NeedsIn>,
+    /// What work begun here would rather a machine were, and where it
+    /// then begins, by where it begins or what it names, as new work on a
+    /// shared repository goes before all to the machines that can bear
+    /// it, beginning where each has that repository rather than in a tree
+    /// only this machine holds. A rule is only a preference: work no such
+    /// machine takes goes where placement chooses, as any work does. One
+    /// not in the shape this build reads is left out, as with `needs_in`.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "preferences_read"
+    )]
+    pub prefers_in: Vec<PrefersIn>,
 }
 
 /// The ceiling a machine kept lively ([`Declared::kept_lively`]) holds its
@@ -174,6 +187,31 @@ pub struct Lively {
         deserialize_with = "groups_or_none"
     )]
     pub io_full_from: Vec<String>,
+}
+
+/// What work begun here would rather a machine were, where it begins in
+/// one of `folders` or its words name one of `words`, as [`NeedsIn`]
+/// judges them; where it then begins; and what its session is told of
+/// that.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrefersIn {
+    /// The folders, each within home or whole, as [`NeedsIn::folders`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<PathBuf>,
+    /// The words, as [`NeedsIn::words`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<String>,
+    /// What such work would rather a machine were, most wanted first.
+    pub prefers: Vec<Need>,
+    /// The folder such work begins in instead, within home or whole,
+    /// where one is named: one every machine it would rather go to has,
+    /// since its start there is strict about its folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub begins_in: Option<PathBuf>,
+    /// What its session is told after its first words, as how to cut a
+    /// tree of its own there and keep its work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told: Option<String>,
 }
 
 /// What work begun here needs, wherever placement sends it, where it
@@ -297,11 +335,27 @@ fn whole_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<u32
 /// node's log with why, so a misspelt rule, whose work would be placed
 /// where it can't be done, is seen rather than dropped without a word.
 fn rules_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<NeedsIn>, D::Error> {
+    listed(said, "needs_in")
+}
+
+/// The rules of what work would rather as declared, each read as
+/// [`rules_read`] reads one of what work needs.
+fn preferences_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<PrefersIn>, D::Error> {
+    listed(said, "prefers_in")
+}
+
+/// The rules declared as `key`, each one not in the shape this build
+/// reads left out with why on the node's log.
+fn listed<'de, D, R>(said: D, key: &str) -> Result<Vec<R>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    R: serde::de::DeserializeOwned,
+{
     let rules = match serde_json::Value::deserialize(said)? {
         serde_json::Value::Array(rules) => rules,
         serde_json::Value::Null => Vec::new(),
         other => {
-            eprintln!("what's declared of needs_in isn't a list, so it's left out: {other}");
+            eprintln!("what's declared of {key} isn't a list, so it's left out: {other}");
             Vec::new()
         }
     };
@@ -311,7 +365,7 @@ fn rules_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<NeedsIn>,
         .filter_map(|(at, rule)| {
             serde_json::from_value(rule)
                 .inspect_err(|error| {
-                    eprintln!("needs_in rule {at} isn't read, so it's left out: {error}");
+                    eprintln!("{key} rule {at} isn't read, so it's left out: {error}");
                 })
                 .ok()
         })
@@ -1289,6 +1343,7 @@ mod tests {
                 sessions_at_most: None,
                 kept_lively: None,
                 needs_in: Vec::new(),
+                prefers_in: Vec::new(),
             }),
             "it reads as declared"
         );
@@ -1314,6 +1369,7 @@ mod tests {
             sessions_at_most: None,
             kept_lively: None,
             needs_in: Vec::new(),
+            prefers_in: Vec::new(),
         };
         assert!(
             !lasting.is_worker(),
@@ -1640,6 +1696,66 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn what_work_would_rather_reads_as_written_and_a_misshapen_rule_spoils_only_it() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let with = |rules: &str| {
+            format!(
+                r#"{{"reach": ["internet"], "outlives": [], "costs_money": false,
+                    "taints": [], "basin": "pond", "prefers_in": {rules}}}"#
+            )
+        };
+        let rule = r#"{"folders": ["repo"], "words": ["forge.example/repo"],
+            "prefers": [{"machine": "tern"}, "cloud"], "begins_in": "repo/trees",
+            "told": "Cut a tree of your own."}"#;
+        let bare = r#"{"words": ["forge.example/repo"], "prefers": ["cloud"]}"#;
+        let read_as = vec![
+            PrefersIn {
+                folders: vec![PathBuf::from("repo")],
+                words: vec!["forge.example/repo".to_owned()],
+                prefers: vec![Need::Machine("tern".to_owned()), Need::Cloud],
+                begins_in: Some(PathBuf::from("repo/trees")),
+                told: Some("Cut a tree of your own.".to_owned()),
+            },
+            PrefersIn {
+                folders: Vec::new(),
+                words: vec!["forge.example/repo".to_owned()],
+                prefers: vec![Need::Cloud],
+                begins_in: None,
+                told: None,
+            },
+        ];
+        // As core.nix writes it, and said again as it was.
+        fs::write(&file, with(&format!("[{rule}, {bare}]"))).expect("written");
+        let declared = read(&file).expect("it reads");
+        assert_eq!(declared.prefers_in, read_as, "it reads as declared");
+        assert!(declared.needs_in.is_empty(), "and needs nothing");
+        assert_eq!(
+            serde_json::to_value(&declared).expect("it says itself")["prefers_in"],
+            serde_json::from_str::<serde_json::Value>(&format!("[{rule}, {bare}]")).expect("json"),
+            "and is said again as it was"
+        );
+        // Beside one this build can't read, which alone is left out.
+        for misshapen in [
+            r#"{"folders": ["repo"], "prefers": [{"colour": "blue"}]}"#,
+            r#"{"folders": ["repo"], "prefers": ["cloud"], "begins_in": 7}"#,
+            r#"{"folders": ["repo"], "prefers": ["cloud"], "told": ["cut"]}"#,
+            r#"{"folders": ["repo"]}"#,
+        ] {
+            fs::write(&file, with(&format!("[{misshapen}, {rule}, {bare}]"))).expect("written");
+            let spoiled = read(&file).expect("a misshapen rule spoils only itself");
+            assert_eq!(
+                spoiled.prefers_in, read_as,
+                "{misshapen} is left out and the rules beside it kept"
+            );
+            assert_eq!(spoiled.basin.as_deref(), Some("pond"));
+        }
+        fs::write(&file, with(r#""repo""#)).expect("written");
+        let spoiled = read(&file).expect("rules not in a list spoil only themselves");
+        assert!(spoiled.prefers_in.is_empty() && spoiled.reach == ["internet"]);
     }
 
     #[test]

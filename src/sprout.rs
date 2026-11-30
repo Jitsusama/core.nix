@@ -15,7 +15,7 @@ use std::hash::BuildHasher;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 
-use crate::declared::NeedsIn;
+use crate::declared::{NeedsIn, PrefersIn};
 use crate::flow::{Code, Refusal};
 use crate::placement::{Need, Work};
 use crate::places::{self, Kind, Place, Unfound};
@@ -660,6 +660,19 @@ fn guard(linger: u32) -> String {
     )
 }
 
+/// The variable a sprouted session reads its first words from, with its
+/// `=`.
+const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
+
+/// `command`, a sprout's ([`command`]), telling its session `more` after
+/// its first words.
+fn tell_too(command: &mut [String], more: &str) {
+    if let Some(first) = command.iter_mut().find(|word| word.starts_with(FIRST_TEXT)) {
+        first.push(' ');
+        first.push_str(more);
+    }
+}
+
 /// The command a sprout starts: pi, told its first words and given its
 /// seed where there is one, behind a guard that ends it before it starts
 /// where it would begin in home.
@@ -671,7 +684,7 @@ pub fn command(first_words: &str, seed: Option<&str>) -> Vec<String> {
         guard(LINGER),
         "sprout".to_owned(),
         "env".to_owned(),
-        format!("QUEST_WORKFLOW_FIRST_TEXT={first_words}"),
+        format!("{FIRST_TEXT}{first_words}"),
     ];
     said.extend(seed.map(|seed| format!("{SEED_VARIABLE}={seed}")));
     said.push("pi".to_owned());
@@ -778,41 +791,146 @@ pub fn needs_as_declared(
     if !start.work.needs.is_empty() {
         return;
     }
-    let said: Vec<String> = words.iter().map(|word| word.to_lowercase()).collect();
-    // Both read within home, as it's named or as it is on disk where it's
-    // reached through a link, so a folder named whole on either side is
-    // the same folder as one named within it, and home itself, resolved,
-    // still names no work.
-    let seen = disk.resolved(home);
-    let inside = |folder: PathBuf| within_home(within_home(folder, &seen), home);
-    let begun = start.folder.clone().map(inside);
-    let begun_in = |rule: &NeedsIn| {
-        begun.as_ref().is_some_and(|folder| {
-            rule.folders
-                .iter()
-                .filter(|one| !one.as_os_str().is_empty())
-                .map(|one| inside(disk.resolved(&home.join(one))))
-                // Home itself, or an empty folder, would name every one,
-                // so it names none.
-                .filter(|one| !one.as_os_str().is_empty())
-                .any(|one| folder.starts_with(one))
-        })
-    };
-    let named = |rule: &NeedsIn| {
-        rule.words.iter().any(|word| {
-            let word = word.to_lowercase();
-            !word.is_empty() && said.iter().any(|one| names(one, &word))
-        })
-    };
+    let judging = Ruled::of(start, words, home, disk);
     let needs: Vec<Need> = rules
         .iter()
-        .filter(|rule| begun_in(rule) || named(rule))
+        .filter(|rule| judging.named_by(&rule.folders, &rule.words))
         .flat_map(|rule| rule.needs.iter().cloned())
         .collect();
     for need in needs {
         if !start.work.needs.contains(&need) {
             start.work.needs.push(need);
         }
+    }
+}
+
+/// `start` preferring what this machine declares work like it would
+/// rather ([`PrefersIn`]), by the first rule that names it as
+/// [`needs_as_declared`] judges one: beginning in that rule's folder
+/// instead where it names one, its session told where it was asked to
+/// begin and what the rule tells it. Only a start placement chooses the
+/// machine for is touched, with needs of its own or none, since a
+/// preference never narrows where it may go; one that names a machine
+/// or stays here is left as asked. Judged after the needs declared, on
+/// the folder it was asked to begin in.
+pub fn prefers_as_declared(
+    start: &mut Start,
+    words: &[String],
+    home: &Path,
+    rules: &[PrefersIn],
+    disk: &impl Disk,
+) {
+    if start
+        .work
+        .needs
+        .iter()
+        .any(|need| matches!(need, Need::Machine(_)))
+    {
+        return;
+    }
+    let judging = Ruled::of(start, words, home, disk);
+    let Some(rule) = rules
+        .iter()
+        .find(|rule| judging.named_by(&rule.folders, &rule.words))
+    else {
+        return;
+    };
+    for need in &rule.prefers {
+        if !start.work.prefers.contains(need) {
+            start.work.prefers.push(need.clone());
+        }
+    }
+    let mut told = Vec::new();
+    if let Some(folder) = rule
+        .begins_in
+        .as_ref()
+        .filter(|folder| !folder.as_os_str().is_empty())
+    {
+        let folder = within_home(folder.clone(), home);
+        if let Some(asked) = start
+            .folder
+            .replace(folder.clone())
+            .filter(|asked| *asked != folder)
+        {
+            told.push(format!(
+                "It was asked to begin in {}, and begins in {} instead, where each machine \
+                 work like it would rather go to has its repository.",
+                from_home(&asked),
+                from_home(&folder)
+            ));
+        }
+    }
+    told.extend(
+        rule.told
+            .iter()
+            .map(|said| said.trim())
+            .filter(|said| !said.is_empty())
+            .map(str::to_owned),
+    );
+    if !told.is_empty() {
+        tell_too(&mut start.command, &told.join(" "));
+    }
+}
+
+/// `folder` as the person names it: from `~` where it's within home.
+fn from_home(folder: &Path) -> String {
+    if folder.has_root() {
+        folder.display().to_string()
+    } else {
+        format!("~/{}", folder.display())
+    }
+}
+
+/// What a declared rule judges a start by: the folder it begins in,
+/// within home, and its words in lower case.
+struct Ruled<'a, D> {
+    begun: Option<PathBuf>,
+    said: Vec<String>,
+    home: &'a Path,
+    seen: PathBuf,
+    disk: &'a D,
+}
+
+impl<'a, D: Disk> Ruled<'a, D> {
+    fn of(start: &Start, words: &[String], home: &'a Path, disk: &'a D) -> Self {
+        let mut judging = Self {
+            begun: None,
+            said: words.iter().map(|word| word.to_lowercase()).collect(),
+            home,
+            seen: disk.resolved(home),
+            disk,
+        };
+        judging.begun = start.folder.clone().map(|folder| judging.inside(folder));
+        judging
+    }
+
+    /// `folder` within home, as it's named or as it is on disk where it's
+    /// reached through a link, so a folder named whole on either side is
+    /// the same folder as one named within it, and home itself, resolved,
+    /// still names no work.
+    fn inside(&self, folder: PathBuf) -> PathBuf {
+        within_home(within_home(folder, &self.seen), self.home)
+    }
+
+    /// Whether the start begins in one of `folders` or below, each judged
+    /// as its own folder is, or its words name one of `words` in any case,
+    /// standing on its own rather than inside a longer word.
+    fn named_by(&self, folders: &[PathBuf], words: &[String]) -> bool {
+        let begun_in = self.begun.as_ref().is_some_and(|folder| {
+            folders
+                .iter()
+                .filter(|one| !one.as_os_str().is_empty())
+                .map(|one| self.inside(self.disk.resolved(&self.home.join(one))))
+                // Home itself, or an empty folder, would name every one,
+                // so it names none.
+                .filter(|one| !one.as_os_str().is_empty())
+                .any(|one| folder.starts_with(one))
+        });
+        begun_in
+            || words.iter().any(|word| {
+                let word = word.to_lowercase();
+                !word.is_empty() && self.said.iter().any(|one| names(one, &word))
+            })
     }
 }
 
@@ -1491,6 +1609,169 @@ pub(crate) mod tests {
             "sprout-1",
         )
         .start
+    }
+
+    /// A rule sending new work on `~/repo`, or naming its forge's
+    /// repository, to tern or the cloud, begun in `~/repo/trees`, where
+    /// each of them has it.
+    fn shared() -> Vec<PrefersIn> {
+        vec![PrefersIn {
+            folders: vec![PathBuf::from("repo")],
+            words: vec!["forge.example/repo".to_owned()],
+            prefers: vec![Need::Machine("tern".to_owned()), Need::Cloud],
+            begins_in: Some(PathBuf::from("repo/trees")),
+            told: Some("Cut a tree of your own and push each commit.".to_owned()),
+        }]
+    }
+
+    /// `start` once this machine's `rules` of what work would rather are
+    /// applied, asked in `words` by someone whose home is `/home/kestrel`.
+    fn preferring(mut start: Start, words: &str, rules: &[PrefersIn]) -> Start {
+        let words: Vec<String> = words.split_whitespace().map(str::to_owned).collect();
+        prefers_as_declared(
+            &mut start,
+            &words,
+            Path::new("/home/kestrel"),
+            rules,
+            &Held::default(),
+        );
+        start
+    }
+
+    /// What `start`'s session is told first.
+    fn first_text(start: &Start) -> &str {
+        start
+            .command
+            .iter()
+            .find_map(|word| word.strip_prefix(FIRST_TEXT))
+            .expect("its first words")
+    }
+
+    #[test]
+    fn new_work_in_a_declared_folder_would_rather_its_machines_and_begins_where_they_have_it() {
+        let start = preferring(placed_in("repo/trees/trunk/areas/rows"), "tidy", &shared());
+        assert_eq!(
+            start.work.prefers,
+            [Need::Machine("tern".to_owned()), Need::Cloud],
+            "it would rather go to them"
+        );
+        assert!(
+            start.work.needs.is_empty(),
+            "only rather: where none takes it, it goes where placement chooses"
+        );
+        assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
+        assert!(
+            start.strict,
+            "strict there, so a machine lacking it refuses it"
+        );
+        let told = first_text(&start);
+        assert!(
+            told.contains(
+                "It was asked to begin in ~/repo/trees/trunk/areas/rows, and begins in \
+                 ~/repo/trees instead"
+            ),
+            "its session is told where it was asked to begin: {told}"
+        );
+        assert!(
+            told.ends_with("Cut a tree of your own and push each commit."),
+            "and what the rule tells it, last: {told}"
+        );
+    }
+
+    #[test]
+    fn new_work_whose_words_name_a_declared_word_would_rather_its_machines() {
+        let start = preferring(
+            placed_in("src/rows"),
+            "fix https://FORGE.example/repo/pull/7",
+            &shared(),
+        );
+        assert_eq!(
+            start.work.prefers,
+            [Need::Machine("tern".to_owned()), Need::Cloud]
+        );
+        assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
+        let start = preferring(placed_in("src/rows"), "fix forge.example/repos", &shared());
+        assert_eq!(
+            start,
+            placed_in("src/rows"),
+            "a longer word names no rule, and the start is left as asked"
+        );
+    }
+
+    #[test]
+    fn a_start_that_names_its_machine_or_stays_is_left_as_asked() {
+        let seed = Seed::of(&["tidy".to_owned()]);
+        let on = |machine| {
+            start(
+                Some(machine),
+                Some(PathBuf::from("repo/trees/trunk")),
+                &seed,
+                (None, None),
+                "sprout-1",
+            )
+            .start
+        };
+        for machine in ["skiff", "tern"] {
+            assert_eq!(
+                preferring(on(machine), "tidy", &shared()),
+                on(machine),
+                "named or staying on {machine}, it goes nowhere else"
+            );
+        }
+        let mut asking = placed_in("repo/trees/trunk");
+        asking.work.needs.push(Need::Cloud);
+        let asking = preferring(asking, "tidy", &shared());
+        assert_eq!(
+            (asking.work.prefers.len(), asking.folder),
+            (2, Some(PathBuf::from("repo/trees"))),
+            "while one asking needs of its own still would rather"
+        );
+    }
+
+    #[test]
+    fn only_the_first_rule_naming_work_says_where_it_begins() {
+        let mut rules = shared();
+        rules.push(PrefersIn {
+            folders: vec![PathBuf::from("repo")],
+            words: Vec::new(),
+            prefers: vec![Need::System("linux".to_owned())],
+            begins_in: Some(PathBuf::from("elsewhere")),
+            told: Some("Something else.".to_owned()),
+        });
+        let start = preferring(placed_in("repo/trees/trunk"), "tidy", &rules);
+        assert_eq!(
+            start.work.prefers,
+            [Need::Machine("tern".to_owned()), Need::Cloud]
+        );
+        assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
+        assert!(!first_text(&start).contains("Something else."));
+    }
+
+    #[test]
+    fn a_rule_naming_no_folder_keeps_where_work_begins_and_tells_only_its_words() {
+        let mut rules = shared();
+        rules[0].begins_in = None;
+        let start = preferring(placed_in("repo/trees/trunk"), "tidy", &rules);
+        assert_eq!(start.folder, Some(PathBuf::from("repo/trees/trunk")));
+        assert!(
+            first_text(&start).ends_with(" Cut a tree of your own and push each commit."),
+            "{}",
+            first_text(&start)
+        );
+        rules[0].told = Some("  ".to_owned());
+        let start = preferring(placed_in("repo/trees/trunk"), "tidy", &rules);
+        assert_eq!(
+            start.command,
+            placed_in("repo/trees/trunk").command,
+            "nor is it told anything where the rule says nothing"
+        );
+        rules[0].begins_in = Some(PathBuf::from("/home/kestrel/repo/trees/trunk"));
+        let start = preferring(placed_in("repo/trees/trunk"), "tidy", &rules);
+        assert_eq!(
+            start.command,
+            placed_in("repo/trees/trunk").command,
+            "nor where it already begins there, named whole"
+        );
     }
 
     #[test]

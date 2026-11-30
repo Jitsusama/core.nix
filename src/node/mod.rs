@@ -9296,6 +9296,13 @@ impl<S: Store> Shared<S> {
                     &declared.needs_in,
                     &sprout::ThisDisk,
                 );
+                sprout::prefers_as_declared(
+                    &mut judged.start,
+                    &asked.words,
+                    &home,
+                    &declared.prefers_in,
+                    &sprout::ThisDisk,
+                );
             }
             Ok(judged)
         })
@@ -32497,6 +32504,7 @@ esac
                     basin: None,
                     sessions_at_most: None,
                     needs_in: Vec::new(),
+                    prefers_in: Vec::new(),
                 }),
                 ..facts::measure("kestrel", &facts::Sources::nowhere())
             })
@@ -36157,6 +36165,7 @@ esac
                     basin: None,
                     sessions_at_most: None,
                     needs_in: Vec::new(),
+                    prefers_in: Vec::new(),
                 }),
                 ..facts::measure("wren", &facts::Sources::nowhere())
             })
