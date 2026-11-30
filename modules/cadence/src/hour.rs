@@ -42,6 +42,7 @@ mod reviews;
 mod stuck;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -59,7 +60,7 @@ use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_w
 // names an ask's owner and reads its dates as the hour does
 // (axes/asked.rs).
 pub(crate) use card::Kept;
-use card::{compose, own_lines};
+use card::{FOR_JOEL, compose, own_lines};
 use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
@@ -174,7 +175,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         &said,
         &format!("{} tomorrow", clock(now + DAY)),
     );
-    after_card(&mut card, &mut next, &measures, &state_home, now);
+    after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
     print!("{card}");
     // A look by hand lacks the timer's checkouts, so it can read a closed
@@ -242,22 +243,38 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
 
 /// What the card says after its lines and drag: the measures out every
 /// hour for a week, once a day, and why each target code-health's machine
-/// gave a note is what it is, every hour, whether the measure is listed or
-/// within its target and so only counted (WCJQSG, 30 November: "say on the
-/// card in one line that the targets became ratchets today and why, so Joel
-/// reads it there and can overrule it").
+/// gave a note is what it is, whether the measure is listed or within its
+/// target and so only counted (WCJQSG, 30 November: "say on the card in one
+/// line that the targets became ratchets today and why, so Joel reads it
+/// there and can overrule it"). The card goes to no session, so a note is
+/// said for Joel, which the orchestrator is sent to carry to him, and only
+/// the hour it's first given or changes, as one told every hour is busy
+/// work; one taken away is forgotten, so it's told again if it comes back.
 fn after_card(
     card: &mut String,
+    kept: &Kept,
     next: &mut Kept,
     measures: &[Measure],
     state_home: &Path,
     now: i64,
 ) {
     stuck::daily(card, next, measures, now, &TimeZone::system());
-    // An unread hour of code-health's is said by its measures' line; its
-    // notes only explain targets, so with none read there's none to say.
+    // An unread hour of code-health's is said by its measures' line, and
+    // leaves the notes last told kept, so an hour it's back tells none
+    // again.
     let health = fs::read_to_string(state_home.join(CODE_HEALTH)).unwrap_or_default();
-    card.push_str(&measures::clean_notes(&health));
+    let Some(notes) = measures::notes(&health) else {
+        return;
+    };
+    for (what, note) in &notes {
+        if kept.notes.get(what) != Some(note) {
+            let _ = writeln!(
+                card,
+                "{FOR_JOEL}why the target for {what} is what it is: {note}"
+            );
+        }
+    }
+    next.notes = notes;
 }
 
 /// Reads what the nodes of `realms` say into `measures`: how crowded their

@@ -34,7 +34,7 @@ pub(super) const WHY_MISSED: &str = "Why didn't our checks catch these?";
 pub(super) const FIXED: &str = ", is fixed, and a check now catches it if it comes back.";
 
 /// How a line the orchestrator carries to Joel opens.
-const FOR_JOEL: &str = "For Joel: ";
+pub(super) const FOR_JOEL: &str = "For Joel: ";
 
 /// What a drag line ends with once it has stood still long enough that
 /// the orchestrator is asked to steer it.
@@ -75,6 +75,11 @@ pub struct Kept {
     /// each hour of the last week, so the loop is judged by them falling.
     #[serde(default)]
     pub red: Vec<Hour>,
+    /// The notes on code-health's targets last told Joel, by what the card
+    /// calls each measure, so each is told once and again only once it
+    /// changes.
+    #[serde(default)]
+    pub notes: BTreeMap<String, String>,
     /// Why what the last hour kept couldn't be read, so this hour says the
     /// asks list unread rather than read against nothing seen of it. Never
     /// kept: the hour after reads what this one saw.
@@ -308,6 +313,7 @@ pub fn compose(
         out_from: kept.out_from,
         asks: kept.asks,
         red: kept.red.clone(),
+        notes: kept.notes.clone(),
         unread: None,
         left: false,
     };

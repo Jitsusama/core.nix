@@ -11,7 +11,7 @@
 # says nothing of what it is and what no tofu test tests.
 # It writes hour.json beside them, each figure against the target and
 # owner a repository's `targets`, `owner` and `owners` give it, with the
-# reason its `notes` give a target, for cadence's card to say, and the
+# reason its `notes` give a target, for cadence's hour to tell Joel, and the
 # figure the hour before, with the first files counted, those of a file
 # holding more than the day before's counts by file first, and each of
 # those files' entries by the owner `folders` gives its folder;
@@ -102,12 +102,15 @@ in
             description = "The most each measure should be, by its name; a measure left out is unjudged.";
           };
           notes = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
+            # One line with no backslash, since systemd unescapes a
+            # backslash in ExecStart and a line break splits it, and a
+            # broken ExecStart stops code-health for every repository.
+            type = lib.types.attrsOf (lib.types.strMatching "[^\n\\\\]*");
             default = { };
             example = {
               suppressions = "held at today's count, since each already says why";
             };
-            description = "Why a measure's target is what it is, by its name, in a line cadence's card says beside it.";
+            description = "Why a measure's target is what it is, by its name, in one line with no backslash, told Joel through cadence's hour when it first appears or changes.";
           };
           owner = lib.mkOption {
             type = lib.types.nullOr lib.types.str;

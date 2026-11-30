@@ -1010,7 +1010,8 @@
   '';
   code-health-reads-hourly-against-targets = ''
     code-health reads each hour, handed each repository's targets, the note saying why one is
-    what it is (its % and $ doubled for systemd), its owner and each measure's own owner
+    what it is (its % and $ doubled, and one with a backslash or a line break refused), its
+    owner and each measure's own owner
   '';
   code-site-holds = ''
     the code page typechecks on the kit at its strictest and builds, its tests passing: each

@@ -15,6 +15,7 @@ use serde_json::Value;
 pub(crate) use owner::first_owner;
 pub(crate) use promised::promised;
 
+use crate::card::one_line;
 use crate::tracking::{self, Tracking};
 
 pub mod apps;
@@ -518,26 +519,39 @@ pub fn clean(text: &str) -> Vec<Measure> {
         .collect()
 }
 
-/// A line for the card for each code-health measure its machine gave a
-/// note, saying why its target is what it is, such as one held where the
-/// count stands rather than lowered, so Joel reads the ruling and can
-/// overrule it; nothing where none has a note or the read can't be read.
+/// The most of a note told, in characters, so one long note can't grow
+/// every card it's told on.
+const NOTE_MOST: usize = 300;
+
+/// The note code-health's machine gave each measure, saying why its target
+/// is what it is, such as one held where the count stands rather than
+/// lowered, by what the card calls the measure ("suppressions in core"):
+/// each one line, so nothing in it reads as the card's own, and cut at
+/// [`NOTE_MOST`]. None when code-health's hour can't be read, so an
+/// unread hour isn't taken for every note gone.
 #[must_use]
-pub fn clean_notes(text: &str) -> String {
-    let read: Value = serde_json::from_str(text).unwrap_or_default();
-    read["measures"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|m| {
-            let note = m["note"].as_str()?;
-            Some(format!(
-                "Note on {} in {}: {note}\n",
-                m["measure"].as_str()?,
-                m["repo"].as_str()?
-            ))
-        })
-        .collect()
+pub fn notes(text: &str) -> Option<BTreeMap<String, String>> {
+    let read: Value = serde_json::from_str(text).ok()?;
+    Some(
+        read["measures"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|m| {
+                let note = one_line(m["note"].as_str()?);
+                let cut = note.chars().count() > NOTE_MOST;
+                let note: String = note.chars().take(NOTE_MOST).collect();
+                Some((
+                    format!("{} in {}", m["measure"].as_str()?, m["repo"].as_str()?),
+                    if cut {
+                        format!("{note} (cut short)")
+                    } else {
+                        note
+                    },
+                ))
+            })
+            .collect(),
+    )
 }
 
 /// The strings in a JSON list, none where it isn't one.
@@ -568,6 +582,23 @@ mod tests {
     fn open_ask() -> Value {
         serde_json::json!({"id": "0a1b2c3d", "at": super::slipped::at(NOW - 3 * 3600),
             "words": "fold", "owner": "F"})
+    }
+
+    #[test]
+    fn a_long_note_is_cut_short_and_says_so() {
+        let long = "held ".repeat(100);
+        let text = serde_json::json!({"measures": [
+            {"repo": "core", "measure": "suppressions", "note": long},
+            {"repo": "core", "measure": "lints-off", "note": "held"}]})
+        .to_string();
+        let notes = notes(&text).expect("code-health's hour read");
+        let cut = &notes["suppressions in core"];
+        assert!(
+            cut.chars().count() == NOTE_MOST + " (cut short)".len()
+                && cut.ends_with(" (cut short)")
+                && notes["lints-off in core"] == "held",
+            "a long note wasn't cut short, or a short one was: {notes:?}"
+        );
     }
 
     #[test]
