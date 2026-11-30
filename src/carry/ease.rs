@@ -2928,6 +2928,11 @@ pub(super) mod tests {
              quote ornament, are written as codes"
         );
         assert_eq!(
+            one_line("\u{309B}\u{FF9E}"),
+            r#""\u{309b}\u{ff9e}""#,
+            "both sound marks drawn as two ticks are written as codes"
+        );
+        assert_eq!(
             one_line("tern's \u{A0}stay"),
             r#""tern's \u{a0}stay""#,
             "an apostrophe stays as it is, a space that doesn't print as one goes as its code"
@@ -2948,6 +2953,24 @@ pub(super) mod tests {
             format!("\"{}\"...", "x".repeat(MOST_OF_A_REFUSAL - 1)),
             "a cut never splits an escape, so a quote it would split goes whole"
         );
+    }
+
+    // #646's last look: the samples above can't show a later change, or a
+    // new toolchain's tables, leaving one character raw that main coded.
+    #[test]
+    fn no_character_goes_rawer_than_main_quoted_it() {
+        // Between letters past ASCII, as forage keeps a joiner or a
+        // selector only beside those.
+        for each in (0..=0x0010_FFFF).filter_map(char::from_u32) {
+            let said = format!("\u{e9}{each}\u{e9}");
+            let mains = format!("{:?}", crate::forage::one_line(&said));
+            let ours = one_line(&said);
+            let coded = format!("\"\u{e9}\\u{{{:x}}}\u{e9}\"", u32::from(each));
+            assert!(
+                ours == mains || ours == coded,
+                "{each:?} goes as {ours}, where main wrote {mains}"
+            );
+        }
     }
 
     // #641 F20, #619 F25 and F37: the reason no carry goes holds the same
