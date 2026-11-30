@@ -3406,28 +3406,33 @@ Scope {
             .filter(key => key !== null);
     }
 
+    // Which way the foot goes, and where Return is dropped, is
+    // FootReturn.js's, where tests/safe-word-rows.qml holds it; the keys of
+    // each way are the launcher's own, since they read its state. A row
+    // whose thing has gone does nothing, so it says no key.
     function keysFor(choice) {
-        if (QueryKeys.paged(prompt.mode))
-            return drawerKeys(prompt.mode);
-        // A row whose thing has gone does nothing, so it says no key.
-        if (!choice || choice.gone)
-            return [];
+        return FootReturn.keysFor(choice, QueryKeys.paged(prompt.mode) ? prompt.mode : "",
+            visual, footWays);
+    }
+    readonly property var footWays: ({
+        drawerKeys: mode => drawerKeys(mode),
+        visualKeys: choice => visualKeys(choice),
+        rowKeys: choice => rowKeys(choice)
+    })
+
+    // Visual's foot, for the selection rather than the cursor row.
+    function visualKeys(choice) {
         // In visual, Return opens the selection's rows it can, by count,
         // and the rest is as normal's foot: :, d by the cursor row's ending,
         // y and Space ?, so the way to every key stays (VKCF3Z, 2026-11-05).
         // The colon is drawn furthest from Return, so it gives way first
         // where room is short: Space ? lists it, and d and y are what
         // visual is for.
-        if (visual) {
-            const hints = Words.field.hints ?? {};
-            const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
-            return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
-                [":", hints.commands ?? ""]]
-                .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
-        }
-        // A row whose Return does nothing says no Return, its other keys
-        // kept (FootReturn.js), as a safe-word stop with no link.
-        return FootReturn.keysOf(choice, rowKeys(choice));
+        const hints = Words.field.hints ?? {};
+        const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
+        return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
+            [":", hints.commands ?? ""]]
+            .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
     }
 
     // A row's keys, as the foot says them outside a drawer and visual.
