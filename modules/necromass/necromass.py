@@ -609,9 +609,9 @@ def sweep(
                 continue
             line = necromass(log, found, places, standing)
             kept = json.dumps(line, ensure_ascii=True)
+        # Whatever one log holds, it costs that log's line and no other's: a sweep that
+        # stopped at it would stop there every run.
         except Exception as why:  # noqa: BLE001
-            # Whatever one log holds, it costs that log's line and no other's: a sweep
-            # that stopped at it would stop there every run.
             unread.append(f"{log}: {type(why).__name__}: {why}")
             continue
         ended = moment(line["ended"]) or datetime.fromtimestamp(found.st_mtime, UTC).astimezone()

@@ -17,8 +17,8 @@ onLinux {
   # humus line it can't read, and counts a day's cells ended against those
   # with a line (tests/necromass-test.py), as the command itself, built.
   # The test names /proc for the processes it makes up, so it runs on Linux.
-  necromass-leaves-a-line-for-each-ended-cell =
-    pkgs.runCommandLocal "necromass-leaves-a-line-for-each-ended-cell"
+  necromass-is-left-by-each-ended-cell =
+    pkgs.runCommandLocal "necromass-is-left-by-each-ended-cell"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 ${./tests/necromass-test.py} ${pkgs.callPackage ./package.nix { }}/bin/necromass
