@@ -105,6 +105,25 @@ it("a spoke a busy hub leaves out keeps its one tie, past the hub's eight", () =
   assert.equal(drawn.length, many.length, "no spoke is drawn twice");
 });
 
+it("a network's ties come the strongest first, a spoke's too, and equals by name", () => {
+  const many = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9"];
+  // OSPREY's eight strongest leave out K1, whose tie of 10 the second pass
+  // keeps, so it must still come before the weaker ties the first took;
+  // the two of 1 come by their ends' names, whatever order the node gave.
+  const ties = [
+    ...many.map((other, at) => tie(`${other}~OSPREY`, at + 10)),
+    tie("PUFFIN~SKIFF1", 1),
+    tie("DORY01~KETCH1", 1),
+  ];
+  const cells = ["OSPREY", ...many, "PUFFIN", "SKIFF1", "DORY01", "KETCH1"];
+  const heard = told([], ties, [woven("osprey", cells)]);
+  assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [
+    ...[...many].reverse().map((other) => [other, "OSPREY"]),
+    ["DORY01", "KETCH1"],
+    ["PUFFIN", "SKIFF1"],
+  ]);
+});
+
 it("a tie to a cell outside the network of ties is none of its ties", () => {
   const ties = [tie("GULL01~OSPREY", 9), tie("OSPREY~TERN01", 1)];
   const heard = told([], ties, [woven("osprey", ["OSPREY", "TERN01"])]);
