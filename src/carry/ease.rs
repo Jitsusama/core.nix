@@ -1145,9 +1145,7 @@ fn escaped(each: char, after: char) -> String {
             format!("\\u{{{:x}}}", u32::from(each))
         }
         '\'' | '\u{200C}' | '\u{200D}' => each.to_string(),
-        _ if after.is_whitespace() || after.is_ascii_punctuation() => {
-            each.escape_debug().collect()
-        }
+        _ if after.is_whitespace() || after.is_ascii_punctuation() => each.escape_debug().collect(),
         _ => format!("a{each}").escape_debug().skip(1).collect(),
     }
 }
