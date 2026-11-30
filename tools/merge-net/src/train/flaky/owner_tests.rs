@@ -160,16 +160,22 @@ fn an_owner_as_far_back_as_is_read_is_found() {
     fs::remove_dir_all(&root).unwrap();
 }
 
-/// A finding names no owner for one of three reasons, and the train's log
-/// says which: a net that has passed nothing, and a base git can't count
-/// from, read no merges at all, so they aren't said as merges read in vain.
+/// A finding names no owner for one of five reasons, and the train's log
+/// says which: a net that has passed nothing, a base that is the head it
+/// passed, and a base git can't count from read no merges at all, so they
+/// aren't said as merges read in vain.
 #[test]
 fn why_no_owner_is_named_is_told_apart() {
-    let (root, checkout, _, twelve) = net_past_twelve("merge-net-owner-unread");
+    let (root, checkout, passed, twelve) = net_past_twelve("merge-net-owner-unread");
+    let uncounted = owner_at(&root, &checkout, &"0".repeat(40));
+    assert!(
+        matches!(&uncounted, Err(Unowned::Uncounted(why)) if why.contains("0000000")),
+        "a base the checkout lacks wasn't said uncounted, with git's why: {uncounted:?}"
+    );
     assert_eq!(
-        owner_at(&root, &checkout, &"0".repeat(40)),
-        Err(Unowned::Uncounted),
-        "a base the checkout lacks wasn't said uncounted"
+        owner_at(&root, &checkout, &passed),
+        Err(Unowned::AtPassed),
+        "a red at the head the net last passed wasn't said to be at it"
     );
     fs::write(root.join("state.json"), json!({}).to_string()).unwrap();
     assert_eq!(
@@ -179,20 +185,49 @@ fn why_no_owner_is_named_is_told_apart() {
     );
     let said = [
         Unowned::NothingPassed,
-        Unowned::Uncounted,
+        Unowned::AtPassed,
+        Unowned::Uncounted("bad revision".to_owned()),
         Unowned::NoMerge {
             looked: 1,
             since: 1,
         },
     ]
     .map(|unowned| unowned.said("a"));
-    assert!(
-        said[0].contains("passed no head") && said[1].contains("couldn't count"),
-        "a range never read was said as read: {said:?}"
+    assert_eq!(
+        said,
+        [
+            "no owner of a is named, as the net has passed no head yet",
+            "no owner of a is named, as its red's base is the head the net last passed",
+            "no owner of a is named, as git couldn't count the merges since the last passed \
+             head: bad revision",
+            "no merge of the 1 since the last passed head owns a",
+        ],
+        "a range never read, or read in vain, wasn't said as such"
     );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// A search that couldn't read a merge names no owner, but says why rather
+/// than that no merge owns the check: here the newest merge since the net
+/// last passed is a root, whose parent git can't read.
+#[test]
+fn a_search_that_couldnt_look_says_why_apart_from_none_owning() {
+    let (root, checkout, _, _) = net_past_twelve("merge-net-owner-cant-look");
+    git(&checkout, &["checkout", "-q", "--orphan", "apart"]).unwrap();
+    git(&checkout, &["commit", "-q", "--allow-empty", "-m", "apart"]).unwrap();
+    let apart = git(&checkout, &["rev-parse", "HEAD"]).unwrap();
+    let unowned = owner_at(&root, &checkout, &apart);
+    let Err(Unowned::Unread(why)) = &unowned else {
+        panic!("a merge whose parent git couldn't read wasn't said unread: {unowned:?}");
+    };
+    let said = unowned.as_ref().unwrap_err().said("a");
     assert!(
-        said[2].contains("no merge of the 1 since") && !said[0].contains("no merge"),
-        "merges read in vain weren't told from none read: {said:?}"
+        said.starts_with(
+            "no owner of a is named, as the merges since the last passed head couldn't all \
+             be read: git couldn't read "
+        ) && said.ends_with(why.as_str())
+            && why.contains("parent"),
+        "a search that couldn't look didn't say so, with git's why: {said}"
     );
     fs::remove_dir_all(&root).unwrap();
 }
