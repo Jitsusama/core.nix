@@ -126,8 +126,9 @@ in
       before either signal was heard has no word for them and is ended by
       one, cutting every answer in hand, so flip only a relay whose journal
       said at its start that it "starts coding" or "starts sending". A
-      switch's hand-over keeps what it was told; a restart, or a start after
-      it left idle, begins as this says, and says which.
+      switch's hand-over keeps what it was told while this setting stays as
+      it was; a changed setting, a restart, or a start after it left idle
+      begins as this says, and says which.
     '';
   };
 

@@ -49,7 +49,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::signal::unix::SignalKind;
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 14] = [
+const FLAGS: [&str; 15] = [
     "--origin",
     "--socket",
     "--connections",
@@ -64,6 +64,7 @@ const FLAGS: [&str; 14] = [
     "--systemctl",
     "--unit",
     "--coding",
+    "--told-coding",
 ];
 
 /// Where `--hand-over` sits in `FLAGS`.
@@ -76,6 +77,8 @@ const SYSTEMCTL: usize = 11;
 const UNIT: usize = 12;
 /// Where `--coding` sits in `FLAGS`.
 const CODING: usize = 13;
+/// Where `--told-coding` sits in `FLAGS`.
+const TOLD_CODING: usize = 14;
 
 /// The name systemd gives the lend's socket (`FileDescriptorName`).
 const LEND: &str = "lend";
@@ -174,6 +177,10 @@ fn help() -> Help {
         "--coding on|off",
         "code plain JSON bodies with zstd, or send each as it came; on if not told, and \
          SIGUSR1 turns it off and SIGUSR2 on while it serves",
+    )
+    .option(
+        "--told-coding on|off",
+        "what the relay handing over was told to code as it served, over --coding",
     )
     .option(
         "--roots FILE",
@@ -656,7 +663,7 @@ async fn take_over(
     ask: &[u8],
     shared: &Shared,
     stopping: &AtomicBool,
-    plain: &Plain,
+    coding: &Coding,
 ) -> Result<u32, String> {
     let mut parts = ask.split(|&byte| byte == 0);
     let exe = std::ffi::OsStr::from_bytes(parts.next().unwrap_or_default());
@@ -667,17 +674,10 @@ async fn take_over(
     shared
         .across_exec(true)
         .map_err(|why| format!("its sockets couldn't be left open for the new build: {why}"))?;
-    // A relay told while it served to send bodies as they came tells its
-    // new build the same, since the last of a flag given twice is the one
-    // taken, so a test's plain hour holds across a switch.
-    let told: &[&str] = if plain.sends_plain() {
-        &[FLAGS[CODING], "off"]
-    } else {
-        &[]
-    };
+    let told = coding.told_to(&args);
     let started = std::process::Command::new(exe)
         .args(&args)
-        .args(told)
+        .args(told.iter().flatten())
         .arg(FLAGS[TAKEN_OVER])
         .arg(shared.taken_over())
         .env_remove("LISTEN_PID")
@@ -779,7 +779,7 @@ async fn answer_hand_overs(
     stay: Stay,
     handed_over: tokio::sync::oneshot::Sender<()>,
     its_reload: Option<ItsReload>,
-    plain: Plain,
+    coding: Coding,
 ) {
     loop {
         let mut stream = match control.accept().await {
@@ -827,7 +827,7 @@ async fn answer_hand_overs(
                 // Kept while the new build starts, so a quiet relay doesn't
                 // leave idle under it.
                 let _staying = stay.keep();
-                take_over(&ask, &shared, &stopping, &plain).await
+                take_over(&ask, &shared, &stopping, &coding).await
             }
             (Ok(Err(why)), _) => Err(format!("its ask couldn't be read: {why}")),
             (Err(_), _) => Err(format!(
@@ -850,6 +850,32 @@ async fn answer_hand_overs(
             }
             Err(why) => eprintln!("model-relay: a hand-over was refused: {why}"),
         }
+    }
+}
+
+/// What a relay codes: what its unit's flags said, and what it has been
+/// told since.
+struct Coding {
+    /// Whether its `--coding` said to send bodies as they came.
+    set_plain: bool,
+    now: Plain,
+}
+
+impl Coding {
+    /// What a new build started with `args` is told of a telling, so a
+    /// test's hour, on or off, holds across a switch: nothing while this
+    /// relay does as its flags say, nor once the new build's `--coding`
+    /// differs from this one's, as a machine's changed setting is meant
+    /// to win. A build whose words hold no `--coding` is told nothing,
+    /// as one from before it refuses `--told-coding`.
+    fn told_to(&self, args: &[&std::ffi::OsStr]) -> Option<[&'static str; 2]> {
+        let theirs = args
+            .windows(2)
+            .rfind(|pair| pair[0] == FLAGS[CODING])
+            .map(|pair| pair[1] == "off")?;
+        let now = self.now.sends_plain();
+        (theirs == self.set_plain && now != self.set_plain)
+            .then_some([FLAGS[TOLD_CODING], if now { "off" } else { "on" }])
     }
 }
 
@@ -982,6 +1008,16 @@ fn ask_of<'a>(mut words: impl Iterator<Item = &'a [u8]>) -> Vec<u8> {
     ask
 }
 
+/// Whether `given`, as `flag`'s on or off, says to send bodies as they
+/// came; not given, it codes them.
+fn sends_plain(given: Option<&str>, flag: &str) -> Result<bool, Failure> {
+    match given {
+        None | Some("on") => Ok(false),
+        Some("off") => Ok(true),
+        Some(_) => Err(Failure::new(Exit::Usage, format!("{flag} takes on or off"))),
+    }
+}
+
 /// A number of seconds a flag was given, or `default` when it wasn't.
 fn seconds(given: Option<&str>, flag: &str, default: Duration) -> Result<Duration, Failure> {
     given.map_or(Ok(default), |text| {
@@ -1052,14 +1088,16 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         idle_exit: (!idle_exit.is_zero()).then_some(idle_exit),
         drains_within,
     };
-    let plain = match given[CODING].as_deref() {
-        None | Some("on") => false,
-        Some("off") => true,
-        Some(_) => return Err(Failure::new(Exit::Usage, "--coding takes on or off")),
-    };
+    let set_plain = sends_plain(given[CODING].as_deref(), "--coding")?;
+    let told_plain = given[TOLD_CODING]
+        .as_deref()
+        .map(|told| sends_plain(Some(told), "--told-coding"))
+        .transpose()?;
     let relay = Relay::new(origin, connections, roots, clocks)
         .map_err(|why| Failure::new(Exit::Failed, "its TLS couldn't be set up").because(why))?;
-    relay.plain().start(plain);
+    relay
+        .plain()
+        .start(told_plain.unwrap_or(set_plain), told_plain.is_some());
     answer(relay, &given)
 }
 
@@ -1080,6 +1118,10 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
         .transpose()
         .map_err(|why| unlistened(&why))?;
     let taking_over = given[TAKEN_OVER].is_some();
+    let coding = Coding {
+        set_plain: given[CODING].as_deref() == Some("off"),
+        now: relay.plain(),
+    };
     let its_reload =
         given[SYSTEMCTL]
             .as_deref()
@@ -1118,7 +1160,7 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 relay.stay(),
                 handed_over,
                 its_reload,
-                relay.plain(),
+                coding,
             ));
         }
         // systemd stops it with SIGTERM, which it takes as its word to

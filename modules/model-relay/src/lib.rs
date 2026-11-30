@@ -1487,13 +1487,19 @@ pub struct Plain(Arc<AtomicBool>);
 impl Plain {
     /// Sets what it starts doing, and says so on its journal whichever it
     /// is, so each start, a hand-over's or a restart's, names what it codes
-    /// and a build that says nothing of it is known to predate the telling.
-    pub fn start(&self, plain: bool) {
+    /// and a build that says nothing of it is known to predate the telling;
+    /// `told` when it's what the build it took over from was told.
+    pub fn start(&self, plain: bool, told: bool) {
         self.0.store(plain, Ordering::Relaxed);
-        if plain {
-            eprintln!("model-relay: starts sending each body as it came, so none is coded");
+        let why = if told {
+            ", as the build it took over from was told"
         } else {
-            eprintln!("model-relay: starts coding plain JSON bodies");
+            ""
+        };
+        if plain {
+            eprintln!("model-relay: starts sending each body as it came, so none is coded{why}");
+        } else {
+            eprintln!("model-relay: starts coding plain JSON bodies{why}");
         }
     }
 
