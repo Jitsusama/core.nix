@@ -136,6 +136,20 @@ pub fn crowded(said: &Said, hosts: &Hosts, owners: &Owners) -> bool {
     reading(said, hosts, owners).1
 }
 
+/// Whether the receptor's rounds were crowded, so it's said as crowding
+/// starts rather than every round it lasts.
+#[derive(Debug, Default)]
+pub struct Crowding(bool);
+
+impl Crowding {
+    /// Whether a round `crowded` starts crowding, the one before it not.
+    pub fn starts(&mut self, crowded: bool) -> bool {
+        let starts = crowded && !self.0;
+        self.0 = crowded;
+        starts
+    }
+}
+
 /// The changes named, as `asked`, and whether another was left out past
 /// the most.
 fn reading(said: &Said, hosts: &Hosts, owners: &Owners) -> (Vec<String>, bool) {
@@ -261,9 +275,10 @@ impl Receptor {
         self.owners.naming(&asked(said, &self.hosts, &self.owners))
     }
 
-    /// Whether `said` links more changes than are named, as `crowded`.
+    /// Whether `said` links more changes than are named, as `crowded`:
+    /// never while Slack couldn't be read, since no change is named then.
     pub fn crowded(&self, said: &Said) -> bool {
-        crowded(said, &self.hosts, &self.owners)
+        said.state == unreads::State::Ok && crowded(said, &self.hosts, &self.owners)
     }
 
     /// Says what a round read at `now`.

@@ -54,7 +54,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use slack_people::messages::Messages;
-use slack_people::receptor::{MOST_ITEMS, Receptor};
+use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor};
 use slack_people::rows::Words;
 use slack_people::unreads::{
     self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
@@ -153,9 +153,7 @@ fn serve(
     let mut messages = Messages::sharing(daemon.people());
     let mut misses = 0;
     let receptor = Receptor::from_env();
-    // Whether the last round linked more changes than the receptor names,
-    // so that's said once as it starts rather than every round it lasts.
-    let mut crowded = false;
+    let mut crowding = Crowding::default();
     loop {
         // The file is read each time, so signing in again from pi is
         // taken without a restart. Waiting on one is no hang, so the
@@ -227,14 +225,12 @@ fn serve(
                 if let Err(why) = receptor.say(said, checked, std::process::id()) {
                     eprintln!("<4>saying Slack's receptor: {why}");
                 }
-                let now_crowded = receptor.crowded(said);
-                if now_crowded && !crowded {
+                if crowding.starts(receptor.crowded(said)) {
                     eprintln!(
                         "<4>Slack links more than {MOST_ITEMS} changes waiting, so the \
                          receptor names the newest {MOST_ITEMS} and leaves the older out"
                     );
                 }
-                crowded = now_crowded;
             }
         }
         alive();
