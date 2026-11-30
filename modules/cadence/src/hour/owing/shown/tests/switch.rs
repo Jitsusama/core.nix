@@ -189,10 +189,70 @@ fn a_new_reply_unjudged_after(last: Live) {
         "a new reply in an hour that couldn't judge it, after one judged {last:?}, \
          lost the last one's merge or kept its running"
     );
+    // The wait counts from the run's first reply that awaited a switch: the
+    // last, if it was merged, else this one, which a running one never did.
+    let started = if last == Live::Merged {
+        ledger[0].shown.merged_at.filter(|at| *at < NOW + 4000)
+    } else {
+        ledger[0].shown.merged_at.filter(|at| *at == NOW + 4000)
+    };
     assert!(
-        ledger[0].shown.merged_at.is_some_and(|at| at < NOW + 4000),
-        "a new reply carried as merged from one judged {last:?} restarts the wait on a \
-         switch from itself: {:?}",
+        started.is_some(),
+        "a new reply carried as merged from one judged {last:?} started the wait on a \
+         switch from the wrong reply: {:?}",
+        ledger[0].shown.merged_at
+    );
+    let again = message(NOW + 8000, "OWNER", "CADENCE", Some(&asked), text);
+    mesh.send(&again).expect("a message sent");
+    crate::hour::hear_fixes(
+        &mesh,
+        &mut ledger,
+        dir.path(),
+        dir.path(),
+        &checkouts,
+        NOW + 10800,
+    );
+    assert_eq!(
+        ledger[0].shown.merged_at, started,
+        "a later reply carried as merged, after one judged {last:?}, restarted the wait \
+         on a switch"
+    );
+}
+
+/// A change judged running while its line stays red never awaited a
+/// switch, so a later fix its owner names, merged but not yet switched,
+/// waits two days from its own reply rather than none.
+#[test]
+fn a_fix_named_after_one_that_ran_gets_its_own_wait() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    let filed = start_of("2026-11-14");
+    let reply = |at: i64, change: &str| {
+        message(
+            at,
+            "OWNER",
+            "CADENCE",
+            Some(&questions[0].id),
+            &format!("OWNER: Fixed: {change}."),
+        )
+    };
+    let judged = |text: &str, live| BTreeMap::from([((text.to_owned(), filed), live)]);
+    let first = reply(NOW + 600, "core #7196");
+    let _ = hear(
+        &mut ledger,
+        &questions,
+        std::slice::from_ref(&first),
+        NOW + 3600,
+    );
+    judge(&mut ledger, &judged("Fixed: core #7196.", Live::Runs));
+    let later = NOW + 3 * LIVE_WITHIN;
+    let second = reply(later, "core #7197");
+    let _ = hear(&mut ledger, &questions, &[first, second], later + 600);
+    judge(&mut ledger, &judged("Fixed: core #7197.", Live::Merged));
+    assert!(
+        ledger[0].shown.awaits_switch(later + 3600)
+            && !ledger[0].shown.awaits_switch(later + LIVE_WITHIN),
+        "a fix named after one that ran waited on its switch from the wrong reply: {:?}",
         ledger[0].shown.merged_at
     );
 }

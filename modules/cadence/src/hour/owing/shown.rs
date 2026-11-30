@@ -401,10 +401,18 @@ pub fn hear(
                             live: Live::Merged | Live::Runs,
                             ..
                         }),
-                    ) => Said::Change {
-                        text,
-                        live: Live::Merged,
-                    },
+                    ) => {
+                        // A word carried as merged awaits a switch from the
+                        // run's first reply that did, so a later one can't
+                        // restart the wait; one judged running never awaited
+                        // one, so its carry starts it (#7611's sixth round,
+                        // F181).
+                        entry.shown.merged_at.get_or_insert(at);
+                        Said::Change {
+                            text,
+                            live: Live::Merged,
+                        }
+                    }
                     (said, _) => said,
                 };
                 entry.shown.word = Some(Word { said, at });
@@ -604,10 +612,10 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
             && let Some(now) = live.get(&(text.clone(), filed))
         {
             *was = *now;
-            // A change running here merged too, so a later reply carried
-            // from it to merged waits on a switch from this word, not its
-            // own (#7611's fifth round, F147).
-            if matches!(*now, Live::Merged | Live::Runs) {
+            // Only a merged word awaits a switch: one running here never
+            // did, so a later fix merged but not yet switched gets its own
+            // wait (#7611's sixth round, F181).
+            if *now == Live::Merged {
                 entry.shown.merged_at.get_or_insert(*at);
             }
         }
