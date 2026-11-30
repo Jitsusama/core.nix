@@ -746,7 +746,7 @@ mod tests {
         );
         let plain = re(said("b", "SKIFF1", &["@KESTRL"], Intent::Fyi, 3), "q");
         assert_eq!(
-            waiting(&heard(&[asked, proposal, plain]), alone),
+            waiting(&heard(&[asked.clone(), proposal.clone(), plain]), alone),
             vec![("q".to_owned(), vec!["SKIFF2".to_owned()])],
             "its proposer's own answer still answers"
         );
