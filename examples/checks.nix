@@ -97,7 +97,12 @@
             enable = false;
             conflicts = [ "planted-a.service" ];
             unitConfig = {
-              StopWhenUnneeded = "Y";
+              Conflicts = [ "planted-b.service\tshutdown.target" ];
+              # Its last line is one systemd skips, keeping the yes.
+              StopWhenUnneeded = [
+                "Y"
+                ""
+              ];
               RefuseManualStart = "on";
               StopPropagatedFrom = "planted-from.service";
             };
@@ -111,21 +116,28 @@
           planted-passer.Unit.PropagatesStopTo = [ "calls-heard.service" ];
         };
       };
+      # Each part of what's said, so a part matches only the clause that
+      # says it rather than any sentence holding its words. Conflicts are
+      # listed in the order their definitions merge, which isn't pinned.
+      opening = "it may be stopped for good by ";
+      said = map (lib.removePrefix "conflicts with ") (
+        lib.concatMap (sentence: lib.splitString ", " (lib.removePrefix opening sentence)) planted
+      );
       meant = [
         "it's masked"
-        "conflicts with planted-a.service"
+        "planted-a.service"
+        "planted-b.service"
         "StopWhenUnneeded"
+        "StopWhenUnneeded holds a line systemd skips"
         "RefuseManualStart"
         "StopPropagatedFrom"
-      ]
-      ++ map (name: "${name}, which stops it") [
         "planted-stopper"
         "planted-conflicter"
         "planted-tabbed"
         "planted-rival"
         "planted-passer"
       ];
-      missed = lib.filter (part: !lib.hasInfix part (lib.concatStringsSep "; " planted)) meant;
+      missed = lib.filter (part: !lib.elem part said) meant;
       # Turned off at last, conflicting only with the manager's end, and
       # neighbours naming other units: what systemd runs as it should.
       spelled = shapedWith {
@@ -138,9 +150,9 @@
             unitConfig = {
               StopWhenUnneeded = [
                 "yes"
-                "No"
+                "OFF"
               ];
-              RefuseManualStart = "OFF";
+              RefuseManualStart = false;
             };
           };
           spelled-neighbour.unitConfig.Conflicts = "not-calls-heard.service\tcalls-heardx.service";

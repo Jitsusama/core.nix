@@ -35,8 +35,11 @@ let
   # it alike; one stopped when unneeded, or that refuses a start by hand,
   # the switch's own start among them, is as stopped. Conflicting with the
   # manager's own end, as units here habitually do, stops it only then.
-  # systemd splits a list on any run of spaces and tabs, and reads a
-  # boolean in any case, as 1, yes, y, true, t or on.
+  # systemd splits a list on any run of spaces and tabs. It reads a
+  # boolean in any case, as 1, yes, y, true, t or on, or 0, no, n, false,
+  # f or off, line by line, the last it can read winning; a line it can't
+  # read it skips, keeping the one before. NixOS copies the conflicts
+  # option into unitConfig.Conflicts, so that is read alone.
   managersEnd = [
     "shutdown.target"
     "exit.target"
@@ -46,20 +49,31 @@ let
     lib.filter (word: lib.isString word && word != "") (
       lib.concatMap (part: builtins.split "[[:space:]]+" (toString part)) (lib.toList value)
     );
-  conflicting = lib.subtractLists managersEnd (
-    unit.conflicts ++ words (unit.unitConfig.Conflicts or [ ])
-  );
-  truthy =
-    value:
-    lib.elem (lib.toLower (lib.trim (toString (lib.last (lib.toList value))))) [
-      "1"
-      "yes"
-      "y"
-      "true"
-      "t"
-      "on"
-    ];
-  turnedOn = key: unit.unitConfig ? ${key} && truthy unit.unitConfig.${key};
+  conflicting = lib.subtractLists managersEnd (words (unit.unitConfig.Conflicts or [ ]));
+  trues = [
+    "1"
+    "yes"
+    "y"
+    "true"
+    "t"
+    "on"
+  ];
+  falses = [
+    "0"
+    "no"
+    "n"
+    "false"
+    "f"
+    "off"
+  ];
+  # Each line as systemd would read it, a Nix boolean as NixOS writes it.
+  asText = line: if lib.isBool line then lib.boolToString line else toString line;
+  # A key that isn't set reads as systemd's own default, no.
+  said = key: lib.toList (unit.unitConfig.${key} or [ ]);
+  lines = key: map (line: lib.toLower (lib.trim (asText line))) (said key);
+  readable = line: lib.elem line (trues ++ falses);
+  turnedOn = key: lib.elem (lib.last ([ "no" ] ++ lib.filter readable (lines key))) trues;
+  unreadable = key: !lib.all readable (lines key);
   # Another service stops it too, by conflicting with it or passing it its
   # own stop, whether a system's user service or a home's. A target,
   # socket or timer could as well, and isn't read yet.
@@ -70,7 +84,6 @@ let
         name: other:
         name != "calls-heard"
         && stopsIt [
-          other.conflicts
           (other.unitConfig.Conflicts or [ ])
           (other.unitConfig.PropagatesStopTo or [ ])
         ]
@@ -94,6 +107,12 @@ let
       "StopWhenUnneeded"
       "RefuseManualStart"
     ]
+    ++ map (key: "${key} holds a line systemd skips, which may keep an earlier yes") (
+      lib.filter unreadable [
+        "StopWhenUnneeded"
+        "RefuseManualStart"
+      ]
+    )
     ++ lib.optional (unit.unitConfig ? StopPropagatedFrom) "StopPropagatedFrom"
     ++ map (name: "${name}, which stops it") rivals;
   # The rest reads the NixOS option, so a unit or drop-in written beside
