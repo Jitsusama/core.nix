@@ -105,10 +105,58 @@ it("a spoke a busy hub leaves out keeps its one tie, past the hub's eight", () =
   assert.equal(drawn.length, many.length, "no spoke is drawn twice");
 });
 
+it("a network's ties come the strongest first, a spoke's too, and equals by name", () => {
+  const many = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9"];
+  // OSPREY's eight strongest leave out K1, whose tie of 10 the second pass
+  // keeps, so it must still come before the weaker ties the first took;
+  // the two of 1 come by their ends' names, whatever order the node gave.
+  const ties = [
+    ...many.map((other, at) => tie(`${other}~OSPREY`, at + 10)),
+    tie("PUFFIN~SKIFF1", 1),
+    tie("DORY01~KETCH1", 1),
+  ];
+  const cells = ["OSPREY", ...many, "PUFFIN", "SKIFF1", "DORY01", "KETCH1"];
+  const heard = told([], ties, [woven("osprey", cells)]);
+  assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [
+    ...[...many].reverse().map((other) => [other, "OSPREY"]),
+    ["DORY01", "KETCH1"],
+    ["PUFFIN", "SKIFF1"],
+  ]);
+});
+
 it("a tie to a cell outside the network of ties is none of its ties", () => {
   const ties = [tie("GULL01~OSPREY", 9), tie("OSPREY~TERN01", 1)];
   const heard = told([], ties, [woven("osprey", ["OSPREY", "TERN01"])]);
   assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [["OSPREY", "TERN01"]]);
+});
+
+it("each network of ties draws the same ties, read by cell, among ties outside it", () => {
+  // Two networks, a tie that bridges them and ties among cells in neither,
+  // so each must read its own cells' ties and no other's.
+  const ties = [
+    tie("GULL01~OSPREY", 9),
+    tie("PUFFIN~SKIFF1", 8),
+    tie("OSPREY~TERN01", 7),
+    tie("DORY01~SKIFF1", 6),
+    tie("GULL01~TERN01", 5),
+    tie("KETCH1~YAWL01", 4),
+    tie("DORY01~PUFFIN", 3),
+  ];
+  const heard = told([], ties, [
+    woven("osprey", ["OSPREY", "TERN01", "GULL01"]),
+    woven("skiff", ["SKIFF1", "DORY01"]),
+  ]);
+  assert.deepEqual(
+    nowOf(heard, AT).woven?.map((each) => each.ties),
+    [
+      [
+        ["GULL01", "OSPREY"],
+        ["OSPREY", "TERN01"],
+        ["GULL01", "TERN01"],
+      ],
+      [["DORY01", "SKIFF1"]],
+    ],
+  );
 });
 
 it("a node that serves no ties joins none, and one that weaves none says nothing of them", () => {

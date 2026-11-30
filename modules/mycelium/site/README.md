@@ -9,6 +9,7 @@ which leaves this note behind.
 | -------------- | ----------------------------------------------------------- |
 | `site.ts`      | the page's watches, handing each reading to the drawing     |
 | `model.ts`     | the node's records made into what the map draws             |
+| `ties.ts`      | which ties each network of ties draws, read by cell         |
 | `view.js`      | the drawing, as it was written by hand before the feed      |
 | `layout.ts`    | where everything stands, kept in place while the page is up |
 | `canvas.ts`    | what the ground layer paints, says, and a pointer touches   |
