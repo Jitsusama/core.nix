@@ -608,8 +608,10 @@ same code, each line a JSON value:
     whose node was asked it by its own client, which the asking end
     says as its own. The other end takes it only if its membership
     proved which machine asked, as a pinned link key does, and `from`
-    is that machine, so a take handed on from a third machine is
-    refused; then it hands it to its own node's socket. It is sent
+    is that machine; then it hands it to its own node's socket. No
+    end hands a take on, and `from` is there so that one written to
+    later, keeping the first asker's name, is refused: what proves
+    the asker is the pinned key alone. It is sent
     only to an end saying `takes`, and only by the end that dialled:
     the dialled end refuses one its node asks, as it does a run. No
     time limits the answer, since a fetch takes minutes. A machine
@@ -3673,38 +3675,67 @@ runs at a time, and a second waits its turn.
 A `harness` is taken by the harness's own unit, since its profile is
 root's. The node writes the path, one line, as the file `node-harness`
 in `/var/lib/node-harness/ask`, beside it under a name starting with a
-dot and then moved into place, and waits until the profile
-`/nix/var/nix/profiles/node-harness` resolves to the path, which a
-watch of that folder tells it. After a minute it refuses instead,
-saying which it found: the ask still there, which nothing read and it
-takes away, or the ask gone with the profile where it was, which is
-the unit's refusal, said in that unit's journal. A session started
-after takes the new harness, and those running keep theirs.
+dot and then moved into place. The unit takes the ask away as it
+reads it, checks the path again, and says how it ended, one line, as
+the file `node-harness` in `/var/lib/node-harness/said`, written
+beside it and moved into place: `took PATH`, or `refused PATH:
+REASON`. The node waits on what the unit does, which watches of those
+folders tell it, and never on how long the unit takes. An ask still
+there after a minute was read by nothing: the node refuses, saying
+so, and takes the ask away. An ask gone was read, and the node
+answers once a file that wasn't there before the ask says `took` of
+the path, or refuses with the unit's reason; only fifteen minutes
+with nothing said ends that wait. Where the unit says nothing
+anywhere, having no such folder, the node answers once the profile
+`/nix/var/nix/profiles/node-harness` resolves to the path, and
+refuses after the minute otherwise, saying whether the ask was read.
+A session started after takes the new harness, and those running
+keep theirs.
 
 `mycelium` is taken by the node's own link, `links/mycelium` in its
-state folder, which its unit resolves as it starts the node. A path
-holding no `bin/mycelium` to run is refused. The node records what the
-link named, the path and a count of starts beside it as
-`links/mycelium.was`, points the link at the path by a sibling link
-moved over it, answers `restarting` and stops as its service
-manager's stop does, to be started again on the build. While that
-record is there another take of mycelium is refused, saying to ask
-again once the first has ended.
+state folder, which its unit resolves as it starts the node. Only a
+build that can prove itself is taken: its own `bin/mycelium ssh
+--acts` must name `frame Take`, so one from before takes, or another
+program of that name, is refused. The node has nix root the build
+the link names as `links/mycelium.before`, and the build taken as
+`links/mycelium.taken` (`nix-store --add-root`), since nix collects
+a build nothing roots. It makes `links/mycelium.was` a link to the
+build the link named, or to the build the node runs where there was
+no link, or to `none` where that is no build of the store. Then it
+points the link at the path, by a sibling link moved over it,
+answers `restarting` and stops as its service manager's stop does.
+What starts the node must start it again however it ended. While
+`links/mycelium.was` is there the build the link names is on trial,
+and another take of mycelium is refused, saying to ask again once
+the first has ended.
 
-A node that starts with that record and whose own program is the
-build's is the build taken. One that is another program was started
-by something that reads no link: it points the link back, lets the
-record go and runs on, saying so as `pointed back`. The build taken
-counts its start in the record, then asks its own socket what
-`mycelium health` asks, its machines and its sessions. Answered
-within two minutes, the record is let go and the take stands.
-Refused, or unanswered by then, it points the link back at what the
-record says it named, or takes the link away where it named nothing,
-and stops to be started on the build it ran before. A node that
-starts with a record already counting a start crashed or was stopped
-before it proved itself: it points the link back at once and ends. A build that dies before it
-reads the record is started again on itself, which only what starts
-it could count.
+A build on trial started a second time before it proved itself
+crashed or was stopped first, and is pointed back: the link is made
+to name what `links/mycelium.was` names, or taken away where that is
+no build of the store, and `links/mycelium.was` and
+`links/mycelium.started` are removed. Something must count the start
+for that, with the empty file `links/mycelium.started`. Where a
+unit's own script starts the node it counts before it starts
+anything, so even a build that dies at once is pointed back; it sets
+`MYCELIUM_START_COUNTED` for the node it starts, which then counts
+nothing, and leaves `links/mycelium.pointed-back`, a link to the
+build it pointed back from, for the node it starts next to say as
+`pointed back` and remove. A node started without that variable
+counts its own start, and one that finds a start counted points the
+link back and ends badly, to be started on the build before. There
+a build that dies before it counts is started again on itself.
+
+A node that starts with a build on trial and whose own program is
+not that build's was started by something that reads no link: it
+points the link back and runs on, saying so as `pointed back`. The
+build on trial asks its own socket what `mycelium health` asks, its
+machines and its sessions, on a thread and a clock apart from the
+node's. Answered within two minutes, it removes `links/mycelium.was`
+and `links/mycelium.started`, and the take stands. Refused, or
+unanswered by then, it points the link back and stops to be started
+on the build before, and is ended if it hasn't stopped a minute and
+a half later. A link that can't be pointed back is left, and the
+node runs on as the build taken, saying so in its log.
 
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
 `took`, or `pointed back` with `why`, and `at` when, to the second. It
@@ -3713,10 +3744,11 @@ node that restarts answers before it knows. An answer alone may say
 `restarting`, which is never kept. The node asked to have another
 machine take mycelium so waits, once that machine says it restarts
 or its link drops after the ask went, until the machine's `taken`
-fact names the path and differs from the one it said before the ask,
-and answers that. After five minutes it refuses instead, saying the
-link isn't back and that the fact says once it is. A machine asked to
-take mycelium itself answers `restarting` alone.
+fact names the path, differs from the one it said before the ask,
+and ended no earlier than the machine said it restarts, and answers
+that. After ten minutes it refuses instead, saying the fact hasn't
+said how the take ended and says once the machine's link is back. A
+machine asked to take mycelium itself answers `restarting` alone.
 
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the
