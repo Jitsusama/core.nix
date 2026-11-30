@@ -21,9 +21,10 @@ failed=0
 # As cargo says a run: each filter after `--` a test, `ok` where the code
 # names it, else FAILED, beside a longer test the same filter matches that
 # always passes; a file `broken` stops it compiling, and a test listed in
-# `ignored` goes unnamed.
-cat > "${work}/cargo" << 'EOF'
-#!/usr/bin/env bash
+# `ignored` goes unnamed. It runs under the shell running this, as a
+# build's sandbox has no /usr/bin/env.
+printf '#!%s\n' "${BASH}" > "${work}/cargo"
+cat >> "${work}/cargo" << 'EOF'
 if [[ -e broken ]]; then
   echo 'error[E0425]: cannot find value `gone` in this scope'
   echo 'error: could not compile `mycelium` (lib test) due to 1 previous error'
@@ -34,10 +35,10 @@ fi
 [[ $1 == -- ]] && shift
 code=0
 for name in "$@"; do
+  echo "test tests::${name}_and_more ... ok"
   if [[ -e ignored ]] && grep -qx "${name}" ignored; then
     continue
   fi
-  echo "test tests::${name}_and_more ... ok"
   if grep -qw "${name}" src/lib.rs; then
     echo "test tests::${name} ... ok"
   else
@@ -87,6 +88,8 @@ commit 'test(src): hold it'
 echo 'plain weak holds' > src/lib.rs
 commit 'fix(src): make it hold'
 expect 0 main red "red: holds" "a test its fix makes pass is red on main's code"
+RED_FIRST_CARGO="${work}/no-such-cargo" expect 2 main red "said no test's result" \
+  "a cargo that never runs can't be judged"
 
 git checkout -q -b green main
 add_test weak '#[test]'
