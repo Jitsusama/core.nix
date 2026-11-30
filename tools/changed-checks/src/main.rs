@@ -377,10 +377,13 @@ fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
     Ok(match elsewhere(&options, &root, head, &system)? {
         Some(0) => true,
         // No builder answered while a lender runs, as when a switch
-        // replaces one: nothing took it either.
+        // replaces one, or a builder the keep is counted on lacks its
+        // record: either is sent again in minutes.
         Some(UNANSWERED) => false,
         Some(_) => return Err("the far side's run failed".to_owned()),
-        None => false,
+        // Not sent at all, for a reason that holds as long as the head
+        // does, so it waits as long as a failure.
+        None => return Err("it wasn't sent to a builder".to_owned()),
     })
 }
 

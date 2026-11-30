@@ -71,6 +71,18 @@ pub const FAILED_AGAIN: Duration = Duration::from_mins(20);
 /// and a keep sent on to no builder holds none lent.
 pub const UNANSWERED_AGAIN: Duration = Duration::from_mins(2);
 
+/// How long a head whose keep ended `kept` waits before it's sent again,
+/// or none once it's kept: a keep nothing took, or that some builder
+/// lacks, is sent again soon, and one that failed or wasn't sent at all
+/// waits as long as a failure.
+pub fn again_after(kept: &Result<bool, String>) -> Option<Duration> {
+    match kept {
+        Ok(true) => None,
+        Ok(false) => Some(UNANSWERED_AGAIN),
+        Err(_) => Some(FAILED_AGAIN),
+    }
+}
+
 /// The system whose checks are kept beside each head's: the Mac's.
 const BESIDE: &str = "aarch64-darwin";
 
@@ -116,19 +128,19 @@ pub fn main(follow: Option<&Path>) {
                         || crate::keep_head(&url, &clone, &head),
                         || beside(&clone),
                     );
-                    match kept {
-                        Ok(true) => keeper.kept(&head, builder),
-                        Ok(false) => {
+                    match (&kept, again_after(&kept)) {
+                        (_, None) => keeper.kept(&head, builder),
+                        (Ok(_), Some(after)) => {
                             eprintln!(
-                                "changed-checks: nothing took {short}, so it's sent again in {} \
-                                 s",
-                                UNANSWERED_AGAIN.as_secs()
+                                "changed-checks: nothing took {short}, or a builder lacks it, so \
+                                 it's sent again in {} s",
+                                after.as_secs()
                             );
-                            keeper.again(&head, builder, Instant::now() + UNANSWERED_AGAIN);
+                            keeper.again(&head, builder, Instant::now() + after);
                         }
-                        Err(why) => {
+                        (Err(why), Some(after)) => {
                             eprintln!("changed-checks: couldn't keep {short}: {why}");
-                            keeper.again(&head, builder, Instant::now() + FAILED_AGAIN);
+                            keeper.again(&head, builder, Instant::now() + after);
                         }
                     }
                 }
@@ -673,6 +685,16 @@ mod tests {
         let moved = start + STOOD + LOOK_EVERY;
         keeper.due("b", ONE, moved);
         assert_eq!(keeper.due("b", ONE, moved + STOOD), Some("b".to_owned()));
+    }
+
+    #[test]
+    fn only_a_keep_nothing_took_is_sent_again_soon() {
+        assert_eq!(again_after(&Ok(true)), None, "a kept head waits for none");
+        assert_eq!(again_after(&Ok(false)), Some(UNANSWERED_AGAIN));
+        assert_eq!(
+            again_after(&Err("it wasn't sent to a builder".to_owned())),
+            Some(FAILED_AGAIN)
+        );
     }
 
     #[test]
