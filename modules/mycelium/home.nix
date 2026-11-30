@@ -68,6 +68,11 @@
 # as the launcher does, and hears each change: its quests and the sessions
 # to restore, and on the home realm's the machine's waiting, verdicts and
 # queue.
+#
+# Long because a realm's options, the words its node is started with and
+# the assertions that refuse a wrong one change together: each option is
+# read in the words and checked in the assertions, so splitting them would
+# part what one change touches.
 { mycelium }:
 {
   config,
