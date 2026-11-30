@@ -59,14 +59,17 @@ impl Lent for Builders {
         }
     }
 
-    fn named(&self, _: &Path, _: &str, checks: &[String]) -> BTreeMap<String, String> {
-        if self.unread {
-            return BTreeMap::new();
-        }
-        checks
-            .iter()
-            .map(|check| (check.clone(), check.clone()))
-            .collect()
+    fn named(&self, _: &Path, _: &str, checks: &[String]) -> Option<BTreeMap<String, String>> {
+        (!self.unread).then(|| {
+            checks
+                .iter()
+                .map(|check| (check.clone(), check.clone()))
+                .collect()
+        })
+    }
+
+    fn needs(&self, _: &Path, _: &str, _: &[String]) -> Option<BTreeSet<String>> {
+        Some(BTreeSet::new())
     }
 }
 
@@ -263,7 +266,7 @@ fn a_failed_derivation_no_check_is_named_by_is_left_out_of_the_builds() {
         &["wifid-0.1.0", "the-site-reads-live"],
     );
     let checkout = Checkout::new(&[]);
-    let (found, asked) = found("package", &said, &riding, &["b2"], &checkout);
+    let (found, asked) = found("left-out", &said, &riding, &["b2"], &checkout);
     let Found::Breaking(breaking) = found else {
         panic!("a red beside a failed package wasn't built apart: {found:?}");
     };
@@ -297,7 +300,7 @@ fn a_failed_derivation_left_unplaced_by_a_failed_lookup_leaves_the_red_unbuilt()
         panic!("a red a failed lookup couldn't place was built apart: {found:?}");
     };
     assert!(
-        why.contains("couldn't be looked up"),
+        why.contains("couldn't name"),
         "the red was left unbuilt for another reason: {why}"
     );
     assert!(asked.is_empty(), "a build was asked: {asked:?}");

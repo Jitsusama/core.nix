@@ -2773,6 +2773,25 @@ def test_a_group_in_no_network_says_so_once(browser: Browser, unsaid_served: Ser
         opened.close()
 
 
+# How the map names LANE01, by the title start-world gave its window whole,
+# its " - " read as part of the title rather than as the window's parts.
+LANE01_NAMED = "Caulk the Hull - Port Side"
+
+
+def test_a_lane_is_named_by_its_start_world_title(browser: Browser, unsaid_served: Served) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.evaluate("location.hash = '#cell=LANE01'")
+        expect(
+            page.locator("#panel-title"), "a lane wasn't named by its start-world title"
+        ).to_have_text(LANE01_NAMED)
+    finally:
+        opened.close()
+
+
 # The map's own measure of taking a reading (view.js): its model, its draw, the drawer and the
 # status line, named so a run's log and a profile read alike.
 DRAW_MEASURE = "mycelium-redraw"

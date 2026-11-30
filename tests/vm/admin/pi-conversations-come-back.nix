@@ -4,12 +4,14 @@
 # a kill -9 of its process, and a reboot of the machine. Each time the
 # account's own systemd brings the host back, which resumes both from their
 # records, and after the reboot a viewer attaching through mycelium is drawn
-# each one's screen. Only the account's manager and a real boot show that,
-# which is why this is a VM test; the harness's own killed-host and
-# release cases prove the same resumption in a host started by hand. The
-# conversations answer the harness's scripted model, so nothing reaches a
-# network. The tests are pi-conversations-come-back-vm-test.py, which pytest
-# runs inside the driver.
+# each one's screen. Before the reboot the background host holds one parked
+# and one mid-turn in a tool that never ends; after it, the cut turn carries
+# on and the parked one runs no turn. Only the account's manager and a real
+# boot show that, which is why this is a VM test; the harness's own
+# killed-host and release cases prove the same resumption in a host started
+# by hand. The conversations answer the harness's scripted model, so nothing
+# reaches a network. The tests are pi-conversations-come-back-vm-test.py,
+# which pytest runs inside the driver.
 {
   self,
   pkgs,
@@ -60,9 +62,16 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "pi-conversations-come-back";
 
   nodes.machine = {
-    imports = [ self.nixosModules.home-manager ];
-    # A pi host holds every conversation in one node, with its screen.
-    virtualisation.memorySize = 2048;
+    # The service manager as every machine here has it, whose account managers
+    # are killed five seconds into a reboot's stop, so a host still stopping
+    # is cut as a real reboot cuts it rather than given systemd's 90 seconds.
+    imports = [
+      self.nixosModules.home-manager
+      self.nixosModules.systemd
+    ];
+    # The attended host holds every conversation in one node, with its screen,
+    # and the background host runs each of its two in a node of its own.
+    virtualisation.memorySize = 3072;
     # The account lingers, as the one this was written for does, so its
     # manager and the hosts it starts come up with the machine.
     users.users.alice = {

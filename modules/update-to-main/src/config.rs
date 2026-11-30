@@ -523,11 +523,59 @@ mod tests {
                 .is_err_and(|e| e.contains("unknown field `fetch_again`")),
             "a config naming how long a failed fetch waits wasn't refused for it: {read:?}"
         );
+        let (_dir, path) = written(&machines_config());
+        let read = Config::read(&path).expect("a machine's config reads");
         assert_eq!(
-            fetch_again(),
+            read.fetch_again,
             crate::git::FETCH_AGAIN,
-            "a config read waits other than a machine's before each fetch again"
+            "a machine's config read waits other than a machine's before each fetch again"
         );
+    }
+
+    /// A whole config as the module writes one, with every field it must
+    /// name and none it may leave out, so reading it fills the rest as a
+    /// machine's read does.
+    fn machines_config() -> String {
+        serde_json::json!({
+            "repository": "https://example.com/machines",
+            "branch": "main",
+            "output": "system",
+            "kind": "nixos",
+            "state": "/var/lib/update-to-main",
+            "socket": "/run/update-to-main/socket",
+            "group": "update-to-main",
+            "ended": "/run/update-to-main/ended",
+            "running": "/run/update-to-main/running.json",
+            "profile": "/nix/var/nix/profiles/system",
+            "current": "/run/current-system",
+            "signers": { "ssh": null, "openpgp": [] },
+            "hosted": null,
+            "follows": {},
+            "elsewhere": false,
+            "builders": null,
+            "kept": { "names": [], "builders": null },
+            "here": null,
+            "health": [],
+            "health_within": 60,
+            "battery_floor": 20,
+            "refuse_while": [],
+            "power_supplies": "/sys/class/power_supply",
+            "cpu_pressure": "/proc/pressure/cpu",
+            "tools": {
+                "git": "/bin/git",
+                "gpg": "/bin/gpg",
+                "ssh_keygen": "/bin/ssh-keygen",
+                "nix": "/bin/nix",
+                "nix_env": "/bin/nix-env",
+                "tar": "/bin/tar",
+                "curl": "/bin/curl",
+                "pmset": null,
+            },
+            "session": null,
+            "program": null,
+            "booted": "/run/booted-system",
+        })
+        .to_string()
     }
 
     #[test]

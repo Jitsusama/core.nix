@@ -65,7 +65,8 @@ pub(super) use self::lent::{Lenders, Lent};
 pub(super) use checks_said::{added, built, listed_at};
 use checks_said::{held_at, quarantined};
 use owner::owner_in;
-pub(super) use placed::{checks_of, placed};
+pub(super) use placed::{Asked, Unplaced, checks_of, placed};
+use placed::{Naming, Needing};
 
 use super::gated::{CHANGED_FAILED, Gated, RUNS_AGAIN, gated};
 use crate::state::{State, now, short};
@@ -127,9 +128,14 @@ pub(super) enum Declined {
     NoVerdict,
     /// The gate built a check named with more than a plain name.
     NotPlain,
-    /// A failed derivation is no check the gate built, or may be one the
-    /// riders added though named like another (`checks_of`).
+    /// A failed derivation is no check the gate built (`checks_of`).
     Unplaced,
+    /// Nix couldn't say what the riders' checks build, so a failure can't
+    /// be told from one of a check they added.
+    Unnamed,
+    /// A check the riders added needs a derivation named like a failure of
+    /// another check, so the failure may be the added check's.
+    Shared,
     /// The checks the gate built didn't all build again together.
     WholeRed,
 }
@@ -144,7 +150,11 @@ impl Declined {
             Self::RanAgain => "its gate's words say it ran again on its own base",
             Self::NoVerdict => "changed-checks didn't say a check it built failed",
             Self::NotPlain => "a check it built isn't plainly named",
-            Self::Unplaced => "a failed derivation can't be placed on one check its gate built",
+            Self::Unplaced => "a failed derivation is named like no check its gate built",
+            Self::Unnamed => "nix couldn't name what its riders' checks build",
+            Self::Shared => {
+                "a check its riders added needs a derivation named like a failure of another"
+            }
             Self::WholeRed => "the checks its gate built didn't all build again",
         }
     }
@@ -152,8 +162,12 @@ impl Declined {
 
 /// How a red is judged: what each part asks of the world.
 pub(super) struct Judging<'a> {
-    /// The check each derivation name builds, for names no check has.
-    pub named: &'a dyn Fn(&[String]) -> BTreeMap<String, String>,
+    /// The check each derivation name builds, for names no check has;
+    /// none where nix couldn't say.
+    pub named: &'a Naming<'a>,
+    /// The names of every derivation the checks need, as nix lists their
+    /// closures; none where nix couldn't say.
+    pub needs: &'a Needing<'a>,
     /// How the check built at the base, and the words it built with.
     pub at_base: &'a mut dyn FnMut(&str) -> (Gated, String),
     /// How the check built when built again at the candidate.
@@ -427,8 +441,18 @@ pub(super) fn judge(
     if !gate_built.iter().all(|check| plainly_named(check)) {
         return Err(Declined::NotPlain);
     }
+    let asked = Asked {
+        named: judging.named,
+        needs: judging.needs,
+    };
     let checks =
-        checks_of(&failed, &gate_built, &added(words), judging.named).ok_or(Declined::Unplaced)?;
+        checks_of(&failed, &gate_built, &added(words), &asked).map_err(
+            |unplaced| match unplaced {
+                Unplaced::Unknown => Declined::Unplaced,
+                Unplaced::Unnamed => Declined::Unnamed,
+                Unplaced::Shared => Declined::Shared,
+            },
+        )?;
     let mut riders = false;
     let judged: Vec<(String, Blame)> = checks
         .into_iter()
@@ -548,9 +572,11 @@ pub(super) fn excuses(
     // Named at the candidate, whose build named the failed derivations,
     // so a check the riders added doesn't sink the evaluation.
     let named = |checks: &[String]| lent.borrow().named(red.checkout, ".", checks);
+    let needs = |checks: &[String]| lent.borrow().needs(red.checkout, ".", checks);
     let held = held_at(red.checkout, red.base);
     let mut judging = Judging {
         named: &named,
+        needs: &needs,
         at_base: &mut base_build,
         again: &mut again,
         whole: &mut whole,

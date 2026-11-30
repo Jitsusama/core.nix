@@ -62,6 +62,12 @@ fn a_head_named_by_its_first_seven_characters_or_more_is_urgent() {
         [long, "a1", "c3"],
         "a head named by the 12 characters the train's log prints didn't ride first"
     );
+    fs::write(folder(&root).join("urgent"), "0123456\n").unwrap();
+    assert_eq!(
+        heads(&root),
+        [long, "a1", "c3"],
+        "a head named by exactly its first 7 characters didn't ride first"
+    );
     fs::write(folder(&root).join("urgent"), "012345\nc\n").unwrap();
     assert_eq!(
         heads(&root),

@@ -185,25 +185,22 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
         .ok_or_else(|| "its words name no failed check".to_owned())?;
     let built = flaky::built(&words);
     let added = flaky::added(&words);
-    // A lookup that worked names every check it was asked of, so one that
-    // named none of several failed.
-    let unread = std::cell::Cell::new(false);
-    let named = |others: &[String]| {
-        let named = lent.named(riders.checkout, ".", others);
-        if named.is_empty() && !others.is_empty() {
-            unread.set(true);
-        }
-        named
+    let named = |others: &[String]| lent.named(riders.checkout, ".", others);
+    let needs = |checks: &[String]| lent.needs(riders.checkout, ".", checks);
+    let asked = flaky::Asked {
+        named: &named,
+        needs: &needs,
     };
-    let placed = flaky::placed(&failed, &built, &added, &named);
-    let unread = unread.get();
-    let placed = match placed {
-        Some(placed) if !unread || placed.iter().all(Option::is_some) => placed,
-        _ if unread => {
-            return Err("a failed derivation couldn't be looked up as a check".to_owned());
+    let placed = flaky::placed(&failed, &built, &added, &asked).map_err(|unplaced| {
+        match unplaced {
+            flaky::Unplaced::Unknown => "a failed derivation is no check its gate built",
+            flaky::Unplaced::Unnamed => "nix couldn't name what its riders' checks build",
+            flaky::Unplaced::Shared => {
+                "a check its riders added needs a derivation named like a failure of another"
+            }
         }
-        _ => return Err("a check the riders added could be judged as another".to_owned()),
-    };
+        .to_owned()
+    })?;
     // A failed derivation no check is named by, such as the package a
     // failed check builds on, is left out: a rider falls only where its
     // own build of a named check fails, so leaving one out can't drop a

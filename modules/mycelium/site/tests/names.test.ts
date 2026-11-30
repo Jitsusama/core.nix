@@ -67,6 +67,57 @@ it("names a lane by the title its window holds in start-world's form, never its 
   });
   // With no title after its owner, the window says nothing of the work.
   assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1`), { short: SAYS.quest, from: "quest" });
+  for (const blank of [" ", "   "]) {
+    assert.deepEqual(
+      started(`π - ${SAYS.quest} SKIFF1 ${blank}`),
+      { short: SAYS.quest, from: "quest" },
+      `a title of only spaces (${blank.length}) named the lane`,
+    );
+  }
+  assert.deepEqual(
+    started(`π - ${SAYS.quest} SKIFF1   Chart the Bay  `),
+    { short: "Chart the Bay", from: "purpose" },
+    "a padded title kept its padding",
+  );
+  assert.deepEqual(
+    started(`π - ${SAYS.quest} SKIFF1 Chart the Bay\n`),
+    { short: "Chart the Bay", from: "purpose" },
+    "a title with a line break after it went unread",
+  );
+});
+
+it("names a lane whose start-world title was cut short by its purpose, where that goes on", () => {
+  const window = `π - ${SAYS.quest} SKIFF1 Mend the...`;
+  assert.deepEqual(
+    nameOf({ ...LANE, window, purpose: "Mend the Mainsail" }),
+    { short: "Mend the Mainsail", from: "purpose" },
+    "a title cut short kept its ellipsis over the purpose it began",
+  );
+  assert.deepEqual(
+    nameOf({ ...LANE, window, purpose: "Chart the Bay" }),
+    { short: "Mend the...", from: "purpose" },
+    "a purpose of other words took the place of the window's title",
+  );
+  // Each guard alone: a title not cut short, one cut inside rather than at
+  // its end, and a purpose that says no more than the cut kept.
+  const titled = (title: string, purpose: string) =>
+    nameOf({ ...LANE, window: `π - ${SAYS.quest} SKIFF1 ${title}`, purpose }).short;
+  assert.equal(
+    titled("Mend Sails", "Mend Sails and the Jib"),
+    "Mend Sails",
+    "a whole title gave way to a purpose",
+  );
+  assert.equal(
+    titled("Wait... Then Sail", "Wait Then Sail Home"),
+    "Wait... Then Sail",
+    "an ellipsis written inside a title was read as a cut",
+  );
+  assert.equal(
+    titled("Mend Sails...", "Mend Sails"),
+    "Mend Sails...",
+    "a purpose saying only what the cut kept took the title's place",
+  );
+  assert.equal(titled("Mend the\u2026", "Mend the Mainsail"), "Mend the Mainsail");
 });
 
 it("names a cell with no window or title of its own by the best it has, in order", () => {

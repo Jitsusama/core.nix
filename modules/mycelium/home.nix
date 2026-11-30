@@ -68,6 +68,11 @@
 # as the launcher does, and hears each change: its quests and the sessions
 # to restore, and on the home realm's the machine's waiting, verdicts and
 # queue.
+#
+# Long because a realm's options, the words its node is started with and
+# the assertions that refuse a wrong one change together: each option is
+# read in the words and checked in the assertions, so splitting them would
+# part what one change touches.
 { mycelium }:
 {
   config,
@@ -272,10 +277,14 @@ let
       "--ssh"
       machine
     ]) links
-    ++ lib.concatMap (machine: [
-      "--via"
-      machine
-    ]) vias
+    # The vias go in a file the node reads again every 30 seconds, so a
+    # switch that adds one changes only the file and the node dials it
+    # without starting again. A realm's first via still adds the words,
+    # so it takes hold at the node's next start.
+    ++ lib.optionals (vias != [ ]) [
+      "--vias-file"
+      (viasFile realm)
+    ]
     ++ lib.concatMap (program: [
       "--provider"
       program
@@ -296,6 +305,18 @@ let
   # machine's own and the balance's latest reading (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
   servesFile = realm: "${config.xdg.configHome}/mycelium/serves-${realm}.json";
+  # Where a realm's node reads the machines it reaches through a provider's
+  # program, one `PROGRAM:PLACE` a line. home-manager links it into the
+  # store, where root owns it. mycelium takes a file root or the node's
+  # own account owns, and none its group or anyone may write: unlike the
+  # lend and the declaration, it widens nothing, since each line runs a
+  # program as the account, which whatever can write the account's
+  # config folder can already do through its own user units.
+  viasFile = realm: "${config.xdg.configHome}/mycelium/vias-${realm}";
+  viasOf = {
+    ${cfg.realm} = cfg.vias;
+  }
+  // lib.mapAttrs (_: joined: joined.vias) cfg.alsoJoins;
   realms = lib.optional serving cfg.realm ++ lib.attrNames cfg.alsoJoins;
   builders = import ./builders.nix;
   # What the home realm's node may do to ease the machine (eases.nix).
@@ -504,8 +525,10 @@ in
         means. Lending a machine model calls through a budget hands it no
         key: the node adds the key to each request it carries upstream. A
         vm's hands is the one exception: the budget it names goes to the
-        machine, key and all, until the hand lapses 25 minutes after it was
-        last sent or `mycelium lend cut` takes it back. No switch restarts
+        machine, key and all. The machine lends from it until the hand
+        lapses 25 minutes after it was last sent or `mycelium lend cut`
+        stops it, but it still knows the key, so only rotating the key
+        recalls it. No switch restarts
         a Linux node, so a change takes hold at its next start. To stop
         lending, set it to null, switch, and restart the node
         (systemctl --user restart mycelium), which drains first.
@@ -585,13 +608,9 @@ in
       warnings =
         let
           models = lib.filterAttrs (_: budget: budget.kind == "models") cfg.lend.budgets;
-          # A budget handed to a machine lends models from it too, so an
-          # uncapped one is warned of like one it borrows through.
-          lendsModels =
-            vm:
-            lib.any (budget: models ? ${budget}) (
-              [ vm.budget ] ++ vm.also ++ lib.optional (vm.hands != null) vm.hands
-            );
+          # A handed budget is refused uncapped rather than warned of, as
+          # its calls skip the lender that would refuse them.
+          lendsModels = vm: lib.any (budget: models ? ${budget}) ([ vm.budget ] ++ vm.also);
           missing =
             budget:
             lib.optional (budget.prices == null || budget.prices == { }) "prices"
@@ -664,6 +683,13 @@ in
           message = "jitsusama.mycelium.lend.vms hands a forge budget, whose key tells machines apart: hand only a models budget.";
         }
         {
+          # A handed budget's calls go straight up from the machine, never
+          # through the lender, whose refusal of an uncapped lend they
+          # skip, so the machine's usd_a_day is what holds them.
+          assertion = cfg.lend != null -> lib.all (vm: vm.hands == null || vm.usd_a_day != null) cfg.lend.vms;
+          message = "jitsusama.mycelium.lend.vms hands a budget to a machine naming no usd_a_day, whose calls skip the lender's caps: give it a usd_a_day.";
+        }
+        {
           # mycelium refuses a machine whose name starts as two prefixes do,
           # so two that overlap would refuse every machine they both match.
           # Compared by place, so a prefix named twice is caught too.
@@ -729,6 +755,9 @@ in
           realm:
           lib.nameValuePair "mycelium/serves-${realm}.json" { text = builtins.toJSON (servesIn realm); }
         ) realms
+        ++ map (
+          realm: lib.nameValuePair "mycelium/vias-${realm}" { text = lib.concatLines viasOf.${realm}; }
+        ) (lib.filter (realm: viasOf.${realm} != [ ]) realms)
       );
     })
     (lib.mkIf (isLinux && serving) {

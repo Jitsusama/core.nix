@@ -5,7 +5,7 @@
 use std::fmt;
 
 use crate::scope::{Target, targets};
-use crate::words::{find_run, has_run, own_words, tokens};
+use crate::words::{find_run, has_run, own_lines, own_words, tokens};
 
 /// The safe word that stops Joel's agents.
 const OVERRIDE: [&str; 2] = ["pineapple", "override"];
@@ -242,7 +242,7 @@ pub fn judge(saying: &Saying<'_>, joel: &Joel) -> Judgement {
     if phrase_anywhere {
         return found(Verdict::Waved(Waved::Quoted), Vec::new());
     }
-    if tagged && asks_to_stop(&words, &own) {
+    if tagged && asks_to_stop(&own_lines(saying.text)) {
         return found(Verdict::StopAsked, Vec::new());
     }
     found(Verdict::Nothing, Vec::new())
@@ -364,15 +364,94 @@ const AGENTS: [&str; 11] = [
 /// he'd disable one, and would have told his phone. Joel asked to lean
 /// toward telling him when unsure, so only a name joined as a program's
 /// is passed over: one written in words, as "the guest agent", asks.
-fn asks_to_stop(words: &[String], own: &str) -> bool {
+///
+/// The two words must also be in one paragraph, as an ask aims one at
+/// the other: a post on 29 November opened "Stop using the console",
+/// said "According to the robots" in its next paragraph, and stood in
+/// his For You as an ask to stop everything until he dismissed it. Only
+/// a blank line parts a paragraph, so a list, a pasted link or code, a
+/// quote or a short angry "Again." between the two never parts an ask:
+/// when unsure, the two words stay together, and a row he didn't need
+/// costs him a press of d. A Slack link or mention is taken out of each
+/// paragraph, keeping a link's label, as it's no words of the post's.
+fn asks_to_stop(own: &str) -> bool {
     let ours = |word: &String| STOPPING.contains(&word.as_str()) || AGENTS.contains(&word.as_str());
-    let plain: Vec<String> = joined_words(own)
-        .into_iter()
-        .filter(|name| name.len() == 1 || name.iter().all(ours))
-        .flatten()
-        .collect();
-    words.iter().any(|word| STOPPING.contains(&word.as_str()))
-        && plain.iter().any(|word| AGENTS.contains(&word.as_str()))
+    paragraphs(own).iter().any(|paragraph| {
+        let names = joined_words(&unlinked(paragraph));
+        let stopping = names
+            .iter()
+            .flatten()
+            .any(|word| STOPPING.contains(&word.as_str()));
+        let agents = names
+            .iter()
+            .filter(|name| name.len() == 1 || name.iter().all(ours))
+            .flatten()
+            .any(|word| AGENTS.contains(&word.as_str()));
+        stopping && agents
+    })
+}
+
+/// The paragraphs of `text`, parted only at a blank line, one holding
+/// nothing but spaces of any kind, read as written: a line holding only
+/// a link is no blank line, though its link is taken out later, nor is
+/// one a code block or comment was taken from (`own_lines`).
+fn paragraphs(text: &str) -> Vec<String> {
+    let mut found = vec![String::new()];
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            found.push(String::new());
+        } else if let Some(paragraph) = found.last_mut() {
+            paragraph.push_str(line);
+            paragraph.push('\n');
+        }
+    }
+    found
+}
+
+/// `text` with Slack's links and mentions taken out: a span in angle
+/// brackets as Slack sends one, keeping only a link's label after its
+/// bar. A span counts only when what it points at holds no space, as
+/// Slack's never do, so a stray `<` in prose, as "3 < 4", never runs to
+/// the next `>` and takes the words between. The target is read only up
+/// to the first space or `<`, so a run of brackets costs a step each.
+fn unlinked(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('<') {
+        kept.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        let target_end = after
+            .find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '|'))
+            .unwrap_or(after.len());
+        let target = &after[..target_end];
+        let marked = target.starts_with(['@', '#', '!']) || target.contains(':');
+        // A label holds no bracket, as Slack writes one as &lt;, so its
+        // span ends at the first bracket, and a run of them costs a step
+        // each rather than a scan to the next `>`.
+        let label_end = || {
+            after[target_end..]
+                .find(['<', '>'])
+                .map(|end| target_end + end)
+        };
+        let span = match after[target_end..].chars().next() {
+            Some('>') => Some(target),
+            Some('|') => label_end()
+                .filter(|end| after[*end..].starts_with('>'))
+                .map(|end| &after[..end]),
+            _ => None,
+        };
+        if let Some(span) = span.filter(|_| marked) {
+            kept.push(' ');
+            kept.push_str(span.split_once('|').map_or("", |(_, label)| label));
+            kept.push(' ');
+            rest = &after[span.len() + 1..];
+        } else {
+            kept.push('<');
+            rest = after;
+        }
+    }
+    kept.push_str(rest);
+    kept
 }
 
 /// The words of `text` in lower case, those joined by a lone dash or
