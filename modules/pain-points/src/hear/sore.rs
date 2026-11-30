@@ -419,14 +419,86 @@ fn asking(said: &[Sentence]) -> bool {
     })
 }
 
+/// The swears said only as one, never as a word of the sentence, so even
+/// in a ruling each is at whoever it's said to.
+const SAID_AT: [&str; 2] = ["ffs", "wtf"];
+
+/// Words saying how Joel feels, each matched as whole words as `FAULTS`
+/// are: a swear in a sentence of them is his hurt, as on 30 November's
+/// "this is scaring the shit out of me" and "i am really worried if we
+/// have a shit rule list fucking us in the ass", said in a ruling.
+const FEELINGS: [&str; 11] = [
+    "scar*",
+    "worr*",
+    "afraid",
+    "fear*",
+    "frustrat*",
+    "angry",
+    "annoy*",
+    "upset*",
+    "hate*",
+    "tired of",
+    "sick of",
+];
+
+/// Whether a message opens by answering an item put to him, by its label
+/// and a ";", ":", ")" or spaced dash, as in "audit 1d; we need a way",
+/// "audit 1f and 1g;" or "1 - draft it": a ruling. Before the mark stand
+/// only labels, a digit leading each, and at most one short word naming
+/// what they're of, and an "and" between labels; nothing else is one.
+fn answers_an_item(low: &str) -> bool {
+    let start = low.trim_start();
+    let Some(end) = [";", ":", ")", " - "]
+        .iter()
+        .filter_map(|mark| start.find(mark))
+        .min()
+    else {
+        return false;
+    };
+    let before: Vec<&str> = start[..end].split_whitespace().collect();
+    let label = |w: &&str| {
+        w.starts_with(|c: char| c.is_ascii_digit())
+            && w.len() <= 4
+            && w.chars().all(|c| c.is_ascii_alphanumeric())
+    };
+    let named = before.iter().filter(|w| !label(w) && **w != "and").count();
+    before.iter().any(label)
+        && named <= 1
+        && before.iter().all(|w| {
+            label(w) || *w == "and" || (w.len() <= 8 && w.chars().all(char::is_alphabetic))
+        })
+}
+
+/// The words that name the agent, so a swear in a sentence of them is at
+/// what it did, as "you fucking broke it" is, even in a ruling.
+const AT_AGENT: [&str; 5] = ["you", "you're", "your", "you've", "you'd"];
+
+/// Whether the swear at `at` in a sentence of a ruling is only emphasis,
+/// a word of what he rules on: inside its sentence, neither its first word
+/// nor its last, not one only said as a swear, in a sentence naming
+/// neither the agent nor a feeling of his. Four of six heard on 30
+/// November were these, each said of a thing ("fucking dangeorous" dead
+/// code, "shit city", "the Quick shit", "get shit working"), and their
+/// owner found no hurt. A fault said beside one is still heard, as
+/// `FAULTS` are read apart from swears.
+fn emphasis(sentence: &Sentence, at: usize) -> bool {
+    let words = &sentence.words;
+    at > 0
+        && at + 1 < words.len()
+        && !SAID_AT.iter().any(|s| words[at].starts_with(s))
+        && !words.iter().any(|w| AT_AGENT.contains(w))
+        && !FEELINGS.iter().any(|feeling| said(words, feeling))
+}
+
 /// Each swear a message says at what it's about, as whether it's said in
 /// a sentence that asks: a swear not in a clause warning of what might
 /// come, not before a word of praise, the next
 /// sentence's first word for one ending its own, nor one closing a list
 /// in a message that asks for something unless it's exclaimed in its own
 /// clause, since "it broke and shit!" is said in anger and "add the costs
-/// and shit, thanks!" isn't.
-fn swearing(said: &[Sentence]) -> Vec<bool> {
+/// and shit, thanks!" isn't; nor, in a message `ruling` on an item put to
+/// him, one that is only emphasis.
+fn swearing(said: &[Sentence], ruling: bool) -> Vec<bool> {
     let asks = asking(said);
     let mut asked = Vec::new();
     for (n, sentence) in said.iter().enumerate() {
@@ -439,6 +511,7 @@ fn swearing(said: &[Sentence]) -> Vec<bool> {
                 && !sentence.warned[at]
                 && !next.is_some_and(|next| PRAISE.contains(next))
                 && (sentence.exclaimed[at] || !asks || !filler(sentence, at))
+                && !(ruling && emphasis(sentence, at))
             {
                 asked.push(sentence.asked[at]);
             }
@@ -454,7 +527,7 @@ fn swearing(said: &[Sentence]) -> Vec<bool> {
 /// split of its sentences, so an asked swear is judged with the praise
 /// after it as every swear is.
 fn swears(low: &str) -> bool {
-    let swearing = swearing(&sentences(low));
+    let swearing = swearing(&sentences(low), answers_an_item(low));
     if swearing.is_empty() {
         return false;
     }
@@ -910,6 +983,55 @@ mod tests {
             kinds("keep losing my notes and shit", AT, &[]).contains(&"swore"),
             "a hurt opening on keep was taken for an ask"
         );
+    }
+
+    #[test]
+    fn a_ruling_s_swear_of_emphasis_is_no_hurt_but_one_at_the_agent_or_of_feeling_is() {
+        // His rulings of 30 November, as said, each answering an item put
+        // to him, whose owner found no hurt in them.
+        for ruling in [
+            "audit 1d; we need a way to properly track dead code that is accidental or \
+             purposeful. we also need to encourage our agents to integrate earlier so we \
+             ideally don't have dead code lasting long at all as it is fucking dangeorous. \
+             we need to think through this carefully.",
+            "audit 1e; we should track this in the well and also think carefully about how \
+             to tackle this. i don't want us to land in shit city, i also don't want this \
+             to prevent us from landing something in time for the holidays.",
+            "audit 2; we can't have a stupid stub, as that will not give a good UX, it must \
+             be done with care. That said, I'm fine with skipping formal verification and \
+             see if Javier shits bricker later on the Quick shit, but if we can formally \
+             verify parts of it including as a system, that would be ideal.",
+            "audit 3a; yes, we cannot rely on thoes issue numbers being permanent, we are \
+             doing short term collaboration to get shit working, they cannot leak out at all.",
+        ] {
+            assert!(
+                !kinds(ruling, AT, &[]).contains(&"swore"),
+                "a ruling's emphasis swore: {ruling}"
+            );
+        }
+        // His hurts of that day, two said in a ruling, and the swears a
+        // ruling may still say at the agent or open or close a sentence on.
+        for hurt in [
+            "audit 1f and 1g; this is scaring the shit out of me. rules need to be carefully \
+             curated and give context.",
+            "audit 1f and 1g; rules need care. i am really worried if we have a shit rule \
+             list fucking us in the ass.",
+            "1 - is this for commit singing or what? 2 - draft it for me please, and use \
+             correct sentence casing and punctuation ffs.",
+            "fucke i still need strong context for each item, ffs.",
+            "audit 3a; you fucking dropped the item again.",
+            "audit 3a; shit, that wiped my branch.",
+            "audit 3a; that wiped my branch, damn.",
+            "3) the item went missing and wtf happened there.",
+            "we are doing short term collaboration to get shit working.",
+            "the build: we'll land in shit city.",
+            "audit the lot of it now; we'll land in shit city.",
+        ] {
+            assert!(
+                kinds(hurt, AT, &[]).contains(&"swore"),
+                "a hurt was taken for a ruling's emphasis: {hurt}"
+            );
+        }
     }
 
     #[test]
