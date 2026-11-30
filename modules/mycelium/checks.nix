@@ -3576,10 +3576,45 @@ in
   # one named that mycelium no longer lists fails too, so the list stays
   # true. Order is not reach, so it isn't held. Each way of straying is
   # shown to fail first, beside the list against itself, which must pass.
-  # It proves which acts a key reaches, not what each does or carries,
-  # which mycelium's own tests prove.
+  # The acts are listed with the words the key line a machine's system
+  # writes runs mycelium with, and that line is held to sshd's options,
+  # those words and its key alone, so a flag or an option that widens the
+  # key fails here too, each such way shown to fail first. It proves which
+  # acts a key reaches, not what each does or carries, which mycelium's own
+  # tests prove.
   mycelium-link-key-reaches-what-core-names =
     let
+      key = "ecdsa-sha2-nistp256 AAAAone";
+      lines =
+        (bareNixos [
+          self.nixosModules.workstation
+          {
+            jitsusama.mycelium = {
+              account = "someone";
+              linkedFrom.personal.one = key;
+            };
+          }
+        ]).config.users.users.someone.openssh.authorizedKeys.keys;
+      line =
+        assert lib.assertMsg (lines != [ ]) "a machine linked from one is given no key line";
+        lib.head lines;
+      # A key line's sshd options, the words it runs mycelium with and its
+      # key, or null for a line in no such shape.
+      shaped =
+        line:
+        builtins.match ''([^ "]*)command="[^ "]*/bin/mycelium ([^"]*)" (.*)'' (
+          builtins.unsafeDiscardStringContext line
+        );
+      only = [
+        "restrict,pty,"
+        "--realm personal ssh --from one"
+        key
+      ];
+      strays = line: shaped line != only;
+      widened = from: to: lib.replaceStrings [ from ] [ to ] line;
+      # The line's own words, its --from and the machine named dropped for
+      # --acts, which lists what a login on them reaches.
+      acts = lib.take 3 (lib.splitString " " (lib.elemAt (shaped line) 1)) ++ [ "--acts" ];
       named = [
         "ask link"
         "ask attach"
@@ -3620,9 +3655,21 @@ in
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       mycelium = lib.getExe (locked.overrideAttrs { doCheck = false; });
     in
-    # Kept in Nix because the locked mycelium and the names it's held to
-    # come from this evaluation, and a script of its own would only be
-    # handed them back as words, beside a comparison of two lines.
+    assert lib.assertMsg (strays (
+      widened "restrict,pty," "restrict,pty,port-forwarding,"
+    )) "an sshd option widening the key line went unseen";
+    assert lib.assertMsg (strays (
+      widened " --from one" " --from one --all"
+    )) "a flag widening the key line went unseen";
+    assert lib.assertMsg (strays (
+      widened key "${key} two"
+    )) "a key line's words past its key went unseen";
+    assert lib.assertMsg (
+      !strays line
+    ) "the link key line reaches past sshd's options, the words and the key core pins: ${line}";
+    # Kept in Nix because the locked mycelium, its key line and the names
+    # it's held to come from this evaluation, and a script of its own would
+    # only be handed them back as words, beside a comparison of two lines.
     pkgs.runCommandLocal "mycelium-link-key-reaches-what-core-names" { } ''
       # Each act the first list holds and the second doesn't, and each the
       # second holds and the first doesn't, a line each saying which.
@@ -3638,9 +3685,7 @@ in
       [ -n "$(strays ${listOf "lost" (lib.tail named)} "$named")" ] \
         || { echo "an act taken away went unseen"; exit 1; }
       mkdir home
-      # mycelium asks a realm of every command, though the acts are the same
-      # in each.
-      HOME="$PWD/home" timeout -k 10 60 ${mycelium} --realm personal ssh --acts < /dev/null > listed
+      HOME="$PWD/home" timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs acts} < /dev/null > listed
       said=$(strays listed "$named")
       [ -z "$said" ] || {
         echo "a link key reaches other acts than core names; read each, then name it here:"
