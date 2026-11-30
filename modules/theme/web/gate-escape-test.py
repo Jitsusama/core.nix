@@ -184,24 +184,66 @@ def test_a_page_drawn_again_that_hands_focus_to_the_same_icon_button_passes(tab:
     assert kept(answer), f"the same icon button handed back was counted lost: {answer}"
 
 
+def test_a_page_drawn_again_names_where_focus_went_in_at_most_40_characters(
+    tab: Page,
+) -> None:
+    words = "Read the whole of the long account of what it does"
+    head = f'{SKIP}<a href="/long/">{words}</a>'
+    after = 'document.querySelector("a[href=\\"/long/\\"]").focus();'
+    answer = escaped(tab, head, after)
+    named = f'{LOST}: it\'s on <a> "{words[:40]}"'
+    assert lost(answer) == named, f"it didn't cut the words at 40 characters: {answer}"
+
+
 # Two controls alike in all but one of the fields a redrawn control is
-# matched by: focus handed to the second after a redraw isn't the first back.
+# matched by, and where the probe says focus went when it's handed to the
+# second: after a redraw, that isn't the first back.
 ICON = '<svg viewBox="0 0 16 16"></svg>'
 APART = {
-    "tag": '<button>Go</button><span tabindex="0">Go</span>',
-    "id": '<button id="one">Go</button><button id="two">Go</button>',
-    "link": '<a href="/one/">Go</a><a href="/two/">Go</a>',
-    "form name": '<button name="one">Go</button><button name="two">Go</button>',
-    "words": "<button>One</button><button>Two</button>",
-    "title": f'<button title="Menu">{ICON}</button><button title="Search">{ICON}</button>',
+    "tag": ('<button>Go</button><span tabindex="0">Go</span>', '<span> "Go"'),
+    "id": ('<button id="one">Go</button><button id="two">Go</button>', '<button> "Go"'),
+    "link": ('<a href="/one/">Go</a><a href="/two/">Go</a>', '<a> "Go"'),
+    "form name": (
+        '<button name="one">Go</button><button name="two">Go</button>',
+        '<button> "Go"',
+    ),
+    "words": ("<button>One</button><button>Two</button>", '<button> "Two"'),
+    "title": (
+        f'<button title="Menu">{ICON}</button><button title="Search">{ICON}</button>',
+        '<button> "Search"',
+    ),
     "image's alt": (
-        '<button><img alt="Menu" src="/menu.svg"></button>'
-        '<button><img alt="Search" src="/search.svg"></button>'
+        (
+            '<button><img alt="Menu" src="/menu.svg"></button>'
+            '<button><img alt="Search" src="/search.svg"></button>'
+        ),
+        '<button> "Search"',
     ),
     "labelling element": (
-        '<i id="menu" hidden>Menu</i><i id="search" hidden>Search</i>'
-        f'<button aria-labelledby="menu">{ICON}</button>'
-        f'<button aria-labelledby="search">{ICON}</button>'
+        (
+            '<i id="menu" hidden>Menu</i><i id="search" hidden>Search</i>'
+            f'<button aria-labelledby="menu">{ICON}</button>'
+            f'<button aria-labelledby="search">{ICON}</button>'
+        ),
+        '<button> "Search"',
+    ),
+    "labelling element hidden from readers": (
+        (
+            '<i id="menu" aria-hidden="true">Menu</i>'
+            '<i id="search" aria-hidden="true">Search</i>'
+            f'<button aria-labelledby="menu">{ICON}</button>'
+            f'<button aria-labelledby="search">{ICON}</button>'
+        ),
+        '<button> "Search"',
+    ),
+    "labelling ids on lines of their own": (
+        (
+            '<i id="open" hidden>Open</i><i id="menu" hidden>Menu</i>'
+            '<i id="search" hidden>Search</i>'
+            f'<button aria-labelledby="open&#10;menu">{ICON}</button>'
+            f'<button aria-labelledby="open&#10;search">{ICON}</button>'
+        ),
+        '<button> "Open Search"',
     ),
 }
 
@@ -210,6 +252,9 @@ APART = {
 def test_a_page_drawn_again_that_hands_focus_to_a_control_apart_by_one_field_fails(
     tab: Page, field: str
 ) -> None:
+    head, where = APART[field]
     after = 'document.querySelectorAll("header :is(a, button, [tabindex])")[1].focus();'
-    answer = escaped(tab, APART[field], after)
+    answer = escaped(tab, head, after)
     assert not kept(answer), f"a control apart only by its {field} passed: {answer}"
+    # Named as the second control, so focus reached it and the field is what told them apart.
+    assert lost(answer) == f"{LOST}: it's on {where}", f"it named another place: {answer}"

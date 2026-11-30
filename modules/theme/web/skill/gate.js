@@ -160,26 +160,33 @@
     // on every redraw, since the list is asked for from that control, nor
     // from a look-alike anywhere on the redrawn page. A page that keeps its
     // control is held to that very element, so a twin there doesn't pass.
+    // aria-labelledby's ids are split on any HTML space, and a labelling
+    // element gives its whole text, hidden or not, as a browser names it.
     const label = (element) =>
       element.getAttribute("aria-label") ||
-      (element.getAttribute("aria-labelledby") ?? "")
-        .replaceAll("\t", " ")
+      [..."\t\n\f\r"]
+        .reduce(
+          (ids, space) => ids.replaceAll(space, " "),
+          element.getAttribute("aria-labelledby") ?? "",
+        )
         .split(" ")
         .map((id) => (id === "" ? null : page.getElementById(id)))
         .filter((labeller) => labeller !== null)
-        .map(named)
+        .map((labeller) => labeller.textContent.trim())
         .join(" ") ||
       element.getAttribute("title") ||
       [...element.querySelectorAll("img[alt]")].map((image) => image.alt).join(" ");
+    // As JSON, so no field's words can run into the next, and a missing
+    // attribute reads apart from an empty one.
     const like = (element) =>
-      [
+      JSON.stringify([
         element.localName,
         element.id,
         element.getAttribute("href"),
         element.getAttribute("name"),
         label(element),
         named(element),
-      ].join("\n");
+      ]);
     // Read while it's on the page, since its words leave out what an
     // aria-hidden ancestor hides, and a control taken off has none.
     const was = before === null ? null : like(before);
