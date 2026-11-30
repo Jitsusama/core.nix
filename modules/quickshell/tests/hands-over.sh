@@ -25,8 +25,10 @@ if [[ ${1:-} == ipc ]]; then
     echo true > "${runtime}/old-open"
     echo '{"open":false}'
   else
-    printf '{"open":%s,"opening":%s}\n' "$(cat "${runtime}/old-open" 2> /dev/null || echo false)" \
-      "$(cat "${runtime}/old-opening" 2> /dev/null || echo false)"
+    printf '{"open":%s,"opening":%s,"line":{"up":%s}}\n' \
+      "$(cat "${runtime}/old-open" 2> /dev/null || echo false)" \
+      "$(cat "${runtime}/old-opening" 2> /dev/null || echo false)" \
+      "$(cat "${runtime}/old-line-up" 2> /dev/null || echo false)"
   fi
   exit 0
 fi
@@ -153,28 +155,41 @@ done_within || failures+=("the chord's opening closed didn't hand the shell over
 over
 
 # A chord sent to the old shell before its socket went, read only once the busy shell comes
-# to it, opens it after it was found shut: the handover waits for the shell to read it rather
-# than a fixed moment, which a loaded builder outlasted (2026-11-15). Its opening says
-# opening, not open, as one drawn from what the shell kept does until it's filled in.
-case_of
-rm -f run/launcher.sock
-# By its whole path, as the shell binds it, since the kernel lists a socket by the path bound.
-python3 "${late_chord}" "${here}/run/launcher.sock" run/old-opening run/chord-sent &
-late=$!
-for ((i = 0; i < 50; i++)); do
-  [[ -e run/chord-sent ]] && break
-  # The stand-in's own start, polled; past 5 s the case below says so.
-  sleep 0.1
-done
-[[ -e run/chord-sent ]] || failures+=("the late chord's stand-in never sent its chord")
-hand_over
-# As above, the 2 s in which the old shell must not be ended.
-sleep 2
-! handed_over || failures+=("the old launcher was ended as a chord read late opened it")
-echo false > run/old-opening
-done_within || failures+=("the late chord's opening closed didn't hand the shell over: $(< run/said)")
-kill "${late}" 2> /dev/null || true
-over
+# to it, brings up what it names after the shell was found shut: the handover waits for the
+# shell to read it rather than a fixed moment, which a loaded builder outlasted (2026-11-15).
+# Given the chord's word, the showing's file its reading sets, and what it brings up.
+late_chord_case() {
+  local word=$1 says=$2 what=$3
+  case_of
+  rm -f run/launcher.sock
+  # By its whole path, as the shell binds it, since the kernel lists a socket by the path
+  # bound.
+  python3 "${late_chord}" "${here}/run/launcher.sock" "${word}" "${says}" run/chord-sent &
+  late=$!
+  for ((i = 0; i < 50; i++)); do
+    [[ -e run/chord-sent ]] && break
+    # The stand-in's own start, polled; past 5 s the case below says so.
+    sleep 0.1
+  done
+  [[ -e run/chord-sent ]] || failures+=("the late ${word} chord's stand-in never sent its chord")
+  hand_over
+  # As above, the 2 s in which the old shell must not be ended.
+  sleep 2
+  ! handed_over ||
+    failures+=("the old shell was ended as a ${word} chord read late brought ${what} up")
+  echo false > "${says}"
+  done_within ||
+    failures+=("closing ${what} a late ${word} chord brought up didn't hand over: $(< run/said)")
+  kill "${late}" 2> /dev/null || true
+  over
+}
+# A launcher chord's opening says opening, not open, as one drawn from what the shell kept
+# does until it's filled in.
+late_chord_case toggle run/old-opening "the launcher"
+# A line chord brings Super+S's line up in the handler that reads it, while its mark is
+# written off the shell's thread, so the mark may still say closed as the old shell answers
+# its showing.
+late_chord_case line run/old-line-up "Super+S's line"
 
 case_of
 echo locked > run/quickshell-locked
