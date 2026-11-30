@@ -10,6 +10,13 @@
 //! before either runs ([`spelled`], [`checked`]), and what nix refuses
 //! is refused in nix's words.
 //!
+//! A build of mycelium runs as the node, so nix's whole trust is too
+//! wide for it: that holds a public cache's key, for what a build
+//! needs, and may hold a cache many hands fill. The build itself must
+//! be signed by the one key the node was given ([`Given::key`]), asked
+//! of nix with that key alone trusted, and a node given none takes no
+//! mycelium. The harness's own unit holds a harness to its key.
+//!
 //! Nix asks no signature of a content-addressed path, which its own
 //! content names, so anyone who can add to the store can make one. The
 //! build itself is so refused where it is one (`nix path-info --json`):
@@ -225,6 +232,10 @@ pub struct Given {
     /// link at only where what starts the node starts what the link
     /// names.
     pub runs: PathBuf,
+    /// The one key a build of mycelium must be signed by, as nix writes
+    /// a key it trusts ([`key`]), or none where the node was given
+    /// none and so takes no mycelium.
+    pub key: Option<String>,
     /// Whether what started this node counted its start on a build on
     /// trial, so the node counts none itself.
     pub counted: bool,
@@ -238,7 +249,7 @@ pub struct Given {
 
 impl Given {
     /// What this machine's node takes builds with, keeping its links and
-    /// the last take's ending under `state`.
+    /// the last take's ending under `state`, given no key yet.
     #[must_use]
     pub fn here(state: &Path, restart: Restart) -> Self {
         Self {
@@ -249,6 +260,7 @@ impl Given {
             kept: kept_in(state),
             // Unknown, it is no build's, and a take then points back.
             runs: std::env::current_exe().unwrap_or_default(),
+            key: None,
             counted: std::env::var_os(START_COUNTED).is_some(),
             harness: harness::Places::here(),
             restart,
@@ -267,6 +279,30 @@ pub fn links_in(state: &Path) -> PathBuf {
 #[must_use]
 pub fn kept_in(state: &Path) -> PathBuf {
     state.join("taken.json")
+}
+
+/// `said` as the one key a build of mycelium must be signed by, where
+/// it is one as nix writes a key it trusts: a name, a colon and the
+/// key itself in base64. Nix reads each word of what it is given as a
+/// key and trusts them all, so a key holding a space would be several.
+///
+/// # Errors
+///
+/// When it is anything else.
+pub fn key(said: &str) -> Result<String, String> {
+    let of = |part: &str, marks: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|letter| letter.is_ascii_alphanumeric() || marks.contains(letter))
+    };
+    match said.split_once(':') {
+        Some((label, encoded)) if of(label, "-._") && of(encoded, "+/=") => Ok(said.to_owned()),
+        _ => Err(format!(
+            "{said:?} is no key as nix writes one: a name, a colon and the key itself, and \
+             nothing else"
+        )),
+    }
 }
 
 /// The letters nix writes a store path's hash in.
@@ -366,7 +402,7 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
     match take.kind {
         Kind::Mycelium => mycelium(given, take).await,
         Kind::Harness => {
-            fetched(given, &take.path, None).await?;
+            fetched(given, &take.path, None, None).await?;
             harness::ask(&given.harness, &take.path).await?;
             let taken = Taken::now(take, TOOK, None);
             keep(&given.kept, &taken);
@@ -380,6 +416,12 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 /// node to restart on it, answering that it does.
 async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     let path = take.path.display();
+    let Some(key) = given.key.as_deref() else {
+        return Err(format!(
+            "this node was given no key a build of mycelium must be signed by, as `mycelium \
+             node --take-key` gives it one, so {path} isn't taken"
+        ));
+    };
     if let Some(proving) = pointed::read(&given.links) {
         return Err(format!(
             "the build taken last, {}, hasn't proved itself yet, so {path} waits: ask again \
@@ -401,7 +443,8 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
             eprintln!("mycelium: {why}; it is taken from all the same");
         }
     }
-    fetched(given, &take.path, Some(&given.links.join(pointed::TAKEN))).await?;
+    let root = given.links.join(pointed::TAKEN);
+    fetched(given, &take.path, Some(&root), Some(key)).await?;
     let ran = build_of(&given.store, &given.runs);
     let now = u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or(0);
     // Before its own program is asked anything: the floor only reads.
@@ -518,8 +561,15 @@ fn names_take(said: &[u8]) -> bool {
 /// Fetches `path` from the cache nix substitutes from, held against
 /// nix's collection as `root` where one is given, then has nix check it
 /// and all it needs are signed by a key nix trusts, and that it is no
-/// content-addressed path itself, of which nix asks none.
-async fn fetched(given: &Given, path: &Path, root: Option<&Path>) -> Result<(), String> {
+/// content-addressed path itself, of which nix asks none. Where it must
+/// be signed by the one `key`, nix is first asked of the path alone
+/// with that key alone trusted.
+async fn fetched(
+    given: &Given,
+    path: &Path,
+    root: Option<&Path>,
+    key: Option<&str>,
+) -> Result<(), String> {
     let realise: Vec<&OsStr> = match root {
         Some(root) => vec![
             OsStr::new("--add-root"),
@@ -529,6 +579,14 @@ async fn fetched(given: &Given, path: &Path, root: Option<&Path>) -> Result<(), 
         None => vec![OsStr::new("--realise")],
     };
     said(&given.realise, &realise, path, "fetch").await?;
+    if let Some(key) = key {
+        let by_key = ["store", "verify", "--sigs-needed", "1", "--option"];
+        let by_key = by_key.into_iter().chain(["trusted-public-keys", key]);
+        let by_key: Vec<&OsStr> = by_key.map(OsStr::new).collect();
+        let name = key.split_once(':').map_or(key, |(name, _)| name);
+        let could = format!("find a signature of {name} on");
+        said(&given.verify, &by_key, path, &could).await?;
+    }
     let verify = ["store", "verify", "--sigs-needed", "1", "--recursive"].map(OsStr::new);
     said(&given.verify, &verify, path, "find signed").await?;
     let describe = ["path-info", "--json"].map(OsStr::new);

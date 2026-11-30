@@ -956,6 +956,12 @@ struct Node {
     /// `health`; PROTOCOL.md says what is asked.
     #[arg(long)]
     health_socket: Option<PathBuf>,
+    /// The one key a build of mycelium this machine takes must be
+    /// signed by (`mycelium take`), as nix writes a key it trusts: its
+    /// name, a colon and the key. Unnamed, the node takes no build of
+    /// mycelium.
+    #[arg(long, value_name = "NAME:KEY", value_parser = mycelium::take::key)]
+    take_key: Option<String>,
     #[command(flatten)]
     easing: EasesAsked,
     /// The machine this one borrows model calls from, through the link
@@ -2743,7 +2749,8 @@ fn starter_here() -> io::Result<Starter> {
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     raise_open_files();
     let state = node.here.state.clone().unwrap_or_else(place::state);
-    let builds = mycelium::take::Given::here(&state, Arc::new(restart_as_stopped));
+    let mut builds = mycelium::take::Given::here(&state, Arc::new(restart_as_stopped));
+    builds.key.clone_from(&node.take_key);
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.

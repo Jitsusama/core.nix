@@ -3712,7 +3712,16 @@ A session started after takes the new harness, and those running
 keep theirs.
 
 `mycelium` is taken by the node's own link, `links/mycelium` in its
-state folder, which its unit resolves as it starts the node. A take
+state folder, which its unit resolves as it starts the node. The
+build runs as the node, so every key nix trusts is too many for it: a
+public cache's is among them, for what a build needs. The build
+itself must carry a signature of the one key the node was started
+with, `mycelium node --take-key NAME:KEY`, as nix writes a key it
+trusts, with no space in it. The node asks nix of the path alone with
+that key alone trusted (`nix store verify --sigs-needed 1 --option
+trusted-public-keys NAME:KEY`), after it has fetched it and before
+the check of all it needs above, and a node started with no such key
+refuses every take of mycelium before nix runs. A take
 has a floor, ordered by commit time, not by ancestry: the build says
 its revision, its commit's time in whole seconds, as the file
 `share/mycelium/revision`, inside the signed path, since a cache's
