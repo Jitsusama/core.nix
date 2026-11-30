@@ -6,7 +6,7 @@
 # records, and after the reboot a viewer attaching through mycelium is drawn
 # each one's screen. Before the reboot the background host holds one parked
 # and one mid-turn in a tool that never ends; after it, the cut turn carries
-# on and the parked one stays parked. Only the account's manager and a real
+# on and the parked one runs no turn. Only the account's manager and a real
 # boot show that,
 # which is why this is a VM test; the harness's own killed-host and
 # release cases prove the same resumption in a host started by hand. The

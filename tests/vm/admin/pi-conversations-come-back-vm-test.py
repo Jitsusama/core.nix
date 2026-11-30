@@ -9,7 +9,7 @@ start the attended host holding two conversations, one parked and one idle. The 
 reboot each start from the host holding both, so either runs alone with `-k`; the viewer's test
 reads the screens after the reboot. Before the reboot the background host is started too, holding
 one conversation parked and one mid-turn in a tool that never ends, so the reboot cuts that turn,
-which its next start carries on, while the parked one stays parked.
+which its next start carries on, while the parked one runs no turn.
 """
 
 from __future__ import annotations
@@ -407,7 +407,7 @@ def test_a_rebooted_machine_starts_the_host_and_resumes_both(rebooted: Host) -> 
 def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
     rebooted: Host, background: Host
 ) -> None:
-    """A reboot: the background host carries a turn it cut on, and the parked one stays parked."""
+    """A reboot: the background host carries a turn it cut on, and the parked one runs none."""
     del rebooted
     host = background
     resting, busy = host.ids["resting"], host.ids["busy"]
@@ -423,7 +423,9 @@ def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
         "carried the busy one's cut turn on",
         lambda: host.until(f"{answered} || {dawdling} > /dev/null", COMING_BACK),
     )
-    assert host.states()[resting] == "parked", host.states()
+    # A park lasts only as long as the boot it was written in, so the start builds the parked one
+    # again, idle until it parks once more; what a reboot must never do is run a turn in it.
+    assert host.states()[resting] in {"idle", "parked"}, host.states()
     before, now = host.records["resting"], host.record("resting")
     assert now[: len(before)] == before, (digest(before), digest(now[: len(before)]))
     assert not re.search(MODEL_ANSWERED.encode(), now[len(before) :]), now[len(before) :]
