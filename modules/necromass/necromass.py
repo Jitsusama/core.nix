@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import socket
@@ -40,6 +41,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
@@ -130,10 +132,14 @@ def words(value: object) -> str | None:
 
 
 def figure(value: object) -> float:
-    """Read a value as a number, nought when it isn't one."""
+    """Read a value as a number, nought when it isn't one a sum or a size can be."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return 0.0
-    return float(value)
+    try:
+        read = float(value)
+    except OverflowError:
+        return 0.0
+    return read if math.isfinite(read) else 0.0
 
 
 def each(value: object) -> list[object]:
@@ -197,16 +203,21 @@ class Tip:
     branch: str | None = None
     commit: str | None = None
 
+    def _at(self, tree: str | None) -> None:
+        """Move to a tree, leaving behind the branch and commit of the one before."""
+        if tree and tree != self.tree:
+            self.tree, self.branch, self.commit = tree, None, None
+
     def asked(self, arguments: object) -> None:
         """Take the tree and branch a call of the work tool names."""
-        self.tree = words(within(arguments, "tree")) or self.tree
+        self._at(words(within(arguments, "tree")))
         branch = words(within(arguments, "branch")) or words(within(arguments, "name"))
         self.branch = branch or self.branch
 
     def answered(self, text: str, details: object) -> None:
         """Take what the work tool answered: the tree it acted on, and a commit it made."""
         if tree := TREE_SAID.search(text):
-            self.tree = tree[1] or tree[2]
+            self._at(tree[1] or tree[2])
         self.commit = words(within(details, "commit")) or self.commit
 
 
@@ -342,9 +353,32 @@ class Places:
         """Give the machine's own part of the humus."""
         return self.humus / self.machine
 
+    @cached_property
+    def roots(self) -> list[Path]:
+        """Give where the harness keeps its state, a realm at a time.
+
+        The machine's own realm keeps it at the root, and each further realm keeps its
+        presences and records in a folder of its own under `realms`.
+        """
+        return [self.state, *sorted((self.state / "realms").glob("*"))]
+
     def record(self, session: str) -> object:
-        """Read the harness's record of a session, if it keeps one."""
-        return read_json(self.state / "quest-workflow/sessions" / f"{session}.json")
+        """Read the harness's record of a session, if a realm keeps one."""
+        for root in self.roots:
+            record = read_json(root / "quest-workflow/sessions" / f"{session}.json")
+            if record is not None:
+                return record
+        return None
+
+    def marked(self, session: str) -> bool:
+        """Say whether a park left its own mark for a session."""
+        return any(
+            (root / "park-workflow/parked" / f"{session}.json").exists() for root in self.roots
+        )
+
+    def kept(self, folder: str) -> list[Path]:
+        """List the files every realm keeps in a folder of its state."""
+        return [path for root in self.roots for path in sorted((root / folder).glob("*.json"))]
 
     def logs(self, now: float) -> Iterator[tuple[Path, os.stat_result]]:
         """Every log that has settled: not written for as long as a session may pause."""
@@ -373,14 +407,14 @@ class Standing:
     def read(cls, places: Places, now: float) -> Standing:
         """Read every presence, every pi host's roster and the boot's id."""
         standing = cls(places, now)
-        for path in (places.state / "mesh-workflow/presence").glob("*.json"):
+        for path in places.kept("mesh-workflow/presence"):
             presence = read_json(path)
             session = words(within(presence, "session"))
             # Where two files speak for a session, this machine's own outranks one the
             # mesh mirrored from another.
             if session and (session not in standing.presences or standing.here(presence)):
                 standing.presences[session] = presence
-        for path in (places.state / "host-rosters").glob("*.json"):
+        for path in places.kept("host-rosters"):
             roster = read_json(path)
             standing.torn = standing.torn or roster is None
             for held in each(within(roster, "sessions")):
@@ -449,12 +483,17 @@ class Standing:
         closed = moment(within(record, "closedAt"))
         wrote = datetime.fromtimestamp(last_write, UTC)
         reason = within(record, "endReason") if closed and closed + SLACK >= wrote else None
-        marked = self.places.state / "park-workflow/parked" / f"{session}.json"
+        # A presence's word that it ended is held to the same rule as a record's close: one
+        # from before the log's last write is from before a resume.
+        said = moment(within(presence, "ended"))
+        gone = (said is not None and said + SLACK >= wrote) or (
+            within(presence, "state") == "ended"
+        )
         if session in self.hosted:
             return "live"
-        if within(presence, "state") == "parked" or reason == "parked" or marked.exists():
+        parked = within(presence, "state") == "parked" or reason == "parked"
+        if parked or self.places.marked(session):
             return "dormant"
-        gone = within(presence, "ended") or within(presence, "state") == "ended"
         if gone or reason in ENDS:
             return "ended"
         return "live" if self._lives(presence, record, last_write) else "ended"
@@ -479,7 +518,10 @@ def ending(
     last = moment(reading.last)
     if closed is None or (last is not None and closed + SLACK < last):
         reason, closed = None, None
-    ended = written(closed or moment(within(presence, "ended")) or last)
+    said = moment(within(presence, "ended"))
+    if said is not None and last is not None and said + SLACK < last:
+        said = None
+    ended = written(closed or said or last)
     if reading.landings:
         return "landed", reason, ended
     if record is not None and reason in {None, "died"}:
@@ -507,7 +549,10 @@ def landed(reading: Reading, presence: object) -> tuple[list[str], list[str]]:
 def tip(reading: Reading, presence: object) -> dict[str, str | None]:
     """Where a cell's tip was: what its log last named, then its presence's last tree."""
     trees = each(within(presence, "trees"))
-    held = trees[-1] if trees else None
+    # The presence speaks for the log's tree only where it holds that tree: a branch or a
+    # commit of another tree isn't this one's.
+    named = [tree for tree in trees if within(tree, "key") == reading.tip.tree]
+    held = (named or [None])[-1] if reading.tip.tree else (trees or [None])[-1]
     return {
         "tree": reading.tip.tree or words(within(held, "key")) or reading.folder,
         "branch": reading.tip.branch or words(within(held, "branch")),

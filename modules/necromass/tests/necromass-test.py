@@ -317,6 +317,21 @@ def a_cell_the_harness_never_knew_isnt_known(machine: Machine) -> None:
     assert kept == {"cell": "0FEC91EF", "how": "unknown", "hypha": None}, kept
 
 
+def a_tip_is_of_one_tree(machine: Machine) -> None:
+    machine.log(
+        "moved",
+        assistant("2026-11-29T20:00:00.000Z", 0.1, call("w1", "work", action="record", tree="a")),
+        result("2026-11-29T20:00:01.000Z", "w1", "▫ Recorded 1 path in a at 1111111.", commit="1"),
+        assistant("2026-11-29T20:01:00.000Z", 0.1, call("w2", "work", action="status", tree="b")),
+        result("2026-11-29T20:01:01.000Z", "w2", "▫ b is clean, on a branch of its own."),
+    )
+    held = {"session": "moved", "trees": [{"key": "a", "branch": "of-a", "commit": "1"}]}
+    machine.keep("mesh-workflow/presence", "moved", held)
+    machine.sweep()
+    kept = machine.kept("tip")
+    assert kept == {"tip": {"tree": "b", "branch": None, "commit": None}}, kept
+
+
 def a_forked_cell_counts_only_its_own(machine: Machine) -> None:
     machine.log(
         "fork",
@@ -379,6 +394,19 @@ def only_an_ended_cell_leaves_one(machine: Machine) -> None:
     machine.keep(
         "mesh-workflow/presence", "odd", {"session": "odd", "owner": {"pid": 44, "bootId": BOOT}}
     )
+    # One whose presence was stamped ended since its last write, and one stamped before it,
+    # which a pi has resumed since.
+    owned: dict[str, object] = {"owner": {"pid": 41, "bootId": BOOT}}
+    machine.keep(
+        "mesh-workflow/presence", "stamped", {**owned, "session": "stamped", "ended": closed}
+    )
+    machine.keep(
+        "mesh-workflow/presence", "restamped", {**owned, "session": "restamped", "ended": stale}
+    )
+    # A further realm keeps its presences, records and rosters in a folder of its own.
+    machine.keep("realms/other/mesh-workflow/presence", "far", {**owned, "session": "far"})
+    machine.keep("realms/other/quest-workflow/sessions", "far-held", KNOWN)
+    machine.keep("realms/other/host-rosters", "attended", {"sessions": [{"sessionId": "far-held"}]})
     machine.keep("quest-workflow/sessions", "marked", KNOWN)
     machine.keep("park-workflow/parked", "marked", {"session": "marked"})
     machine.keep("host-rosters", "work-background", {"sessions": [{"sessionId": "hosted"}]})
@@ -410,14 +438,15 @@ def only_an_ended_cell_leaves_one(machine: Machine) -> None:
         {"session": "rebooted", "owner": {"pid": 41, "bootId": "x"}},
     )
     left_alone = ("parked", "asleep", "marked", "hosted", "live", "elsewhere", "recorded")
-    ended = ("odd", "rebooted", "reused", "said", "unhosted")
-    for session in (*left_alone, "swapped", "resumed", "both", *ended):
+    ended = ("odd", "rebooted", "reused", "said", "stamped", "unhosted")
+    carried_on = ("swapped", "resumed", "restamped", "both", "far", "far-held")
+    for session in (*left_alone, *carried_on, *ended):
         machine.log(session, turn)
     machine.log("writing", turn, written=time.time())
     counted = machine.sweep()
     wrote = sorted(str(line["session"]) for line in machine.humus())
     assert wrote == list(ended), wrote
-    assert (counted["ended"], counted["written"]) == (5, 5), counted
+    assert (counted["ended"], counted["written"]) == (6, 6), counted
 
 
 def a_torn_roster_ends_nothing_a_host_owns(machine: Machine) -> None:
@@ -507,6 +536,7 @@ def main() -> None:
         a_cell_the_harness_saw_die_is_lost,
         a_cell_that_quit_having_landed_nothing_isnt_known,
         a_cell_the_harness_never_knew_isnt_known,
+        a_tip_is_of_one_tree,
         a_forked_cell_counts_only_its_own,
         only_an_ended_cell_leaves_one,
         a_torn_roster_ends_nothing_a_host_owns,
