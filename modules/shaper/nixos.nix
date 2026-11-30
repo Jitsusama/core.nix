@@ -539,10 +539,10 @@ in
     before = [ "network-pre.target" ];
     after = [ "nftables.service" ];
     requires = [ "nftables.service" ];
-    # While a-call-is-on says a call is on, an app's UDP goes as video
-    # (shaper.nft says why).
+    # While an account's calls-heard says a call is on, an app's UDP goes
+    # as video (shaper.nft says why); the shaper reads its file, and runs
+    # nothing as the account.
     path = [
-      callIsOn
       config.systemd.package
       pkgs.iproute2
       pkgs.iputils
@@ -591,16 +591,14 @@ in
       # its mode, and it's the only part of the accounts' folders shown.
       # What's there is the account's, so a link isn't followed, at most
       # 16 names are read, and a name nft could misread is left out.
-      # a-call-is-on reads each account's PipeWire as that account, so it
-      # takes a uid and a gid to drop to. Without them it couldn't answer
-      # once, so a call made outside Meet never went as video and typed
-      # turns never did either.
+      # Whether a call is on is read the same way, from the calls-heard
+      # file each account's own unit keeps there (modules/calls), so the
+      # shaper never becomes an account: asking PipeWire itself took a uid
+      # and a gid to drop to, the means to act as anyone.
       CapabilityBoundingSet = [
         "CAP_NET_ADMIN"
         "CAP_NET_RAW"
         "CAP_DAC_READ_SEARCH"
-        "CAP_SETUID"
-        "CAP_SETGID"
       ];
       NoNewPrivileges = true;
       ProtectSystem = "strict";

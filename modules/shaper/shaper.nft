@@ -52,7 +52,7 @@ set meet6 {
   type ipv6_addr; flags interval;
   elements = { 2001:4860:4864:4:8000::/128, 2001:4860:4864:5::/64, 2001:4860:4864:6::/64 }
 }
-# Holds udp while a call is on, as a-call-is-on says, and nothing else.
+# Holds udp while a call is on, as calls-heard says, and nothing else.
 set calling { type inet_proto; }
 set local4 { type ipv4_addr; flags interval; }
 set local6 { type ipv6_addr; flags interval; }
