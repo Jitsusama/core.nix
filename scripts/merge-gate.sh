@@ -31,6 +31,7 @@ checks=(
   markdown-is-clean
   merge-gate-holds
   mycelium
+  mycelium-as-shipped
   mycelium-needs-no-libraries
   mycelium-passes-clippy
   names-stay-out
