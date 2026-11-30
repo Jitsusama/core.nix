@@ -118,6 +118,12 @@ pub struct Hello {
     /// it one.
     #[serde(default)]
     pub hands: bool,
+    /// Whether it takes a presence it was sent as what moved of it since
+    /// ([`Frame::Patch`](super::Frame::Patch)), making it whole against
+    /// the presence last heard; an end older than this would skip one and
+    /// keep the presence it last had, so none is sent it.
+    #[serde(default)]
+    pub patches: bool,
 }
 
 /// Which machines a node links with.
@@ -168,6 +174,7 @@ impl Membership for Realm {
             parks: true,
             plain_runs: true,
             hands: true,
+            patches: true,
         }
     }
 
@@ -259,6 +266,20 @@ mod tests {
             proven.admit(&realm("personal", "kestrel").hello()).is_err(),
             "and what its realm refuses still is"
         );
+    }
+
+    #[test]
+    fn an_older_hello_takes_no_patches() {
+        // Proves a hello from a build before patches, which names none,
+        // reads as taking none, so it is sent each presence whole.
+        let mut older =
+            serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+        let said = older
+            .as_object_mut()
+            .and_then(|fields| fields.remove("patches"));
+        assert_eq!(said, Some(serde_json::Value::Bool(true)));
+        let older: Hello = serde_json::from_value(older).expect("an older hello is read");
+        assert!(!older.patches, "{older:?}");
     }
 
     fn realm(name: &str, machine: &str) -> Realm {
