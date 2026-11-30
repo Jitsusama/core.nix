@@ -372,3 +372,27 @@ fn the_card_names_each_measure_out_three_days_with_its_owner() {
         "named a line with no measure out three days"
     );
 }
+
+/// A slips measure is filed to each date's owner, so its run is named by
+/// them, and on 29 November 106 dates had many: one line naming every
+/// one was too long to read (#7532's whole round, F77, F89).
+#[test]
+fn a_slips_run_names_its_first_owners_and_counts_the_rest() {
+    let mut slips = measure("slips", Class::Slip, 5.0, Some(0.0));
+    slips.behind = ["E5", "A1", "D4", "B2", "C3"]
+        .iter()
+        .map(|owner| format!("a date of {owner}'s · {owner}"))
+        .collect();
+    let out = BTreeMap::from([(
+        "slips".to_owned(),
+        Out {
+            since: NOW - 3 * DAY,
+            seen: NOW,
+        },
+    )]);
+    let line = named(&out, &[slips], NOW, &TimeZone::UTC);
+    assert!(
+        line.ends_with("out since 2026-11-11, A1, B2, C3, and 2 more\n"),
+        "a slips run named every owner, or not its first three by name: {line}"
+    );
+}

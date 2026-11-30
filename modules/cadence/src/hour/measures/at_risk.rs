@@ -204,11 +204,15 @@ fn waiting(ask: &Value) -> Vec<&Value> {
 }
 
 /// The line for `piece` of `ask`, due at `due` as read at `now`, whose
-/// change shares `files` with main.
+/// change shares `files` with main, ending in its owner, as each line's
+/// owner is asked of its own: one naming none goes to the asks list's
+/// keeper, as a slipped date does (#7532's whole round, F85).
 fn risk(ask: &Value, piece: &Value, (due, now): (i64, i64), files: &[String]) -> Risk {
     let what = piece["what"].as_str().or_else(|| ask["words"].as_str());
     let owner = piece["owner"].as_str().or_else(|| ask["owner"].as_str());
-    let owner = first_owner(owner.unwrap_or_default());
+    let owner = Some(first_owner(owner.unwrap_or_default()))
+        .filter(|owner| !owner.is_empty())
+        .unwrap_or_else(|| super::unproven::KEEPER.to_owned());
     let mut named = files[..files.len().min(NAMED)].join(", ");
     if files.len() > NAMED {
         named = format!("{named} and {} more", files.len() - NAMED);

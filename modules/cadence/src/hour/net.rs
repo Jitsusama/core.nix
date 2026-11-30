@@ -9,9 +9,12 @@
 //! A results line that isn't text or isn't JSON is read past and named on
 //! the line, rather than leaving it unread: the net's results are only ever
 //! appended to, so one bad line would leave the line unread for good. Read
-//! past, a torn pass can show a check broken until its next run, and a torn
-//! failure can show it passing, as main's reader did before with no word of
-//! it; the note on the line is what tells the two from a whole file. A
+//! past, a torn pass can show a check broken, and a torn failure can show it
+//! passing, as main's reader did before with no word of it; the note on the
+//! line is what tells the two from a whole file. The net appends each line
+//! with no newline before it, so the run after a torn line is glued onto it
+//! and read past too: a tear lasts until the run after next (#6959's round,
+//! F187). A
 //! failure to read the file at all still leaves the line unread.
 
 use std::fs;

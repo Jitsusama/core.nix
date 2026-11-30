@@ -8,7 +8,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::measures::{Class, Measure, rounds};
+use super::measures::{Class, Measure, count, rounds};
 use crate::DAY;
 
 /// The measure's key, from one hour to the next.
@@ -125,11 +125,6 @@ pub fn falling(kept: &[Hour], this: Hour) -> Measure {
 /// back, where the card's local clock alone would leave the day unsaid.
 fn when(at: i64) -> String {
     Timestamp::from_second(at).map_or_else(|_| at.to_string(), |t| t.to_string())
-}
-
-#[expect(clippy::cast_precision_loss, reason = "counts stay far below 2^52")]
-const fn count(n: usize) -> f64 {
-    n as f64
 }
 
 /// The hours to keep after `this` one: those `kept` within a week and its

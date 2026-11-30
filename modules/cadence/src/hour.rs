@@ -54,7 +54,7 @@ use terminal_kit::Failure;
 use crate::findings;
 use crate::mesh::{Mesh, Presence, Rosters, running};
 use crate::tracking::Tracking;
-use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
+use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, wrongly};
 // Asked For reads the asks list against what the hour saw of it, and
 // names an ask's owner and reads its dates as the hour does
 // (axes/asked.rs).
@@ -178,7 +178,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
             fallback,
         ));
         measures.push(spent_beside_landed(&state_home, now));
-        measures.extend(spend_watch_measures(now));
+        measures.extend(spend_watch_measures());
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
@@ -226,10 +226,12 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         Ok(ledger) => ledger,
         // The card doesn't need the ledger, so one that can't be read
         // stops only the filing, never kept over as empty, and the run
-        // fails once the card has gone (#7269's round, F46).
+        // fails once the card has gone (#7269's round, F46). The hour is
+        // kept as any other, so one left as it stands isn't written over
+        // (#7554's round, F5).
         Err(err) => {
             send_card(&mesh, &reached, &state_home, to, &card)?;
-            write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+            kept.keep(&kept_at, &next)?;
             return Err(err);
         }
     };
@@ -254,7 +256,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // asks about claims of his rule go once the ledger holding them is
     // kept, and hour.json is kept after, whether they went or not.
     let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now, asking);
-    send_claims_and_keep(&mesh, claims, &kept_at, &serde_json::to_string(&next)?)
+    send_claims_and_keep(&mesh, claims, || kept.keep(&kept_at, &next))
 }
 
 /// Whether the hour asks senders about their claims of his rule, as the
@@ -295,8 +297,8 @@ fn keep_with_claims(
 }
 
 /// Sends each ask about a claim of his rule in `claims` to its sender,
-/// then keeps `record`, the hour's, whole at `kept_at` whatever went, and
-/// says every failure only after, each ask that failed by its sender.
+/// then keeps the hour with `keep` whatever went, and says every failure
+/// only after, each ask that failed by its sender.
 /// `claims` is the ledger's keep: one that failed sends nothing, since a
 /// ledger unkept would ask the same senders again next hour, and each ask
 /// wakes its cell, while its claim leaves the count within the day, asked
@@ -307,8 +309,7 @@ fn keep_with_claims(
 fn send_claims_and_keep(
     mesh: &Mesh,
     claims: io::Result<Vec<(String, String)>>,
-    kept_at: &Path,
-    record: &str,
+    keep: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<()> {
     let mut failed = Vec::new();
     match claims {
@@ -321,7 +322,7 @@ fn send_claims_and_keep(
         }
         Err(why) => failed.push(format!("keeping the ledger, so no claim was asked: {why}")),
     }
-    if let Err(why) = write_whole(kept_at, record) {
+    if let Err(why) = keep() {
         failed.push(format!("keeping {KEPT}: {why}"));
     }
     if failed.is_empty() {
@@ -459,14 +460,13 @@ fn gather(
     orchestrator: Option<&str>,
 ) -> io::Result<Vec<Measure>> {
     let text = |path: &Path| fs::read_to_string(path).unwrap_or_default();
-    let mission = state_home.join("mission");
     let core = folder.join("core.git");
     let quarantine = quarantine(&core);
     let card_text = fresh_card(folder, now);
     let [core_log, harness_log, machine_log] = axes::repository::mains(folder, now);
     // Read even when what the last hour kept of it is lost, so the next
     // hour has this one's count to read against.
-    let (asks, asks_unread) = ledger::whole(&mission.join("asks.jsonl"), &mut kept.asks, now);
+    let (asks, asks_unread) = ledger::whole(&axes::asks::list(state_home), &mut kept.asks, now);
     let asks_unread = kept.unread.clone().or(asks_unread);
     let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
@@ -525,8 +525,8 @@ fn gather(
     all.extend(measures::clean(&text(
         &state_home.join("code-health/hour.json"),
     )));
-    let apps = fs::read_to_string(state_home.join(measures::apps::FILE)).ok();
-    all.extend(measures::apps::apps(apps.as_deref(), now));
+    all.extend(measures::apps::read(state_home));
+    all.push(measures::load::hour(state_home, now));
     all.extend(met::met(state_home, now));
     all.extend(measures::site::hour(state_home, now));
     // The balance service names a day's file by the date here, so read yesterday's too.
@@ -534,11 +534,11 @@ fn gather(
     let minutes = [day(now - DAY), day(now)].join("\n");
     all.extend(measures::balanced(&minutes, now, NET_RULES));
     let hearer = state_home.join("pain-points");
-    let pains = fs::read_to_string(hearer.join("hour.json")).ok();
+    let (pains, read_at) = measures::summary(&hearer);
     let routes = fs::read_to_string(hearer.join("routes.json")).ok();
     let keeper = measures::keeper(routes.as_deref());
     let owner = keeper.as_deref().unwrap_or(measures::ASKS);
-    all.push(measures::pains(pains.as_deref(), now, owner));
+    all.push(measures::pains(pains.as_deref(), read_at, owner));
     let outcomes = tail(
         &state_home.join("pi/agentic-harness.pi/priority-workflow/outcomes.jsonl"),
         RECORD_READ,
@@ -686,11 +686,11 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
     measures::spent::beside(collection.as_deref(), &landed, measures::ASKS)
 }
 
-/// What spend-watch's collection says at `now` of budgets: those billed
-/// under what they logged, and those sessions couldn't draw on. It
-/// rewrites its collection only when its text changes, so its heartbeat,
-/// not the file's time, says whether it's current.
-fn spend_watch_measures(now: i64) -> [Measure; 2] {
+/// What spend-watch's collection says of budgets as it's read: those billed under what they
+/// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
+/// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
+fn spend_watch_measures() -> [Measure; 2] {
+    let now = now_ms() / 1000;
     let collection = spend_watch_file("collection.json");
     let status = spend_watch_file("status.json");
     [
@@ -869,17 +869,17 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
 fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
     let resuming = measures::resuming(measures::hosts_started(now).as_deref(), now);
     // A boot that couldn't be read is said as none, which `reached_here`
-    // takes as every session here reached, not as every one gone: each
-    // owner is asked directly, as before gone owners were passed on. The
-    // journal says so each hour it lasts, since an ended owner's lines
-    // then wait on it.
+    // takes as every session here reached but those that said they ended,
+    // not as every one gone: each owner is asked directly, as before gone
+    // owners were passed on. The journal says so each hour it lasts, since
+    // a crashed owner's lines then wait on it.
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|b| b.trim().to_owned());
     if boot.is_none() {
         eprintln!(
-            "cadence hour: the boot id couldn't be read, so every session here is taken as \
-             reached and no owner's lines are passed on"
+            "cadence hour: the boot id couldn't be read, so every session here but those \
+             that said they ended is taken as reached, and their lines aren't passed on"
         );
     }
     let rosters = mesh.rostered(now);
@@ -918,14 +918,17 @@ fn reached(
 
 /// Whether a session of this machine's is reached, as `reachable` says in
 /// `boot`; with no boot read, nothing says which run in this one, so each
-/// is taken as reached rather than every owner's lines passed on.
+/// is taken as reached rather than every owner's lines passed on. One
+/// whose newest word is that it ended is gone either way, though its pid
+/// may name a process still running.
 fn reached_here(
     presence: &Presence,
     boot: Option<&str>,
     rosters: &Rosters,
     process_exists: impl Fn(u32) -> bool,
 ) -> bool {
-    boot.is_none_or(|boot| reachable(presence, boot, rosters, process_exists))
+    presence.state != "ended"
+        && boot.is_none_or(|boot| reachable(presence, boot, rosters, process_exists))
 }
 
 /// The cell orchestrating the session going by `address`, by its newest
@@ -979,6 +982,7 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::write_whole;
 
     #[test]
     fn a_merges_rounds_go_to_the_session_that_merged_it_not_its_quest() {
@@ -1061,11 +1065,17 @@ mod tests {
             "a session from another boot was reached with the boot read"
         );
         // Each owner is asked directly then, as before gone owners were
-        // passed on, an ended one too: nothing here says it ended this boot.
-        for state in ["busy", "parked", "ended"] {
+        // passed on, unless its newest word is that it ended.
+        for state in ["busy", "parked"] {
             assert!(
                 reached_here(&presence(state, "then", false), None, &held, up),
                 "with no boot read, a {state} session here was judged gone"
+            );
+        }
+        for (boot, why) in [(None, "with no boot read"), (Some("now"), "its pid alive")] {
+            assert!(
+                !reached_here(&presence("ended", "now", false), boot, &held, |_| true),
+                "a session here that said it ended was reached, {why}"
             );
         }
     }
@@ -1241,7 +1251,8 @@ mod tests {
         let kept_at = dir.path().join("hour.json");
         let record = r#"{"open": ["the backup ran twice"]}"#;
         let ask = || ("ABC123".to_owned(), "whose words?".to_owned());
-        let failed = send_claims_and_keep(&mesh, Ok(vec![ask(), ask()]), &kept_at, record)
+        let keep = || write_whole(&kept_at, record);
+        let failed = send_claims_and_keep(&mesh, Ok(vec![ask(), ask()]), keep)
             .expect_err("a claim's ask went with no folder to go to");
         assert_eq!(
             failed.to_string().matches("to ABC123").count(),
@@ -1259,8 +1270,7 @@ mod tests {
         let folder = dir.path().join("mesh-workflow/messages");
         fs::create_dir_all(&folder).expect("the messages folder");
         fs::remove_file(&kept_at).expect("the last hour taken away");
-        send_claims_and_keep(&mesh, Ok(vec![ask()]), &kept_at, record)
-            .expect("the claim's ask went");
+        send_claims_and_keep(&mesh, Ok(vec![ask()]), keep).expect("the claim's ask went");
         assert_eq!(
             fs::read_dir(&folder).expect("the messages read").count(),
             1,
@@ -1271,7 +1281,7 @@ mod tests {
         // A ledger that wasn't kept sends nothing, and the hour is kept.
         fs::remove_file(&kept_at).expect("the last hour taken away");
         let unkept = Err(io::Error::other("the disk is full"));
-        let failed = send_claims_and_keep(&mesh, unkept, &kept_at, record)
+        let failed = send_claims_and_keep(&mesh, unkept, keep)
             .expect_err("a ledger that wasn't kept read as kept");
         assert!(
             failed.to_string().contains("the disk is full"),
@@ -1286,6 +1296,83 @@ mod tests {
             kept_at.exists(),
             "a ledger that wasn't kept left the hour unkept"
         );
+    }
+
+    #[test]
+    fn a_gone_owner_s_question_goes_on_and_its_lines_stay_the_owner_s_marked_asked() {
+        let now = now_ms() / 1000;
+        let line = |key: &str, owner: &str| -> findings::Entry {
+            serde_json::from_value(serde_json::json!({
+                "key": key, "owner": owner, "first": "2026-11-26",
+                "last": "2026-11-26", "last_to": now, "due": 0,
+                "words": "as read", "axis": "slips", "evidence": "",
+                "fell_when": "", "open": true, "told": null, "late": false,
+                "kind": "drag",
+            }))
+            .expect("a line the test writes")
+        };
+        let before = vec![line("hour:a", "ABC123"), line("hour:b", "DEF456")];
+        let asks: Vec<(String, String)> = ["ABC123", "DEF456"]
+            .iter()
+            .map(|owner| ((*owner).to_owned(), format!("cadence hour: {owner}'s.")))
+            .collect();
+        let dir = tempfile::tempdir().expect("a folder for the test");
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        let folder = dir.path().join("mesh-workflow/messages");
+        fs::create_dir_all(&folder).expect("the messages folder");
+        let at = dir.path().join("findings.jsonl");
+        // ABC123 is gone and orchestrated by ORCH0A, which the mesh reaches.
+        let reached = |address: &str| address != "ABC123";
+        let whom = |owner: &str, text: &str| {
+            let over = (owner == "ABC123").then_some("ORCH0A");
+            put::reach(owner, text, reached, over, "HOUR00")
+        };
+        let mut ledger = before.clone();
+        ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &at, now).expect("both went");
+        let kept = findings::read(&at).expect("the ledger read");
+        // Checked first, so a ledger kept empty can't pass the loop
+        // (#7554's round, F17).
+        let mut keys: Vec<&str> = kept.iter().map(|e| e.key.as_str()).collect();
+        keys.sort_unstable();
+        let mut asked: Vec<&str> = before.iter().map(|e| e.key.as_str()).collect();
+        asked.sort_unstable();
+        assert!(
+            keys.len() == 2 && keys == asked,
+            "both lines weren't kept: {keys:?}"
+        );
+        for entry in kept {
+            let [id] = entry.asked.as_slice() else {
+                panic!(
+                    "{} was kept with {:?}, not its question",
+                    entry.key, entry.asked
+                );
+            };
+            let sent: crate::mesh::Message = serde_json::from_str(
+                &fs::read_to_string(folder.join(format!("{id}.json"))).unwrap_or_default(),
+            )
+            .unwrap_or_else(|err| panic!("{}'s question {id} wasn't sent: {err}", entry.key));
+            let (to, says) = match entry.owner.as_deref() {
+                Some("ABC123") => ("@ORCH0A", "For ABC123, whose session"),
+                _ => ("@DEF456", "cadence hour: DEF456's."),
+            };
+            assert!(
+                sent.to == [to] && sent.text.contains(says),
+                "{}'s question went to {:?} saying {:?}, not to {to} saying {says:?}",
+                entry.key,
+                sent.to,
+                sent.text
+            );
+            assert_eq!(
+                entry.owner.as_deref(),
+                before
+                    .iter()
+                    .find(|b| b.key == entry.key)
+                    .and_then(|b| b.owner.as_deref()),
+                "a line passed on changed its owner"
+            );
+        }
     }
 
     #[test]

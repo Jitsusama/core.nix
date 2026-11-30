@@ -609,18 +609,26 @@ fn lines(text: &str) -> Vec<String> {
 /// run stopped counting. What main moved in the change's files is caught
 /// by the files it shares, not by the id.
 fn patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
-    patch_of(repo, base, head, &["--unified=0"], "--stable")
+    patch_of(repo, (base, head), &["--unified=0"], "--stable", &[])
 }
 
 /// The id `git patch-id` gives, taken `kind`, of the diff from `base` to
-/// `head` with `options`.
-fn patch_of(repo: &Path, base: &str, head: &str, options: &[&str], kind: &str) -> Option<String> {
+/// `head` with `options`, over the `paths` named, or every path when none
+/// are.
+fn patch_of(
+    repo: &Path,
+    (base, head): (&str, &str),
+    options: &[&str],
+    kind: &str,
+    paths: &[&str],
+) -> Option<String> {
     let diff = Command::new("git")
         .arg("-C")
         .arg(repo)
         .arg("diff")
         .args(options)
-        .args([base, head])
+        .args([base, head, "--"])
+        .args(paths)
         .output()
         .ok()
         .filter(|ran| ran.status.success())?

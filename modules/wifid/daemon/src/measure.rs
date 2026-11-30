@@ -54,6 +54,7 @@ use crate::moves::Back;
 use crate::nl80211::{Nl80211, Station};
 use crate::service::Ask;
 use crate::state::{Joined, State};
+use crate::worse::Worse;
 
 /// How far back an access point's figures reach: long enough for a p95 of
 /// one echo a second to mean something, short enough to follow a move to
@@ -443,6 +444,7 @@ pub async fn follow(
     calling: watch::Receiver<Calling>,
     asks: mpsc::Sender<Ask>,
     mut learned: Learned,
+    mut worse: Worse,
 ) {
     let mut echoers: HashMap<String, Echoers> = HashMap::new();
     let mut choosers: HashMap<String, Chooser> = HashMap::new();
@@ -467,7 +469,7 @@ pub async fn follow(
                 let (now, booted) = awake_at(&mut clocks, reading(), &mut measures, &mut choosers);
                 if calling.borrow().on(now) {
                     for on in &joined {
-                        let chooser = chooser_of(&mut choosers, on);
+                        let chooser = chooser_of(&mut choosers, &mut worse, on, booted);
                         let with = (&asks, &state, &back);
                         moves::give_way(chooser, (now, booted), on, &measures, with);
                     }
@@ -490,7 +492,7 @@ pub async fn follow(
                     println!("<6>{}", said(&on, (&best, &carried), video, call));
                     let around = state.borrow().around(&on.card);
                     learn_from(&mut learned, &on, &carried, &around, (booted.since_boot(), hour));
-                    let chooser = chooser_of(&mut choosers, &on);
+                    let chooser = chooser_of(&mut choosers, &mut worse, &on, booted);
                     if let Some(minute) = measures.minute_of(&on.point, now) {
                         chooser.took_minute(booted, &on.point, &minute);
                     }
@@ -502,6 +504,7 @@ pub async fn follow(
                         (&asks, &state, &back),
                         call,
                     );
+                    keep_found_worse(&mut worse, &on.card, chooser);
                 }
             }
             Some(answer) = came.recv() => {
@@ -518,7 +521,7 @@ pub async fn follow(
                 let Some(carried) = measures.of(&on.point, now) else {
                     continue;
                 };
-                let chooser = chooser_of(&mut choosers, &on);
+                let chooser = chooser_of(&mut choosers, &mut worse, &on, booted);
                 chooser.looked_over(booted);
                 moves::choose(
                     chooser,
@@ -528,6 +531,7 @@ pub async fn follow(
                     (&asks, &state, &back),
                     call,
                 );
+                keep_found_worse(&mut worse, &on.card, chooser);
             }
         }
     }
@@ -554,11 +558,37 @@ fn keep_with_cards(
 
 /// The chooser of the card `on` names, made for a card first found, and
 /// started afresh for one found on another network than it was last
-/// (`Chooser::on_network`).
-fn chooser_of<'a>(choosers: &'a mut HashMap<String, Chooser>, on: &Joined) -> &'a mut Chooser {
-    let chooser = choosers.entry(on.card.clone()).or_default();
-    chooser.on_network(&on.network);
+/// (`Chooser::on_network`). One first made takes in the points its card
+/// found worse before wifid restarted, `now` on the boot clock, and says
+/// each (worse.rs).
+fn chooser_of<'a>(
+    choosers: &'a mut HashMap<String, Chooser>,
+    worse: &mut Worse,
+    on: &Joined,
+    now: boot::Instant,
+) -> &'a mut Chooser {
+    let chooser = choosers.entry(on.card.clone()).or_insert_with(|| {
+        let mut chooser = Chooser::default();
+        let taken = worse.take_in(&on.card, &mut chooser, now);
+        for said in taken.forgotten {
+            eprintln!("<4>wifid {said}");
+        }
+        for said in taken.kept {
+            println!("<6>{said}");
+        }
+        chooser
+    });
+    chooser.on_network(&on.network, on.trusted);
     chooser
+}
+
+/// Keeps what the card's chooser found worse on a trusted network past a
+/// restart, where that changed, saying a write that fails: the next
+/// change writes them all again.
+fn keep_found_worse(worse: &mut Worse, card: &str, chooser: &mut Chooser) {
+    if let Err(error) = worse.keep(card, chooser) {
+        eprintln!("<4>can't keep the access points {card} found worse: {error}");
+    }
 }
 
 /// Hands what came back of a move to its card's chooser, and gives back

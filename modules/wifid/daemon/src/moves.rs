@@ -636,7 +636,7 @@ fn firm_for(lasts: Duration, on: &str) -> String {
 /// hours, and in hours from there, with the minutes past them, as one set
 /// at a back is a whole number of hours and what's left of it when a
 /// move misses its point is not.
-fn how_long(lasts: Duration) -> String {
+pub fn how_long(lasts: Duration) -> String {
     let minutes = lasts.as_secs() / 60;
     if minutes < 120 {
         return format!("{minutes} minutes");

@@ -14,14 +14,16 @@ use crate::tracking::Tracking;
 
 /// Joel's dates at risk and the list's own, from the asks list `asks` at
 /// `now`: every core change they wait on asked of cadence's clone `core`
-/// at once, and a branch of the zone's gate's record under `state_home`.
-/// The changes are found first by a pass that reads none, of core or of
+/// at once, and a branch of the zone's gate's record under `state_home`,
+/// its lines' age judged by the clock as it was read, since the hour may
+/// have run for minutes before it. The changes are found first by a pass that reads none, of core or of
 /// the zone, since which pieces wait doesn't hang on what a change
 /// shares, and so no reason a branch is unread is said twice. The heads
 /// of changes no longer asked of are let go after.
 pub(super) fn dates_at_risk(state_home: &Path, core: &Path, asks: &str, now: i64) -> [Measure; 2] {
     let refusals = fs::read_to_string(state_home.join(REFUSALS)).ok();
-    let of_world = |branch: &str| drifted(refusals.as_deref(), branch, now);
+    let read_at = crate::now_ms() / 1000;
+    let of_world = |branch: &str| drifted(refusals.as_deref(), branch, read_at);
     let wanted = RefCell::new(BTreeSet::new());
     let wants = |number: u32| -> Shared {
         wanted.borrow_mut().insert(number);
