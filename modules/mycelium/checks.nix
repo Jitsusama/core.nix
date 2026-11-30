@@ -691,10 +691,11 @@ in
   # they part, core ships a mycelium its gate never built on that toolchain,
   # and builds it rather than fetching it. Read from mycelium's own lock,
   # which the follows leaves unread, against the nixpkgs core hands mycelium,
-  # so dropping the follows for an urgent fix passes. The package must run no
-  # tests, as it builds or after it installs: wherever no cache holds it, as
-  # on every system but x86_64-linux, core builds it, and its tests' timing
-  # bars fail on busy builders (mycelium's gate refuses tests as it builds).
+  # so a dropped follows passes too (take-new-inputs, step 2, puts it back).
+  # The package must run no tests, as it builds or after it installs:
+  # wherever no cache holds it, as on every system but x86_64-linux, core
+  # builds it, and its tests' timing bars fail on busy builders (mycelium's
+  # gate refuses tests as it builds).
   # It reads the package of the system checking alone, and covers core's lock
   # alone, not a machine that follows mycelium's main through update-to-main.
   # Stand-ins prove the reading follows the root's own nixpkgs, and that a

@@ -56,9 +56,10 @@ judgement, which is why this is a skill and not a script.
    - When this branch is dropped, or the net reverts its merge, move
      mycelium's lock back to core's nixpkgs through its gate, or every
      later mycelium lock in core fails the check.
-   - When an urgent fix dropped mycelium's `inputs.nixpkgs.follows` in
-     `flake.nix` (When It's Urgent), put it back here, since the check
-     passes without it.
+   - When mycelium's `inputs.nixpkgs.follows` is missing from
+     `flake.nix`, put it back here, since the check passes without it:
+     mycelium is then built on its own lock's nixpkgs, which may lack
+     the fixes core's carries.
 
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
@@ -137,56 +138,12 @@ OpenSSH, systemd, a browser, the Nix daemon) doesn't wait for the weekend.
 Take only that input, or only the kernel's point release, and if
 it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
 mycelium's own gate, about half an hour, and core takes mycelium's main
-with it, whose every commit passed that gate.
-
-When that gate can't pass in time, read what mycelium would ship from
-with the follows dropped: its own lock, at the commit core's lock names,
-on each system core builds. A Rust binary carries std and anything else
-linked statically, which its runtime closure doesn't list, so read the
-derivation's closure. Run it in core's checkout; it stops at a system it
-can't read, so a short list never passes for a whole one:
-
-```sh
-(
-  set -euo pipefail
-  rev=$(nix eval --impure --raw --expr \
-    '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.mycelium.locked.rev')
-  for system in x86_64-linux aarch64-linux aarch64-darwin; do
-    drv=$(nix eval --impure --raw --expr \
-      "(builtins.getFlake \"github:Jitsusama/mycelium/$rev\").packages.$system.default.drvPath")
-    echo "== $system $drv"
-    nix path-info -r "$drv"
-  done
-)
-```
-
-Look in each list for the package the fix is in, by its name and
-version. Any hit means waiting for mycelium's gate, fixing there what
-fails, even one only a fetcher's tools hold: OpenSSL is in it through
-curl fetching sources, though mycelium links none, and the list can't
-tell the two apart. It holds no OpenSSH, browser or Nix daemon, so a fix
-in one of those takes the escape. When the fix is in none of it, drop
-`inputs.nixpkgs.follows` from mycelium in `flake.nix` for the fix, with
-a comment beside it naming the fix and the rev read. Then relock with
-mycelium's own nixpkgs, since a plain `nix flake lock` takes nixpkgs'
-newest instead:
-
-```sh
-rev=$(nix eval --impure --raw --expr \
-  '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.mycelium.locked.rev')
-nix flake lock --override-input mycelium/nixpkgs "github:NixOS/nixpkgs/$(nix eval --impure \
-  --raw --expr "(builtins.getFlake \"github:Jitsusama/mycelium/$rev\").inputs.nixpkgs.rev")"
-```
-
-Core then ships the gated mycelium at the rev the loop read, on its own
-nixpkgs, which the check accepts. The check passes a dropped follows, so
-as not to block this escape, and so passes any mycelium lock while it's
-dropped: a change that moves mycelium's rev then, lock-follows' among
-them, reads the closures again at the new rev and relocks the same way
-before it merges. The fix's own change dates the follows' return, and
-the next take's step 2 puts it back before it merges. And if
-`merge-net needs` names no VM test, `changed-checks` alone gates it
-([docs/delivery.md][delivery]).
+with it, whose every commit passed that gate. When that gate fails, fix
+there what fails, as step 2 says. There's no way past it: any would ship
+either a mycelium no gate built on the new nixpkgs, or one on the old
+nixpkgs, which may lack the fix, where proving it doesn't is a reading
+by hand that fails open. And if `merge-net needs` names no VM test,
+`changed-checks` alone gates it ([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md
 [kernel]: ../../../docs/kernel.md
