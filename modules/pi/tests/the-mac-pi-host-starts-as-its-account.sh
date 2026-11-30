@@ -305,7 +305,7 @@ for shell in "$@"; do
   expect_like PI_HOST_PROOF '^/nix/store/'
   # The call probe the host's own restart waits out, then the machine's, as
   # the harness reads them: its % single, as only systemd would double it.
-  expect_like PI_HOST_RESTART_WAITS_ON '^\[\{"run":\["/nix/store/[^"]*/bin/a-call-is-on"\],"while":"a call is on"\},\{"run":\["/bin/a-meeting-is-near","/Users/someone/100% kept"\],"while":"a meeting is near"\}\]$'
+  expect_like PI_HOST_RESTART_WAITS_ON '^\[\{"run":\["/etc/profiles/per-user/someone/bin/a-call-is-on"\],"while":"a call is on"\},\{"run":\["/bin/a-meeting-is-near","/Users/someone/100% kept"\],"while":"a meeting is near"\}\]$'
   for loads_code in NODE_OPTIONS NODE_PATH NODE_COMPILE_CACHE LD_PRELOAD LD_AUDIT \
     LD_LIBRARY_PATH OPENSSL_CONF OPENSSL_MODULES; do
     if grep -qz "^${loads_code}=" "${work}/environment"; then

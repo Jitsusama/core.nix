@@ -30,6 +30,8 @@ let
       "two"
     ];
   };
+  # Where a node reads its realm's vias, less the realm's name.
+  viasAt = "/home/someone/.config/mycelium/vias";
   ssh = [
     "--ssh"
     "one"
@@ -239,16 +241,19 @@ let
           (linux (links // { easesOnto = onto; })).systemd.user.services.mycelium.Service.ExecStart;
     in
     builtins.deepSeq words words;
-  # The home realm's node for a machine naming one via, forced whole so a
-  # value the option's type refuses fails here.
+  # The home realm's node for a machine naming one via, and the file of vias
+  # it reads, forced whole so a value the option's type refuses fails here.
   viaNode =
     via:
     let
-      words =
-        toString
-          (linux (links // { vias = [ via ]; })).systemd.user.services.mycelium.Service.ExecStart;
+      account = linux (links // { vias = [ via ]; });
+      words = toString account.systemd.user.services.mycelium.Service.ExecStart;
+      file = account.xdg.configFile."mycelium/vias-personal".text;
     in
-    builtins.deepSeq words words;
+    builtins.deepSeq [
+      words
+      file
+    ] "${words}\n${file}";
   # The same for a machine naming one provider's program.
   providerNode =
     program:
@@ -312,6 +317,17 @@ let
   # the text forgets it was built from that path; the words are the same.
   read = text: builtins.fromJSON (builtins.unsafeDiscardStringContext text);
   declared = bare: read (bare { declares = declaring; }).xdg.configFile."mycelium/declared.json".text;
+  # Whether a machine's node asks a-call-is-on by the root-written profile's
+  # link, so a new store path for it restarts no node, and its account's
+  # packages hold what the link names.
+  callByLink =
+    bare:
+    let
+      inherit ((bare { declares = declaring; }).home) packages username;
+      isProbe = p: (p.meta.mainProgram or null) == "a-call-is-on";
+    in
+    lib.head (declared bare).probes.call.run == "/etc/profiles/per-user/${username}/bin/a-call-is-on"
+    && lib.any isProbe packages;
   # A machine within another, and the host it runs in, each naming the other.
   declaredAs =
     extra: read (linux { declares = declaring // extra; }).xdg.configFile."mycelium/declared.json".text;
@@ -562,7 +578,10 @@ in
           toString macEasing
         )
         && lib.hasInfix "--eases --eases-sleep /home/someone/.local/state/pi/agentic-harness.pi/park-workflow/ease" sleepingNode
-        && lib.hasInfix "--ssh one --ssh two --via /bin/cell:cell-1 --waiting" (viaNode "/bin/cell:cell-1")
+        && lib.hasInfix "--ssh one --ssh two --vias-file ${viasAt}-personal --waiting" (
+          viaNode "/bin/cell:cell-1"
+        )
+        && lib.hasSuffix "\n/bin/cell:cell-1\n" (viaNode "/bin/cell:cell-1")
         && lib.all (wrong: !(builtins.tryEval (viaNode wrong)).success) [
           "cell:cell-1"
           "/bin/cell:"
@@ -579,7 +598,7 @@ in
           "/bin/cell:make"
           "/bin/cell-%h"
         ]
-        && lib.hasInfix "--ssh two --via /bin/cell:cell-2 --provider /bin/cell --waiting" (
+        && lib.hasInfix "--ssh two --vias-file ${viasAt}-other --provider /bin/cell --waiting" (
           toString
             (linux (
               both
@@ -866,7 +885,7 @@ in
           carryingAloneNode
           (ontoNode [ "tern" ])
           apartAgentsNode
-          (viaNode "/bin/cell:cell-1")
+          (lib.head (lib.splitString "\n" (viaNode "/bin/cell:cell-1")))
           (providerNode "/bin/cell")
           (toString bothFlowing.mycelium.Service.ExecStart)
           (toString bothFlowing.mycelium-other.Service.ExecStart)
@@ -1548,7 +1567,7 @@ in
   # One that declares nothing has no file, which mycelium reads as unknown.
   mycelium-declares-what-a-machine-says =
     holds "mycelium-declares-what-a-machine-says"
-      "What a machine declares, its probes of either kind included, isn't written in mycelium's shape, its node doesn't say whether a call is on there with a-call-is-on asked about that machine alone, a held session's outlives isn't each system's, a fence it doesn't say is written, whether pi fences itself isn't written only when a Mac says so beside its fences or isn't refused on Linux, doors it accepts for another machine aren't or take a machine no realm could name, an agent's run in a fenced or strict fence isn't said to start through its system's launcher, an unfenced one's is, one is when runs are refused, a machine of either system can't declare every fence, a machine kept lively doesn't say its ceiling, a memory_full or io_full of 0 and the groups io_full is read from included, one not kept lively says one or one naming no groups names some, or a machine declaring nothing gets a file anyway."
+      "What a machine declares, its probes of either kind included, isn't written in mycelium's shape, its node doesn't say whether a call is on there with a-call-is-on asked about that machine alone and named by the root-written profile's link, which holds it, rather than a store path, a held session's outlives isn't each system's, a fence it doesn't say is written, whether pi fences itself isn't written only when a Mac says so beside its fences or isn't refused on Linux, doors it accepts for another machine aren't or take a machine no realm could name, an agent's run in a fenced or strict fence isn't said to start through its system's launcher, an unfenced one's is, one is when runs are refused, a machine of either system can't declare every fence, a machine kept lively doesn't say its ceiling, a memory_full or io_full of 0 and the groups io_full is read from included, one not kept lively says one or one naming no groups names some, or a machine declaring nothing gets a file anyway."
       (
         declared linux == {
           reach = [ "internet" ];
@@ -1573,6 +1592,8 @@ in
             "a-call-is-on"
             "--here"
           ]
+        && callByLink linux
+        && callByLink mac
         && (declared mac).outlives == [ ]
         && !((declared linux) ? within)
         && !((declared linux) ? hosts)
@@ -2264,7 +2285,7 @@ in
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -2358,6 +2379,48 @@ in
             && !(node.Unit ? PartOf)
             && !(node.Unit ? BindsTo)
             && !(node.Unit ? Requires);
+          # A kept node roots what its start names, under its own name in
+          # the state folder, from a file holding its start word for word,
+          # so every store path the start names is kept; a failed or stuck
+          # root never stops it starting, and its stop lets the root go.
+          roots =
+            services: name:
+            let
+              service = services.${name}.Service;
+              root = toString (service.ExecStartPre or "");
+              free = toString (service.ExecStopPost or "");
+              running = "%S/mycelium/${name}.running";
+              start = machine.pkgs.writeText "${name}-holds" (toString service.ExecStart);
+              said = "/bin/nix-store --add-root ${running} --realise ${start}";
+            in
+            lib.hasPrefix "-/nix/store/" root
+            && lib.hasInfix "/bin/timeout -k 5 30 /nix/store/" root
+            && lib.hasSuffix said root
+            && lib.hasPrefix "-/nix/store/" free
+            && lib.hasSuffix "/bin/rm -f ${running}" free;
+          # The node's service with ITS words over its own, which `roots`
+          # must refuse, so it is shown to read each step it is given.
+          unrooted =
+            its:
+            let
+              services = home.systemd.user.services;
+              node = services.mycelium;
+            in
+            !roots (
+              services
+              // {
+                mycelium = node // {
+                  Service = its node.Service;
+                };
+              }
+            ) "mycelium";
+          # The node's root step rewritten by EDIT, which `roots` must refuse.
+          unrootedFrom =
+            edit:
+            let
+              rooting = node: node // { ExecStartPre = edit (toString node.ExecStartPre); };
+            in
+            unrooted rooting;
           # The node's unit with ITS words over its own, which `kept` must
           # refuse, so it is shown to read each word it is given.
           unkept =
@@ -2938,7 +3001,12 @@ in
           # without them, which mycelium reads as lending no model, and
           # warned of rather than refused, so the machine still evaluates.
           uncapped = lending // {
-            vms = [ (removeAttrs vm [ "usd_a_day" ]) ];
+            vms = [
+              (removeAttrs vm [
+                "usd_a_day"
+                "hands"
+              ])
+            ];
             budgets = lending.budgets // {
               models = removeAttrs lending.budgets.models [ "prices" ];
             };
@@ -3012,8 +3080,8 @@ in
               };
             };
           };
-          # The same machine handed the models budget, which lends models
-          # from it as surely as a budget it borrows through.
+          # The same machine handed the models budget, refused with no
+          # usd_a_day, since its calls skip the lender's caps.
           handsModels = forgeOnly // {
             vms = [
               (
@@ -3052,6 +3120,16 @@ in
         && kept home.systemd.user.services "mycelium-other"
         && kept bothLinux "mycelium"
         && kept bothLinux "mycelium-other"
+        # Each kept node roots what it starts with, which no generation
+        # keeps once five newer ones and a collection have passed.
+        && roots home.systemd.user.services "mycelium"
+        && roots home.systemd.user.services "mycelium-other"
+        && roots bothLinux "mycelium"
+        && roots bothLinux "mycelium-other"
+        && unrooted (service: removeAttrs service [ "ExecStopPost" ])
+        && unrootedFrom (lib.removePrefix "-")
+        && unrootedFrom (lib.replaceStrings [ "-k 5 " ] [ "" ])
+        && unrooted (service: service // { ExecStart = "${toString service.ExecStart} --more"; })
         && unkept (unit: removeAttrs unit [ "X-SwitchMethod" ])
         && unkept (unit: unit // { X-SwitchMethod = "restart"; })
         && unkept (unit: unit // { X-RestartIfChanged = true; })
@@ -3116,7 +3194,8 @@ in
         && warnsOf unpriced "${budgetWarned},"
         && warnsOf alsoModels "jitsusama.mycelium.lend.vms' agents- names no usd_a_day"
         && !warnsOf forgeOnly vmWarned
-        && warnsOf handsModels "jitsusama.mycelium.lend.vms' agents- names no usd_a_day"
+        && refuses handsModels "jitsusama.mycelium.lend.vms hands a budget to a machine naming no usd_a_day"
+        && takes (handsModels // { vms = map (machine: machine // { usd_a_day = 5; }) handsModels.vms; })
         && !warnsOf forgeOnly "jitsusama.mycelium.lend.budgets.forge"
         # Each lend warned of still meets every assertion, so its machine
         # builds and lends what it can.
@@ -3126,7 +3205,6 @@ in
           unpriced
           alsoModels
           forgeOnly
-          handsModels
         ]
         &&
           lendWarned lending == [

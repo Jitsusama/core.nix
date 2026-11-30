@@ -29,7 +29,7 @@ pub enum Flowing {
     /// a screen share's.
     Call,
     /// Seen only while a typed turn could go as video, so maybe its model
-    /// calls' alone, or a call's a-call-is-on didn't hear. Read as a call,
+    /// calls' alone, or a call calls-heard didn't hear. Read as a call,
     /// every typed turn would pass for one (model calls ahead round 2's
     /// F31), and a call seen could no longer show as one.
     Typed,

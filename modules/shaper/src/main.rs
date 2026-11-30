@@ -67,7 +67,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::net::SocketAddrV4;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitCode, Stdio};
+use std::process::{Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
@@ -1166,40 +1166,45 @@ fn local(shaped: &BTreeMap<String, Shaped>, vpns: &BTreeMap<String, Vpn>) -> cla
     local
 }
 
-/// How often the shaper asks whether a call is on: a-call-is-on reads each
-/// account's PipeWire in about 40 ms, so asking costs about 2% of a core,
-/// and a call goes as best effort for at most this long after it starts.
+/// How often the shaper reads whether a call is on: each account's
+/// calls-heard keeps its answer in a file (modules/calls/src/heard.rs), so
+/// a read costs next to nothing, and a call goes as best effort for at
+/// most this long after calls-heard writes that it started.
 const CALL_EVERY: Duration = Duration::from_secs(2);
 
-/// How long a-call-is-on may go unanswered before no call is taken to be
+/// How old an account's calls-heard file may be and still say what it
+/// says: calls-heard writes it every two seconds, so one older than five
+/// of those has stopped, and the account can't tell.
+const HEARD_STALE: Duration = Duration::from_secs(10);
+
+/// The file calls-heard keeps in each account's runtime folder.
+const HEARD: &str = "calls-heard";
+
+/// The first uid NixOS gives a person rather than a service.
+const FIRST_PERSON: u32 = 1000;
+
+/// How long calls-heard may go unanswered before no call is taken to be
 /// on: a call held through a few missed answers keeps its marks, while one
 /// left on for good would put apps' UDP in the video tin and hold the
 /// download for a call that ended (download hold round 1's F20). A call
 /// so ended may still be on, so the VPN's pin starts no round of probes
-/// until a-call-is-on answers again (download hold round 2's F2 and F20).
+/// until calls-heard answers again (download hold round 2's F2 and F20).
 const CALL_UNSURE: Duration = Duration::from_secs(60);
 
-/// How long a-call-is-on may take before it's stopped and taken as unable
-/// to answer. It takes about 40 ms, and two seconds more while something
-/// records, since it counts a recording that goes on (a-call-is-on's
-/// `STARTS_AFTER`), so one past ten has hung, as on a PipeWire that
-/// doesn't answer.
-const CALL_LONGEST: Duration = Duration::from_secs(10);
-
-/// Whether a call is on in any account, as a-call-is-on last said, since
+/// Whether a call is on in any account, as calls-heard last said, since
 /// when it hasn't answered, whether a call was taken to have ended for its
-/// silence, and the asking under way.
+/// silence, and the reading.
 #[derive(Default)]
 struct Call {
     on: bool,
     unsure: Option<Instant>,
     unheard: bool,
-    asking: Asking,
+    hearing: Hearing,
 }
 
 impl Call {
     /// Takes what asking whether a call is on gave this step, `heard`:
-    /// none while no answer has come, and otherwise a-call-is-on's answer,
+    /// none while no answer has come, and otherwise calls-heard's answer,
     /// none within it where it couldn't tell. It says so in the journal
     /// when the answer changes, and gives the `calling` set's members.
     /// When it can't tell, what was last known stands, for under
@@ -1215,7 +1220,7 @@ impl Call {
         classes::calling(self.on)
     }
 
-    /// Takes a-call-is-on's answer at `now`, none where it couldn't tell,
+    /// Takes calls-heard's answer at `now`, none where it couldn't tell,
     /// and gives the journal's line when whether a call is on changes.
     /// What was last known stands through answers missed for under
     /// `CALL_UNSURE`, and a call is taken to have ended after that. The
@@ -1229,7 +1234,7 @@ impl Call {
             let since = *self.unsure.get_or_insert(now);
             if !self.on {
                 return first.then_some(
-                    "a-call-is-on can't answer, so a call may be on, and typed turns go as \
+                    "calls-heard can't answer, so a call may be on, and typed turns go as \
                      best effort until it answers",
                 );
             }
@@ -1239,7 +1244,7 @@ impl Call {
             self.on = false;
             self.unheard = true;
             return Some(
-                "a-call-is-on hasn't answered for a minute, so no call is taken to be on, \
+                "calls-heard hasn't answered for a minute, so no call is taken to be on, \
                  and the VPN's pin starts no round of probes until it answers",
             );
         };
@@ -1247,10 +1252,10 @@ impl Call {
         let was_unheard = std::mem::take(&mut self.unheard);
         if on == self.on {
             return if was_unheard {
-                Some("a-call-is-on answers again with no call on, so the pin's rounds go again")
+                Some("calls-heard answers again with no call on, so the pin's rounds go again")
             } else if was_unsure && !on {
                 Some(
-                    "a-call-is-on answers again with no call on, so typed turns go as video \
+                    "calls-heard answers again with no call on, so typed turns go as video \
                      again",
                 )
             } else {
@@ -1265,17 +1270,17 @@ impl Call {
         })
     }
 
-    /// Whether a call may be on: one a-call-is-on said is on, or one taken
+    /// Whether a call may be on: one calls-heard said is on, or one taken
     /// to have ended only because it stopped answering.
     fn may_be_on(&self) -> bool {
         self.on || self.unheard
     }
 
     /// Whether a call may be on, for where a typed turn goes: as
-    /// `may_be_on`, and too from the first answer a-call-is-on misses with
+    /// `may_be_on`, and too from the first answer calls-heard misses with
     /// no call known until it answers again. Sent as video meanwhile, a
     /// typed turn would go beside a call nothing sees for as long as
-    /// a-call-is-on stays broken, and as best effort it goes as it did
+    /// calls-heard stays broken, and as best effort it goes as it did
     /// before typed turns went as video. The VPN's pin keeps to
     /// `may_be_on`, unchanged, holding its rounds off only for a call it
     /// knew of that went silent.
@@ -1284,123 +1289,154 @@ impl Call {
     }
 }
 
-/// a-call-is-on while it runs, from when, when it was last started, and
-/// why it last couldn't answer. The shaper never waits for it: while a
-/// program records, a-call-is-on takes two seconds to answer, and waited
-/// on, it would hold the shaper's 200 ms steps through every call (shaper
-/// hears calls round 1's F13).
+/// When each account's calls-heard was last read, and why it last couldn't
+/// tell. The shaper asked a-call-is-on as root, which became each account
+/// to ask its PipeWire, so it held the capabilities to become anyone, and a
+/// PipeWire that hung left a pw-dump it couldn't stop (shaper hears calls
+/// async's F1 and F3). Now each account follows its own PipeWire and keeps
+/// the answer in a file, and the shaper only reads it.
 #[derive(Default)]
-struct Asking {
-    running: Option<(Child, Instant)>,
-    started: Option<Instant>,
+struct Hearing {
+    read: Option<Instant>,
     why: Option<String>,
 }
 
-/// What asking whether a call is on gave at a step.
+/// What reading whether a call is on gave at a step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Answer {
-    /// a-call-is-on still runs, or isn't due to be asked.
+    /// It isn't due to be read.
     Awaited,
-    /// a-call-is-on answered: whether a call is on, or none where it
-    /// couldn't tell.
+    /// It was read: whether a call is on, or none where it couldn't tell.
     Said(Option<bool>),
 }
 
-impl Asking {
-    /// What asking gave at `now`. It starts a-call-is-on, by `start`, once
-    /// `CALL_EVERY` has passed since it last started, takes its answer in
-    /// a later step once it has exited, and stops one that has run
-    /// `CALL_LONGEST`, which couldn't tell.
-    fn poll(&mut self, now: Instant, start: impl FnOnce() -> io::Result<Child>) -> Answer {
-        if let Some((child, since)) = &mut self.running {
-            let (on, why) = match child.try_wait() {
-                Ok(Some(status)) => match meaning(status.code()) {
-                    Some(on) => (Some(on), None),
-                    None => (None, Some(said_on(child))),
-                },
-                Ok(None) if now.saturating_duration_since(*since) < CALL_LONGEST => {
-                    return Answer::Awaited;
-                }
-                Ok(None) | Err(_) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    (
-                        None,
-                        Some(format!("it ran past {}s", CALL_LONGEST.as_secs())),
-                    )
-                }
-            };
-            self.running = None;
-            self.say_why(why);
-            return Answer::Said(on);
-        }
+impl Hearing {
+    /// What reading gave at `now`: `read`'s answer once `CALL_EVERY` has
+    /// passed since it last read, and otherwise nothing new.
+    fn poll(&mut self, now: Instant, read: impl FnOnce() -> Result<bool, String>) -> Answer {
         if self
-            .started
+            .read
             .is_some_and(|at| now.saturating_duration_since(at) < CALL_EVERY)
         {
             return Answer::Awaited;
         }
-        self.started = Some(now);
-        match start() {
-            Ok(child) => {
-                self.running = Some((child, now));
-                Answer::Awaited
-            }
-            Err(error) => {
-                self.say_why(Some(format!("it couldn't start: {error}")));
-                Answer::Said(None)
-            }
-        }
+        self.read = Some(now);
+        let (on, why) = match read() {
+            Ok(on) => (Some(on), None),
+            Err(why) => (None, Some(why)),
+        };
+        self.say_why(why);
+        Answer::Said(on)
     }
 
-    /// Says in the journal why a-call-is-on couldn't answer, once for each
-    /// reason, so the reason it never answered can't hide again (shaper
-    /// hears calls round 1's F18).
+    /// Says in the journal why calls-heard couldn't tell, once for each
+    /// reason, so the reason it never answered can't hide (shaper hears
+    /// calls round 1's F18).
     fn say_why(&mut self, why: Option<String>) {
         if let Some(why) = &why
             && self.why.as_ref() != Some(why)
         {
-            eprintln!("a-call-is-on couldn't answer: {why}");
+            eprintln!("calls-heard can't tell: {why}");
         }
         self.why = why;
     }
 }
 
-/// What a-call-is-on's exit code says: a call is on, none is, or none
-/// where it couldn't tell.
-fn meaning(code: Option<i32>) -> Option<bool> {
-    match code {
-        Some(0) => Some(true),
-        Some(1) => Some(false),
-        _ => None,
+/// What the calls-heard file in an account's runtime folder, `account`,
+/// says at `now`: whether a call is on there, or why it can't tell, or
+/// nothing where the account has no PipeWire to hear. A file older than
+/// `HEARD_STALE`, or dated further ahead than that, or none beside a
+/// PipeWire, can't tell.
+///
+/// The folder is the account's, so it could put a FIFO, a device or a link
+/// where the file goes between a look and an open, and a root shaper that
+/// opened it by path would block its only loop or read what the account
+/// can't (calls heard by account round 1's F1). So the name is opened
+/// first, never following a link nor waiting on a FIFO, and what was
+/// opened is judged by its own metadata; only its first bytes are read.
+fn heard_in(account: &Path, now: SystemTime) -> Option<Result<bool, String>> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = account.join(HEARD);
+    let opened = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY)
+        .open(&file);
+    let opened = match opened {
+        Ok(opened) => opened,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            // Looked at, not followed: the name is the account's too
+            // (round 2's F48).
+            return fs::symlink_metadata(account.join("pipewire-0"))
+                .is_ok()
+                .then(|| Err(format!("{} has PipeWire but no {HEARD}", account.display())));
+        }
+        Err(error) => return Some(Err(format!("{} can't be opened: {error}", file.display()))),
+    };
+    let Ok(meta) = opened.metadata() else {
+        return Some(Err(format!("{} can't be read", file.display())));
+    };
+    if !meta.is_file() {
+        return Some(Err(format!("{} isn't a plain file", file.display())));
     }
-}
-
-/// What a-call-is-on said on its way out, its last line, or that it said
-/// nothing.
-fn said_on(child: &mut Child) -> String {
+    let fresh = meta
+        .modified()
+        .is_ok_and(|at| match now.duration_since(at) {
+            Ok(age) => age <= HEARD_STALE,
+            Err(ahead) => ahead.duration() <= HEARD_STALE,
+        });
+    if !fresh {
+        // The reason carries no age, so a file left stale is said once,
+        // not again at every read (round 1's F2).
+        return Some(Err(format!(
+            "{} wasn't written in the last {}s",
+            file.display(),
+            HEARD_STALE.as_secs()
+        )));
+    }
     let mut said = String::new();
-    if let Some(err) = child.stderr.as_mut() {
-        let _ = err.take(4096).read_to_string(&mut said);
+    if let Err(error) = opened.take(16).read_to_string(&mut said) {
+        return Some(Err(format!("{} can't be read: {error}", file.display())));
     }
-    said.lines()
-        .rev()
-        .find(|line| !line.trim().is_empty())
-        .map_or_else(|| "it said nothing".into(), str::to_owned)
+    Some(match said.trim() {
+        "on" => Ok(true),
+        "off" => Ok(false),
+        _ => Err(format!("{} says neither on nor off", file.display())),
+    })
 }
 
-/// Starts a-call-is-on, which says whether a call is on in any account. It
-/// asks about this machine alone (`--here`), since the `calling` set holds
-/// this machine's own UDP: a call on a laptop beside it would only put
-/// this machine's traffic ahead of the laptop's call on the same uplink.
-fn ask_here(users: &Path) -> io::Result<Child> {
-    Command::new("a-call-is-on")
-        .arg("--here")
-        .arg(users)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
+/// Whether a call is on in any account whose runtime folder is under
+/// `users`, at `now`: on where any says it is, whatever the others can't
+/// tell; otherwise why one can't tell; otherwise no call. Only this
+/// machine's accounts are read, since the `calling` set holds this
+/// machine's own UDP: a call on a laptop beside it would only put this
+/// machine's traffic ahead of the laptop's call on the same uplink.
+fn hear(users: &Path, now: SystemTime) -> Result<bool, String> {
+    let accounts = match fs::read_dir(users) {
+        Ok(accounts) => accounts,
+        // Nobody has logged in, so nobody is on a call (round 1's F8).
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(format!("{} can't be read: {error}", users.display())),
+    };
+    let heard: Vec<Result<bool, String>> = accounts
+        .flatten()
+        // A person's account, not a service's such as the greeter's, which
+        // has a PipeWire but no calls-heard and would leave the shaper
+        // unsure for good (round 1's F25).
+        .filter(|a| {
+            a.file_name()
+                .to_str()
+                .and_then(|n| n.parse::<u32>().ok())
+                .is_some_and(|uid| uid >= FIRST_PERSON)
+        })
+        .filter_map(|a| heard_in(&a.path(), now))
+        .collect();
+    if heard.iter().any(|h| matches!(h, Ok(true))) {
+        return Ok(true);
+    }
+    heard
+        .into_iter()
+        .find_map(Result::err)
+        .map_or(Ok(false), Err)
 }
 
 /// Each set's members at this step: the slices as they stand, the sessions
@@ -1415,18 +1451,20 @@ fn sorted(
     let mut sets = classes::read(&options.cgroups);
     let typed;
     (sets.bulk5, typed) = classes::by_typing(&options.cgroups, sessions);
-    let heard = call.asking.poll(now, || ask_here(&options.users));
+    let heard = call
+        .hearing
+        .poll(now, || hear(&options.users, SystemTime::now()));
     place_for_the_call(&mut sets, typed, call, now, heard);
     sets.first = first.heed(&options.cgroups, &options.users);
     sets
 }
 
-/// Hears whether a call is on, by what asking gave, `heard`, and puts the
-/// units running a typed turn, `typed`, where that says. It hears first, so a call that
-/// starts this step takes a typed turn out of the video tin this step too,
-/// and it places them by whether a call may be on, so a call a-call-is-on
-/// has gone silent on still keeps them out of it (model calls ahead round
-/// 2's F25 and F29), as does a-call-is-on that can't answer at all.
+/// Hears whether a call is on, by what reading gave, `heard`, and puts the
+/// units running a typed turn, `typed`, where that says. It hears first, so
+/// a call that starts this step takes a typed turn out of the video tin
+/// this step too, and it places them by whether a call may be on, so a call
+/// calls-heard has gone silent on still keeps them out of it (model calls
+/// ahead round 2's F25 and F29), as does calls-heard that can't tell at all.
 fn place_for_the_call(
     sets: &mut classes::Sets,
     typed: Vec<String>,
@@ -3475,7 +3513,7 @@ mod tests {
         assert_eq!(
             call.answered(None, at(62)),
             Some(
-                "a-call-is-on hasn't answered for a minute, so no call is taken to be on, \
+                "calls-heard hasn't answered for a minute, so no call is taken to be on, \
                  and the VPN's pin starts no round of probes until it answers"
             ),
             "a minute unanswered didn't end the call, or didn't say the pin waits"
@@ -3488,7 +3526,7 @@ mod tests {
         assert_eq!(call.answered(None, at(64)), None, "no call ended twice");
         assert_eq!(
             call.answered(Some(false), at(65)),
-            Some("a-call-is-on answers again with no call on, so the pin's rounds go again"),
+            Some("calls-heard answers again with no call on, so the pin's rounds go again"),
             "the pin's rounds went again unsaid"
         );
         assert!(
@@ -3526,7 +3564,7 @@ mod tests {
 
     const WINDOW: &str = "user.slice/user-1000.slice/user@1000.service/app.slice/pi-window.service";
 
-    /// The step `sorted` takes to place a typed turn, with a-call-is-on's
+    /// The step `sorted` takes to place a typed turn, with calls-heard's
     /// answer `heard` at `now`.
     fn placed(call: &mut Call, heard: Option<bool>, now: Instant) -> classes::Sets {
         let mut sets = classes::Sets::default();
@@ -3540,115 +3578,186 @@ mod tests {
         sets
     }
 
-    /// Starts `script` in a shell, as a stand-in for a-call-is-on.
-    fn stand_in(script: &str) -> io::Result<Child> {
-        Command::new("sh")
-            .args(["-c", script])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
+    /// A folder of runtime folders for `name`'s test, emptied first.
+    fn runtimes(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("shaper-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("a folder for the runtime folders");
+        dir
     }
 
-    /// What asking gives at `now` once the stand-in already running has
-    /// exited, waiting for it at most five seconds of the test's own time.
-    fn answer(asking: &mut Asking, now: Instant) -> Answer {
-        for _ in 0..100 {
-            let heard = asking.poll(now, || unreachable!("started again"));
-            if heard != Answer::Awaited {
-                return heard;
-            }
-            thread::sleep(Duration::from_millis(50));
+    /// An account's runtime folder under `dir`, `uid`, with `said` in its
+    /// calls-heard if anything, and a PipeWire socket if `pipewire`.
+    fn account(dir: &Path, uid: &str, said: Option<&str>, pipewire: bool) -> PathBuf {
+        let account = dir.join(uid);
+        fs::create_dir_all(&account).expect("an account's runtime folder");
+        if let Some(said) = said {
+            fs::write(account.join(HEARD), said).expect("calls-heard written");
         }
-        Answer::Awaited
+        if pipewire {
+            fs::write(account.join("pipewire-0"), "").expect("a stand-in socket");
+        }
+        account
     }
 
-    // A call being on makes a-call-is-on take two seconds, and waited on,
-    // it held every 200 ms step through the call; one that hangs held the
-    // shaper for good (shaper hears calls round 1's F13 and F20). Asking
-    // never waits, and one past CALL_LONGEST is stopped and can't answer.
+    // Each account says on or off in a file only it writes, and the
+    // shaper reads it rather than becoming the account to ask PipeWire
+    // (shaper hears calls async's F1 and F3). Any account on means a call
+    // is on, whatever another can't tell.
     #[test]
-    fn asking_never_waits_on_a_call_is_on() {
-        let start = Instant::now();
-        let mut asking = Asking::default();
-        let began = Instant::now();
+    fn a_call_on_in_any_account_is_heard() {
+        let dir = runtimes("any-on");
+        let now = SystemTime::now();
+        assert_eq!(hear(&dir, now), Ok(false), "no accounts heard a call");
+        account(&dir, "1000", Some("off\n"), true);
+        assert_eq!(hear(&dir, now), Ok(false), "an account's off wasn't heard");
+        account(&dir, "1001", None, false);
         assert_eq!(
-            asking.poll(start, || stand_in("exec sleep 30")),
-            Answer::Awaited
+            hear(&dir, now),
+            Ok(false),
+            "an account with no PipeWire was taken as unable to tell"
         );
-        assert_eq!(
-            asking.poll(start + CALL_EVERY, || unreachable!("started again")),
-            Answer::Awaited,
-            "a-call-is-on was taken as answering while it ran"
-        );
-        assert_eq!(
-            asking.poll(start + CALL_LONGEST, || unreachable!("started again")),
-            Answer::Said(None),
-            "a-call-is-on that hung wasn't stopped and taken as unable to answer"
-        );
+        account(&dir, "1002", None, true);
+        let unsure = hear(&dir, now);
         assert!(
-            began.elapsed() < Duration::from_secs(5),
-            "asking waited {:?} on a-call-is-on",
+            unsure
+                .as_ref()
+                .is_err_and(|why| why.contains("has PipeWire but no calls-heard")),
+            "a PipeWire with no calls-heard beside it was taken as no call: {unsure:?}"
+        );
+        account(&dir, "1003", Some("on\n"), true);
+        assert_eq!(
+            hear(&dir, now),
+            Ok(true),
+            "a call on in one account wasn't heard past another that can't tell"
+        );
+        fs::create_dir_all(dir.join("shaper")).expect("a folder no account owns");
+        assert_eq!(hear(&dir, now), Ok(true), "a folder no uid names was read");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // A service's account, such as the greeter's, has a PipeWire but no
+    // calls-heard, and nobody logged in means no call: neither leaves the
+    // shaper unsure (calls heard by account round 1's F25 and F8).
+    #[test]
+    fn a_service_or_nobody_says_no_call() {
+        let dir = runtimes("services");
+        let now = SystemTime::now();
+        account(&dir, "132", None, true);
+        assert_eq!(
+            hear(&dir, now),
+            Ok(false),
+            "a service's PipeWire left it unsure"
+        );
+        assert_eq!(
+            hear(&dir.join("gone"), now),
+            Ok(false),
+            "no runtime folders at all was taken as unsure"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // A follower that stopped leaves its last word behind, so a file older
+    // than HEARD_STALE can't tell; nor can one saying anything else, or a
+    // link in its place.
+    #[test]
+    fn a_stale_or_strange_calls_heard_can_t_tell() {
+        let dir = runtimes("stale");
+        let at = account(&dir, "1000", Some("on\n"), true);
+        let now = SystemTime::now();
+        assert_eq!(
+            heard_in(&at, now),
+            Some(Ok(true)),
+            "a fresh on wasn't heard"
+        );
+        let later = now + HEARD_STALE + Duration::from_secs(1);
+        let stale = heard_in(&at, later);
+        assert!(
+            stale
+                .as_ref()
+                .is_some_and(|h| h.as_ref().is_err_and(|w| w.contains("wasn't written"))),
+            "a stale file was taken at its word: {stale:?}"
+        );
+        let behind = now - HEARD_STALE - Duration::from_secs(10);
+        assert!(
+            heard_in(&at, behind).is_some_and(|h| h.is_err()),
+            "a file dated ahead was taken as fresh"
+        );
+        assert_eq!(
+            stale.and_then(Result::err),
+            heard_in(&at, later + Duration::from_secs(5)).and_then(Result::err),
+            "a file left stale gave a new reason each read, so it'd be said each time"
+        );
+        fs::write(at.join(HEARD), "maybe\n").expect("written");
+        assert!(
+            heard_in(&at, now).is_some_and(|h| h.is_err()),
+            "a file saying neither on nor off was taken as an answer"
+        );
+        fs::remove_file(at.join(HEARD)).expect("removed");
+        let elsewhere = dir.join("elsewhere");
+        fs::write(&elsewhere, "on\n").expect("a file saying on");
+        std::os::unix::fs::symlink(&elsewhere, at.join(HEARD)).expect("a link");
+        assert!(
+            heard_in(&at, now).is_some_and(|h| h.is_err()),
+            "a link in calls-heard's place was followed to a call"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // The account owns the folder, so it can put a FIFO where the file
+    // goes; opened and waited on, it would hold the root shaper's only
+    // loop for good (calls heard by account round 1's F1 and F34).
+    #[test]
+    fn a_fifo_in_calls_heard_s_place_never_waits() {
+        let dir = runtimes("fifo");
+        let at = account(&dir, "1000", None, true);
+        let made = Command::new("mkfifo")
+            .arg(at.join(HEARD))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the FIFO wasn't made");
+        let began = Instant::now();
+        let heard = heard_in(&at, SystemTime::now());
+        assert!(
+            began.elapsed() < Duration::from_secs(1),
+            "reading waited {:?} on a FIFO",
             began.elapsed()
         );
-        assert!(asking.running.is_none(), "the hung a-call-is-on was kept");
-        assert_eq!(asking.why.as_deref(), Some("it ran past 10s"));
+        assert!(
+            heard
+                .as_ref()
+                .is_some_and(|h| h.as_ref().is_err_and(|w| w.contains("plain file"))),
+            "a FIFO was taken at its word: {heard:?}"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
-    // Each answer is taken in the step after a-call-is-on exits, and it's
-    // started again only once CALL_EVERY has passed since it last was.
+    // It reads once each CALL_EVERY, and says why it can't tell once for
+    // each reason, so the reason can't hide (shaper hears calls round 1's
+    // F18).
     #[test]
-    fn asking_takes_each_answer_once_it_comes() {
+    fn hearing_reads_each_while_and_keeps_why() {
         let start = Instant::now();
-        let mut asking = Asking::default();
-        assert_eq!(asking.poll(start, || stand_in("exit 0")), Answer::Awaited);
+        let mut hearing = Hearing::default();
+        assert_eq!(hearing.poll(start, || Ok(true)), Answer::Said(Some(true)));
         assert_eq!(
-            answer(&mut asking, start),
-            Answer::Said(Some(true)),
-            "a call wasn't heard"
-        );
-        assert_eq!(
-            asking.poll(start + CALL_EVERY / 2, || unreachable!("started early")),
+            hearing.poll(start + CALL_EVERY / 2, || unreachable!("read early")),
             Answer::Awaited,
-            "a-call-is-on was asked again before CALL_EVERY"
+            "calls-heard was read again before CALL_EVERY"
         );
         assert_eq!(
-            asking.poll(start + CALL_EVERY, || stand_in("exit 1")),
-            Answer::Awaited
-        );
-        assert_eq!(
-            answer(&mut asking, start + CALL_EVERY),
-            Answer::Said(Some(false)),
-            "no call wasn't heard"
-        );
-        assert_eq!(asking.why, None, "an answer kept a reason it couldn't");
-    }
-
-    // a-call-is-on that couldn't tell says why on its way out, which the
-    // shaper threw away, so it never answered for a month unseen (shaper
-    // hears calls round 1's F18). Its last line is kept, and one that
-    // can't start can't answer at once.
-    #[test]
-    fn asking_keeps_why_a_call_is_on_couldn_t_answer() {
-        let start = Instant::now();
-        let mut asking = Asking::default();
-        let script = "echo reading >&2; echo pw-dump as 1000: not permitted >&2; exit 69";
-        assert_eq!(asking.poll(start, || stand_in(script)), Answer::Awaited);
-        assert_eq!(answer(&mut asking, start), Answer::Said(None));
-        assert_eq!(
-            asking.why.as_deref(),
-            Some("pw-dump as 1000: not permitted")
-        );
-        let gone = || Err(io::Error::new(io::ErrorKind::NotFound, "no such program"));
-        assert_eq!(
-            asking.poll(start + CALL_EVERY, gone),
+            hearing.poll(start + CALL_EVERY, || Err(
+                "1000 wasn't written for 30s".into()
+            )),
             Answer::Said(None),
-            "a-call-is-on that couldn't start was waited for"
+            "a file that can't tell was taken as an answer"
         );
+        assert_eq!(hearing.why.as_deref(), Some("1000 wasn't written for 30s"));
         assert_eq!(
-            asking.why.as_deref(),
-            Some("it couldn't start: no such program")
+            hearing.poll(start + CALL_EVERY * 2, || Ok(false)),
+            Answer::Said(Some(false))
         );
+        assert_eq!(hearing.why, None, "an answer kept a reason it couldn't");
     }
 
     // A call heard this step takes a typed turn out of the video tin this
@@ -3680,7 +3789,7 @@ mod tests {
         );
     }
 
-    // a-call-is-on silent for a minute empties the calling set, but the call
+    // calls-heard silent for a minute empties the calling set, but the call
     // may go on, so a typed turn stays out of its tin (model calls ahead
     // round 2's F29).
     #[test]
@@ -3714,10 +3823,10 @@ mod tests {
         );
     }
 
-    // a-call-is-on that can't answer, with no call known, hasn't said no
+    // calls-heard that can't answer, with no call known, hasn't said no
     // call is on, so a typed turn goes as best effort until it answers, and
     // the journal says so once each way. As video meanwhile it would go
-    // beside a call nothing sees for as long as a-call-is-on stays broken.
+    // beside a call nothing sees for as long as calls-heard stays broken.
     // The VPN's pin still waits out a minute's silence of a call it knew.
     #[test]
     fn a_typed_turn_goes_as_best_effort_while_a_call_is_on_can_t_answer() {
@@ -3727,12 +3836,12 @@ mod tests {
         let sets = placed(&mut call, None, start);
         assert!(
             sets.typed_video5.is_empty(),
-            "a typed turn went as video though a-call-is-on couldn't answer: {sets:?}"
+            "a typed turn went as video though calls-heard couldn't answer: {sets:?}"
         );
         assert_eq!(
             sets.typed5,
             [WINDOW],
-            "a typed turn left best effort while a-call-is-on couldn't answer"
+            "a typed turn left best effort while calls-heard couldn't answer"
         );
         let sets = placed(&mut call, Some(false), at(2));
         assert_eq!(
@@ -3745,10 +3854,10 @@ mod tests {
         assert_eq!(
             call.answered(None, start),
             Some(
-                "a-call-is-on can't answer, so a call may be on, and typed turns go as \
+                "calls-heard can't answer, so a call may be on, and typed turns go as \
                  best effort until it answers"
             ),
-            "a-call-is-on unanswered wasn't said"
+            "calls-heard unanswered wasn't said"
         );
         assert_eq!(call.answered(None, at(2)), None, "no answer was said twice");
         assert_eq!(
@@ -3758,11 +3867,11 @@ mod tests {
         );
         assert!(
             !call.may_be_on(),
-            "a-call-is-on unanswered with no call known held the pin's rounds"
+            "calls-heard unanswered with no call known held the pin's rounds"
         );
         assert_eq!(
             call.answered(Some(false), at(92)),
-            Some("a-call-is-on answers again with no call on, so typed turns go as video again"),
+            Some("calls-heard answers again with no call on, so typed turns go as video again"),
             "an answer after none wasn't said"
         );
         assert_eq!(

@@ -786,6 +786,10 @@
     the XPS 14's account gives call-transcripts its summarizer, on the GPU, and a graphical machine
     whose hardware names no device for it gives none, so never fetches the model
   '';
+  calls-heard-starts-in-each-persons-session-pulling-in-nothing = ''
+    calls-heard is wanted by each session alone, kept from system accounts, pulls in no unit by
+    any option or written key, restarts always with no limit, and a switch only starts it
+  '';
   calls-passes-clippy = ''
     clippy finds nothing in calls or its tests
   '';
@@ -2849,7 +2853,9 @@
   '';
   mycelium-declares-what-a-machine-says = ''
     a machine declaring what mycelium's node can't measure (its reach, a probe saying whether a
-    call is on there through a-call-is-on alone, what a held session outlives, whether work
+    call is on there through a-call-is-on alone, named by the root-written profile's link, which
+    holds it, rather than a store path so a new build of it restarts no node, what a held
+    session outlives, whether work
     costs money, its taints, its agents by realm, the fences its agent sessions run in, whether
     pi fences each command itself) has it written where mycelium reads it, in mycelium's words;
     a fence it doesn't say is left out, pi_fences_itself is written only when a Mac says so,
@@ -2881,7 +2887,10 @@
     kept running by a switch, which would otherwise wait on a drain past sd-switch's 120 s and
     cut the calls in flight: its unit says keep-old as X-SwitchMethod and false as
     X-RestartIfChanged, has no restart triggers, isn't
-    part of or bound to another unit, and requires no unit;
+    part of or bound to another unit, and requires no unit; each kept node roots, as it starts,
+    a store file holding its start word for word, which keeps every store path the start names
+    past its own generation, gives the root 30 s and kills it 5 s later, and lets that root go
+    as it stops;
     no unit of either account, the balance reader's included,
     has After= on a node, which leaves the state folder's mover, ordered before them; the
     lending node
@@ -2933,6 +2942,23 @@
     the sources a machine's stimuli table may name are exactly the ones the locked mycelium's
     receptors read, as its own source names them, so a renamed source can't make the node refuse
     the whole table and silence every source with nothing failing
+  '';
+  necromass-is-left-by-each-ended-cell = ''
+    a sweep writes one line into the humus for each pi session that has ended, with what its log,
+    the harness's record and its presence say of it and how it ended in the mycelium's words,
+    leaves a live, a parked and a still-written session alone until thirty days unwritten drop
+    it, writes a newer line for one resumed and ended again, keeps what an older line of the
+    same end held when it writes one anew, holds little however long a line runs, counts a
+    day's cells ended and those that left their own words, and writes the line of a log from
+    elsewhere when asked, reading none of this machine's state for it
+  '';
+  necromass-is-reached-through-omni = ''
+    a workstation's account reaches necromass only through omni: its program is on omni's own
+    PATH and not the account's
+  '';
+  necromass-sweeps-in-the-background = ''
+    a workstation's account sweeps for necromass every quarter of an hour in background.slice,
+    under a bound on its memory, catching up on a quarter slept through
   '';
   needs-you-is-true = ''
     over the agents' own files as the node serves them, For You's to-dos hold now only what Joel
@@ -3637,7 +3663,8 @@
   '';
   pi-keeps-its-own-settings = ''
     pi's settings take core's at a switch and keep pi's own keys; a file holding them isn't
-    rewritten, a missing one is made, and one not JSON is refused untouched
+    rewritten, a missing one is made, one not JSON is refused untouched, and a setting dropped
+    from the declaration goes unless changed since or never recorded
   '';
   pi-keys-models-a-key-s-waits = ''
     pi-keys times a thread's bursts from its schedstat and stat, keeping the solid ones a key would
@@ -3711,17 +3738,22 @@
     them, only the agents' SSH proxy its hosts get and none of the variables a pi host's unit
     clears, nor bash's start-up variables, rather than on a host's thread; left running through
     a switch for up to two hours, started only once it has waited up to 15 minutes for the
-    machine to have room, reading when the last sweep ended, a wait whose failure still starts
-    it, made to give memory back past 6 GiB with no hard limit, its own, its
-    slices' or its account manager's, to kill it at, skipped where the harness isn't installed,
-    and never on a Mac
+    machine to have room, reading when the last sweep ended, as a condition whose skip leaves
+    the unit unfailed, at disk weight 1 with its reads of its home's and its state folder's disks
+    capped at 40 MB/s, made to give memory back past 6 GiB with no hard
+    limit, its own, its slices' or its account manager's, to kill it at, skipped where the
+    harness isn't installed, and never on a Mac
   '';
   pi-sweep-waits-for-room = ''
     the hourly sweep's room check lets it start at once when memory and I/O stalled little over
     five minutes and a quarter of memory is free, and when either stalled past its mark or memory
-    is short waits, saying why, then lets it start as soon as the stall clears or its wait runs
-    out, never skipping the hour; one whose last sweep ended too long ago for a wait to end
-    before the hosts take over, or left no stamp, lets it start at once; one that can't read the
+    is short waits, saying why, then lets it start as soon as the stall clears; a wait that runs
+    out skips the hour, ending 1, only when the next hour's run would find the stamp young
+    enough to start before the hosts, judged by the stamp as read after its last sleep; one
+    whose last sweep ended too long ago for a wait to end before the hosts take over, or that
+    left no stamp or one ahead of the clock, lets it start at once; one that fails itself, by a
+    command or by bash, lets it start, and one asked wrongly ends 64, or under a unit says so
+    and lets it start, rather than skip every hour unheard; one that can't read the
     machine, or reads a value that isn't a number, lets it start at once, naming what it
     couldn't read, and runs nothing it read
   '';
@@ -3751,6 +3783,10 @@
     session's agent from pi's own options through the host, and a turn its durable generation
     commits waits for the host to end or continue it, once, across recovery; words the host's agent
     queued show as pending, never queued on the agent again, until a dequeue clears them
+  '';
+  pi-reads-the-idle-timeout-it-is-given = ''
+    pi as a host runs it reads the HTTP idle timeout the workstation declares for it, under the name
+    core writes it by, from its own settings file, rather than falling back to its own default
   '';
   pi-hosted-builds-boundary-context-when-read = ''
     pi built with the host's patches, applied exactly, builds a turn's boundary context only when a
@@ -3958,7 +3994,9 @@
   '';
   pi-hosts-restart-waits-on-calls = ''
     a pi host's unit names the probes its own restart waits out, as JSON the host reads: a call
-    being on, always first, then what the machine adds, each with its words and its command
+    being on, always first and asked of a-call-is-on by the root-written profile's link, which
+    holds it, rather than a store path so a new build of it restarts no host, then what the machine adds, each with its words
+    and its command
   '';
   pi-hosts-refuse-an-unproven-runtime = ''
     a realm's pi reaches its hosts only with the proof that pnpm test:host passed on the runtime
@@ -5330,14 +5368,13 @@
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
     colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
-    and quietly what needs a network couldn't, holds an
-    answer's row from the keystroke, finds the power acts by their names and the names they had
-    and asks before they act, draws nothing closed as a minute turns though it says the new time
-    as it opens, draws nothing left open and still, its caret steady, makes no window's rows
-    shut as windows open and close yet a pick knows them shut and it finds them as it opens,
-    searches text a program
-    types at once once for its newest letters, a Return among them acting on the row those
-    letters found, steps into For You's looks by :filter look and back out by -, stands the
+    and quietly what needs a network couldn't, holds an answer's row from the keystroke, finds
+    the power acts by their names and the names they had and asks before they act, draws nothing
+    closed as a minute turns though it says the new time as it opens, draws nothing left open
+    and still, its caret steady, makes no window's rows shut as windows open and close yet a
+    pick knows them shut and it finds them as it opens, searches text a program types at once
+    once for its newest letters, a Return among them acting on the row those letters found,
+    steps into For You's looks by :filter look and back out by -, stands the
     selection on the row an arrow lit in the arrow's first frame and draws it on its row as
     rows above it change, draws again no row a narrowing letter kept and, for a first letter, only
     the rows in view and one past them, reads on a long name while it's selected, tells the meaning daemon the
@@ -7574,8 +7611,8 @@
     started again after a kill -9 holding both with their records unchanged, and after a reboot
     starts with the account's manager, ready and holding both, and a viewer attaching then is
     drawn each one's screen, while the background host carries on the turn the reboot cut and
-    runs no turn in its parked one; a wait that fails says how the unit stands and quotes its manager's
-    journal and its own apart, its own holding the host's lines rather than none
+    runs no turn in its parked one; a wait that fails says how the unit stands and quotes its
+    manager's journal and its own apart, its own holding the host's lines rather than none
   '';
   vm-plugging-in-wakes-it = ''
     every USB 2 and 1.1 root hub may wake the machine, so a cable plugged into a sleeping laptop

@@ -27,6 +27,10 @@
 //! itself. Slack out of reach leaves it as it stood, since that says
 //! nothing of the sign-in.
 //!
+//! Each round that says what's unread also says Slack's receptor to the
+//! realm's mycelium node, when the service declares one (lib's
+//! `receptor`): counts, and each change a waiting message links to.
+//!
 //! Run by systemd, it tells its watchdog after each ask, so one that hangs
 //! is restarted; a count said "ok" never outlives the program that read
 //! it, since the shell lets what it held go once the socket stops
@@ -50,6 +54,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use slack_people::messages::Messages;
+use slack_people::receptor::Receptor;
 use slack_people::rows::Words;
 use slack_people::unreads::{
     self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
@@ -147,6 +152,7 @@ fn serve(
     // Who each person is, shared with the daemon's searches.
     let mut messages = Messages::sharing(daemon.people());
     let mut misses = 0;
+    let receptor = Receptor::from_env();
     loop {
         // The file is read each time, so signing in again from pi is
         // taken without a restart. Waiting on one is no hang, so the
@@ -211,6 +217,13 @@ fn serve(
         }
         if let Some(said) = &said {
             daemon.say(Some(said), checked);
+            // mycelium refusing or missing costs the shell nothing, so it's
+            // only said.
+            if let Some(receptor) = &receptor
+                && let Err(why) = receptor.say(said, checked, std::process::id())
+            {
+                eprintln!("<4>saying Slack's receptor: {why}");
+            }
         }
         alive();
         std::thread::sleep(every);

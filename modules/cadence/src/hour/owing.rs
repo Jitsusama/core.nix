@@ -1635,6 +1635,16 @@ mod tests {
             ["OWNER", "WALKS"],
             "the drag still leads, and the worst queue is asked"
         );
+        // Each ask the hour files says the hour filed it, from which
+        // measure, not that its owner typed `cadence owe`.
+        let evidence: Vec<&str> = ledger.iter().map(|e| e.evidence.as_str()).collect();
+        assert!(
+            evidence.contains(&"filed by cadence's hour from its slips measure")
+                && evidence
+                    .iter()
+                    .all(|said| said.starts_with("filed by cadence's hour from its ")),
+            "an ask the hour filed reads as its owner's own: {evidence:?}"
+        );
         assert!(
             told[1]
                 .1

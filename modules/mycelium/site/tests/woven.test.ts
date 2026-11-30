@@ -1,8 +1,8 @@
 // The node weaves networks of ties from who works with whom (its `woven`
 // kind): these prove the map keeps each as its name, title, cells and
-// bridges, joins its cells by their strongest ties, each cell's eight
-// unless that leaves one with none, and reads a node too old to weave
-// them as one that says nothing.
+// bridges, one network to a name, joins its cells by their strongest ties,
+// each cell's eight unless that leaves one with none, and reads a node too
+// old to weave them as one that says nothing.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -74,6 +74,32 @@ it("a woven record with no name, or fewer than two cells, is no network", () => 
   assert.deepEqual(nowOf(heard, AT).woven, []);
 });
 
+it("two woven records of one name draw one network, the larger, else the first", () => {
+  // The node keys each record apart, so one name may come under two keys.
+  const again = (record: ReturnType<typeof woven>, at: number) => ({
+    ...record,
+    key: `${record.key}-${at}`,
+  });
+  const heard = told(
+    [],
+    [],
+    [
+      woven("osprey", ["OSPREY", "TERN01"]),
+      again(woven("osprey", ["OSPREY", "TERN01", "GULL01"]), 2),
+      again(woven("osprey", ["OSPREY", "PUFFIN", "HERON1"]), 3),
+      woven("skiff", ["SKIFF1", "DORY01"]),
+      again(woven("skiff", ["SKIFF1", "KETCH1"]), 2),
+    ],
+  );
+  assert.deepEqual(
+    nowOf(heard, AT).woven?.map(({ name, cells }) => [name, cells]),
+    [
+      ["ties.osprey", ["OSPREY", "TERN01", "GULL01"]],
+      ["ties.skiff", ["SKIFF1", "DORY01"]],
+    ],
+  );
+});
+
 it("a cell of a network of ties with room is joined by its eight strongest ties", () => {
   const many = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9"];
   // OSPREY is tied to each of nine, the weakest first, and K1 to K2 the
@@ -87,6 +113,35 @@ it("a cell of a network of ties with room is joined by its eight strongest ties"
       .reverse()
       .map((other) => [other, "OSPREY"]),
     ["K1", "K2"],
+  ]);
+});
+
+it("a busy hub's eight strongest are its eight however its network lists its cells", () => {
+  const many = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9"];
+  // As above, but the network lists the weakest spoke first and the hub
+  // last, so reading the ties in the order of its cells would give OSPREY
+  // its eight weakest and K1's tie to it, and leave K9 to the second pass.
+  const ties = [...many.map((other, at) => tie(`${other}~OSPREY`, at + 2)), tie("K1~K2", 1)];
+  const heard = told([], ties, [woven("osprey", [...many, "OSPREY"])]);
+  assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [
+    ...many
+      .slice(1)
+      .reverse()
+      .map((other) => [other, "OSPREY"]),
+    ["K1", "K2"],
+  ]);
+});
+
+it("ties of one strength and one first end come by their second, and a quiet cell has none", () => {
+  // The node sends DORY01's two ties the later name first, and YAWL01 is
+  // in the network with no tie at all, which draws it no line.
+  const ties = [tie("DORY01~SKIFF1", 1), tie("PUFFIN~SKIFF1", 1), tie("DORY01~KETCH1", 1)];
+  const cells = ["SKIFF1", "DORY01", "KETCH1", "PUFFIN", "YAWL01"];
+  const heard = told([], ties, [woven("skiff", cells)]);
+  assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [
+    ["DORY01", "KETCH1"],
+    ["DORY01", "SKIFF1"],
+    ["PUFFIN", "SKIFF1"],
   ]);
 });
 
@@ -134,6 +189,7 @@ it("each network of ties draws the same ties, read by cell, among ties outside i
   // Two networks, a tie that bridges them and ties among cells in neither,
   // so each must read its own cells' ties and no other's.
   const ties = [
+    tie("OSPREY~SKIFF1", 10),
     tie("GULL01~OSPREY", 9),
     tie("PUFFIN~SKIFF1", 8),
     tie("OSPREY~TERN01", 7),

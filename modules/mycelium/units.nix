@@ -5,6 +5,7 @@
 {
   config,
   lib,
+  pkgs,
   servesIn,
 }:
 {
@@ -13,13 +14,38 @@
   linuxNode =
     name: description: words: key: held:
     let
+      start = lib.escapeShellArgs words;
+      # The node's start written whole into one file, which refers to
+      # every store path it names, its build, lend and kit among them, so
+      # rooting it keeps them all. What it serves is read through the
+      # config folder, outside the store, so the generation keeps that.
+      holds = pkgs.writeText "${name}-holds" start;
+      store = lib.getExe' (
+        if config.nix.package != null then config.nix.package else pkgs.nix
+      ) "nix-store";
+      timeout = lib.getExe' pkgs.coreutils "timeout";
+      root = "%S/mycelium/${name}.running";
       unit = {
         Description = description;
         Wants = lib.optional (key != null) "${key}.socket";
         After = lib.optional (key != null) "${key}.socket";
       };
       service = held // {
-        ExecStart = lib.escapeShellArgs words;
+        # A kept node reads the store files its start named for as long as
+        # it runs, and a switch no longer restarts it (below), so its own
+        # generation was all that kept them: five newer generations and a
+        # collection later, a node running for days could find its lend
+        # gone. Each start roots what it names in the node's own state
+        # folder, replacing the last start's root, so the files stay until
+        # the next start reads newer ones. A failed root is said in the
+        # journal and the node starts anyway, as it did before; one held
+        # up by a stuck daemon is asked to end after 30 s and killed 5 s
+        # on, inside systemd's start timeout, rather than keeping the node
+        # down. Its stop lets the root go, so a node that has stopped keeps
+        # nothing alive.
+        ExecStartPre = "-${timeout} -k 5 30 ${store} --add-root ${root} --realise ${holds}";
+        ExecStopPost = "-${lib.getExe' pkgs.coreutils "rm"} -f ${root}";
+        ExecStart = start;
         Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
         # The node lets go of the sessions it carried when told to stop,
         # and redials a dropped link itself. It is started again however
@@ -69,9 +95,9 @@
       # A new build, lend, key or serve takes hold at the node's next
       # start: a restart someone asks for (systemctl --user restart, which
       # drains first), a reboot, or a start after it ended. Until then it
-      # reads the store files its generation named, which that generation
-      # keeps from the collector. X-RestartIfChanged says the same to
-      # anything reading the older word.
+      # reads the store files its start named, which its start rooted.
+      # X-RestartIfChanged says the same to anything reading the older
+      # word.
       ${name} = {
         Unit = unit // {
           X-SwitchMethod = "keep-old";

@@ -144,12 +144,14 @@ import ./host-checks.nix args
           inherit (home.jitsusama.pi) settings;
         }
       );
-      # As a machine adds its own, such as the model it starts with.
+      # As a machine adds its own, such as the model it starts with, and
+      # one core never declares, which goes once the machine drops it.
       machines = lib.getExe (
         import ./settings.nix {
           inherit pkgs;
           settings = home.jitsusama.pi.settings // {
             defaultModel = "a-model";
+            aMachinesOwn = "here";
           };
         }
       );

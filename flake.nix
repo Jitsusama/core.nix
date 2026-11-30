@@ -253,6 +253,7 @@
         mpv = ./modules/mpv/home.nix;
         mycelium = moduleFrom ./modules/mycelium/home.nix { inherit mycelium; };
         name-lookups = ./modules/name-lookups/home.nix;
+        necromass = moduleFrom ./modules/necromass/home.nix { inherit (self.homeModules) omni; };
         neovim = moduleFrom ./modules/neovim/home.nix { inherit neovim-pi; };
         net = ./modules/net/home.nix;
         network-revive = ./modules/network-revive/home.nix;
@@ -292,7 +293,10 @@
         session-backup = ./modules/session-backup/home.nix;
         sessions-come-back = moduleFrom ./modules/sessions-come-back/home.nix { inherit mycelium; };
         signing = ./modules/signing/home.nix;
-        slack = moduleFrom ./modules/slack/home.nix { inherit (self.homeModules) people quickshell; };
+        slack = moduleFrom ./modules/slack/home.nix {
+          inherit mycelium;
+          inherit (self.homeModules) people quickshell;
+        };
         sound = ./modules/sound/home.nix;
         spend-watch = ./modules/spend-watch/home.nix;
         spotify = moduleFrom ./modules/spotify/home.nix {

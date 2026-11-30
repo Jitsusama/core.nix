@@ -101,20 +101,13 @@ pub fn run() -> Result<(), String> {
     eprintln!("eero: ready in {} ms", started.elapsed().as_millis());
     loop {
         let listening = listeners.listening();
-        if let Some(model) = daemon.cycle(Instant::now(), listening) {
-            if let Some(said) = record.keep(&line(&model))? {
-                eprintln!("{said}");
-            }
-            listeners.send(&value(&model));
-        } else if record.failing()
-            && let Some(model) = &daemon.model
-        {
-            // A model that stands still, as while the cloud is out, is never
-            // given again, so a write that failed is tried each wake until
-            // the file holds what the daemon does.
-            if let Some(said) = record.keep(&line(model))? {
-                eprintln!("{said}");
-            }
+        let drawn = daemon.cycle(Instant::now(), listening);
+        let held = || daemon.model.as_ref().map(line);
+        if let Some(said) = record.after_cycle(drawn.as_ref().map(line), held)? {
+            eprintln!("{said}");
+        }
+        if let Some(model) = &drawn {
+            listeners.send(&value(model));
         }
         match woken.recv_timeout(daemon.wait(Instant::now(), listeners.listening())) {
             Ok(Call::Read) => daemon.schedule.ask(),

@@ -200,9 +200,11 @@ in
     };
     description = ''
       Settings merged into pi's own settings file at every switch, each
-      winning over what pi wrote there, every other key pi wrote kept. The
-      file stays pi's, so a machine sets its settings here rather than
-      linking the file, which the merge would replace.
+      winning over what pi wrote there, every other key pi wrote kept. A
+      setting no longer declared leaves the file at the next switch, unless
+      it was changed there since. The file stays pi's, so a machine sets
+      its settings here rather than linking the file, which the merge would
+      replace.
     '';
   };
 

@@ -476,6 +476,9 @@ let
   };
 in
 {
+  # The call a restart waits out first, so a host is never run without it.
+  imports = [ ./host-calls.nix ];
+
   options.jitsusama.pi.hosts = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule {
@@ -748,13 +751,6 @@ in
       restarts anyway, and a restart asked of systemd by hand never waits.
     '';
   };
-
-  config.jitsusama.pi.hostRestartWaitsWhile = lib.mkBefore [
-    {
-      command = [ (lib.getExe (pkgs.callPackage ../calls/package.nix { })) ];
-      why = "a call is on";
-    }
-  ];
 
   config.assertions =
     lib.mapAttrsToList (

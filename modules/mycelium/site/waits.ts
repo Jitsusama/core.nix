@@ -5,7 +5,7 @@
 
 import { dayClock, minutesWord } from "./when.ts";
 import type { Cell, Hold, Network, Owed } from "./words.ts";
-import { SHARED_WORD } from "./names.ts";
+import { sharedWordOf } from "./names.ts";
 import { waitingWords } from "./words.ts";
 
 /** A network the node shares rather than draws: a quest, a repository or a group. */
@@ -36,8 +36,7 @@ export const sharedWords = (key: string, seen: Seen | null): string => {
   if (!n) {
     return key;
   }
-  const word = Object.hasOwn(SHARED_WORD, n.shape) ? SHARED_WORD[n.shape] : undefined;
-  return `the ${n.short} ${word ?? n.shape}`;
+  return `the ${n.short} ${sharedWordOf(n.shape) ?? n.shape}`;
 };
 
 /**

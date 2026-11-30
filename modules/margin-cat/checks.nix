@@ -115,9 +115,26 @@ onLinux {
   # Every design Joel stated for the cat, under the guide's "Joel's Words",
   # is held by a phrase a case says, or owed with the date it was asked for,
   # so a ruling that would drop one fails a named case rather than going
-  # unseen.
-  the-cat-keeps-joels-words = pkgs.runCommandLocal "the-cat-keeps-joels-words" { } ''
-    ${pkgs.lib.getExe pkgs.python3} ${./tests/keeps-joels-words.py} ${./AGENTS.md} ${./tests}
-    touch $out
-  '';
+  # unseen. Its cases on niri sit beside the shell's, whose checks run them, so
+  # the two files are given by name in a folder of their own, rather than the
+  # shell's whole folder of cases.
+  the-cat-keeps-joels-words =
+    let
+      onNiri = pkgs.linkFarm "the-cats-cases-on-niri" (
+        map
+          (name: {
+            inherit name;
+            path = ../quickshell/tests + "/${name}";
+          })
+          [
+            "margin-cat-on-niri-test.py"
+            "margin-cat-plays-on-niri-test.py"
+          ]
+      );
+    in
+    pkgs.runCommandLocal "the-cat-keeps-joels-words" { } ''
+      ${pkgs.lib.getExe pkgs.python3} ${./tests/keeps-joels-words.py} ${./AGENTS.md} \
+        ${./tests} ${onNiri}
+      touch $out
+    '';
 }

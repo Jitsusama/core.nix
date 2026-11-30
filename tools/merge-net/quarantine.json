@@ -54,19 +54,6 @@
     "test": "vm-the-connection-stays-quick"
   },
   {
-    "at": 1795335524,
-    "commit": "a60435126103b2901210023deae7a9bda4bfe616",
-    "due": "2026-11-27",
-    "due_why": "Its owner, ISXEG8, who owns the fence's strength, took it on 24 Nov from the orchestrator. The subtest it names is an X11 window of Joel's taking the focus, and past it the secret copy's phase, split on 24 Nov from test_a_fenced_command_reads_no_secret_copy_through_x11, which isn't listed and fails the net's run as any subtest does. That one asserts in every run the line saying the fence's walls held, which are tried before any window takes the focus; where the satellite's two steps held, it asserts the script ended clean, and where one didn't, it takes only that step's own failure as the ending, 'niri focused no X11 window' or, past the focus, 'Joel's own X11 client didn't read his copy', so a run stopped at either fails the listed subtest alone and any other failure fails the unlisted one too. The precondition failed 6 of the net's 62 runs from 20 to 23 Nov, at a60435126103, 40c0beb33200 twice, ad1d4fc0cfb4, b5acf904044f and 3bdb3ff3d5ab, each with the script's 'niri focused no X11 window' and never a line of the fence's: xlogo opened and niri focused no window for a minute, and the satellite's log met xlogo's window only as the test killed it, saying it couldn't get the pid of a window whose program had gone. Of the 45 net logs still kept at 09:30 on 24 Nov, the 4 failures among them say that and never 'No last focused toplevel', the 37 other runs that reached the satellite say 'No last focused toplevel' and never the pid line, and 4 cut short have no satellite lines. Reading xwayland-satellite, xcb queues the events it reads while a request waits for a reply, and the main loop then polls the socket over them, so the window's CreateNotify waited for the next event; upstream fixed that in 779151fdfc, which modules/niri/drain-buffered-events.patch backports. It comes off once twenty net runs in a row after that patch merges pass this subtest, about a day and a half at the net's 62 runs in four days. The count only shows nothing else broke: at 6 in 62, twenty pass by luck about one time in eight, and the evidence for the fix is upstream's diagnosis, which the logs above fit. Any failure of this subtest resets the count, its log kept or not; a run red only elsewhere neither counts nor resets it. Its owner reads the net's logs of this test each day while the entry stands, and each failing run's log the day it fails. On any reset its owner moves the due and says why. One whose satellite log says it couldn't get the window's pid failed the same way, so the patch didn't fix the cause, and its owner finds it. Any other failure of it, a crash of the satellite or the test's own error among them, is its owner's to fix forward that day, or to revert the patch through the gate when the patch caused it. Taking the entry off alone reverts nothing. While it stands, a run stopped at either of the satellite's steps still proves every wall of the fence's, since refusing a connection owes nothing to what the clipboard holds, but with no secret copy on it, so in those runs alone nothing that blocks a merge catches Joel's own X11 client no longer reading his copies through the satellite",
-    "owner_pr": 6062,
-    "owner_session": "ISXEG8",
-    "reason": "failed, then passed, at a60435126103",
-    "subtests": [
-      "test_an_x11_window_of_joels_takes_the_focus"
-    ],
-    "test": "vm-desktop-keeps-copies"
-  },
-  {
     "at": 1795369415,
     "commit": "0e420d94fa7838778caa94587407fceeacb91fec",
     "due": "2026-11-27",
@@ -121,26 +108,15 @@
   {
     "at": 1795445399,
     "commit": "3bdb3ff3d5ab32229543c192d0af39f7a83d9dc4",
-    "due": "2026-11-25",
+    "due": "2026-12-10",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 14 of 251 net runs from 20 Nov to 30 Nov 01:30 EST, and the train saw it red, then pass when built again, at candidate ec17d52a on 30 Nov about 01:00 EST, so it still flakes though the net's own runs had passed 28 in a row since 27 Nov. It comes off once 93 net runs in a row from that red exit 0, counted by exit code: at 14 in 251, that many pass by luck under 1 time in 200. At the net's pace of about ten a day that takes until about 9 Dec. The rate is the whole check's exit codes, which may be above the listed subtests' own, so the count may be too short for them; that, and five such bars together coming off by luck about 1 time in 20, is why a fix naming the cause is the better way off, and starts the count at its merge. The first red after the count starts, in the net or in the train's candidates, starts it again as its second try, and its owner then moves the due and says why before this one passes. A red in the second try keeps it on until a fix names the cause, with a due three days on for naming it, and the fix's merge starts both tries again. So each try passes by luck under 1 time in 200, and the entry under 1 in 100. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 6189,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at 3bdb3ff3d5ab",
     "subtests": [
       "test_the_first_step_into_landed_after_a_start_makes_no_landings_row_anew"
     ],
     "test": "an-agents-return-does-its-harmless-act-on-niri"
-  },
-  {
-    "at": 1795566013,
-    "commit": "943f05c672ef627c18bc8304fe8703bd8f5d9d77",
-    "due": "2026-11-27",
-    "owner_pr": 6365,
-    "owner_session": "orchestrator",
-    "reason": "failed, then passed, at 943f05c672ef",
-    "subtests": [
-      "test_what_in_slack_wants_joel_is_counted_in_now_and_never_an_old_count"
-    ],
-    "test": "vm-desktop-launcher-reads-mail"
   },
   {
     "at": 1795490696,
@@ -158,9 +134,10 @@
   {
     "at": 1795652869,
     "commit": "2a131056d2eb61e7cafeabece51f02f507d66a08",
-    "due": "2026-11-28",
+    "due": "2026-12-11",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 37 of 214 net runs from 20 Nov to 30 Nov, and has passed 6 in a row since 28 Nov 00:12 UTC. It comes off once 28 net runs in a row from 30 Nov 02:00 EST exit 0, the earlier streak not counted, by exit code: at 37 in 214, that many pass by luck under 1 time in 200. At the net's pace of under three a day that takes until about 10 Dec. The rate is the whole check's exit codes, which may be above the listed subtests' own, so the count may be too short for them; that, and five such bars together coming off by luck about 1 time in 20, is why a fix naming the cause is the better way off, and starts the count at its merge. The first red after the count starts, in the net or in the train's candidates, starts it again as its second try, and its owner then moves the due and says why before this one passes. A red in the second try keeps it on until a fix names the cause, with a due three days on for naming it, and the fix's merge starts both tries again. So each try passes by luck under 1 time in 200, and the entry under 1 in 100. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 6609,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at 2a131056d2eb",
     "subtests": [
       "test_a_held_chord_opens_the_launcher_once_and_a_held_return_does_its_row_once",
@@ -181,24 +158,6 @@
     "test": "vm-screens-keep-the-launcher"
   },
   {
-    "at": 1795760740,
-    "commit": "536a6d77e989efb78e8c42f115830b566a4df64d",
-    "due": "2026-11-29",
-    "owner_pr": 7042,
-    "owner_session": "80ECO2",
-    "reason": "fails only because the net's lent-only setting sends a Mac's comparisons to Linux lenders, which refuse each check for its platform, not through #6763; #7042 reads such a run as not run, and 80ECO2 takes this off once the net runs it",
-    "test": "a-macs-checks-since-063296b4dae0652f63e1c3d95ddd9e30a80d7c7d"
-  },
-  {
-    "at": 1795762789,
-    "commit": "84ec95294d0cda750cc873c6cf024eb596db1a8d",
-    "due": "2026-11-29",
-    "owner_pr": 7042,
-    "owner_session": "80ECO2",
-    "reason": "fails only because the net's lent-only setting sends a Mac's comparisons to Linux lenders, which refuse each check for its platform, not through #6204; #7042 reads such a run as not run, and 80ECO2 takes this off once the net runs it",
-    "test": "a-macs-checks-since-6b3efce3479449e4385a7c608c587a64b45eee82"
-  },
-  {
     "at": 1795765361,
     "commit": "b15e429906da19af7e95cc6a170d8247541b5396",
     "due": "2026-11-29",
@@ -213,9 +172,10 @@
   {
     "at": 1795785057,
     "commit": "f4954625f987835aa026752c1b3b52d865b36b2d",
-    "due": "2026-11-29",
+    "due": "2026-12-17",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 4 of 39 net runs from 20 Nov to 30 Nov, and has passed 8 in a row since 27 Nov 12:13 UTC. It comes off once 49 net runs in a row from 30 Nov 02:00 EST exit 0, the earlier streak not counted, by exit code: at 4 in 39, that many pass by luck under 1 time in 200. At the net's pace of about three a day that takes until about 16 Dec. The rate is the whole check's exit codes, which may be above the listed subtests' own, so the count may be too short for them; that, and five such bars together coming off by luck about 1 time in 20, is why a fix naming the cause is the better way off, and starts the count at its merge. The first red after the count starts, in the net or in the train's candidates, starts it again as its second try, and its owner then moves the due and says why before this one passes. A red in the second try keeps it on until a fix names the cause, with a due three days on for naming it, and the fix's merge starts both tries again. So each try passes by luck under 1 time in 200, and the entry under 1 in 100. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 7053,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at f4954625f987",
     "subtests": [
       "test_the_house_holds_the_upload_under_what_it_leaves"
@@ -225,9 +185,10 @@
   {
     "at": 1795789654,
     "commit": "c06280ba548e891ff671079094e1dd38b6a74a6a",
-    "due": "2026-11-29",
+    "due": "2026-12-28",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 6 of 154 net runs from 20 Nov to 30 Nov, and has passed 14 in a row since 27 Nov 13:58 UTC. It comes off once 134 net runs in a row from 30 Nov 02:00 EST exit 0, the earlier streak not counted, by exit code: at 6 in 154, that many pass by luck under 1 time in 200. At the net's pace of about five a day that takes until about 27 Dec. The rate is the whole check's exit codes, which may be above the listed subtests' own, so the count may be too short for them; that, and five such bars together coming off by luck about 1 time in 20, is why a fix naming the cause is the better way off, and starts the count at its merge. The first red after the count starts, in the net or in the train's candidates, starts it again as its second try, and its owner then moves the due and says why before this one passes. A red in the second try keeps it on until a fix names the cause, with a due three days on for naming it, and the fix's merge starts both tries again. So each try passes by luck under 1 time in 200, and the entry under 1 in 100. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 7119,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at c06280ba548e",
     "subtests": [
       "test_each_track_is_full_once_the_image_is_read",
@@ -238,9 +199,10 @@
   {
     "at": 1795807227,
     "commit": "6b5965d226c94714ce829f96c8cbbb888352072d",
-    "due": "2026-11-29",
+    "due": "2026-12-15",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 6 of 46 net runs from 20 Nov to 30 Nov, and has passed 6 in a row since 27 Nov 19:28 UTC. It comes off once 38 net runs in a row from 30 Nov 02:00 EST exit 0, the earlier streak not counted, by exit code: at 6 in 46, that many pass by luck under 1 time in 200. At the net's pace of under three a day that takes until about 14 Dec. The rate is the whole check's exit codes, which may be above the listed subtests' own, so the count may be too short for them; that, and five such bars together coming off by luck about 1 time in 20, is why a fix naming the cause is the better way off, and starts the count at its merge. The first red after the count starts, in the net or in the train's candidates, starts it again as its second try, and its owner then moves the due and says why before this one passes. A red in the second try keeps it on until a fix names the cause, with a due three days on for naming it, and the fix's merge starts both tries again. So each try passes by luck under 1 time in 200, and the entry under 1 in 100. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 7133,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at 6b5965d226c9",
     "subtests": [
       "test_a_held_port_yields_the_other",
@@ -253,11 +215,11 @@
   {
     "at": 1795955407,
     "commit": "c1ff21d0d2b681b5758984a51192243693988c17",
-    "due": "2026-11-29",
-    "due_why": "Its owner, RTOIMQ, took the fix on 29 Nov as item 10 of the launcher follow-ups: Return is judged against the rows the step shows after the change, proven first by a red QML case. It failed 2 of 5 train runs, d5a4019c at 05:45 and c1ff21d0 at 06:40, and passed in 6366761b, af4e43a5 and e76564c6. Both failures were the same: the step entered from a find left by itself to its third row with nothing holding the next Return, so the first Return acted on Charge and closed the launcher, and pressed_return's second Return found it shut. Neither rider touched a Return path. The fix is due merged by 29 Nov 16:00 EST and takes this entry off; if it misses that, its owner moves the due and says why before it passes. While it stands, nothing on niri catches a change that lets a Return through once a step entered from a find closes off its row; the check's other subtests still run.",
-    "owner_pr": 7165,
+    "due": "2026-12-02",
+    "due_why": "Its owner, RTOIMQ, fixed its first cause in #7617: Return is judged against the rows as they stand when pressed, proven by held.qml's red cases. It failed 2 of 5 train runs, d5a4019c at 05:45 and c1ff21d0 at 06:40, the first Return acting on Charge rather than held. At #7617's head 628b9b9e it failed a second way: after the step left by itself, the find for charge searched again yet still listed Cap, so the case's wait for the rows to settle ran out before any Return. That second cause is the launcher's find, not the Return path, and is RTOIMQ's next follow-up, due merged by 2 Dec; this entry comes off with it. Moved from 2026-11-29 on 30 Nov. While it stands, nothing on niri catches a change that lets a Return through once a step entered from a find closes off its row; the check's other subtests still run.",
+    "owner_pr": 7617,
     "owner_session": "RTOIMQ",
-    "reason": "failed 2 of 5 train runs, at d5a4019c84123 and c1ff21d0d2b6, the first Return acting rather than held",
+    "reason": "failed 2 of 5 train runs, at d5a4019c84123 and c1ff21d0d2b6, the first Return acting rather than held; at 628b9b9e the find still listed a renamed row",
     "subtests": [
       "test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row"
     ],
@@ -275,5 +237,33 @@
       "test_a_column_off_the_screen_is_walked_to_along_the_strip"
     ],
     "test": "the-margin-cat-follows-the-keys-on-niri"
+  },
+  {
+    "at": 1796013794,
+    "commit": "de6b49eaed3299938bbcc0641a74a63e4462f99d",
+    "due": "2026-12-01",
+    "due_why": "Its owner, XY9H5C, is taking the time judgement out of every nested-niri test in #7647, and that PR takes this entry out itself. came_quiet failed at the train's candidate de6b49ea on 29 Nov, while its base 6550c70a passed all three of the check's subtests, and at #7608's 0b132ec1 with main at bc7d01e3 merged in, a change that doesn't touch idle collection. At de6b49ea it said 'a collection began 700 ms after a key'; the message rounds to whole milliseconds, so that is a collection that began a fraction of a millisecond short of 700 ms after the key as the test reads it. The source says why: the collector's quiet runs from KeyTimes' event filter stamp (keytimes.cpp's inputHeard), while came_quiet measures from each key's heard, the later KeyTimes.now() its own handler takes as it begins (arrowed in Launcher.qml for the arrows this check presses, kept by keyTimed), so a collection on time can read as early. All three subtests call came_quiet, so all three are listed, and every failure in the check is excused while it stands. Its owner's PR takes this entry out once came_quiet measures from the event filter's stamp or the check judges state instead of time. While it stands, nothing catches a change that removes idle collection, lets the key after an idle collection start another collection, lets a collection start inside 700 ms of a key or the first frame, stops a chord into a place holding one off, or leaves a key pressed into a collection unmarked or past its one slice.",
+    "owner_pr": 7647,
+    "owner_session": "XY9H5C",
+    "reason": "came_quiet failed at de6b49ea, a collection beginning under a millisecond short of 700 ms after a key, and at 0b132ec1 (#7608 with main merged in)",
+    "subtests": [
+      "test_a_chord_into_a_place_holds_a_collection_off",
+      "test_a_key_pressed_into_a_collection_is_marked",
+      "test_an_idle_opening_collects_between_keys"
+    ],
+    "test": "the-launcher-collects-while-idle-in-an-opening-on-niri"
+  },
+  {
+    "at": 1796017157,
+    "commit": "431e1b0cd37e2763024ae821937effbe4b6200e0",
+    "due": "2026-12-01",
+    "due_why": "Its owner, 1HE06W, takes it as due Tue 1 Dec 12:00 EST and takes the entry out in the fix's own PR. The case's four budgets are fixed milliseconds the page times itself (TWIN_TOOK_MS 1500 and TWIN_KEY_MS 500 among them), set from a builder on 28 Nov about three times slower than a quiet one, and on 29 and 30 Nov the lent builders ran 19 to 33 builds at once, past even those. At main's 431e1b0c, built fresh, it said Return was answered in 804 ms, the longest 439; at #7630's c78cf2c0, which reaches the check only by linking daemon-serve, it took 1655 ms to paint ten thousand cells, then answered Return in 618 ms. The fix judges each time against a calibration the same page times in the same run, so load stretches the bound while a real slowdown still fails. While it stands, nothing catches a fault in the map at ten thousand cells, slow or wrong: its paint, its keys and Return, timed or not; the other 90 cases of the check still count, and #7651 takes this entry out",
+    "owner_pr": 7651,
+    "owner_session": "1HE06W",
+    "reason": "failed at main's 431e1b0c, Return answered in 804 ms, and twice at #7630's c78cf2c0, with the lent builders running as many builds as they run at once",
+    "subtests": [
+      "test_the_map_answers_its_keys_at_ten_thousand"
+    ],
+    "test": "mycelium-site-reads-live"
   }
 ]

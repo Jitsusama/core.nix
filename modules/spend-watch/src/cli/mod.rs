@@ -198,10 +198,11 @@ fn config(path: &Path) -> Result<Config, Failure> {
 /// moves it, holding the lock so none starts meanwhile, and says so as a
 /// wait, since minutes of silence read as a hang, and a reader stopped
 /// partway leaves the history as it was, for the next one to start again.
+/// One that doesn't read, or isn't there, is built only under the lock.
 fn readable(context: &Context, config: &Config) -> Result<History, Failure> {
     let path = config.history();
     let Some(shape) = History::older(&path) else {
-        return History::open(&path).map_err(unread);
+        return History::open_taking(&path, || crate::daemon::taken(&config.state)).map_err(unread);
     };
     let _lock = moving(config, shape)?;
     moved(context, &path, shape)

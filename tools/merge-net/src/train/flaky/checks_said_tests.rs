@@ -1,15 +1,19 @@
 //! A red as changed-checks' own words shape its judging: beside a check
 //! main's quarantine excused, judged without it, but only one main's list
 //! holds; and of a check the riders added, which is theirs, even where it
-//! builds a derivation named like another check.
+//! needs a derivation named like another check.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use super::super::tests::git_in as git;
-use super::tests::{passes, words};
-use super::{Blame, Declined, Gated, Judging, checks_of, excused, held_at, judge, quarantined};
+use super::lent::derivations_in;
+use super::tests::{asking, passes, words};
+use super::{
+    Asked, Blame, Declined, Gated, Judging, Needing, Unplaced, checks_of, excused, held_at, judge,
+    quarantined,
+};
 use crate::world::QUARANTINE;
 
 /// A check broken at every base, which main's quarantine holds.
@@ -46,13 +50,21 @@ fn judged(
     whole: &dyn Fn(&[String]) -> Gated,
     held: &[&str],
 ) -> Result<Vec<(String, Blame)>, Declined> {
-    judged_named(words, &|_| BTreeMap::new(), at_base, again, whole, held)
+    let needs_none = |_: &[String]| Some(BTreeSet::new());
+    judged_asked(
+        words,
+        &asking(&|_| Some(BTreeMap::new()), &needs_none),
+        at_base,
+        again,
+        whole,
+        held,
+    )
 }
 
-/// `judged`, nix naming the derivations of checks as `named` says.
-fn judged_named(
+/// `judged`, nix naming the derivations of checks as `asked` says.
+fn judged_asked(
     words: &str,
-    named: &dyn Fn(&[String]) -> BTreeMap<String, String>,
+    asked: &Asked<'_>,
     at_base: &dyn Fn(&str) -> (Gated, String),
     again: &dyn Fn(&str) -> Gated,
     whole: &dyn Fn(&[String]) -> Gated,
@@ -63,7 +75,8 @@ fn judged_named(
     let mut built_whole = |checks: &[String]| whole(checks);
     let held: BTreeSet<String> = held.iter().map(|&check| check.to_owned()).collect();
     let mut judging = Judging {
-        named,
+        named: asked.named,
+        needs: asked.needs,
         at_base: &mut base_build,
         again: &mut built_again,
         whole: &mut built_whole,
@@ -253,53 +266,121 @@ fn added_beside_changed() -> String {
         .replace("kind     check\n", "kind     check\nadded    new-check\n")
 }
 
-/// A check the riders added may build a derivation named like a check main
-/// has, so a failure of that name may be the added check's: judged as main's
-/// check, its flake would land. The red is then declined, and so is one
-/// whose added check nix can't say the derivation of.
+/// A check the riders added may need a derivation named like a check main
+/// has, its own or a dependency's, so a failure of that name may be the
+/// added check's: judged as main's check, its flake would land. The red is
+/// then declined, and so, apart, is one whose added check nix can't say
+/// the closure of. Every failure is named like a check here, so nix is
+/// asked only what the added check needs.
 #[test]
-fn a_check_the_riders_added_named_like_another_is_never_judged_as_it() {
+fn a_check_the_riders_added_needing_a_failure_is_never_judged_as_it() {
     let built: Vec<String> = ["a-theme", "new-check"].map(str::to_owned).to_vec();
     let failed = vec!["a-theme".to_owned()];
     let added = BTreeSet::from(["new-check".to_owned()]);
-    let collides = |checks: &[String]| {
-        assert_eq!(
-            checks,
-            ["new-check"],
-            "nix was asked the names of checks already placed"
-        );
-        BTreeMap::from([("a-theme".to_owned(), "new-check".to_owned())])
+    let unasked = |_: &[String]| -> Option<BTreeMap<String, String>> {
+        panic!("nix was asked to name checks, though every failure is named like one")
     };
-    let unsaid = |_: &[String]| BTreeMap::new();
-    let apart = |_: &[String]| BTreeMap::from([("new-check".to_owned(), "new-check".to_owned())]);
+    let needing = |also: &'static str| {
+        move |checks: &[String]| {
+            assert_eq!(
+                checks,
+                ["new-check"],
+                "nix was asked what checks need besides the one the riders added"
+            );
+            Some(BTreeSet::from([
+                "new-check".to_owned(),
+                "bash-5.2".to_owned(),
+                also.to_owned(),
+            ]))
+        }
+    };
+    // Its own derivation is named new-check, but a dependency a-theme.
+    let depends = needing("a-theme");
+    let unsaid = |_: &[String]| -> Option<BTreeSet<String>> { None };
+    let apart = needing("new-check-data");
     assert_eq!(
-        checks_of(&failed, &built, &added, &collides),
-        None,
-        "a failure the added check may have built was placed on another"
+        checks_of(&failed, &built, &added, &asking(&unasked, &depends)),
+        Err(Unplaced::Shared),
+        "a failure the added check's dependency may have been was placed on another check"
     );
     assert_eq!(
-        checks_of(&failed, &built, &added, &unsaid),
-        None,
-        "a failure was placed though nix couldn't say what the added check builds"
+        checks_of(&failed, &built, &added, &asking(&unasked, &unsaid)),
+        Err(Unplaced::Unnamed),
+        "nix not saying what the added check needs wasn't told apart as unnamed"
     );
     assert_eq!(
-        checks_of(&failed, &built, &added, &apart),
-        Some(vec!["a-theme".to_owned()]),
-        "an added check building a name of its own kept a failure off its own check"
+        checks_of(&failed, &built, &added, &asking(&unasked, &apart)),
+        Ok(vec!["a-theme".to_owned()]),
+        "an added check needing nothing of the failure's name kept it off its own check"
     );
     let never = |check: &str| -> (Gated, String) {
         panic!("{check} was built at the base, though its failure may be the added check's")
     };
-    assert_eq!(
-        judged_named(
+    let declined = |needs: &Needing<'_>| {
+        judged_asked(
             &added_beside_changed(),
-            &collides,
+            &asking(&|_| None, needs),
             &never,
             &|_| Gated::Passed,
             &|_| Gated::Passed,
-            &[]
-        ),
-        Err(Declined::Unplaced),
-        "a red whose failure an added check may have built was judged"
+            &[],
+        )
+    };
+    assert_eq!(
+        declined(&depends),
+        Err(Declined::Shared),
+        "a red whose failure an added check may need was judged"
     );
+    assert_eq!(
+        declined(&unsaid),
+        Err(Declined::Unnamed),
+        "a red whose added check nix couldn't name was judged"
+    );
+    assert!(
+        Declined::Unnamed.said().contains("couldn't name")
+            && Declined::Shared
+                .said()
+                .contains("needs a derivation named like a failure"),
+        "a naming failure isn't said apart from a collision: {:?} and {:?}",
+        Declined::Unnamed.said(),
+        Declined::Shared.said()
+    );
+}
+
+/// What a check needs is read from the store paths nix lists of its
+/// closure, each derivation by the name its path gives it, as a failed
+/// build names one; a source among them is no derivation.
+#[test]
+fn what_a_check_needs_is_read_from_its_closures_store_paths() {
+    let listed = "/nix/store/0a1b2c3d-new-check.drv\n\
+                  /nix/store/4e5f6a7b-a-theme.drv\n\
+                  /nix/store/8c9d0e1f-source\n\
+                  /nix/store/2a3b4c5d-vm-test-run-vm-pi.drv\n";
+    assert_eq!(
+        derivations_in(listed),
+        Some(BTreeSet::from(
+            ["a-theme", "new-check", "vm-test-run-vm-pi"].map(str::to_owned)
+        )),
+        "the derivations a closure lists weren't each read by name"
+    );
+}
+
+/// A listing that can't be a whole closure says nothing of what a check
+/// needs: read as needing nothing, a lost or garbled one excused a
+/// rider's red as main's flake.
+#[test]
+fn a_listing_that_cant_be_a_closure_names_nothing() {
+    for listed in [
+        "",
+        "\n",
+        "/nix/store/8c9d0e1f-source\n",
+        "/nix/store/0a1b2c3d-new-check.drv\nwarning: something\n",
+        "/nix/store/0a1b2c3d-new-check.drv\n/nix/store/4e5f6a7b-a-theme.drv/x\n",
+    ] {
+        assert_eq!(
+            derivations_in(listed),
+            None,
+            "a listing no closure gives was read as one: {listed:?}"
+        );
+    }
 }

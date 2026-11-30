@@ -3315,9 +3315,9 @@ Scope {
     property real landedAt: 0
 
     // A landing a step left by itself had to guess, on a row other than
-    // the one Joel stepped in from (Held.onItsRow), or none: the next
-    // key, if it's Return, does nothing (the field's onAccepted, as
-    // Held.returnUnder says).
+    // the one Joel stepped in from (Held.onItsRow), or on that row until
+    // the selection leaves it, or none: the next key, if it's Return,
+    // does nothing (the field's onAccepted, as Held.returnUnder says).
     property var guessed: Held.unguessed()
 
     // A Return held under a guessed landing says so, and what another
@@ -3406,28 +3406,33 @@ Scope {
             .filter(key => key !== null);
     }
 
+    // Which way the foot goes, and where Return is dropped, is
+    // FootReturn.js's, where tests/safe-word-rows.qml holds it; the keys of
+    // each way are the launcher's own, since they read its state. A row
+    // whose thing has gone does nothing, so it says no key.
     function keysFor(choice) {
-        if (QueryKeys.paged(prompt.mode))
-            return drawerKeys(prompt.mode);
-        // A row whose thing has gone does nothing, so it says no key.
-        if (!choice || choice.gone)
-            return [];
+        return FootReturn.keysFor(choice, QueryKeys.paged(prompt.mode) ? prompt.mode : "",
+            visual, footWays);
+    }
+    readonly property var footWays: ({
+        drawerKeys: mode => drawerKeys(mode),
+        visualKeys: choice => visualKeys(choice),
+        rowKeys: choice => rowKeys(choice)
+    })
+
+    // Visual's foot, for the selection rather than the cursor row.
+    function visualKeys(choice) {
         // In visual, Return opens the selection's rows it can, by count,
         // and the rest is as normal's foot: :, d by the cursor row's ending,
         // y and Space ?, so the way to every key stays (VKCF3Z, 2026-11-05).
         // The colon is drawn furthest from Return, so it gives way first
         // where room is short: Space ? lists it, and d and y are what
         // visual is for.
-        if (visual) {
-            const hints = Words.field.hints ?? {};
-            const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
-            return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
-                [":", hints.commands ?? ""]]
-                .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
-        }
-        // A row whose Return does nothing says no Return, its other keys
-        // kept (FootReturn.js), as a safe-word stop with no link.
-        return FootReturn.keysOf(choice, rowKeys(choice));
+        const hints = Words.field.hints ?? {};
+        const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
+        return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
+            [":", hints.commands ?? ""]]
+            .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
     }
 
     // A row's keys, as the foot says them outside a drawer and visual.
@@ -4509,7 +4514,7 @@ Scope {
             ask: collection.ask,
             lead: collection.glyph,
             leadHue: "voice",
-            verbs: () => source.everything()
+            verbs: () => root.everythingOf(source)
         };
         // A collection with a plate of its own, as Now's moment is
         // (Now.qml), shows it beside its row: by `placePlate` alone, since
@@ -5714,8 +5719,10 @@ Scope {
     // way to what was found since, and goes (Steady.js's standing).
     function steadied(found, gaveWay) {
         const shown = Steady.standing(matches, gaveWay === true);
-        const renamed = shown.filter(row => !row.gone && onOffer(row.key)
-            && !found.some(one => one.key === row.key)).map(row => onOffer(row.key));
+        // As onOffer finds each, but indexed once, so a change to one row
+        // isn't a walk of every row offered for every row shown.
+        const renamed = Steady.renamed(shown, found,
+            held.length > 0 ? Steady.onOfferIn(offered) : key => keyed[key]);
         if (!holdingRows) {
             waitingRows = 0;
             return Steady.kept(shown, found.concat(renamed), pairedId);
@@ -6133,6 +6140,16 @@ Scope {
     // before the rows read from them (choices, partsOfRows) have heard;
     // each source heard is made again once, in the order heard.
     property var refreshing: []
+    // While a refresh says its places again (refreshDue), each place's
+    // rows as it first listed them, so the step it makes again, the rows
+    // the step offers and the search over them read one listing
+    // (Steady.js's listedOnce); null between refreshes.
+    property var refreshListed: null
+    // A place's rows, all it holds, listed once a refresh (refreshListed).
+    function everythingOf(source) {
+        return Steady.listedOnce(refreshListed, { source, kind: "everything" },
+            () => source.everything(), held);
+    }
     // The source `enter` steps into, only while it puts the step in
     // `held`, when no step held that source before (Wanted.readByStep).
     property var newlyHeld: null
@@ -6481,32 +6498,42 @@ Scope {
         // not once each: at home, sessions and people changing together
         // composed it twice a refresh (keeps-up, 48 times in 46 refreshes,
         // 2026-11-09).
-        const done = due.map(source => {
-            const startedAt = Date.now();
-            const started = KeyTimes.now();
-            // One source that throws leaves the rest still refreshed, and
-            // says so, rather than leaving them waiting for a next change.
-            // What it changed before it threw is shown again, so the list
-            // never shows a step it may have left.
-            let shown = false;
-            let threw = false;
-            try {
-                shown = refreshNow(source);
-            } catch (error) {
-                threw = true;
-                console.warn(`launcher: refreshing ${source.settings.name} failed: `
-                    + Thrown.shown(error));
+        // And each place said again is listed once for all of it, so a
+        // change in Agents held open lists its sessions once, not three
+        // times (refreshListed), and only while it's said again, so no
+        // listing outlives the refresh, however it ends.
+        refreshListed = { due: due, listed: [] };
+        let done = [];
+        try {
+            done = due.map(source => {
+                const startedAt = Date.now();
+                const started = KeyTimes.now();
+                // One source that throws leaves the rest still refreshed, and
+                // says so, rather than leaving them waiting for a next change.
+                // What it changed before it threw is shown again, so the list
+                // never shows a step it may have left.
+                let shown = false;
+                let threw = false;
+                try {
+                    shown = refreshNow(source);
+                } catch (error) {
+                    threw = true;
+                    console.warn(`launcher: refreshing ${source.settings.name} failed: `
+                        + Thrown.shown(error));
+                }
+                // Asked first, so its name isn't built for every source with
+                // nothing listening, as the one fixed name below needn't be.
+                if (spansHeard)
+                    feltSpan(`${source.settings.name} changing`, started);
+                return { source, startedAt, shown, threw, tookMs: KeyTimes.now() - started };
+            });
+            if (done.some(one => one.shown || one.threw)) {
+                const reshown = KeyTimes.now();
+                reshow(held.length);
+                feltSpan("showing again", reshown);
             }
-            // Asked first, so its name isn't built for every source with
-            // nothing listening, as the one fixed name below needn't be.
-            if (spansHeard)
-                feltSpan(`${source.settings.name} changing`, started);
-            return { source, startedAt, shown, threw, tookMs: KeyTimes.now() - started };
-        });
-        if (done.some(one => one.shown || one.threw)) {
-            const reshown = KeyTimes.now();
-            reshow(held.length);
-            feltSpan("showing again", reshown);
+        } finally {
+            refreshListed = null;
         }
         for (const one of done)
             updateDrawn(one.source.settings.name, one.shown, begun);
@@ -11477,8 +11504,9 @@ Scope {
     // so the Keyboard's keyboards aren't below a hundred keys; a part it
     // lists itself is listed once, where it lists it (Parts.js).
     function listedWhole(from) {
-        return Parts.withParts(from.everything(), partsOf(from),
-            Words.of(from.settings.name).lead === "parts");
+        return Steady.listedOnce(refreshListed, { source: from, kind: "whole" },
+            () => Parts.withParts(everythingOf(from), partsOf(from),
+                Words.of(from.settings.name).lead === "parts"), held);
     }
 
     // A kept place whose rows its source lists afresh (`keptListed`), as
@@ -15221,9 +15249,13 @@ Scope {
                             // Timed from the press, on its own clock, so
                             // a doubled Return is told by when it was
                             // pressed, not when the shell got to it.
+                            // The selection is read by key as the Return
+                            // comes, as a find searching again since the
+                            // leave may have taken the step's row.
                             const under = Held.returnUnder(root.guessed, {
                                 keys: prompt.keysTaken,
-                                at, depth: root.held.length, asking: !!root.asking
+                                at, depth: root.held.length, asking: !!root.asking,
+                                selected: one ? root.steadyId(one) : ""
                             }, Options.keyTiming.wait);
                             const broken = root.guessed.broken;
                             root.guessed = under.next;

@@ -77,6 +77,51 @@
     holds "system-accounts-start-no-persons-services"
       "every account's manager starts these, a system account's too, with no ConditionUser saying whose they are: ${lib.concatStringsSep ", " found}"
       (found == [ ]);
+  # calls-heard's unit took five review rounds to shape (modules/shaper's
+  # nixos.nix says why each part is so), and each wrong shape still
+  # evaluates: one naming a PipeWire unit starts PipeWire in system
+  # accounts' managers, since systemd queues it before ConditionUser is
+  # read, and a unit it pulls in, as wireplumber's does, can pull PipeWire
+  # in turn; one restarting it at a switch flaps a call on; one that
+  # stops restarting leaves the shaper unsure for the whole session.
+  calls-heard-starts-in-each-persons-session-pulling-in-nothing =
+    let
+      unit = exampleLaptop.config.systemd.user.services.calls-heard;
+      # NixOS gives every session's activation fragments as one script,
+      # each between lines naming it, so the unit's name is looked for.
+      inherit (exampleLaptop.config.system.userActivationScripts) script;
+      starts = "${exampleLaptop.config.systemd.package}/bin/systemctl --user --no-block start calls-heard.service || true";
+      naming = lib.filter (line: lib.hasInfix "calls-heard.service" line && !(lib.hasPrefix "#" line)) (
+        map lib.trim (lib.splitString "\n" script)
+      );
+      # Each way a unit pulls another in, as an option and as written.
+      pulling = {
+        bindsTo = "BindsTo";
+        requires = "Requires";
+        requisite = "Requisite";
+        wants = "Wants";
+        partOf = "PartOf";
+        upholds = "Upholds";
+      };
+      pulled = lib.filter (name: unit.${name} != [ ]) (lib.attrNames pulling);
+      written = lib.filter (lib.flip lib.elem (lib.attrValues pulling)) (lib.attrNames unit.unitConfig);
+      wrong =
+        lib.optional (pulled ++ written != [ ])
+          "it pulls in units by ${lib.concatStringsSep ", " (pulled ++ written)}"
+        ++ lib.optional (unit.wantedBy != [ "default.target" ]) "the session doesn't alone want it"
+        ++ lib.optional (
+          unit.unitConfig.ConditionUser or null != "!@system"
+        ) "it isn't kept from system accounts"
+        ++ lib.optional (
+          unit.serviceConfig.Restart or null != "always" || unit.unitConfig.StartLimitIntervalSec or null != 0
+        ) "it may stop restarting"
+        ++ lib.optional (
+          naming != [ starts ]
+        ) "a switch doesn't only start it: ${lib.concatStringsSep "; " naming}";
+    in
+    holds "calls-heard-starts-in-each-persons-session-pulling-in-nothing"
+      "calls-heard's unit is shaped wrong: ${lib.concatStringsSep "; " wrong}"
+      (wrong == [ ]);
   example-apple-laptop = evaluates "example-apple-laptop" (
     import ./apple-laptop.nix {
       core = self;

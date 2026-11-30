@@ -418,12 +418,40 @@ pub fn finding_held(
         "Joel was hurt, as pain-points hear heard it in his sessions: by what he said, or a \
          turn that stalled him. For each: \
          write a red case that shows it, fix it, and answer with a fix time in hours \
-         (same day for a quick fix); if it isn't yours, send it to its owner. It stays open \
-         until its fix runs here: once it lands, reply to this with \"merged at\" and the \
-         commit, or name its #entry beside them in your landing note. If it was no hurt, \
-         say why with pain-points test --miss AT --none \"why\", AT being its misses \
-         line's time; that closes it, and Joel reads the why on cadence's card.",
+         (same day for a quick fix); if it isn't yours, send it to its owner.",
     );
+    // Only his words are followed to a landing (landed.rs), and only those
+    // said where he wasn't in the void are written to the misses ledger
+    // (missed.rs): a stall is the listener's own account, kept in
+    // neither, so it has no line `test --miss` could close, and on 29
+    // November an owner told to close one found none.
+    let stall = |pain: &&Heard| super::stalled::is(pain);
+    if pains.iter().any(|pain| !stall(pain)) {
+        said.push_str(
+            " What he said stays open until its fix runs here: once it lands, reply to \
+             this with \"merged at\" and the commit, or name its #entry beside them in your \
+             landing note.",
+        );
+    }
+    if pains.iter().any(|pain| !stall(pain) && !pain.void) {
+        said.push_str(
+            " If it was no hurt, say why with pain-points test --miss AT --none \"why\", AT \
+             being its misses line's time; that closes it, and Joel reads the why on \
+             cadence's card.",
+        );
+    }
+    if pains.iter().any(|pain| !stall(pain) && pain.void) {
+        said.push_str(
+            " What he said in the void has no misses line: if it was no hurt, your answer \
+             alone settles it.",
+        );
+    }
+    if pains.iter().any(stall) {
+        said.push_str(
+            " A stall has no misses line and waits on no landing, so your answer alone \
+             settles it: what you changed, or why nothing needs to.",
+        );
+    }
     for (n, pain) in pains.iter().take(NAMED_AT_MOST).enumerate() {
         // A subject is a cell's own word, which the node gives only as
         // one plain word of at most 80 characters, with no space or quote

@@ -292,7 +292,7 @@ pub fn typed(root: &Path, sessions: &[Session]) -> Vec<String> {
 /// would have had about one flow's part of it (model calls ahead round
 /// 1's F17). While a call may be on, the call goes first, as it always
 /// does. `on_a_call` is the call's `may_be_on_for_typed`, not the
-/// `calling` set, which empties once a-call-is-on has been silent for a
+/// `calling` set, which empties once calls-heard has been silent for a
 /// minute though the call may go on (model calls ahead round 2's F29).
 /// They're in `typed5` either way, so what `typed_video5`'s meter holds
 /// out of video goes as best effort rather than keeping the video it had.

@@ -523,11 +523,68 @@ mod tests {
                 .is_err_and(|e| e.contains("unknown field `fetch_again`")),
             "a config naming how long a failed fetch waits wasn't refused for it: {read:?}"
         );
+    }
+
+    #[test]
+    fn a_machines_config_waits_as_every_machine_does_before_a_fetch_again() {
+        let (_dir, path) = written(&machines_config());
+        let read = Config::read(&path).expect("a machine's config reads");
         assert_eq!(
-            fetch_again(),
+            read.fetch_again,
             crate::git::FETCH_AGAIN,
-            "a config read waits other than a machine's before each fetch again"
+            "a machine's config read waits other than a machine's before each fetch again"
         );
+    }
+
+    /// A whole config as a NixOS machine's module writes one: what
+    /// system.nix writes for every system, nulls included, beside what
+    /// nixos.nix gives it as `system`. It leaves out what no module
+    /// writes, such as `current`, and what only a Mac's does, such as
+    /// `session`, so reading it fills the rest as a machine's read does.
+    fn machines_config() -> String {
+        serde_json::json!({
+            "repository": "https://example.com/machines",
+            "branch": "main",
+            "output": "system",
+            "kind": "nixos",
+            "state": "/var/lib/update-to-main",
+            "socket": "/run/update-to-main/socket",
+            "group": "update-to-main",
+            "ended": "/run/update-to-main/ended",
+            "running": "/run/update-to-main/running.json",
+            "profile": "/nix/var/nix/profiles/system",
+            "signers": { "ssh": null, "openpgp": [] },
+            "hosted": null,
+            "follows": {},
+            "elsewhere": false,
+            "builders": null,
+            "kept": { "names": [], "builders": null },
+            "here": null,
+            "health": [],
+            "health_within": 60,
+            "boot_check": null,
+            "battery_floor": 20,
+            "batches": null,
+            "refuse_while": [],
+            "follower_tells": null,
+            "holds": null,
+            "power_supplies": "/sys/class/power_supply",
+            "cpu_pressure": "/proc/pressure/cpu",
+            "tools": {
+                "git": "/bin/git",
+                "gpg": "/bin/gpg",
+                "ssh_keygen": "/bin/ssh-keygen",
+                "nix": "/bin/nix",
+                "nix_env": "/bin/nix-env",
+                "tar": "/bin/tar",
+                "curl": "/bin/curl",
+                "pmset": null,
+                "journalctl": "/bin/journalctl",
+            },
+            "program": "/run/current-system/sw/bin/update-to-main",
+            "booted": "/run/booted-system",
+        })
+        .to_string()
     }
 
     #[test]

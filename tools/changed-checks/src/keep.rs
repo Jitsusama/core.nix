@@ -25,6 +25,17 @@
 //! timer, since a builder is given back after 15 idle minutes and sending
 //! on one would keep it lent all day.
 //!
+//! nix-offload copies a keep's record from the builder that made it to
+//! the other lent builder and to each lender `NIX_OFFLOAD_KEEP_ALSO`
+//! names, so a head is kept on every builder gates go to. On 29 November
+//! about half the gates went to a builder the keep never reached, vm-6's
+//! among them, and their median evaluation took 1,212 s against 192 s on
+//! one it had. Any of those builders lent afresh has the head sent again.
+//! A keep nothing took is sent again in two minutes rather than twenty,
+//! since a builder replaced by a switch turns keeps away for about that,
+//! five times in a row, then waits the twenty, so a builder that never
+//! takes it holds none lent.
+//!
 //! A switch leaves the keeper be, and it ends between keeps once another
 //! build is installed where `--follow` names, for the service to start
 //! that one: on 14 November each of the 5 switches that restarted it did
@@ -37,6 +48,10 @@
 //! with all it started before the next keep, which shares its clone, and
 //! when the keeper ends, and one stopped, failed or never started leaves
 //! the record standing and is tried again at the next keep.
+//!
+//! Long because its tests are nearly half of it, each pinning one path
+//! through the keeper's timing beside the code it pins; they move to a
+//! file of their own once another part grows here.
 
 use std::env;
 use std::io;
@@ -56,6 +71,30 @@ pub const STOOD: Duration = LOOK_EVERY;
 /// every time never holds one lent. A head that moves on is sent once it
 /// stands, and one that couldn't be kept once another builder is lent.
 pub const FAILED_AGAIN: Duration = Duration::from_mins(20);
+
+/// How long a head no builder took waits before it's sent again: a
+/// builder replaced at a switch turns keeps away for a minute or two,
+/// and a keep sent on to no builder holds none lent.
+pub const UNANSWERED_AGAIN: Duration = Duration::from_mins(2);
+
+/// How many times in a row a head is sent again soon before it waits as a
+/// failure does: about ten minutes outlasts a builder replaced at a
+/// switch, and a builder that never takes the record, as one root never
+/// vouches for, then holds the lent builders lent no longer than a keep
+/// that fails.
+pub const SOON_TRIES: u32 = 5;
+
+/// How long a head whose keep ended `kept` waits before it's sent again,
+/// or none once it's kept: a keep nothing took, or that some builder
+/// lacks, is sent again soon, and one that failed or wasn't sent at all
+/// waits as long as a failure.
+pub fn again_after(kept: &Result<bool, String>) -> Option<Duration> {
+    match kept {
+        Ok(true) => None,
+        Ok(false) => Some(UNANSWERED_AGAIN),
+        Err(_) => Some(FAILED_AGAIN),
+    }
+}
 
 /// The system whose checks are kept beside each head's: the Mac's.
 const BESIDE: &str = "aarch64-darwin";
@@ -85,13 +124,12 @@ pub fn main(follow: Option<&Path>) {
         if let Some(ended) = look_aside(&mut aside) {
             eprintln!("changed-checks: the keep of {BESIDE}'s checks ended: {ended}");
         }
-        // The store line names the lent builder by its host key, which is
-        // new for each one lent, so it says when what's kept is gone.
-        let builder = std::fs::read_to_string(crate::offload_dir().join("store")).ok();
-        let builder = builder
-            .as_deref()
-            .map(str::trim)
-            .filter(|line| !line.is_empty());
+        let builders = builders(
+            &crate::offload_dir(),
+            &crate::more_dir(),
+            env::var_os(KEEP_ALSO).as_deref(),
+        );
+        let builder = builders.as_deref();
         match head(&url) {
             Ok(head) => {
                 if let (Some(head), Some(builder)) =
@@ -103,15 +141,19 @@ pub fn main(follow: Option<&Path>) {
                         || crate::keep_head(&url, &clone, &head),
                         || beside(&clone),
                     );
-                    match kept {
-                        Ok(true) => keeper.kept(&head, builder),
-                        Ok(false) => {
-                            eprintln!("changed-checks: nothing took {short}, so it waits");
-                            keeper.failed(&head, builder, Instant::now());
+                    match (&kept, again_after(&kept)) {
+                        (_, None) => keeper.kept(&head, builder),
+                        (Ok(_), Some(after)) => {
+                            let after = keeper.retry(&head, builder, Instant::now(), after);
+                            eprintln!(
+                                "changed-checks: nothing took {short}, or a builder lacks it, so \
+                                 it's sent again in {} s",
+                                after.as_secs()
+                            );
                         }
-                        Err(why) => {
+                        (Err(why), Some(after)) => {
                             eprintln!("changed-checks: couldn't keep {short}: {why}");
-                            keeper.failed(&head, builder, Instant::now());
+                            keeper.retry(&head, builder, Instant::now(), after);
                         }
                     }
                 }
@@ -120,6 +162,43 @@ pub fn main(follow: Option<&Path>) {
         }
         std::thread::sleep(LOOK_EVERY);
     }
+}
+
+/// The folders, beside nix-offload's two, its keeps copy their record to,
+/// as a path list.
+pub const KEEP_ALSO: &str = "NIX_OFFLOAD_KEEP_ALSO";
+
+/// The builders a keep reaches, as their lenders' store lines say, a line
+/// each: the two lent builders nix-offload sends runs to, in `first` and
+/// `more`, then each folder `also` names. A store line names its builder
+/// by host key, new for each one lent, so the lines change whenever one
+/// that holds a record is lent afresh. None while neither of the first two
+/// stands, since the keep runs there and is never asked for a builder.
+pub fn builders(first: &Path, more: &Path, also: Option<&std::ffi::OsStr>) -> Option<String> {
+    let line = |dir: &Path| {
+        // A folder with no store line has no builder lent, which is what
+        // one that can't be read says too: nothing of it is kept.
+        std::fs::read_to_string(dir.join("store"))
+            .ok()
+            .and_then(|store| store.lines().next().map(|line| line.trim().to_owned()))
+            .filter(|line| !line.is_empty())
+    };
+    let sent = [line(first), line(more)];
+    if sent.iter().all(Option::is_none) {
+        return None;
+    }
+    // An empty list splits into one empty path, which names no lender.
+    let rest = also
+        .map(env::split_paths)
+        .into_iter()
+        .flatten()
+        .filter(|dir| !dir.as_os_str().is_empty());
+    let lines: Vec<String> = sent
+        .into_iter()
+        .chain(rest.map(|dir| line(&dir)))
+        .map(|line| line.unwrap_or_else(|| "-".to_owned()))
+        .collect();
+    Some(lines.join("\n"))
 }
 
 /// The Mac's keep of the head checked out in `clone`, as this program's own
@@ -139,8 +218,11 @@ pub struct Keeper {
     seen: Option<(String, Instant)>,
     /// The head last kept, and the builder it was kept on.
     kept: Option<(String, String)>,
-    /// The head last sent and not kept, the builder it was sent to, and when.
+    /// The head last sent and not kept, the builders it was sent to, and
+    /// when it's sent to them again.
     failed: Option<(String, String, Instant)>,
+    /// How many times in a row the failed head was sent again soon.
+    soon: u32,
 }
 
 impl Keeper {
@@ -158,9 +240,10 @@ impl Keeper {
             .kept
             .as_ref()
             .is_some_and(|(kept, on)| kept == head && on == builder);
-        let failing = self.failed.as_ref().is_some_and(|(failed, on, at)| {
-            failed == head && on == builder && now.duration_since(*at) < FAILED_AGAIN
-        });
+        let failing = self
+            .failed
+            .as_ref()
+            .is_some_and(|(failed, on, again)| failed == head && on == builder && now < *again);
         (stood && !kept && !failing).then(|| seen.clone())
     }
 
@@ -170,9 +253,32 @@ impl Keeper {
         self.failed = None;
     }
 
-    /// Note that `head` couldn't be kept on `builder` at `now`.
-    pub fn failed(&mut self, head: &str, builder: &str, now: Instant) {
-        self.failed = Some((head.to_owned(), builder.to_owned(), now));
+    /// Note that `head` couldn't be kept on `builder`, so it's sent there
+    /// again at `again`.
+    pub fn again(&mut self, head: &str, builder: &str, again: Instant) {
+        self.failed = Some((head.to_owned(), builder.to_owned(), again));
+    }
+
+    /// Note that `head`'s keep on `builder` ended at `now`, to be sent
+    /// again `after`, and how long it waits: one sent again soon
+    /// `SOON_TRIES` times in a row waits as a failure does, then may be
+    /// sent soon again.
+    pub fn retry(&mut self, head: &str, builder: &str, now: Instant, after: Duration) -> Duration {
+        let same = self
+            .failed
+            .as_ref()
+            .is_some_and(|(failed, on, _)| failed == head && on == builder);
+        let soon = if same { self.soon } else { 0 };
+        let (after, soon) = if after >= FAILED_AGAIN {
+            (after, 0)
+        } else if soon >= SOON_TRIES {
+            (FAILED_AGAIN, 0)
+        } else {
+            (after, soon + 1)
+        };
+        self.soon = soon;
+        self.again(head, builder, now + after);
+        after
     }
 }
 
@@ -596,7 +702,7 @@ mod tests {
         let start = Instant::now();
         keeper.due("a", ONE, start);
         let tried = start + STOOD;
-        keeper.failed("a", "one", tried);
+        keeper.again("a", "one", tried + FAILED_AGAIN);
         assert!(
             FAILED_AGAIN > Duration::from_mins(15),
             "a failed head waits past a builder's idle spell"
@@ -617,9 +723,119 @@ mod tests {
         let mut keeper = Keeper::default();
         let start = Instant::now();
         keeper.due("a", ONE, start);
-        keeper.failed("a", "one", start + STOOD);
+        keeper.again("a", "one", start + STOOD + FAILED_AGAIN);
         let moved = start + STOOD + LOOK_EVERY;
         keeper.due("b", ONE, moved);
         assert_eq!(keeper.due("b", ONE, moved + STOOD), Some("b".to_owned()));
+    }
+
+    #[test]
+    fn only_a_keep_nothing_took_is_sent_again_soon() {
+        assert_eq!(again_after(&Ok(true)), None, "a kept head waits for none");
+        assert_eq!(again_after(&Ok(false)), Some(UNANSWERED_AGAIN));
+        assert_eq!(
+            again_after(&Err("it wasn't sent to a builder".to_owned())),
+            Some(FAILED_AGAIN)
+        );
+    }
+
+    #[test]
+    fn a_keep_some_builder_never_takes_waits_as_a_failure_after_its_soon_tries() {
+        let mut keeper = Keeper::default();
+        let now = Instant::now();
+        for _ in 0..SOON_TRIES {
+            assert_eq!(
+                keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+                UNANSWERED_AGAIN,
+                "a keep was held back before its soon tries ran out"
+            );
+        }
+        assert_eq!(
+            keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+            FAILED_AGAIN,
+            "a keep no builder ever takes was sent again soon without end"
+        );
+        assert_eq!(
+            keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+            UNANSWERED_AGAIN,
+            "a keep waited out as a failure lost its soon tries"
+        );
+        assert_eq!(
+            keeper.retry("b", "one", now, UNANSWERED_AGAIN),
+            UNANSWERED_AGAIN,
+            "another head inherited the last one's tries"
+        );
+    }
+
+    #[test]
+    fn a_head_nothing_took_is_sent_again_within_a_switch() {
+        let mut keeper = Keeper::default();
+        let start = Instant::now();
+        keeper.due("a", ONE, start);
+        let tried = start + STOOD;
+        keeper.again("a", "one", tried + UNANSWERED_AGAIN);
+        assert_eq!(keeper.due("a", ONE, tried + LOOK_EVERY), None);
+        assert_eq!(
+            keeper.due("a", ONE, tried + UNANSWERED_AGAIN),
+            Some("a".to_owned())
+        );
+    }
+
+    /// A folder for each lender in a fresh scratch folder, holding the
+    /// store line given, or none.
+    fn lenders(name: &str, lines: &[Option<&str>]) -> (PathBuf, Vec<PathBuf>) {
+        let root = std::env::temp_dir().join(format!(
+            "changed-checks-builders-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let dirs = lines
+            .iter()
+            .enumerate()
+            .map(|(index, line)| {
+                let dir = root.join(index.to_string());
+                std::fs::create_dir_all(&dir).expect("a lender's folder is made");
+                if let Some(line) = line {
+                    std::fs::write(dir.join("store"), format!("{line}\n")).expect("its store");
+                }
+                dir
+            })
+            .collect();
+        (root, dirs)
+    }
+
+    #[test]
+    fn the_builders_change_when_any_lender_lends_afresh() {
+        let (root, dirs) = lenders("afresh", &[Some("a"), None, Some("c")]);
+        let also = env::join_paths([&dirs[2]]).expect("a path list");
+        let before = builders(&dirs[0], &dirs[1], Some(&also));
+        assert_eq!(before.as_deref(), Some("a\n-\nc"));
+        std::fs::write(dirs[2].join("store"), "d\n").expect("a new builder's store");
+        let after = builders(&dirs[0], &dirs[1], Some(&also));
+        assert_ne!(
+            before, after,
+            "a lender past the two lent afresh is kept again"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn an_empty_list_of_lenders_past_the_two_adds_none() {
+        let (root, dirs) = lenders("empty", &[Some("a"), Some("b")]);
+        let empty = std::ffi::OsString::new();
+        assert_eq!(
+            builders(&dirs[0], &dirs[1], Some(&empty)).as_deref(),
+            Some("a\nb"),
+            "an empty list read as a lender"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn no_builders_are_kept_on_while_neither_of_the_two_stands() {
+        let (root, dirs) = lenders("none", &[None, Some(""), Some("c")]);
+        let also = env::join_paths([&dirs[2]]).expect("a path list");
+        assert_eq!(builders(&dirs[0], &dirs[1], Some(&also)), None);
+        let _ = std::fs::remove_dir_all(root);
     }
 }

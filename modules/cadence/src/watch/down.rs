@@ -35,8 +35,8 @@ mod reach;
 mod telling;
 
 use reach::{Reach, reach, reaches};
-use telling::notify;
 pub use telling::tell;
+use telling::{Notice, notify};
 
 /// How long a machine may read down before it's told: a link that drops
 /// for a moment, as on a network change, is back within a tick or two.
@@ -549,16 +549,6 @@ impl Tell {
         }
     }
 
-    /// How urgent Joel's notice is: going down stops its work, so it waits
-    /// in For You until read; coming back needs nothing of him.
-    #[must_use]
-    pub fn urgency(&self) -> &'static str {
-        match self {
-            Self::Down { .. } => "critical",
-            Self::Back { .. } => "normal",
-        }
-    }
-
     /// The notice's words, beneath the machine's name: what's true, and
     /// what Joel can do about it.
     #[must_use]
@@ -766,7 +756,7 @@ fn promise_then_tell(
     mut told: Told,
     owner_of: impl Fn(&str) -> Option<String>,
     orchestrator: &str,
-    notify: impl Fn(&Tell) -> Option<u32>,
+    notify: impl Fn(&Notice) -> Option<u32>,
     send: impl Fn(&str, String) -> io::Result<()>,
 ) -> io::Result<()> {
     let write = |told: &Told| crate::write_whole(path, &serde_json::to_string_pretty(told)?);

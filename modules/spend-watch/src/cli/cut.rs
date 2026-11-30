@@ -71,9 +71,10 @@ pub(super) fn cut_command(
                 let _ = said.send(None);
                 return;
             }
-            let read = History::open(&owned.history())
-                .and_then(|history| Picture::read_spend(&history, &owned, now))
-                .map(|picture| report::cut(&picture, period, cut, report::REPORTED));
+            let read =
+                History::open_taking(&owned.history(), || crate::daemon::taken(&owned.state))
+                    .and_then(|history| Picture::read_spend(&history, &owned, now))
+                    .map(|picture| report::cut(&picture, period, cut, report::REPORTED));
             let _ = said.send(Some(read));
         });
     // A host that can't make the thread can't time the read, so the

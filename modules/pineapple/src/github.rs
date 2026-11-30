@@ -235,19 +235,48 @@ pub fn said(answer: &Value, thread: &Thread, kind: Kind) -> Vec<Said> {
     }
 }
 
-/// A pull request's or issue's opening: its title and description.
+/// A pull request's or issue's opening: its title and description, the
+/// title a line of the description's first paragraph, so agents named in
+/// it meet a stop asked there (the judge reads by paragraph). Blank lines
+/// and a template's HTML comments and headings opening the description
+/// never part the title from it.
 fn opening(answer: &Value, thread: &Thread) -> Option<Said> {
     let title = answer["title"].as_str()?;
-    let body = answer["body"].as_str().unwrap_or_default();
+    let body = begun(answer["body"].as_str().unwrap_or_default());
     Some(Said {
         key: format!("{}:{}", thread.key(), Kind::Opening.name()),
         link: answer["html_url"].as_str()?.to_owned(),
         author: answer["user"]["login"].as_str()?.to_owned(),
         by_bot: by_bot(&answer["user"]),
         own: own(answer),
-        text: format!("{title}\n\n{body}"),
+        text: format!("{title}\n{body}"),
         at: seconds(answer["created_at"].as_str()?)?,
     })
+}
+
+/// `body` with what a template opens it with run into its first words:
+/// its HTML comments taken off, which the judge never reads anyway, and
+/// its headings, as an issue form writes one over each answer, kept as
+/// lines of the paragraph after them.
+fn begun(body: &str) -> String {
+    let mut headings = Vec::new();
+    let mut rest = body.trim_start();
+    loop {
+        if let Some((_, after)) = rest
+            .strip_prefix("<!--")
+            .and_then(|inside| inside.split_once("-->"))
+        {
+            rest = after.trim_start();
+        } else if rest.starts_with('#') {
+            let (heading, after) = rest.split_once('\n').unwrap_or((rest, ""));
+            headings.push(heading);
+            rest = after.trim_start();
+        } else {
+            break;
+        }
+    }
+    headings.push(rest);
+    headings.join("\n")
 }
 
 /// One comment, review comment or review.
@@ -575,10 +604,31 @@ mod tests {
             "html_url": "https://code.example.com/example/shop/pull/12",
             "user": {"login": "colleague", "type": "User"},
             "created_at": "2023-11-14T22:13:20Z", "updated_at": "2023-11-15T00:00:00Z"});
-        let said = said(&answer, &pull(), Kind::Opening);
-        assert_eq!(said[0].key, "github:example/shop#12:opening");
-        assert_eq!(said[0].text, "Stop\n\npineapple override");
-        assert_eq!(said[0].at, 1_700_000_000, "when it was opened");
+        let opened = said(&answer, &pull(), Kind::Opening);
+        assert_eq!(opened[0].key, "github:example/shop#12:opening");
+        assert_eq!(opened[0].text, "Stop\npineapple override");
+        assert_eq!(opened[0].at, 1_700_000_000, "when it was opened");
+        let templated = json!({"title": "Your bots keep reopening this",
+            "body": "\n<!-- What changed? -->\n\n<!-- Why? -->\nPlease stop them",
+            "html_url": "https://code.example.com/example/shop/pull/12",
+            "user": {"login": "colleague", "type": "User"},
+            "created_at": "2023-11-14T22:13:20Z", "updated_at": "2023-11-15T00:00:00Z"});
+        assert_eq!(
+            said(&templated, &pull(), Kind::Opening)[0].text,
+            "Your bots keep reopening this\nPlease stop them",
+            "a template's comments and blank lines never part the title from its body"
+        );
+        let formed = json!({"title": "Stop this",
+            "body": concat!("### What happened?\n\n<!-- Say what you saw -->\n",
+                "Your bots reopened it\n\n### More"),
+            "html_url": "https://code.example.com/example/shop/issues/12",
+            "user": {"login": "colleague", "type": "User"},
+            "created_at": "2023-11-14T22:13:20Z", "updated_at": "2023-11-15T00:00:00Z"});
+        assert_eq!(
+            said(&formed, &pull(), Kind::Opening)[0].text,
+            "Stop this\n### What happened?\nYour bots reopened it\n\n### More",
+            "an issue form's heading joins the title to the answer under it"
+        );
     }
 
     #[test]

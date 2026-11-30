@@ -29,6 +29,8 @@ const NAME_ROOM = 26;
 /** A window's title cut short, with an ellipsis written as three stops. */
 const CUT_SHORT = /\u2026|\.\.\./u;
 const CUT_SHORT_EVERY = /\u2026|\.\.\./gu;
+/** An ellipsis ending a title, where a cut leaves one; one inside it was written. */
+const CUT_AT_END = /(?:\u2026|\.\.\.)\s*$/u;
 
 /** What splits a title into words, and the stop a cut never ends on. */
 const SPACES = /\s+/u;
@@ -189,15 +191,17 @@ const placeWords = (cell: Nameable): string => {
 };
 
 /**
- * A title as its whole: one cut short with an ellipsis gives way to the
- * cell's purpose where that begins with the words the cut kept, since the
- * purpose then says what the window could not fit.
+ * A title as its whole: one cut short, ending in an ellipsis, gives way
+ * to the cell's purpose where that begins with the words the cut kept and
+ * goes on past them, since the purpose then says what the window could not
+ * fit. An ellipsis inside a title was written there, so it cuts nothing.
  */
 const wholeOf = (title: string, purpose: string | null): string => {
-  const kept = title.replace(CUT_SHORT_EVERY, "").trim();
-  return CUT_SHORT.test(title) && purpose?.startsWith(kept) && purpose.length > kept.length
-    ? purpose
-    : title;
+  if (!CUT_AT_END.test(title)) {
+    return title;
+  }
+  const kept = title.replace(CUT_AT_END, "").trim();
+  return purpose?.startsWith(kept) && purpose.length > kept.length ? purpose : title;
 };
 
 /**
@@ -404,6 +408,14 @@ const SHARED_WORD: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The word for a kind of shared thing, or none for a kind it doesn't name.
+ * Only the word list's own kinds count, so a kind such as `constructor`,
+ * which every object inherits, finds no word and is never drawn.
+ */
+const sharedWordOf = (kind: string): string | undefined =>
+  Object.hasOwn(SHARED_WORD, kind) ? SHARED_WORD[kind] : undefined;
+
+/**
  * What find reads a shared network by: its title and its whole name, the
  * two its knot is labelled by, so a network the map names is one find finds.
  */
@@ -411,4 +423,4 @@ const foundBy = (n: { readonly key: string; readonly title?: string | null }): s
   `${n.title ?? ""} ${n.key}`;
 
 export type { Form, Gathering, Name, NamedFrom };
-export { cut, foundBy, gatheredOn, gatheringOf, homeOf, nameOf, SHARED_WORD, SMALL, wholesOf };
+export { cut, foundBy, gatheredOn, gatheringOf, homeOf, nameOf, SMALL, sharedWordOf, wholesOf };

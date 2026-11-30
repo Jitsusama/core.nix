@@ -9,6 +9,23 @@
       "about": "the network of cells, machines and messages",
       "nouns": [
         {
+          "name": "ask",
+          "plural": "asks",
+          "about": "what waits on Joel, as For You holds it",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["launcher", "show", "now", "for"],
+              "about": "what waits on Joel, or one kind of it"
+            },
+            {
+              "name": "show",
+              "runs": ["launcher", "show", "--drawers", "now", "for"],
+              "about": "one ask, with its choices and what each does"
+            }
+          ]
+        },
+        {
           "name": "cell",
           "plural": "cells",
           "about": "a session at work on a hypha",
@@ -32,6 +49,22 @@
               "name": "move",
               "runs": ["mycelium", "carry"],
               "about": "carries a cell to another machine"
+            }
+          ]
+        },
+        {
+          "name": "necromass",
+          "about": "what each cell leaves when it ends",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["necromass", "count"],
+              "about": "a day's ended cells, and how many left words"
+            },
+            {
+              "name": "new",
+              "runs": ["necromass", "write"],
+              "about": "writes the one of a log from elsewhere"
             }
           ]
         },

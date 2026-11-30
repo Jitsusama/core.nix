@@ -7,12 +7,11 @@
 # each one's screen. Before the reboot the background host holds one parked
 # and one mid-turn in a tool that never ends; after it, the cut turn carries
 # on and the parked one runs no turn. Only the account's manager and a real
-# boot show that,
-# which is why this is a VM test; the harness's own killed-host and
-# release cases prove the same resumption in a host started by hand. The
-# conversations answer the harness's scripted model, so nothing reaches a
-# network. The tests are pi-conversations-come-back-vm-test.py, which pytest
-# runs inside the driver.
+# boot show that, which is why this is a VM test; the harness's own
+# killed-host and release cases prove the same resumption in a host started
+# by hand. The conversations answer the harness's scripted model, so nothing
+# reaches a network. The tests are pi-conversations-come-back-vm-test.py,
+# which pytest runs inside the driver.
 {
   self,
   pkgs,
@@ -71,7 +70,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       self.nixosModules.systemd
     ];
     # The attended host holds every conversation in one node, with its screen,
-    # and the background host runs each of its two in a node of its own.
+    # and the background host holds its two in a second node beside it.
     virtualisation.memorySize = 3072;
     # The account lingers, as the one this was written for does, so its
     # manager and the hosts it starts come up with the machine.
