@@ -163,8 +163,9 @@ fn a_new_reply_unjudged_after(last: Live) {
     let asked = ledger[0].asked[0].clone();
     // Only the unread journal leaves this reply unjudged: core's history
     // merges nothing, so an hour that judged it would find it not merged
-    // (#7611's follow-up round, F288).
-    let text = "OWNER: Fixed: core #7196.";
+    // (#7611's follow-up round, F288). It names a change of its own, so
+    // its word is only what it carries from the last.
+    let text = "OWNER: Fixed: core #7197.";
     let reply = message(NOW + 4000, "OWNER", "CADENCE", Some(&asked), text);
     mesh.send(&reply).expect("a message sent");
     let repo = dir.path().join("core");
@@ -456,8 +457,9 @@ fn ends_from_the_first(unneeded_between: bool) -> bool {
 
 /// A wait only carried, from a word no hour saw merged, ends when the word
 /// is judged not merged, rather than waiting for `merged_from` to give it
-/// way, so nothing reads a stamp its word never earned (#7611's tenth
-/// round, F282).
+/// way, so the ledger keeps no stamp its word never earned (#7611's
+/// tenth round, F282). Nothing reads that stamp today; this pins the
+/// ledger's state, not a behaviour.
 #[test]
 fn a_carried_wait_judged_unmerged_ends() {
     let mut ledger = Vec::new();

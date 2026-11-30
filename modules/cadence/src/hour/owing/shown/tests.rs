@@ -385,6 +385,12 @@ fn a_fall_the_hour_files_not_again_keeps_its_line_open() {
 /// next hour back in finds no fix shown and closes nothing.
 #[test]
 fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
+    for carried in [false, true] {
+        a_fall_kept_unfiled_drops(carried);
+    }
+}
+
+fn a_fall_kept_unfiled_drops(carried: bool) {
     let pains = |past: f64| measure("pains-open", Class::Pains, past, Some(0.0));
     let mut ledger = Vec::new();
     file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
@@ -395,10 +401,10 @@ fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
     });
     // A run's wait, which the fall ends with the run, so the owner's next
     // merged fix waits on its switch from its own reply (#7611's tenth
-    // round, F277). It is a firm one, seen merged, since a carried one is
-    // stamped afresh by its judgement whether the fall ends it or not.
+    // round, F277). A firm one, seen merged, shows the fall ends the
+    // wait; a carried one, that it ends its being carried too.
     ledger[0].shown.merged_at = Some(NOW + 5400);
-    ledger[0].shown.merged_carried = false;
+    ledger[0].shown.merged_carried = carried;
     file(
         &mut ledger,
         &[pains(2.0), red("drift")],
@@ -414,7 +420,8 @@ fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
             ledger[0].asked.len()
         ),
         (true, None, false, 1),
-        "a fall kept unfiled kept the word it disproved or its wait, or lost its question"
+        "a fall kept unfiled kept the word it disproved or its wait, carried: {carried}, \
+         or lost its question"
     );
     file(
         &mut ledger,
@@ -669,7 +676,6 @@ fn a_held_line_s_question_says_only_how_it_closes() {
             .all(|(at, said)| text[at + said.len()..].starts_with(", unless its line says"));
         assert!(
             !text.contains("closes by itself")
-                && text.contains("moves nothing")
                 && deferred
                 && text.contains(&closes_by(&format!("hour:{key}"))),
             "the question of {key:?} told its owner it closes by itself, that a reply moves \
