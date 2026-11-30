@@ -1,0 +1,82 @@
+# How a rule's waiting list is read from its folder, `<rule>-waiting/` beside
+# the rule, which holds a README.md saying what waits and one file for each
+# entry. Each list was one file once, and two changes adding or taking off
+# entries next to each other conflicted in it, so the second waited on a
+# rebase and a fresh review. An entry's file is named for its key, each "/"
+# as "+" and each space as "@", so two changes meet in one file only when
+# they change the same entry; a key holding a "+" or an "@" is refused, since
+# its file's name would be another key's too.
+#
+# `list` reads a folder whose files each hold a path in quotes, as the list
+# of them. `counts` reads one whose files each hold a set of one path and how
+# many times it waits, above 0, and `points` one whose files each hold a set
+# of one name and the points it waits on, each as one set of them all. Each
+# refuses a file named for another entry, or holding another kind, saying
+# which, as it does anything in the folder but its note and its entries. A
+# refusal is a throw, which changed-checks reads as that one check broken.
+{ lib }:
+let
+  # The file the entry `key` lives in.
+  fileFor = key: lib.replaceStrings [ "/" " " ] [ "+" "@" ] key + ".nix";
+
+  # Each entry of `folder`, as the key `keyOf` finds in what its file holds,
+  # or says it can't, and that value.
+  entries =
+    folder: keyOf:
+    lib.mapAttrsToList (
+      name: type:
+      let
+        where = "${baseNameOf folder}/${name}";
+        refuse = why: throw "${where} ${why}";
+        value = import (folder + "/${name}");
+        key = keyOf value refuse;
+        named = fileFor key;
+      in
+      if type != "regular" || !lib.hasSuffix ".nix" name then
+        refuse "isn't an entry: a waiting folder holds its README.md and a .nix file for each"
+      else if lib.hasInfix "+" key || lib.hasInfix "@" key then
+        refuse "holds ${key}, whose + or @ a file's name can't tell from a / or a space"
+      else if named != name then
+        refuse "holds ${key}, so it's named ${named}, where a change adding it again meets it"
+      else
+        { inherit key value; }
+    ) (lib.filterAttrs (name: _: name != "README.md") (builtins.readDir folder));
+
+  # A folder whose files each hold a set of one entry, whose value `fits`
+  # says is the `kind` its list holds, as one set of them all.
+  ofOne =
+    kind: fits: folder:
+    lib.foldl' (all: entry: all // entry.value) { } (
+      entries folder (
+        value: refuse:
+        let
+          key = lib.head (lib.attrNames value);
+        in
+        if !builtins.isAttrs value || lib.length (lib.attrNames value) != 1 then
+          refuse "holds a ${builtins.typeOf value}, where this list's entries are each a set of one"
+        else if !fits value.${key} then
+          refuse "holds ${key} = ${builtins.toJSON value.${key}}, where it waits on ${kind}"
+        else
+          key
+      )
+    );
+in
+{
+  list =
+    folder:
+    map (entry: entry.value) (
+      entries folder (
+        value: refuse:
+        if builtins.isString value then
+          value
+        else
+          refuse "holds a ${builtins.typeOf value}, where this list's entries are each a path"
+      )
+    );
+
+  counts = ofOne "a count above 0" (count: builtins.isInt count && count > 0);
+
+  points = ofOne "a list of points" (
+    points: builtins.isList points && points != [ ] && lib.all builtins.isString points
+  );
+}

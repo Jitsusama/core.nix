@@ -19,8 +19,9 @@ Item {
     // Whether a frame of it has been shown since it last showed.
     property bool seen: false
 
-    // Spent, and whether it was ever seen.
-    signal spent(bool wasSeen)
+    // Spent, whether it was ever seen, and whether it lasted its moment from
+    // being seen, rather than being spent by its most.
+    signal spent(bool wasSeen, bool lasted)
 
     // Begins it again, as what it times changed.
     function again() {
@@ -53,7 +54,7 @@ Item {
         interval: moment.lasts
         onTriggered: {
             cap.stop();
-            moment.spent(true);
+            moment.spent(true, true);
         }
     }
 
@@ -62,7 +63,7 @@ Item {
         interval: moment.atMost
         onTriggered: {
             last.stop();
-            moment.spent(moment.seen);
+            moment.spent(moment.seen, false);
         }
     }
 }

@@ -96,7 +96,10 @@ let
   plan =
     name: check:
     let
-      read = builtins.tryEval (builtins.seq check.file check);
+      # Asking whether it has a file, rather than reading one, since tryEval
+      # catches a throw but not a missing attribute: a check that's a
+      # derivation of its own, such as the waiting folders' check, has none.
+      read = builtins.tryEval (builtins.seq (check ? file) check);
       given = removeAttrs read.value.arguments [
         "src"
         "name"

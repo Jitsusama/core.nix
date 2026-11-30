@@ -4,8 +4,10 @@
 # from the folder holding them all.
 {
   lib,
+  pkg-config,
   runtimeShell,
   rustPlatform,
+  zstd,
 }:
 rustPlatform.buildRustPackage rec {
   pname = "model-relay";
@@ -25,6 +27,10 @@ rustPlatform.buildRustPackage rec {
   };
   sourceRoot = "${src.name}/model-relay";
   cargoLock.lockFile = ./Cargo.lock;
+  # zstd-sys links nixpkgs's zstd, found through pkg-config, as
+  # session-backup's does, so the coding takes nixpkgs's fixes.
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ zstd ];
   # The stand-in systemctl and the askers run under the build's own shell,
   # since a sandbox may have no /bin/sh.
   env.STAND_IN_SHELL = runtimeShell;

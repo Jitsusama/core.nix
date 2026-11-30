@@ -2,6 +2,10 @@
 //! whose check names a repository the run was given no checkout of: only
 //! the run that sends the card may keep the hour or owe anyone its drag,
 //! since a look by hand, missing the timer's checkouts, reads differently.
+//!
+//! Long because every case runs the whole hour over the one stand-in
+//! account these helpers make, which a split would copy or move to a
+//! folder of its own.
 
 use std::fmt::Write;
 use std::fs;
@@ -105,6 +109,109 @@ fn the_card_counts_the_pains_the_hearer_summed_up() {
     assert!(
         card.contains("His pains:\n  ✕ pains Joel said that nobody has taken up: 3"),
         "the card didn't read the hearer's summary into its own row: {card}"
+    );
+}
+
+/// A target its machine says why of is said for Joel, though the measure
+/// is within it and so isn't listed, so the orchestrator carries him the
+/// ruling behind it and he can overrule it: once, on one line, and again
+/// only once it changes; one with no note says nothing.
+#[test]
+fn the_orchestrator_is_sent_why_a_noted_target_is_what_it_is_once_for_joel() {
+    let account = account();
+    let health = account.path().join("state/code-health");
+    fs::create_dir_all(&health).expect("code-health's folder");
+    let noted = |note: &str| {
+        fs::write(
+            health.join("hour.json"),
+            serde_json::json!({"measures": [
+                {"repo": "core", "measure": "suppressions", "now": 564, "target": 564,
+                 "note": note},
+                {"repo": "core", "measure": "long-files", "now": 50, "target": 98}]})
+            .to_string(),
+        )
+        .expect("code-health's hour");
+    };
+    let messages = account
+        .path()
+        .join("state/pi/agentic-harness.pi/mesh-workflow/messages");
+    // What the orchestrator is sent of the notes in one more hour.
+    let told = || {
+        let before = files(&messages);
+        let ran = hour(account.path(), &["--to", "WCJQSG"]);
+        assert!(
+            ran.status.success(),
+            "cadence failed: {}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        files(&messages)
+            .iter()
+            .filter(|file| !before.contains(file))
+            .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
+            .filter(|text| text.contains("@WCJQSG") && text.contains("why the target for"))
+            .collect::<Vec<String>>()
+    };
+
+    // A line break in a note is no line of the card's own.
+    noted("held at 30 November's count,\nas WCJQSG ruled");
+    let first = told();
+    assert!(
+        first.len() == 1
+            && first[0].contains(
+                "For Joel: why the target for suppressions in core is what it is: \
+                 held at 30 November's count, as WCJQSG ruled"
+            )
+            && !first[0].contains("long-files in core is"),
+        "the orchestrator wasn't sent the note, on one line, for the noted measure alone: \
+         {first:?}"
+    );
+    let again = told();
+    assert!(
+        again.is_empty(),
+        "a note already told was told again: {again:?}"
+    );
+    // An hour code-health's read can't be read is no note taken away.
+    fs::write(health.join("hour.json"), "{\"measures\": [").expect("a torn hour");
+    assert!(told().is_empty(), "an unread hour told a note");
+    noted("held at 30 November's count,\nas WCJQSG ruled");
+    let back = told();
+    assert!(
+        back.is_empty(),
+        "a note told before an unread hour was told again: {back:?}"
+    );
+    // Nor is an hour its measure isn't read, as when a checkout won't give
+    // its files.
+    let unnoted = |measures: serde_json::Value| {
+        fs::write(
+            health.join("hour.json"),
+            serde_json::json!({ "measures": measures }).to_string(),
+        )
+        .expect("code-health's hour");
+    };
+    unnoted(serde_json::json!([
+        {"repo": "core", "measure": "long-files", "now": 50, "target": 98}]));
+    assert!(told().is_empty(), "an hour without the measure told a note");
+    noted("held at 30 November's count,\nas WCJQSG ruled");
+    let returned = told();
+    assert!(
+        returned.is_empty(),
+        "a note was told again when its measure came back: {returned:?}"
+    );
+    // One taken from a measure read, then given again, is told again.
+    unnoted(serde_json::json!([
+        {"repo": "core", "measure": "suppressions", "now": 564, "target": 564}]));
+    assert!(told().is_empty(), "a measure with no note told one");
+    noted("held at 30 November's count,\nas WCJQSG ruled");
+    let given = told();
+    assert!(
+        given.len() == 1,
+        "a note taken away and given again wasn't told: {given:?}"
+    );
+    noted("held at 564, the count of 30 November");
+    let changed = told();
+    assert!(
+        changed.len() == 1 && changed[0].contains("is what it is: held at 564, the count"),
+        "a changed note wasn't told: {changed:?}"
     );
 }
 

@@ -22,7 +22,11 @@ pub enum List {
     Quarantine,
 }
 
-/// The list at `path`, or none for a file that isn't one.
+/// The list at `path`, or none for a file that isn't one. A rule's
+/// waiting list is a folder of a file an entry, `tests/rules/<rule>-waiting/`
+/// (tests/rules/waiting.nix), so an entry's file is its list; the folder's
+/// README.md is read by every-long-file-says-why rather than the rule, so
+/// it isn't.
 pub fn list(path: &str) -> Option<List> {
     if path == crate::world::QUARANTINE {
         return Some(List::Quarantine);
@@ -30,10 +34,12 @@ pub fn list(path: &str) -> Option<List> {
     if path == "check-descriptions.nix" {
         return Some(List::Judged("every-check-says-what-it-proves".to_owned()));
     }
-    path.strip_prefix("tests/rules/")
-        .and_then(|name| name.strip_suffix("-waiting.nix"))
-        .filter(|check| !check.contains('/'))
-        .map(|check| List::Judged(check.to_owned()))
+    let (folder, entry) = path.strip_prefix("tests/rules/")?.split_once('/')?;
+    let check = folder.strip_suffix("-waiting")?;
+    let nix = std::path::Path::new(entry)
+        .extension()
+        .is_some_and(|extension| extension == "nix");
+    (nix && !entry.contains('/')).then(|| List::Judged(check.to_owned()))
 }
 
 /// What shared lists say of a head, when every shared file is one.
@@ -184,7 +190,7 @@ mod tests {
                              {"test":"vm-b","owner_session":"S"}]"#;
         let shared = owned(&[
             "check-descriptions.nix",
-            "tests/rules/every-fixed-wait-says-why-waiting.nix",
+            "tests/rules/every-fixed-wait-says-why-waiting/modules+guide+tests+stick.rs.nix",
             "tools/merge-net/quarantine.json",
         ]);
         assert_eq!(
@@ -203,7 +209,7 @@ mod tests {
             "{\"check\":\"checks.x86_64-linux.every-fixed-wait-says-why\",\"dir\":\"sub\"}\n";
         assert_eq!(
             lists(
-                &owned(&["tests/rules/every-fixed-wait-says-why-waiting.nix"]),
+                &owned(&["tests/rules/every-fixed-wait-says-why-waiting/a.rs.nix"]),
                 elsewhere,
                 ""
             ),
@@ -212,24 +218,42 @@ mod tests {
         // One shared file that's no list, and changed-checks runs again.
         let mixed = owned(&["check-descriptions.nix", "checks.nix"]);
         assert_eq!(lists(&mixed, record, quarantine), Lists::NotAll);
-        assert_eq!(
-            lists(
-                &owned(&["tests/rules/lib/waiting-waiting.nix/x"]),
-                record,
-                quarantine
+        for (file, why) in [
+            (
+                "tests/rules/every-fixed-wait-says-why-waiting/README.md",
+                "a waiting folder's note isn't one of its entries",
             ),
-            Lists::NotAll,
-            "a file in a folder under tests/rules/ isn't a list"
-        );
-        assert_eq!(
-            lists(
-                &owned(&["tests/every-fixed-wait-says-why-waiting.nix"]),
-                record,
-                quarantine
+            (
+                "tests/rules/every-fixed-wait-says-why-waiting/deeper/a.rs.nix",
+                "a file in a folder under a waiting folder isn't an entry",
             ),
-            Lists::NotAll,
-            "a waiting list outside tests/rules/ isn't one the net knows"
-        );
+            (
+                "tests/rules/waiting-planted/a.rs.nix",
+                "a folder under tests/rules/ not named for waiting isn't a list",
+            ),
+            (
+                "tests/every-fixed-wait-says-why-waiting/a.rs.nix",
+                "a waiting folder outside tests/rules/ isn't one the net knows",
+            ),
+            (
+                "tests/rules/every-fixed-wait-says-why.py",
+                "a rule's own script isn't its list",
+            ),
+            (
+                "tests/rules/every-fixed-wait-says-why-waiting.nix",
+                "a waiting list in the old single-file shape isn't one",
+            ),
+            (
+                "tests/rules/waiting.nix",
+                "the reader of every list isn't any one list",
+            ),
+        ] {
+            assert_eq!(
+                lists(&owned(&[file]), record, quarantine),
+                Lists::NotAll,
+                "{why}"
+            );
+        }
     }
 
     #[test]

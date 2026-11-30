@@ -1,0 +1,7 @@
+{
+  meaning = [
+    "held"
+    "shown"
+    "speaks"
+  ];
+}

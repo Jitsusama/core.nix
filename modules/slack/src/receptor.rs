@@ -24,6 +24,7 @@
 //! the realm doesn't list is named nowhere, and an owner listed for two
 //! realms is named in neither.
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::time::Duration;
@@ -45,6 +46,11 @@ const HOUR: u64 = 3_600_000;
 /// The most changes that are named to mycelium, which keeps no more than
 /// this for a receptor.
 pub const MOST_ITEMS: usize = 200;
+
+/// The most rounds Slack answered in part, from the receptor's start,
+/// whose changes are held back: about two minutes at slack-unreads'
+/// half-minute rounds, the [`EVERY`] the node already lets it be late.
+const HELD_ROUNDS: u32 = 4;
 
 /// The longest host name DNS allows.
 const LONGEST_HOST: usize = 253;
@@ -128,16 +134,9 @@ pub fn asked(said: &Said, hosts: &Hosts, owners: &Owners) -> Vec<String> {
     reading(said, hosts, owners).0
 }
 
-/// Whether the messages waiting link more changes than the [`MOST_ITEMS`]
-/// named, so some, the oldest, are left out. Anyone who can write to Joel
-/// can link that many, pushing a real review request out, so the daemon
-/// says it rather than drop one with no word.
-pub fn crowded(said: &Said, hosts: &Hosts, owners: &Owners) -> bool {
-    reading(said, hosts, owners).1
-}
-
 /// Whether the receptor's rounds were crowded, so it's said as crowding
-/// starts rather than every round it lasts.
+/// starts rather than every round it lasts. A round naming nothing, as
+/// one Slack couldn't answer, ends it, since the next names afresh.
 #[derive(Debug, Default)]
 pub struct Crowding(bool);
 
@@ -151,7 +150,9 @@ impl Crowding {
 }
 
 /// The changes named, as `asked`, and whether another was left out past
-/// the most.
+/// the most, the oldest. Anyone who can write to Joel can link that many,
+/// pushing a real review request out, so the daemon says it rather than
+/// drop one with no word.
 fn reading(said: &Said, hosts: &Hosts, owners: &Owners) -> (Vec<String>, bool) {
     let mut named: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
@@ -214,6 +215,12 @@ pub struct Receptor {
     speaker: Speaker,
     hosts: Hosts,
     owners: Owners,
+    /// Whether mycelium has taken a round naming the changes since the
+    /// receptor started, after which none is held back.
+    named: Cell<bool>,
+    /// The rounds Slack answered in part that mycelium took since the
+    /// receptor started, each naming nothing, at most [`HELD_ROUNDS`].
+    held: Cell<u32>,
 }
 
 impl Receptor {
@@ -237,6 +244,8 @@ impl Receptor {
             speaker: Speaker::named(program, Some(realm.into()))?,
             hosts,
             owners,
+            named: Cell::new(false),
+            held: Cell::new(0),
         })
     }
 
@@ -255,41 +264,66 @@ impl Receptor {
     pub fn arguments(&self, said: &Said, now: u64, pid: u32) -> Vec<OsString> {
         let told = told(said, now);
         self.speaker
-            .arguments_with(told, EVERY, pid, self.items(said, told.state))
+            .arguments_with(told, EVERY, pid, self.naming(said, told.state).0)
     }
 
     /// The words naming the changes, after the counts, as `Owners::naming`
-    /// words them. None is said while Slack couldn't be read, since a
-    /// change then is missing rather than answered, and clearing it would
-    /// feed its cell again once Slack came back. A round Slack answered
-    /// only in part still names them, since every message held is kept
-    /// across rounds until it's read, so once a round has read Slack whole
-    /// what it names is never less than the last round's. Until then, as
-    /// just after a restart, a part round can name fewer, and the next
-    /// whole one feeds a change again; that's one notice twice, never one
-    /// lost.
-    fn items(&self, said: &Said, state: State) -> Vec<OsString> {
-        if state == State::Failing {
-            return Vec::new();
+    /// words them, and whether more were linked than they name. Without
+    /// them mycelium keeps the changes it holds.
+    ///
+    /// None is said while Slack couldn't be read, since a change then is
+    /// missing rather than answered, and clearing it would feed its cell
+    /// again once Slack came back. Nor while `holds`. Past that, a round
+    /// Slack answered only in part still names them, since every message
+    /// held is kept across rounds until it's read.
+    fn naming(&self, said: &Said, state: State) -> (Vec<OsString>, bool) {
+        if state == State::Failing || self.holds(said) {
+            return (Vec::new(), false);
         }
-        self.owners.naming(&asked(said, &self.hosts, &self.owners))
+        let (named, crowded) = reading(said, &self.hosts, &self.owners);
+        (self.owners.naming(&named), crowded)
     }
 
-    /// Whether `said` links more changes than are named, as `crowded`:
-    /// never while Slack couldn't be read, since no change is named then.
-    pub fn crowded(&self, said: &Said) -> bool {
-        said.state == unreads::State::Ok && crowded(said, &self.hosts, &self.owners)
+    /// Whether a round Slack answered in part names nothing. Just after a
+    /// restart the receptor holds no message, so such a round would name
+    /// fewer changes than mycelium kept, clearing the rest, and the next
+    /// whole one would feed each to its cell again. It's held back until a
+    /// round reads Slack whole, but for [`HELD_ROUNDS`] at most: Slack
+    /// reads a long conversation in part for as long as it stays unread,
+    /// and holding the names back for that long would lose a new review
+    /// request rather than tell one twice.
+    fn holds(&self, said: &Said) -> bool {
+        !said.whole && !self.named.get() && self.held.get() < HELD_ROUNDS
     }
 
-    /// Says what a round read at `now`.
+    /// Marks a round mycelium took, read in `state`: one held back counts
+    /// toward the hold, and one naming the changes ends it for good.
+    fn took(&self, said: &Said, state: State) {
+        if state == State::Failing {
+            return;
+        }
+        if self.holds(said) {
+            self.held.set(self.held.get() + 1);
+        } else {
+            self.named.set(true);
+        }
+    }
+
+    /// Says what a round read at `now`, answering whether it linked more
+    /// changes than it names: never for a round naming none, while Slack
+    /// couldn't be read or the names are held back, so crowding said
+    /// after one is said again.
     ///
     /// # Errors
     ///
-    /// When mycelium can't be run, or refuses what it's told.
-    pub fn say(&self, said: &Said, now: u64, pid: u32) -> Result<(), String> {
+    /// When mycelium can't be run, or refuses what it's told. The round
+    /// then counts as not said, so it neither holds nor names.
+    pub fn say(&self, said: &Said, now: u64, pid: u32) -> Result<bool, String> {
         let told = told(said, now);
-        self.speaker
-            .say_with(told, EVERY, pid, self.items(said, told.state))
+        let (items, crowded) = self.naming(said, told.state);
+        self.speaker.say_with(told, EVERY, pid, items)?;
+        self.took(said, told.state);
+        Ok(crowded)
     }
 }
 

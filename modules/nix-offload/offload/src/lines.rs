@@ -26,8 +26,10 @@
 //! another machine and `#` as the end of the line.
 //!
 //! It also writes [`LENT`], every lent builder root vouches for now, each
-//! lender's whether or not root's own files name it, which the fence's
-//! ssh agent reads to sign a login to that builder alone.
+//! lender's whether or not root's own files name it, and each one a
+//! lender handed over from while its relay keeps its way (`ways.rs`),
+//! which the fence's ssh agent reads to sign a login to that builder
+//! alone.
 //!
 //! Long because its tests, nearly half of it, stay beside the private
 //! pieces they prove: the clock each instance is asked again by, and what
@@ -427,6 +429,9 @@ struct Asked {
     /// this was asked, so an answer for others is asked again at once.
     named: String,
     wanted: Vec<String>,
+    /// The lender's instance file it was asked for, so a way in another
+    /// lender's folder never names it.
+    lender: PathBuf,
     /// When the cloud last vouched for it.
     vouched: Option<Instant>,
     /// When root first trusted it, and whether its audit log has been read
@@ -478,6 +483,35 @@ impl From<String> for Unvouched {
 
 /// The most a cloud token may hold.
 const TOKEN_BYTES: u64 = 4096;
+
+/// The most of a lender's instance file read: a builder's name and zone,
+/// with room to spare.
+const INSTANCE_BYTES: u64 = 1024;
+
+/// What the lender's account wrote at `path`, read without waiting, without
+/// following a link and only so far; empty when it isn't a plain file of
+/// text. A pipe there would hold lines up for good, and with it every
+/// builder the cloud stopped vouching for.
+fn lenders_word(path: &Path) -> String {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let Ok(file) = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_CLOEXEC)
+        .open(path)
+    else {
+        return String::new();
+    };
+    if !file.metadata().is_ok_and(|held| held.is_file()) {
+        return String::new();
+    }
+    let mut said = String::new();
+    // One that isn't text names no builder, as one that can't be opened.
+    if file.take(INSTANCE_BYTES).read_to_string(&mut said).is_err() {
+        return String::new();
+    }
+    said
+}
 
 /// What gcloud says when the network to the cloud failed, as its HTTP
 /// library words it. Each holds a space or a capital, which no instance's
@@ -551,17 +585,17 @@ impl HostKeys {
     /// cloud vouches for the instance, asking again every [`ASK_AGAIN`], or
     /// at once when the lender names it or its host key anew: after each
     /// switch on 10 November, an answer kept for the key before dropped
-    /// the line for up to 30 s.
+    /// the line for up to 30 s. `named` is what the lender's instance file
+    /// held this pass ([`lenders_word`]).
     fn of(
         &mut self,
         lent: &Lent,
         settings: &Settings,
-        wanted: &[String],
-        lent_only: bool,
+        named: String,
+        (wanted, lent_only): (&[String], bool),
     ) -> Option<(String, String)> {
         let about = lent.instance.display().to_string();
         // None named is a lender with nothing lent, which says nothing.
-        let named = fs::read_to_string(&lent.instance).unwrap_or_default();
         if named.trim().is_empty() {
             self.say(&about, None);
             return None;
@@ -574,6 +608,21 @@ impl HostKeys {
             }
         };
         self.say(&about, None);
+        self.asked_of(lent, settings, (name, zone), named, (wanted, lent_only))
+    }
+
+    /// The host key of instance `name` in `zone`, lent by `lent`, while
+    /// the cloud vouches for it, as [`HostKeys::of`] says: `named` is what
+    /// the lender's instance file held of it, and `wanted` the host keys
+    /// its lines carried, asked again at once when either is new.
+    fn asked_of(
+        &mut self,
+        lent: &Lent,
+        settings: &Settings,
+        (name, zone): (String, String),
+        named: String,
+        (wanted, lent_only): (&[String], bool),
+    ) -> Option<(String, String)> {
         let key = (name.clone(), zone.clone());
         let due = self.asked.get(&key).is_none_or(|asked| {
             let anew = asked.named != named || asked.wanted != wanted;
@@ -585,12 +634,61 @@ impl HostKeys {
             before.lent_only = lent_only;
             let mut asked = self.vet(settings, &name, &zone, &lent.token, wanted, before);
             (asked.named, asked.wanted, asked.lent_only) = (named, wanted.to_vec(), lent_only);
+            asked.lender.clone_from(&lent.instance);
             self.asked.insert(key.clone(), asked);
         }
         self.asked
             .get(&key)
             .and_then(|asked| asked.host_key.clone())
             .map(|host_key| (name, host_key))
+    }
+
+    /// Each builder `lent`'s lender handed over from whose relay still
+    /// keeps its own way (`ways.rs`), with its host key, while the cloud
+    /// vouches for it: a copy back of what it built goes through that way,
+    /// and a fenced run's login there is signed only for a builder [`LENT`]
+    /// names. Only one root trusted, and never refused since, while this
+    /// same lender named it is asked of, again as [`ASK_LENT`] has it,
+    /// since a way names no zone and the lender's account writes it; one
+    /// lines didn't hear of before it last started, or that another lender
+    /// named, stays unnamed, and its copy back fails as before. A machine
+    /// that pins no startup script never notes when root trusted a builder,
+    /// so it keeps none handed over, and those copies back fail as before.
+    /// `named` is what the lender's instance file held this pass, the same
+    /// read [`HostKeys::of`] is given, so a hand-over between two reads
+    /// can't leave the builder handed over from out of both.
+    fn handed_over(
+        &mut self,
+        lent: &Lent,
+        settings: &Settings,
+        named: &str,
+    ) -> Vec<(String, String)> {
+        let Some(folder) = lent.instance.parent() else {
+            return Vec::new();
+        };
+        // A lender whose instance file can't be read names no builder now,
+        // so each it named before has been handed over from, and is kept
+        // only while its way stands and the cloud still vouches for it.
+        let now = named.split_whitespace().next().unwrap_or_default();
+        let mut handed = Vec::new();
+        for builder in crate::ways::standing_builders(folder) {
+            let then = self
+                .asked
+                .iter()
+                .find(|((name, _), asked)| {
+                    *name == builder
+                        && builder != now
+                        && asked.lender == lent.instance
+                        && asked.trusted_at.is_some()
+                        && !asked.spoiled
+                })
+                .map(|(key, asked)| (key.clone(), asked.named.clone(), asked.wanted.clone()));
+            let Some((key, named, wanted)) = then else {
+                continue;
+            };
+            handed.extend(self.asked_of(lent, settings, key, named, (&wanted, true)));
+        }
+        handed
     }
 
     /// What the cloud says of instance `name` in `zone` now, `before` being
@@ -960,8 +1058,15 @@ fn trusted(
         if keys_wanted.is_empty() {
             continue;
         }
+        // Read once a pass, without waiting or following a link, for both
+        // what's handed over and what's lent now: a pipe planted there
+        // would hold a plain read, and every line with it, for good.
+        let named = lenders_word(&lent.instance);
+        for (instance, host_key) in keys.handed_over(lent, settings, &named) {
+            lent_text.extend(lent_line(&lent.uri, &instance, &host_key));
+        }
         let Some((instance, host_key)) =
-            keys.of(lent, settings, &keys_wanted, root_wants.is_none())
+            keys.of(lent, settings, named, (&keys_wanted, root_wants.is_none()))
         else {
             continue;
         };
@@ -1995,6 +2100,151 @@ mod tests {
         );
     }
 
+    /// Notes a way for `builder` in `dir`'s lender, held locked, as its
+    /// relay holds it while it runs, until what's given is dropped.
+    fn way_held(dir: &tempfile::TempDir, builder: &str) -> fs::File {
+        way_held_in(dir, "from", builder)
+    }
+
+    /// Notes a way for `builder` in the lender in `dir`'s `folder`, as
+    /// [`way_held`] does.
+    fn way_held_in(dir: &tempfile::TempDir, folder: &str, builder: &str) -> fs::File {
+        let ways = dir.path().join(folder).join(crate::ways::FOLDER);
+        fs::create_dir_all(&ways).expect("the lender's ways");
+        let path = ways.join(format!("{builder}.{}", std::process::id()));
+        fs::write(&path, "127.0.0.1:40001\n").expect("the way");
+        let file = fs::File::open(&path).expect("the way, opened");
+        file.lock().expect("the way, locked");
+        file
+    }
+
+    #[test]
+    fn a_builder_handed_over_stays_in_the_lent_file_while_its_way_stands() {
+        let (dir, settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        copy_once(&settings, &mut keys);
+        let handed = named("nix-offload", "offload-1a2b");
+        assert_eq!(
+            lent_file(&dir),
+            handed,
+            "the builder wasn't vouched for first"
+        );
+        let held = way_held(&dir, "offload-1a2b");
+        fs::write(
+            dir.path().join("from/instance"),
+            "offload-5e6f us-east1-b\n",
+        )
+        .expect("the lender hands over");
+        copy_once(&settings, &mut keys);
+        assert!(
+            lent_file(&dir).contains(&handed),
+            "the builder handed over left the lent file while its way stands: {}",
+            lent_file(&dir)
+        );
+        drop(held);
+        // A process another test spawns holds a copy of every open file
+        // until it starts its program, the way's lock with it, so on a busy
+        // builder the way can stand a moment after it's let go; lines would
+        // see it gone a pass later, as this does.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        copy_once(&settings, &mut keys);
+        while lent_file(&dir).contains(&handed) && Instant::now() < deadline {
+            std::thread::yield_now();
+            copy_once(&settings, &mut keys);
+        }
+        assert!(
+            !lent_file(&dir).contains(&handed),
+            "the builder handed over stayed in the lent file once its way was let go: {}",
+            lent_file(&dir)
+        );
+    }
+
+    #[test]
+    fn a_builder_handed_over_leaves_the_lent_file_once_the_cloud_stops_vouching() {
+        let (dir, settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        copy_once(&settings, &mut keys);
+        let handed = named("nix-offload", "offload-1a2b");
+        assert_eq!(
+            lent_file(&dir),
+            handed,
+            "the builder wasn't vouched for first"
+        );
+        let _held = way_held(&dir, "offload-1a2b");
+        fs::write(
+            dir.path().join("from/instance"),
+            "offload-5e6f us-east1-b\n",
+        )
+        .expect("the lender hands over");
+        copy_once(&settings, &mut keys);
+        assert!(
+            lent_file(&dir).contains(&handed),
+            "the builder handed over wasn't kept first: {}",
+            lent_file(&dir)
+        );
+        // Started again since, so the cloud no longer vouches for it, while
+        // its way still stands.
+        marked_in(dir.path(), STARTED, &[], "Zz9y");
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert!(
+            !lent_file(&dir).contains(&handed),
+            "a builder handed over stayed named once the cloud stopped vouching: {}",
+            lent_file(&dir)
+        );
+    }
+
+    #[test]
+    fn a_builder_first_asked_of_while_the_cloud_refused_is_never_named_for_its_way() {
+        let (dir, settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        fs::write(dir.path().join("refusing"), "").expect("the token refused");
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            "",
+            "a builder was named while the cloud refused"
+        );
+        let _held = way_held(&dir, "offload-1a2b");
+        fs::write(
+            dir.path().join("from/instance"),
+            "offload-5e6f us-east1-b\n",
+        )
+        .expect("the lender hands over");
+        fs::remove_file(dir.path().join("refusing")).expect("the token taken again");
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert!(
+            !lent_file(&dir).contains("offload-1a2b"),
+            "a builder root never trusted while its lender named it was vetted for its way: {}",
+            lent_file(&dir)
+        );
+    }
+
+    #[test]
+    fn a_way_in_another_lenders_folder_never_names_a_builder() {
+        let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        beside(&dir, &mut settings);
+        copy_once(&settings, &mut keys);
+        assert!(
+            lent_file(&dir).contains(&named("nix-offload", "offload-1a2b")),
+            "the builder wasn't vouched for first: {}",
+            lent_file(&dir)
+        );
+        // Its own lender hands over and keeps no way for it; the other
+        // lender's account notes one.
+        let _held = way_held_in(&dir, "vm", "offload-1a2b");
+        fs::write(
+            dir.path().join("from/instance"),
+            "offload-5e6f us-east1-b\n",
+        )
+        .expect("the lender hands over");
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert!(
+            !lent_file(&dir).contains("offload-1a2b"),
+            "a way in another lender's folder named a builder it never lent: {}",
+            lent_file(&dir)
+        );
+    }
+
     /// Settings beside [`lender`]'s for a second lender, `vm`, in a folder
     /// of its own, lending instance offload-3c4d through `ssh-ng://hook@
     /// nix-offload-vm`, whose line only its own files carry.
@@ -2153,5 +2403,49 @@ mod tests {
             "what a lent builder is pinned to was misread"
         );
         assert!(settings("{}").is_err(), "empty settings were taken");
+    }
+
+    #[test]
+    fn a_lenders_instance_file_that_isnt_a_plain_file_names_no_builder() {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().expect("a folder");
+        let at = |name: &str| dir.path().join(name);
+        fs::write(at("instance"), "lend-1 us-central1-a\n").expect("an instance file");
+        assert_eq!(lenders_word(&at("instance")), "lend-1 us-central1-a\n");
+        std::os::unix::fs::symlink(at("instance"), at("linked")).expect("a link");
+        let pipe = std::ffi::CString::new(at("pipe").as_os_str().as_encoded_bytes())
+            .expect("a path without a NUL");
+        // SAFETY: the path is a NUL-ended string that outlives the call.
+        let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "the pipe wasn't made");
+        // The pipe holds a name, as a planted one would, so only its not
+        // being a plain file keeps it from being read as the lender's word;
+        // opening it to read and write never waits, here or on a Mac.
+        let mut holding = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(at("pipe"))
+            .expect("the pipe opened to write into");
+        holding
+            .write_all(b"lend-9 us-central1-a\n")
+            .expect("a name written into the pipe");
+        // Asked on a thread, so a read held up by the pipe fails the test
+        // rather than hanging it.
+        let (said, heard) = std::sync::mpsc::channel();
+        let (linked, piped) = (at("linked"), at("pipe"));
+        std::thread::spawn(move || {
+            let _ = said.send((lenders_word(&linked), lenders_word(&piped)));
+        });
+        let words = heard
+            .recv_timeout(Duration::from_secs(10))
+            .expect("reading the instance file waited on the pipe");
+        assert_eq!(
+            words,
+            (String::new(), String::new()),
+            "a link or a pipe was read as the lender's instance file"
+        );
+        drop(holding);
     }
 }

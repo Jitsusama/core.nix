@@ -93,38 +93,58 @@
       (handed "some=apps/web" && handed "some=infra/web" && handed "one=apps/one");
   # cadence's hourly read holds each measure against the target and owner
   # a machine sets, so code-health reads each hour and is handed both: a
-  # repository's owner, a measure's own owner, and each target.
+  # repository's owner, a measure's own owner, and each target, with the
+  # note saying why, its % and $ doubled, as systemd expands them in
+  # ExecStart. A note holding a backslash, a line feed or a carriage return
+  # is refused when the machine is built, as systemd would unescape the one
+  # and end the line at the others, and code-health would stop for every
+  # repository.
   code-health-reads-hourly-against-targets =
     let
-      home = account (bareNixos [
-        {
-          home-manager.sharedModules = [
-            self.homeModules.code-health
-            {
-              jitsusama.code-health.repos.some = {
-                checkout = "/home/someone/src/some";
-                targets.long-files = 3;
-                owner = "someone";
-                owners.suppressions = "another";
-              };
-            }
-          ];
-        }
-      ]);
+      noted =
+        note:
+        account (bareNixos [
+          {
+            home-manager.sharedModules = [
+              self.homeModules.code-health
+              {
+                jitsusama.code-health.repos.some = {
+                  checkout = "/home/someone/src/some";
+                  targets.long-files = 3;
+                  notes.long-files = note;
+                  owner = "someone";
+                  owners.suppressions = "another";
+                };
+              }
+            ];
+          }
+        ]);
       # home-manager keeps ExecStart as a list of its one command line.
-      started = pkgs.lib.concatStringsSep " " (
-        pkgs.lib.toList home.systemd.user.services.code-health.Service.ExecStart
-      );
+      startedBy =
+        home:
+        pkgs.lib.concatStringsSep " " (
+          pkgs.lib.toList home.systemd.user.services.code-health.Service.ExecStart
+        );
+      home = noted "held at 50% of $HOME's = three";
+      started = startedBy home;
       handed = pair: pkgs.lib.hasInfix (pkgs.lib.escapeShellArgs pair) started;
+      refused = note: !(builtins.tryEval (builtins.deepSeq (startedBy (noted note)) true)).success;
     in
     holds "code-health-reads-hourly-against-targets"
-      "code-health doesn't read each hour, or isn't handed a repository's targets and owners."
+      "code-health doesn't read each hour, or isn't handed a repository's targets, notes and owners."
       (
         home.systemd.user.timers.code-health.Timer.OnCalendar == "hourly"
         && handed [
           "--target"
           "some/long-files=3"
         ]
+        && handed [
+          "--note"
+          "some/long-files=held at 50%% of $$HOME's = three"
+        ]
+        && refused "held as C:\\dev holds it"
+        && refused "held at\nthree"
+        && refused "held at\rthree"
         && handed [
           "--owner"
           "some=someone"

@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING
 
 import launcher_on_niri
 import pytest
-from launcher_on_niri import CLOCKED, RESTS, SPARE, layout_now, placed
+from launcher_on_niri import layout_now, placed
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -44,20 +44,19 @@ SITS = "sits cat "
 GLANCES = {"earFlick", "tailSwish", "blinking"}
 IN_PLACE = {"tailSwish", "batting", "stretching", "lookingAbout", "grooming", "blinking"}
 SITTING = {"nothingHere", ""}
-# How long a key is pressed apart while he types, how long typing goes on for a move to land
-# (a rest of 3 to 5 s here), and how long a glance may hold, about 375 ms and some for a
-# loaded builder.
-TYPING, TYPED, GLANCE = 0.4, 12.0, (0.2, 0.9)
+# How long a key is pressed apart while he types, and how long typing goes on for a move to
+# land (a rest of 3 to 5 s here).
+TYPING, TYPED = 0.4, 12.0
 # The frames a small move draws: one for its pose, one for sitting again.
 GLANCED = 2
-# How long a play in place may last, and how long Joel is gone before a move asked for comes:
-# 8 s here, the rest before it and the play under way as it's asked, with room to spare.
-SCENE, STROLLS = 2.5, timedelta(seconds=60)
+# How long Joel is gone before a move asked for comes: 8 s here, the rest before it and the
+# play under way as it's asked, with room to spare.
+STROLLS = timedelta(seconds=60)
 # How far a wander goes, in the cat's cells, and the cell and a half its walk overshoots.
 WANDERS = (16, 40)
-# How soon a key ends a stroll, and how long the walk back over its column may take: a
-# gentle long walk, at most about 8 s, and some for a loaded builder.
-BACK, HOME = 1.0, timedelta(seconds=15)
+# How long to wait on the walk back over its column: a gentle long walk, at most about 8 s,
+# and some for a loaded builder.
+HOME = timedelta(seconds=15)
 # What the cat says as a play that moves it is done (MarginCatScreen.qml's tell), each
 # play's beats in order (modules/margin-cat/MarginCatGames.js), the ones every run must
 # show, since a loaded nested frame can skip the shortest, the drawings of a hop, and how
@@ -95,7 +94,7 @@ HEARS = timedelta(seconds=10)
 HOPPING = {"pouncing", "leaping", "tucked", "falling"}
 PLAYS = timedelta(seconds=20)
 POLL = 0.05
-# How the cat's report dates the motion that carries its window: when on the wall clock it
+# How the cat's report dates the motion that carries its window: when on the shell's clock it
 # began, how long before the report, and what to call it in a failure and the run's warning.
 COLUMN = ("columnBegan", "columnMoved", "niri's move of its column")
 
@@ -379,7 +378,7 @@ def test_while_he_types_it_makes_one_small_move_in_place(shell: Shell) -> None:
     sitting_over(shell, "a column typed in")
     quiet(shell)
     since = shell.mark()
-    began, posed, sat, still = time.monotonic(), 0.0, 0.0, None
+    began, posed, sat, still = time.monotonic(), False, False, None
     seen: list[Json] = []
     while time.monotonic() - began < TYPED and not sat:
         if not posed:
@@ -390,14 +389,13 @@ def test_while_he_types_it_makes_one_small_move_in_place(shell: Shell) -> None:
         for at in found:
             seen.append(at)
             if not posed and at.get("pose") in GLANCES:
-                posed, still = time.monotonic(), (at["x"], at["y"])
+                posed, still = True, (at["x"], at["y"])
             elif posed and at.get("pose") == "":
-                sat = time.monotonic()
+                sat = True
                 assert (at["x"], at["y"]) == still, f"a move while typing shifted it: {seen}"
     assert posed, f"no small move came in {TYPED:.0f} s of typing: {seen}"
+    # How long it holds is a promise for a measure, not this gate (tests/README.md).
     assert sat, f"its pose never went: {seen}"
-    shortest, longest = GLANCE
-    assert shortest - TYPING <= sat - posed <= longest + TYPING, f"it held {sat - posed:.2f} s"
     drawn = cat_frames(shell)
     assert drawn <= GLANCED, f"a small move drew {drawn} frames: {seen}"
 
@@ -408,9 +406,8 @@ def test_paused_it_plays_a_little_in_place(shell: Shell) -> None:
     shell.send_key("F24")
     since = shell.mark()
     shell.reported(SITS, lambda said: (placed(said) or {}).get("pose") in IN_PLACE, since)
-    began = time.monotonic()
+    # How briefly is a promise for a measure, not this gate (tests/README.md).
     shell.reported(SITS, lambda said: (placed(said) or {}).get("pose") == "", since)
-    lasted = time.monotonic() - began
     found, _ = reports(shell, since)
     # The key that starts the pause is typing too, so a glance may come before the pause
     # does; the play is judged from its first pose on.
@@ -418,7 +415,6 @@ def test_paused_it_plays_a_little_in_place(shell: Shell) -> None:
     found = found[first:]
     poses = {at.get("pose") for at in found}
     assert poses <= IN_PLACE | SITTING, f"a pause's play posed {poses}"
-    assert lasted <= SCENE, f"a pause's play lasted {lasted:.2f} s"
     assert not any(walking(at) for at in found), f"a pause moved: {found}"
 
 
@@ -472,11 +468,9 @@ def test_away_it_wanders_and_a_key_brings_it_back(shell: Shell) -> None:
         STROLLS,
     )
     since = shell.mark()
-    keyed = time.monotonic()
     shell.send_key("F24")
+    # How soon is a promise for a measure, not this gate (tests/README.md).
     shell.reported(SITS, lambda said: not (placed(said) or {}).get("strolling"), since)
-    ended = time.monotonic() - keyed
-    assert ended <= BACK, f"a key took {ended:.2f} s to end the stroll"
     shell.reported(
         SITS,
         lambda said: (
@@ -621,11 +615,9 @@ def test_a_key_ends_the_puppys_visit(shell: Shell) -> None:
     # not one still behind the room's edge, where the puppy is drawn nowhere either way.
     reported_since_ask(shell, puppy_in_sight, since, VISITS)
     since = shell.mark()
-    keyed = time.monotonic()
     shell.send_key("F24")
+    # How soon is a promise for a measure, not this gate (tests/README.md).
     shell.reported(SITS, lambda said: not visiting(said), since)
-    ended = time.monotonic() - keyed
-    assert ended <= BACK, f"a key took {ended:.2f} s to end the visit"
     # `walk` says no puppy once the cat sits, so only the report's own `puppy` shows it gone.
     shell.reported(
         SITS,
@@ -647,7 +639,7 @@ def moved_from(shell: Shell, window: Json, left: float) -> Json:
     niri says where a move will bring a tile as the move sets off, but its list of windows is
     refreshed with its loop, so the read just after the action is asked again till it shows it.
     """
-    deadline = time.monotonic() + RESTS - SPARE
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
     while True:
         now = layout_now(shell, window)
         if abs(now["tile_pos_in_workspace_view"][0] - left) >= 1:
@@ -712,33 +704,39 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     niri says that slide as the column's move (modules/niri/tiled-positions.patch's
     ColumnMove), which move-column-left gives the column it swaps past. Qt's engine holds
     which word is heard and where the cat goes; here, that niri's word of the move reached the
-    shell and that the cat comes to rest on its seat where the move put it, or walks there,
-    which the keys' rest may cut short. The shell may hear of the move only once niri's
-    spring is done, as a loaded builder's can, and then sits the cat there at once, which its
-    report says; the run says which it took, as a warning, so a builder that only ever sits
-    late is seen.
+    shell and that the cat comes to rest on its seat where the move put it, or walks there.
+    The shell may hear of the move only once niri's spring is done, as a loaded builder's can,
+    and then sits the cat there at once, which its report says; the run says which it took, as
+    a warning, so a builder that only ever sits late is seen.
 
     Both columns are half the screen and niri centres no column, so neither the focus nor
     the move scrolls the strip: only the column's move carries the cat's window.
     """
     first, second, seat, before = side_by_side(shell)
-    left = before["tile_pos_in_workspace_view"][0]
     since = leaves_then_asks(shell, "puppy")
     reported_since_ask(shell, puppy_in_sight, since, VISITS)
+    # The keys must have moved the column before they rest on it, or the cat walks there, so the
+    # rest is held: the case waits on niri's move and the cat's ride, never on time.
+    with launcher_on_niri.cat_rests_held(shell):
+        cut_by_the_move(shell, (first, second), seat, before)
+
+
+def cut_by_the_move(shell: Shell, windows: tuple[Json, Json], seat: Json, before: Json) -> None:
+    """Move the column the keys go to past the cat's window, and see it ride or walk there.
+
+    `windows` are the cat's and the one beside it, `seat` where it sat before the visit, and
+    `before` how niri laid its window out then. Each date the cat gives is judged against the
+    one it gave as it sat, on the shell's own clock, so no clock of the case's is compared.
+    """
+    first, second = windows
+    left = before["tile_pos_in_workspace_view"][0]
     since = shell.mark()
-    # The shell's rest begins when it hears the keys go, after this clock is read before them.
-    focused = time.monotonic()
-    # On the wall clock, the shell's own, which dates the move it heard by niri's begin.
-    sent = time.time() * 1000
     # In one command, so the keys are on the second column for as short a time as can be before
-    # it moves, well short of their rest there.
+    # it moves.
     shell.as_account(
         f"niri msg action focus-window --id {second['id']} && niri msg action move-column-left"
     )
     after = moved_from(shell, first, left)
-    took = time.monotonic() - focused
-    # The keys must have moved the column before they rest on it, or the cat walks there.
-    assert took < RESTS - SPARE, f"the case spent {took:.1f} s of the rest: the case's own"
     put = layout_now(shell, second)["tile_pos_in_workspace_view"][0]
     move = after["tile_pos_in_workspace_view"][0] - left
     # Where the view comes to rest is where niri says each tile goes, so a moved column put
@@ -764,18 +762,16 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     carried = carried_or_walked(shell, first, (seat["x"], there), since)
     cut = carried.get("cutVisit")
     # Cut by the move after the shell heard the keys go, the visit would have outlasted their
-    # going, which ends it.
-    assert cut is None or cut["at"] < sent - CLOCKED, (
+    # going, which ends it, so only a cut it knew as it sat may stand.
+    assert cut is None or cut == seat.get("cutVisit"), (
         f"the column's move cut a visit the keys going before it should have ended: {carried}"
     )
     if walking(carried):
-        # Walked on from where it's drawn, it may still be walking as the keys' rest sends it
-        # to the second column, so the walk bound for its moved seat is what shows it, with no
-        # wait for a rest on this window that it may never take.
-        took_the_way = walked_or_dated(carried, sent, COLUMN)
+        # Walked on from where it's drawn, the walk bound for its moved seat is what shows it.
+        took_the_way = walked_or_dated(carried, seat, COLUMN)
     else:
         rested = first_off_its_seat(shell, first, seat, since)
-        took_the_way = rode_or_sat((carried, rested), seat, sent, COLUMN)
+        took_the_way = rode_or_sat((carried, rested), seat, COLUMN)
         rest = rested["x"]
         assert abs(rest - there) <= 1, (
             f"the cat came to rest at {rest}, not on its seat at {there}, where the column's"
@@ -822,18 +818,18 @@ def carried_or_walked(shell: Shell, window: Json, seats: tuple[float, float], si
     return found[0]
 
 
-def walked_or_dated(walk: Json, sent: float, motion: tuple[str, str, str]) -> str:
-    """Fail unless the cat's walk to its moved seat dates `motion` from after `sent`.
+def walked_or_dated(walk: Json, seat: Json, motion: tuple[str, str, str]) -> str:
+    """Fail unless the cat's walk to its moved seat dates `motion` after the one `seat` did.
 
     The shell sends that walk as it takes the motion's word (MarginCatScreen.qml's
     takeMoved, through walkOnTo), so every step of it dates the motion.
     """
     began, _, called = motion
-    dated = walk[began]
+    dated, known = walk[began], seat.get(began)
     assert dated is not None, f"the cat walked to its moved seat, dating no {called}: {walk}"
-    assert dated >= sent - CLOCKED, (
-        f"the cat walked to its seat, the last of {called} it heard of begun at {dated}, before it"
-        f" was set off at {sent:.0f}"
+    assert known is None or dated > known, (
+        f"the cat walked to its seat, the last of {called} it heard of begun at {dated}, no later"
+        f" than the one it knew as it sat, at {known}"
     )
     return f"walked to its seat as the visit ended, {called} catching its walk"
 
@@ -859,30 +855,29 @@ def first_off_its_seat(shell: Shell, window: Json, seat: Json, since: int) -> Js
     return found[0]
 
 
-def rode_or_sat(
-    reports: tuple[Json, Json], seat: Json, sent: float, motion: tuple[str, str, str]
-) -> str:
+def rode_or_sat(reports: tuple[Json, Json], seat: Json, motion: tuple[str, str, str]) -> str:
     """Fail unless the cat rode `motion` from its seat, or sat at once as it heard it late.
 
     `reports` are its first place off its seat, as it's carried, and its first at rest.
     Drawn short of its place, it rides: by a part of the way from its seat, never set off
     from elsewhere nor ahead of its window. Drawn at its place, it was put there at once,
     which only a shell that heard the motion once niri's spring was done should do. Either
-    way it must date the motion from after `sent`, so a cat that heard none, or only an
-    older one, fails; read at rest, since the report as a ride sets off can come before the
-    shell has read the rest of the layout that set it off: riding on niri's scroll, it dates
-    no column's move yet (MarginCatScreen.qml's rideTo asks scrolling() first, and the
-    column's word is read with each revision after). It gives which it took, for the run.
+    way it must date the motion later than it did as it sat, on the shell's own clock, so a
+    cat that heard none, or only an older one, fails; read at rest, since the report as a ride
+    sets off can come before the shell has read the rest of the layout that set it off: riding
+    on niri's scroll, it dates no column's move yet (MarginCatScreen.qml's rideTo asks
+    scrolling() first, and the column's word is read with each revision after). It gives
+    which it took, for the run.
     """
     carried, rested = reports
     began, ago, called = motion
     rode = carried["drawn"]["x"] != carried["x"]
     went = "rode to its seat" if rode else "was put on its seat at once"
-    dated = rested[began]
+    dated, known = rested[began], seat.get(began)
     assert dated is not None, f"the cat {went}, dating no {called} at rest: {rested}"
-    assert dated >= sent - CLOCKED, (
-        f"the cat {went}, the last of {called} it heard of begun at {dated}, before it was set"
-        f" off at {sent:.0f}"
+    assert known is None or dated > known, (
+        f"the cat {went}, the last of {called} it heard of begun at {dated}, no later than the"
+        f" one it knew as it sat, at {known}"
     )
     if rode:
         short = (carried["x"] - carried["drawn"]["x"]) / (carried["x"] - seat["x"])

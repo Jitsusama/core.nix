@@ -5,6 +5,8 @@
 use super::*;
 use crate::messages::{Done, Raised};
 use crate::unreads::State as Asked;
+use std::os::unix::fs::PermissionsExt;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const NOW: u64 = 1_800_000_000_000;
 
@@ -240,14 +242,145 @@ fn while_slack_cant_be_read_it_is_failing_and_names_no_change() {
 
 #[test]
 fn a_round_slack_only_partly_answered_still_names_what_it_holds() {
+    let receptor = receptor("/bin/mycelium");
+    // Past the restart's hold, once a whole round was taken.
+    receptor.took(&said(Asked::Ok, Vec::new()), State::Quiet);
     let mut round = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
     round.whole = false;
-    let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+    let arguments = receptor.arguments(&round, NOW, 7);
     let words = words(&arguments);
     assert_eq!(
         words.last(),
         Some(&"acme/world#2533597"),
         "a conversation too long to read whole mustn't hide the change: {words:?}"
+    );
+}
+
+/// A round Slack answered only in part, linking the change of 24 November.
+fn part_round() -> Said {
+    let mut round = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
+    round.whole = false;
+    round
+}
+
+/// Whether `receptor` names the change of 24 November for `round`, its
+/// item last, or else names nothing at all after the counts, not even the
+/// owners, since owners said alone would clear what mycelium kept.
+fn names_it(receptor: &Receptor, round: &Said) -> bool {
+    let arguments = receptor.arguments(round, NOW, 7);
+    let words = words(&arguments);
+    let named = words.last() == Some(&"acme/world#2533597");
+    assert!(
+        named || words.len() == 17,
+        "a round held back said more than its counts: {words:?}"
+    );
+    named
+}
+
+/// How many times a say is tried again while another test's child, forked
+/// while a stand-in was still open for writing, holds it busy.
+const BUSY_TRIES: usize = 1000;
+
+/// The work realm's receptor, run as a stand-in for mycelium that takes
+/// every say, or refuses each, as mycelium does while it restarts.
+fn standing_in(takes: bool) -> Receptor {
+    static MADE: AtomicUsize = AtomicUsize::new(0);
+    let made = MADE.fetch_add(1, Ordering::Relaxed);
+    let folder = std::env::temp_dir().join(format!("slack-receptor-{}-{made}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("the test's folder is made");
+    let program = folder.join("mycelium");
+    let answer = if takes { "true" } else { "false" };
+    std::fs::write(&program, format!("#!/bin/sh\n{answer}\n")).expect("the stand-in is written");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700))
+        .expect("the stand-in runs");
+    receptor(program.to_str().expect("the temporary folder is text"))
+}
+
+/// Says `round` through `receptor`, trying again while the stand-in is
+/// busy, as `standing_in` says.
+fn said_through(receptor: &Receptor, round: &Said) -> Result<bool, String> {
+    let mut said = receptor.say(round, NOW, 7);
+    for _ in 0..BUSY_TRIES {
+        match &said {
+            Err(why) if why.contains("os error 26") => {
+                std::thread::yield_now();
+                said = receptor.say(round, NOW, 7);
+            }
+            _ => break,
+        }
+    }
+    said
+}
+
+#[test]
+fn after_a_start_part_rounds_name_nothing_for_a_while_and_then_name_it() {
+    let receptor = receptor("/bin/mycelium");
+    let round = part_round();
+    for taken in 0..HELD_ROUNDS {
+        assert!(
+            !names_it(&receptor, &round),
+            "part round {taken} since the start named, clearing what mycelium kept"
+        );
+        receptor.took(&round, State::Reading);
+    }
+    assert!(
+        names_it(&receptor, &round),
+        "a conversation read in part for good held a review request back past the hold"
+    );
+}
+
+#[test]
+fn a_whole_round_names_at_once_and_ends_the_hold_for_good() {
+    let receptor = receptor("/bin/mycelium");
+    let whole = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
+    assert!(names_it(&receptor, &whole), "a whole round was held back");
+    receptor.took(&whole, State::Reading);
+    assert!(
+        names_it(&receptor, &part_round()),
+        "a part round after a whole one was held back"
+    );
+}
+
+#[test]
+fn rounds_mycelium_refused_or_slack_couldnt_answer_dont_end_the_hold() {
+    let receptor = standing_in(false);
+    let round = part_round();
+    let mut failing = said(
+        Asked::Unreachable,
+        vec![message("1.000100", NOW, REVIEW_ASKED)],
+    );
+    failing.whole = false;
+    for taken in 0..=HELD_ROUNDS {
+        assert!(
+            said_through(&receptor, &round).is_err(),
+            "the refusing stand-in took round {taken}"
+        );
+        receptor.took(&failing, State::Failing);
+    }
+    assert!(
+        !names_it(&receptor, &round),
+        "rounds mycelium refused, or that named nothing, counted toward the hold"
+    );
+}
+
+#[test]
+fn the_crowding_a_say_answers_is_never_of_a_round_held_back() {
+    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let text: String = (1..=MOST_ITEMS + 1).map(link).collect();
+    let mut round = said(Asked::Ok, vec![message("1.000100", NOW, &text)]);
+    round.whole = false;
+    let receptor = standing_in(true);
+    for taken in 0..HELD_ROUNDS {
+        assert_eq!(
+            said_through(&receptor, &round),
+            Ok(false),
+            "held round {taken}, naming nothing, was said as crowded"
+        );
+    }
+    assert_eq!(
+        said_through(&receptor, &round),
+        Ok(true),
+        "the first round naming past the most wasn't said as crowded"
     );
 }
 
@@ -282,11 +415,12 @@ fn more_changes_than_are_named_are_said_as_crowded_and_repeats_are_not() {
     let hosts = Hosts::of("code.example");
     let owners = Owners::of(DECLARED, "work");
     let crowded_by = |text: String| {
-        crowded(
+        reading(
             &said(Asked::Ok, vec![message("1.000100", NOW, &text)]),
             &hosts,
             &owners,
         )
+        .1
     };
     let cases = [
         (
@@ -337,16 +471,25 @@ fn crowding_is_said_as_it_starts_and_again_only_once_it_has_ended() {
 }
 
 #[test]
-fn a_round_slack_couldnt_read_is_never_crowded() {
+fn a_round_naming_nothing_is_never_crowded() {
     let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
     let text: String = (1..=MOST_ITEMS + 1).map(link).collect();
+    let crowded =
+        |receptor: &Receptor, round: &Said| receptor.naming(round, told(round, NOW).state).1;
     let receptor = receptor("/bin/mycelium");
+    let mut part = said(Asked::Ok, vec![message("1.000100", NOW, &text)]);
+    part.whole = false;
+    assert!(
+        !crowded(&receptor, &part),
+        "a part round held back after the start was said as crowded"
+    );
+    receptor.took(&said(Asked::Ok, Vec::new()), State::Quiet);
     for state in [Asked::Ok, Asked::SignedOut, Asked::Unreachable] {
         let round = said(state, vec![message("1.000100", NOW, &text)]);
         assert_eq!(
-            receptor.crowded(&round),
+            crowded(&receptor, &round),
             state == Asked::Ok,
-            "{state:?} was said wrongly as crowded or not, though it names no change"
+            "{state:?} was said wrongly as crowded or not"
         );
     }
 }

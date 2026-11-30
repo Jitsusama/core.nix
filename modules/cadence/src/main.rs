@@ -492,6 +492,15 @@ impl Core {
         self.git(args).ok()?.trim().parse().ok()
     }
 
+    /// When `rev` was committed, read from the commit alone. `show -s`
+    /// would print the same line, but on a merge it first works out the
+    /// merge's combined diff and then throws it away: on a large
+    /// repository one such read took 184 s and 6.67 GB (J3CCRG's disk
+    /// research, 30 November), and main's commits are all merges.
+    fn commit_time(&self, rev: &str) -> Option<i64> {
+        self.number(&["log", "--no-walk", "--format=%ct", rev])
+    }
+
     /// Each merge to main since `since`, with the first look of the
     /// follower's that built it.
     fn landings(&self, since: i64, follower: &records::Follower) -> io::Result<Vec<Landing>> {
@@ -505,7 +514,7 @@ impl Core {
         ])?;
         let mut landings = Vec::new();
         for (mut merge, main, branch) in records::parse_merges(&log) {
-            merge.last_commit = self.number(&["show", "-s", "--format=%ct", &branch]);
+            merge.last_commit = self.commit_time(&branch);
             merge.files = self
                 .git(&["diff", "--name-only", &main, &merge.sha])?
                 .lines()
@@ -530,7 +539,7 @@ impl Core {
     /// tests nothing and has seen main's head.
     fn round(&self, net_state: &str) -> Option<Round> {
         let (head, testing) = records::net_round(net_state)?;
-        let merged = self.number(&["show", "-s", "--format=%ct", &head])?;
+        let merged = self.commit_time(&head)?;
         let behind = self.number(&[
             "rev-list",
             "--count",
@@ -760,6 +769,7 @@ fn units_told(path: &Path) -> io::Result<units::Told> {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::process::Command;
 
     use super::*;
 
@@ -828,6 +838,76 @@ mod tests {
         assert!(
             units_told(&path).is_err(),
             "a barred record of units told was read as none told"
+        );
+    }
+
+    /// Runs git in `at` with nobody's config, committing at `when`. A
+    /// repository named by a hook's environment is unset too, since `-C`
+    /// doesn't override it, and this resets and merges.
+    fn git_at(at: &Path, when: &str, args: &[&str]) -> String {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(at)
+            .args(args)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .env_remove("GIT_OBJECT_DIRECTORY")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_NAME", "here")
+            .env("GIT_AUTHOR_EMAIL", "here@example.org")
+            .env("GIT_AUTHOR_DATE", "@1600000000 +0000")
+            .env("GIT_COMMITTER_NAME", "here")
+            .env("GIT_COMMITTER_EMAIL", "here@example.org")
+            .env("GIT_COMMITTER_DATE", when)
+            .output()
+            .expect("git runs");
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    #[test]
+    fn a_merge_s_time_is_read_from_the_commit_without_its_trees() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let dir = root.path();
+        let early = "@1700000000 +0000";
+        git_at(dir, early, &["init", "-q", "-b", "main"]);
+        for (file, branch) in [("a", None), ("b", Some("side")), ("c", None)] {
+            if let Some(branch) = branch {
+                git_at(dir, early, &["checkout", "-q", "-b", branch]);
+            }
+            fs::write(dir.join(file), "one\n").expect("a file written");
+            git_at(dir, early, &["add", file]);
+            git_at(dir, early, &["commit", "-q", "-m", file]);
+            if branch.is_some() {
+                git_at(dir, early, &["checkout", "-q", "main", "--"]);
+                git_at(dir, early, &["reset", "-q", "--hard", "HEAD"]);
+            }
+        }
+        git_at(
+            dir,
+            "@1700000600 +0000",
+            &["merge", "-q", "--no-ff", "-m", "merge", "side"],
+        );
+        // Only the merge holds a, b and c together, so with its tree gone
+        // nothing that diffs the merge against its parents can read it.
+        let tree = git_at(dir, early, &["rev-parse", "HEAD^{tree}"]);
+        let (folder, file) = tree.split_at(2);
+        fs::remove_file(dir.join(".git/objects").join(folder).join(file))
+            .expect("the merge's tree is a loose object");
+        let core = Core {
+            dir: dir.to_path_buf(),
+        };
+        assert_eq!(
+            core.commit_time("HEAD"),
+            Some(1_700_000_600),
+            "a merge's time wasn't read from the commit alone, so on a large repository each \
+             read works out the merge's whole diff first"
         );
     }
 
