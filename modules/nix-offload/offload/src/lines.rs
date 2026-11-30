@@ -585,17 +585,17 @@ impl HostKeys {
     /// cloud vouches for the instance, asking again every [`ASK_AGAIN`], or
     /// at once when the lender names it or its host key anew: after each
     /// switch on 10 November, an answer kept for the key before dropped
-    /// the line for up to 30 s.
+    /// the line for up to 30 s. `named` is what the lender's instance file
+    /// held this pass ([`lenders_word`]).
     fn of(
         &mut self,
         lent: &Lent,
         settings: &Settings,
-        wanted: &[String],
-        lent_only: bool,
+        named: String,
+        (wanted, lent_only): (&[String], bool),
     ) -> Option<(String, String)> {
         let about = lent.instance.display().to_string();
         // None named is a lender with nothing lent, which says nothing.
-        let named = fs::read_to_string(&lent.instance).unwrap_or_default();
         if named.trim().is_empty() {
             self.say(&about, None);
             return None;
@@ -654,14 +654,21 @@ impl HostKeys {
     /// named, stays unnamed, and its copy back fails as before. A machine
     /// that pins no startup script never notes when root trusted a builder,
     /// so it keeps none handed over, and those copies back fail as before.
-    fn handed_over(&mut self, lent: &Lent, settings: &Settings) -> Vec<(String, String)> {
+    /// `named` is what the lender's instance file held this pass, the same
+    /// read [`HostKeys::of`] is given, so a hand-over between two reads
+    /// can't leave the builder handed over from out of both.
+    fn handed_over(
+        &mut self,
+        lent: &Lent,
+        settings: &Settings,
+        named: &str,
+    ) -> Vec<(String, String)> {
         let Some(folder) = lent.instance.parent() else {
             return Vec::new();
         };
         // A lender whose instance file can't be read names no builder now,
         // so each it named before has been handed over from, and is kept
         // only while its way stands and the cloud still vouches for it.
-        let named = lenders_word(&lent.instance);
         let now = named.split_whitespace().next().unwrap_or_default();
         let mut handed = Vec::new();
         for builder in crate::ways::standing_builders(folder) {
@@ -1051,11 +1058,15 @@ fn trusted(
         if keys_wanted.is_empty() {
             continue;
         }
-        for (instance, host_key) in keys.handed_over(lent, settings) {
+        // Read once a pass, without waiting or following a link, for both
+        // what's handed over and what's lent now: a pipe planted there
+        // would hold a plain read, and every line with it, for good.
+        let named = lenders_word(&lent.instance);
+        for (instance, host_key) in keys.handed_over(lent, settings, &named) {
             lent_text.extend(lent_line(&lent.uri, &instance, &host_key));
         }
         let Some((instance, host_key)) =
-            keys.of(lent, settings, &keys_wanted, root_wants.is_none())
+            keys.of(lent, settings, named, (&keys_wanted, root_wants.is_none()))
         else {
             continue;
         };
@@ -2396,6 +2407,8 @@ mod tests {
 
     #[test]
     fn a_lenders_instance_file_that_isnt_a_plain_file_names_no_builder() {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
         let dir = tempfile::tempdir().expect("a folder");
         let at = |name: &str| dir.path().join(name);
         fs::write(at("instance"), "lend-1 us-central1-a\n").expect("an instance file");
@@ -2406,8 +2419,20 @@ mod tests {
         // SAFETY: the path is a NUL-ended string that outlives the call.
         let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
         assert_eq!(made, 0, "the pipe wasn't made");
-        // Asked on a thread, so a read held up by the pipe, which nothing
-        // writes to, fails the test rather than hanging it.
+        // The pipe holds a name, as a planted one would, so only its not
+        // being a plain file keeps it from being read as the lender's word;
+        // opening it to read and write never waits, here or on a Mac.
+        let mut holding = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(at("pipe"))
+            .expect("the pipe opened to write into");
+        holding
+            .write_all(b"lend-9 us-central1-a\n")
+            .expect("a name written into the pipe");
+        // Asked on a thread, so a read held up by the pipe fails the test
+        // rather than hanging it.
         let (said, heard) = std::sync::mpsc::channel();
         let (linked, piped) = (at("linked"), at("pipe"));
         std::thread::spawn(move || {
@@ -2421,5 +2446,6 @@ mod tests {
             (String::new(), String::new()),
             "a link or a pipe was read as the lender's instance file"
         );
+        drop(holding);
     }
 }
