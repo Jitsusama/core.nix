@@ -59,10 +59,17 @@ pub struct Built {
     pub sent: Sent,
 }
 
+/// How many checks main quarantines are built at once, each alone. On 30
+/// November one gate built five of them one after another, for 27 of its
+/// 39 minutes, while the builder had room for all five.
+const ALONE_AT_ONCE: usize = 6;
+
 /// Build `targets`, each that main quarantines alone after the rest, from
-/// the derivations `after` evaluated for them. A quarantined check's
-/// failure blocks nothing unless its entry names subtests and its log
-/// names a failure outside them, or none at all.
+/// the derivations `after` evaluated for them. They're built beside each
+/// other, `ALONE_AT_ONCE` at a time, after the rest, so what they share is
+/// built once by then. A quarantined check's failure blocks nothing unless
+/// its entry names subtests and its log names a failure outside them, or
+/// none at all.
 pub fn built(
     flake: &str,
     system: &str,
@@ -85,8 +92,25 @@ pub fn built(
         sent = build(flake, system, &blocking, after)?;
     }
     // Each is built alone, so a failure is known for the check it was.
-    for name in quarantined {
-        let alone = build(flake, system, &[name], after)?;
+    let mut alone_builds = Vec::new();
+    for some in quarantined.chunks(ALONE_AT_ONCE) {
+        let ended = std::thread::scope(|scope| {
+            let started: Vec<_> = some
+                .iter()
+                .map(|name| scope.spawn(move || build(flake, system, &[name], after)))
+                .collect();
+            started
+                .into_iter()
+                .map(|one| {
+                    one.join()
+                        .unwrap_or_else(|_| Err("a quarantined check's build panicked".to_owned()))
+                })
+                .collect::<Vec<_>>()
+        });
+        alone_builds.extend(some.iter().copied().zip(ended));
+    }
+    for (name, alone) in alone_builds {
+        let alone = alone?;
         if let Some(entry) = quarantine::find(held, name).filter(|_| !alone.passed) {
             if entry.excuses(&alone.failed) {
                 let why = entry.said(&alone.failed);

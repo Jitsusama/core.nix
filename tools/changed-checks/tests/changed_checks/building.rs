@@ -120,7 +120,8 @@ fn a_check_main_quarantines_is_built_alone_and_its_failure_blocks_nothing() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.a\n{BUILT} {flake}.new\n")
+        format!("{BUILT} {flake}.a\n{BUILT} {flake}.new\n"),
+        "the quarantined check wasn't built alone, after the rest"
     );
     assert_eq!(stand_in.runs()[0]["built"]["passed"], true);
 
@@ -129,6 +130,45 @@ fn a_check_main_quarantines_is_built_alone_and_its_failure_blocks_nothing() {
     let _ = fs::remove_file(stand_in.path("built"));
     let ran = stand_in.run(&["--system", "x86_64-linux"]);
     assert!(!ran.status.success(), "{}", text(&ran.stderr));
+}
+
+// Checks main quarantines are built beside each other, each alone, so a
+// gate waits on the longest of them rather than on all of them in turn: on
+// 30 November one built five in turn for 27 of its 39 minutes.
+#[test]
+fn checks_main_quarantines_are_built_beside_each_other_each_alone() {
+    let stand_in = StandIn::new("quarantined-beside");
+    stand_in.checks("base", BASE);
+    stand_in.checks("working", WORKING);
+    fs::write(
+        stand_in.path("quarantine.json"),
+        r#"[{"test": "new", "reason": "r", "owner_pr": 7},
+            {"test": "a", "reason": "r", "owner_pr": 8}]"#,
+    )
+    .expect("written");
+    fs::write(stand_in.path("failing"), "new\na\n").expect("written");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    let mut built: Vec<String> = stand_in.built().lines().map(str::to_owned).collect();
+    built.sort();
+    assert_eq!(
+        built,
+        [format!("{BUILT} {flake}.a"), format!("{BUILT} {flake}.new")],
+        "each quarantined check wasn't built once, alone"
+    );
+    for (name, owner) in [("new", 7), ("a", 8)] {
+        assert!(
+            text(&ran.stderr).contains(&format!(
+                "{name} failed, but main quarantines it (r; #{owner} owns it), so it blocks nothing"
+            )),
+            "{name}'s excuse wasn't said: {}",
+            text(&ran.stderr)
+        );
+    }
 }
 
 #[test]
