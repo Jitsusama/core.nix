@@ -33,12 +33,17 @@ pub(super) enum After {
 /// runs, where falling costs one each. Two riders that each break it,
 /// boarded one after the other, read the same, and the riders behind
 /// them fall back too: telling the two apart takes a run of main alone,
-/// and falling back costs only what each paid before the train.
+/// and falling back costs only what each paid before the train. The
+/// riders a red lies among are kept by head, not counted, since one may
+/// leave the train other than by landing, as one whose merge conflicts
+/// with main, or whose pull request closed, does: a count went on
+/// narrowing to riders that boarded after the red, which no search had
+/// run.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Splitting {
-    /// How many riders, the first to board, a red candidate is known to
-    /// lie among; none while no red is being searched.
-    suspects: usize,
+    /// The heads of the riders a red candidate is known to lie among, in
+    /// the order they ride; none while no red is being searched.
+    suspects: Vec<String>,
     /// Whether a rider fell riding alone since the train last landed.
     fell_alone: bool,
     /// Whether GitHub refused the last candidate's first rider, nothing
@@ -47,35 +52,81 @@ pub(super) struct Splitting {
     /// When the first of the candidates in a row no builder took ended;
     /// none since one was taken.
     untaken_since: Option<u64>,
+    /// Whether the candidate riding now is an urgent rider's, ahead of the
+    /// search ([`Splitting::ahead`]).
+    riding_ahead: bool,
 }
 
 impl Splitting {
-    /// How many riders, the first to board, the next candidate takes.
+    /// How many riders, the first to ride, the next candidate takes.
     pub(super) fn take(&self) -> usize {
-        match self.suspects {
+        match self.suspects.len() {
             0 => usize::MAX,
             suspects => (suspects / 2).max(1),
         }
     }
 
+    /// Whether `head` may ride the next candidate: any rider while no red
+    /// is searched, else only one the red lies among.
+    pub(super) fn may_ride(&self, head: &str) -> bool {
+        self.suspects.is_empty() || self.suspects.iter().any(|suspect| suspect == head)
+    }
+
+    /// The riders `waiting` are those aboard now, so a suspect that left
+    /// the train other than by landing is searched no more, and a search
+    /// none of whose riders is left ends.
+    pub(super) fn aboard(&mut self, waiting: &[String]) {
+        self.suspects.retain(|suspect| waiting.contains(suspect));
+    }
+
+    /// Of the heads of the urgent riders aboard, `urgent`, the one that
+    /// rides a candidate of its own ahead of the search: the first the red
+    /// doesn't lie among that can board now, among `boarding`, while one
+    /// is searched. A revert mends main, and a search takes about as many
+    /// runs as the halvings of its suspects, near an hour for eleven
+    /// riders, which a revert waiting behind it would add to main's
+    /// breakage; riding with the suspects would make the search blame it
+    /// for their red. One at a time, so one urgent rider's red never fells
+    /// another, and only one that can board, so one waiting on GitHub
+    /// never stalls the search. None while no red is searched, since then
+    /// urgent riders go first in the candidate every rider may ride. The
+    /// next candidate is that rider's alone, or the search's when none.
+    pub(super) fn ahead(&mut self, urgent: &[String], boarding: &[String]) -> Option<String> {
+        let ahead = urgent
+            .iter()
+            .filter(|_| !self.suspects.is_empty())
+            .find(|head| !self.suspects.contains(head) && boarding.contains(head))
+            .cloned();
+        self.riding_ahead = ahead.is_some();
+        ahead
+    }
+
+    /// The urgent rider ridden ahead of the search failed: a builder took
+    /// the candidate, and the search stands as it was, since its red says
+    /// nothing of the suspects.
+    pub(super) fn red_ahead(&mut self) {
+        self.taken();
+    }
+
     /// Whether a red is being searched, so the riders of the candidate
     /// that failed were built apart already, as the first red's were.
     pub(super) fn searching(&self) -> bool {
-        self.suspects > 0
+        !self.suspects.is_empty()
     }
 
-    /// A candidate of `riding` riders failed.
-    pub(super) fn red(&mut self, riding: usize) -> After {
-        if riding > 1 {
-            self.suspects = riding;
+    /// A candidate of the riders `riding` failed.
+    pub(super) fn red(&mut self, riding: &[String]) -> After {
+        if riding.len() > 1 {
+            self.suspects = riding.to_vec();
             return After::Narrows;
         }
         let twice = self.fell_alone;
         *self = Self {
-            suspects: 0,
+            suspects: Vec::new(),
             fell_alone: !twice,
             turned: false,
             untaken_since: None,
+            riding_ahead: false,
         };
         if twice { After::AllFall } else { After::Falls }
     }
@@ -100,7 +151,7 @@ impl Splitting {
     /// fell alone, or GitHub refused the first rider, the next red or
     /// refusal drops every rider, a boarder whose red it isn't among them.
     pub(super) fn clear(&self) -> bool {
-        self.suspects == 0 && !self.fell_alone && !self.turned && self.untaken_since.is_none()
+        self.suspects.is_empty() && !self.fell_alone && !self.turned && self.untaken_since.is_none()
     }
 
     /// A builder took a candidate, whatever it found.
@@ -108,9 +159,9 @@ impl Splitting {
         self.untaken_since = None;
     }
 
-    /// A candidate of `riding` riders landed.
-    pub(super) fn landed(&mut self, riding: usize) {
-        self.suspects = self.suspects.saturating_sub(riding);
+    /// The riders `left` left the front of the train, landed or refused.
+    pub(super) fn landed(&mut self, left: &[String]) {
+        self.suspects.retain(|suspect| !left.contains(suspect));
         self.fell_alone = false;
         self.turned = false;
     }
@@ -120,8 +171,13 @@ impl Splitting {
     /// nothing landing between. A refusal no rider earns, as for a token
     /// that can't merge or a rule GitHub added, refuses each in turn, and
     /// one gate run each, about 13 minutes, would empty the train.
-    pub(super) fn turned(&mut self) -> bool {
-        self.suspects = self.suspects.saturating_sub(1);
+    /// One refused riding ahead of the search counts toward no run, since
+    /// a second would end the search it stood apart from.
+    pub(super) fn turned(&mut self, refused: &str) -> bool {
+        if self.riding_ahead {
+            return false;
+        }
+        self.suspects.retain(|suspect| suspect != refused);
         let twice = self.turned;
         self.turned = !twice;
         twice

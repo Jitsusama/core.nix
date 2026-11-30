@@ -1,5 +1,10 @@
 //! What the train does, case by case, the git cases against repositories
 //! of their own.
+//!
+//! Long because each case sets up a train of riders, a checkout and the
+//! net's folders through the same few helpers here, which a split by
+//! case would copy into each part or move away from every case using
+//! them.
 
 use super::*;
 
@@ -427,18 +432,22 @@ fn a_run_is_clear_only_one_red_or_refusal_from_emptying_nothing() {
         "a train with nothing behind it wasn't clear"
     );
     let mut searching = Splitting::default();
-    searching.red(4);
+    searching.red(&heads(&["a1", "b2", "c3", "d4"]));
     assert!(!searching.clear(), "a train searching a red read as clear");
     let mut fell = Splitting::default();
-    assert_eq!(fell.red(1), After::Falls, "a lone red didn't fall");
+    assert_eq!(
+        fell.red(&heads(&["a1"])),
+        After::Falls,
+        "a lone red didn't fall"
+    );
     assert!(
         !fell.clear(),
         "a train one lone red from dropping every rider read as clear"
     );
-    fell.landed(1);
+    fell.landed(&heads(&["b2"]));
     assert!(fell.clear(), "a landing didn't clear a lone fall");
     let mut turned = Splitting::default();
-    turned.turned();
+    turned.turned("a1");
     assert!(
         !turned.clear(),
         "a train one refusal from dropping every rider read as clear"
@@ -456,12 +465,12 @@ fn a_run_is_clear_only_one_red_or_refusal_from_emptying_nothing() {
 #[test]
 fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_train() {
     let root = root("turned-twice");
-    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30), ("d4", 40)] {
+    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30), ("d4", 40), ("r9", 50)] {
         board(&root, &rider(head, at)).unwrap();
     }
     let mut splitting = Splitting::default();
     assert_eq!(
-        splitting.red(4),
+        splitting.red(&heads(&["a1", "b2", "c3", "d4"])),
         After::Narrows,
         "a red of four didn't narrow"
     );
@@ -476,7 +485,22 @@ fn a_refused_first_rider_keeps_the_search_and_a_second_in_a_row_empties_the_trai
         1,
         "the search forgot the red lies among the three riders after the refused one"
     );
+    // An urgent rider refused ahead of the search counts toward no run.
+    let boarding = heads(&["b2", "r9"]);
+    let ahead = splitting.ahead(&heads(&["r9"]), &boarding);
+    assert_eq!(ahead.as_deref(), Some("r9"), "the revert didn't ride ahead");
+    after_landing(&root, turned("r9"), &heads(&["r9"]), 0, &mut splitting);
+    assert_eq!(
+        splitting.take(),
+        1,
+        "a refusal ahead of the search ended it"
+    );
     let riding: Vec<String> = ["b2"].map(str::to_owned).into();
+    assert_eq!(
+        splitting.ahead(&[], &boarding),
+        None,
+        "no urgent rider waits"
+    );
     after_landing(&root, turned("b2"), &riding, 0, &mut splitting);
     let why = fell(&root, "b2").unwrap_or_default();
     assert!(
@@ -499,7 +523,7 @@ fn a_candidate_no_builder_took_keeps_its_riders_and_search_until_it_gives_up() {
     }
     let mut splitting = Splitting::default();
     assert_eq!(
-        splitting.red(4),
+        splitting.red(&heads(&["a1", "b2", "c3", "d4"])),
         After::Narrows,
         "a red of four didn't narrow"
     );
@@ -588,6 +612,69 @@ fn a_rider_that_fell_rides_no_more_and_runs_again_alone() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+/// `said` as the heads they are.
+fn heads(said: &[&str]) -> Vec<String> {
+    said.iter().map(|head| (*head).to_owned()).collect()
+}
+
+#[test]
+fn an_urgent_rider_the_search_doesnt_lie_among_rides_ahead_of_it() {
+    let mut splitting = Splitting::default();
+    let boarding = heads(&["a1", "b2", "c3", "d4", "r8", "r9"]);
+    assert_eq!(
+        splitting.ahead(&heads(&["r9"]), &boarding),
+        None,
+        "an urgent rider rode apart with no search to ride ahead of"
+    );
+    splitting.red(&heads(&["a1", "b2", "c3", "d4"]));
+    assert_eq!(
+        splitting.ahead(&heads(&["b2", "r9", "r8"]), &boarding),
+        Some("r9".to_owned()),
+        "a revert that boarded mid-search waited it out, a suspect rode ahead of its own \
+         search, or two urgent riders rode together"
+    );
+    assert_eq!(
+        splitting.ahead(&heads(&["r7", "r9"]), &boarding),
+        Some("r9".to_owned()),
+        "an urgent rider that can't board yet held the search up"
+    );
+    splitting.red_ahead();
+    assert_eq!(
+        splitting.take(),
+        2,
+        "a red ahead of the search changed what it searches"
+    );
+    assert!(!splitting.clear(), "a red ahead of the search ended it");
+    splitting.landed(&heads(&["r9"]));
+    assert_eq!(
+        splitting.take(),
+        2,
+        "a landing ahead of the search changed what it searches"
+    );
+}
+
+#[test]
+fn a_search_whose_suspect_left_the_train_narrows_only_among_those_left() {
+    let mut splitting = Splitting::default();
+    splitting.red(&heads(&["a1", "b2", "c3", "d4"]));
+    // a1 conflicts with main and falls, and e5 boards behind the search.
+    splitting.aboard(&heads(&["b2", "c3", "d4", "e5"]));
+    assert_eq!(
+        splitting.take(),
+        1,
+        "the search still counted a rider that left"
+    );
+    assert!(
+        !splitting.may_ride("e5"),
+        "a rider that boarded after the red rode the search"
+    );
+    splitting.aboard(&heads(&["e5"]));
+    assert!(
+        !splitting.searching() && splitting.may_ride("e5"),
+        "a search none of whose riders is left went on"
+    );
+}
+
 /// Which of `riders` riders land and which fall, in order, and how many
 /// candidates it took, when a candidate fails as `fails` says of the
 /// riders it holds: `Splitting` choosing whom each takes, as in `ride`.
@@ -596,16 +683,22 @@ fn split_out(riders: usize, fails: &dyn Fn(&[usize]) -> bool) -> (Vec<usize>, Ve
     let (mut landed, mut fell, mut runs) = (Vec::new(), Vec::new(), 0);
     let mut splitting = Splitting::default();
     while !aboard.is_empty() && runs < 50 {
-        let riding: Vec<usize> = aboard.iter().copied().take(splitting.take()).collect();
+        let riding: Vec<usize> = aboard
+            .iter()
+            .copied()
+            .filter(|rider| splitting.may_ride(&rider.to_string()))
+            .take(splitting.take())
+            .collect();
+        let named: Vec<String> = riding.iter().map(usize::to_string).collect();
         runs += 1;
         let gone = if fails(&riding) {
-            match splitting.red(riding.len()) {
+            match splitting.red(&named) {
                 After::Narrows => continue,
                 After::Falls => riding,
                 After::AllFall => aboard.clone(),
             }
         } else {
-            splitting.landed(riding.len());
+            splitting.landed(&named);
             landed.extend(riding.iter().copied());
             aboard.retain(|rider| !riding.contains(rider));
             continue;
@@ -768,5 +861,41 @@ fn a_candidate_merges_each_rider_and_leaves_out_one_that_conflicts() {
         git(&["status", "--porcelain"]).unwrap().is_empty(),
         "the conflicted merge was left half done"
     );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_rider_that_clashes_only_with_a_rider_before_it_falls_saying_so() {
+    let (root, repo) = (root("fell-why"), root("fell-why-repo"));
+    let main = based(&repo);
+    let git = |arguments: &[&str]| git_in(&repo, arguments);
+    let first = change(&repo, &main, "apart", "one\n");
+    let second = change(&repo, &main, "apart", "two\n");
+    let mains = change(&repo, &main, "shared", "mains\n");
+    let refused = change(&repo, &main, "shared", "theirs\n");
+    for (number, head) in [(1, &first), (2, &second), (3, &refused)] {
+        board(&root, &rider(head, number)).unwrap();
+    }
+    let riding = [
+        merging(&first, 1),
+        merging(&second, 2),
+        merging(&refused, 3),
+    ];
+    let done = cut(&git, &mains, &riding).unwrap();
+    super::fall_conflicting(&root, &git, &done.conflicted, &mains);
+    let short = crate::state::short(&mains);
+    assert_eq!(
+        seat(false, fell(&root, &second)),
+        Seat::Fell(format!(
+            "it conflicts with the riders merged before it on main at {short}"
+        )),
+        "a rider that merges onto main alone fell as conflicting with main"
+    );
+    assert_eq!(
+        seat(false, fell(&root, &refused)),
+        Seat::Fell(format!("it conflicts with main at {short}")),
+        "a rider main alone refuses fell for another reason"
+    );
+    fs::remove_dir_all(&root).unwrap();
     fs::remove_dir_all(&repo).unwrap();
 }

@@ -46,6 +46,11 @@ fn a_revert_or_a_named_rider_rides_first_and_a_sharing_one_last() {
         "riders the urgent file names, by head or by branch, didn't ride first in the order \
          they boarded"
     );
+    assert_eq!(
+        super::urgent_heads(&root, &riders(&root)),
+        ["c3", "d4", "e5"],
+        "the urgent riders named weren't the revert and those the file names"
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 
