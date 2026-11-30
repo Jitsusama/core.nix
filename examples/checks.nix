@@ -110,6 +110,55 @@
         ) (lib.attrNames unit.unitConfig)
         ++ lib.optional (unit.serviceConfig ? ExecCondition) "ExecCondition";
       ending = lib.filter (lib.flip lib.hasAttr unit.serviceConfig) [ "RestartPreventExitStatus" ];
+      # A unit it conflicts with stops it as that one starts, and systemd
+      # restarts nothing a job stopped, and a unit it takes its stop from
+      # stops it alike; one stopped when unneeded, or that refuses a start by hand, the
+      # switch's own start among them, is as stopped. Conflicting with the
+      # manager's own end, as units here habitually do, stops it only then.
+      managersEnd = [
+        "shutdown.target"
+        "exit.target"
+      ];
+      words = value: lib.concatMap (lib.splitString " ") (lib.toList value);
+      conflicting = lib.subtractLists managersEnd (
+        unit.conflicts ++ words (unit.unitConfig.Conflicts or [ ])
+      );
+      turnedOn =
+        key:
+        lib.elem (unit.unitConfig.${key} or false) [
+          true
+          "yes"
+          "true"
+          "on"
+          "1"
+        ];
+      stopping =
+        lib.optional (conflicting != [ ]) "conflicts with ${lib.concatStringsSep ", " conflicting}"
+        ++ lib.filter turnedOn [
+          "StopWhenUnneeded"
+          "RefuseManualStart"
+        ]
+        ++ lib.optional (unit.unitConfig ? StopPropagatedFrom) "StopPropagatedFrom";
+      # The rest reads the NixOS option, so a unit or drop-in written
+      # beside it, in the system's files or a home's, would add what's
+      # refused here unseen. Each file is matched where it's written, as
+      # its own unit or a drop-in of it or of the calls- prefix systemd
+      # also reads.
+      itsFiles =
+        files:
+        lib.filter (
+          target:
+          lib.hasInfix "systemd/user/calls-heard.service" target
+          || lib.hasInfix "systemd/user/calls-.service.d/" target
+        ) (map (file: file.target) (lib.filter (file: file.enable) (lib.attrValues files)));
+      homes = lib.attrValues exampleLaptop.config.home-manager.users;
+      beside =
+        itsFiles exampleLaptop.config.environment.etc
+        ++ lib.concatMap (
+          home:
+          itsFiles home.home.file
+          ++ lib.optional (home.systemd.user.services ? calls-heard) "a home's own calls-heard unit"
+        ) homes;
       # Each way a unit pulls another in, as an option and as written.
       pulling = {
         bindsTo = "BindsTo";
@@ -137,6 +186,12 @@
         ++ lib.optional (
           ending != [ ]
         ) "an exit status may end its restarts: ${lib.concatStringsSep ", " ending}"
+        ++ lib.optional (
+          stopping != [ ]
+        ) "it may be stopped for good by ${lib.concatStringsSep ", " stopping}"
+        ++ lib.optional (
+          beside != [ ]
+        ) "it's written beside its option, where this can't see: ${lib.concatStringsSep ", " beside}"
         ++ lib.optional (
           naming != [ starts ]
         ) "a switch doesn't only start it: ${lib.concatStringsSep "; " naming}";
