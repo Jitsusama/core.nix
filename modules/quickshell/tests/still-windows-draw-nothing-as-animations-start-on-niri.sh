@@ -76,8 +76,12 @@ fi
 #   that line ends it too. Render-thread lines, marked (RT), come between.
 # - Asked for nothing of its own: no "update from item", "update on
 #   window", exposureChanged() or handleExposure() naming the still window
-#   since that animationStarted(), which would be its own change or niri
-#   showing it again.
+#   that no update since has answered, which would be its own change or
+#   niri showing it again. Qt says "- update request" as it handles the
+#   request, after the ask it answers was posted, so an ask of the window's
+#   own posted just before a start is answered by a request said after the
+#   start's animationStarted(); it lasts until a request answers it or the
+#   start stops, rather than ending as the start begins.
 # - Still that start's: its animationStopped() ends what it may answer
 #   for, since Qt asks its updates while the animations it started run,
 #   and a request after the stop and before the next start is no start's.
@@ -104,10 +108,9 @@ counts=$(awk '
   /- animationStarted\(\)/ {
     started = 1
     branch = timing ? "patched" : "pending"
-    own = 0
     next
   }
-  /- animationStopped\(\)/ { started = 0; branch = ""; next }
+  /- animationStopped\(\)/ { started = 0; branch = ""; own = 0; next }
   started && /is determined to have broken vsync throttling/ {
     started = 0
     if (branch == "pending") branch = "asks"
@@ -135,8 +138,12 @@ counts=$(awk '
     own = 1
   }
   inside && /- update request .*name="moving"/ { named[starts] = 1 }
-  inside && /- update request .*name="still"/ && branch == "patched" && !own {
-    asked = asked (asked == "" ? "" : ",") starts
+  /- update request .*name="still"/ {
+    if (own) {
+      own = 0
+    } else if (inside && branch == "patched") {
+      asked = asked (asked == "" ? "" : ",") starts
+    }
   }
   END {
     n = 0
