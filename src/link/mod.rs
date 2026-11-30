@@ -3427,11 +3427,7 @@ impl<S: Store> End<S> {
 
     /// This machine's living sessions as `reading` says them, as
     /// [`Self::living`] says, each with the id one of `held` keeps it by.
-    fn living_in(
-        &self,
-        reading: &Reading,
-        held: &[hold::Held],
-    ) -> Living {
+    fn living_in(&self, reading: &Reading, held: &[hold::Held]) -> Living {
         let boot = self.said.parks.then(store::folders::boot_id);
         reading
             .presences
