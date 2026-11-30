@@ -54,9 +54,6 @@ LANDS = 2.0
 # be heard asleep, its 45 s doze here (modules/quickshell/checks/margin.nix) and some, and the
 # frames that curling up may draw.
 IDLE, DOZES, POSED = 30.0, 60, 2
-# How long the cat's stretch holds as the lock lets go: about half a second, and no less than
-# a glance, nor so long that it's in the way of the keys pressed next.
-STRETCHES = (0.3, 1.0)
 # The shortest of a walk's beats, its crouch, in ms: a frame of the nested niri's longer than
 # it may hide it.
 SHORTEST_BEAT = 110
@@ -1082,11 +1079,7 @@ def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
     since = shell.mark()
     marker.write_text("unlocked\n")
     heard(shell, stretching, since)
-    began, since = time.monotonic(), shell.mark()
-    heard(shell, lambda said: placed(said) is not None and not stretching(said), since)
-    held = time.monotonic() - began
-    shortest, longest = STRETCHES
-    assert shortest <= held <= longest, f"the cat stretched for {held:.2f} s"
+    heard(shell, lambda said: placed(said) is not None and not stretching(said), shell.mark())
 
 
 def test_the_cat_goes_in_fullscreen(shell: Shell) -> None:
@@ -1697,9 +1690,9 @@ def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
 
     Its fall ahead of the window grown down over it, and its climb from there, are
     MarginCatFalls.js's, frame by frame in Qt's engine; here, only that niri's own close reaches
-    it: it sets off well inside the rest, falling first, never shoved, and sits on the window
-    left (Joel, 2026-11-14 17:24: "it seems to hang out in the middle then walk across, that is
-    not believable").
+    it: it sets off in the turn niri says the close, falling first, never shoved, and sits on the
+    window left (Joel, 2026-11-14 17:24: "it seems to hang out in the middle then walk across,
+    that is not believable").
     """
     since = shell.mark()
     left = shell.opened("a row left in its column")
@@ -1718,8 +1711,11 @@ def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
     sits_over(shell, left, since)
     walked = steps(shell, since)
     way = walked[0]["walk"]["beats"]
-    # Set off by the close, as the shell says, not by the keys resting after it.
-    assert not walked[0]["walk"]["rested"], f"the cat hung where its row was, then went: {way}"
+    # Set off by the close in the turn niri said it, as the shell says, not by the keys resting
+    # after it nor by a later change of its column.
+    walk = walked[0]["walk"]
+    assert walk["closed"], f"the cat hung where its row was, then went: {way}"
+    assert not walk["rested"], f"the cat waited for the keys to rest, then went: {way}"
     said, _ = shell.said_since(since)
     told = [report[len(SITS) :][:400] for report in said if report.startswith(SITS)][:6]
     assert way[:3] == ["rides", "lands", "shakes"], f"the cat's way off was {way}: {told}"

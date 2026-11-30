@@ -440,7 +440,9 @@ PanelWindow {
             closedOn = standsOn();
             closedAt = Date.now();
             closedSaw = saw;
+            fromClose = true;
             walkFrom(true, saw);
+            fromClose = false;
         } else if (place === null || (going === null && wanted === sat)) {
             resting.stop();
             // A floating window moved up or down carries it, as it's
@@ -899,6 +901,7 @@ PanelWindow {
         // A walk planned again keeps whether the rest set it off, as its
         // seat moving re-plans it; one the rest plans again is so from now.
         walkRested = fresh ? fromRest : walkRested || fromRest;
+        walkClosed = fresh ? fromClose : walkClosed || fromClose;
         // Set off before a scroll's spring settled, it walks from where
         // that had it drawn, as its plan does.
         unride();
@@ -1663,6 +1666,11 @@ PanelWindow {
     // rest is setting one off now, as walks() hears it.
     property bool walkRested: false
     property bool fromRest: false
+    // And whether the window it stood on closing set it off, in the turn
+    // niri said so, so a check sees it got off at once by the shell's own
+    // word rather than by any later change of its column.
+    property bool walkClosed: false
+    property bool fromClose: false
 
     // A step each time the screen draws, at whatever rate it draws,
     // and none once it sits.
@@ -1968,6 +1976,7 @@ PanelWindow {
             walk: going === null || stepped === null ? null : {
                 t: walkClock(),
                 rested: window.walkRested,
+                closed: window.walkClosed,
                 // Where its clock stood as each hold under the card began
                 // and ended, null while one is open.
                 holds: window.walkHolds,

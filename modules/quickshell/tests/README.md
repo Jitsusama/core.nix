@@ -39,6 +39,8 @@ Each names the reading that would hold it:
   count and its `typical` frame.
 - The cat's glance holds about 375 ms, from 0.2 to 0.9 s between its pose
   and its sitting again.
+- The cat's stretch as the screen unlocks holds about half a second,
+  from 0.3 to 1 s between its stretching and its sitting again.
 - A pause's play ends within 2.5 s of beginning.
 - A key ends the cat's stroll, or its visit, within 1 s of the press.
 - A wake that waits on a frame from a stopped niri stops waiting within
