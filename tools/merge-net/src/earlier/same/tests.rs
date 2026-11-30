@@ -679,3 +679,115 @@ fn a_review_goes_to_no_edit_of_whitespace_or_beside_the_change() {
     );
     fs::remove_dir_all(&repo).unwrap();
 }
+
+// A head that moved past its round by test paths alone is read, a rebase
+// of it too; one that moved a line of code is not, nor one whose change
+// is tests alone, since nothing but its tests could tell it from another;
+// nor one that moved a file under a tests folder or a *_tests.rs, which
+// core's outputs and binaries read.
+#[test]
+fn a_head_moved_past_its_round_by_tests_alone_is_read() {
+    let repo = env::temp_dir().join(format!("merge-net-past-tests-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&repo);
+    fs::create_dir_all(repo.join("tests")).unwrap();
+    fs::create_dir_all(repo.join("a")).unwrap();
+    git_in(&repo, &["init", "-q", "-b", "main"]);
+    fs::write(repo.join("w"), "a\nb\nc\n").unwrap();
+    fs::write(repo.join("v"), "x\n").unwrap();
+    fs::write(repo.join("a/tests.rs"), "one\n").unwrap();
+    fs::write(repo.join("tests/rule"), "one\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "base"]);
+    let base = git_in(&repo, &["rev-parse", "HEAD"]);
+    fs::write(repo.join("a/tests.rs"), "one\ntwo\n").unwrap();
+    let reviewed = commit(&repo, "a\nB\nc\n");
+    fs::write(repo.join("a/tests.rs"), "one\ntwo\nthree\n").unwrap();
+    fs::write(repo.join("b.test.ts"), "case\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "a test case"]);
+    let tested = git_in(&repo, &["rev-parse", "HEAD"]);
+    fs::write(repo.join("tests/rule"), "one\nloose\n").unwrap();
+    git_in(&repo, &["commit", "-qam", "a rule"]);
+    let ruled = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", &tested]);
+    fs::write(repo.join("x_tests.rs"), "shipped\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "a module"]);
+    let named = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", &tested]);
+    fs::create_dir_all(repo.join("src/bin")).unwrap();
+    fs::write(repo.join("src/bin/tests.rs"), "fn main() {}\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "a binary"]);
+    let binary = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", &tested]);
+    let coded = commit(&repo, "a\nB\nc\nd\n");
+    git_in(&repo, &["checkout", "-q", &base]);
+    fs::write(repo.join("v"), "y\n").unwrap();
+    git_in(&repo, &["commit", "-qam", "elsewhere"]);
+    let main = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["cherry-pick", &format!("{base}..{tested}")]);
+    let rebased = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", &main]);
+    fs::write(repo.join("a/tests.rs"), "one\nfour\n").unwrap();
+    git_in(&repo, &["commit", "-qam", "tests alone"]);
+    let tests_read = git_in(&repo, &["rev-parse", "HEAD"]);
+    fs::write(repo.join("a/tests.rs"), "one\nfour\nfive\n").unwrap();
+    git_in(&repo, &["commit", "-qam", "more tests"]);
+    let tests_more = git_in(&repo, &["rev-parse", "HEAD"]);
+    let rounds = HashSet::from([round(&reviewed, None), round(&tests_read, None)]);
+    let search = |head: &str, main: &str| {
+        read_in(
+            head,
+            &rounds,
+            |_, _| true,
+            <[String]>::to_vec,
+            |read| same_or_past_tests(&repo, (head, main, &[]), read, &HashMap::new()),
+        )
+    };
+    assert_eq!(
+        search(&tested, &base),
+        Ok(()),
+        "a head past its round by tests was refused"
+    );
+    assert_eq!(
+        search(&rebased, &main),
+        Ok(()),
+        "a rebase past its round by tests was refused"
+    );
+    for (head, on, what) in [
+        (&coded, &base, "a line of code"),
+        (&ruled, &base, "a file under tests/"),
+        (&named, &base, "a *_tests.rs"),
+        (&binary, &base, "a binary named tests.rs"),
+        (&tests_more, &main, "tests alone, read by another round"),
+    ] {
+        assert!(search(head, on).is_err(), "a head moved by {what} was read");
+    }
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// The test paths are tests.rs, *.test.ts and test_*.py; a tests folder, a
+// *_tests.rs and a name that only mentions a test are code.
+#[test]
+fn test_paths_are_tests_rs_test_ts_and_test_py_alone() {
+    for path in [
+        "tools/merge-net/src/earlier/same/tests.rs",
+        "modules/guide/src/view.test.ts",
+        "modules/disk-guard/test_guard.py",
+    ] {
+        assert!(is_test(path), "{path} wasn't taken as a test");
+    }
+    for path in [
+        "modules/cadence/src/tested.rs",
+        "modules/latest/src/contests.rs",
+        "modules/x/test_guard.sh",
+        "modules/x/attests/a.rs",
+        "tests/rules/comments.nix",
+        "modules/passwords/tests/copier-check-reads-bounded-test.py",
+        "modules/code-health/src/terraform_tests.rs",
+        "checks.nix",
+    ] {
+        assert!(!is_test(path), "{path} was taken as a test");
+    }
+}

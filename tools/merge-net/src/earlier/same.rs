@@ -63,7 +63,7 @@ fn read_in_repo(
                 |witnessed| candidates_at(repo, commit, main, files, witnessed).unwrap_or_default(),
                 |read| {
                     let below = stacked_below(rounds);
-                    same_patch(repo, commit, main, read, &below, read_patch_id)
+                    same_or_past_tests(repo, (commit, main, files), read, &below)
                 },
             )
         })
@@ -309,6 +309,107 @@ fn same_patch(
         .collect()
 }
 
+/// Those of `read`, in the repo at `repo`, that are `commit`'s change, or
+/// are its change but for test paths alone. A head that moved past its
+/// round only by a test case was refused, and its new round cost about
+/// $3 and 30 minutes, as #7573 and #7577 did on 29 November, so its
+/// tests are taken as the gate's changed checks prove them, not as a
+/// reviewer reads them. The commit read and the test paths it let
+/// through are said, so the landing can carry them.
+fn same_or_past_tests(
+    repo: &Path,
+    (commit, main, files): (&str, &str, &[String]),
+    read: Vec<String>,
+    below: &HashMap<String, HashSet<String>>,
+) -> Vec<String> {
+    let same = same_patch(repo, commit, main, read.clone(), below, read_patch_id);
+    if !same.is_empty() {
+        return same;
+    }
+    let past = same_patch(repo, commit, main, read, below, untested_patch_id);
+    if let Some(earlier) = past.first() {
+        // A tests.rs under a bin folder is a binary Cargo ships, and a
+        // list git can't give can't show there is none, so either needs
+        // a round.
+        let Ok(said) = git_at(repo, &["diff", "--name-only", earlier, commit, "--"]) else {
+            return Vec::new();
+        };
+        let tests = tests_among(&said);
+        if tests.iter().any(|path| ships(path)) {
+            return Vec::new();
+        }
+        // Across a rebase the diff holds main's moves too, so only the
+        // head's own files are named.
+        let moved: Vec<String> = tests
+            .into_iter()
+            .filter(|path| files.is_empty() || files.contains(path))
+            .collect();
+        eprintln!(
+            "merge-net: a round read {}, and {} moved past it only by tests: {}",
+            short(earlier),
+            short(commit),
+            moved.join(", ")
+        );
+    }
+    past
+}
+
+/// The paths counted as tests, as pathspecs leaving them out of a diff: a
+/// `tests.rs`, a `*.test.ts` or a `test_*.py`. A210E4CA's ruling of 29
+/// November also named a `tests` folder and `*_tests.rs`, but core's
+/// `lib.*` outputs and the repository's own rules are read from files
+/// under `tests/`, and code-health ships a `terraform_tests` module, so
+/// both stay code that a round must read. Every `mod tests;` in core is
+/// built for tests alone.
+const NOT_TESTS: [&str; 3] = [
+    ":(exclude,glob)**/tests.rs",
+    ":(exclude,glob)**/*.test.ts",
+    ":(exclude,glob)**/test_*.py",
+];
+
+/// Whether `path` is a test path by [`NOT_TESTS`]' rules.
+fn is_test(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name == "tests.rs"
+        || name.ends_with(".test.ts")
+        || (name.starts_with("test_")
+            && Path::new(name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("py")))
+}
+
+/// Whether the test path `path` is a binary Cargo builds and ships, as a
+/// `tests.rs` under a `bin` folder is.
+fn ships(path: &str) -> bool {
+    path.starts_with("bin/") || path.contains("/bin/")
+}
+
+/// The test paths among the lines of `said`, sorted.
+fn tests_among(said: &str) -> Vec<String> {
+    let mut tests: Vec<String> = said
+        .lines()
+        .filter(|path| is_test(path))
+        .map(str::to_owned)
+        .collect();
+    tests.sort();
+    tests
+}
+
+/// [`read_patch_id`] of every path but the tests, so two changes that
+/// differ only in their tests are one; a change of tests alone has none.
+fn untested_patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
+    patch_of(repo, (base, head), &READ_SHAPE, "--verbatim", &NOT_TESTS)
+}
+
+/// The shape of the diff a review's patch id is read from, as
+/// [`read_patch_id`] says.
+const READ_SHAPE: [&str; 4] = [
+    "--unified=3",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+];
+
 /// The patch id a review carries by, from `base` to `head` in the repo at
 /// `repo`: with git's three lines of context, so a block moved within its
 /// file is another change, and whitespace kept, since it is code in some
@@ -317,14 +418,8 @@ fn same_patch(
 /// diff's shape is named rather than left to git's config, where
 /// `diff.context=0` would drop the context the id is read with.
 fn read_patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
-    let shape = [
-        "--unified=3",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-    ];
     // Verbatim ids are stable ones too; git takes only one of the two.
-    patch_of(repo, base, head, &shape, "--verbatim")
+    patch_of(repo, (base, head), &READ_SHAPE, "--verbatim", &[])
 }
 
 #[cfg(test)]
