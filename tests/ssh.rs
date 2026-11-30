@@ -17,6 +17,27 @@ fn asking(dir: &std::path::Path, asked: &str) -> Output {
 }
 
 #[test]
+fn the_acts_a_pinned_key_reaches_are_listed_a_line_each() {
+    let listed = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "ssh", "--acts"])
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&listed.stdout);
+
+    assert!(listed.status.success(), "it lists: {listed:?}");
+    let lines: Vec<&str> = said.lines().collect();
+    assert_eq!(
+        lines[..3],
+        ["ask link", "ask attach", "ask attach-hosted"],
+        "the asks first: {said}"
+    );
+    assert!(
+        lines.contains(&"frame Run") && lines.contains(&"share Piece"),
+        "then the frames and the words of a share: {said}"
+    );
+}
+
+#[test]
 fn a_key_asking_anything_but_a_link_or_an_attach_is_refused_and_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let refused = asking(dir.path(), "sh -c id");

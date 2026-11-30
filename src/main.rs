@@ -150,13 +150,19 @@ enum Action {
     /// Its pinned `authorized_keys` line runs this: a link, whose far
     /// end must be that machine, or an attach; anything else is refused
     /// and kept in `refused-keys.jsonl` in mycelium's folder.
-    #[command(after_help = "Example:\n  mycelium ssh --from tern")]
+    #[command(after_help = "Example:\n  mycelium ssh --acts")]
     Ssh {
         #[command(flatten)]
         here: Here,
         /// The machine whose key this is.
+        #[arg(long, required_unless_present = "acts", conflicts_with = "acts")]
+        from: Option<String>,
+        /// Lists each kind of act a key so pinned reaches here, a line
+        /// each: the asks it may make, the kinds of frame its link may
+        /// carry and the kinds of word of a quest shared over it, but not
+        /// what each carries.
         #[arg(long)]
-        from: String,
+        acts: bool,
     },
     /// Shares a quest with every machine this one links with.
     ///
@@ -1929,7 +1935,16 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     let ran = match action {
         Action::Node(node) => run_node(*node, realm, named.as_deref()),
         Action::Link { here } => run_link(here, realm, socket, None),
-        Action::Ssh { here, from } => return run_asked(here, realm, socket, from),
+        Action::Ssh { acts: true, .. } => {
+            writeln!(io::stdout().lock(), "{}", mycelium::ssh::acts().join("\n"))?;
+            return Ok(ExitCode::SUCCESS);
+        }
+        Action::Ssh {
+            here,
+            from: Some(from),
+            ..
+        } => return run_asked(here, realm, socket, from),
+        Action::Ssh { from: None, .. } => unreachable!("clap asks --from unless --acts"),
         Action::Share(sharing) => share(sharing, realm, &socket),
         Action::Carry {
             here,

@@ -7,6 +7,69 @@
 //! A link run so knows the machine at its far end is NAME, proven by its
 //! key, and refuses an end saying it is another.
 
+use serde::de::{self, Visitor};
+
+use crate::link::Frame;
+use crate::share::exchange::Say;
+
+/// What a pinned key may ask, by the name [`Asked::name`] gives each.
+/// [`asked`] refuses any ask not named here, so one added to [`Asked`]
+/// is never served unlisted: it is refused until it is named here, and
+/// naming it lists it in [`acts`].
+pub const ASKS: [&str; 3] = ["link", "attach", "attach-hosted"];
+
+/// Each kind of act a pinned key reaches on this machine, a line each:
+/// each ask it may make as `ask NAME`, and each kind of frame its link may
+/// carry as `frame NAME` and each kind of word of a quest shared over it
+/// as `share NAME`, as the wire names them. What a frame or word carries
+/// (a steer's act, a run's flags) isn't listed. The kinds of frame and
+/// word are read from their own types, so one added there is listed here
+/// unasked.
+#[must_use]
+pub fn acts() -> Vec<String> {
+    let asks = ASKS.iter().map(|name| format!("ask {name}"));
+    let frames = variants::<Frame>()
+        .iter()
+        .map(|name| format!("frame {name}"));
+    let says = variants::<Say>().iter().map(|name| format!("share {name}"));
+    asks.chain(frames).chain(says).collect()
+}
+
+/// The names of enum `T`'s variants, as its `Deserialize` says them.
+fn variants<T: for<'de> serde::Deserialize<'de>>() -> &'static [&'static str] {
+    let mut read = Variants(&[]);
+    let _ = T::deserialize(&mut read);
+    read.0
+}
+
+/// A deserializer that reads nothing but keeps the variants an enum's
+/// `Deserialize` names as it asks for one.
+struct Variants(&'static [&'static str]);
+
+impl<'de> de::Deserializer<'de> for &mut Variants {
+    type Error = de::value::Error;
+
+    fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Self::Error> {
+        Err(de::Error::custom("only an enum's variants are read"))
+    }
+
+    fn deserialize_enum<V: Visitor<'de>>(
+        self,
+        _: &'static str,
+        variants: &'static [&'static str],
+        _: V,
+    ) -> Result<V::Value, Self::Error> {
+        self.0 = variants;
+        Err(de::Error::custom("its variants are read"))
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string
+        bytes byte_buf option unit unit_struct newtype_struct seq tuple
+        tuple_struct map struct identifier ignored_any
+    }
+}
+
 /// What a pinned key asked, of what it may.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
@@ -22,6 +85,18 @@ pub enum Asked {
         /// The conversation's pi session id.
         session: String,
     },
+}
+
+impl Asked {
+    /// Its name among [`ASKS`].
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Link => "link",
+            Self::Attach(_) => "attach",
+            Self::AttachHosted { .. } => "attach-hosted",
+        }
+    }
 }
 
 /// What `original`, the command a pinned key's client asked for, asks of
@@ -68,7 +143,7 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         | [program, "--realm", asked, "holds", id, "attach"]
             if is_mycelium(program) =>
         {
-            realm_is(asked).map(|()| Asked::Attach((*id).to_owned()))
+            realm_is(asked).and_then(|()| held(id))
         }
         [
             program,
@@ -86,6 +161,31 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         _ => Err(format!(
             "{original:?} isn't a link or an attach, all a link key may ask"
         )),
+    }
+    .and_then(|ask| listed(ask, &ASKS))
+}
+
+/// Joining the session held as `id`, if it names one in the realm's own
+/// hold folder: with no `/` it can't climb out to another realm's, and
+/// with no leading `.` it can't name the folder's parent or a hidden file.
+fn held(id: &str) -> Result<Asked, String> {
+    if id.contains('/') || id.starts_with('.') {
+        Err(format!("{id:?} names no session held in this realm"))
+    } else {
+        Ok(Asked::Attach(id.to_owned()))
+    }
+}
+
+/// `ask`, if `asks` names it, so an ask added to [`Asked`] but not to
+/// [`ASKS`] is refused rather than served unlisted.
+fn listed(ask: Asked, asks: &[&str]) -> Result<Asked, String> {
+    if asks.contains(&ask.name()) {
+        Ok(ask)
+    } else {
+        Err(format!(
+            "{} isn't among the asks a link key may make",
+            ask.name()
+        ))
     }
 }
 
@@ -139,6 +239,60 @@ mod tests {
     }
 
     #[test]
+    fn the_acts_a_pinned_key_reaches_are_these_alone() {
+        // Pins what a linked machine's key reaches here, so an act added
+        // fails until it is named below, and then core's acts check.
+        let asked = [
+            Asked::Link,
+            Asked::Attach("7bf12940".to_owned()),
+            Asked::AttachHosted {
+                host: "work-attended".to_owned(),
+                session: "0193-ab".to_owned(),
+            },
+        ];
+        assert_eq!(
+            asked.iter().map(Asked::name).collect::<Vec<_>>(),
+            ASKS,
+            "each ask is named once"
+        );
+        let frames = [
+            "Hello",
+            "Have",
+            "Message",
+            "Presence",
+            "Ended",
+            "Share",
+            "Machine",
+            "Start",
+            "Steer",
+            "Update",
+            "Carry",
+            "End",
+            "Follow",
+            "Replies",
+            "Run",
+            "Ran",
+            "Taken",
+            "Unrun",
+            "Lend",
+            "Lent",
+            "Unlend",
+            "Hands",
+            "Started",
+            "HandedOver",
+            "Carries",
+        ];
+        let says = ["Shares", "Holds", "Want", "Piece", "File"];
+        let named: Vec<String> = ASKS
+            .iter()
+            .map(|name| format!("ask {name}"))
+            .chain(frames.iter().map(|name| format!("frame {name}")))
+            .chain(says.iter().map(|name| format!("share {name}")))
+            .collect();
+        assert_eq!(acts(), named, "an act was added or taken away");
+    }
+
+    #[test]
     fn anything_else_is_refused_saying_why() {
         let refused = |original: Option<&str>| asked(original, "work").err();
         assert_eq!(
@@ -167,5 +321,32 @@ mod tests {
                 .is_some_and(|why| why.contains("isn't plain words")),
             "a quoted word is refused before it is read"
         );
+    }
+
+    #[test]
+    fn an_attach_can_reach_no_other_realms_sessions() {
+        for original in [
+            "mycelium --realm work attach ../personal.held/7bf12940",
+            "mycelium --realm work holds ../personal.held/7bf12940 attach",
+            "mycelium --realm work attach /run/user/1000/personal.held/7bf12940",
+            "mycelium --realm work attach ..",
+            "mycelium --realm work attach .hidden",
+        ] {
+            assert!(
+                asked(Some(original), "work")
+                    .is_err_and(|why| why.contains("names no session held in this realm")),
+                "{original:?} is refused"
+            );
+        }
+    }
+
+    #[test]
+    fn an_ask_left_off_the_list_is_refused() {
+        assert_eq!(
+            listed(Asked::Link, &["attach", "attach-hosted"]),
+            Err("link isn't among the asks a link key may make".to_owned()),
+            "an ask the list doesn't name"
+        );
+        assert_eq!(listed(Asked::Link, &ASKS), Ok(Asked::Link), "one it names");
     }
 }
