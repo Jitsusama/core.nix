@@ -116,25 +116,32 @@ pub fn now() -> u64 {
 /// writes may hold a `#` or a space that matters. Round -000015's C: a
 /// line's quotes that even out, or one escaped, can still leave a string
 /// open, so any quote at all counts; that revokes more than it must,
-/// which fails closed.
+/// which fails closed. Round -000028's C: an expansion or a substitution
+/// can go on past its line too, so its opening counts as a quote's does;
+/// the line opening what counts keeps its trailing space, which may be a
+/// string's or what a backslash escapes; and a carriage return, part of a
+/// word to the shell, is kept.
 fn running(text: &str) -> Vec<&str> {
+    const OPENINGS: [&str; 5] = ["<<", "${", "$(", "((", "`"];
     let mut plain = true;
     let mut kept = Vec::new();
-    for (at, line) in text.lines().enumerate() {
+    for (at, line) in text.split('\n').enumerate() {
         if !plain {
             kept.push(line);
             continue;
         }
-        let line = line.trim_end();
-        let said = line.trim_start();
+        let trimmed = line.trim_end_matches([' ', '\t']);
+        let said = trimmed.trim_start();
         let comment = said.starts_with('#')
             && !said.starts_with(MARK)
             && !(at == 0 && said.starts_with("#!"));
         if said.is_empty() || comment {
             continue;
         }
-        kept.push(line);
-        plain = !(said.contains("<<") || said.contains(['\'', '"']) || said.ends_with('\\'));
+        plain = !(OPENINGS.iter().any(|opening| said.contains(opening))
+            || said.contains(['\'', '"'])
+            || said.ends_with('\\'));
+        kept.push(if plain { trimmed } else { line });
     }
     kept
 }
@@ -223,6 +230,9 @@ pub fn at_start(
     if let Err(error) = noted {
         // Gone already is as good as removed: either way nothing carries.
         let _ = fs::remove_file(&carried_file);
+        // Round -000028's B: the old script's note goes too, or a start
+        // again would carry its builders anew on a fresh clock.
+        forget(state);
         return (
             None,
             Some(format!(
@@ -262,8 +272,25 @@ pub fn keep(state: &Path, carried: &Carried) -> std::io::Result<()> {
 /// Writes `value` to `path` whole, through a file beside it, so a stop
 /// part way never leaves half a note.
 fn put(path: &Path, value: &Value) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
     let draft = path.with_extension("draft");
-    fs::write(&draft, value.to_string())?;
+    // Round -000028's D: whatever stands at the draft, a link or a pipe
+    // among them, is removed and the draft made anew, never written
+    // through or waited on; a folder there can't be, so the note fails.
+    if let Err(error) = fs::remove_file(&draft)
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        return Err(error);
+    }
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(&draft)?;
+    file.write_all(value.to_string().as_bytes())?;
+    drop(file);
     fs::rename(draft, path)
 }
 
@@ -495,6 +522,18 @@ mod tests {
         let (escape, escape_moved) = (escaped("# a: 1"), escaped("# a: 2"));
         let going = |line: &str| format!("#!/bin/bash\necho a\\\n{line}\n");
         let (on, on_moved) = (going("# a: 1"), going("# a: 2"));
+        // Round -000028's C: an expansion or a substitution going on past
+        // its line, a backslash's or an opening quote's trailing space, and
+        // a carriage return each change what runs.
+        let expanded = |line: &str| format!("#!/bin/bash\nx=${{y:-\n{line}\n}}\n");
+        let (expand, expand_moved) = (expanded("# a: 1"), expanded("# a: 2"));
+        let summed = |line: &str| format!("#!/bin/bash\nx=$((1 +\n{line}\n2))\n");
+        let (sum, sum_moved) = (summed("# a: 1"), summed("# a: 2"));
+        let escaping = "#!/bin/bash\necho a \\\necho b\n";
+        let escaping_space = "#!/bin/bash\necho a \\ \necho b\n";
+        let opening = "#!/bin/bash\necho 'a\nb'\n";
+        let opening_spaced = "#!/bin/bash\necho 'a \nb'\n";
+        let returned = "#!/bin/bash\necho the builder\r\n";
         for (before, after, what) in [
             (OLD, ran, "a line that runs"),
             (OLD, run_by, "what runs it"),
@@ -515,6 +554,19 @@ mod tests {
             (even.as_str(), even_moved.as_str(), "quotes evened out"),
             (escape.as_str(), escape_moved.as_str(), "an escaped quote"),
             (on.as_str(), on_moved.as_str(), "a line gone on to"),
+            (
+                expand.as_str(),
+                expand_moved.as_str(),
+                "an expansion's line",
+            ),
+            (sum.as_str(), sum_moved.as_str(), "a sum's line"),
+            (escaping, escaping_space, "a backslash's trailing space"),
+            (opening, opening_spaced, "an opening quote's trailing space"),
+            (
+                "#!/bin/bash\necho the builder\n",
+                returned,
+                "a carriage return",
+            ),
         ] {
             let state = tempfile::tempdir().expect("a folder");
             ran_on(state.path(), A, before, &["offload-1a2b"]);
@@ -586,6 +638,59 @@ mod tests {
         assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0, "a pipe");
         let (carried, _) = at_start(state.path(), (Path::new(B), NEW, TERMS), AT);
         assert!(carried.is_none(), "a pipe for a note carried");
+    }
+
+    /// Makes a pipe at `path`.
+    fn pipe(path: &Path) {
+        let path = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).expect("a path");
+        // SAFETY: the path is a valid C string, and mkfifo only makes a file.
+        assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0, "a pipe");
+    }
+
+    // Round -000028's D: a draft behind a link or a pipe is made anew, so
+    // nothing is written through the link, and no pipe holds a start up.
+    #[test]
+    fn a_draft_behind_a_link_or_a_pipe_is_made_anew() {
+        let state = tempfile::tempdir().expect("a folder");
+        ran_on(state.path(), A, OLD, &["offload-1a2b"]);
+        let elsewhere = state.path().join("elsewhere");
+        fs::write(&elsewhere, "kept").expect("a file elsewhere");
+        let draft = state.path().join(CARRIED).with_extension("draft");
+        std::os::unix::fs::symlink(&elsewhere, &draft).expect("a link");
+        pipe(&state.path().join(TRUSTING).with_extension("draft"));
+        let (carried, _) = at_start(state.path(), (Path::new(B), NEW, TERMS), AT);
+        assert_eq!(
+            names(carried.as_ref()),
+            ["offload-1a2b"],
+            "a draft in the way stopped the carry"
+        );
+        assert_eq!(
+            fs::read_to_string(&elsewhere).expect("the file elsewhere"),
+            "kept",
+            "a draft's link was written through"
+        );
+    }
+
+    // Round -000028's B: a switch whose new note can't be written forgets
+    // the old script's, so a start again doesn't carry its builders anew.
+    #[test]
+    fn a_switch_whose_note_cant_be_written_carries_nothing_on_a_start_again() {
+        let state = tempfile::tempdir().expect("a folder");
+        ran_on(state.path(), A, OLD, &["offload-1a2b"]);
+        let draft = state.path().join(TRUSTING).with_extension("draft");
+        fs::create_dir(&draft).expect("a folder in the draft's way");
+        let (carried, said) = at_start(state.path(), (Path::new(B), NEW, TERMS), AT);
+        assert!(carried.is_none(), "a carry that couldn't be noted stood");
+        assert!(
+            said.is_some_and(|said| said.contains("couldn't be noted")),
+            "a carry that couldn't be noted wasn't said"
+        );
+        fs::remove_dir(&draft).expect("the folder gone");
+        let (again, _) = at_start(state.path(), (Path::new(B), NEW, TERMS), AT + 60);
+        assert!(
+            again.is_none(),
+            "a start again carried the old script's builders anew"
+        );
     }
 
     #[test]

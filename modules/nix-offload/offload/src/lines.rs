@@ -753,7 +753,15 @@ impl HostKeys {
     /// when they differ from what was noted last; none carried over is
     /// noted, so a second switch never carries the first's.
     fn note(&mut self, settings: &Settings) {
-        let (Some(state), Some(script)) = (self.state.clone(), &settings.startup_script) else {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let Some(script) = &settings.startup_script else {
+            // Round -000028's E: a run pinning no script trusts on none, so
+            // the note of the last is forgotten, or a later switch back to
+            // it would carry builders from two switches before.
+            carry::forget(&state);
+            self.noted = None;
             return;
         };
         self.keep_carried(&state);
@@ -787,8 +795,11 @@ impl HostKeys {
             Ok(text) => text,
             Err(error) => {
                 // Unnoted, a switch carries none of them: it fails closed,
-                // the note before forgotten so it doesn't carry instead.
+                // the note before forgotten so it doesn't carry instead,
+                // and what was noted last with it (round -000028's A), so
+                // the same set trusted again is noted anew.
                 carry::forget(&state);
+                self.noted = None;
                 self.say(
                     "noting",
                     Some(format!(
@@ -810,6 +821,7 @@ impl HostKeys {
             Ok(()) => self.noted = Some(kept),
             Err(error) => {
                 carry::forget(&state);
+                self.noted = None;
                 eprintln!(
                     "nix-offload: couldn't note what root trusts, so a switch carries none of \
                      it: {error}"
@@ -3137,6 +3149,42 @@ mod tests {
             !note.exists(),
             "the note before stood once a newer one couldn't be written"
         );
+        // Round -000028's A: what was noted last goes with its note, so
+        // the set it named, trusted again, is noted anew.
+        let mut keys = noting(&dir);
+        keys.noted = Some(vec![Kept {
+            name: "offload-gone".to_owned(),
+            zone: "us-east1-b".to_owned(),
+            lender: PathBuf::new(),
+            named: String::new(),
+            wanted: Vec::new(),
+            started: String::new(),
+            marks: String::new(),
+            reread: false,
+        }]);
+        copy_once(&settings, &mut keys);
+        assert!(
+            keys.noted.is_none(),
+            "what was noted last stood once its note couldn't be written"
+        );
+    }
+
+    // Round -000028's E: a run pinning no script forgets the note of the
+    // last, so a switch back to it carries nothing from two switches before.
+    #[test]
+    fn a_run_pinning_no_script_leaves_none_to_carry() {
+        let (dir, mut settings, _) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        let mut keys = noting(&dir);
+        copy_once(&settings, &mut keys);
+        let note = dir.path().join("state").join(carry::TRUSTING);
+        assert!(note.exists(), "what root trusts wasn't noted");
+        settings.startup_script = None;
+        copy_once(&settings, &mut keys);
+        assert!(
+            !note.exists(),
+            "the note of the last script stood through a run pinning none"
+        );
+        assert!(keys.noted.is_none(), "what was noted last stood");
     }
 
     #[test]
