@@ -661,8 +661,23 @@ mod tests {
         };
         let (owners, known) = (BTreeMap::new(), BTreeSet::new());
         let mut ledger = Vec::new();
-        let before = [rose("code.core.nix.suppressions")];
+        let before = [
+            rose("code.core.nix.suppressions"),
+            rose("code.core.nix.long-files"),
+            rose("code.core.nix.duplicated-lines"),
+        ];
         findings::update(&mut ledger, &day, &before, &owners, &known);
+        let by_key = |ledger: &[findings::Entry], key: &str| {
+            ledger
+                .iter()
+                .position(|e| e.key == key)
+                .expect("the finding filed")
+        };
+        let said = by_key(&ledger, "code.core.nix.long-files");
+        ledger[said].fixed = Some("split the file".to_owned());
+        let closed = by_key(&ledger, "code.core.nix.duplicated-lines");
+        ledger[closed].open = false;
+        ledger[closed].fixed = None;
         let worse = [rose("code.mycelium.long-files"), rose("oom.machine")];
         let filed = to_file(&worse, &mut ledger, 2 * DAY, |_| Day::default());
         assert_eq!(
@@ -670,10 +685,21 @@ mod tests {
             ["oom.machine"],
             "the ledger took a repository's figure, or lost another finding"
         );
+        let left = by_key(&ledger, "code.core.nix.suppressions");
         assert_eq!(
-            (ledger[0].open, ledger[0].fixed.as_deref()),
+            (ledger[left].open, ledger[left].fixed.as_deref()),
             (false, Some(health::LEFT)),
             "a repository's figure filed before stayed open"
+        );
+        assert_eq!(
+            (ledger[said].open, ledger[said].fixed.as_deref()),
+            (false, Some("split the file")),
+            "the fix its owner said was written over"
+        );
+        assert_eq!(
+            (ledger[closed].open, ledger[closed].fixed.as_deref()),
+            (false, None),
+            "a finding closed before was closed again"
         );
     }
 

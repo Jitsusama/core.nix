@@ -55,9 +55,9 @@ const COUNTED_AS: [(&str, &str); 5] = [
 /// from the ledger's text `ledger`; none read where there's no ledger. A
 /// fix is a figure finding the day closed, its kind none, last found in
 /// the four weeks; musts and holes close by their owners' word, not by a
-/// figure, so they aren't fixes here, nor is a repository's figure the
-/// day closed as left to code-health's hour, which fixed nothing
-/// (health.rs). A fix that came back is one the day
+/// figure, so they aren't fixes here. Nor is a repository's figure,
+/// which the day no longer files and so could never see come back:
+/// code-health's hour judges those (health.rs). A fix that came back is one the day
 /// reopened, its line counting how often; one written before the day
 /// reopened lines came back when a later line carries its key.
 #[must_use]
@@ -72,7 +72,7 @@ pub fn came_back(ledger: &str, dated: &Dated, often: &Often, now: i64) -> Readin
         .filter(|(_, e)| {
             (!e.open || e.reopened > 0)
                 && e.kind.is_none()
-                && e.fixed.as_deref() != Some(health::LEFT)
+                && !health::left_to_its_hour(&e.key)
                 && e.last_to > now - WATCHED
         })
         .collect();
@@ -196,12 +196,26 @@ mod tests {
     }
 
     #[test]
-    fn a_repository_s_figure_left_to_its_hour_is_no_fix() {
+    fn a_repository_s_figure_is_no_fix_however_it_closed() {
         let mut left: serde_json::Value =
             serde_json::from_str(&entry("code.core.nix.suppressions", NOW - DAY, false, None))
                 .expect("an entry");
         left["fixed"] = health::LEFT.into();
-        let ledger = [entry(DRAWER, NOW - 3 * DAY, false, None), left.to_string()].join("\n");
+        let mut owned: serde_json::Value =
+            serde_json::from_str(&entry("code.mycelium.long-files", NOW - DAY, false, None))
+                .expect("an entry");
+        owned["fixed"] = "split the file".into();
+        let mut slipped: serde_json::Value =
+            serde_json::from_str(&entry("code.mycelium.suppressions", NOW - DAY, true, None))
+                .expect("an entry");
+        slipped["reopened"] = 1.into();
+        let ledger = [
+            entry(DRAWER, NOW - 3 * DAY, false, None),
+            left.to_string(),
+            owned.to_string(),
+            slipped.to_string(),
+        ]
+        .join("\n");
         let reading = came_back(&ledger, &dated(), &Often::new(), NOW);
         assert_eq!(
             reading.detail.as_deref(),
@@ -209,7 +223,7 @@ mod tests {
                 "kept down 1 of 1 · held: a row's details' median time in the launcher, key \
                  to frame, 66 ms then, 39 ms now"
             ),
-            "a figure left to code-health's hour was counted as a fix kept down"
+            "a repository's figure, which the day can't see come back, was counted as a fix"
         );
     }
 

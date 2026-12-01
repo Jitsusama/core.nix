@@ -85,7 +85,7 @@ pub fn due(written: Result<&str, &str>, told: &mut Told, now: i64) -> Option<Tel
         Ok(None) => return None,
         Ok(Some(said)) => said,
         Err(why) => (
-            format!("unread:{why}"),
+            format!("unread:{}", unplaced(&why)),
             format!("Cadence: this machine's prebuild record {FILE} can't be read: {why}"),
         ),
     };
@@ -123,6 +123,22 @@ fn said(written: &str, now: i64) -> Result<Option<(String, String)>, String> {
         since = clean(&since),
     );
     Ok(Some((since, text)))
+}
+
+/// `why` without the place serde names it at, " at line L column C": a
+/// record of a drifted shape tears at a place that moves with each
+/// build's words, so keyed by it, one fault would be told every tick.
+fn unplaced(why: &str) -> &str {
+    let placed = |at: &usize| {
+        why[at + " at line ".len()..]
+            .split_once(" column ")
+            .is_some_and(|(line, column)| {
+                line.parse::<u64>().is_ok() && column.parse::<u64>().is_ok()
+            })
+    };
+    why.rfind(" at line ")
+        .filter(placed)
+        .map_or(why, |at| &why[..at])
 }
 
 /// `at`, an ISO time with its offset, in seconds since the epoch.
@@ -207,6 +223,35 @@ mod tests {
             due(Ok(&passed), &mut Told::default(), NOW),
             None,
             "a pass was told"
+        );
+    }
+
+    #[test]
+    fn a_record_of_a_drifted_shape_is_told_once_wherever_it_tears() {
+        // json! writes its keys in order, so the error comes before rc and
+        // moves where rc tears.
+        let drifted = |error: &str| {
+            serde_json::json!({
+                "tip": TIP, "rc": "1", "at": "2026-11-30T16:58:00-05:00",
+                "failingSince": SINCE, "error": error
+            })
+            .to_string()
+        };
+        assert!(
+            drifted("a").find("\"rc\"") != drifted("a longer error").find("\"rc\""),
+            "the two records tear at one place, so the test proves nothing"
+        );
+        let mut told = Told::default();
+        let tell = due(Ok(&drifted("a")), &mut told, NOW).expect("a drifted record told");
+        assert!(
+            tell.text.contains("at line 1 column"),
+            "the tell lost where it tore: {}",
+            tell.text
+        );
+        assert_eq!(
+            due(Ok(&drifted("a longer error")), &mut told, NOW + 60),
+            None,
+            "the same fault, torn at another column, was told again"
         );
     }
 

@@ -33,17 +33,19 @@ pub fn to_file(worse: &[Finding]) -> Vec<Finding> {
 }
 
 /// Whether `key` is a repository's figure, which the day files nothing for.
-fn left_to_its_hour(key: &str) -> bool {
+#[must_use]
+pub fn left_to_its_hour(key: &str) -> bool {
     MEASURES.iter().any(|measure| measure.holds(key))
 }
 
 /// Closes each finding the day filed for a repository's figure while it
-/// still did, saying why it's expected.
+/// still did, saying why it's expected, or keeping the fix its owner
+/// already said.
 pub fn leave_to_its_hour(ledger: &mut [Entry]) {
     let filed = |e: &&mut Entry| e.open && e.kind.is_none() && left_to_its_hour(&e.key);
     for entry in ledger.iter_mut().filter(filed) {
         entry.open = false;
-        entry.fixed = Some(LEFT.to_owned());
+        entry.fixed.get_or_insert_with(|| LEFT.to_owned());
     }
 }
 
