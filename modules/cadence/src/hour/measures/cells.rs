@@ -121,22 +121,30 @@ impl Cell<'_> {
         self.presence == Some("parked") && self.state != "busy"
     }
 
-    /// Whether it runs at `now`: neither ended nor parked, or waking.
+    /// Whether it runs at `now`: neither ended nor parked, or starting or
+    /// stopping.
     fn runs(&self, now: i64) -> bool {
-        (self.state != "ended" && !self.parked()) || self.waking(now)
+        (self.state != "ended" && !self.parked()) || self.coming_or_going(now)
     }
 
     /// Whether the node calls it ended while its presence, written within
-    /// `RESUMING` of `now`, says it runs: a hosted cell passes through
-    /// this as its host starts it again for a message, and as it parks. At
-    /// 14:10 on 1 December the hour read ISXEG8 and 722ILC so, each
-    /// waking or parking about every ten minutes, and named both quests'
-    /// cells ended to their orchestrators. A cell whose process truly went
-    /// writes no presence after, so it counts once its last is that old.
-    fn waking(&self, now: i64) -> bool {
+    /// `CHANGING` before `now`, says it works, listens or waits: a hosted
+    /// cell passes through this as its host starts it again for a message,
+    /// and as it parks. At 14:10 on 1 December the hour read ISXEG8 and
+    /// 722ILC so, each waking or parking about every ten minutes, and named
+    /// both quests' cells ended to their orchestrators. A cell whose process
+    /// truly went writes no presence after, so it counts once its last is
+    /// that old; one whose every start fails is a failed unit, which the
+    /// unit watch tells. A presence saying anything else, or stamped more
+    /// than `AHEAD` ahead, reads as it did.
+    fn coming_or_going(&self, now: i64) -> bool {
         self.state == "ended"
-            && self.presence.is_some_and(|p| p != "parked")
-            && self.said.is_some_and(|said| (now - said).abs() < RESUMING)
+            && self
+                .presence
+                .is_some_and(|p| matches!(p, "busy" | "listening" | "waiting"))
+            && self
+                .said
+                .is_some_and(|said| (-AHEAD..CHANGING).contains(&(now - said)))
     }
 }
 
@@ -451,6 +459,15 @@ fn unrun(
 /// while by 08:25 the node had 133 of its 143 cells carrying their quest,
 /// the 10 left near the 8 of the hour before.
 const RESUMING: i64 = 15 * 60;
+
+/// How long a cell the node calls ended may say it runs before it counts
+/// as gone: its host takes about a minute to start it again (722ILC's took
+/// 75 seconds at 14:08 on 1 December), and the hour reads once an hour.
+const CHANGING: i64 = 15 * 60;
+
+/// How far ahead of the hour's clock a presence may be stamped and still
+/// be read as written now, for a machine's clock a little ahead.
+const AHEAD: i64 = 60;
 
 /// The measures `cells` reads from the node's list of cells, each of which
 /// a cell it hasn't listed again misreads: a quest it ran counts as unrun,
@@ -822,7 +839,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_cell_the_node_calls_ended_runs_while_its_presence_is_fresh_and_not_parked() {
+    fn a_cell_the_node_calls_ended_runs_while_a_fresh_presence_says_it_runs() {
         // At 14:10 on 1 December ISXEG8 and 722ILC were read ended, each
         // waking or parking under its host, and both orchestrators were
         // asked of quests whose cells ran.
@@ -835,6 +852,8 @@ pub(super) mod tests {
         };
         let mut parked_now = ended("FFFFFF", "parked", 1);
         parked_now["doing"] = json!({"next": "Judge it at Fri 15 02:30"});
+        let mut unsaid = ended("MMMMMM", "busy", 1);
+        unsaid["presence"]["state"] = Value::Null;
         let answers = [answer(&[
             ended("AAAAAA", "listening", 1),
             ended("BBBBBB", "busy", 14),
@@ -842,11 +861,19 @@ pub(super) mod tests {
             ended("DDDDDD", "listening", 60),
             ended("EEEEEE", "busy", -1),
             parked_now,
+            ended("GGGGGG", "waiting", 5),
+            ended("HHHHHH", "paused", 1),
+            ended("JJJJJJ", "ended", 1),
+            ended("KKKKKK", "busy", -20),
+            unsaid,
         ])];
-        let quests: Vec<Quest> = ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF"]
-            .into_iter()
-            .map(|q| quest_of(q, "active", "driving", None))
-            .collect();
+        let quests: Vec<Quest> = [
+            "AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF", "GGGGGG", "HHHHHH",
+            "JJJJJJ", "KKKKKK", "MMMMMM",
+        ]
+        .into_iter()
+        .map(|q| quest_of(q, "active", "driving", None))
+        .collect();
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
@@ -858,9 +885,14 @@ pub(super) mod tests {
             [
                 "CCCCCC driving, every cell ended · ORCH",
                 "DDDDDD driving, every cell ended · ORCH",
+                "HHHHHH driving, every cell ended · ORCH",
+                "JJJJJJ driving, every cell ended · ORCH",
+                "KKKKKK driving, every cell ended · ORCH",
+                "MMMMMM driving, every cell ended · ORCH",
             ],
-            "a cell waking or parking, its presence written in the last quarter hour, \
-             was said ended, or one whose presence is that old or older was missed"
+            "a cell waking or parking, its presence saying it runs and written in the \
+             last quarter hour, was said ended; or one whose presence is that old, says \
+             it paused, ended or nothing, or is stamped far ahead, was missed"
         );
     }
 
