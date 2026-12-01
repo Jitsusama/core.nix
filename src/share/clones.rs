@@ -132,7 +132,7 @@ impl Cloning {
                 Ok(true)
             }
             Err(error) => {
-                eprintln!("cloning into {}: git: {error}", folder.display());
+                said!("cloning into {}: git: {error}", folder.display());
                 Ok(false)
             }
         }
@@ -155,12 +155,12 @@ impl Cloning {
                 Ok(None) => true,
                 Ok(Some(status)) => {
                     if !status.success() {
-                        eprintln!("cloning into {} failed: {status}", folder.display());
+                        said!("cloning into {} failed: {status}", folder.display());
                     }
                     false
                 }
                 Err(error) => {
-                    eprintln!("cloning into {}: {error}", folder.display());
+                    said!("cloning into {}: {error}", folder.display());
                     false
                 }
             });

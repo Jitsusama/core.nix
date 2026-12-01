@@ -10,6 +10,19 @@
 //! own shape lets the two be merged, as a quest's journey's ([`journey`])
 //! and its harness log's ([`log`]) do.
 
+/// Says a line in the log as `eprintln!` would, with each control and
+/// format character escaped as [`crate::declared::controls_escaped`] does.
+/// Nearly every line of the exchange quotes what the other end sent (a
+/// quest id, a file's key, a clone's remote or a path made of them), so
+/// those words can't start a line that reads as this node's own or turn
+/// the rest. Text already escaped is said as it is. Defined before the
+/// modules below, it reaches each of them without a `use`.
+macro_rules! said {
+    ($($line:tt)*) => {
+        eprintln!("{}", $crate::declared::controls_escaped(&format!($($line)*)))
+    };
+}
+
 pub mod aside;
 pub mod clones;
 pub mod disk;
@@ -25,3 +38,56 @@ pub mod settle;
 pub mod tree;
 pub mod version;
 pub mod watch;
+
+#[cfg(test)]
+mod tests {
+    /// The code of `source` but for its tests module, whose lines are
+    /// indented, so the first line closing at the margin after its start
+    /// closes it.
+    fn code(source: &str) -> String {
+        let Some((before, tests)) = source.split_once("\n#[cfg(test)]\nmod tests {\n") else {
+            return source.to_owned();
+        };
+        let after = tests.split_once("\n}\n").map_or("", |(_, after)| after);
+        format!("{before}\n{after}")
+    }
+
+    /// What says a line, or writes to the log, other than through `said!`.
+    const RAW: [&str; 6] = [
+        "print!(",
+        "println!(",
+        "write!(",
+        "writeln!(",
+        "stderr",
+        "dbg!(",
+    ];
+
+    #[test]
+    fn the_exchange_and_its_clones_print_only_through_said() {
+        for (file, source) in [
+            ("exchange.rs", include_str!("exchange.rs")),
+            ("clones.rs", include_str!("clones.rs")),
+        ] {
+            let code = code(source);
+            let raw: Vec<&str> = code
+                .lines()
+                .filter(|line| RAW.iter().any(|printing| line.contains(printing)))
+                .collect();
+            assert!(
+                raw.is_empty(),
+                "{file} prints other than through said!: {raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_guard_reads_the_code_on_both_sides_of_the_tests() {
+        let source = "fn a() {}\n#[cfg(test)]\nmod tests_support {}\n\
+                      #[cfg(test)]\nmod tests {\n    fn t() { eprintln!(\"ok\") }\n}\n\
+                      fn b() { eprint!(\"raw\") }\n";
+        let code = code(source);
+        assert!(code.contains("mod tests_support"), "{code}");
+        assert!(!code.contains("\"ok\""), "{code}");
+        assert!(code.contains("eprint!(\"raw\")"), "{code}");
+    }
+}
