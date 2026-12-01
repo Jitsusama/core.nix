@@ -449,3 +449,45 @@ fn gates_are_read_as_nix_offload_says_them() {
         "the gates going were misread"
     );
 }
+
+/// Asks as `in_turn` would, held for the first `holds` asks, giving up
+/// after `longest` seconds, and says how many asks it made and what it
+/// waited between them.
+fn asked_in_turn(holds: usize, longest: u64) -> (usize, Vec<u64>) {
+    let asks = std::cell::Cell::new(0);
+    let mut waits = Vec::new();
+    in_turn(
+        || asks.set(asks.get() + 1),
+        &|| asks.get() <= holds,
+        &mut |seconds| waits.push(seconds),
+        longest,
+    );
+    (asks.get(), waits)
+}
+
+#[test]
+fn a_change_not_held_is_asked_once_and_waits_for_nothing() {
+    assert_eq!(
+        asked_in_turn(0, PATIENCE + GRACE),
+        (1, Vec::new()),
+        "a change free to go waited"
+    );
+}
+
+#[test]
+fn a_held_change_asks_again_until_its_turn_ends() {
+    assert_eq!(
+        asked_in_turn(2, PATIENCE + GRACE),
+        (3, vec![ASK_AGAIN, ASK_AGAIN]),
+        "a held change didn't go the first ask after its turn ended"
+    );
+}
+
+#[test]
+fn a_hold_that_never_ends_is_waited_on_no_longer_than_the_longest() {
+    assert_eq!(
+        asked_in_turn(usize::MAX, 3 * ASK_AGAIN),
+        (4, vec![ASK_AGAIN; 3]),
+        "a hold that never ended was waited on past the longest"
+    );
+}

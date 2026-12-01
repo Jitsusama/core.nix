@@ -26,7 +26,12 @@
 //! stale keeps its place rather than going behind every gate since.
 //!
 //! A change that passed waits so for at most [`PATIENCE`] from when it was
-//! first held, across rebases (`waited.rs`), then goes first.
+//! first held, across rebases (`waited.rs`), then goes first. `ready
+//! --wait` waits out a hold itself, asking again every [`ASK_AGAIN`]
+//! seconds (`in_turn`), so a change goes the moment the gate it waits on
+//! ends or its change lands, rather than when its author next asks: on 1
+//! December #7815 and #7818 waited 33 and 31 minutes, about 16 of them
+//! between a turn ending and their author asking again.
 //! Waiting saves the other gate's run only by costing this change one of its
 //! own once the other merges, so it's a turn, not a right: on 11 November a
 //! change that passed at 22:40 and again at 23:14 was refused six times in
@@ -40,6 +45,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::kit;
 use crate::places::Places;
@@ -64,6 +71,50 @@ pub const PATIENCE: u64 = 15 * 60;
 /// minutes leaves room for its author's merge, while a pass nobody merges
 /// holds others back only so long.
 pub const GRACE: u64 = 10 * 60;
+
+/// How often `ready`, holding a change for its turn, asks again: often
+/// enough that a turn ending is heard within a minute, while each ask
+/// fetches main only once.
+pub const ASK_AGAIN: u64 = 30;
+
+/// Whether the last [`waiting`] held its change for its turn, which
+/// [`in_turn`] reads to know whether to ask again.
+static HELD: AtomicBool = AtomicBool::new(false);
+
+/// What the last hold said, up to how long it has left, so asking again
+/// says a hold once rather than each time.
+static SAID: Mutex<String> = Mutex::new(String::new());
+
+/// Asks `ready` until it ends other than held for its turn, as `held` says
+/// after each ask, waiting [`ASK_AGAIN`] seconds through `wait` between
+/// asks. A hold ends by itself within [`PATIENCE`] and [`GRACE`], so after
+/// `longest` seconds of waiting the last answer stands, held or not.
+pub fn in_turn<T>(
+    mut ready: impl FnMut() -> T,
+    held: &dyn Fn() -> bool,
+    wait: &mut dyn FnMut(u64),
+    longest: u64,
+) -> T {
+    let mut waited = 0;
+    loop {
+        let said = ready();
+        if !held() || waited >= longest {
+            return said;
+        }
+        wait(ASK_AGAIN);
+        waited += ASK_AGAIN;
+    }
+}
+
+/// Forgets whether a change was held, before it asks.
+pub fn forget_held() {
+    HELD.store(false, Ordering::Relaxed);
+}
+
+/// Whether the last ask held its change for its turn.
+pub fn was_held() -> bool {
+    HELD.load(Ordering::Relaxed)
+}
 
 /// A gate going now, as nix-offload said it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -331,9 +382,9 @@ pub fn waits(commit: &str, passes: &[&str], ours: &[String]) -> Option<(String, 
     let said = format!(
         "merge-net: the gate in {} at {}, which counts as started {} minutes before this \
          one's, as its tree's first gate did, {state} and {}; merging first \
-         would leave its pass stale, so merge again once it ends, which needs no new run \
-         here unless it merges first and moves these; this one waits at most {} more \
-         minutes, then goes first",
+         would leave its pass stale, so merge again once it ends (ready --wait waits it \
+         out), which needs no new run here unless it merges first and moves these; this \
+         one waits at most {} more minutes, then goes first",
         held.gate.folder.display(),
         crate::state::short(&held.gate.commit),
         (asking.started - held.started) / 60,
@@ -575,7 +626,20 @@ pub fn waiting(head: &str, passes: &[&str], files: &[String]) -> bool {
     let Some((why, shared)) = waits(head, passes, files) else {
         return false;
     };
-    eprintln!("{why}");
+    HELD.store(true, Ordering::Relaxed);
+    let hold = why
+        .split("; this one waits")
+        .next()
+        .unwrap_or(&why)
+        .to_owned();
+    let mut said = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *said != hold {
+        eprintln!("{why}");
+        *said = hold;
+    }
+    drop(said);
     crate::answers::keep(head, crate::answers::Verdict::Hold, &shared);
     true
 }

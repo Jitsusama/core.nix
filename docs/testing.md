@@ -265,9 +265,12 @@ pass merge. Two changes sharing a file merge in the order their gates
 started, so the one nearly through isn't the one made to run again:
 `nix-offload there --changed` says each gate going in
 `nix-offload/running/<pid>.json` and keeps its start with its pass, and
-`ready` refuses a head while a gate that started before its own, in
+`ready` holds a head while a gate that started before its own, in
 another tree, still runs and changes one of its files other than the
-lists. A gate whose process is gone, or that started three hours ago, holds
+lists. `ready --wait` waits that out itself, asking again every 30
+seconds, so the head goes the moment the gate ends rather than when
+someone asks again; the merge gate asks without it, since its own clock
+would stop a long wait. A gate whose process is gone, or that started three hours ago, holds
 nothing back. A change run again after a merge left its pass stale keeps
 its tree's place, the start of the first gate `ready` saw there in the last
 six hours (`places.json` in the net's state), so it goes behind only the
