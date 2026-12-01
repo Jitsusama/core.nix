@@ -6995,6 +6995,10 @@ impl<S: Store> Shared<S> {
             sources: Some(self.sources()),
             kit: self.given_kit().cloned(),
             saturation: Some(self.saturation.clone()),
+            measure: Some({
+                let node = self.clone();
+                Arc::new(move || node.measure())
+            }),
             lender: self.lender.clone(),
             gates: self.gates.clone(),
         }
@@ -14575,6 +14579,7 @@ mod tests {
                     health: None,
                     kit: None,
                     saturation: None,
+                    measure: None,
                     lender: None,
                     gates: None,
                 };
@@ -14920,6 +14925,7 @@ mod tests {
             sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         }
@@ -15200,6 +15206,7 @@ mod tests {
             sources: Some(facts::Sources::declaring(dir.path().join("declared.json"))),
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -34678,6 +34685,7 @@ esac
             sources: None,
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };

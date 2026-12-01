@@ -46,6 +46,11 @@ pub const START_ANSWERED_WITHIN: Duration = Duration::from_secs(90);
 /// [`Dial::joins`] says.
 pub type There = Arc<dyn Fn(&str, &[String]) -> Vec<String> + Send + Sync>;
 
+/// This machine as its node measures it now, each fact the node folds in
+/// among them. It reads a few files, or runs `sysctl` on a Mac, so a link
+/// runs it away from its own work.
+pub type Measure = Arc<dyn Fn() -> crate::facts::Machine + Send + Sync>;
+
 /// What a link carries of starts.
 #[derive(Clone)]
 pub struct Starting {
@@ -87,6 +92,11 @@ pub struct Starting {
     /// does, so every machine hears the one verdict; read only with
     /// `sources`, since a dialled link asks the node for its room.
     pub saturation: Option<Arc<crate::placement::Saturation>>,
+    /// This machine as the node keeping the link measures it, which the
+    /// link says in place of measuring from `sources`, so what the node
+    /// folds in, such as whether it fences held starts, reaches the realm
+    /// as the node says it. None for a link no node keeps.
+    pub measure: Option<Measure>,
     /// What this machine lends the other, by which the link's end answers
     /// each lend it asks; none for a machine lending nothing, which
     /// refuses every one.

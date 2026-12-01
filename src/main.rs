@@ -3222,6 +3222,8 @@ fn run_link(here: Here, realm: String, socket: PathBuf, far: Option<String>) -> 
         kit: None,
         // A dialled link asks the node for its room, verdict and all.
         saturation: None,
+        // Nor measures as a node: it asks its node instead.
+        measure: None,
         // A dialled link lends nothing: its machine is lent to, not lending.
         lender: None,
         // Nor answers any gate, which only the node's own links answer.
