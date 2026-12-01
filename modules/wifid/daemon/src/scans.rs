@@ -200,7 +200,7 @@ mod tests {
         );
         let (machine_mark, machines) = given(fields(), &key, Some(MACHINE_PAIR));
         let (unknown_mark, unknown) = given(fields(), &key, None);
-        assert_eq!(looks(&unknown), vec![], "none added, knowing no pair");
+        assert!(looks(&unknown).is_empty(), "none added, knowing no pair");
         assert_eq!(mark, machine_mark, "a new pair gives no network again");
         assert_eq!(mark, unknown_mark);
         assert_eq!(mark, supplicant::marked(fields(), &key).0);
