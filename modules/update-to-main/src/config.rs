@@ -183,6 +183,33 @@ pub struct Batches {
     pub within: u64,
 }
 
+/// The part of the config a build is planned by, as the commit being
+/// built gives it its own module's `planWith`: where its pieces build. A
+/// field it names that this one doesn't is left unread, so a newer commit's
+/// settings still plan an older update-to-main's build.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Plan {
+    pub elsewhere: bool,
+    pub builders: Option<String>,
+    pub kept: Kept,
+    pub here: Option<Here>,
+    pub batches: Option<Batches>,
+}
+
+impl Plan {
+    /// `config` planning by these settings in place of its own.
+    pub fn over(self, config: &Config) -> Config {
+        Config {
+            elsewhere: self.elsewhere,
+            builders: self.builders,
+            kept: self.kept,
+            here: self.here,
+            batches: self.batches,
+            ..config.clone()
+        }
+    }
+}
+
 fn meminfo() -> PathBuf {
     PathBuf::from("/proc/meminfo")
 }

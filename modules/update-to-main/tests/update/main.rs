@@ -93,7 +93,9 @@ impl World {
 
         let head = stand_in_head();
         // nix build --print-out-paths --out-link LINK git+file://...&rev=REV#OUT,
-        // or path:STATE/source/REV/FOLDER#OUT for a hosted main; and nix
+        // or path:STATE/source/REV/FOLDER#OUT for a hosted main; nix eval
+        // of a machine's planWith, answering plan while it's there and
+        // failing as a commit from before it would otherwise; and nix
         // eval or nix build --no-link for an input fetched by its lock. A
         // build elsewhere first lists a light piece, a heavy one and a
         // wrapper built from a secret piece built already, and sends the
@@ -174,6 +176,9 @@ impl World {
                  if [ -e {no_builder} ] || {{ [ -e {no_small_builder} ] \
                  && [ \"${{*#*e-big}}\" = \"$*\" ]; }}; then \
                  echo 'local builds are disabled' >&2; exit 1; fi; echo \"$*\" >> {away}; exit 0;;\n\
+                 *'.config.jitsusama.update-to-main.planWith '*) echo \"$*\" >> {planned}; \
+                 if [ -e {plan} ]; then cat {plan}; exit 0; fi; \
+                 echo \"error: flake does not provide attribute 'planWith'\" >&2; exit 1;;\n\
                  *' eval '*) if [ -e {fetch_fails} ]; then \
                  echo 'could not read Username' >&2; exit 1; fi; \
                  echo \"$UPDATE_TO_MAIN_LOCKED\" >> {fetched}; echo /nix/store/x-source; exit 0;;\n\
@@ -194,6 +199,8 @@ impl World {
                 log = root.join("builds").display(),
                 fetched = root.join("fetched").display(),
                 fetch_fails = root.join("fetch-fails").display(),
+                plan = root.join("plan").display(),
+                planned = root.join("planned").display(),
                 overridden = root.join("overridden").display(),
                 no_builder = root.join("no-builder").display(),
                 hung = root.join("hung").display(),
@@ -6574,6 +6581,80 @@ fn building_elsewhere_sends_only_the_heavy_pieces_away() {
     let last = world.read("last-build");
     assert!(last.contains("--builders  "), "{last}");
     assert_eq!(world.builds(), 1);
+}
+
+/// The build settings a commit gives its own update-to-main: built
+/// elsewhere, on `builders`.
+fn plans_elsewhere(world: &World, builders: &str) {
+    fs::write(
+        world.root.join("plan"),
+        format!(
+            "{{\"elsewhere\": true, \"builders\": \"{builders}\", \"kept\": \
+             {{\"names\": [], \"builders\": null}}, \"here\": null, \"batches\": null}}"
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_commit_is_built_where_its_own_settings_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    plans_elsewhere(&world, "ssh://its-own");
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let planned = world.read("planned");
+    assert!(
+        planned.contains(&format!(
+            "rev={head}#machines.m.config.jitsusama.update-to-main.planWith"
+        )),
+        "the commit's own settings weren't asked of the commit: {planned}"
+    );
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://its-own") && away.contains("/nix/store/b-heavy.drv^*"),
+        "the heavy piece wasn't sent to the builders the commit names: {away}"
+    );
+}
+
+#[test]
+fn a_commit_giving_no_settings_is_built_where_the_installed_ones_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert!(
+        !world.read("planned").is_empty(),
+        "nothing asked the commit"
+    );
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed"),
+        "a commit from before its settings wasn't built by the installed ones: {away}"
+    );
+}
+
+#[test]
+fn a_macs_commit_whose_settings_dont_read_is_built_where_the_installed_ones_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.system".to_owned();
+    fs::write(world.root.join("plan"), "{\"elsewhere\": \"yes\"}").unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let planned = world.read("planned");
+    assert!(
+        planned.contains("#machines.m.config.jitsusama.update-to-main.planWith"),
+        "a Mac's settings weren't asked of its config: {planned}"
+    );
+    assert!(
+        world.read("away").is_empty(),
+        "settings that don't read sent pieces away"
+    );
 }
 
 #[test]

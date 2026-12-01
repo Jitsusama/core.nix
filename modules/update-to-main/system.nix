@@ -604,6 +604,17 @@ in
       internal = true;
       default = pkgs.callPackage ./package.nix { };
     };
+    planWith = mkOption {
+      type = types.attrs;
+      readOnly = true;
+      internal = true;
+      description = ''
+        The part of the config a build is planned by, where its pieces build,
+        which update-to-main reads from the commit it builds rather than from
+        the system it replaces, so a commit that moves its builders is built
+        the way it says.
+      '';
+    };
     configFile = mkOption {
       type = types.path;
       readOnly = true;
@@ -670,9 +681,31 @@ in
           "daemon"
         ]
       ];
+      planWith = {
+        inherit (cfg) elsewhere builders;
+        kept = { inherit (cfg.kept) names builders; };
+        here =
+          if cfg.here == null then
+            null
+          else
+            {
+              max_jobs = cfg.here.maxJobs;
+              inherit (cfg.here) cores;
+              busy_at = cfg.here.busyAt;
+            };
+        batches =
+          if cfg.batches == null then
+            null
+          else
+            {
+              inherit (cfg.batches) pieces within;
+              room_mib = cfg.batches.roomMiB;
+            };
+      };
       configFile = pkgs.writeText "update-to-main.json" (
         builtins.toJSON (
-          {
+          cfg.planWith
+          // {
             inherit (cfg)
               repository
               branch
@@ -688,25 +721,7 @@ in
               inherit (follow) repository branch asked;
               signers = signersFor follow.signers;
             }) cfg.follows;
-            inherit (cfg) hosted elsewhere builders;
-            kept = { inherit (cfg.kept) names builders; };
-            here =
-              if cfg.here == null then
-                null
-              else
-                {
-                  max_jobs = cfg.here.maxJobs;
-                  inherit (cfg.here) cores;
-                  busy_at = cfg.here.busyAt;
-                };
-            batches =
-              if cfg.batches == null then
-                null
-              else
-                {
-                  inherit (cfg.batches) pieces within;
-                  room_mib = cfg.batches.roomMiB;
-                };
+            inherit (cfg) hosted;
             refuse_while = map (busy: {
               inherit (busy) command why;
               follower_waits = busy.followerWaits;

@@ -5,7 +5,7 @@
 //! nixos-rebuild and darwin-rebuild do.
 
 use crate::batches;
-use crate::config::{Config, Kind};
+use crate::config::{Config, Kind, Plan};
 use crate::line::Applied;
 use crate::run::{self, Failure};
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,8 +40,10 @@ pub struct Switched {
 /// it's one this machine's kind can run. Building elsewhere, everything but
 /// the light pieces is built on the builders first. In batches, what's left
 /// to build here is then built a batch at a time: building elsewhere, the
-/// light pieces, of which a whole system can need hundreds.
-pub fn build(config: &Config, flake: &str, overrides: &[String]) -> Result<PathBuf, Failure> {
+/// light pieces, of which a whole system can need hundreds. Where they
+/// build is what the commit being built says (`planned`).
+pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<PathBuf, Failure> {
+    let config = &planned(installed, flake, overrides);
     if config.elsewhere {
         build_elsewhere(config, flake, overrides, Pass::First)?;
         build_elsewhere(config, flake, overrides, Pass::Last)?;
@@ -75,6 +77,55 @@ pub fn build(config: &Config, flake: &str, overrides: &[String]) -> Result<PathB
             system.display()
         )))
     }
+}
+
+/// `installed` planning by the settings the commit in `flake` gives its
+/// own update-to-main, so a commit that moves its builders is built where
+/// it says: on 1 December a Mac's updates failed on a builder its settings
+/// named, the commit changing that setting among them, as each was planned
+/// by the system it replaced. A commit from before them, a flake whose output
+/// names no machine's config, or settings that don't read leave the build
+/// planned by the installed ones, said on the journal. A builders setting
+/// naming a file still reads the installed file.
+fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
+    let Some(attribute) = plan_attribute(flake) else {
+        return installed.clone();
+    };
+    let mut eval = nix(installed);
+    eval.args(["eval", "--json"]).args(overrides);
+    let started = Instant::now();
+    let read =
+        run::output(eval, "reading the commit's build settings", [&attribute]).and_then(|json| {
+            serde_json::from_str::<Plan>(&json)
+                .map_err(|error| Failure::new(format!("the commit's build settings: {error}")))
+        });
+    let took = started.elapsed().as_secs();
+    match read {
+        Ok(plan) => {
+            eprintln!("planning by the commit's own build settings, read in {took}s");
+            plan.over(installed)
+        }
+        Err(failure) => {
+            eprintln!(
+                "planning by the installed build settings, as the commit's didn't read: {}",
+                failure.lines.last().unwrap_or(&failure.why)
+            );
+            installed.clone()
+        }
+    }
+}
+
+/// Where in `flake` its system's own update-to-main gives `planWith`: in
+/// the config whose toplevel a NixOS output names, or whose system a
+/// nix-darwin one does.
+fn plan_attribute(flake: &str) -> Option<String> {
+    let (reference, output) = flake.rsplit_once('#')?;
+    let machine = output
+        .strip_suffix(".config.system.build.toplevel")
+        .or_else(|| output.strip_suffix(".system"))?;
+    Some(format!(
+        "{reference}#{machine}.config.jitsusama.update-to-main.planWith"
+    ))
 }
 
 /// Nix, with the commands and flakes it's asked for, and root's git first
