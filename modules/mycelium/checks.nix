@@ -1407,7 +1407,7 @@ in
             key
             "--"
           ]
-        && builtins.getContext node ? ${locked.drvPath};
+        && builtins.getContext node ? ${builtins.unsafeDiscardStringContext locked.drvPath};
     in
     holds "mycelium-unit-gives-its-node-its-link-and-key"
       "A Linux node's unit gave its start script another state folder, build or take key than its own, or no longer roots its own build."
