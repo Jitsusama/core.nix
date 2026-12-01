@@ -1,1 +1,1 @@
-{ "tools/merge-net/src/world.rs" = 4; }
+{ "tools/merge-net/src/world.rs" = 3; }

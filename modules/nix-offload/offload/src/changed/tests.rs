@@ -518,6 +518,36 @@ fn a_tree_without_main_holds_nothing() {
     assert_eq!(held_on_main(tree.path()), []);
 }
 
+// Where the list is kept and which files are refused is quarantine-list's,
+// tested there; what's nix-offload's is a list read as tests held, none
+// where main keeps none, and a refused file as a list that doesn't read.
+#[test]
+fn mains_list_is_held_as_its_tests() {
+    use quarantine_list::stand_in::shown;
+    let a = (
+        "tools/merge-net/quarantine/vm-a.json",
+        r#"[{"test": "vm-a", "subtests": ["test_p"]}]"#,
+    );
+    let held = held_at(&shown(&[a]), "main").unwrap();
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(held[0].test, "vm-a", "the folder's test wasn't held");
+    assert_eq!(
+        held[0].subtests,
+        BTreeSet::from(["test_p".to_owned()]),
+        "the test's subtests weren't held"
+    );
+    assert_eq!(
+        held_at(&shown(&[]), "main"),
+        Ok(Vec::new()),
+        "a main keeping no list held something"
+    );
+    let refused = ("tools/merge-net/quarantine/vm-b.json", "[]");
+    assert!(
+        held_at(&shown(&[a, refused]), "main").is_err(),
+        "a refused file of the folder held the rest"
+    );
+}
+
 #[test]
 fn held_tests_and_their_parts_are_parted_from_those_that_block() {
     let held = [whole("vm-a")];

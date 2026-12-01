@@ -235,14 +235,41 @@ fn a_change_is_checked_where_main_moved_only_what_no_build_reads() {
     // main had moved the net's quarantine list beside a merge-net change,
     // though the net reads that list from main and no build holds it.
     let change = ["tools/merge-net/src/main.rs".to_owned()];
-    let quarantine = ["tools/merge-net/quarantine.json".to_owned()];
     let none = Crates::default();
-    for forward in [false, true] {
-        assert_eq!(
-            refusal(&quarantine, &change, forward, &none),
-            None,
-            "refused over a list no build reads"
-        );
+    for list in [
+        "tools/merge-net/quarantine.json",
+        "tools/merge-net/quarantine/vm-a.json",
+    ] {
+        for forward in [false, true] {
+            assert_eq!(
+                refusal(&[list.to_owned()], &change, forward, &none),
+                None,
+                "refused over {list}, which no build reads"
+            );
+        }
+        // The list's own check, whose program is the rule's crate and whose
+        // definition is merge-net's checks.nix, judges main's files anew
+        // where the change moves either.
+        for judge in [
+            "modules/quarantine-list/src/lib.rs",
+            "tools/merge-net/checks.nix",
+        ] {
+            // Both directions are refused as judged again, by name, since a
+            // judge main moved is refused anyway as a file some build reads.
+            let judged = |moved: &str, change: &str| {
+                refusal(&[moved.to_owned()], &[change.to_owned()], true, &none)
+                    .is_some_and(|why| why.contains("judged again"))
+            };
+            assert!(
+                judged(list, judge),
+                "a change to {judge} wasn't judged again over {list}, which the list's check reads"
+            );
+            // And a change to the list over a judge main moved.
+            assert!(
+                judged(judge, list),
+                "a change to {list} wasn't judged again over {judge}, which main moved"
+            );
+        }
     }
     assert!(
         refusal(

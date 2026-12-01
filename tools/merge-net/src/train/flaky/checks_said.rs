@@ -9,7 +9,6 @@ use std::path::Path;
 use std::process::Command;
 
 use super::plainly_named;
-use crate::world::QUARANTINE;
 
 /// The checks the gate's `words` name as added or changed, which it built,
 /// a row each of changed-checks' table: its kind, then its name.
@@ -83,11 +82,15 @@ pub(in crate::train) fn listed_at(checkout: &Path, base: &str) -> Result<BTreeSe
 
 /// Main's quarantine list as `base` holds it, where it reads.
 fn list_at(checkout: &Path, base: &str) -> Option<serde_json::Value> {
-    Command::new("git")
-        .args(["show", &format!("{base}:{QUARANTINE}")])
-        .current_dir(checkout)
-        .output()
-        .ok()
-        .filter(|shown| shown.status.success())
-        .and_then(|shown| serde_json::from_slice(&shown.stdout).ok())
+    let git = |arguments: &[&str]| {
+        Command::new("git")
+            .args(arguments)
+            .current_dir(checkout)
+            .output()
+            .ok()
+            .filter(|shown| shown.status.success())
+            .map(|shown| String::from_utf8_lossy(&shown.stdout).into_owned())
+            .ok_or_else(|| format!("git {} failed", arguments.join(" ")))
+    };
+    crate::quarantine::at(&git, base).ok()
 }

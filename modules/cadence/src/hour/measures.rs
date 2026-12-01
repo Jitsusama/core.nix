@@ -363,11 +363,18 @@ fn short_from(words: &str, from: usize) -> String {
     said.join(" ")
 }
 
-/// The quarantined tests in the merge net's `quarantine.json` with no
-/// owner or no date to come back by, each of which counts as a slip.
+/// Said of the quarantine's measure when main's list didn't read.
+pub const QUARANTINE_UNREAD: &str = " (main's quarantine list unread)";
+
+/// The quarantined tests in the merge net's list with no owner or no date
+/// to come back by, each of which counts as a slip. A list that didn't
+/// read, none given, is judged against no target, as an unread ledger is,
+/// rather than read as holding none and meeting it.
 #[must_use]
-pub fn undated(quarantine: &str, today: &str, owner: &str) -> Measure {
-    let list: Vec<Value> = serde_json::from_str(quarantine).unwrap_or_default();
+pub fn undated(quarantine: Option<&str>, today: &str, owner: &str) -> Measure {
+    let list: Vec<Value> = quarantine
+        .and_then(|text| serde_json::from_str(text).ok())
+        .unwrap_or_default();
     // An ISO date compares as its text, so one before today is past.
     let undated: Vec<&Value> = list
         .iter()
@@ -382,10 +389,15 @@ pub fn undated(quarantine: &str, today: &str, owner: &str) -> Measure {
         key: "quarantine-undated".to_owned(),
         class: Class::Slip,
         says: format!(
-            "quarantined tests with no owner, or no date to come back or past it, of {all}"
+            "quarantined tests with no owner, or no date to come back or past it, of {all}{}",
+            if quarantine.is_some() {
+                ""
+            } else {
+                QUARANTINE_UNREAD
+            }
         ),
         now: count(undated.len()),
-        target: Some(0.0),
+        target: quarantine.map(|_| 0.0),
         owner: owner.to_owned(),
         behind: tests.into_iter().collect(),
     }
@@ -865,7 +877,7 @@ mod tests {
         let text = r#"[{"test":"a","owner_pr":1,"due":"2026-11-20"},{"test":"b","owner_pr":2},
             {"test":"c","due":"2026-11-20"},{"test":"d","owner_pr":3,"due":"2026-11-13"},
             {"test":"e","owner_pr":4,"due":"2026-11-14"}]"#;
-        let m = undated(text, "2026-11-14", "80ECO2");
+        let m = undated(Some(text), "2026-11-14", "80ECO2");
         assert!(
             (m.now - 3.0).abs() < 0.5,
             "undated, unowned and past, got {}",
@@ -876,6 +888,9 @@ mod tests {
             ["b", "c", "d"],
             "named by test; due today isn't past"
         );
+        let unread = undated(None, "2026-11-14", "80ECO2");
+        assert_eq!(unread.target, None, "an unread list was held to its target");
+        assert!(unread.says.ends_with(QUARANTINE_UNREAD), "{}", unread.says);
     }
 
     #[test]

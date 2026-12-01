@@ -208,7 +208,9 @@ repository sees it only when it runs `nix flake update core`. [Decision
 - **Discovery.** Nothing reads the file tree to find modules. A file that
   `flake.nix` doesn't name is not part of the library. A rule's waiting
   folder in `tests/rules/` is read whole, by the check that names it, and so
-  is `check-descriptions/`, by `tests/repository/descriptions.nix`, since
+  are `check-descriptions/`, by `tests/repository/descriptions.nix`, and the
+  net's quarantine list in `tools/merge-net/quarantine/`, by
+  `modules/quarantine-list`, the crate every tool holding tests to it reads it through, since
   their files are a list's entries, one a file so changes to different
   entries never conflict, rather than connections to follow.
 - **`enable` switches on modules.** Importing a module is choosing it;

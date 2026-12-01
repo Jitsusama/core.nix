@@ -98,7 +98,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::told_late("", NOW, Tracking::Derived),
         measures::to_first_slice("", NOW, Tracking::His),
         measures::to_first_slice("", NOW, Tracking::Derived),
-        measures::undated("", "2026-11-24", "OWNER"),
+        measures::undated(Some("[]"), "2026-11-24", "OWNER"),
         measures::reverts("", NOW, "OWNER"),
         measures::crowded(&[], "OWNER"),
         measures::pains(None, NOW, "OWNER"),

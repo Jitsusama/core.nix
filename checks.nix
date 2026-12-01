@@ -716,6 +716,7 @@ gather {
     ./modules/programs/checks.nix
     ./modules/prompt/checks.nix
     ./modules/qt/checks.nix
+    ./modules/quarantine-list/checks.nix
     ./modules/quests/checks.nix
     ./modules/quickshell/checks.nix
     ./modules/reader/checks.nix

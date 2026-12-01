@@ -13,7 +13,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use crate::rules::lock;
 use crate::state::{self, short};
-use crate::{SYSTEM, comments, gated, git, macs, owners, ready, rules, world};
+use crate::{SYSTEM, comments, gated, git, macs, owners, ready, rules};
 
 /// Say whether the branch's change runs VM tests before merging, and which,
 /// then each of a Mac's comparisons its gate passed without (`macs.rs`).
@@ -102,10 +102,10 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         .collect();
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
-    let list = git(&["show", &format!("{base}:{}", world::QUARANTINE)])
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
+    let list = crate::quarantine::at(&git, base).unwrap_or_else(|why| {
+        eprintln!("merge-net: {base}'s quarantine list doesn't read, so none is held: {why}");
+        serde_json::Value::Null
+    });
     if found.tests.is_empty() && found.there.is_empty() && owning.is_empty() {
         println!(
             "no: none of the VM tests the change touches moved from {base}, so each would \

@@ -53,11 +53,15 @@ const APART: [&str; 2] = [
     "modules/quickshell/checks/imports.nix",
 ];
 
-/// Files no build reads, so their move on main reaches no check: the net's
-/// quarantine list, which the net, changed-checks and run-subtests read
-/// from main, and merge-net's package leaves out of its source. On 16
-/// November a move to it sent a gate back to evaluating every check.
-const READ_BY_NONE: [&str; 1] = ["tools/merge-net/quarantine.json"];
+/// Whether a move of `file` on main reaches no check of a change that
+/// leaves the list's rule as it is. The net's quarantine list, which the
+/// net, changed-checks and run-subtests read from main and merge-net's
+/// package leaves out of its source, is read by one build alone, the check
+/// holding each of its files to the rule, which main's own run passed: on
+/// 16 November a move to it sent a gate back to evaluating every check.
+fn reaches_none(file: &str) -> bool {
+    quarantine_list::holds_list(file)
+}
 
 /// Who wrote and committed a commit, and when, given again as they were,
 /// so the same change replayed onto the same main is the same commit, and
@@ -156,9 +160,15 @@ pub fn refusal(
     forward: bool,
     crates: &Crates,
 ) -> Option<String> {
+    if let Some(file) = quarantine_list::judged_anew(change, moved) {
+        return Some(format!(
+            "{file} holds the quarantine list, and how it's judged moved on the other side, \
+             so it's judged again rather than carried"
+        ));
+    }
     let moved: Vec<String> = moved
         .iter()
-        .filter(|file| !READ_BY_NONE.contains(&file.as_str()))
+        .filter(|file| !reaches_none(file))
         .cloned()
         .collect();
     if let Some(file) = moved

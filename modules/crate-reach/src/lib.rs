@@ -27,12 +27,6 @@ pub struct Crates {
     reads: BTreeMap<String, BTreeSet<String>>,
 }
 
-/// Files in a crate's folder that its build never reads. The quarantine
-/// list sits in merge-net's, but the net reads it from main: on
-/// 16 November #4983, which took its own test off the list, ran merge-net's
-/// checks again each time merge-net's code moved on main.
-const UNBUILT: [&str; 1] = ["tools/merge-net/quarantine.json"];
-
 /// What `git grep` is asked for in every manifest: the line every crate
 /// has, and each path it names.
 const ASKED: [&str; 4] = ["-e", r"^\[package\]", "-e", r#"path *= *""#];
@@ -110,13 +104,17 @@ impl Crates {
     }
 
     /// The crate `file` is in, its folder the longest that holds it.
-    /// What no build reads, its Markdown and the files `UNBUILT` names,
-    /// is in none.
+    /// What no crate's build reads, its Markdown and the net's quarantine
+    /// list, is in none. The list sits in merge-net's folder, but the net
+    /// reads it from main: on 16 November #4983, which took its own test
+    /// off the list, ran merge-net's checks again each time merge-net's
+    /// code moved on main. Which files are the list is quarantine-list's
+    /// to say, as every reader of it goes by.
     fn crate_of(&self, file: &str) -> Option<&str> {
         let markdown = Path::new(file)
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
-        if markdown || UNBUILT.contains(&file) {
+        if markdown || quarantine_list::holds_list(file) {
             return None;
         }
         self.reads
@@ -241,7 +239,10 @@ mod tests {
     #[test]
     fn the_quarantine_list_is_no_part_of_the_crate_it_sits_in() {
         let crates = Crates::of("c:tools/merge-net/Cargo.toml:1:[package]\n");
-        let list = files(&["tools/merge-net/quarantine.json"]);
+        let list = files(&[
+            "tools/merge-net/quarantine.json",
+            "tools/merge-net/quarantine/vm-a.json",
+        ]);
         let code = files(&["tools/merge-net/src/earlier.rs"]);
         assert!(
             crates.beside(&list, &code).is_empty(),

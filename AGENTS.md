@@ -55,9 +55,11 @@ before adding a test.
   role or hardware in `flake.nix`, in alphabetical order within its group.
   Never discover files, look modules up by string, or use `specialArgs`. The
   exceptions are a rule's waiting folder, read whole by
-  `tests/rules/waiting.nix`, and `check-descriptions/`, read whole by
-  `tests/repository/descriptions.nix`, for the reason `docs/architecture.md`
-  gives.
+  `tests/rules/waiting.nix`, `check-descriptions/`, read whole by
+  `tests/repository/descriptions.nix`, and the net's quarantine list in
+  `tools/merge-net/quarantine/`, read whole by `modules/quarantine-list`,
+  the crate every tool holding tests to it reads it through,
+  for the reason `docs/architecture.md` gives.
 - A file that needs a flake input, or core's own modules, takes them by name
   as an outer function, `{ wallpapers }: { pkgs, ... }: { ... }`, and
   `flake.nix` gives them through `moduleFrom`, so the result can be imported

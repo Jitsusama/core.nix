@@ -1,0 +1,22 @@
+# quarantine-list-programs: the two commands built on quarantine-list, a
+# crate of their own so the library its readers name by path holds
+# serde_json alone while these take the terminal kit every command of ours
+# is built on (docs/commands.md). quarantine-holds (src/main.rs) is the
+# program the check the-quarantine-holds-one-test-a-file runs, so it parses as
+# the readers do, and quarantine-at (src/bin) prints a commit's list for
+# run-subtests.
+[package]
+name = "quarantine-list-programs"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "quarantine-holds"
+path = "src/main.rs"
+
+[dependencies]
+quarantine-list = { path = ".." }
+serde_json = "1"
+terminal-kit = { path = "../../terminal-kit" }
