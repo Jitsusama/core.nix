@@ -106,8 +106,7 @@ pub(super) struct Service {
 pub(super) fn read(folder: &Path) -> Option<Vec<Service>> {
     let mut services = Vec::new();
     let mut closures = BTreeMap::new();
-    let states = state_folders(|name| std::env::var(name).ok());
-    for (scope, state) in SCOPES.into_iter().zip(states) {
+    for (scope, state) in state_folders(|name| std::env::var(name).ok()) {
         let listed = command(
             "systemctl",
             &[
@@ -156,18 +155,21 @@ pub(super) fn read(folder: &Path) -> Option<Vec<Service>> {
     Some(services)
 }
 
-/// The scopes `read` reads, in the order `state_folders` answers for them.
+/// The scopes `read` reads, each beside its state folder in `state_folders`.
 pub(super) const SCOPES: [&str; 2] = ["--system", "--user"];
 
-/// What `%S` stands for in a unit of each of `SCOPES`, by `var`, the
+/// Each of `SCOPES` with what `%S` stands for in a unit of it, by `var`, the
 /// environment: `/var/lib`, and the account's state folder as the user
 /// manager reads it, `XDG_STATE_HOME` or else `~/.local/state`. cadence
 /// runs under that manager, which gives it its own environment, so it
 /// reads the same where nothing sets either for cadence alone.
-pub(super) fn state_folders(var: impl Fn(&str) -> Option<String>) -> [Option<String>; 2] {
+pub(super) fn state_folders(
+    var: impl Fn(&str) -> Option<String>,
+) -> [(&'static str, Option<String>); 2] {
     let account =
         var("XDG_STATE_HOME").or_else(|| var("HOME").map(|home| format!("{home}/.local/state")));
-    [Some("/var/lib".to_owned()), account]
+    let [system, user] = SCOPES;
+    [(system, Some("/var/lib".to_owned())), (user, account)]
 }
 
 /// The take a build starter's state folder's link names, as `Take`: the
@@ -243,7 +245,7 @@ pub(super) fn takes_told(was: &str, services: &[Service]) -> (Vec<String>, Strin
         .filter(|take| !was.lines().any(|line| line == take.as_str()))
         .map(|take| {
             let (unit, build) = take.split_once(' ').unwrap_or((take, ""));
-            format!("cadence: {unit} runs {build}, the build its node took, in place of its unit's")
+            format!("cadence: {unit}'s node took {build} in place of its unit's build")
         })
         .collect();
     let text = now.iter().fold(String::new(), |mut text, take| {

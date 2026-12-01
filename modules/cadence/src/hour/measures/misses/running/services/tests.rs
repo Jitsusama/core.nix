@@ -20,14 +20,8 @@ fn each_scope_reads_its_own_state_folder() {
         _ => None,
     };
     let unset = |name: &str| (name == "HOME").then(|| "/home/j".to_owned());
-    let by_scope = |var: &dyn Fn(&str) -> Option<String>| {
-        SCOPES
-            .into_iter()
-            .zip(state_folders(var))
-            .collect::<Vec<_>>()
-    };
     assert_eq!(
-        by_scope(&set),
+        state_folders(set),
         [
             ("--system", Some("/var/lib".to_owned())),
             ("--user", Some("/home/j/state".to_owned()))
@@ -35,7 +29,7 @@ fn each_scope_reads_its_own_state_folder() {
         "a scope's %S was read from the other scope's state folder, or past XDG_STATE_HOME"
     );
     assert_eq!(
-        by_scope(&unset)[1],
+        state_folders(unset)[1],
         ("--user", Some("/home/j/.local/state".to_owned())),
         "the account's %S wasn't ~/.local/state with XDG_STATE_HOME unset"
     );
@@ -365,7 +359,7 @@ fn a_take_is_told_once_as_it_starts_and_again_once_it_ended() {
     assert_eq!(
         told,
         vec![format!(
-            "cadence: mycelium.service runs {TOOK}, the build its node took, in place of its unit's"
+            "cadence: mycelium.service's node took {TOOK} in place of its unit's build"
         )],
         "a take starting wasn't told, or a service that took nothing was"
     );
@@ -464,8 +458,8 @@ fn a_take_is_read_from_the_state_folder_its_unit_gives_as_a_store_root_alone() {
         Some(TOOK.to_owned()),
         "%S wasn't read as the state folder, or a store root wasn't taken"
     );
-    // TOOK is made up, so its program leads nowhere: the take runs TOOK
-    // itself, as the starter would judge it no build at all.
+    // TOOK is made up, so its program leads nowhere: `runs` falls back to
+    // TOOK itself, though the starter would start its unit's own build.
     assert_eq!(
         take("%S/mycelium", Some(state)),
         Some(Take {
@@ -689,5 +683,29 @@ fn a_change_waits_on_a_stale_or_unread_service_it_reaches() {
             && !STALE.starts_with(super::super::UNSEEN)
             && !TAKEN.starts_with(super::super::UNSEEN),
         "cadence's own blindness wasn't said as it says it elsewhere"
+    );
+}
+
+#[test]
+fn a_programs_end_is_followed_through_its_links_into_the_store() {
+    // A real program of the store, found on the build's own PATH as it
+    // runs, since a made-up one can't be followed and one written here
+    // would be read as a reference of core's fetch.
+    let program = std::env::var("PATH")
+        .expect("a PATH")
+        .split(':')
+        .filter(|dir| dir.starts_with("/nix/store/"))
+        .find_map(|dir| std::fs::read_dir(dir).ok()?.flatten().next())
+        .expect("a program of the store on PATH")
+        .path();
+    let real = std::fs::canonicalize(&program).expect("the program's end");
+    let end = store_root(real.to_str().expect("a path")).expect("an entry of the store");
+    let near = tempfile::tempdir().expect("a scratch folder");
+    std::fs::create_dir(near.path().join("bin")).expect("a bin folder");
+    std::os::unix::fs::symlink(&program, near.path().join("bin/mycelium")).expect("the link");
+    assert_eq!(
+        program_ends(near.path().to_str().expect("a path")),
+        Some(end),
+        "a program leading on into the store wasn't followed to where it ends"
     );
 }
