@@ -254,6 +254,22 @@ impl Demand {
     /// off every machine, so it is held to the same owners.
     #[must_use]
     pub fn tainted(&self) -> Tainted {
+        self.taints_read()
+    }
+
+    /// Why no machine may be made now, where the taints file has never
+    /// been read ([`Demand::tainted`]): one made would be kept from work
+    /// as every other machine is, and let go unused.
+    #[must_use]
+    pub fn makes_nothing(&self) -> Option<String> {
+        let tainted = self.taints_read();
+        let held = tainted.get(EVERY_MACHINE)?;
+        let unread = held.iter().find(|taint| taint.key == UNREAD)?;
+        Some(format!("no machine is made while {}", unread.why))
+    }
+
+    /// What [`Demand::tainted`] says, read now.
+    fn taints_read(&self) -> Tainted {
         let Some(file) = &self.taints else {
             return Tainted::new();
         };

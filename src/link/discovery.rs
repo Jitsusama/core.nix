@@ -258,6 +258,8 @@ fn described(line: &str) -> Option<String> {
 struct Filing {
     /// What names each line dialled from the file, by how it is known.
     naming: HashMap<String, Naming>,
+    /// The lines dialled from the file that the last read didn't name.
+    missing: HashSet<String>,
     /// What the file said at the last read.
     said: Option<String>,
     /// How many reads have found the file changed.
@@ -266,10 +268,11 @@ struct Filing {
 
 impl Filing {
     /// Takes a read of the file, `said`, which names `still`. Where the
-    /// file's text changed, each line is named afresh and none taken
-    /// out, since the read may have caught a write part-way; where it
-    /// reads as it did, each line no longer there is unnamed, and
-    /// answered.
+    /// file's text changed, each line is named afresh. A line no longer
+    /// there is unnamed, and answered, only once the read before didn't
+    /// name it either, since one read may have caught a write part-way;
+    /// what else changed between the two doesn't matter, so a file a
+    /// tool writes afresh each time still has its lines leave.
     fn read(&mut self, said: &str, still: impl Iterator<Item = String>) -> Vec<String> {
         if self.said.as_deref() != Some(said) {
             self.said = Some(said.to_owned());
@@ -277,16 +280,19 @@ impl Filing {
             for naming in self.naming.values() {
                 naming.afresh(self.writes);
             }
-            return Vec::new();
         }
         let still: HashSet<String> = still.collect();
-        let gone: Vec<String> = self
+        let absent: HashSet<String> = self
             .naming
             .keys()
             .filter(|line| !still.contains(*line))
             .cloned()
             .collect();
+        let mut gone: Vec<String> = absent.intersection(&self.missing).cloned().collect();
+        gone.sort();
+        self.missing = absent;
         for line in &gone {
+            self.missing.remove(line);
             if let Some(naming) = self.naming.remove(line) {
                 naming.unname();
             }
@@ -297,6 +303,7 @@ impl Filing {
     /// What names `line`, dialled now, as of the last read.
     fn names(&mut self, line: String) -> Named {
         let (naming, named) = naming(self.writes);
+        self.missing.remove(&line);
         self.naming.insert(line, naming);
         named
     }

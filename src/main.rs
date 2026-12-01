@@ -916,7 +916,7 @@ struct Node {
     /// line each as `--via` takes it, read again every 30 seconds, so a
     /// machine added to it is linked without the node starting again,
     /// and one taken out of it has its link ended once two reads running
-    /// find the file the same, since one may catch it half written.
+    /// don't name it, since one may catch it half written.
     #[arg(long)]
     vias_file: Option<PathBuf>,
     /// A file of taints to give the machines this node links with, a
@@ -925,7 +925,8 @@ struct Node {
     /// only narrows where work goes. It is refused as `--vias-file` is
     /// where another user owns it or its group or anyone may write it,
     /// and then, as when it can't be read, the taints held stand, or
-    /// before any read was taken no work goes to another machine. What
+    /// before any read was taken no work goes to another machine, and
+    /// none is made. What
     /// a read lifts, as taking it away lifts every taint, holds once a
     /// second read finds it unchanged, so write it whole by renaming. A
     /// machine it names that said nothing of itself takes no work.

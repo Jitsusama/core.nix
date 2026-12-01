@@ -680,9 +680,9 @@ Three seams shape a link:
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node
-  starting again; a line taken out ends its link at the first read
-  that finds the file as the read before did, since one may catch a
-  write part-way, and is dialled afresh if put back, while a file that
+  starting again; a line taken out ends its link once two reads
+  running don't name it, whatever else changed, since one may catch
+  a write part-way, and is dialled afresh if put back, while a file that
   can't be read takes nothing out; a link so ended marks its machine
   out of reach, as any link that drops does; blank
   lines and lines starting `#` are passed over, a last line with no
@@ -3231,12 +3231,13 @@ as the person's own. The file is refused as `--vias-file` is: where it
 isn't a plain file, a user other than the node's or root owns it, or
 its group or anyone may write it, judged on the file it opened. What a
 read adds holds at once, but what it lifts holds only once a read finds
-the file's text unchanged, as the links file's lines go, so a write
-caught part-way lifts nothing; write it whole, by renaming a new file
-into its place, so no placement reads it short. A file refused, or one
-that can't be read, keeps the taints held, so a slip keeps work where
-it was kept; before any read of it could be taken, as when the node
-starts on one refused, no work goes to another machine until one can.
+the file's text unchanged. Placements may read it moments apart, so
+that guards little against a file written in place: write it whole, by
+renaming a new file into its place, so no read finds it short. A file
+refused, or one that can't be read, keeps the taints held, so a slip
+keeps work where it was kept; before any read of it could be taken, as
+when the node starts on one refused, no work goes to another machine,
+and none is made, until one can.
 A file taken away gives none, which is how its taints are lifted. Each
 change in that is said in the node's journal once. A node older than
 the flag refuses to start with it.

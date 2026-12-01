@@ -11557,6 +11557,9 @@ impl<S: Store> Shared<S> {
         misses: &[Miss],
         fence: Option<crate::declared::Kind>,
     ) -> Reply {
+        if let Some(why) = self.demand.makes_nothing() {
+            return Err(format!("nowhere: {}, and {why}", placement::said(misses)));
+        }
         let who = self.asker_of_a_make().await;
         let offer = self.offer_to_make(&asked.work, misses, fence).await?;
         self.start_made_of(asked, &offer, &who, fence).await
@@ -11744,6 +11747,9 @@ impl<S: Store> Shared<S> {
         nowhere: String,
         fence: Option<crate::declared::Kind>,
     ) -> Reply {
+        if let Some(why) = self.demand.makes_nothing() {
+            return Err(format!("{nowhere}, and {why}"));
+        }
         let who = self.asker_of_a_make().await;
         let offers = self
             .offered_on_ground(self.offers().await.offers, fence)
