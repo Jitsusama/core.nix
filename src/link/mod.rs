@@ -3440,9 +3440,11 @@ impl<S: Store> End<S> {
     /// Tells of a record the store refused. One bad record is the other
     /// end's to fix, so the link carries on with the rest rather than
     /// ending, which would only meet the same record at every redial.
+    /// The record's name and the store's refusal, which may quote it, are
+    /// the other end's words, so each is said escaped.
     fn kept(&self, record: &str, put: io::Result<()>) {
         if let Err(error) = put {
-            eprintln!("refused {record} from {}: {error}", self.other);
+            eprintln!("{}", kept_refused(record, &self.other, &error));
         }
     }
 
@@ -4088,6 +4090,12 @@ fn said_on_worker(mut body: Value, worker: &str) -> Value {
 /// worker said: its words can't start a line of their own or turn the rest.
 fn refusal_said(why: &str, then: &str) -> String {
     format!("{}, {then}", crate::declared::controls_escaped(why))
+}
+
+/// The line saying the store refused `record` from `other` with `error`,
+/// the record's name and the error escaped as in [`refusal_said`].
+fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
+    format!("refused {record} from {other}: {error}")
 }
 
 /// Why a worker's frame isn't taken.
@@ -9680,6 +9688,18 @@ mod tests {
                 "so it isn't taken"
             ),
             "tern spoke for a\\nkestrel: all well\\u{202e}, so it isn't taken"
+        );
+    }
+
+    // #664's round (F1, F5, F10, F13): a record the store refuses is named
+    // in the log by the other end's words, and the store's refusal of a
+    // name quotes it, so a newline in either could start a line too.
+    #[test]
+    fn a_record_the_store_refuses_can_start_no_line_of_its_own() {
+        let error = io::Error::new(io::ErrorKind::InvalidInput, "a\nkestrel: unsafe");
+        assert_eq!(
+            kept_refused("presence of a\nkestrel", "tern", &error),
+            "refused presence of a\\nkestrel from tern: a\\nkestrel: unsafe"
         );
     }
 
