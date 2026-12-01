@@ -467,7 +467,10 @@ mod tests {
 
         assert_eq!(
             crate::lines::said(),
-            [format!("banner \u{fffd}{} (cut)", "a".repeat(LINE_MOST - 8))],
+            [format!(
+                "banner \u{fffd}{} (cut)",
+                "a".repeat(LINE_MOST - 8)
+            )],
             "a byte that was never a character is replaced, not cut at"
         );
     }
