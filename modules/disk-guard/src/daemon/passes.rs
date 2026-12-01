@@ -54,8 +54,15 @@ pub(super) const EMPTIED_LONGEST: f64 = crate::decide::UPKEEP_EVERY;
 /// into the band's reach, or `EMPTIED_LONGEST`, but never less than
 /// `FIRST_REST`. The offers were walked at most `aged` seconds before the
 /// rest starts, so as much is taken off: the disk surveys again no later
-/// than its offers ripen.
-pub(super) fn emptied_rest(offered: &[Offer], band: Band, aged: f64, learned: &Learned) -> f64 {
+/// than its offers ripen. Says too whether enough ever ripens, so the
+/// journal can tell a rest that waits for it from one that rests the
+/// longest for want of it.
+pub(super) fn emptied_rest(
+    offered: &[Offer],
+    band: Band,
+    aged: f64,
+    learned: &Learned,
+) -> (f64, bool) {
     let candidates: Vec<crate::plan::Candidate> = offered
         .iter()
         .map(|offer| offer.candidate.clone())
@@ -63,8 +70,8 @@ pub(super) fn emptied_rest(offered: &[Offer], band: Band, aged: f64, learned: &L
     let ripe = crate::plan::ripens(&candidates, band, RIPE_FOR_A_SURVEY, |class| {
         learned.ratio(class)
     });
-    ripe.map_or(EMPTIED_LONGEST, |seconds| {
-        (seconds - aged).clamp(FIRST_REST, EMPTIED_LONGEST)
+    ripe.map_or((EMPTIED_LONGEST, false), |seconds| {
+        ((seconds - aged).clamp(FIRST_REST, EMPTIED_LONGEST), true)
     })
 }
 
@@ -99,18 +106,21 @@ pub(super) fn survey_spacing(seconds: f64) -> f64 {
 }
 
 /// Ends `watched`'s rest once it reads healthy, and forgets the emptied
-/// hour kept for it in `emptied`, so a restart can't bring back a rest
-/// the guard that kept it had already ended; whether it forgot one, so
-/// the forgetting is saved before a restart reads it.
+/// rest kept for it in `emptied` and its length in `emptied_for`, so a
+/// restart can't bring back a rest the guard that kept it had already
+/// ended; whether it forgot one, so the forgetting is saved before a
+/// restart reads it.
 pub(super) fn healthy_ends_rest(
     watched: &mut Watched,
     emptied: &mut BTreeMap<PathBuf, f64>,
+    emptied_for: &mut BTreeMap<PathBuf, f64>,
 ) -> bool {
     if watched.band != Band::Healthy {
         return false;
     }
     watched.rest = None;
-    emptied.remove(&watched.path).is_some()
+    let forgot_for = emptied_for.remove(&watched.path).is_some();
+    emptied.remove(&watched.path).is_some() || forgot_for
 }
 
 /// Whether a pass due as `decision` on a disk in `band` goes past a
@@ -256,11 +266,17 @@ impl Guard {
 
     /// The rest an earlier guard gave the disk mounted at `path`, left
     /// with nothing to clear, for what's left of it now. A rest that
-    /// ended, or that reads as longer than `EMPTIED_LONGEST`, as a wall
-    /// clock set back would make it, is none.
+    /// ended, or that reads as longer than it was, as a wall clock set
+    /// back would make it, is none; one an earlier guard kept without its
+    /// length is held to `EMPTIED_LONGEST`.
     fn emptied_before(&self, tick: &Tick, path: &Path) -> Option<Rest> {
         let left = self.memory.emptied.get(path)? - tick.wall;
-        (left > 0.0 && left <= EMPTIED_LONGEST).then_some(Rest {
+        let longest = self
+            .memory
+            .emptied_for
+            .get(path)
+            .map_or(EMPTIED_LONGEST, |seconds| seconds.min(EMPTIED_LONGEST));
+        (left > 0.0 && left <= longest).then_some(Rest {
             until: tick.monotonic + left,
             seconds: left,
             band: Band::Filling,
@@ -481,14 +497,17 @@ impl Guard {
                     })
                     && band <= Band::Filling
                     && watched.band == Band::Filling;
+                let ripens = (fell_short && emptied)
+                    .then(|| emptied_rest(&ripening, band, since, &self.memory.learned));
                 watched.rest = fell_short.then(|| {
-                    let seconds = if emptied {
-                        emptied_rest(&ripening, band, since, &self.memory.learned)
-                    } else {
-                        watched.rest.map_or(FIRST_REST, |rest| {
-                            (rest.seconds * 2.0).min(longest_rest(band))
-                        })
-                    };
+                    let seconds = ripens.map_or_else(
+                        || {
+                            watched.rest.map_or(FIRST_REST, |rest| {
+                                (rest.seconds * 2.0).min(longest_rest(band))
+                            })
+                        },
+                        |(seconds, _)| seconds,
+                    );
                     Rest {
                         until: ended + seconds,
                         seconds,
@@ -501,8 +520,23 @@ impl Guard {
                 if let Some(rest) = watched.rest.filter(|rest| rest.emptied) {
                     let until = tick.wall + since + rest.seconds;
                     self.memory.emptied.insert(watched.path.clone(), until);
+                    self.memory
+                        .emptied_for
+                        .insert(watched.path.clone(), rest.seconds);
                 } else {
                     self.memory.emptied.remove(&watched.path);
+                    self.memory.emptied_for.remove(&watched.path);
+                }
+                let rested = ripens.map(|(seconds, ripens)| Line::Rest {
+                    at: tick.wall + since,
+                    path: watched.path.clone(),
+                    seconds,
+                    ripens,
+                });
+                if let Some(line) = rested
+                    && let Err(error) = self.journal.write(&line)
+                {
+                    say!("disk-guard: journalling an emptied disk's rest: {error}");
                 }
             }
         }

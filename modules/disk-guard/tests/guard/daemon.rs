@@ -965,6 +965,30 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
         [1, 2, 2, 2, 3],
         "a filling disk rested other than a minute, then six hours once left with nothing twice"
     );
+    assert_eq!(
+        rests(&home),
+        [(21_600.0, false), (21_600.0, false)],
+        "the journal didn't say each emptied rest was six hours for want of anything ripe"
+    );
+}
+
+/// Each emptied disk's rest `home`'s guard journalled, as how long it
+/// was and whether it waited for what ripens.
+fn rests(home: &Home) -> Vec<(f64, bool)> {
+    home.journal()
+        .iter()
+        .filter(|line| line["event"] == "rest")
+        .map(|line| {
+            (
+                line["seconds"]
+                    .as_f64()
+                    .expect("a rest's line had no seconds"),
+                line["ripens"]
+                    .as_bool()
+                    .expect("a rest's line didn't say if it ripens"),
+            )
+        })
+        .collect()
 }
 
 /// A scratch entry last written `hours` before the wall clock's `begun`,
@@ -1029,6 +1053,13 @@ fn a_filling_disk_left_with_nothing_rests_until_what_it_was_offered_ripens() {
         "an emptied filling disk rested other than until its scratch ripened"
     );
     assert!(!entry.exists(), "the ripened scratch was left");
+    // The pass that took the scratch may rest the disk again, for want of
+    // anything else, so only the first rest is the scratch's.
+    let rested = rests(&home);
+    assert!(
+        matches!(rested.first(), Some(&(seconds, true)) if (7000.0..=7200.0).contains(&seconds)),
+        "the journal didn't say the disk rested about two hours for its scratch: {rested:?}"
+    );
 }
 
 /// How many passes `home`'s guard has journalled.
@@ -1121,10 +1152,13 @@ fn builds_an_owner_left_end_an_emptied_disk_s_rest() {
     guard.step(&dated(begun, emptied), &CALM).unwrap();
     assert_eq!(passes(&home), 2, "the disk wasn't passed over twice");
     assert!(built.exists(), "a held tree's build went");
-    assert_eq!(
-        home.status()["filesystems"][0]["exhausted"],
-        true,
-        "the disk wasn't left with nothing to clear"
+    // The first pass alone has the status say exhausted, so only the
+    // emptied rest's own line tells that the second rests past the wake,
+    // and not the ordinary minutes an owner's end needn't wake.
+    let rested = rests(&home);
+    assert!(
+        matches!(rested.as_slice(), [(seconds, _)] if *seconds > 3600.0),
+        "the second pass didn't rest the disk past the wake as emptied: {rested:?}"
     );
     fs::remove_dir_all(home.root.join("proc/400")).unwrap();
     guard.step(&dated(begun, emptied + 3600.0), &CALM).unwrap();
@@ -1318,6 +1352,41 @@ fn a_kept_hour_or_spacing_dated_ahead_of_the_clock_holds_nothing() {
         passes(),
         3,
         "a kept hour or survey dated ahead of the clock held a filling disk"
+    );
+}
+
+#[test]
+fn a_kept_rest_reading_longer_than_it_was_holds_nothing() {
+    // A wall clock set back after a rest of minutes was kept leaves it
+    // reading as hours, under the six an emptied disk rests at most, and a
+    // guard started then mustn't hold a filling disk that long.
+    let home = Home::new();
+    let passes = || {
+        home.journal()
+            .iter()
+            .filter(|line| line["event"] == "pass")
+            .count()
+    };
+    let (_, at) = emptied_by_a_first_guard(&home);
+    assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    let mut kept = home.memory();
+    let lengths = kept["emptied_for"].as_object_mut().unwrap();
+    assert_eq!(
+        lengths.len(),
+        1,
+        "the first guard kept no emptied rest's length"
+    );
+    // The six hours kept now read as left of a ten-minute rest.
+    for seconds in lengths.values_mut() {
+        *seconds = serde_json::json!(600.0);
+    }
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    let mut next = home.guard(home.config("100%", "100%"));
+    next.step(&at(130.0, 3730.0), &CALM).unwrap();
+    assert_eq!(
+        passes(),
+        3,
+        "a kept rest reading longer than it was held a filling disk"
     );
 }
 

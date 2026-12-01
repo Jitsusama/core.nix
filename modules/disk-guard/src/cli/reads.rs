@@ -412,6 +412,23 @@ fn said(entry: &Value) -> [String; 4] {
                 .as_f64()
                 .map_or_else(String::new, |seconds| format!("in {}", span(seconds))),
         ],
+        // A rest frees nothing, so its size is left empty; its kind says
+        // what it waits for.
+        Some("rest") => [
+            "rested".to_owned(),
+            if entry["ripens"].as_bool().unwrap_or(false) {
+                "ripening"
+            } else {
+                "nothing ripe"
+            }
+            .to_owned(),
+            String::new(),
+            format!(
+                "{} for {}",
+                entry["path"].as_str().unwrap_or("?"),
+                span(entry["seconds"].as_f64().unwrap_or(0.0)),
+            ),
+        ],
         Some("replaced") => [
             "swept".to_owned(),
             "replaced".to_owned(),
