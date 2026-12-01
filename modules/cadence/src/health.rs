@@ -122,7 +122,7 @@ pub const MEASURES: &[Measure] = &[
         key: "code.*.shared-files",
         axis: "organization",
         evidence: HEALTH,
-        says: "files a tenth of the day's changes touched",
+        says: "files a tenth of the day's changes, or the week's newest ten, touched",
         unit: "",
         bar: None,
         floor: 1.0,

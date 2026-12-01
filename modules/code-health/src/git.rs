@@ -111,9 +111,11 @@ pub fn files(
 }
 
 /// Each change merged into `reference`'s own line since `since`, in Unix
-/// seconds, or its newest `fewest` when fewer merged since: each merge on
-/// its first-parent line, and the earliest author time of the commits it
-/// brought in. A change merged by a squash or a
+/// seconds, or, when some but fewer than `fewest` did, its newest `fewest`
+/// since `back`: each merge on its first-parent line, and the earliest
+/// author time of the commits it brought in. A line nothing merged into
+/// since `since` gives none, so one gone quiet is no longer judged by its
+/// old merges. A change merged by a squash or a
 /// fast-forward leaves no merge, so it isn't counted. Each is titled by its
 /// body's first line, where a pull request's merge keeps the request's
 /// title, or by its subject when the body is empty.
@@ -121,32 +123,33 @@ pub fn merged(
     checkout: &str,
     reference: &str,
     since: i64,
+    back: i64,
     fewest: usize,
 ) -> Result<Vec<Merged>, String> {
-    let lately = merges(checkout, reference, &format!("--since=@{since}"))?;
-    if lately.len() >= fewest {
+    let lately = merges(checkout, reference, since, None)?;
+    if lately.is_empty() || lately.len() >= fewest {
         return Ok(lately);
     }
-    merges(checkout, reference, &format!("--max-count={fewest}"))
+    // A wider read that fails leaves the day's own merges to say the day,
+    // as they did before any was widened.
+    Ok(merges(checkout, reference, back, Some(fewest)).unwrap_or(lately))
 }
 
-/// Each change merged into `reference`'s own line, of those `span`, a
-/// `git log` limit, gives.
-fn merges(checkout: &str, reference: &str, span: &str) -> Result<Vec<Merged>, String> {
+/// Each change merged into `reference`'s own line since `since`, the newest
+/// `most` of them when given.
+fn merges(
+    checkout: &str,
+    reference: &str,
+    since: i64,
+    most: Option<usize>,
+) -> Result<Vec<Merged>, String> {
+    let since = format!("--since=@{since}");
+    let most = most.map(|most| format!("--max-count={most}"));
     let format = "--format=%H%x09%ct%x09%P%x09%s%x09%b";
-    let log = git(
-        checkout,
-        &[
-            "log",
-            "-z",
-            "--first-parent",
-            "--merges",
-            span,
-            format,
-            reference,
-        ],
-        None,
-    )?;
+    let mut asked = vec!["log", "-z", "--first-parent", "--merges", &since];
+    asked.extend(most.as_deref());
+    asked.extend([format, reference]);
+    let log = git(checkout, &asked, None)?;
     let mut merged = Vec::new();
     for record in String::from_utf8_lossy(&log).split('\0') {
         let mut parts = record.splitn(5, '\t');
@@ -392,7 +395,7 @@ mod tests {
             ],
         );
         let checkout = path.to_str().expect("the folder's path isn't text");
-        let timed = merged(checkout, "main", START + 1_500, 0).expect("the merges weren't read");
+        let timed = merged(checkout, "main", START + 1_500, 0, 0).expect("the merges weren't read");
         assert_eq!(timed.len(), 1, "not one merge: {timed:?}");
         assert_eq!(
             (
@@ -408,35 +411,58 @@ mod tests {
             ["notes.md"],
             "the merge's files weren't what it brought, without main's meanwhile"
         );
-        let later = merged(checkout, "main", START + 6_000, 0).expect("the merges weren't read");
+        let later = merged(checkout, "main", START + 6_000, 0, 0).expect("the merges weren't read");
         assert!(
             later.is_empty(),
             "a merge before the day was read: {later:?}"
         );
-        let quiet = merged(checkout, "main", START + 6_000, 2).expect("the merges weren't read");
-        assert_eq!(
-            quiet
-                .iter()
-                .map(|one| one.title.as_str())
-                .collect::<Vec<_>>(),
-            ["Show the change"],
-            "a quiet day didn't read the newest merges, and only merges, before it"
-        );
-        for (at, name) in [(7_000, "second"), (8_000, "third")] {
+    }
+
+    #[test]
+    fn a_quiet_day_reads_its_newest_merges_since_its_floor() {
+        let folder = tempfile::tempdir().expect("no folder for the repository");
+        let path = folder.path();
+        let empty = ["commit", "-q", "--allow-empty", "-m"];
+        commit_at(path, 1_000, &["init", "-q", "-b", "main"]);
+        commit_at(path, 1_000, &[empty.as_slice(), &["start"]].concat());
+        commit_at(path, 1_500, &[empty.as_slice(), &["no merge"]].concat());
+        for (at, name) in [
+            (2_000, "one"),
+            (3_000, "two"),
+            (4_000, "three"),
+            (5_000, "four"),
+        ] {
             commit_at(path, at, &["checkout", "-q", "-b", name]);
             commit_at(path, at, &[empty.as_slice(), &[name]].concat());
             commit_at(path, at, &["checkout", "-q", "main"]);
-            let title = format!("Merge {name}");
-            commit_at(path, at, &["merge", "-q", "--no-ff", "-m", &title, name]);
+            commit_at(path, at, &["merge", "-q", "--no-ff", "-m", name, name]);
         }
-        let newest = merged(checkout, "main", START + 9_000, 2).expect("the merges weren't read");
+        let checkout = path.to_str().expect("the folder's path isn't text");
+        let read = |since: i64, back: i64, fewest| -> Vec<String> {
+            merged(checkout, "main", START + since, START + back, fewest)
+                .expect("the merges weren't read")
+                .into_iter()
+                .map(|one| one.title)
+                .collect()
+        };
         assert_eq!(
-            newest
-                .iter()
-                .map(|one| one.title.as_str())
-                .collect::<Vec<_>>(),
-            ["Merge third", "Merge second"],
-            "a quiet day didn't read just its newest merges"
+            read(4_500, 0, 3),
+            ["four", "three", "two"],
+            "a day of one merge wasn't read as the newest three, and merges alone"
+        );
+        assert_eq!(
+            read(4_500, 3_500, 3),
+            ["four", "three"],
+            "a quiet day was read past its floor"
+        );
+        assert!(
+            read(5_500, 0, 3).is_empty(),
+            "a day with no merge was judged by older ones"
+        );
+        assert_eq!(
+            read(2_500, 0, 2),
+            ["four", "three", "two"],
+            "a day of as many merges as asked wasn't read whole, as before"
         );
     }
 
