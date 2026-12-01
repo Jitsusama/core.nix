@@ -29350,12 +29350,25 @@ esac
             state: places.join("state"),
         };
         let scratch = sharing.scratch.clone();
+        // Shared with tern, as a far run's quest must be; UNSHRD is
+        // shared with osprey alone.
+        for quest in [
+            "QEST-20261201-FARAWY",
+            "QEST-20261201-LINKED",
+            "QEST-20261201-LNKTMP",
+            "QEST-20261201-PERSON",
+        ] {
+            shares_quest(&sharing, quest, &["tern"]);
+        }
+        shares_quest(&sharing, "QEST-20261201-UNSHRD", &["osprey"]);
         let store = Memory::default();
+        // Its presence, which its own process writes, claims another
+        // quest than pi's record of it says it works.
         store.start_here(
             "s-asker",
             json!({"session": "s-asker", "addresses": ["ASKER1"], "groups": [],
                    "busy": false, "state": "listening", "fence": "strict",
-                   "quest": "QEST-20261201-HARBOR",
+                   "quest": "QEST-20261201-CLAIMS",
                    "at": jiff::Timestamp::now().to_string(),
                    "owner": {"pid": 7001, "startTicks": started_at(7001)}}),
             true,
@@ -29370,16 +29383,20 @@ esac
         );
         declares_launcher(&socket, Some(SAYS_WHOSE));
         asks_below(&socket, 7001);
+        works(&socket, "s-asker", "QEST-20261201-HARBOR");
         let says = "echo \"it writes in ${TMPDIR-nowhere}\"";
         let in_scratch = |out: &[u8]| {
             String::from_utf8_lossy(out).contains(&scratch.display().to_string())
         };
-        let unproved = run_through(socket.clone(), run_of("skiff", says))
+        let mut unproved = run_of("skiff", says);
+        unproved.quest = Some("QEST-20261201-OTHERS".to_owned());
+        let unproved = run_through(socket.clone(), unproved)
             .await
             .expect("an agent's runs here");
         assert!(
-            !in_scratch(&unproved.out),
-            "where no session is proved to ask, no quest's scratch is its own"
+            !in_scratch(&unproved.out) && !scratch.join("QEST-20261201-OTHERS").exists(),
+            "where no session is proved to ask, no quest's scratch is its own, \
+             whatever quest the ask names"
         );
         holds_log(&socket, 7001, "s-asker");
         let mut forged = run_of("skiff", says);
@@ -29394,13 +29411,14 @@ esac
                 "the fence runs for s-asker{SIGNS}\nit writes in {}\n",
                 harbor.display()
             ),
-            "the run is told the scratch of the quest the session proved to ask \
-             works, whatever quest the ask names"
+            "the run is told the scratch of the quest pi's record says the \
+             session proved to ask works, whatever its presence or the ask names"
         );
         assert!(harbor.is_dir(), "and that folder is made");
         assert!(
-            !scratch.join("QEST-20261201-OTHERS").exists(),
-            "the quest the ask named is never made"
+            !scratch.join("QEST-20261201-OTHERS").exists()
+                && !scratch.join("QEST-20261201-CLAIMS").exists(),
+            "no quest the ask or the presence named is made"
         );
         // A link another machine dialled runs as no agent here, and its
         // node says the quest of the session it proved asks.
@@ -29413,10 +29431,10 @@ esac
             far
         };
         let strict = Some(By::Agent(crate::declared::Kind::Strict));
-        let far = run_through(socket.clone(), relayed("QEST-20261201-FAR", strict))
+        let far = run_through(socket.clone(), relayed("QEST-20261201-FARAWY", strict))
             .await
             .expect("a run relayed from another machine runs here");
-        let there = scratch.join("QEST-20261201-FAR").join("tmp");
+        let there = scratch.join("QEST-20261201-FARAWY").join("tmp");
         assert_eq!(
             String::from_utf8_lossy(&far.out),
             format!(
@@ -29428,29 +29446,79 @@ esac
         );
         assert!(there.is_dir(), "and that folder is made");
         let outside = dir.path().join("outside");
+        let beyond = dir.path().join("beyond");
         fs::create_dir_all(&outside).expect("made");
+        fs::create_dir_all(&beyond).expect("made");
         std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED"))
             .expect("linked");
-        for quest in ["../escaped", ".carrying", "QEST-20261201-LINKED"] {
+        let linked_tmp = scratch.join("QEST-20261201-LNKTMP");
+        fs::create_dir_all(&linked_tmp).expect("made");
+        std::os::unix::fs::symlink(&beyond, linked_tmp.join("tmp")).expect("linked");
+        for quest in [
+            "",
+            "../escaped",
+            ".carrying",
+            "QEST-20261201-LINKED",
+            "QEST-20261201-LNKTMP",
+            "QEST-20261201-UNSHRD",
+            "QEST-20261201-NEVERS",
+        ] {
             let astray = run_through(socket.clone(), relayed(quest, strict))
                 .await
                 .expect("it runs, told no scratch");
+            let out = String::from_utf8_lossy(&astray.out);
             assert!(
-                !in_scratch(&astray.out),
-                "{quest} names no scratch of its own: {}",
-                String::from_utf8_lossy(&astray.out)
+                out.contains("it writes in ") && !in_scratch(&astray.out),
+                "{quest:?} names no scratch of its own shared with tern: {out}"
             );
+            assert_eq!(astray.ended, Some(Ran::Exited(0)), "{quest:?} still runs");
         }
         assert!(
-            !outside.join("tmp").exists() && !places.join("escaped").exists(),
+            fs::read_dir(&outside).expect("it reads").next().is_none()
+                && fs::read_dir(&beyond).expect("it reads").next().is_none()
+                && !places.join("escaped").exists()
+                && !scratch.join("tmp").exists(),
             "nothing is made through a link or a path"
         );
-        let person = run_through(socket.clone(), relayed("QEST-20261201-OWN", None))
+        assert!(
+            !scratch.join("QEST-20261201-UNSHRD").exists()
+                && !scratch.join("QEST-20261201-NEVERS").exists(),
+            "nor for a quest not shared with the machine asking"
+        );
+        let person = run_through(socket.clone(), relayed("QEST-20261201-PERSON", None))
             .await
             .expect("the person's run from tern runs");
         assert!(
-            !in_scratch(&person.out) && !scratch.join("QEST-20261201-OWN").exists(),
+            !in_scratch(&person.out) && !scratch.join("QEST-20261201-PERSON").exists(),
             "the person's run, through no fence, keeps the node's own temporary folder"
+        );
+        // The record of runs keeps each run's quest, the folder it was
+        // told, and why one was refused.
+        let kept: Vec<Value> = fs::read_to_string(socket.with_file_name("runs.jsonl"))
+            .expect("the runs are kept")
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).expect("a line is JSON"))
+            .filter(|line| line.get("command").is_some())
+            .collect();
+        let said =
+            |line: &Value, key: &str| line.get(key).and_then(Value::as_str).map(str::to_owned);
+        assert_eq!(
+            (said(&kept[1], "quest"), said(&kept[1], "temporary")),
+            (
+                Some("QEST-20261201-HARBOR".to_owned()),
+                Some(harbor.display().to_string())
+            ),
+            "the proved run keeps its quest and the folder it was told"
+        );
+        assert_eq!(
+            said(&kept[2], "temporary"),
+            Some(there.display().to_string()),
+            "as the far run does"
+        );
+        assert!(
+            said(&kept[7], "untemporary").is_some_and(|why| why.contains("LNKTMP")),
+            "and a refused folder keeps why: {}",
+            kept[7]
         );
         drop(stop);
         node.await
