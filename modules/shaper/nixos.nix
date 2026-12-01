@@ -104,6 +104,11 @@ let
   # machine may be the house on several networks (house any round 2's
   # F12 and F15).
   unaddressed = lib.filter (house: house.from == [ ]) houses;
+  # The two rules that mark unmarked bulk CS1 on the way out, which
+  # jitsusama.shaper.marks turns off; the module's checks hold that off
+  # leaves every other line of shaper.nft as it is.
+  marking = import ./marking.nix;
+  rules = builtins.readFile ./shaper.nft;
 in
 {
   imports = [
@@ -382,9 +387,34 @@ in
     '';
   };
 
+  options.jitsusama.shaper.marks = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether bulk that carries no mark of its own leaves as CS1. On, the
+      default, the firewall marks each packet of a bulk connection whose
+      DSCP is unset (CS0) as CS1 on the way out, over IPv4 and IPv6, so
+      Wi-Fi sends it in its background queue, behind Joel's own; a mark a
+      program set is kept. Off, those two rules are left out and nothing
+      else changes: bulk leaves unmarked, in the best-effort queue, and the
+      priority the shaper's queues sort by is set the same either way. Its
+      effect is read at the radio and past it: the card's per-queue byte
+      counts (the TXQs table of `iw dev <link> station dump -v`, by TID,
+      background being TIDs 1 and 2 and best effort 0 and 3), where bulk
+      moves from background to best effort when it's off, and another
+      machine's upload
+      beside the labelled bulk, which runs faster only if a hop past the
+      card honours the mark.
+    '';
+  };
+
   config.networking.nftables.tables.shaper = {
     family = "inet";
-    content = builtins.readFile ./shaper.nft;
+    content =
+      if config.jitsusama.shaper.marks then
+        rules
+      else
+        lib.replaceStrings (map (rule: "  ${rule}\n") marking) (map (_: "") marking) rules;
   };
 
   # The ruleset is checked as it builds, against a kernel built as a
