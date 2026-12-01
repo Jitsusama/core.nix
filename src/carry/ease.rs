@@ -2748,7 +2748,7 @@ pub(super) mod tests {
             machine("osprey", 20.0),
             unheard(a_room("tern", 4.6)),
         ];
-        for n in 0..MOST_REFUSALS_TOLD {
+        for n in 0..MOST_REFUSALS_TOLD + 2 {
             let mut room = a_room(&format!("cloud{n}"), 4.6);
             room.declared
                 .as_mut()
@@ -2769,8 +2769,12 @@ pub(super) mod tests {
         let first = " while osprey has room; \"tern passed over, as it hasn't said its room \
                      lately\"; ";
         assert!(
-            why.contains(first),
-            "the room passed over is said first: {why}"
+            why.contains(&format!("{first}\"cloud")),
+            "the room passed over is said first, then the rooms refusing: {why}"
+        );
+        assert!(
+            why.ends_with("; 2 more"),
+            "the note is said outside the cap, so only the rooms past it are counted: {why}"
         );
     }
 
