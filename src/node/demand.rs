@@ -1051,11 +1051,13 @@ mod tests {
         // sends no work to the machines it keeps work off.
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o666)).expect("set");
         std::fs::write(&file, "").expect("emptied");
-        assert_eq!(
-            demand.tainted().keys().collect::<Vec<_>>(),
-            ["wren"],
-            "a file anyone may write is refused, keeping what it said last"
-        );
+        for _ in 0..2 {
+            assert_eq!(
+                demand.tainted().keys().collect::<Vec<_>>(),
+                ["wren"],
+                "a file anyone may write is refused, keeping what is held, read as often"
+            );
+        }
         // Read again, it says nothing, which may be a write caught
         // part-way: what it lifts holds until a read finds it unchanged.
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
@@ -1073,7 +1075,7 @@ mod tests {
         std::fs::remove_file(&file).expect("removed");
         assert!(
             !demand.tainted().is_empty(),
-            "taken away, it lifts at the next read"
+            "taken away, it lifts nothing at the read that finds it gone"
         );
         assert!(
             demand.tainted().is_empty(),

@@ -591,6 +591,30 @@ mod tests {
         );
     }
 
+    // A file a tool writes afresh at each read, as with a header saying
+    // when, never read the same twice, so no line ever left it.
+    #[test]
+    fn a_line_gone_two_reads_running_is_taken_out_whatever_else_changed() {
+        fn read(filing: &mut Filing, said: &str) -> Vec<String> {
+            let lines = said.lines().filter(|line| !line.starts_with('#'));
+            filing.read(said, lines.map(str::to_owned))
+        }
+        let mut filing = Filing::default();
+        assert!(read(&mut filing, "# at 1\ntern\nskiff\n").is_empty());
+        let _tern = filing.names("tern".to_owned());
+        let _skiff = filing.names("skiff".to_owned());
+
+        assert!(
+            read(&mut filing, "# at 2\ntern\n").is_empty(),
+            "gone at one read only, it may be coming back"
+        );
+        assert_eq!(
+            read(&mut filing, "# at 3\ntern\n"),
+            ["skiff"],
+            "gone two reads running, it is taken out, though the rest changed"
+        );
+    }
+
     #[tokio::test]
     async fn a_links_file_that_cant_be_read_takes_nothing_out() {
         use std::os::unix::fs::PermissionsExt as _;

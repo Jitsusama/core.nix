@@ -922,9 +922,64 @@ fn the_taints_file_keeps_work_off_a_machine_till_its_line_goes() {
     fs::write(&taints, "# shown now\n").expect("written");
     on_it.tolerates.clear();
     assert!(
-        placed(&on_it),
-        "its line gone, it takes work again with no restart"
+        !placed(&on_it),
+        "its line gone at one read, which may have caught a write part-way, it waits"
     );
+    assert!(
+        placed(&on_it),
+        "read again unchanged, it takes work again with no restart"
+    );
+}
+
+// A taints file refused as the node started keeps work off every machine,
+// so one made for work nowhere else takes would be held off it too, and
+// let go unused, at each start until the file can be read.
+#[tokio::test]
+async fn no_machine_is_made_while_the_taints_file_was_never_read() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let taints = dir.path().join("vias-taints");
+    fs::write(&taints, "harbour unshown not yet shown\n").expect("written");
+    fs::set_permissions(&taints, fs::Permissions::from_mode(0o666)).expect("set");
+    let mut given = bare("/nowhere/steer".into(), None);
+    given.demand = demand::Given {
+        taints: Some(taints.clone()),
+        ..demand::Given::default()
+    };
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let (to_dial, _) = mpsc::unbounded_channel();
+    let (shared, _) = Shared::of(
+        Memory::default(),
+        (membership.hello(), "/nowhere/node".into()),
+        given,
+        to_dial,
+    );
+    let start = || Start {
+        title: None,
+        owner: None,
+        work: work(Vec::new()),
+        folder: None,
+        command: vec!["pi".to_owned()],
+        may_cost: true,
+        carries: false,
+        once: None,
+        strict: false,
+    };
+    for refused in [
+        shared
+            .start_on_free(start(), "nowhere".to_owned(), None)
+            .await,
+        shared.start_on_made(start(), &[], None).await,
+    ] {
+        let why = refused.expect_err("no machine is made");
+        assert!(
+            why.contains("the taints file"),
+            "it says the taints file holds it: {why}"
+        );
+    }
 }
 
 /// A way in to wren, whose far end says its hello, that it holds nothing,
