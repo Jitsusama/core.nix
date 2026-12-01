@@ -7123,9 +7123,11 @@ impl<S: Store> Shared<S> {
     /// linked machine `from` asks for `cell`, whose start that node's book
     /// says it is: only from this node's own process or the person's, as
     /// a link's end is, and only where this node's book let the start go
-    /// ahead as an agent's relayed from `from` and landed here, so no
-    /// machine ends the person's start, one asked here, or another
-    /// machine's. It ends as the person's own end does, and each is said,
+    /// ahead as relayed from `from` and landed here: an agent's, or the
+    /// person's over a link its key proved, as [`Self::relayed_start`]
+    /// books it, so no machine ends a start asked here, another
+    /// machine's, or one relayed over a link no key proved (ISXEG8,
+    /// 3305003f). It ends as the person's own end does, and each is said,
     /// with its hold, cell and relaying machine. Where `orphaned` says the
     /// cell has ended and its orchestrator asks in its place, it ends only
     /// as [`orphan_barred`] lets it, and its quest and the orchestrator's
@@ -7145,8 +7147,9 @@ impl<S: Store> Shared<S> {
         // end does; where they run as that account they may signal any
         // hold themselves, so taking their ask gains them nothing. Where a
         // person works, the node's own process and the person's login are
-        // taken, and a start one of them relayed is never booked as an
-        // agent's, so none of its ends is found below.
+        // taken, as a link's end is, and a start one of them relayed is
+        // found below only where a link's key proved the machine it was
+        // booked from.
         if !(self.processes.is_unattended() || asker::relays(self.client, by)) {
             eprintln!("{from:?} asked to end {held:?} for {cell:?}, refused: asked by {by}");
             return Err(format!(
@@ -7159,7 +7162,7 @@ impl<S: Store> Shared<S> {
         if relayed.as_deref() != Some(from) {
             eprintln!("{from:?} asked to end {held:?} for {cell:?}, refused: not its start");
             return Err(format!(
-                "{} ends {held} for its starter only where it took it as an agent's start \
+                "{} ends {held} for its starter only where it took it as a start \
                  relayed from {from}, and its book says no such start landed as it",
                 self.machine
             ));
@@ -7309,7 +7312,8 @@ impl<S: Store> Shared<S> {
                 // The cell this node's book names as the start's own, as
                 // proved asking here, ends it where it went, and the
                 // machine holding it takes that only where it booked the
-                // start as an agent's relayed from here.
+                // start as relayed from here. The book names no starter of
+                // the person's start, so no cell ends one of theirs.
                 hold::end::Asker::Session(address)
                     if self.starts.starters().of(machine, held) == Some(address.as_str()) =>
                 {
@@ -10927,11 +10931,37 @@ impl<S: Store> Shared<S> {
             None => None,
         };
         let fence = Self::persons_relay_fence(&asked);
+        // Booked as relayed from `from` only over a link its key proved,
+        // so that machine alone may end it for the cell its own book
+        // names as an agent starting it ([`Self::end_start`]): where a
+        // person works an agent's start sent from afar lands as the
+        // person's, and one parked before its program ran would otherwise
+        // outlive every end but the person's here. The person's start is
+        // never refused by the book, so this admits it.
+        let booked = proven.then(|| {
+            self.starts.admit(starts::Kept {
+                relayed_from: Some(from.to_owned()),
+                ..starts::Kept::asked(now, by, &asked)
+            })
+        });
         let started = match self.here(asked, fence).await {
             Ok(Response::Started(started)) => Ok(started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
         };
+        match booked {
+            Some(Ok(admitted)) => {
+                let landed = started
+                    .as_ref()
+                    .map(|started| (started.machine.clone(), started.held.clone()))
+                    .map_err(Clone::clone);
+                self.starts.keep(admitted, landed, 0);
+            }
+            Some(Err(why)) => {
+                eprintln!("a start relayed from {from:?} isn't booked from it: {why}");
+            }
+            None => {}
+        }
         if let Some(lead) = lead {
             lead.ends(jiff::Timestamp::now().as_millisecond(), &started);
         }

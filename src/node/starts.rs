@@ -196,8 +196,9 @@ pub struct Kept {
     )]
     pub declared: Option<crate::placement::DeclaredFence>,
     /// The machine whose node relayed it here, where it was taken as an
-    /// agent's start relayed from there: the one machine that may end
-    /// it for the cell its own book names as starting it.
+    /// agent's start relayed from there, or as the person's over a link
+    /// its key proved: the one machine that may end it for the cell its
+    /// own book names as starting it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relayed_from: Option<String>,
     /// What its cell is called on the map in place of its window's name,
@@ -1027,9 +1028,11 @@ impl Starts {
                 continue;
             };
             let landed = (machine.clone(), held.clone());
-            match &one.started_by {
-                Some(by) => starters.insert(landed, by.clone()),
-                None => starters.remove(&landed),
+            // Only an agent's start names its starter, so no cell ends a
+            // start booked as the person's, whatever its line says.
+            match (&one.started_by, one.by) {
+                (Some(by), By::Agent(_)) => starters.insert(landed, by.clone()),
+                _ => starters.remove(&landed),
             };
         }
         Starters(starters)
@@ -1057,9 +1060,9 @@ impl Starts {
     }
 
     /// The machine that relayed the newest start the book keeps as `held`
-    /// landed on `here`, where that start was an agent's it let go ahead
-    /// as relayed from there: none for the person's, one refused, one
-    /// that landed elsewhere, or one asked here.
+    /// landed on `here`, where it let that start go ahead as relayed from
+    /// there, an agent's or the person's: none for one refused, one that
+    /// landed elsewhere, or one asked here.
     #[must_use]
     pub fn relayed_from(&self, held: &str, here: &str) -> Option<String> {
         self.lock()
@@ -1068,7 +1071,7 @@ impl Starts {
             .rev()
             .find(|one| one.held.as_deref() == Some(held))
             .filter(|one| one.machine.as_deref() == Some(here))
-            .filter(|one| matches!(one.by, By::Agent(_)) && one.refused.is_none())
+            .filter(|one| one.refused.is_none())
             .and_then(|one| one.relayed_from.clone())
     }
 

@@ -529,7 +529,7 @@ pub(super) async fn answer(
 /// Hands the end the other end, the machine `from`, asks of the session
 /// held here as `held`, for `cell`, whose start it is by `from`'s book,
 /// to this machine's node at `node`, which ends it only where it booked
-/// that start as an agent's relayed from `from`; where `orphaned` says
+/// that start as relayed from `from`; where `orphaned` says
 /// `cell` has ended, for the orchestrator it names, as that node judges.
 pub(super) async fn end_start(
     node: PathBuf,
