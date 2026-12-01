@@ -196,8 +196,9 @@ pub struct Kept {
     )]
     pub declared: Option<crate::placement::DeclaredFence>,
     /// The machine whose node relayed it here, where it was taken as an
-    /// agent's start relayed from there: the one machine that may end
-    /// it for the cell its own book names as starting it.
+    /// agent's start relayed from there, or as the person's over a link
+    /// its key proved: the one machine that may end it for the cell its
+    /// own book names as starting it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relayed_from: Option<String>,
     /// What its cell is called on the map in place of its window's name,
@@ -1027,9 +1028,11 @@ impl Starts {
                 continue;
             };
             let landed = (machine.clone(), held.clone());
-            match &one.started_by {
-                Some(by) => starters.insert(landed, by.clone()),
-                None => starters.remove(&landed),
+            // Only an agent's start names its starter, so no cell ends a
+            // start booked as the person's, whatever its line says.
+            match (&one.started_by, one.by) {
+                (Some(by), By::Agent(_)) => starters.insert(landed, by.clone()),
+                _ => starters.remove(&landed),
             };
         }
         Starters(starters)
@@ -1057,9 +1060,9 @@ impl Starts {
     }
 
     /// The machine that relayed the newest start the book keeps as `held`
-    /// landed on `here`, where that start was an agent's it let go ahead
-    /// as relayed from there: none for the person's, one refused, one
-    /// that landed elsewhere, or one asked here.
+    /// landed on `here`, where it let that start go ahead as relayed from
+    /// there, an agent's or the person's: none for one refused, one that
+    /// landed elsewhere, or one asked here.
     #[must_use]
     pub fn relayed_from(&self, held: &str, here: &str) -> Option<String> {
         self.lock()
@@ -1068,7 +1071,7 @@ impl Starts {
             .rev()
             .find(|one| one.held.as_deref() == Some(held))
             .filter(|one| one.machine.as_deref() == Some(here))
-            .filter(|one| matches!(one.by, By::Agent(_)) && one.refused.is_none())
+            .filter(|one| one.refused.is_none())
             .and_then(|one| one.relayed_from.clone())
     }
 
@@ -2097,6 +2100,31 @@ mod tests {
         asked(By::Agent(Kind::Fence), Some(cell), at)
     }
 
+    // ISXEG8 (3305003f): a node asks another to end a start for its
+    // starter only where its own book says that cell started it as an
+    // agent, so a start booked as the person's names no starter, whatever
+    // its line says, even where an agent's start was held under its id
+    // before it.
+    #[test]
+    fn a_persons_start_names_no_starter_whatever_its_line_says() {
+        let (dir, starts) = book();
+        started(&starts, asked(By::Person, Some("OSPREY"), NOW), "h-1");
+        started(&starts, agent("OSPREY", NOW), "h-2");
+        started(&starts, agent("OSPREY", NOW), "h-3");
+        started(&starts, asked(By::Person, Some("OSPREY"), NOW), "h-3");
+        let again = Starts::at(dir.path().join("starts.jsonl"));
+        for read in [&starts, &again] {
+            let starters = read.starters();
+            assert_eq!(starters.of("kestrel", "h-1"), None, "the person's");
+            assert_eq!(starters.of("kestrel", "h-2"), Some("OSPREY"));
+            assert_eq!(
+                starters.of("kestrel", "h-3"),
+                None,
+                "the person's start, the newest held as h-3"
+            );
+        }
+    }
+
     fn book() -> (tempfile::TempDir, Starts) {
         let dir = tempfile::tempdir().expect("a folder");
         let starts = Starts::at(dir.path().join("starts.jsonl"));
@@ -2391,11 +2419,13 @@ mod tests {
         }
     }
 
-    // A starter's end from afar is taken only for an agent's start the
-    // book let go ahead as relayed from the asking machine, and landed
-    // here, the newest under its id winning, after a start again too.
+    // A starter's end from afar is taken only for a start the book let go
+    // ahead as relayed from the asking machine, and landed here, the
+    // newest under its id winning, after a start again too: the person's
+    // too, booked so where a link's key proved the machine relaying it
+    // (ISXEG8, 3305003f), since that machine alone may end it.
     #[test]
-    fn the_book_names_the_machine_that_relayed_an_agents_start_here() {
+    fn the_book_names_the_machine_that_relayed_a_start_here() {
         let (dir, starts) = book();
         let relayed = |by, from: &str| Kept {
             relayed_from: Some(from.to_owned()),
@@ -2420,7 +2450,11 @@ mod tests {
                 None,
                 "it landed elsewhere"
             );
-            assert_eq!(read.relayed_from("h-2", "kestrel"), None, "the person's");
+            assert_eq!(
+                read.relayed_from("h-2", "kestrel").as_deref(),
+                Some("wren"),
+                "the person's"
+            );
             assert_eq!(read.relayed_from("h-3", "kestrel"), None, "asked here");
             assert_eq!(read.relayed_from("h-4", "kestrel"), None, "the newest");
             assert_eq!(read.relayed_from("h-5", "kestrel"), None, "none landed");

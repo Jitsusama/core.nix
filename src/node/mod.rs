@@ -7143,9 +7143,11 @@ impl<S: Store> Shared<S> {
     /// linked machine `from` asks for `cell`, whose start that node's book
     /// says it is: only from this node's own process or the person's, as
     /// a link's end is, and only where this node's book let the start go
-    /// ahead as an agent's relayed from `from` and landed here, so no
-    /// machine ends the person's start, one asked here, or another
-    /// machine's. It ends as the person's own end does, and each is said,
+    /// ahead as relayed from `from` and landed here: an agent's, or the
+    /// person's over a link its key proved, as [`Self::relayed_start`]
+    /// books it, so no machine ends a start asked here, another
+    /// machine's, or one relayed over a link no key proved (ISXEG8,
+    /// 3305003f). It ends as the person's own end does, and each is said,
     /// with its hold, cell and relaying machine. Where `orphaned` says the
     /// cell has ended and its orchestrator asks in its place, it ends only
     /// as [`orphan_barred`] lets it, and its quest and the orchestrator's
@@ -7165,8 +7167,9 @@ impl<S: Store> Shared<S> {
         // end does; where they run as that account they may signal any
         // hold themselves, so taking their ask gains them nothing. Where a
         // person works, the node's own process and the person's login are
-        // taken, and a start one of them relayed is never booked as an
-        // agent's, so none of its ends is found below.
+        // taken, as a link's end is, and a start one of them relayed is
+        // found below only where a link's key proved the machine it was
+        // booked from.
         if !(self.processes.is_unattended() || asker::relays(self.client, by)) {
             eprintln!("{from:?} asked to end {held:?} for {cell:?}, refused: asked by {by}");
             return Err(format!(
@@ -7179,7 +7182,7 @@ impl<S: Store> Shared<S> {
         if relayed.as_deref() != Some(from) {
             eprintln!("{from:?} asked to end {held:?} for {cell:?}, refused: not its start");
             return Err(format!(
-                "{} ends {held} for its starter only where it took it as an agent's start \
+                "{} ends {held} for its starter only where it took it as a start \
                  relayed from {from}, and its book says no such start landed as it",
                 self.machine
             ));
@@ -7329,7 +7332,8 @@ impl<S: Store> Shared<S> {
                 // The cell this node's book names as the start's own, as
                 // proved asking here, ends it where it went, and the
                 // machine holding it takes that only where it booked the
-                // start as an agent's relayed from here.
+                // start as relayed from here. The book names no starter of
+                // the person's start, so no cell ends one of theirs.
                 hold::end::Asker::Session(address)
                     if self.starts.starters().of(machine, held) == Some(address.as_str()) =>
                 {
@@ -10947,11 +10951,46 @@ impl<S: Store> Shared<S> {
             None => None,
         };
         let fence = Self::persons_relay_fence(&asked);
+        // Booked as relayed from `from` only over a link its key proved,
+        // so that machine alone may end it for the cell its own book
+        // names as an agent starting it ([`Self::end_start`]): where a
+        // person works an agent's start sent from afar lands as the
+        // person's, and one parked before its program ran would otherwise
+        // outlive every end but the person's here. Booked as the person's
+        // whoever was judged to relay it, the node's own process too, so
+        // it counts toward no agent's limit and is never refused, as no
+        // start on this path ever was.
+        let booked = proven.then(|| {
+            // No fence declared is kept, as for every relayed start,
+            // since the machine that relayed it weighed it.
+            self.starts.admit(starts::Kept {
+                relayed_from: Some(from.to_owned()),
+                declared: None,
+                ..starts::Kept::asked(now, By::Person, &asked)
+            })
+        });
         let started = match self.here(asked, fence).await {
             Ok(Response::Started(started)) => Ok(started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
         };
+        match booked {
+            Some(Ok(admitted)) => {
+                let landed = started
+                    .as_ref()
+                    .map(|started| (started.machine.clone(), started.held.clone()))
+                    .map_err(Clone::clone);
+                self.starts.keep(admitted, landed, 0);
+            }
+            // The book refuses the person's line nothing today, so this
+            // is said only should it come to. The start goes ahead with
+            // its line kept as refused, which `relayed_from` passes over,
+            // so no machine ends it from afar, as before any was booked.
+            Some(Err(why)) => {
+                eprintln!("a start relayed from {from:?} isn't booked from it: {why}");
+            }
+            None => {}
+        }
         if let Some(lead) = lead {
             lead.ends(jiff::Timestamp::now().as_millisecond(), &started);
         }
@@ -16764,13 +16803,12 @@ esac
             cell: "HARBOR".to_owned(),
         };
 
+        let refused = ask(socket.clone(), end("tern")).await;
+        let not_terns = "skiff ends e0d4 for its starter only where it took it as a start \
+                         relayed from tern, and its book says no such start landed as it";
         assert_eq!(
-            ask(socket.clone(), end("tern")).await,
-            Err(
-                "skiff ends e0d4 for its starter only where it took it as an agent's start \
-                 relayed from tern, and its book says no such start landed as it"
-                    .to_owned()
-            ),
+            refused,
+            Err(not_terns.to_owned()),
             "wren relayed it, not tern"
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
@@ -16787,6 +16825,154 @@ esac
             !runs(holder) && !runs(program),
             "its holder and program are gone"
         );
+    }
+
+    // ISXEG8 (3305003f): where a person works, a link's end relays as the
+    // person, so an agent's start sent from another machine lands as the
+    // person's. Over a link its key proved it is booked as relayed from
+    // that machine, which alone ends it for its starter, as a held start
+    // that parked before its program ran must be ended; over one no key
+    // proved it is booked from none, and no machine ends it so.
+    #[tokio::test]
+    async fn a_persons_relayed_start_ends_for_its_starter_only_from_the_machine_that_relayed_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (holder, _, gate) = gated_holder(dir.path());
+        fs::write(&gate, "").expect("each start may land at once");
+        let holds = Starter {
+            program: holder,
+            scope: start::Scope::None,
+            kit: None,
+            worker_socket: None,
+        };
+        let store = Memory::default();
+        let (stop, node) = node(&store, "skiff", Vec::<Piped>::new(), Some(holds), &socket);
+        asks_as_person(&socket);
+        let relayed = |proven: bool| Request::Relayed {
+            from: "tern".to_owned(),
+            proven,
+            start: Start {
+                title: None,
+                owner: None,
+                work: work(Vec::new()),
+                folder: None,
+                command: vec!["pi".to_owned()],
+                may_cost: false,
+                carries: false,
+                strict: false,
+                once: None,
+            },
+        };
+        let end = |held: &str, from: &str| Request::EndStart {
+            held: held.to_owned(),
+            from: from.to_owned(),
+            cell: "HARBOR".to_owned(),
+        };
+        let not_its = |held: &str, from: &str| -> Reply {
+            Err(format!(
+                "skiff ends {held} for its starter only where it took it as a start \
+                 relayed from {from}, and its book says no such start landed as it"
+            ))
+        };
+
+        let proven = held_by(&ask(socket.clone(), relayed(true)).await);
+        let unproven = held_by(&ask(socket.clone(), relayed(false)).await);
+        assert_eq!(
+            ask(socket.clone(), end(&proven, "wren")).await,
+            not_its(&proven, "wren"),
+            "another linked machine's end of tern's relay is refused"
+        );
+        // The stand-in holder keeps no record, so an end taken is tried
+        // and finds nothing held.
+        let tern = ask(socket.clone(), end(&proven, "tern")).await;
+        let tried = format!("{proven} didn't end: nothing is held as {proven}");
+        assert!(
+            tern.as_ref().is_err_and(|why| why.starts_with(&tried)),
+            "tern, whose proven link relayed it, is taken and its end tried: {tern:?}"
+        );
+        assert_eq!(
+            ask(socket.clone(), end(&unproven, "tern")).await,
+            not_its(&unproven, "tern"),
+            "a relay no key proved is booked from no machine"
+        );
+
+        drop(stop);
+        let stopped = node.await.expect("the node runs to its end");
+        assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+    }
+
+    // The node's own process takes the person's path too, judged an
+    // agent where no person is told to ask, as in a test whose client is
+    // the node's own. Its proven relay is booked as the person's whatever
+    // it is judged, so the person's stop on agents' starts, which the
+    // book weighs for agents alone, never leaves it unbooked and its
+    // relaying machine unable to end it.
+    #[tokio::test]
+    async fn a_relay_by_the_nodes_own_process_is_booked_as_the_persons_however_it_is_judged() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (holder, _, gate) = gated_holder(dir.path());
+        fs::write(&gate, "").expect("each start may land at once");
+        let holds = Starter {
+            program: holder,
+            scope: start::Scope::None,
+            kit: None,
+            worker_socket: None,
+        };
+        let store = Memory::default();
+        let (stop, node) = node(&store, "skiff", Vec::<Piped>::new(), Some(holds), &socket);
+        fs::write(socket.with_file_name("starts.stopped"), "").expect("the person's stop");
+        let start = Start {
+            title: None,
+            owner: None,
+            work: work(Vec::new()),
+            folder: None,
+            command: vec!["pi".to_owned()],
+            may_cost: false,
+            carries: false,
+            strict: false,
+            once: None,
+        };
+        let asked_here = ask(socket.clone(), Request::Start(start.clone())).await;
+        assert!(
+            asked_here
+                .as_ref()
+                .is_err_and(|why| why.starts_with("the person stopped agents")),
+            "this client is judged an agent and the stop is read: {asked_here:?}"
+        );
+        let relayed = Request::Relayed {
+            from: "tern".to_owned(),
+            proven: true,
+            start,
+        };
+
+        let held = held_by(&ask(socket.clone(), relayed).await);
+        let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
+        let line: Value = serde_json::from_str(book.lines().last().expect("a line"))
+            .expect("the line is the book's");
+        assert_eq!(
+            (&line["by"], &line["relayed_from"], &line["refused"]),
+            (&json!("Person"), &json!("tern"), &Value::Null),
+            "booked as the person's, relayed from tern, refused by nothing: {line}"
+        );
+        let tern = ask(
+            socket.clone(),
+            Request::EndStart {
+                held: held.clone(),
+                from: "tern".to_owned(),
+                cell: "HARBOR".to_owned(),
+            },
+        )
+        .await;
+        let tried = format!("{held} didn't end: nothing is held as {held}");
+        assert!(
+            tern.as_ref().is_err_and(|why| why.starts_with(&tried)),
+            "tern, whose proven link relayed it, is taken and its end tried: {tern:?}"
+        );
+
+        drop(stop);
+        let stopped = node.await.expect("the node runs to its end");
+        assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
     }
 
     // KP0L6A (3043a61a): an ended starter's end passed to its
@@ -16851,7 +17037,8 @@ esac
     // A link's far end asks as a process that isn't the node's, judged
     // an agent's where no person works, as it was when its start was
     // booked relayed: there its starter's end is taken from it, and where
-    // a person works it isn't, since there no start is booked so.
+    // a person works it isn't, since there only the node's own process
+    // and the person's login are taken, whatever the book says.
     #[tokio::test]
     async fn a_starters_end_is_taken_from_the_asker_its_start_was_booked_from() {
         for (processes, unattended) in [

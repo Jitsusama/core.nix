@@ -3202,7 +3202,7 @@ impl<S: Store> End<S> {
     /// `held`, for `cell`, whose start it is by the other end's book, to
     /// this machine's node, away from the link's own work: only when the
     /// other end is proven to be its machine, since the node ends it only
-    /// where it booked that start as an agent's relayed from there.
+    /// where it booked that start as relayed from there.
     fn end_start(&self, ask: u64, held: String, cell: &str, orphaned: Option<hold::end::Orphaned>) {
         let node = match (self.proven, self.node.clone()) {
             (true, Some(node)) => Ok(node),

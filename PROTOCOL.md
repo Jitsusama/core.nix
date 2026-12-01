@@ -569,8 +569,9 @@ same code, each line a JSON value:
     orchestration is proved only where both run; otherwise it refuses,
     saying why. A starter's end is sent only where both hellos say
     `ends_starts`, and the other end's node ends the hold only where its
-    own book took that start as an agent's relayed from this end's
-    machine, refusing one the person started there, as its log says.
+    own book took that start as relayed from this end's machine, an
+    agent's or, over a link its key proved, the person's, refusing one
+    asked there or relayed over a link no key proved, as its log says.
     An orphan's end is sent only where both hellos say `ends_orphans`,
     and its link hands it to its node as `EndOrphan`, which a node too
     old to bar it refuses. It is ended as a starter's, the asking node's
@@ -5730,12 +5731,18 @@ shows it below. The cell this node's book of
 starts names as having asked a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends
 it as such, and that machine's node ends it only where its own book
-took that start as an agent's relayed from this machine, logging the
-hold, the cell and the machine, the log stamping when. A machine
-where the person works takes such an end only from its node's own
-process, so it refuses those a link's end asks there. The end goes
-only over a link whose far key proved it, as one this machine dials
-to that machine by ssh is, never over one that machine dialled.
+took that start as relayed from this machine, logging the hold, the
+cell and the machine, the log stamping when: an agent's, or the
+person's where a link its key proved relayed it, since where the
+person works a link's end relays as the person, so an agent's start
+sent from afar lands there as theirs. The asking node sends the end
+only for a start its own book says that cell started as an agent, so
+no cell ends one its node booked as the person's. A machine where the
+person works takes such an end only from its node's own process or an
+asker it judges the person's, so it refuses those an agent asks there.
+The end goes only over a link whose far key proved it, as one this
+machine dials to that machine by ssh is, never over one that machine
+dialled.
 
 Once the cell the book names as a hold's starter has ended, no
 session on any machine standing at any address it goes by, nor as a
