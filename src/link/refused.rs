@@ -170,11 +170,13 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     let mut bytes = Vec::new();
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
-    while said
-        .read_until(b'\n', &mut bytes)
-        .await
-        .is_ok_and(|read| read > 0)
-    {
+    loop {
+        let read = said.read_until(b'\n', &mut bytes).await;
+        // What was read before an error is still a line, since SSH may have
+        // written a refusal whole just before its pipe broke.
+        if bytes.is_empty() {
+            break;
+        }
         let line = {
             let text = String::from_utf8_lossy(&bytes);
             let text = text.strip_suffix('\n').unwrap_or(&text);
@@ -190,6 +192,9 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
             refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
             gone = Some(escaped);
+        }
+        if read.is_err() {
+            break;
         }
     }
     refused.map(Said::TurnedAway).or(gone.map(Said::Gone))
