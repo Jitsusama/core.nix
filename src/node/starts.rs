@@ -2103,17 +2103,25 @@ mod tests {
     // ISXEG8 (3305003f): a node asks another to end a start for its
     // starter only where its own book says that cell started it as an
     // agent, so a start booked as the person's names no starter, whatever
-    // its line says.
+    // its line says, even where an agent's start was held under its id
+    // before it.
     #[test]
     fn a_persons_start_names_no_starter_whatever_its_line_says() {
         let (dir, starts) = book();
         started(&starts, asked(By::Person, Some("OSPREY"), NOW), "h-1");
         started(&starts, agent("OSPREY", NOW), "h-2");
+        started(&starts, agent("OSPREY", NOW), "h-3");
+        started(&starts, asked(By::Person, Some("OSPREY"), NOW), "h-3");
         let again = Starts::at(dir.path().join("starts.jsonl"));
         for read in [&starts, &again] {
             let starters = read.starters();
             assert_eq!(starters.of("kestrel", "h-1"), None, "the person's");
             assert_eq!(starters.of("kestrel", "h-2"), Some("OSPREY"));
+            assert_eq!(
+                starters.of("kestrel", "h-3"),
+                None,
+                "the person's start, the newest held as h-3"
+            );
         }
     }
 

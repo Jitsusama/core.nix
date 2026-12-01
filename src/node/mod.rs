@@ -10962,6 +10962,9 @@ impl<S: Store> Shared<S> {
                     .map_err(Clone::clone);
                 self.starts.keep(admitted, landed, 0);
             }
+            // The book refuses the person's line nothing today, so this
+            // is said only should it come to, and the start goes ahead
+            // unbooked from `from`, as every person's relay once did.
             Some(Err(why)) => {
                 eprintln!("a start relayed from {from:?} isn't booked from it: {why}");
             }
@@ -16800,14 +16803,19 @@ esac
             from: from.to_owned(),
             cell: "HARBOR".to_owned(),
         };
-        let not_its = "its book says no such start landed as it";
+        let not_its = |held: &str, from: &str| -> Reply {
+            Err(format!(
+                "skiff ends {held} for its starter only where it took it as a start \
+                 relayed from {from}, and its book says no such start landed as it"
+            ))
+        };
 
         let proven = held_by(&ask(socket.clone(), relayed(true)).await);
         let unproven = held_by(&ask(socket.clone(), relayed(false)).await);
-        let wren = ask(socket.clone(), end(&proven, "wren")).await;
-        assert!(
-            wren.as_ref().is_err_and(|why| why.contains(not_its)),
-            "another linked machine's end of tern's relay is refused: {wren:?}"
+        assert_eq!(
+            ask(socket.clone(), end(&proven, "wren")).await,
+            not_its(&proven, "wren"),
+            "another linked machine's end of tern's relay is refused"
         );
         // The stand-in holder keeps no record, so an end taken is tried
         // and finds nothing held.
@@ -16817,12 +16825,76 @@ esac
             tern.as_ref().is_err_and(|why| why.starts_with(&tried)),
             "tern, whose proven link relayed it, is taken and its end tried: {tern:?}"
         );
-        let unproven_ended = ask(socket.clone(), end(&unproven, "tern")).await;
+        assert_eq!(
+            ask(socket.clone(), end(&unproven, "tern")).await,
+            not_its(&unproven, "tern"),
+            "a relay no key proved is booked from no machine"
+        );
+
+        drop(stop);
+        let stopped = node.await.expect("the node runs to its end");
+        assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+    }
+
+    // The node's own process takes the person's path too, judged an
+    // agent where no person is told to ask, as in a test whose client is
+    // the node's own. Its proven relay is booked as the person's whatever
+    // it is judged, so the person's stop on agents' starts, which the
+    // book weighs for agents alone, never leaves it unbooked and its
+    // relaying machine unable to end it.
+    #[tokio::test]
+    async fn a_relay_by_the_nodes_own_process_is_booked_as_the_persons_however_it_is_judged() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (holder, _, gate) = gated_holder(dir.path());
+        fs::write(&gate, "").expect("each start may land at once");
+        let holds = Starter {
+            program: holder,
+            scope: start::Scope::None,
+            kit: None,
+            worker_socket: None,
+        };
+        let store = Memory::default();
+        let (stop, node) = node(&store, "skiff", Vec::<Piped>::new(), Some(holds), &socket);
+        fs::write(socket.with_file_name("starts.stopped"), "").expect("the person's stop");
+        let relayed = Request::Relayed {
+            from: "tern".to_owned(),
+            proven: true,
+            start: Start {
+                title: None,
+                owner: None,
+                work: work(Vec::new()),
+                folder: None,
+                command: vec!["pi".to_owned()],
+                may_cost: false,
+                carries: false,
+                strict: false,
+                once: None,
+            },
+        };
+
+        let held = held_by(&ask(socket.clone(), relayed).await);
+        let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
+        let line: Value = serde_json::from_str(book.lines().last().expect("a line"))
+            .expect("the line is the book's");
+        assert_eq!(
+            (&line["by"], &line["relayed_from"], &line["refused"]),
+            (&json!("Person"), &json!("tern"), &Value::Null),
+            "booked as the person's, relayed from tern, refused by nothing: {line}"
+        );
+        let tern = ask(
+            socket.clone(),
+            Request::EndStart {
+                held: held.clone(),
+                from: "tern".to_owned(),
+                cell: "HARBOR".to_owned(),
+            },
+        )
+        .await;
+        let tried = format!("{held} didn't end: nothing is held as {held}");
         assert!(
-            unproven_ended
-                .as_ref()
-                .is_err_and(|why| why.contains(not_its)),
-            "a relay no key proved is booked from no machine: {unproven_ended:?}"
+            tern.as_ref().is_err_and(|why| why.starts_with(&tried)),
+            "tern, whose proven link relayed it, is taken and its end tried: {tern:?}"
         );
 
         drop(stop);
