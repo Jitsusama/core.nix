@@ -7,7 +7,9 @@
 //! ran before it merged: every miss gets a check that runs, as the
 //! orchestrator ruled on 23 November. A pain heard as a miss that wasn't
 //! one, such as his reassurance, can't name a test, so its owner says why
-//! as `none` instead, which the hour shows for a day: as a finding closes
+//! as `none` instead, which the hour shows for a day, and one mended with
+//! nothing to test, such as a session no longer asking him what isn't
+//! his, is said `fixed` with how, shown a day too: as a finding closes
 //! on its owner's word of why it's expected, a miss closes only on its
 //! owner's word, never by going quiet. A miss nothing heard, such as one a
 //! cell owns up to that Joel said nothing of, is written by its owner
@@ -29,10 +31,11 @@ use std::path::{Path, PathBuf};
 use terminal_kit::{Exit, Failure, Help};
 
 /// The flags `test` takes, each with a value.
-pub const FLAGS: [&str; 8] = [
+pub const FLAGS: [&str; 9] = [
     "--miss",
     "--test",
     "--none",
+    "--fixed",
     "--owner",
     "--what",
     "--fix",
@@ -53,6 +56,10 @@ pub fn help() -> Help {
             "as its owner says a pain heard as a miss was none",
         )
         .example(
+            "pain-points test --miss AT --fixed \"asks of him go through a look with choices\"",
+            "as its owner says a miss was mended with nothing to test",
+        )
+        .example(
             "pain-points test --miss AT --owner CELL --what \"a search walked his folders\"",
             "as a cell writes a miss of its own that nothing heard",
         )
@@ -63,6 +70,10 @@ pub fn help() -> Help {
         .option("--miss AT", "the miss's time, as its line has it")
         .option("--test TEST", "its test, as REPO PATH NAME")
         .option("--none WHY", "why it was no miss, in place of a test")
+        .option(
+            "--fixed HOW",
+            "how it was mended with nothing to test, in place of one",
+        )
         .option(
             "--owner CELL",
             "whose miss it is: with --what, to write one; alone, to move one",
@@ -80,7 +91,8 @@ pub fn help() -> Help {
         )
         .exit(
             Exit::Usage,
-            "no miss, a test and why it's none both or neither, a test not REPO PATH NAME, \
+            "no miss, more than one of a test, why it's none and how it's fixed, or none \
+             of them, a test not REPO PATH NAME, \
              a fix not REPO #N or on a heard miss, a miss its owner writes half said, \
              said none or at a time taken, or an owner the routes never send to",
         )
@@ -89,12 +101,14 @@ pub fn help() -> Help {
         .exit(Exit::Failed, "the ledger couldn't be read or written")
 }
 
-/// What an owner says of a miss: the test that would catch it again, or
-/// why it was no miss, and when that was said.
+/// What an owner says of a miss: the test that would catch it again, why
+/// it was no miss, or how it was mended with nothing to test, and when
+/// either of the last two was said.
 #[derive(Debug, Clone, Copy)]
 enum Said<'a> {
     Test(&'a str),
     NoMiss { why: &'a str, at_ms: i64 },
+    Fixed { how: &'a str, at_ms: i64 },
 }
 
 impl Said<'_> {
@@ -103,8 +117,13 @@ impl Said<'_> {
     /// beside it. A reason said again keeps when it was first said.
     fn on(self, line: &mut Value) -> bool {
         let (field, said, rivals) = match self {
-            Said::Test(test) => ("test", test, &["none", "none_at_ms"][..]),
-            Said::NoMiss { why, .. } => ("none", why, &["test"][..]),
+            Said::Test(test) => (
+                "test",
+                test,
+                &["none", "none_at_ms", "fixed", "fixed_at_ms"][..],
+            ),
+            Said::NoMiss { why, .. } => ("none", why, &["test", "fixed", "fixed_at_ms"][..]),
+            Said::Fixed { how, .. } => ("fixed", how, &["test", "none", "none_at_ms"][..]),
         };
         let same = line[field].as_str() == Some(said);
         let already = same && rivals.iter().all(|rival| line.get(rival).is_none());
@@ -116,8 +135,10 @@ impl Said<'_> {
             }
             if !same {
                 line[field] = json!(said);
-                if let Said::NoMiss { at_ms, .. } = self {
-                    line["none_at_ms"] = json!(at_ms);
+                match self {
+                    Said::NoMiss { at_ms, .. } => line["none_at_ms"] = json!(at_ms),
+                    Said::Fixed { at_ms, .. } => line["fixed_at_ms"] = json!(at_ms),
+                    Said::Test(_) => {}
                 }
             }
         }
@@ -129,6 +150,7 @@ impl Said<'_> {
         match self {
             Said::Test(test) => format!("names its test, {test}"),
             Said::NoMiss { why, .. } => format!("says it was no miss: {why}"),
+            Said::Fixed { how, .. } => format!("says it was fixed with nothing to test: {how}"),
         }
     }
 }
@@ -241,15 +263,25 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
             "routes.json never sends to {cell}, so the miss would wait on no one"
         )));
     }
-    let neither = "give --test, --none with why it was no miss, --fix, or --owner to move it";
-    let said = match (given.get("--test"), given.get("--none")) {
-        (Some(test), None) => Some(Said::Test(test.trim())),
-        (None, Some(why)) => Some(Said::NoMiss {
+    let neither = "give --test, --none with why it was no miss, --fixed with how it was \
+                   mended, --fix, or --owner to move it";
+    let at_ms = crate::millis_now();
+    let said = match (
+        given.get("--test"),
+        given.get("--none"),
+        given.get("--fixed"),
+    ) {
+        (Some(test), None, None) => Some(Said::Test(test.trim())),
+        (None, Some(why), None) => Some(Said::NoMiss {
             why: why.trim(),
-            at_ms: crate::millis_now(),
+            at_ms,
         }),
-        (None, None) => None,
-        (Some(_), Some(_)) => return Err(wrongly(neither)),
+        (None, None, Some(how)) => Some(Said::Fixed {
+            how: how.trim(),
+            at_ms,
+        }),
+        (None, None, None) => None,
+        _ => return Err(wrongly(neither)),
     };
     match said {
         Some(Said::Test(test)) if !shaped(test) => {
@@ -259,6 +291,9 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
         }
         Some(Said::NoMiss { why, .. }) if why.is_empty() || why.contains(char::is_control) => {
             return Err(wrongly("--none says why on one line"));
+        }
+        Some(Said::Fixed { how, .. }) if how.is_empty() || how.contains(char::is_control) => {
+            return Err(wrongly("--fixed says how on one line"));
         }
         _ => {}
     }
@@ -455,6 +490,59 @@ mod tests {
     }
 
     #[test]
+    fn an_owner_saying_it_was_fixed_with_nothing_to_test_takes_the_place_of_the_rest() {
+        let path = ledger(
+            "fixed",
+            &format!(r#"{{"at":"{AT}","test":"core a b","none":"x","none_at_ms":1}}"#),
+        );
+        let read = |path: &Path| -> Value {
+            let kept = fs::read_to_string(path).expect("the ledger");
+            serde_json::from_str(kept.trim()).expect("the miss's line")
+        };
+        let how = "asks of him go through a look with choices";
+        let said = named(&flags(&path, &[("--fixed", how)])).expect("said");
+        assert!(said.contains(how), "it didn't say how: {said}");
+        let line = read(&path);
+        assert_eq!(
+            (
+                &line["fixed"],
+                &line["test"],
+                &line["none"],
+                &line["none_at_ms"]
+            ),
+            (&json!(how), &Value::Null, &Value::Null, &Value::Null),
+            "its owner's how didn't take the place of a test and a reason: {line}"
+        );
+        let at = line["fixed_at_ms"].as_i64().expect("when it was said");
+        assert!(at > 1_700_000_000_000, "it was said at {at}, not now");
+        let again = name_in(&path, AT, Said::Fixed { how, at_ms: 2 }).expect("said again");
+        assert!(
+            again.contains("already"),
+            "saying it twice said nothing of it: {again}"
+        );
+        assert_eq!(
+            read(&path)["fixed_at_ms"],
+            json!(at),
+            "saying it again moved when it was said"
+        );
+        name_in(&path, AT, Said::NoMiss { why: "x", at_ms: 3 }).expect("said none");
+        let line = read(&path);
+        assert_eq!(
+            (&line["none"], &line["fixed"], &line["fixed_at_ms"]),
+            (&json!("x"), &Value::Null, &Value::Null),
+            "a reason said after didn't take the fix's place: {line}"
+        );
+        name_in(&path, AT, Said::Fixed { how, at_ms: 4 }).expect("said fixed");
+        name_in(&path, AT, Said::Test("core a b")).expect("named");
+        let line = read(&path);
+        assert_eq!(
+            (&line["test"], &line["fixed"], &line["fixed_at_ms"]),
+            (&json!("core a b"), &Value::Null, &Value::Null),
+            "a test named after didn't take the fix's place: {line}"
+        );
+    }
+
+    #[test]
     fn naming_the_test_a_line_holds_beside_a_reason_takes_the_reason_off() {
         let path = ledger(
             "both",
@@ -482,6 +570,16 @@ mod tests {
             (&[][..], "neither"),
             (&[("--none", "  ")][..], "an empty reason"),
             (&[("--none", "a\nb")][..], "a reason of two lines"),
+            (
+                &[("--test", "core a b"), ("--fixed", "x")][..],
+                "a test and a fix",
+            ),
+            (
+                &[("--none", "no pain"), ("--fixed", "x")][..],
+                "a reason and a fix",
+            ),
+            (&[("--fixed", "  ")][..], "an empty how"),
+            (&[("--fixed", "a\nb")][..], "a how of two lines"),
         ] {
             let mut flags: BTreeMap<&str, String> = given
                 .iter()

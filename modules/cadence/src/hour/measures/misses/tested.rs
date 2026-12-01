@@ -207,9 +207,10 @@ enum Untested {
 }
 
 /// Whether `miss` names a test that runs here, as `look` finds it; one
-/// its owner said was none needs none.
+/// its owner said was none needs none, nor one said fixed with none to
+/// name.
 fn standing(miss: &Value, look: impl Fn(&Test<'_>) -> Look) -> Untested {
-    if super::no_miss(miss) {
+    if super::no_miss(miss) || super::fixed_unchecked(miss) {
         return Untested::No;
     }
     let Some(said) = miss["test"].as_str() else {

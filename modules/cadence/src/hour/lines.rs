@@ -6,7 +6,9 @@
 
 use std::collections::BTreeSet;
 
-use super::measures::{Class, Measure, SAID_NONE, parked, queues, rounds, ruled, spent, unproven};
+use super::measures::{
+    Class, Measure, SAID_FIXED, SAID_NONE, parked, queues, rounds, ruled, spent, unproven,
+};
 use super::owing::RULED_HOURLY;
 
 /// How many of the things behind a figure the card names before it
@@ -50,7 +52,8 @@ fn line(m: &Measure) -> String {
 /// The spend measure's lines each end with a quest instead, in its own
 /// order, and are named though it is never judged, since they are what
 /// it is for; so are the misses said none, each with its owner's reason,
-/// since the card shows them for that reason to be read, and the asks
+/// and those said fixed with no check, each with how, since the card shows
+/// them for that to be read, and the asks
 /// parked on each ruling, so a parking is read while it stands. The merges past
 /// five rounds are named whatever the median reads, each with what its
 /// rounds past five caught, as WCJQSG asked, and so are the asks unproven
@@ -58,7 +61,11 @@ fn line(m: &Measure) -> String {
 /// The claims of his rule are one a message, not one a cell, so only some
 /// senders are named, as [`ruled_named`] picks them, and the rest counted.
 fn behind(m: &Measure) -> Vec<String> {
-    if m.key == spent::KEY || m.key == SAID_NONE || m.key.starts_with(parked::KEY) {
+    if m.key == spent::KEY
+        || m.key == SAID_NONE
+        || m.key == SAID_FIXED
+        || m.key.starts_with(parked::KEY)
+    {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let named_within = m.key == rounds::KEY || (m.key == unproven::KEY && unproven::sightless(m));

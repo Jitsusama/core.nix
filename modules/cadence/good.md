@@ -226,6 +226,16 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing judged. A real miss closed on a word nobody reads would go quiet, so
   each reason stays on the card a day.
 
+## Misses Said Fixed With No Check
+
+- Measures: `misses-said-fixed`
+- Target: none, since a hurt mended by a change of conduct or of a page has no test to run, and
+  each shows a day with its owner's how so the word that closed it is read.
+- Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
+  constant improvement loop. nothing can be out of spec for this."
+- Over costs him: nothing judged. A hurt told as caught by a check it doesn't have would mislead
+  him, so each says how it was fixed instead, for a day.
+
 ## Pains Open
 
 - Measures: `pains-open`

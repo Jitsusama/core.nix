@@ -170,7 +170,9 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         .retain(|open| !gone.as_ref().is_some_and(|gone| gone.contains(open)));
     // A miss its owner said was none isn't fixed, nor one carried into the
     // asks, so each leaves without Joel being told it is; the card shows a
-    // none's why for a day, and the asks track a carried one's fix.
+    // none's why for a day, and the asks track a carried one's fix. One
+    // said fixed with no check isn't told as a check catching it either:
+    // the card shows how for a day.
     measures::forget_unfixed(&misses, &mut kept.open);
     let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
     if !whole {
@@ -771,6 +773,7 @@ fn gather(
     let held = quarantine.as_deref().unwrap_or_default();
     all.extend(net::read_both(folder, state_home, &core, held, now));
     all.extend(measures::said_none(misses, now));
+    all.extend(measures::said_fixed(misses, now));
     all.extend(measures::cited::read(
         state_home,
         now,

@@ -590,10 +590,48 @@ pub const SAID_NONE: &str = "misses-said-none";
 /// A reason with no time it was said stays open, since the card couldn't
 /// show it for its day.
 fn no_miss(miss: &Value) -> bool {
-    let said = miss["none"]
+    said_with_time(miss, Said::None)
+}
+
+/// The key of the misses their owners said in the last day were fixed
+/// with no check to name.
+pub const SAID_FIXED: &str = "misses-said-fixed";
+
+/// Whether its owner said `miss` was fixed with no check to name, with
+/// how, through `pain-points test --fixed`: a hurt mended by a change of
+/// conduct or of a page, such as a session no longer asking him what isn't
+/// his, has no test to run, so the owner's word closes it, read on the
+/// card a day rather than told as a check now catching it. A word with no
+/// time it was said stays open, as a none's does.
+fn fixed_unchecked(miss: &Value) -> bool {
+    said_with_time(miss, Said::Fixed)
+}
+
+/// What an owner can say closes a miss with no check: that it was none,
+/// or fixed with none to name.
+#[derive(Clone, Copy)]
+enum Said {
+    None,
+    Fixed,
+}
+
+impl Said {
+    /// The line's field for what was said, and for when.
+    fn fields(self) -> (&'static str, &'static str) {
+        match self {
+            Said::None => ("none", "none_at_ms"),
+            Said::Fixed => ("fixed", "fixed_at_ms"),
+        }
+    }
+}
+
+/// Whether `miss` holds what's `said` of it, not blank, and when.
+fn said_with_time(miss: &Value, said: Said) -> bool {
+    let (field, at) = said.fields();
+    let words = miss[field]
         .as_str()
-        .is_some_and(|why| !why.trim().is_empty());
-    said && miss["none_at_ms"].is_i64()
+        .is_some_and(|words| !words.trim().is_empty());
+    words && miss[at].is_i64()
 }
 
 /// Whether pain-points closed `miss` on a commit it found in the core this
@@ -602,13 +640,17 @@ fn closed(miss: &Value) -> bool {
     miss["heard_by"] == PAIN_POINTS && miss["closed_by"].is_string()
 }
 
-/// Whether `miss` leaves the open misses unfixed: one its owner said was
-/// none, which wasn't, and one the keeper carried into the asks, which
-/// tracks its fix from then, unless pain-points closed it on its fix too.
-/// The open misses and the misses forgotten untold both read it, so a miss
-/// never leaves the one without the other.
+/// Whether `miss` leaves the open misses without being told fixed by a
+/// check: one its owner said was none, which wasn't, one said fixed with
+/// no check, whose how the card shows a day instead, and one the keeper
+/// carried into the asks, which tracks its fix from then, unless
+/// pain-points closed it on its fix too. The open misses and the misses
+/// forgotten untold both read it, so a miss never leaves the one without
+/// the other.
 fn left_unfixed(miss: &Value) -> bool {
-    no_miss(miss) || (miss["carried"].as_bool() == Some(true) && !closed(miss))
+    no_miss(miss)
+        || fixed_unchecked(miss)
+        || (miss["carried"].as_bool() == Some(true) && !closed(miss))
 }
 
 /// Takes from `open`, last hour's open misses as the card listed them,
@@ -647,25 +689,54 @@ pub fn forget_unfixed(text: &str, open: &mut Vec<String>) {
 /// unjudged on the card.
 #[must_use]
 pub fn said_none(text: &str, now: i64) -> Option<Measure> {
+    said_in_day(
+        text,
+        now,
+        Said::None,
+        SAID_NONE,
+        "misses their owners said in the last day were none, each with why",
+    )
+}
+
+/// The misses in `text` their owners said in the day before `now` were
+/// fixed with no check to name, each with how, shown unjudged as the
+/// misses said none are, so how each closed is read before it goes; none
+/// when no owner said so in that day.
+#[must_use]
+pub fn said_fixed(text: &str, now: i64) -> Option<Measure> {
+    said_in_day(
+        text,
+        now,
+        Said::Fixed,
+        SAID_FIXED,
+        "misses their owners said in the last day were fixed with no check, each with how",
+    )
+}
+
+/// The misses in `text` whose owners said `said` of them in the day
+/// before `now`, each line its words, owner and what they said, as the
+/// measure `key` that `says` so.
+fn said_in_day(text: &str, now: i64, said: Said, key: &str, says: &str) -> Option<Measure> {
     let since_ms = (now - DAY) * 1000;
-    let said: Vec<(String, String)> = lines(text)
-        .filter(no_miss)
-        .filter(|miss| miss["none_at_ms"].as_i64().is_some_and(|at| at > since_ms))
+    let (field, at) = said.fields();
+    let lines: Vec<(String, String)> = lines(text)
+        .filter(|miss| said_with_time(miss, said))
+        .filter(|miss| miss[at].as_i64().is_some_and(|at| at > since_ms))
         .map(|miss| {
             let owner = first_owner(miss["owner"].as_str().unwrap_or_default());
-            let why = miss["none"].as_str().unwrap_or_default().trim();
-            (format!("{} · {owner}: {why}", named_as(&miss)), owner)
+            let words = miss[field].as_str().unwrap_or_default().trim();
+            (format!("{} · {owner}: {words}", named_as(&miss)), owner)
         })
         .collect();
-    let owner = said.first()?.1.clone();
+    let owner = lines.first()?.1.clone();
     Some(Measure {
-        key: SAID_NONE.to_owned(),
+        key: key.to_owned(),
         class: Class::Cells,
-        says: "misses their owners said in the last day were none, each with why".to_owned(),
-        now: count(said.len()),
+        says: says.to_owned(),
+        now: count(lines.len()),
         target: None,
         owner,
-        behind: said.into_iter().map(|(line, _)| line).collect(),
+        behind: lines.into_iter().map(|(line, _)| line).collect(),
     })
 }
 
@@ -1038,6 +1109,74 @@ mod tests {
             ["it's fine · ABC123", "still open · ABC123"],
             "a miss said none was kept open, so it would be told fixed, or another owner's \
              still open in the same words was forgotten"
+        );
+    }
+
+    #[test]
+    fn a_miss_said_fixed_with_no_check_shows_how_for_a_day_and_is_never_told_caught() {
+        let now = 1_795_600_000;
+        let text = [
+            serde_json::json!({"at": AT, "words": "asked what isn't his", "owner": "IKQ63G",
+                "fixed": "asks go through a look with choices", "fixed_at_ms": (now - 60) * 1000}),
+            serde_json::json!({"at": AT, "words": "long ago", "owner": "XY9H5C",
+                "fixed": "a page says so", "fixed_at_ms": (now - DAY - 1) * 1000}),
+            serde_json::json!({"at": AT, "words": "said, no time", "owner": "ABC123",
+                "fixed": "a page says so"}),
+            serde_json::json!({"at": AT, "words": "said blank", "owner": "ABC123",
+                "fixed": "  ", "fixed_at_ms": (now - 60) * 1000}),
+            serde_json::json!({"at": AT, "words": "still open", "owner": "ABC123"}),
+        ]
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("\n");
+        let shown = said_fixed(&text, now).expect("one said in the day");
+        assert_eq!(
+            (shown.key.as_str(), shown.behind, shown.target, shown.class),
+            (
+                SAID_FIXED,
+                vec![
+                    "asked what isn't his · IKQ63G: asks go through a look with choices".to_owned()
+                ],
+                None,
+                Class::Cells
+            ),
+            "a miss said fixed in the day wasn't shown with how, unjudged, or an older, \
+             untimed or blank one was"
+        );
+        assert!(
+            said_fixed(&text, now + DAY).is_none(),
+            "a day on, a miss said fixed still showed"
+        );
+        assert!(
+            said_none(&text, now).is_none(),
+            "a miss said fixed was shown as said none"
+        );
+        let mut open = vec![
+            "asked what isn't his · IKQ63G".to_owned(),
+            "said, no time · ABC123".to_owned(),
+            "said blank · ABC123".to_owned(),
+            "still open · ABC123".to_owned(),
+        ];
+        forget_unfixed(&text, &mut open);
+        assert_eq!(
+            open,
+            [
+                "said, no time · ABC123",
+                "said blank · ABC123",
+                "still open · ABC123"
+            ],
+            "a miss said fixed with no check was kept open, so the card would tell a check \
+             catches it, or one untimed or blank left"
+        );
+        let open = misses(&text, &Checkouts::new(), &BTreeSet::new(), &BTreeSet::new());
+        assert!(
+            !open
+                .behind
+                .iter()
+                .any(|line| line.starts_with("asked what isn't his")),
+            "a miss said fixed stayed among the open misses: {:?}",
+            open.behind
         );
     }
 

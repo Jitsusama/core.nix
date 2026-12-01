@@ -51,6 +51,8 @@ fn each_miss_is_judged_by_whether_its_test_runs_here() {
         r#"{"at": "x", "owner": "WCJQSG", "what": "carried", "carried": true}"#.to_owned(),
         r#"{"at": "y", "owner": "IKQ63G", "what": "reassured", "none": "x", "none_at_ms": 1}"#
             .to_owned(),
+        r#"{"at": "z", "owner": "IKQ63G", "what": "asked", "fixed": "x", "fixed_at_ms": 1}"#
+            .to_owned(),
     ]
     .join("\n");
     let look = |unseen| {
