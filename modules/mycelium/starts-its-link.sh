@@ -93,12 +93,17 @@ store_real=$(realpath -e -- "$store" 2>/dev/null || echo "$store")
 # target would be read from the unit's working folder, not links/. Any
 # account can build a store entry that is itself a link, or holds one,
 # leading out of the store, so the program is followed to where it ends.
-is_build() {
+# It answers in built, 1 or 0, rather than by its status, so no caller
+# runs it as a condition, where set -e would stop for nothing inside it.
+judge_build() {
 	local entry=${1#"$store"/} program
-	[ "$entry" != "$1" ] || return 1
-	[[ $entry =~ ^[0-9a-z]{32}-[^/]+$ ]] || return 1
-	program=$(realpath -e -- "$1/bin/mycelium" 2>/dev/null) || return 1
-	[[ $program == "$store_real"/* ]] && [ -x "$program" ]
+	built=0
+	[ "$entry" != "$1" ] || return 0
+	[[ $entry =~ ^[0-9a-z]{32}-[^/]+$ ]] || return 0
+	program=$(realpath -e -- "$1/bin/mycelium" 2>/dev/null) || return 0
+	if [[ $program == "$store_real"/* ]] && [ -x "$program" ]; then
+		built=1
+	fi
 }
 
 # Says what couldn't be done, for the journal, and goes on.
@@ -121,8 +126,8 @@ if [ -L "$links/mycelium.was" ]; then
 				couldnt "say the build it points back from"
 		fi
 		back=1
-		# shellcheck disable=SC2310 # is_build is a test, and its status is its answer.
-		if is_build "$was"; then
+		judge_build "$was"
+		if [ "$built" = 1 ]; then
 			# By a sibling moved over it, so nothing reads a link half made.
 			{
 				ln -sfn -- "$was" "$links/.mycelium.new" &&
@@ -179,10 +184,10 @@ fi
 
 program=$own/bin/mycelium
 named=$(names "$link")
-# shellcheck disable=SC2310 # is_build is a test, and its status is its answer.
+judge_build "$named"
 if [ -n "$run_back" ]; then
 	program=$run_back/bin/mycelium
-elif is_build "$named"; then
+elif [ "$built" = 1 ]; then
 	program=$named/bin/mycelium
 elif [ -n "$named" ]; then
 	echo "starts-its-link: links/mycelium names $named, which is no build, so the node starts as its own" >&2

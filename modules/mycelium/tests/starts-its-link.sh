@@ -221,8 +221,12 @@ ln -s "$taken" "$links/mycelium"
 ln -s "$before" "$links/mycelium.was"
 : >"$links/mycelium.started"
 chmod a-w "$links"
-# shellcheck disable=SC2310 # start failing is a result this case reads, not one to stop at.
-said=$(start "" 2>&1 >/dev/null || true)
+# start failing is a result this case reads, not one to stop at.
+said=$(
+	set +e
+	start "" 2>&1 >/dev/null
+	true
+)
 ran=$(cat "$work/ran")
 chmod u+w "$links"
 [[ $ran == "before "*" counted=unset "* ]] ||
