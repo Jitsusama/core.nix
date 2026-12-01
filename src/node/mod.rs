@@ -5402,6 +5402,10 @@ impl<S: Store> Shared<S> {
     fn carried_away(&self) -> Result<HashSet<String>, String> {
         let carries = kept::read(&self.carries, shown_since())
             .map_err(|error| format!("{}: {error}", self.carries_unread()))?;
+        // The record read, so a later outage of it is said again, though
+        // its error be the same, by a node that doesn't ease as well as
+        // one that does.
+        self.unreadable.read_again(&self.carries_unread());
         let now = jiff::Timestamp::now().as_millisecond();
         let runs_on = self.runs_on();
         // By the carried session alone, never its quest: a sibling of the
@@ -18476,6 +18480,31 @@ esac
         assert!(!shared.unreadable.first(&why), "it was said: {why}");
         fs::remove_dir(&carries).expect("the folder goes");
         shared.ended_records();
+        assert!(
+            shared.unreadable.first(&why),
+            "so the same outage again is said again: {why}"
+        );
+    }
+
+    // PR 587's review, F1: a start refused while the carries can't be
+    // read says why once, and only easing's own read of them forgot it,
+    // so a node that doesn't ease never said a later outage again.
+    #[tokio::test]
+    async fn carries_unread_for_a_start_is_said_again_once_they_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let carries = socket.with_file_name("carries.jsonl");
+        fs::create_dir(&carries).expect("a folder where the carries are read");
+        let why = shared.carried_away().expect_err("they can't be read");
+        assert!(shared.unreadable.first(&why), "a start says it: {why}");
+        shared.carried_away().expect_err("they still can't be read");
+        assert!(
+            !shared.unreadable.first(&why),
+            "a failed read in a row stays quiet: {why}"
+        );
+        fs::remove_dir(&carries).expect("the folder goes");
+        shared.carried_away().expect("they read");
         assert!(
             shared.unreadable.first(&why),
             "so the same outage again is said again: {why}"
