@@ -34,9 +34,10 @@
   // another. A row holds its shape by layout: framed ones end level, the
   // parts of alike ones (state, title, figure, line, fold) sit on one line
   // across the row, and none is squeezed under 256 px, where a phone takes
-  // one to a row. A cell is squeezed only when its words wrap there: one
-  // under 256 px because its words are, as a wrapping row of links set at
-  // their own width, holds them on one line and loses nothing. A row
+  // one to a row. A cell is squeezed only when its text takes more than
+  // one line there, or is cut or spills: one under 256 px because its
+  // words are, as a wrapping row of links set at their own width, holds
+  // them on one line and loses nothing. A row
   // inside a drawing, a table, the head or a dialog is the drawing's own
   // business. Boxes are measured as laid out, before any transform, so a
   // part still arriving by its motion isn't taken for one the layout moved.

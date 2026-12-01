@@ -99,8 +99,13 @@ def test_one_line_set_in_several_pieces_of_text_is_not_squeezed(tab: Page) -> No
 
 
 def test_narrow_cells_holding_two_parts_stacked_are_squeezed(tab: Page) -> None:
-    """Cells each holding a one-line name over a one-line note are named."""
-    cells = "".join("<div><p>Night fleet</p><p>Sign-in only</p></div>" for _ in range(3))
+    """Cells each holding a one-line name over a one-line note are named.
+
+    Each cell holds words enough (30 characters) for the probe to take it
+    as a cell, set at 14 px so each part stays on one line at 200 px.
+    """
+    parts = "<p>Night fleet</p><p>Reached the cache alone</p>"
+    cells = "".join(f'<div style="font-size: 14px">{parts}</div>' for _ in range(3))
     row = grid("repeat(3, 200px)", cells)
     found = [line for line in probed(tab, row) if SQUEEZED in line]
     assert len(found) == 1, found
@@ -127,9 +132,11 @@ def test_narrow_cells_whose_words_wrap_are_squeezed(tab: Page) -> None:
 def test_a_row_with_one_cell_that_wraps_is_squeezed(tab: Page) -> None:
     """One cell whose words wrap is enough, though the other holds one line.
 
-    The wrapping cell comes second, and the answer quotes it.
+    The wrapping cell comes second, and the answer quotes it. The first
+    holds the link's words on one line, set at 12 px, and neither has a
+    margin, so both start level and are read as one row.
     """
-    cells = '<p style="font-size: 14px">Night fleet</p>' + f"<p>{WORDS}</p>"
+    cells = f'<p style="margin: 0; font-size: 12px">{LINK}</p><p style="margin: 0">{WORDS}</p>'
     row = grid("repeat(2, 240px)", cells)
     found = [line for line in probed(tab, row) if SQUEEZED in line]
     assert len(found) == 1, found
