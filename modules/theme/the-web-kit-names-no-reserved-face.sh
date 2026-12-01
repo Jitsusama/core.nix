@@ -2,8 +2,9 @@
 # The body of the-web-kit-names-no-reserved-face: each of the kit's mono
 # cuts is named Site Mono and spells no reserved name, and its sheet names no
 # face by one, neither in a font-family nor in --mono, the name sites set.
-# Each of Monaspace's five faces, cut with the kit's pins and renamed, reads
-# back as Site Mono and keeps its kept records as released. On Neon, a
+# Each of Monaspace's five faces, cut upright and slanted as the kit cuts
+# them and renamed, reads back as Site Mono, keeps its kept records as
+# released and spells its PostScript names without a space. On Neon, a
 # read-back refuses the face as released in any case, and fonts.py refuses
 # each bad cut with its own message, so a crash can't pass for a refusal.
 # It takes the python holding fontTools, fonts.py, the records check, the
@@ -47,11 +48,13 @@ cut=$work/cut.woff2
 
 for subfamily in Argon Krypton Neon Radon Xenon; do
   face="$faces/Monaspace $subfamily Var.ttf"
-  "$python" "$fonts" "$face" "$cut" U+0020-007E \
-    "--rename=Monaspace $subfamily=Site Mono" "--reserved=$reserved" wdth=100 slnt=0
-  # The trailing comma is meant: an empty word must not flag every record.
-  "$python" "$fonts" --names "$cut" 'Site Mono' "$reserved,"
-  "$python" "$records" "$fonts" "$face" "$cut"
+  for slant in 0 -11; do
+    "$python" "$fonts" "$face" "$cut" U+0020-007E \
+      "--rename=Monaspace $subfamily=Site Mono" "--reserved=$reserved" wdth=100 "slnt=$slant"
+    # The trailing comma is meant: an empty word must not flag every record.
+    "$python" "$fonts" --names "$cut" 'Site Mono' "$reserved,"
+    "$python" "$records" "$fonts" "$face" "$cut"
+  done
 done
 
 # Each refusal must exit 1 and say why, not merely fail; a traceback exits
@@ -84,3 +87,5 @@ refused 'a rename is written --rename=OLD=NEW' "$neon" "$cut" U+0020-007E \
 refused 'no rename to replace them' "$neon" "$cut" U+0020-007E \
   "--reserved=$reserved"
 refused 'an axis is written tag=value' "$neon" "$cut" U+0020-007E wdth
+refused 'no such flag: --reserve=Monaspace' "$neon" "$cut" U+0020-007E \
+  '--rename=Monaspace Neon=Site Mono' '--reserve=Monaspace'

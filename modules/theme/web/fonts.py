@@ -133,6 +133,9 @@ def flags(rest: list[str], source: str) -> tuple[list[list[str]], list[str], lis
         if word
     ]
     axes = [arg for arg in rest if not arg.startswith(("--rename=", "--reserved="))]
+    unknown = [arg for arg in axes if arg.startswith("-")]
+    if unknown:
+        sys.exit(f"{source}: no such flag: {', '.join(unknown)}")
     for rename in renames:
         if rename.count("=") != 1 or not all(side.strip() for side in rename.split("=")):
             sys.exit(f"{source}: a rename is written --rename=OLD=NEW, not --rename={rename}")
@@ -157,6 +160,7 @@ def main() -> None:
     except ValueError:
         sys.exit(__doc__)
     pairs, reserved, axes = flags(rest, source)
+    location = pinned(axes, source)
     options = subset.Options()
     options.layout_features = ["*"]
     options.flavor = "woff2"
@@ -166,7 +170,6 @@ def main() -> None:
     font: TTFont = subset.load_font(source, options, lazy=False)
     for old, _ in pairs:
         renaming(font, old, source)
-    location = pinned(axes, source)
     if location:
         tags = {axis.axisTag for axis in font["fvar"].axes}
         if not set(location) <= tags:
@@ -183,7 +186,11 @@ def main() -> None:
     spelled = [word for old, new in pairs for word in renamed(font, old, new)]
     left = still_named(font, [*spelled, *reserved])
     if left:
-        sys.exit(f"{source}: still names a reserved word in name records {', '.join(left)}")
+        sys.exit(
+            f"{source}: still names a reserved word in name records {', '.join(left)};"
+            " spell that form in renamed(), or, if the licence keeps the record,"
+            " add its ID to KEPT"
+        )
     subset.save_font(font, out, options)
 
 

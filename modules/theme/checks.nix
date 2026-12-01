@@ -726,8 +726,9 @@ in
   # so both of the kit's cuts are read back: each is named Site Mono and
   # spells none of the six outside the copyright, trademark, makers,
   # description and licence, in any case, and its sheet names no face by one,
-  # in a font-family or in --mono. Each of the five faces, cut with the
-  # kit's pins and renamed, keeps those records as released and spells its
+  # in a font-family or in --mono. Each of the five faces, cut upright and
+  # slanted as the kit cuts them and renamed, keeps those records as
+  # released and spells its
   # PostScript names without a space. On Neon, a read-back refuses the face
   # as released, and a rename that would leave a name behind is refused, as
   # are the cut's other faults, each by its message.

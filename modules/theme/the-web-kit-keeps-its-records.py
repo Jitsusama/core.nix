@@ -5,7 +5,8 @@ addresses (8, 9, 11, 12), description (10) and licence (13, 14) as released.
 This check writes that set itself, so fonts.py keeping fewer fails here, as
 does a cut that changes or drops one. A record the cut kept must read as
 released; every kept ID the face has must survive in some record. And no
-PostScript name, the face's own or an instance's, may hold a space.
+PostScript name, the face's own or an instance's, may hold a space: this
+check finds those records itself, so fonts.py missing one fails here too.
 
 usage: the-web-kit-keeps-its-records.py <fonts.py> <released.ttf> <cut.woff2>
 """
@@ -20,6 +21,8 @@ if TYPE_CHECKING:
     from types import ModuleType
 
 LICENCE_KEEPS = {0, 7, 8, 9, 10, 11, 12, 13, 14}
+POSTSCRIPT_NAMES = {6, 25}
+NO_NAME = 0xFFFF
 
 
 def load(path: str) -> ModuleType:
@@ -41,6 +44,14 @@ def kept(font: TTFont) -> dict[tuple[int, int, int, int], str]:
     }
 
 
+def postscript(font: TTFont) -> set[int]:
+    """Find the records spelling a PostScript name: the face's own and each instance's."""
+    instances = font["fvar"].instances if "fvar" in font else []
+    return POSTSCRIPT_NAMES | {
+        i.postscriptNameID for i in instances if i.postscriptNameID != NO_NAME
+    }
+
+
 def main() -> None:
     """Compare the cut's kept records with the released face's."""
     fonts_path, released_path, cut_path = sys.argv[1:]
@@ -58,7 +69,7 @@ def main() -> None:
     spaced = sorted(
         f"{r.nameID} {r.toUnicode()!r}"
         for r in cut_font["name"].names
-        if r.nameID in fonts.postscript(cut_font) and " " in r.toUnicode()
+        if r.nameID in postscript(cut_font) and " " in r.toUnicode()
     )
     if spaced:
         sys.exit(f"the cut spells a PostScript name with a space: {', '.join(spaced)}")
