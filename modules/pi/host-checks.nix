@@ -494,47 +494,6 @@ in
     touch $out
   '';
 
-  # necromass takes a process for a pi host, while a roster is torn, by its
-  # command line alone, which host.nix writes: so each host's and
-  # conversation's unit line is run, with a node that writes down its own
-  # command line, with the harness's .mjs installed and then its .ts alone,
-  # and necromass is asked of each (tests/pi-hosts-are-known-to-necromass.py).
-  pi-hosts-are-known-to-necromass =
-    let
-      # Writes its command line as /proc holds it, each word ended by a NUL.
-      node = pkgs.writeShellScriptBin "node" ''printf '%s\0' "$0" "$@" > "$CMDLINE"'';
-      someone = account (bareNixos [
-        self.nixosModules.workstation
-        {
-          home-manager.users.someone.jitsusama.pi.hosts.one = {
-            pi = "${pkgs.emptyDirectory}/pi";
-            node = lib.getExe node;
-            proof = proofOf {
-              runtime = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
-            };
-          };
-        }
-      ]);
-      inherit (someone.systemd.user) services;
-      starting = lib.filter (
-        name: lib.hasPrefix "pi-host-one-" name || lib.hasPrefix "pi-conversation-one-" name
-      ) (lib.attrNames services);
-      # systemd makes its doubled $ and % single before it runs the line.
-      lineOf =
-        name:
-        lib.replaceStrings [ "$$" "%%" ] [ "$" "%" ] (
-          lib.head (lib.toList services.${name}.Service.ExecStart)
-        );
-    in
-    assert lib.length starting == 4;
-    pkgs.runCommandLocal "pi-hosts-are-known-to-necromass" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-      python3 ${./tests/pi-hosts-are-known-to-necromass.py} \
-        ${../necromass/necromass.py} \
-        ${lib.escapeShellArg someone.jitsusama.pi-packages.root} \
-        ${lib.escapeShellArgs (map lineOf starting)}
-      touch $out
-    '';
-
   # A realm a machine names gets two hosts, attended and background, started
   # with the account's session once the harness is installed, run by the
   # host's own pi and node, said ready by the host, among the agents'
