@@ -198,11 +198,30 @@ mod tests {
             due(Ok(&young), &mut told, NOW + 60).is_some(),
             "20 minutes failing wasn't told"
         );
-        let passed = build(None, "");
+        let passed = serde_json::json!({
+            "tip": TIP, "rc": 0, "at": "2026-11-30T16:58:00-05:00",
+            "failingSince": null, "error": null
+        })
+        .to_string();
         assert_eq!(
             due(Ok(&passed), &mut Told::default(), NOW),
             None,
             "a pass was told"
+        );
+    }
+
+    #[test]
+    fn a_spell_with_no_error_line_says_so() {
+        let silent = serde_json::json!({
+            "tip": TIP, "rc": 1, "at": "2026-11-30T16:58:00-05:00",
+            "failingSince": SINCE, "error": null
+        })
+        .to_string();
+        let tell = due(Ok(&silent), &mut Told::default(), NOW).expect("a spell told");
+        assert!(
+            tell.text.ends_with("with rc 1: it gave no error line"),
+            "a spell with no error line didn't say so: {}",
+            tell.text
         );
     }
 

@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 
 use super::readings::count;
 use super::{Bar, Reading, shown};
-use crate::day;
 use crate::findings::Entry;
+use crate::{day, health};
 
 /// How far back a fix is still watched for coming back: the 28-day reread
 /// of plan item 5, which a fix that holds that long has passed.
@@ -55,7 +55,9 @@ const COUNTED_AS: [(&str, &str); 5] = [
 /// from the ledger's text `ledger`; none read where there's no ledger. A
 /// fix is a figure finding the day closed, its kind none, last found in
 /// the four weeks; musts and holes close by their owners' word, not by a
-/// figure, so they aren't fixes here. A fix that came back is one the day
+/// figure, so they aren't fixes here, nor is a repository's figure the
+/// day closed as left to code-health's hour, which fixed nothing
+/// (health.rs). A fix that came back is one the day
 /// reopened, its line counting how often; one written before the day
 /// reopened lines came back when a later line carries its key.
 #[must_use]
@@ -68,7 +70,10 @@ pub fn came_back(ledger: &str, dated: &Dated, often: &Often, now: i64) -> Readin
         .iter()
         .enumerate()
         .filter(|(_, e)| {
-            (!e.open || e.reopened > 0) && e.kind.is_none() && e.last_to > now - WATCHED
+            (!e.open || e.reopened > 0)
+                && e.kind.is_none()
+                && e.fixed.as_deref() != Some(health::LEFT)
+                && e.last_to > now - WATCHED
         })
         .collect();
     let back: Vec<&Entry> = fixes
@@ -187,6 +192,24 @@ mod tests {
                  median time in the launcher, key to frame, 66 ms then, 39 ms now"
             ),
             "it says how many held, names what came back, and what one that held moved"
+        );
+    }
+
+    #[test]
+    fn a_repository_s_figure_left_to_its_hour_is_no_fix() {
+        let mut left: serde_json::Value =
+            serde_json::from_str(&entry("code.core.nix.suppressions", NOW - DAY, false, None))
+                .expect("an entry");
+        left["fixed"] = health::LEFT.into();
+        let ledger = [entry(DRAWER, NOW - 3 * DAY, false, None), left.to_string()].join("\n");
+        let reading = came_back(&ledger, &dated(), &Often::new(), NOW);
+        assert_eq!(
+            reading.detail.as_deref(),
+            Some(
+                "kept down 1 of 1 · held: a row's details' median time in the launcher, key \
+                 to frame, 66 ms then, 39 ms now"
+            ),
+            "a figure left to code-health's hour was counted as a fix kept down"
         );
     }
 

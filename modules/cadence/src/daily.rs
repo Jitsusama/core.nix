@@ -644,10 +644,6 @@ mod tests {
         );
     }
 
-    /// A crash of tec found over the day to `DAY` and its fix said, then
-    /// the day read again `after` seconds on, finding `again` over its
-    /// day and `since` over the hours since the first read; the line as
-    /// it stands after, and whether those hours were read.
     #[test]
     fn the_ledger_takes_no_repository_figure_and_closes_one_it_took_before() {
         let rose = |key: &str| judge::Finding {
@@ -681,6 +677,10 @@ mod tests {
         );
     }
 
+    /// A crash of tec found over the day to `DAY` and its fix said, then
+    /// the day read again `after` seconds on, finding `again` over its
+    /// day and `since` over the hours since the first read; the line as
+    /// it stands after, and whether those hours were read.
     fn read_again(after: i64, again: &str, since: u32) -> (findings::Entry, bool) {
         let crash = |key: &str, words: &str| judge::Finding {
             key: key.to_owned(),

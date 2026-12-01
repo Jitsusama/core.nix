@@ -1,5 +1,6 @@
 //! Readings another program already counts, read from what it writes
-//! rather than counted again: the lines where Joel sounded pained, which health counts in its day file;
+//! rather than counted again: the lines where Joel sounded pained, which
+//! health counts in its day file;
 //! the security musts past due and holes open, which ISXEG8 files in the
 //! ledger; the asks for a secret, which health counts from secret-asks's
 //! journal; the disk and memory the machine held, from health's day file;

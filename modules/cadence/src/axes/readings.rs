@@ -269,8 +269,6 @@ fn quality(s: &Sources) -> Axis {
         )
         .bar(Bar::AtMost(60.0))
         .from("cadence's card"),
-        // Code-health's figures are judged and asked of by its own hour, so
-        // the day keeps no reading of them (health.rs).
         landings::readings(&s.landings, &s.harness, s.now, &TimeZone::system()).2,
     ];
     // What the logs said went wrong, as Joel listed it on 11 November.

@@ -441,12 +441,18 @@ fn tell_prebuild(
     };
     let path = folder.join(prebuild::TOLD);
     // A torn record would silence every spell for good, the failure this
-    // tells of, so it's set aside as `.torn` and read as none told: at
-    // worst the spell under way is told again.
+    // tells of, so it's set aside under the tick's time, a copy for each
+    // tear, and read as none told: at worst the spell under way is told
+    // again.
     let mut told = match prebuild::Told::read(&path) {
         Err(err) if err.kind() == io::ErrorKind::InvalidData => {
-            eprintln!("cadence: {err}; set aside as .torn and read as none told");
-            fs::rename(&path, folder.join(format!("{}.torn", prebuild::TOLD)))?;
+            let aside = folder.join(format!("{}.torn-{now}", prebuild::TOLD));
+            eprintln!(
+                "cadence: {} isn't JSON of its shape, so it's set aside as {} and read as none told",
+                path.display(),
+                aside.display()
+            );
+            fs::rename(&path, aside)?;
             prebuild::Told::default()
         }
         read => read?,
@@ -880,7 +886,7 @@ mod tests {
     }
 
     #[test]
-    fn a_torn_record_of_prebuilds_told_still_tells_the_spell_and_keeps_the_torn_copy() {
+    fn a_torn_record_of_prebuilds_told_still_tells_the_spell_and_keeps_each_torn_copy() {
         let root = tempfile::tempdir().expect("a scratch folder");
         let (state, folder) = (root.path().join("state"), root.path().join("cadence"));
         fs::create_dir_all(state.join("integration")).expect("the loop's folder");
@@ -890,26 +896,35 @@ mod tests {
             "failingSince": "1970-01-01T00:00:00Z", "error": "error: gone"
         });
         fs::write(state.join(prebuild::FILE), failing.to_string()).expect("a build");
-        let torn = "{\"spells\": {\"1970-01-01T";
+        let (torn, torn_again) = ("{\"spells\": {\"1970-01-01T", "{\"spells\":");
         fs::write(folder.join(prebuild::TOLD), torn).expect("a torn record");
         let mesh = Mesh {
             root: root.path().join("pi"),
         };
         fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
         tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 1_900).expect("told");
-        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_000)
-            .expect("not told twice");
         assert_eq!(
             mesh.sent_by(FROM).len(),
             1,
-            "a torn record of prebuilds told silenced the spell, or told it twice"
+            "the tick that set a torn record aside didn't tell the spell"
         );
+        fs::write(folder.join(prebuild::TOLD), torn_again).expect("torn again");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_000).expect("told");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_100)
+            .expect("not told a third time");
         assert_eq!(
-            fs::read_to_string(folder.join(format!("{}.torn", prebuild::TOLD)))
-                .expect("the torn copy"),
-            torn,
-            "the torn record was written over without a copy"
+            mesh.sent_by(FROM).len(),
+            2,
+            "a second tear silenced the spell, or a whole record didn't hold it"
         );
+        for (at, copy) in [(1_900, torn), (2_000, torn_again)] {
+            assert_eq!(
+                fs::read_to_string(folder.join(format!("{}.torn-{at}", prebuild::TOLD)))
+                    .expect("each torn copy"),
+                copy,
+                "a torn record was written over without a copy of its own"
+            );
+        }
     }
 
     #[test]
@@ -949,9 +964,7 @@ mod tests {
             .find(|m| m.to == ["@W"])
             .expect("a second tell, to the watcher");
         assert!(
-            to_watcher.to == ["@W"]
-                && to_watcher.intent == "question"
-                && to_watcher.text.ends_with("so pass it on."),
+            to_watcher.intent == "question" && to_watcher.text.ends_with("so pass it on."),
             "with no one switching, the watcher wasn't asked: {to_watcher:?}"
         );
         fs::remove_file(state.join(prebuild::FILE)).expect("no loop");
