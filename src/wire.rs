@@ -467,7 +467,7 @@ pub struct Run {
     /// temporary folder, which is how pi-fence knows the one quest whose
     /// scratch it may write. Only a node says it: one asking here has it
     /// cleared, and set from the session it proves.
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
 }
 

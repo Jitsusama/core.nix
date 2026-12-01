@@ -31,7 +31,8 @@ pub const GRACE: Duration = Duration::from_secs(10);
 /// What a run is told names the session proved to ask for it.
 const SESSION: &str = "PI_SESSION_ID";
 
-
+/// What a run is told names its temporary folder.
+const TEMPORARY: &str = "TMPDIR";
 
 /// How often a stopped run is looked at while it has yet to end.
 const LOOKS_EVERY: Duration = Duration::from_millis(100);
@@ -342,12 +343,11 @@ pub async fn here_without(
     ran: mpsc::Sender<Ran>,
 ) {
     let told = (session.as_deref(), temporary.as_deref());
-    let ended = match command(&words, folder.into(), told, by, unset)
-        .and_then(|mut run| run.spawn())
-    {
-        Ok(child) => follow(child, &ran).await,
-        Err(error) => Some(Ran::Failed(format!("it didn't start: {error}"))),
-    };
+    let ended =
+        match command(&words, folder.into(), told, by, unset).and_then(|mut run| run.spawn()) {
+            Ok(child) => follow(child, &ran).await,
+            Err(error) => Some(Ran::Failed(format!("it didn't start: {error}"))),
+        };
     if let Some(ended) = ended {
         // A reader that let go meanwhile hears nothing.
         let _ = ran.send(ended).await;
@@ -373,7 +373,7 @@ fn command(
     by: By,
     unset: &[&str],
 ) -> io::Result<tokio::process::Command> {
-    let (session, _temporary) = told;
+    let (session, temporary) = told;
     let (program, arguments) = words
         .split_first()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "nothing to run"))?;
@@ -411,6 +411,9 @@ fn command(
         Some(session) => command.env(SESSION, session),
         None => command.env_remove(SESSION),
     };
+    if let Some(temporary) = temporary {
+        command.env(TEMPORARY, temporary);
+    }
     if let By::Agent(_) = by {
         let proxy = crate::hold::holder::agents_proxy_here();
         for (variable, value) in crate::hold::holder::agents(proxy.as_deref(), true) {
@@ -654,8 +657,14 @@ mod tests {
     #[cfg(target_os = "linux")]
     fn an_agents_run_is_told_the_agents_proxy_and_a_persons_keeps_its_own() {
         let told = |session, by| {
-            let run = command(&sh("true"), std::env::temp_dir().into(), (session, None), by, &[])
-                .expect("the run is made");
+            let run = command(
+                &sh("true"),
+                std::env::temp_dir().into(),
+                (session, None),
+                by,
+                &[],
+            )
+            .expect("the run is made");
             run.as_std()
                 .get_envs()
                 .map(|(name, value)| {

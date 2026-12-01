@@ -564,6 +564,63 @@ fn carries_whole(
         })
 }
 
+/// The temporary folder an agent's run of `quest` is told, asked here
+/// or `from` another machine: its `tmp` in the quests' `scratch`.
+/// Refused for a quest no folder may be named by, one asked from a
+/// machine it isn't shared with as [`spares`] shares a tree, or where
+/// this machine keeps no scratch.
+fn temporary_for(
+    scratch: Option<&Path>,
+    shares: Option<&Places>,
+    from: Option<&str>,
+    quest: &str,
+) -> Result<PathBuf, String> {
+    if !plain_quest(quest) {
+        return Err(format!("{quest:?} names no quest's scratch"));
+    }
+    // A quest another node says is taken only where it is shared with
+    // that machine, not aside and not only as one above another, so a
+    // far machine writes in no scratch of a quest it doesn't share.
+    if let Some(far) = from {
+        let shared = shares
+            .and_then(|places| places.ledgers().read(quest).ok())
+            .is_some_and(|ledger| {
+                !ledger.aside && !ledger.above && ledger.theirs.contains_key(far)
+            });
+        if !shared {
+            return Err(format!("{quest} isn't shared with {far:?}"));
+        }
+    }
+    let scratch = scratch.ok_or_else(|| format!("this machine keeps no scratch for {quest}"))?;
+    temporary_of(scratch, quest)
+}
+
+/// The temporary folder of `quest` in the quests' `scratch`, its `tmp`,
+/// made where it isn't yet. Each folder below `scratch` is made and
+/// opened in the one above it without following a link, so nothing
+/// planted between a look and a make sends what is made, or what the
+/// run writes, elsewhere.
+fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
+    use rustix::fs::{Mode, OFlags};
+    use rustix::io::Errno;
+    let temporary = scratch.join(quest).join("tmp");
+    let shown = temporary.display().to_string().escape_debug().to_string();
+    let unmade = |error: &dyn std::fmt::Display| format!("{shown} couldn't be made: {error}");
+    fs::create_dir_all(scratch).map_err(|error| unmade(&error))?;
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let mut folder =
+        rustix::fs::open(scratch, flags, Mode::empty()).map_err(|error| unmade(&error))?;
+    for name in [quest, "tmp"] {
+        match rustix::fs::mkdirat(&folder, name, Mode::from_raw_mode(0o700)) {
+            Ok(()) | Err(Errno::EXIST) => {}
+            Err(error) => return Err(unmade(&error)),
+        }
+        folder = rustix::fs::openat(&folder, name, flags | OFlags::NOFOLLOW, Mode::empty())
+            .map_err(|error| format!("{shown} is no folder of its own: {error}"))?;
+    }
+    Ok(temporary)
+}
+
 /// Whether `quest` is an id a folder may be named by: letters, digits,
 /// dashes and underscores, never a path.
 fn plain_quest(quest: &str) -> bool {
@@ -12374,6 +12431,46 @@ impl<S: Store> Shared<S> {
         if let Some(person) = asked.asked_by {
             started["asked_by"] = serde_json::json!(person);
         }
+        // An agent's fence grants the work trees its session holds, and
+        // the scratch of the quest it works, so the run is told the
+        // session the kernel and pi's records prove asks, never one its
+        // words name; none where none is proved, or asked from another
+        // machine, so the fence grants none. Its quest is that session's,
+        // as pi's record of it says, which no fenced agent may write, not
+        // its presence, which its own process writes; it goes with the run
+        // to whichever machine runs it. One asked from elsewhere keeps the
+        // quest its node said, which counts only where it is shared with
+        // that machine.
+        let session = match by {
+            By::Agent(_) if asked.from.is_none() => self
+                .session_alone()
+                .await
+                .inspect_err(|why| {
+                    if self.untold.first(why) {
+                        // A reason may hold what a record says, so
+                        // it is escaped, as the spawner's is.
+                        said!("a run asked here is told no session: {}", why.escape_debug());
+                    }
+                    started["untold"] = serde_json::Value::from(why.as_str());
+                })
+                .ok(),
+            _ => None,
+        };
+        if asked.from.is_none() {
+            asked.quest = match session.clone() {
+                Some(id) => {
+                    let sessions = self.runs.trees.sessions.clone();
+                    tokio::task::spawn_blocking(move || spares::quest_of(&id, &sessions))
+                        .await
+                        .ok()
+                        .flatten()
+                }
+                None => None,
+            };
+        }
+        if let Some(quest) = &asked.quest {
+            started["quest"] = serde_json::json!(quest);
+        }
         let said = if machine == self.machine {
             let home =
                 std::env::home_dir().ok_or_else(|| format!("{machine} has no home to run in"))?;
@@ -12383,30 +12480,48 @@ impl<S: Store> Shared<S> {
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
-            // An agent's fence grants the work trees its session holds, so
-            // the run is told the session the kernel and pi's records prove
-            // asks, never one its words name; none where none is proved,
-            // or asked from another machine, so the fence grants none.
-            let session = match by {
-                By::Agent(_) if asked.from.is_none() => self
-                    .session_alone()
-                    .await
-                    .inspect_err(|why| {
-                        if self.untold.first(why) {
-                            // A reason may hold what a record says, so
-                            // it is escaped, as the spawner's is.
-                            said!("a run here is told no session: {}", why.escape_debug());
-                        }
-                        started["untold"] = serde_json::Value::from(why.as_str());
+            // An agent's run is told its quest's scratch as its temporary
+            // folder, as a session of that quest is, which is how pi-fence
+            // knows the one scratch it may write; a person's keeps the
+            // node's own, as does an agent's refused one, said once.
+            let temporary = match (by, asked.quest.clone()) {
+                (By::Agent(_), Some(quest)) => {
+                    let (scratch, shares, far) = (
+                        self.scratch.clone(),
+                        self.shares.clone(),
+                        asked.from.clone(),
+                    );
+                    let told = tokio::task::spawn_blocking(move || {
+                        temporary_for(
+                            scratch.as_deref(),
+                            shares.as_deref(),
+                            far.as_deref(),
+                            &quest,
+                        )
                     })
-                    .ok(),
+                    .await
+                    .unwrap_or_else(|error| Err(format!("its scratch couldn't be told: {error}")));
+                    match told {
+                        Ok(temporary) => {
+                            started["temporary"] = serde_json::json!(temporary);
+                            Some(temporary)
+                        }
+                        Err(why) => {
+                            if self.untold.first(&why) {
+                                said!("a run keeps the node's temporary folder: {why}");
+                            }
+                            started["untemporary"] = serde_json::Value::from(why);
+                            None
+                        }
+                    }
+                }
                 _ => None,
             };
             let (ran, said) = mpsc::channel(run::BACKLOG);
             // It signs as who asks, not as the session proved: an agent's
             // run gets the agents' proxy whether or not one is.
             tokio::spawn(run::here_without(
-                words, folder, session, by, unset, None, ran,
+                words, folder, session, by, unset, temporary, ran,
             ));
             said
         } else {

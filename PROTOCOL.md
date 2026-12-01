@@ -516,7 +516,10 @@ same code, each line a JSON value:
     membership proved which machine asked, as for an update, and hands
     it to its own node's socket pinned to its machine, its `from` the
     asking machine and, where it says no `by`, as a strictly fenced
-    agent's; otherwise it refuses. A run saying `asked_by` is asked
+    agent's; otherwise it refuses. Its `quest`, where it says one, is
+    the quest of the session the asking node proved asks, handed on as
+    said; the node running it takes it only for a quest it shares with
+    the asking machine. A run saying `asked_by` is asked
     only of an end saying `plain_runs`. Only the end that dialled asks a
     run: the dialled end refuses one its node asks, since its link runs
     outside the node. Either way it answers `{"Ran": {"ask", "ran"}}` a line for
@@ -2008,7 +2011,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
@@ -4141,7 +4144,21 @@ the host said that spawner serves it (A Hosted Session's Spawner).
 Otherwise the sessions of a host holding more than one, the
 person's, one on a Mac, where the node can't read when a process
 started, and
-one asked from another machine are told none. The node takes `runs`
+one asked from another machine are told none. An agent's run is told
+the `tmp` folder of its quest's scratch as its `TMPDIR`, made where
+it isn't yet, since pi-fence grants the scratch of the one quest
+that names, as it does a session's of that quest. Its quest is
+that of the session proved to ask it, as pi's record of that
+session says, never its presence, which the session's own process
+writes. A run asked from another machine keeps the `"quest"` its
+node said, taken only where that quest's ledger here names the
+asking machine among those sharing it, neither aside nor only above
+another, as for a shared quest's tree; one a client here says is
+cleared, since only a node says it. Each folder below the scratch
+is made and opened without following a link. A quest no folder may
+be named by or not shared so, a machine keeping no scratch, or a
+folder that is a link leaves the run the node's own `TMPDIR`, as
+does the person's run, and the node logs why once. The node takes `runs`
 only from a declaration reached through folders and links root owns
 and no one else may write, each followed as written, with any part
 within the Nix store taken as the store's, and only where its first
@@ -4156,9 +4173,13 @@ up stops it: its process group is sent the terminate signal, then the
 kill signal if any of it still runs 10 seconds on. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
 line: `{"run", "at", "by", "sessions", "from", "on", "folder",
-"command", "spared", "untold", "asked_by"}` as it starts, `"spared"`
+"command", "spared", "untold", "asked_by", "quest", "temporary",
+"untemporary"}` as it starts, `"spared"`
 only where the node spared it a shared quest's tree, `"untold"`, why,
-only where an agent's run here was told no session, and `"asked_by"`
+only where an agent's run asked here was proved no session,
+`"quest"` only where it runs for one, `"temporary"` the folder it
+was told as its `TMPDIR` and `"untemporary"`, why, where that folder
+was refused, these two only on the machine running it, and `"asked_by"`
 only where the person's run was sent to a room as an agent's, then
 `{"run", "at", "ended"}`, the last `Ran`
 or `{"Stopped": why}` where its asker let go. A word of `"command"`
