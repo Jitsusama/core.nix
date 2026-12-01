@@ -93,8 +93,6 @@ const DAY: i64 = 24 * 60 * 60;
 /// gone still speaks.
 const WEEK: i64 = 7 * DAY;
 
-/// How a figure is said to a person, by its measure: those of the day's
-/// merges are medians, and one of them is minutes.
 /// The merges `repo` is timed by: the last day's, or a day of few's newest
 /// `merges::FEWEST_READ` of the last week.
 fn merged(repo: &options::Repo) -> Result<Vec<merges::Merged>, String> {
@@ -109,6 +107,8 @@ fn merged(repo: &options::Repo) -> Result<Vec<merges::Merged>, String> {
     )
 }
 
+/// How a figure is said to a person, by its measure: those of the day's
+/// merges are medians, and one of them is minutes.
 fn figure_said(measure: &str, figure: f64) -> String {
     match measure {
         "edit-to-merge" => format!("{figure} min, the median"),

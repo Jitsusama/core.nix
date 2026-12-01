@@ -130,9 +130,9 @@ pub fn merged(
     if lately.is_empty() || lately.len() >= fewest {
         return Ok(lately);
     }
-    // A wider read that fails leaves the day's own merges to say the day,
-    // as they did before any was widened.
-    Ok(merges(checkout, reference, back, Some(fewest)).unwrap_or(lately))
+    // A wider read that fails fails the whole, so it's told and no figure
+    // of the day's few merges stands in unsaid.
+    merges(checkout, reference, back, Some(fewest))
 }
 
 /// Each change merged into `reference`'s own line since `since`, the newest
@@ -437,6 +437,7 @@ mod tests {
             commit_at(path, at, &["checkout", "-q", "main"]);
             commit_at(path, at, &["merge", "-q", "--no-ff", "-m", name, name]);
         }
+        commit_at(path, 5_200, &[empty.as_slice(), &["pushed"]].concat());
         let checkout = path.to_str().expect("the folder's path isn't text");
         let read = |since: i64, back: i64, fewest| -> Vec<String> {
             merged(checkout, "main", START + since, START + back, fewest)
