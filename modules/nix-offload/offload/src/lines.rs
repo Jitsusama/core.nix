@@ -229,6 +229,14 @@ pub fn settings(text: &str) -> Result<Settings, String> {
         })
         .collect::<Result<_, String>>()?;
     let files = texts("files")?;
+    // Each file is joined onto both folders, so one naming a path rather
+    // than a file, as `../x`, would copy from, and point the agents' door
+    // at, a folder outside the copier's own.
+    if let Some(file) = files.iter().find(|file| !plain_name(file)) {
+        return Err(format!(
+            "files names {file:?}, which isn't a plain file name"
+        ));
+    }
     let for_any_work = text("forAnyWork")?;
     // A list for any work outside the files would go uncopied while the
     // agents' door names it, so its builders would be whatever was left
@@ -252,6 +260,12 @@ pub fn settings(text: &str) -> Result<Settings, String> {
         hook_key: PathBuf::from(text("hookKey")?),
         images: texts("images")?,
     })
+}
+
+/// Whether `file` names a file in the folder it's joined onto, and no
+/// other: neither empty, nor `.` or `..`, and with no `/`.
+fn plain_name(file: &str) -> bool {
+    !file.is_empty() && file != "." && file != ".." && !file.contains('/')
 }
 
 /// Whether a field passed as written holds only what Nix reads as one
@@ -2646,6 +2660,26 @@ mod tests {
             settings(&elsewhere).is_err(),
             "a list for any work outside the files was taken, though it would go uncopied"
         );
+        for path in ["../lender", "a/b", "..", ".", ""] {
+            let outside = text
+                .replacen(
+                    r#""files":["machines"]"#,
+                    &format!(r#""files":["{path}"]"#),
+                    1,
+                )
+                .replacen(
+                    r#""forAnyWork":"machines""#,
+                    &format!(r#""forAnyWork":"{path}""#),
+                    1,
+                );
+            assert_eq!(
+                settings(&outside).err(),
+                Some(format!(
+                    "files names {path:?}, which isn't a plain file name"
+                )),
+                "a list named {path:?}, outside the copier's folders, was taken"
+            );
+        }
         let unnamed = text.replacen(r#""forAnyWork":"machines","#, "", 1);
         assert!(
             settings(&unnamed).is_err(),
