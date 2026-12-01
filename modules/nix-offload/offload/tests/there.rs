@@ -5274,7 +5274,10 @@ fn a_granted_run_for_a_mac_and_its_comparison_go_past_the_hold_with_its_key_alon
         "a comparison with no key wasn't kept as skipped: {ran:?}"
     );
     // That run passed, and is kept, so it's forgotten to be asked anew.
+    // Round -000004's A: the granted run above sent the Mac the same
+    // build, so what was sent is forgotten too.
     fs::remove_dir_all(changed.folder.path().join("nix-offload/passed")).unwrap();
+    fs::remove_file(changed.bin.join("ssh-sent")).unwrap();
     let (ran, _) = changed.ran(&[], &GATE, nowhere, &keyed);
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     assert!(
@@ -5290,10 +5293,12 @@ fn a_granted_run_for_a_mac_and_its_comparison_go_past_the_hold_with_its_key_alon
             .any(|line| line.contains("nix build") && line.contains("checks.aarch64-darwin.a")),
         "the granted comparison's own run didn't build on the Mac: {mac:?}"
     );
+    // Round -000004's B: a comparison held for any reason is kept as
+    // skipped, so none may be.
     let kept = changed.kept_at(&head);
     assert!(
-        !kept.is_empty() && kept.iter().all(|line| line["because"] != because),
-        "the granted comparison was kept as held: {kept:?}"
+        !kept.is_empty() && kept.iter().all(|line| line.get("skipped").is_none()),
+        "the granted comparison was kept as skipped: {kept:?}"
     );
 }
 
