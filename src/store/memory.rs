@@ -353,6 +353,19 @@ impl Held {
                 }
         })
     }
+
+    /// Whether `session` is one a pi host here woke whose pi hasn't named
+    /// itself yet, as the folders judge it ([`super::folders::woken`]).
+    fn woken_here(&self, session: &str) -> bool {
+        self.presences.get(session).is_some_and(|presence| {
+            presence.elsewhere.is_none()
+                && super::folders::woken(
+                    &presence.body,
+                    super::folders::boot_id().as_deref(),
+                    super::folders::boot_began(),
+                )
+        })
+    }
 }
 
 impl Store for Memory {
@@ -572,7 +585,7 @@ impl Store for Memory {
         }
         if held.presences.contains_key(session)
             && !held.carries(session, machine)
-            && (!held.ended_here(session) || held.parked_here(session))
+            && (!held.ended_here(session) || held.parked_here(session) || held.woken_here(session))
         {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
@@ -667,12 +680,13 @@ impl Store for Memory {
         }
         let mine = i64::from(std::process::id());
         // As the folders judge it: another machine's session, or one of
-        // this machine's another process holds, living or parked.
+        // this machine's another process holds, living, parked or woken.
         if let Some(was) = held.presences.get(session)
             && was.body.pointer("/owner/pid").and_then(Value::as_i64) != Some(mine)
             && (was.elsewhere.is_some()
                 || was.lives
-                || was.body.get("state").and_then(Value::as_str) == Some("parked"))
+                || was.body.get("state").and_then(Value::as_str) == Some("parked")
+                || held.woken_here(session))
         {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,

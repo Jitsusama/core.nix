@@ -570,9 +570,10 @@ impl Folders {
             .is_some_and(|owner| !ended.contains(&owner.pid) && self.lives(owner, boot))
     }
 
-    /// Whether the session `held` is of stands for one: another machine's,
-    /// or this machine's living, or parked in this `boot` to start again.
-    fn stands(&self, held: &Facts, boot: Option<&str>) -> bool {
+    /// Whether the session `held` is of, as its presence `body` says it,
+    /// stands for one: another machine's, or this machine's living, parked
+    /// in this `boot` to start again, or woken by its pi host ([`woken`]).
+    fn stands(&self, held: &Facts, body: &Value, boot: Option<&str>) -> bool {
         let parked_now = held.state.as_deref() == Some("parked")
             && match (
                 boot,
@@ -585,6 +586,7 @@ impl Folders {
             };
         held.machine.is_some()
             || parked_now
+            || woken(body, boot, boot_began())
             || self.own_lives(held, &self.ended_processes().clone(), boot)
     }
 
@@ -891,11 +893,12 @@ impl Store for Folders {
         // `machine` now, carried there, is that machine's to speak for:
         // the mesh keeps a session's file after it ends, which would
         // otherwise stand for it here as ended for good. One parked here
-        // this boot still stands here, for its holder to start again.
+        // this boot still stands here, for its holder to start again, and
+        // so does one its pi host here woke, for its pi to name itself.
         let presence = self.folder("presence")?;
-        if let Some(held) = read_in::<Facts>(&presence, &file)
+        if let Some((held, was)) = read_facts(&presence, &file)
             && held.machine.as_deref() != Some(machine)
-            && self.stands(&held, boot_id().as_deref())
+            && self.stands(&held, &was, boot_id().as_deref())
         {
             let whose = held.machine.unwrap_or_else(|| "this machine".to_owned());
             return Err(io::Error::new(
@@ -1023,9 +1026,9 @@ impl Store for Folders {
         }
         let presence = self.folder("presence")?;
         let mine = Owner::mine();
-        if let Some(held) = read_in::<Facts>(&presence, &file)
+        if let Some((held, was)) = read_facts(&presence, &file)
             && held.owner.as_ref() != Some(&mine)
-            && self.stands(&held, mine.boot_id.as_deref())
+            && self.stands(&held, &was, mine.boot_id.as_deref())
         {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
@@ -1582,6 +1585,13 @@ fn read_in<T: for<'de> Deserialize<'de>>(folder: &Folder, name: &str) -> Option<
     serde_json::from_slice(&folder.read(name).ok()??).ok()
 }
 
+/// The presence `name` in `folder`, as its [`Facts`] and the whole of what
+/// it says, read once, where it reads as a presence.
+fn read_facts(folder: &Folder, name: &str) -> Option<(Facts, Value)> {
+    let body = read_in::<Value>(folder, name)?;
+    Some((Facts::deserialize(&body).ok()?, body))
+}
+
 /// Writes `body` as `name` in the mesh's `folder`, whole, over whatever had
 /// the name, a link included, never through it.
 fn write_in(folder: &Folder, name: &str, body: &Value) -> io::Result<()> {
@@ -1749,6 +1759,52 @@ pub fn boot_id() -> Option<String> {
     }
     let id = crate::facts::boot_id()?;
     Some(BOOT.get_or_init(|| id).clone())
+}
+
+/// When this boot began, in milliseconds since the epoch, as the node's
+/// standing reads it: kept once read, as [`boot_id`] is, and asked again
+/// while it hasn't been.
+#[must_use]
+pub fn boot_began() -> Option<i64> {
+    static BEGAN: OnceLock<i64> = OnceLock::new();
+    if let Some(began) = BEGAN.get() {
+        return Some(*began);
+    }
+    let began = crate::node::standing::began()?;
+    Some(*BEGAN.get_or_init(|| began))
+}
+
+/// Whether a presence saying `body` is one a pi host here woke in this
+/// machine's `boot`, which `began` at, whose own pi hasn't named itself
+/// yet. The host writes it with no owner, listening, until that pi's
+/// first publish, and parks it again if the start fails, so it stands
+/// meanwhile: taken as ended, far ends told its senders it had ended for
+/// the half minute its pi took to start on 30 November. One saying it
+/// ended or parked doesn't stand, nor one woken in an earlier boot. One
+/// naming no boot stands only if it was woken since `began`, as its `at`
+/// says, so a wake no host finished never outlives the boot it was in;
+/// where either is unknown it is taken as this boot's, as a park is.
+#[must_use]
+pub fn woken(body: &Value, boot: Option<&str>, began: Option<i64>) -> bool {
+    let woke_since = || {
+        let at = body
+            .get("at")
+            .and_then(Value::as_str)
+            .and_then(|at| at.parse::<jiff::Timestamp>().ok());
+        match (began, at) {
+            (Some(began), Some(at)) => at.as_millisecond() >= began,
+            _ => true,
+        }
+    };
+    body.get("owner").is_none_or(Value::is_null)
+        && body.get("hosted").is_some_and(Value::is_object)
+        && body.get("ended").is_none_or(Value::is_null)
+        && body.get("state").and_then(Value::as_str) != Some("parked")
+        && match (boot, body.get("boot").and_then(Value::as_str)) {
+            (Some(boot), Some(woke)) => boot == woke,
+            (None, Some(_)) => true,
+            (_, None) => woke_since(),
+        }
 }
 
 /// What the system says of a process (Linux).

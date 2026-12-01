@@ -2193,9 +2193,9 @@ impl<S: Store> End<S> {
     /// tell them apart; a parked one is woken by what is sent it, so its
     /// name is as taken.
     ///
-    /// A session still living here under the same id that this machine's
-    /// node carried to the worker's machine has come up there before it
-    /// ends here, so it isn't taken: the store holds the worker's presence
+    /// A session still living or woken here under the same id that this
+    /// machine's node carried to the worker's machine has come up there
+    /// before it ends here, so it isn't taken: the store holds the worker's presence
     /// back until it ends here, and an idle one says it only once, so
     /// dropping it would lose it. Any other worker saying that id would
     /// take the session's name the moment it ended here, so it is taken.
@@ -2214,7 +2214,7 @@ impl<S: Store> End<S> {
             stands(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
         }) {
             if presence.session == session
-                && presence.lives
+                && (presence.lives || woken_here(presence))
                 && presence.elsewhere.is_none()
                 && carried(session)?
             {
@@ -3796,7 +3796,7 @@ impl<S: Store> End<S> {
             .filter(|presence| {
                 presence.elsewhere.is_none()
                     && (presence.lives
-                        || woken_in(&presence.body, boot.as_deref())
+                        || woken_here(presence)
                         || (self.said.parks && parked_in(&presence.body, boot.as_deref())))
             })
             .map(|presence| {
@@ -3916,12 +3916,24 @@ fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::
 
 /// Whether `presence` stands for a session: one living, or one parked this
 /// boot, here or, as its machine says, on another, or one its pi host
-/// here woke this boot ([`woken_in`]).
+/// here woke ([`woken_here`]).
 fn stands(presence: &store::Presence) -> bool {
     let boot = store::folders::boot_id();
-    presence.lives
-        || parked_in(&presence.body, boot.as_deref())
-        || (presence.elsewhere.is_none() && woken_in(&presence.body, boot.as_deref()))
+    presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence)
+}
+
+/// Whether `presence` is of a session a pi host here woke whose pi hasn't
+/// named itself yet, as the store judges one it keeps from another
+/// machine's word ([`store::folders::woken`]). Only this machine's are:
+/// one mirrored from a machine out of reach doesn't live either, and would
+/// otherwise be judged against this machine's boot.
+fn woken_here(presence: &store::Presence) -> bool {
+    presence.elsewhere.is_none()
+        && store::folders::woken(
+            &presence.body,
+            store::folders::boot_id().as_deref(),
+            store::folders::boot_began(),
+        )
 }
 
 /// A session's presence `body` as it goes over a link: what it says of
@@ -3940,25 +3952,6 @@ fn unclaimed(body: &Value) -> Value {
 /// for its holder to start again. A park of an earlier boot has no holder
 /// left to start it; where the machine names no boot, or the presence
 /// none, any park is taken as this boot's, as a carry takes it.
-/// Whether a presence saying `body` is one a pi host here woke in this
-/// machine's `boot` whose own pi hasn't named itself yet. The host writes
-/// it with no owner, listening, until that pi's first publish, and parks
-/// it again if the start fails, so it stands meanwhile: taken as ended,
-/// far ends told its senders it had ended for the half minute its pi took
-/// to start on 30 November. One saying it ended doesn't stand, nor one
-/// woken in an earlier boot; one naming no boot is taken as this boot's,
-/// as a park is.
-fn woken_in(body: &Value, boot: Option<&str>) -> bool {
-    body.get("owner").is_none_or(Value::is_null)
-        && body.get("hosted").is_some_and(Value::is_object)
-        && body.get("ended").is_none_or(Value::is_null)
-        && body.get("state").and_then(Value::as_str) != Some("parked")
-        && match (boot, body.get("boot").and_then(Value::as_str)) {
-            (Some(boot), Some(woke)) => boot == woke,
-            _ => true,
-        }
-}
-
 fn parked_in(body: &Value, boot: Option<&str>) -> bool {
     body.get("state").and_then(Value::as_str) == Some("parked")
         && match (boot, body.pointer("/owner/bootId").and_then(Value::as_str)) {
