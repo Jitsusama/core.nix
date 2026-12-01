@@ -36,7 +36,8 @@
   const dashes = "-\u00ad\u2010\u2013\u2014";
   const hyphens = new RegExp(`[${dashes}]`, "gu");
   // A word of letters may open on a quote and hold an apostrophe, as "machine’s" does.
-  const letters = new RegExp(String.raw`^\p{P}*\p{L}[\p{L}\p{M}]*(?:['’]\p{L}[\p{L}\p{M}]*)*\p{P}*$`, "u");
+  const apostrophes = "'\u2019";
+  const letters = new RegExp(String.raw`^\p{P}*\p{L}[\p{L}\p{M}]*(?:[${apostrophes}]\p{L}[\p{L}\p{M}]*)*\p{P}*$`, "u");
   // A character as a reader sees one: a letter with its accents, or an emoji
   // of several joined.
   const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
