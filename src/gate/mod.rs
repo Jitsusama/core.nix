@@ -25,6 +25,7 @@
 //! Every answer, take and refusal is said in the node's journal, with a
 //! word for why ([`Refused::word`]).
 
+pub mod outbox;
 pub mod take;
 
 #[cfg(test)]

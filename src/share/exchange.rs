@@ -2897,6 +2897,9 @@ fn withheld_want(other: &str, file: &str, quest: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gate::outbox::{
+        FROM as OUTBOX_FROM, LARGEST as OUTBOX_LARGEST, MOST as OUTBOX_MOST,
+    };
 
     use super::super::aside::fake::Failing;
     use super::super::settle::theirs_beside;
@@ -7318,5 +7321,160 @@ mod tests {
             })
             .expect("heard");
         assert!(said.is_empty(), "even asked for by name: {said:?}");
+    }
+
+    /// Names, one a line, the workers skiff takes outbox files from.
+    fn outbox_from(skiff: &Machine, listed: &str) {
+        fs::create_dir_all(&skiff.places.state).expect("the state folder made");
+        fs::write(skiff.places.state.join(OUTBOX_FROM), listed).expect("the list written");
+    }
+
+    fn outbox_path(machine: &Machine, id: &str, name: &str) -> PathBuf {
+        machine
+            .places
+            .scratch
+            .join(id)
+            .join(format!("{HANDOVER}/outbox/{name}"))
+    }
+
+    /// Writes `body` as the outbox file `name` of quest `id` on `machine`,
+    /// with the quest's handover named shared.
+    fn outbox_written(machine: &Machine, id: &str, name: &str, body: &[u8]) {
+        let path = outbox_path(machine, id, name);
+        fs::create_dir_all(path.parent().expect("its folder")).expect("made");
+        fs::write(path, body).expect("written");
+        machine
+            .places
+            .name_scratch(id, HANDOVER)
+            .expect("its handover named");
+    }
+
+    fn outbox_read(machine: &Machine, id: &str, name: &str) -> Option<String> {
+        fs::read_to_string(outbox_path(machine, id, name)).ok()
+    }
+
+    /// skiff and tern talked through, skiff taking tern as its worker.
+    fn talked(skiff: &Machine, tern: &Machine) {
+        let mut near = skiff.exchange(tern).for_worker();
+        let mut far = tern.exchange(skiff);
+        talk(&mut near, &mut far);
+    }
+
+    #[test]
+    fn a_listed_worker_s_outbox_files_are_taken_as_new_files_and_nothing_else() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "wren\ntern\n");
+        outbox_written(&tern, QUEST, "page.html", b"<p>a page</p>\n");
+        outbox_written(&tern, QUEST, "findings_2.md", b"# Found\n");
+        fs::write(
+            tern.places
+                .scratch
+                .join(QUEST)
+                .join(HANDOVER)
+                .join("notes.md"),
+            "tern's notes\n",
+        )
+        .expect("written");
+        talked(&skiff, &tern);
+
+        assert_eq!(
+            outbox_read(&skiff, QUEST, "page.html").as_deref(),
+            Some("<p>a page</p>\n"),
+            "a file the worker leaves in its outbox is taken"
+        );
+        assert_eq!(
+            outbox_read(&skiff, QUEST, "findings_2.md").as_deref(),
+            Some("# Found\n"),
+            "each of them"
+        );
+        let mode = fs::metadata(outbox_path(&skiff, QUEST, "page.html"))
+            .expect("taken")
+            .permissions();
+        assert_eq!(
+            std::os::unix::fs::PermissionsExt::mode(&mode) & 0o777,
+            0o600,
+            "readable by skiff's account alone"
+        );
+        assert!(
+            !skiff
+                .places
+                .scratch
+                .join(QUEST)
+                .join(HANDOVER)
+                .join("notes.md")
+                .exists(),
+            "nothing else the worker writes is taken"
+        );
+    }
+
+    #[test]
+    fn an_outbox_is_taken_from_no_worker_unlisted() {
+        for (listed, why) in [
+            (None, "with no list"),
+            (Some("wren\n"), "from a worker the list doesn't name"),
+            (Some(""), "with the list emptied"),
+        ] {
+            let (skiff, tern) = given_to_tern();
+            if let Some(listed) = listed {
+                outbox_from(&skiff, listed);
+            }
+            outbox_written(&tern, QUEST, "page.html", b"a page\n");
+            talked(&skiff, &tern);
+            assert_eq!(
+                outbox_read(&skiff, QUEST, "page.html"),
+                None,
+                "nothing is taken {why}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_outbox_file_misnamed_too_large_or_already_here_is_never_written() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        for name in [".hidden", "a b.md", "-dash.md", "deeper/page.md"] {
+            outbox_written(&tern, QUEST, name, b"misnamed\n");
+        }
+        let large = usize::try_from(OUTBOX_LARGEST).expect("fits") + 1;
+        outbox_written(&tern, QUEST, "large.bin", &vec![b'a'; large]);
+        outbox_written(&skiff, QUEST, "page.html", b"skiff's own\n");
+        outbox_written(&tern, QUEST, "page.html", b"tern's\n");
+        talked(&skiff, &tern);
+
+        for name in [
+            ".hidden",
+            "a b.md",
+            "-dash.md",
+            "deeper/page.md",
+            "large.bin",
+        ] {
+            assert_eq!(outbox_read(&skiff, QUEST, name), None, "{name} isn't taken");
+        }
+        assert_eq!(
+            outbox_read(&skiff, QUEST, "page.html").as_deref(),
+            Some("skiff's own\n"),
+            "one already here is never written over"
+        );
+    }
+
+    #[test]
+    fn an_outbox_takes_no_more_files_than_it_holds() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let most = OUTBOX_MOST;
+        for file in 0..=most {
+            outbox_written(&tern, QUEST, &format!("{file:03}.md"), b"one\n");
+        }
+        talked(&skiff, &tern);
+        let taken = fs::read_dir(
+            skiff
+                .places
+                .scratch
+                .join(QUEST)
+                .join(format!("{HANDOVER}/outbox")),
+        )
+        .expect("the outbox read")
+        .count();
+        assert_eq!(taken, most, "the outbox takes {most} files at most");
     }
 }
