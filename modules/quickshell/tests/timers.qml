@@ -159,22 +159,27 @@ ShellRoot {
             "Tea not started \u00b7 a timer counts more than nothing",
             "Tea not paused \u00b7 only a running timer pauses"
         ]);
-        same("a paused one's undo pauses the timer started again", HeldTimers.asked,
-            ["pause timer:again"]);
+        // Each start by what it had left, to the second, and its name.
+        const asks = () => HeldTimers.asked.map(one => one.replace(/^start (\d+)/,
+            (_, span) => `start ${Math.round(Number(span) / 1000)}s`));
+        same("a paused one's undo pauses the timer started again", asks(),
+            ["start 600s tea", "pause timer:again"]);
 
         // A running one's undo starts it and asks nothing more.
         theLauncher.told = [];
         HeldTimers.asked = [];
         undo("running");
-        same("a running one's undo leaves it running", HeldTimers.asked, []);
+        same("a running one's undo starts it and leaves it running", asks(),
+            ["start 600s tea"]);
         same("and says nothing", theLauncher.told, []);
 
         // A paused one's start refused is told, and asks no pause.
+        HeldTimers.asked = [];
         HeldTimers.started = { error: "zero", reason: "nothing" };
         undo("paused");
         same("a paused one's refused start is told", theLauncher.told,
             ["Tea not started \u00b7 a timer counts more than nothing"]);
-        same("and asks no pause", HeldTimers.asked, []);
+        same("and asks no pause", asks(), ["start 600s tea"]);
 
         // A reason the vocabulary has no words for, even one named as an
         // object's own field, is said in the daemon's words.

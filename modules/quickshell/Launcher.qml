@@ -6705,11 +6705,13 @@ Scope {
     function toldBeside(what, why) {
         tellBeside(failedTold(what, why), true, what);
     }
-    // A failure is newer than an operator's word, which the foot says
-    // ahead of what's said (foot.toldNow): a u whose undo is refused, then
-    // or later, shows the refusal rather than its "undone".
+    // A failure outranks an operator's word, which the foot says ahead of
+    // what's said (foot.toldNow): a d, u or line whose act is refused, as
+    // it runs or later, shows the refusal rather than its done word, which
+    // operatorTells then leaves unsaid for that key (failedFor).
     function failedTold(what, why) {
         operatorSaid = null;
+        failedFor = prompt.keysTaken;
         return Becoming.told({ mark: Theme.glyph.failed, what, why },
             { what: Theme.alert, why: Theme.muted });
     }
@@ -8263,6 +8265,8 @@ Scope {
     // copy.
     property var operatorSaid: null
     property int operatorSaidFor: -1
+    // The key a failure was last said on, whose done word goes unsaid.
+    property int failedFor: -1
     // The rows y just copied, by their place, flashed for the key timing's
     // yank-flash as his Neovim's on_yank flashes a yank.
     property var flashing: ({})
@@ -8288,6 +8292,8 @@ Scope {
     // What's done, and how to take it back, in the success colour until the
     // next key, as the spec's "3 done \u00b7 u brings them back".
     function operatorTells(word) {
+        if (failedFor === prompt.keysTaken)
+            return;
         operatorSaid = [Theme.glyph.done, word, Theme.success];
         operatorSaidFor = prompt.keysTaken;
     }
@@ -8350,12 +8356,10 @@ Scope {
         }
         rowChanges = back.history;
         const entries = [].concat(...back.moved);
-        // Told before the undos run, so one refused as it runs says so
-        // over it (failedTold).
-        operatorTells((words.undone ?? "").replace("{count}", String(entries.length)));
         for (const entry of entries)
             entry.undo();
         changedRow();
+        operatorTells((words.undone ?? "").replace("{count}", String(entries.length)));
         Report.say(`undid ${entries.length}`);
     }
 
@@ -8369,11 +8373,10 @@ Scope {
         }
         rowChanges = again.history;
         const entries = [].concat(...again.moved);
-        // As undoChange: told first, so a refusal says so over it.
-        operatorTells((words.redone ?? "").replace("{count}", String(entries.length)));
         for (const entry of entries)
             entry.redo();
         changedRow();
+        operatorTells((words.redone ?? "").replace("{count}", String(entries.length)));
         Report.say(`redid ${entries.length}`);
     }
 
