@@ -450,7 +450,13 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
 
 impl Ssh {
     fn spawn(&self, realm: &str) -> io::Result<Connection> {
-        let mut ssh = tokio::process::Command::new("ssh");
+        self.spawn_through("ssh", realm)
+    }
+
+    /// The link over SSH, run as `program`, which a test names a stand-in
+    /// for SSH.
+    fn spawn_through(&self, program: &str, realm: &str) -> io::Result<Connection> {
+        let mut ssh = tokio::process::Command::new(program);
         // Never a prompt, and a dead link found within 45 seconds.
         ssh.args([
             "-o",
@@ -487,14 +493,49 @@ mod tests {
 
     use super::*;
 
-    #[test]
-    fn ssh_says_its_lines_behind_the_machine_it_links_to() {
+    #[tokio::test]
+    async fn ssh_says_its_lines_behind_the_machine_it_links_to() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asked = dir.path().join("asked");
+        let stand_in = provider(
+            dir.path(),
+            &format!(
+                "printf '%s\\n' \"$@\" > '{}'\n\
+                 echo 'tern@kestrel: Permission denied (publickey).' >&2\n",
+                asked.display()
+            ),
+        );
         let ssh = Ssh {
             destination: "tern@kestrel".to_owned(),
-            options: Vec::new(),
+            options: vec!["IdentitiesOnly=yes".to_owned()],
             command: "mycelium".to_owned(),
         };
-        assert_eq!(ssh.source(), "link to tern@kestrel");
+
+        let connection = ssh.spawn_through(&stand_in, "work").expect("ssh starts");
+        let said = connection
+            .said
+            .expect("ssh's error output is read")
+            .await
+            .expect("the reading ends");
+
+        assert_eq!(
+            said,
+            Some(refused::Said::TurnedAway(
+                "tern@kestrel: Permission denied (publickey).".to_owned()
+            )),
+            "ssh's refusal is told"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            ["link to tern@kestrel: tern@kestrel: Permission denied (publickey)."],
+            "and said behind the machine it links to"
+        );
+        assert_eq!(
+            fs::read_to_string(&asked).expect("ssh was asked"),
+            "-o\nBatchMode=yes\n-o\nServerAliveInterval=15\n-o\nServerAliveCountMax=3\n\
+             -o\nIdentitiesOnly=yes\n--\ntern@kestrel\nmycelium\nlink\n--realm\nwork\n",
+            "ssh is asked to link in the realm, its options before the destination"
+        );
     }
 
     #[test]
@@ -774,6 +815,10 @@ mod tests {
         assert!(
             waited <= Duration::from_secs(5),
             "a child holding its pipes kept the release {waited:?}"
+        );
+        assert_eq!(
+            waited, RELEASE_SAID_WITHIN,
+            "the release waits on its words as long as it says, no longer"
         );
         // It waits out seconds while the child holds the pipes, rather than
         // ending with its program.

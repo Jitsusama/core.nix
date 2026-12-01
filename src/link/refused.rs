@@ -11,6 +11,10 @@
 //! Removing the record, as once the other machine takes the key, withdraws
 //! it: the node looks for it every `LOOK_EVERY`, on its own disk alone, and
 //! dials once it is gone.
+//!
+//! Long because its tests, two thirds of it, stand in for each way a far
+//! end writes its lines: whole, in pieces, past the most, not in UTF-8,
+//! or cut short by a broken pipe.
 
 use std::fs;
 use std::io;
@@ -199,6 +203,9 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         // What was read before an error is still a line, since SSH may have
         // written a refusal whole just before its pipe broke.
         if bytes.is_empty() {
+            if let Err(error) = read {
+                unread(&from, &error);
+            }
             break;
         }
         let unended = read.is_ok() && bytes.len() == LINE_READ && !bytes.ends_with(b"\n");
@@ -228,7 +235,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         } else {
             Ok(())
         };
-        if read.is_err() || passed.is_err() {
+        if let Err(error) = read.and(passed) {
+            unread(&from, &error);
             break;
         }
     }
@@ -236,6 +244,13 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         .map(Said::TurnedAway)
         .or(gone.map(Said::Gone))
         .or(stopped.map(Said::Stopped))
+}
+
+/// Says that no more could be read from `from`, and why: a pipe that
+/// breaks ends the reading, so a log that stops says so rather than
+/// reading as a far end gone quiet.
+fn unread(from: &str, error: &io::Error) {
+    said!("{from}: no more could be read: {error}");
 }
 
 /// The line `bytes` holds without its ending, kept to `LINE_MOST` on a
@@ -607,6 +622,56 @@ mod tests {
         }
     }
 
+    /// A pipe that gives one byte at each read, as a writer that writes
+    /// its lines in pieces leaves it.
+    struct Trickle(Vec<u8>);
+
+    impl AsyncRead for Trickle {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+            read: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<io::Result<()>> {
+            if !self.0.is_empty() {
+                let byte = self.0.remove(0);
+                read.put_slice(&[byte]);
+            }
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_line_written_in_pieces_is_read_as_one() {
+        assert_eq!(
+            turned_away(
+                Trickle(b"banner\ntern@kestrel: Permission denied (publickey).\n".to_vec()),
+                from(),
+            )
+            .await,
+            Some(Said::TurnedAway(
+                "tern@kestrel: Permission denied (publickey).".to_owned()
+            )),
+            "a refusal written a byte at a time is still told"
+        );
+        let mut long = vec![b'a'; LINE_MOST * 2 + 1];
+        long.extend_from_slice(b"\nnext\n");
+        assert_eq!(
+            turned_away(Trickle(long), from()).await,
+            None,
+            "nothing refused"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            [
+                relayed("banner"),
+                relayed("tern@kestrel: Permission denied (publickey)."),
+                relayed(&format!("{} (cut)", "a".repeat(LINE_MOST))),
+                relayed("next"),
+            ],
+            "each line is said once, whole or cut, however its pieces came"
+        );
+    }
+
     #[tokio::test]
     async fn a_line_a_broken_pipe_cuts_short_is_still_told() {
         let said = AsyncReadExt::chain(
@@ -625,8 +690,28 @@ mod tests {
             [
                 relayed("banner"),
                 relayed("tern@kestrel: Permission denied (publickey)."),
+                relayed("no more could be read: the pipe broke"),
             ],
-            "and said"
+            "and said, and then why nothing more is"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_pipe_broken_between_lines_says_so() {
+        assert_eq!(
+            turned_away(AsyncReadExt::chain(&b"banner\n"[..], Broken), from()).await,
+            None,
+            "nothing refused"
+        );
+        assert_eq!(turned_away(Broken, from()).await, None, "nothing refused");
+        assert_eq!(
+            crate::lines::said(),
+            [
+                relayed("banner"),
+                relayed("no more could be read: the pipe broke"),
+                relayed("no more could be read: the pipe broke"),
+            ],
+            "a pipe breaking after a whole line, or before any, says why nothing more is"
         );
     }
 
