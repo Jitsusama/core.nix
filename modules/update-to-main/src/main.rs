@@ -476,8 +476,10 @@ fn told(config: &Config, why: &str) {
         .status()
     {
         Ok(status) if status.success() => println!("told: {why}"),
-        Ok(status) => eprintln!("update-to-main: telling that it can't update ended {status}"),
-        Err(e) => eprintln!("update-to-main: telling that it can't update: {e}"),
+        Ok(status) => eprintln!(
+            "update-to-main: telling that it can't update ended {status}, so untold: {why}"
+        ),
+        Err(e) => eprintln!("update-to-main: telling that it can't update: {e}, so untold: {why}"),
     }
 }
 

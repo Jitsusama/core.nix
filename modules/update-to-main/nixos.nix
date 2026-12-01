@@ -90,6 +90,15 @@ in
       # (../quickshell/takes-new-files.sh).
     ];
 
+    # The follower's person is told on their desktop, since a pause left
+    # for twelve days on a NixOS machine was said only in its journal.
+    # The why follows the summary as the notice's body.
+    jitsusama.update-to-main.followerTells = lib.mkDefault [
+      (lib.getExe' pkgs.libnotify "notify-send")
+      "--app-name=update-to-main"
+      "This machine isn't updating itself"
+    ];
+
     users.groups.update-ask.members = cfg.askers;
     systemd.tmpfiles.rules = [ "d /run/update-to-main-hold 0770 root update-ask -" ];
 

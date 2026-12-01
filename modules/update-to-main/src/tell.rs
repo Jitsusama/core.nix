@@ -12,10 +12,15 @@
 //! never passes by itself, but one kept a minute or an hour on purpose
 //! shouldn't be told either. A held file that couldn't be parsed pauses
 //! too, as by uid 0 at 0 (`crate::held`), and is told at once, since
-//! nobody asked for it.
+//! nobody asked for it, and again each week. Each is told again a week
+//! after it was last told, and afresh once an update has gone through.
 
 use crate::follows::Followed;
-use crate::held::{self, By, RESUME};
+use crate::held::{self, By, HOLD, RESUME};
+
+/// How each pause's notice opens, so a Mac's notice can tell one
+/// (tells-on-a-mac.sh matches these).
+pub const PAUSE_OPENINGS: [&str; 2] = ["updates have been paused", "updates are paused"];
 
 /// How old a pause is before it's told, in seconds.
 pub const PAUSE_TOLD_AFTER: u64 = 24 * 60 * 60;
@@ -31,7 +36,7 @@ pub struct Telling {
     told: Option<Followed>,
     /// Why the machine can't update, until it's been said.
     untold: Option<String>,
-    /// The pause last told, with the weeks it had stood then, so each is
+    /// The pause last told, and when, in seconds since 1970, so each is
     /// told once a week.
     pause_told: Option<(By, u64)>,
 }
@@ -53,6 +58,7 @@ impl Telling {
     /// Counts an update that went through, so the next failure is told.
     pub fn went_through(&mut self) {
         self.told = None;
+        self.pause_told = None;
     }
 
     /// Counts an ask refused for `why` at `now`, in seconds since 1970,
@@ -66,29 +72,30 @@ impl Telling {
         if !unparsed && old < PAUSE_TOLD_AFTER {
             return;
         }
-        let weeks = if unparsed { 0 } else { old / PAUSE_TOLD_AGAIN };
         if self
             .pause_told
             .as_ref()
-            .is_some_and(|(told, at)| *told == by && *at >= weeks)
+            .is_some_and(|(told, at)| *told == by && now < at.saturating_add(PAUSE_TOLD_AGAIN))
         {
             return;
         }
         let days = old / PAUSE_TOLD_AFTER;
+        let [paused_for, paused] = PAUSE_OPENINGS;
         self.untold = Some(if unparsed {
             format!(
-                "updates are paused, since the file keeping what's held couldn't be read; \
-                 `update-to-main {RESUME}` lets this machine update itself again"
+                "{paused}, since the file keeping what's held couldn't be read, so any commit \
+                 it held is no longer held; `update-to-main {RESUME}` lets this machine update \
+                 itself again, and `update-to-main {HOLD} COMMIT` holds one again"
             )
         } else {
             format!(
-                "updates have been paused for {days} day{}, since uid {} asked, so this \
-                 machine hasn't updated itself since; `update-to-main {RESUME}` lets it",
+                "{paused_for} for {days} day{}, since uid {} asked, so this machine hasn't \
+                 updated itself since; `update-to-main {RESUME}` lets it",
                 if days == 1 { "" } else { "s" },
                 by.uid
             )
         });
-        self.pause_told = Some((by, weeks));
+        self.pause_told = Some((by, now));
     }
 
     /// Why the machine can't update, once.
@@ -99,7 +106,7 @@ impl Telling {
 
 #[cfg(test)]
 mod tests {
-    use super::{PAUSE_TOLD_AFTER, PAUSE_TOLD_AGAIN};
+    use super::{PAUSE_OPENINGS, PAUSE_TOLD_AFTER, PAUSE_TOLD_AGAIN};
     use crate::follow::tests::{at, refused};
     use crate::follow::{DROPPED_AGAIN, DROPPED_TRIES, FAILED_AGAIN, Follower};
     use crate::follows::Followed;
@@ -147,28 +154,70 @@ mod tests {
     fn a_pause_that_stands_is_told_again_each_week() {
         let mut f = Follower::default();
         let paused = paused_at(1_000);
-        let told = answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AFTER * 2)
-            .expect("a pause two days old went untold");
+        let first = 1_000 + PAUSE_TOLD_AFTER * 2;
+        let told = answered(&mut f, &paused, first).expect("a pause two days old went untold");
         assert!(
             told.contains("2 days"),
             "a pause's days were miscounted: {told}"
         );
         assert_eq!(
-            answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AGAIN - 1),
+            answered(&mut f, &paused, first + PAUSE_TOLD_AGAIN - 1),
             None,
-            "the same pause was told again within the week"
+            "the same pause was told again within a week of its notice"
         );
-        let told = answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AGAIN)
-            .expect("a pause a week old wasn't told again");
+        let told = answered(&mut f, &paused, first + PAUSE_TOLD_AGAIN)
+            .expect("a pause wasn't told again a week after its notice");
         assert!(
-            told.contains("7 days"),
+            told.contains("9 days"),
             "a pause's days were miscounted: {told}"
         );
         assert_eq!(
-            answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AGAIN + 60),
+            answered(&mut f, &paused, first + PAUSE_TOLD_AGAIN + 60),
             None,
             "the same pause was told again a minute on"
         );
+    }
+
+    #[test]
+    fn an_update_that_goes_through_lets_the_same_pause_be_told_afresh() {
+        let mut f = Follower::default();
+        let paused = paused_at(1_000);
+        let day = PAUSE_TOLD_AFTER;
+        assert!(answered(&mut f, &paused, 1_000 + day).is_some());
+        let through = Line::Unchanged {
+            commit: "c".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        answered(&mut f, &through, 1_000 + day * 2);
+        assert!(
+            answered(&mut f, &paused, 1_000 + day * 3).is_some(),
+            "a pause told before an update went through wasn't told again"
+        );
+    }
+
+    #[test]
+    fn every_pause_notice_opens_as_a_macs_notice_knows() {
+        let mac = include_str!("../tells-on-a-mac.sh");
+        for opening in PAUSE_OPENINGS {
+            assert!(
+                mac.contains(&format!("\"{opening}\"*")),
+                "tells-on-a-mac.sh doesn't match pause notices opening {opening:?}"
+            );
+        }
+        let mut f = Follower::default();
+        let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
+        let told = [
+            answered(&mut f, &paused_at(1_000), 1_000 + PAUSE_TOLD_AFTER),
+            answered(&mut f, &unparsed, 1_800_000_000),
+        ];
+        for told in told {
+            let told = told.expect("a pause went untold");
+            assert!(
+                PAUSE_OPENINGS.iter().any(|o| told.starts_with(o)),
+                "a pause notice opens as no Mac's notice knows: {told}"
+            );
+        }
     }
 
     #[test]
@@ -182,13 +231,17 @@ mod tests {
             "a held file that won't parse was told as an old pause: {told}"
         );
         assert!(
-            told.contains("`update-to-main resume`"),
-            "no way out: {told}"
+            told.contains("`update-to-main resume`") && told.contains("no longer held"),
+            "no way out, or no word of the holds it lost: {told}"
         );
         assert_eq!(
-            answered(&mut f, &unparsed, 1_800_000_000 + PAUSE_TOLD_AGAIN * 3),
+            answered(&mut f, &unparsed, 1_800_000_000 + PAUSE_TOLD_AGAIN - 1),
             None,
-            "a held file that won't parse was told again"
+            "a held file that won't parse was told again within the week"
+        );
+        assert!(
+            answered(&mut f, &unparsed, 1_800_000_000 + PAUSE_TOLD_AGAIN).is_some(),
+            "a held file that won't parse wasn't told again a week on"
         );
     }
 

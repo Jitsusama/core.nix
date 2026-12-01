@@ -22,6 +22,8 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.lock
       ./src
       ./tests
+      # Its tests hold the Mac's notice to the pause notices' openings.
+      ./tells-on-a-mac.sh
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
     ];

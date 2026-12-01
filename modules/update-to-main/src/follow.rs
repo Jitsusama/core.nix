@@ -425,8 +425,9 @@ impl Follower {
     /// Keeps how an ask made at `heads` ended, with the machine's last
     /// ending as its file holds it afterwards and the `system` it runs
     /// then, which a switch the ask made has changed. Says why it now
-    /// waits for a person, when it does.
-    pub fn asked(
+    /// waits for a person, when it does. Only `answered` and the tests
+    /// call it, so nothing outside can keep an ending without its age.
+    pub(crate) fn asked(
         &mut self,
         heads: Followed,
         ending: &Line,

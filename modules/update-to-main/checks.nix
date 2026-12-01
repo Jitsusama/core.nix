@@ -108,6 +108,20 @@ in
           && refusal.followerWaitsAtMost == 45 * 60
         ) nixos.jitsusama.update-to-main.refuseWhile
       );
+  # When a NixOS machine can't update, its follower tells its person on
+  # their desktop, with why as the notice's body, rather than only its
+  # journal.
+  update-to-main-tells-on-nixos =
+    holds "update-to-main-tells-on-nixos"
+      "A NixOS machine's follower would tell nobody but its journal when the machine can't update."
+      (
+        let
+          tells = nixos.jitsusama.update-to-main.followerTells;
+        in
+        tells != null
+        && lib.hasSuffix "/bin/notify-send" (lib.head tells)
+        && lib.last tells == "This machine isn't updating itself"
+      );
   # A Mac's follower is its primary user's launchd agent, started again
   # whenever follow ends, as it does when it can't start a newer one, and
   # naming no store path, so a switch never reloads it under its own ask.
