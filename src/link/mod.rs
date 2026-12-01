@@ -394,7 +394,7 @@ fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> E
     };
     exchange.withhold_above(true);
     if !there.facts && !worker {
-        eprintln!(
+        said!(
             "{} takes no facts, so it is sent none of the quests above those shared; \
              update its node to carry them",
             there.machine
@@ -769,7 +769,7 @@ fn read_frames(
                                 skipped_shares.store(true, Ordering::Relaxed);
                             }
                             if let Some(said) = say_skipped(machine, &unread, &mut skipped) {
-                                eprintln!("{said}");
+                                said!("{said}");
                             }
                             continue;
                         }
@@ -1011,11 +1011,11 @@ async fn asked_of(
                 carried::from_node(starting.node.clone(), machine, handed);
             match tokio::time::timeout(ASKS_TAKEN_WITHIN, taken).await {
                 Ok(Ok(())) => {}
-                Ok(Err(_)) => eprintln!(
+                Ok(Err(_)) => said!(
                     "mycelium: the asking of the node for {machine} ended before the node took \
                      its asks; its facts go on, and a start there finds no link"
                 ),
-                Err(_) => eprintln!(
+                Err(_) => said!(
                     "mycelium: the node hasn't taken its asks of {machine} through this link \
                      yet; its facts go on, and a start there may find no link until it does"
                 ),
@@ -1167,7 +1167,7 @@ fn pinned(store: &impl Store, named: Option<&OnceLock<String>>, said: &str) -> i
     }
     let why = format!("{pinned} said hello as {said}, which its way in doesn't reach");
     if let Err(error) = store.refuse_link(pinned, &why) {
-        eprintln!("why {pinned} was refused isn't kept: {error}");
+        said!("why {pinned} was refused isn't kept: {error}");
     }
     Err(refusal(why))
 }
@@ -1193,7 +1193,7 @@ fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Optio
     }
     store.mark_admitted(machine, at)?;
     if let Err(error) = store.link_admitted(machine) {
-        eprintln!("{machine} linked, but its last refusal stands: {error}");
+        said!("{machine} linked, but its last refusal stands: {error}");
     }
     Ok(before)
 }
@@ -1225,7 +1225,7 @@ async fn greet(
     let other = hello(frames, within).await?;
     if let Err(why) = membership.admit(&other) {
         if let Err(error) = store.refuse_link(&other.machine, &why) {
-            eprintln!("why {} was refused isn't kept: {error}", other.machine);
+            said!("why {} was refused isn't kept: {error}", other.machine);
         }
         return Err(refusal(why));
     }
@@ -1879,7 +1879,7 @@ impl<S: Store> End<S> {
         let reading = match self.reading().await {
             Ok(reading) => reading,
             Err(error) => {
-                eprintln!("woke none parked for {id} from {}: {error}", self.other);
+                said!("woke none parked for {id} from {}: {error}", self.other);
                 return;
             }
         };
@@ -1907,10 +1907,10 @@ impl<S: Store> End<S> {
             if self.worker {
                 self.worker_wakes.push_back(at);
             }
-            eprintln!("woke {session}, parked, for {id} from {}", self.other);
+            said!("woke {session}, parked, for {id} from {}", self.other);
         }
         if left > 0 {
-            eprintln!(
+            said!(
                 "left {left} parked for {id} from {}, past a worker's wakes a minute",
                 self.other
             );
@@ -1949,11 +1949,11 @@ impl<S: Store> End<S> {
             return match refused {
                 Refused::Answered(answer) => send(writing, &answer).await,
                 Refused::Dropped(why) => {
-                    eprintln!("{}", refusal_said(&why, "so it isn't taken"));
+                    said!("{}", refusal_said(&why, "so it isn't taken"));
                     Ok(())
                 }
                 Refused::HeldBack(why) => {
-                    eprintln!(
+                    said!(
                         "{}",
                         refusal_said(&why, "so it is held back until it can be judged")
                     );
@@ -2009,12 +2009,12 @@ impl<S: Store> End<S> {
             // A lend carries a key, so it is taken only from a machine its
             // key proved, never one whose hello merely names the machine
             // this one borrows from.
-            Frame::Hands(_) if !self.proven => eprintln!(
+            Frame::Hands(_) if !self.proven => said!(
                 "mycelium: {} handed this machine a lend over a link its key didn't prove, \
                  which is dropped",
                 self.other
             ),
-            Frame::Hands(_) if self.node.is_none() => eprintln!(
+            Frame::Hands(_) if self.node.is_none() => said!(
                 "mycelium: {} handed this machine a lend, which no node here takes",
                 self.other
             ),
@@ -2418,7 +2418,7 @@ impl<S: Store> End<S> {
         let lender = match lender {
             Ok(lender) => lender,
             Err(why) => {
-                eprintln!("{} asked {} to lend, refused: {why}", self.other, self.here);
+                said!("{} asked {} to lend, refused: {why}", self.other, self.here);
                 let refused = Lent::Refused { status: 403, why };
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Lent(ask, refused, None));
@@ -2460,7 +2460,7 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err(why) => {
-                eprintln!("{} asked {} to run, refused: {why}", self.other, self.here);
+                said!("{} asked {} to run, refused: {why}", self.other, self.here);
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, Ran::Failed(why)));
                 return;
@@ -2638,7 +2638,7 @@ impl<S: Store> End<S> {
         if let Err(error) = told
             && self.unjudged.is_multiple_of(UNSETTLED_SAID_EVERY)
         {
-            eprintln!(
+            said!(
                 "couldn't read the carries this machine's node told of either, so {}'s \
                  unkept wait for the next look: {error}",
                 self.other
@@ -2658,7 +2658,7 @@ impl<S: Store> End<S> {
     async fn put_unkept(&mut self) {
         if self.unkept.is_empty() {
             if self.unsettled > 0 {
-                eprintln!(
+                said!(
                     "{}'s unkept were taken otherwise, {} passes on",
                     self.other, self.unsettled
                 );
@@ -2692,7 +2692,7 @@ impl<S: Store> End<S> {
                     }
                     Ok(false) => {
                         self.unproven.remove(&session);
-                        eprintln!(
+                        said!(
                             "{} spoke for {}, which this machine's node didn't carry \
                              to it, and it isn't taken",
                             self.other,
@@ -2720,7 +2720,7 @@ impl<S: Store> End<S> {
                 }
             };
             if let Some(name) = taken {
-                eprintln!(
+                said!(
                     "{} spoke for {} as {}, which a session parked here or \
                      living elsewhere answers to, so a worker can't, and it isn't taken",
                     self.other,
@@ -2740,7 +2740,7 @@ impl<S: Store> End<S> {
             return;
         };
         if self.unjudged.is_multiple_of(UNSETTLED_SAID_EVERY) {
-            eprintln!(
+            said!(
                 "kept {}'s unkept as they were, {} passes in a row; looks put them \
                  again: {error}",
                 self.other,
@@ -2764,7 +2764,7 @@ impl<S: Store> End<S> {
             match self.reading().await {
                 Ok(reading) if self.store.presence_moved() == moved => {
                     if self.unsettled > 0 {
-                        eprintln!(
+                        said!(
                             "put {}'s unkept again once presence settled, {} passes on",
                             self.other, self.unsettled
                         );
@@ -2774,7 +2774,7 @@ impl<S: Store> End<S> {
                 }
                 Ok(_) => {}
                 Err(error) => {
-                    eprintln!("kept {}'s unkept as they were: {error}", self.other);
+                    said!("kept {}'s unkept as they were: {error}", self.other);
                     return None;
                 }
             }
@@ -2782,7 +2782,7 @@ impl<S: Store> End<S> {
         // Said once a run, and again hourly while it never settles, as a
         // busy machine may give up at each try.
         if self.unsettled.is_multiple_of(UNSETTLED_SAID_EVERY) {
-            eprintln!(
+            said!(
                 "kept {}'s unkept as they were, as presence moved through each of \
                  {SETTLING_READS} readings, {} passes in a row; looks put them again \
                  until it settles",
@@ -2895,7 +2895,7 @@ impl<S: Store> End<S> {
             });
         let reply = match admitted {
             Err(why) => {
-                eprintln!("gate: refused a start from {worker}, a worker: {why}");
+                said!("gate: refused a start from {worker}, a worker: {why}");
                 Err(format!(
                     "{} starts nothing for a worker but a gate it answers: {why}",
                     self.here
@@ -2903,11 +2903,11 @@ impl<S: Store> End<S> {
             }
             Ok(answer) => match answer.command().spawn() {
                 Err(error) => {
-                    eprintln!("gate: couldn't start {worker}'s gate: {error}");
+                    said!("gate: couldn't start {worker}'s gate: {error}");
                     Err(format!("{} couldn't start the gate", self.here))
                 }
                 Ok(running) => {
-                    eprintln!(
+                    said!(
                         "gate: answering {worker}'s gate of {} in {}",
                         answer.commit(),
                         answer.quest()
@@ -2924,7 +2924,7 @@ impl<S: Store> End<S> {
                         let ended =
                             crate::gate::ended(running, crate::gate::LIMIT, crate::gate::GRACE)
                                 .await;
-                        eprintln!(
+                        said!(
                             "gate: {}'s gate of {} in {} ended: {ended}",
                             answer.worker(),
                             answer.commit(),
@@ -2992,7 +2992,7 @@ impl<S: Store> End<S> {
         let node = match refused {
             Ok(node) => node,
             Err(why) => {
-                eprintln!(
+                said!(
                     "{} asked {} to update, refused: {why}",
                     self.other, self.here
                 );
@@ -3001,7 +3001,7 @@ impl<S: Store> End<S> {
                 return;
             }
         };
-        eprintln!("{} asked {} to update", self.other, self.here);
+        said!("{} asked {} to update", self.other, self.here);
         let here = self.here.clone();
         tokio::spawn(async move {
             let reply = starts::update(node, here).await;
@@ -3054,13 +3054,13 @@ impl<S: Store> End<S> {
         let node = match refused {
             Ok(node) => node,
             Err((said, why)) => {
-                eprintln!("{}", handed(between, &take, Some(said)));
+                said!("{}", handed(between, &take, Some(said)));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
                 return;
             }
         };
-        eprintln!("{}", handed(between, &take, None));
+        said!("{}", handed(between, &take, None));
         let between = (self.here.clone(), self.other.clone());
         tokio::spawn(async move {
             let reply = starts::take(node, between, take).await;
@@ -3106,14 +3106,14 @@ impl<S: Store> End<S> {
                     format!("carry {quest} to {to}"),
                     format!(", refused: {why}"),
                 );
-                eprintln!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
+                said!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
                 return;
             }
         };
         let asked = format!("carry {quest} to {to}");
-        eprintln!(
+        said!(
             "{}",
             asked_said(&self.other, &self.here, &asked, ", for the person")
         );
@@ -3167,14 +3167,14 @@ impl<S: Store> End<S> {
             Err(why) => {
                 let (asked, outcome) =
                     (format!("end {held}"), format!(" for {by}, refused: {why}"));
-                eprintln!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
+                said!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
                 return;
             }
         };
         let (asked, outcome) = (format!("end {held}"), format!(", for {by}"));
-        eprintln!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
+        said!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
         let here = self.here.clone();
         tokio::spawn(async move {
             let id = held.clone();
@@ -3217,7 +3217,7 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err(why) => {
-                eprintln!(
+                said!(
                     "{} asked {} to end {held:?} for its starter {cell:?}, refused: {why}",
                     self.other, self.here
                 );
@@ -3398,11 +3398,11 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         match self.starters.learned(found, tokio::time::Instant::now()) {
-            Some(started::Told::Unasked(why)) => eprintln!(
+            Some(started::Told::Unasked(why)) => said!(
                 "who started {}'s held sessions goes unsaid to {} until its node says: {why}",
                 self.here, self.other
             ),
-            Some(started::Told::Again) => eprintln!(
+            Some(started::Told::Again) => said!(
                 "who started {}'s held sessions is said to {} again, as its node says",
                 self.here, self.other
             ),
@@ -3462,7 +3462,7 @@ impl<S: Store> End<S> {
                     .handover
                     .other_leaves
                     .map_or_else(|| "no leaving".to_owned(), |at| format!("it stays ({at})"));
-                eprintln!(
+                said!(
                     "{} says it has handed over, but it declares {declares}, so it isn't let go: \
                      an older node hands over a machine kept for good too, and it stays held \
                      until its maker declares a leaving",
@@ -3478,20 +3478,20 @@ impl<S: Store> End<S> {
             .as_ref()
             .map_or((0, Vec::new()), Exchange::waiting_on);
         if self.handover.skipped_shares.load(Ordering::Relaxed) {
-            eprintln!(
+            said!(
                 "{} has handed over, but sent shares of a kind this node can't read, so it can't \
                  tell its files all reached this machine; update this node to read them",
                 self.other
             );
         } else if lacking == 0 {
-            eprintln!(
+            said!(
                 "{} has handed over: it declares it leaves at {leaves}, and no work runs there \
                  now after some ran or its handover began",
                 self.other
             );
             self.handover.done = true;
         } else {
-            eprintln!(
+            said!(
                 "{} has handed over, but {lacking} of its files aren't taken here yet, of {}",
                 self.other,
                 quests.join(", ")
@@ -3541,7 +3541,7 @@ impl<S: Store> End<S> {
                     send(writing, &Frame::Share(say)).await?;
                 }
             }
-            Err(error) => eprintln!(
+            Err(error) => said!(
                 "sharing quests with {}: {}",
                 self.other,
                 failure_said(&error)
@@ -3554,7 +3554,7 @@ impl<S: Store> End<S> {
     /// say ([`tally`]).
     fn keep_tally(&self, tally: &tally::Tally) {
         if let Err(error) = self.store.put_tally(&self.other, tally) {
-            eprintln!("what was sent to {} isn't kept: {error}", self.other);
+            said!("what was sent to {} isn't kept: {error}", self.other);
         }
     }
 
@@ -3565,7 +3565,7 @@ impl<S: Store> End<S> {
     /// the other end's words, so each is said escaped.
     fn kept(&self, record: &str, put: io::Result<()>) {
         if let Err(error) = put {
-            eprintln!("{}", kept_refused(record, &self.other, &error));
+            said!("{}", kept_refused(record, &self.other, &error));
         }
     }
 
@@ -3933,7 +3933,7 @@ impl<S: Store> End<S> {
     fn keep_carried(&self) -> io::Result<()> {
         for session in &self.carried {
             if let Err(error) = self.store.keep_presence(session, &self.other) {
-                eprintln!("couldn't keep {session} from {}: {error}", self.other);
+                said!("couldn't keep {session} from {}: {error}", self.other);
             }
         }
         self.store
@@ -3973,7 +3973,7 @@ impl<S: Store> End<S> {
         let ids: BTreeSet<String> = held.ids.iter().chain(&held.released).cloned().collect();
         match self.store.keep_held_back(&self.other, &ids, since) {
             Ok(()) => self.held_back.changed = false,
-            Err(error) => eprintln!(
+            Err(error) => said!(
                 "couldn't keep what was held back from {}: {error}",
                 self.other
             ),

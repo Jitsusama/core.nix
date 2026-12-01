@@ -50,7 +50,7 @@ impl DeclaredHeard {
     ) -> Option<Declared> {
         if let Some(declared) = said {
             if self.standing_in || self.dropped {
-                eprintln!("{machine} declares itself again");
+                said!("{machine} declares itself again");
             }
             self.standing_in = false;
             self.dropped = false;
@@ -60,7 +60,7 @@ impl DeclaredHeard {
         let (last, at) = self.last.as_ref()?;
         let since = now.saturating_duration_since(*at);
         if answered_nothing {
-            eprintln!(
+            said!(
                 "{machine}'s node says it declares nothing of itself, so what it declared {}s \
                  ago is no longer taken for it",
                 since.as_secs()
@@ -68,7 +68,7 @@ impl DeclaredHeard {
             return self.drop_last();
         }
         if since > KEPT_FOR {
-            eprintln!(
+            said!(
                 "{machine} has declared nothing of itself for {}s, so what it declared before \
                  is no longer taken for it",
                 since.as_secs()
@@ -76,7 +76,7 @@ impl DeclaredHeard {
             return self.drop_last();
         }
         if !self.standing_in {
-            eprintln!(
+            said!(
                 "{machine} declares nothing of itself, as its node does while it restarts or \
                  can't answer, so what it declared {}s ago stands for up to {}s",
                 since.as_secs(),

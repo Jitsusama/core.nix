@@ -101,21 +101,21 @@ impl Discovery for Filed {
                     Ok(said) => said,
                     Err(error) => {
                         if unreadable.as_ref() != Some(&error) {
-                            eprintln!("the links file {} can't be read: {error}", file.display());
+                            said!("the links file {} can't be read: {error}", file.display());
                             unreadable = Some(error);
                         }
                         continue;
                     }
                 };
                 if unreadable.take().is_some() {
-                    eprintln!("the links file {} can be read again", file.display());
+                    said!("the links file {} can be read again", file.display());
                 }
                 for line in lines.read(&said) {
                     let way = match Program::parse(&line) {
                         Ok(program) => Way::Program(program),
                         Err(why) => {
                             if misread.insert(line) {
-                                eprintln!("the links file {}: {why}", file.display());
+                                said!("the links file {}: {why}", file.display());
                             }
                             continue;
                         }
@@ -123,7 +123,7 @@ impl Discovery for Filed {
                     if !dialled.insert(way.describe()) {
                         continue;
                     }
-                    eprintln!("the links file names {}, dialled now", way.describe());
+                    said!("the links file names {}, dialled now", way.describe());
                     if sender.send(way).is_err() {
                         // The node has stopped.
                         return;

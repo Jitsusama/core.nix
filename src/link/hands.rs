@@ -186,7 +186,7 @@ fn unhanded(
 /// what was `said_why` last.
 fn note(machine: &str, said_why: &mut Option<String>, why: String) {
     if said_why.as_ref() != Some(&why) {
-        eprintln!("mycelium: {machine} is handed no lend: {why}");
+        said!("mycelium: {machine} is handed no lend: {why}");
     }
     *said_why = Some(why);
 }
@@ -239,7 +239,7 @@ pub(super) fn to_node(
                 Ok(Err(error)) => format!("its node didn't answer: {error}"),
                 Err(error) => format!("handing it on stopped: {error}"),
             };
-            eprintln!("mycelium: what {from} handed this machine isn't taken: {why}");
+            said!("mycelium: what {from} handed this machine isn't taken: {why}");
         }
     }))
 }
