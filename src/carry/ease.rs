@@ -2722,6 +2722,10 @@ pub(super) mod tests {
             why.contains("; \"kestrel ") && why.contains("; \"wren "),
             "each refusal is quoted apart: {why}"
         );
+        assert!(
+            why.matches("kestrel").count() == 1 && why.matches("wren").count() == 1,
+            "each is said once, never joined beside its own: {why}"
+        );
     }
 
     /// `machine` saying its processors are saturated.
