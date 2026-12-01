@@ -241,13 +241,17 @@ onLinux {
             && opens "nix-offload-agents" "/run/nix-offload-agents.sock" "machines-for-anything"
           );
       # The agents' door takes private work, which the standing builders
-      # mustn't get, so it names no list holding them; root's copier keeps
-      # them out of the list it names (src/lines.rs).
+      # mustn't get, so it names the list for any work and no other: every
+      # other list may hold a standing or beside builder, and root's copier
+      # keeps them out of that one alone (src/lines.rs).
       agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
       apart =
         holds "nix-offload-agents-door-names-no-standing-builder"
-          "the agents' door names the standing builders, which get only public work."
-          (!lib.hasInfix "machines-with-standing" agentsCommand);
+          "the agents' door names a list other than the one for any work, or more than one."
+          (
+            lib.hasInfix "builders @/run/nix-offload-lines/machines-for-anything " agentsCommand
+            && builtins.length (lib.splitString "@/run/nix-offload-lines/" agentsCommand) == 2
+          );
       credits = holds "nix-offload-only-the-agents-door-passes-credentials" (
         "the agents' door doesn't pass the impure-env names the daemon takes from an "
         + "untrusted caller, or the standing door passes some."

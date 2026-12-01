@@ -79,9 +79,6 @@ const ASK_LENT: Duration = Duration::from_secs(300);
 /// ssh host is; empty while none is.
 pub const LENT: &str = "lent";
 
-/// The list of builders for any work, which the agents' door names.
-const FOR_ANY_WORK: &str = "machines-for-anything";
-
 /// How long after first trust the audit log is read once more, for what
 /// it hadn't shown yet: a change logged late, or an insert made with a
 /// script of its own and set back, whose entries don't say what metadata
@@ -126,6 +123,10 @@ pub struct Settings {
     pub into: PathBuf,
     /// The files, by name, in both.
     pub files: Vec<String>,
+    /// The one of `files` the agents' door names, which no standing or
+    /// beside builder passes into; named by the machine, as the door is,
+    /// so the two can't name different files.
+    pub for_any_work: String,
     /// The key root reaches every lent builder with.
     pub key: String,
     pub standing: Vec<Trusted>,
@@ -227,10 +228,18 @@ pub fn settings(text: &str) -> Result<Settings, String> {
             })
         })
         .collect::<Result<_, String>>()?;
+    let files = texts("files")?;
+    let for_any_work = text("forAnyWork")?;
+    // A list for any work outside the files would never be filtered, so
+    // settings naming one are refused rather than copied unfiltered.
+    if !files.contains(&for_any_work) {
+        return Err(format!("forAnyWork, {for_any_work}, isn't one of files"));
+    }
     Ok(Settings {
         from: PathBuf::from(text("from")?),
         into: PathBuf::from(text("into")?),
-        files: texts("files")?,
+        files,
+        for_any_work,
         key: text("key")?,
         standing,
         lent,
@@ -1198,7 +1207,7 @@ pub fn copy_once(settings: &Settings, keys: &mut HostKeys) {
         .cloned()
         .collect();
     for (file, text) in settings.files.iter().zip(&texts) {
-        let (trusted, kept_out): (&[Trusted], &[Trusted]) = if file == FOR_ANY_WORK {
+        let (trusted, kept_out): (&[Trusted], &[Trusted]) = if *file == settings.for_any_work {
             (&lent, &settings.standing)
         } else {
             (&every, &[])
@@ -1245,6 +1254,8 @@ mod tests {
     const OTHER: &str = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSU90aGVy";
     const URI: &str = "ssh-ng://nix-offload?compress=true";
     const KEY: &str = "/etc/nix/offload_ed25519";
+    /// The list for any work, as the machine names it.
+    const FOR_ANY_WORK: &str = "machines-for-anything";
 
     fn line(uri: &str, key: &str, host_key: &str) -> String {
         format!("{uri} x86_64-linux {key} 8 1 big-parallel,benchmark big-parallel {host_key}")
@@ -1482,6 +1493,7 @@ mod tests {
             from: dir.join("from"),
             into: dir.join("into"),
             files: vec!["machines".to_owned(), "machines-with-standing".to_owned()],
+            for_any_work: FOR_ANY_WORK.to_owned(),
             key: KEY.to_owned(),
             standing: vec![Trusted {
                 uri: "ssh-ng://builder@home".to_owned(),
@@ -1800,6 +1812,46 @@ mod tests {
             read(FOR_ANY_WORK),
             "",
             "a standing builder passed into the list for any work as lent"
+        );
+        assert_eq!(
+            keys.said.get(FOR_ANY_WORK),
+            left_out(FOR_ANY_WORK, 0, 1, 0).as_ref(),
+            "the line kept out wasn't said to name a standing or beside builder"
+        );
+    }
+
+    // A line that passes on one entry and asks more than another entry
+    // naming the same builder allows is counted for neither reason: only a
+    // line left out is counted, once, so the counts can't run below none.
+    #[test]
+    fn a_line_that_passes_is_never_counted_as_left_out() {
+        let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        settings.standing = vec![Trusted {
+            uri: URI.to_owned(),
+            key: KEY.to_owned(),
+            host_key: HOST.to_owned(),
+            systems: Some(vec!["x86_64-linux".to_owned()]),
+            max_jobs: Some(4),
+        }];
+        let lent = line(URI, KEY, HOST);
+        fs::write(
+            dir.path().join("from").join("machines"),
+            format!("{lent}\n"),
+        )
+        .expect("the lender's machines");
+        copy_once(&settings, &mut keys);
+        let read = |name: &str| {
+            fs::read_to_string(dir.path().join("into").join(name)).expect("a written file")
+        };
+        assert_eq!(
+            read("machines"),
+            format!("{lent}\n"),
+            "the line the cloud vouches for wasn't passed on its lent entry"
+        );
+        assert_eq!(
+            keys.said.get("machines"),
+            None,
+            "a line that passed was said to be left out"
         );
     }
 
@@ -2519,7 +2571,7 @@ mod tests {
     #[test]
     fn settings_are_read_from_json() {
         let text = r#"{"from":"/run/nix-offload","into":"/run/nix-offload-lines","files":["machines"],
-            "key":"/etc/nix/offload_ed25519","standing":[
+            "forAnyWork":"machines","key":"/etc/nix/offload_ed25519","standing":[
                 {"uri":"u","key":"k","hostKey":"h","systems":["x86_64-linux"],"maxJobs":4},
                 {"uri":"v","key":"k","hostKey":"h","systems":["aarch64-linux"],"maxJobs":null}],
             "lent":[{"uri":"l","instance":"/run/nix-offload/instance","token":"/run/nix-offload/token"}],
@@ -2554,6 +2606,15 @@ mod tests {
         assert!(
             settings(&negative).is_err(),
             "a standing builder of -1 jobs was taken"
+        );
+        assert_eq!(
+            read.for_any_work, "machines",
+            "the list for any work was misread"
+        );
+        let elsewhere = text.replacen(r#""forAnyWork":"machines""#, r#""forAnyWork":"m""#, 1);
+        assert!(
+            settings(&elsewhere).is_err(),
+            "a list for any work outside the files was taken, and would pass unfiltered"
         );
         assert_eq!(
             (read.startup_script, read.hook_key, read.images),
