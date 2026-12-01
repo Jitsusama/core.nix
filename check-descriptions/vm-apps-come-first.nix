@@ -1,8 +1,8 @@
 ''
   with no disk named, the system's user.slice holds a 1 ms latency on the drive behind /home,
   through the kernel, and no slice inside the account, machine or system does; every slice's
-  io.weight follows its CPU weight but jobs, at systemd's 100, shared work, at 200, and the
-  account's daemons, at 1;
+  io.weight follows its CPU weight but jobs, at systemd's 100, shared work, at 200, the
+  account's daemons, at 100 with jobs, and the lenders' offload work, at 1;
   app.slice holds a hard 13% of memory and a soft 20%, session.slice a hard and a soft 4.5 GiB,
   agents.slice a soft 10% and a hard 2 GiB, every slice above them a hard 24% and a soft 38%,
   and jobs is slowed past 26%, a ceiling the sorter raises while jobs fills it and nothing it
