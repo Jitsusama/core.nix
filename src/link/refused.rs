@@ -188,14 +188,7 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         if bytes.is_empty() {
             break;
         }
-        // A line longer than is read at once is read past to its end, so
-        // what follows its cut is never taken for a line of its own.
         let unended = read.is_ok() && bytes.len() == LINE_READ && !bytes.ends_with(b"\n");
-        let passed = if unended {
-            read_past_line(&mut said).await
-        } else {
-            Ok(())
-        };
         let (line, cut) = kept(&bytes);
         bytes.clear();
         // The far end's words, its node's last line among them, are said
@@ -212,6 +205,14 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         } else if gone.is_none() && line.starts_with(GONE) {
             gone = Some(escaped);
         }
+        // A line longer than is read at once is read past to its end, once
+        // what was kept of it is said, so what follows its cut is never
+        // taken for a line of its own.
+        let passed = if unended {
+            read_past_line(&mut said).await
+        } else {
+            Ok(())
+        };
         if read.is_err() || passed.is_err() {
             break;
         }
