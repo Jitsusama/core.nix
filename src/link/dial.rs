@@ -719,12 +719,17 @@ mod tests {
         let started = tokio::time::Instant::now();
         let released = way.release().await.expect("a program can release");
         let waited = started.elapsed();
+        // Waited on with no bound, the release would end only once its
+        // child had, saying its line.
+        let unbounded = crate::lines::said().iter().any(|said| said == "after");
         fs::write(&go, "").expect("the child is let go");
+        until_said("after").await;
 
         assert!(
             released.is_ok(),
             "it ended as its program did: {released:?}"
         );
+        assert!(!unbounded, "the release waited on its child's end");
         assert!(
             waited <= Duration::from_secs(5),
             "a child holding its pipes kept the release {waited:?}"
@@ -732,11 +737,21 @@ mod tests {
     }
 
     /// A provider's body that says `freeing` and ends, leaving a child that
-    /// holds its pipes until `go` is made, then says `line` and ends.
+    /// holds its pipes until `go` is made, then says `line` and ends. The
+    /// child ends as well once the folder `go` would be made in is gone, as
+    /// a test that fails leaves it, or after about a minute, as a test that
+    /// is killed leaves it, so no run leaves it behind.
     fn child_saying_once_let_go(go: &std::path::Path, line: &str) -> String {
+        let folder = go.parent().expect("go is made in a folder");
         format!(
-            "echo 'freeing'\n( while [ ! -e '{}' ]; do sleep 0.05; done; echo '{line}' ) &\n",
-            go.display()
+            "echo 'freeing'\n\
+             ( n=0\n\
+               while [ ! -e '{}' ] && [ -d '{}' ] && [ \"$n\" -lt 1200 ]; do\n\
+                 sleep 0.05; n=$((n + 1))\n\
+               done\n\
+               echo '{line}' ) &\n",
+            go.display(),
+            folder.display()
         )
     }
 
