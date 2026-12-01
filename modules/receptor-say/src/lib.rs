@@ -463,10 +463,11 @@ fn heard(said: &Said) -> String {
 /// journal reads as a priority.
 fn plain(kept: &[u8]) -> String {
     let blank = |letter: char| matches!(letter, '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}');
-    // Unicode's Default_Ignorable_Code_Point set, which holds the marks
-    // that reorder text and every one a terminal may draw as nothing,
-    // with the interlinear annotation marks, which a terminal shows as
-    // nothing or as a stray box.
+    // With `blank`, Unicode's Default_Ignorable_Code_Point set, which
+    // holds the marks that reorder text and every one a terminal may draw
+    // as nothing; the fillers stay in `blank` alone, since dropping them
+    // would join the words beside them. The interlinear annotation marks
+    // are added, as a terminal shows them as nothing or a stray box.
     let hidden = |letter: char| {
         matches!(
             letter,
