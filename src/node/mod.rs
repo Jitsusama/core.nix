@@ -15042,6 +15042,24 @@ mod tests {
         assert_eq!(linked, Linked::Unnamed);
     }
 
+    // Once a link came up, what is said may be the far machine's own words,
+    // and a made machine taking itself out of the node's care by saying
+    // it is stopped would be unbooked while it runs.
+    #[tokio::test]
+    async fn a_made_machine_said_stopped_after_its_link_came_up_is_dialled_again() {
+        let stopped = || Some(refused::Said::Stopped("osprey is stopped".to_owned()));
+        let heard = heeded("osprey", stopped(), false, &Whose::Made, 0).await;
+        assert!(
+            matches!(heard, Heeded::Redials),
+            "said there, it is dialled again"
+        );
+        let unheard = heeded("osprey", stopped(), true, &Whose::Made, 0).await;
+        assert!(
+            matches!(unheard, Heeded::Ends(Linked::Stopped(_))),
+            "said by its way in before any link, it ends"
+        );
+    }
+
     // A link ended as its line goes is dropped mid-run, before it marks
     // itself left, which kept its machine ready with nothing carrying it.
     #[tokio::test]

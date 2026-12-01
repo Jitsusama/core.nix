@@ -161,6 +161,53 @@ fn a_machine_left_while_its_link_holds_its_claim_still_leaves() {
     drop(claim);
 }
 
+/// A link its node ended before it marked itself left is marked ended
+/// once, and only where its machine still stood ready: one already out
+/// of reach, as a link between its dials leaves it, had its ending
+/// counted as it dropped.
+#[test]
+fn a_link_ended_unmarked_is_marked_once_and_only_while_it_stood() {
+    let store = memory::Memory::default();
+    let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    tern.state = Readiness::Ready;
+    store.put_machine(&tern).expect("kept");
+    let at = jiff::Timestamp::now().as_millisecond();
+
+    ended_unmarked(&store, "tern", at);
+    ended_unmarked(&store, "tern", at + 1);
+    assert_eq!(store.endings("tern", 0), 1, "its one link ended once");
+    ended_unmarked(&store, "osprey", at);
+    assert_eq!(
+        store.endings("osprey", 0),
+        0,
+        "a machine never among the machines had no link to end"
+    );
+}
+
+/// A link holding its machine's claim is that machine's link, so an
+/// ended link's marking leaves the machine to it.
+#[test]
+fn a_link_ended_unmarked_leaves_a_claimed_machine_to_its_link() {
+    let store = memory::Memory::default();
+    let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    tern.state = Readiness::Ready;
+    store.put_machine(&tern).expect("kept");
+    let claim = store
+        .claim("tern")
+        .expect("claimed")
+        .expect("free to claim");
+
+    ended_unmarked(&store, "tern", jiff::Timestamp::now().as_millisecond());
+    assert_eq!(store.endings("tern", 0), 0, "nothing is marked ended");
+    let state = store.machines().into_iter().find(|one| one.name == "tern");
+    assert_eq!(
+        state.map(|one| one.state),
+        Some(Readiness::Ready),
+        "and it stands ready, as its link carries it"
+    );
+    drop(claim);
+}
+
 /// A machine that declared nothing has no `leaves_at` to say it left by,
 /// so it stays among the machines, declaring nothing still, but out of
 /// reach, though its link puts it back as one that takes work.

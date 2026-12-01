@@ -1007,11 +1007,25 @@ mod tests {
             ["wren"],
             "a file anyone may write is refused, keeping what it said last"
         );
+        // Read again, it says nothing, which may be a write caught
+        // part-way: what it lifts holds until a read finds it unchanged.
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
-        assert!(demand.tainted().is_empty(), "read again, it says nothing");
+        assert_eq!(
+            demand.tainted().keys().collect::<Vec<_>>(),
+            ["wren"],
+            "its text changed, so what it lifts waits"
+        );
+        assert!(
+            demand.tainted().is_empty(),
+            "read unchanged, it says nothing"
+        );
         std::fs::write(&file, "wren unshown\n").expect("written");
-        assert!(!demand.tainted().is_empty());
+        assert!(!demand.tainted().is_empty(), "what it adds holds at once");
         std::fs::remove_file(&file).expect("removed");
+        assert!(
+            !demand.tainted().is_empty(),
+            "taken away, it lifts at the next read"
+        );
         assert!(
             demand.tainted().is_empty(),
             "a file taken away gives nothing, as one never there doesn't"
@@ -1019,6 +1033,46 @@ mod tests {
         assert!(
             Demand::of(Given::default(), "work").tainted().is_empty(),
             "and a node given none has none"
+        );
+    }
+
+    // What a refused file said last is nothing at a node's first read, so
+    // a slip of its mode as the node starts sent work everywhere it said
+    // not to.
+    #[test]
+    fn a_taints_file_refused_at_its_first_read_keeps_work_off_every_machine() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("vias-taints");
+        std::fs::write(&file, "wren unshown\n").expect("written");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o666)).expect("set");
+        let demand = Demand::of(
+            Given {
+                taints: Some(file.clone()),
+                ..Given::default()
+            },
+            "work",
+        );
+        let refused = |demand: &Demand| {
+            let mut osprey = heard("osprey");
+            osprey.declared = Some(said_nothing());
+            taint(&mut osprey, &demand.tainted());
+            osprey
+                .declared
+                .iter()
+                .flat_map(|declared| declared.taints.iter())
+                .any(|taint| taint.effect == Effect::Never)
+        };
+
+        assert!(
+            refused(&demand),
+            "no machine takes work while it can't be read"
+        );
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
+        assert!(refused(&demand), "read at last, what it lifts waits a read");
+        assert!(
+            !refused(&demand),
+            "read unchanged, only what it names is held"
         );
     }
 
