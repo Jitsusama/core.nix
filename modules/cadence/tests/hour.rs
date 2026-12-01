@@ -342,8 +342,10 @@ fn a_miss_gone_from_the_ledger_leaves_one_hour_unjudged() {
 /// A miss open last hour that its owner has since said was none leaves the
 /// open misses with its reason shown, and Joel is never told it's fixed:
 /// it wasn't, and nothing catches it if it comes back.
-#[test]
-fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
+/// An account whose last hour carried the backup notice's miss open,
+/// cadence's folder in it, and the time now in milliseconds, for its
+/// owner's word on that miss since.
+fn a_miss_open_last_hour() -> (tempfile::TempDir, std::path::PathBuf, u128) {
     let account = account();
     let kept = account.path().join("state/cadence");
     fs::create_dir_all(&kept).expect("cadence's folder");
@@ -356,6 +358,12 @@ fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
         .duration_since(std::time::UNIX_EPOCH)
         .expect("a clock past 1970")
         .as_millis();
+    (account, kept, now)
+}
+
+#[test]
+fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
+    let (account, kept, now) = a_miss_open_last_hour();
     let said = MISS.replace(
         r#""owner""#,
         &format!(r#""none": "a notice it meant to keep", "none_at_ms": {now}, "owner""#),
@@ -395,18 +403,7 @@ fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
 /// and Joel is never told a check now catches it: none does.
 #[test]
 fn a_miss_said_fixed_closes_with_how_and_is_never_told_caught() {
-    let account = account();
-    let kept = account.path().join("state/cadence");
-    fs::create_dir_all(&kept).expect("cadence's folder");
-    fs::write(
-        kept.join("hour.json"),
-        r#"{"open": ["the backup notice stayed up after later runs succeeded · 88LQC0"]}"#,
-    )
-    .expect("last hour");
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("a clock past 1970")
-        .as_millis();
+    let (account, kept, now) = a_miss_open_last_hour();
     let how = "the notice goes once a run succeeds";
     // Mended with nothing to test, it names no check: one beside the how
     // would still owe its fix's run.

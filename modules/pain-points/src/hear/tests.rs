@@ -756,11 +756,10 @@ fn a_pain_the_keeper_carries_later_is_closed() {
     assert_eq!(hour.open, 0, "carried since: {hour:?}");
 }
 
-/// On 26 November an owner said a pain heard at 10:35 was casual words,
-/// not a hurt, and nothing could close it but its aging out.
-#[test]
-fn a_pain_its_owner_says_was_none_closes_with_why() {
-    let place = Place::new("said-none");
+/// A place named `name` where one pain was heard and sent, its misses
+/// ledger, and the line its miss was written as, for its owner's word.
+fn a_pain_sent(name: &str) -> (Place, PathBuf, Value) {
+    let place = Place::new(name);
     place.routes();
     let said = [user(
         "a",
@@ -772,7 +771,15 @@ fn a_pain_its_owner_says_was_none_closes_with_why() {
     assert_eq!(hour.open, 1, "heard and sent: {hour:?}");
     let misses = place.root.join("misses.jsonl");
     let written = fs::read_to_string(&misses).expect("its miss written");
-    let mut line: Value = serde_json::from_str(written.trim()).expect("one line");
+    let line = serde_json::from_str(written.trim()).expect("one line");
+    (place, misses, line)
+}
+
+/// On 26 November an owner said a pain heard at 10:35 was casual words,
+/// not a hurt, and nothing could close it but its aging out.
+#[test]
+fn a_pain_its_owner_says_was_none_closes_with_why() {
+    let (place, misses, mut line) = a_pain_sent("said-none");
     line["none"] = json!("");
     line["none_at_ms"] = json!(AT);
     fs::write(&misses, line.to_string() + "\n").expect("said none without why");
@@ -829,19 +836,7 @@ fn a_pain_its_owner_says_was_none_closes_with_why() {
 /// as a none, or a fix again, it stays closed from when it first was.
 #[test]
 fn a_pain_its_owner_says_was_fixed_closes_with_how() {
-    let place = Place::new("said-fixed");
-    place.routes();
-    let said = [user(
-        "a",
-        "2026-11-16T19:50:00.000Z",
-        "no, the drawer forgets its place",
-    )];
-    place.log("src", "s-live", Path::new("/home/j/src"), &said);
-    let hour = hear(&place.ears(), CELLS, &mut |_, _| true).expect("a run");
-    assert_eq!(hour.open, 1, "heard and sent: {hour:?}");
-    let misses = place.root.join("misses.jsonl");
-    let written = fs::read_to_string(&misses).expect("its miss written");
-    let mut line: Value = serde_json::from_str(written.trim()).expect("one line");
+    let (place, misses, mut line) = a_pain_sent("said-fixed");
     line["fixed"] = json!("the drawer keeps its place now");
     line["fixed_at_ms"] = json!(AT);
     fs::write(&misses, line.to_string() + "\n").expect("said fixed");
