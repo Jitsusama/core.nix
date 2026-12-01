@@ -967,15 +967,18 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
     );
 }
 
-/// A scratch entry last written `hours` ago, which a filling disk's band
-/// takes once it's a day idle, known from an earlier survey to hold a
-/// gigabyte: the guard counts the blocks a file holds, and a test writes
-/// none of that size.
-fn scratch_idle_for(home: &Home, name: &str, hours: f64) -> PathBuf {
+/// A scratch entry last written `hours` before the wall clock's `begun`,
+/// which a filling disk's band takes once it's a day idle, known from an
+/// earlier survey to hold a gigabyte: the guard counts the blocks a file
+/// holds, and a test writes none of that size. The steps after it are
+/// dated from `begun` too, so however slow the runner, it has idled as
+/// long as each says.
+fn scratch_idle_for(home: &Home, name: &str, hours: f64, begun: f64) -> PathBuf {
     let entry = home.root.join("scratch").join(name);
     fs::create_dir_all(&entry).unwrap();
     fs::write(entry.join("out"), "x".repeat(8192)).unwrap();
-    let written = (wall() - hours * 3600.0).floor();
+    // On a whole second, as touch dates it.
+    let written = (begun - hours * 3600.0).round();
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a time in seconds since the epoch, floored, fits an i64"
@@ -1008,40 +1011,54 @@ fn a_filling_disk_left_with_nothing_rests_until_what_it_was_offered_ripens() {
     // to 13.5 GB apiece and freed 0.2 to 1.75 GB, as what the band takes
     // ripens by idle time alone. Scratch 22 hours idle ripens in two.
     let home = Home::new();
-    let entry = scratch_idle_for(&home, "run-22h", 22.0);
+    let begun = wall().floor();
+    let entry = scratch_idle_for(&home, "run-22h", 22.0, begun);
+    // Two hours from the first pass is 10,800 s, less what the second's
+    // 70 s brought, so the disk rests through 10,000 s and passes by
+    // 10,900 s, when the scratch is past its day.
     let mut guard = home.guard(home.config("100%", "100%"));
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let mut seen = Vec::new();
-    // Two hours from the second pass at 3,670 s is 10,870 s.
-    for at in [3600.0, 3670.0, 10_800.0, 10_900.0] {
-        guard.step(&tick_at(at), &CALM).unwrap();
-        seen.push(passes());
+    for at in [3600.0, 3670.0, 10_000.0, 10_900.0] {
+        assert!(entry.exists(), "scratch went before its window, by {at} s");
+        guard.step(&dated(begun, at), &CALM).unwrap();
+        seen.push(passes(&home));
     }
     assert_eq!(
         seen,
         [1, 2, 2, 3],
         "an emptied filling disk rested other than until its scratch ripened"
     );
-    assert!(entry.exists(), "scratch went before its window");
+    assert!(!entry.exists(), "the ripened scratch was left");
+}
+
+/// How many passes `home`'s guard has journalled.
+fn passes(home: &Home) -> usize {
+    home.journal()
+        .iter()
+        .filter(|line| line["event"] == "pass")
+        .count()
+}
+
+/// A step `monotonic` seconds on, the wall clock as far past `begun` less
+/// the hour a guard's first step is dated at.
+fn dated(begun: f64, monotonic: f64) -> Tick {
+    Tick {
+        wall: begun + monotonic - 3600.0,
+        monotonic,
+        ..tick()
+    }
 }
 
 /// The passes a guard on a filling disk with `entry` alone in its scratch
-/// has journalled after each of `steps`, on the monotonic clock.
-fn passes_after(home: &Home, steps: &[f64]) -> Vec<usize> {
+/// has journalled after each of `steps`, on the monotonic clock, dated
+/// from `begun`.
+fn passes_after(home: &Home, begun: f64, steps: &[f64]) -> Vec<usize> {
     let mut guard = home.guard(home.config("100%", "100%"));
     steps
         .iter()
         .map(|&at| {
-            guard.step(&tick_at(at), &CALM).unwrap();
-            home.journal()
-                .iter()
-                .filter(|line| line["event"] == "pass")
-                .count()
+            guard.step(&dated(begun, at), &CALM).unwrap();
+            passes(home)
         })
         .collect()
 }
@@ -1051,9 +1068,10 @@ fn an_emptied_disk_whose_offers_ripen_past_six_hours_rests_six() {
     // Scratch written just now ripens in a day, yet what neither ripening
     // nor an owner's end tells of waits no longer than upkeep would.
     let home = Home::new();
-    scratch_idle_for(&home, "run-new", 0.0);
+    let begun = wall().floor();
+    scratch_idle_for(&home, "run-new", 0.0, begun);
     // Six hours from the second pass at 3,670 s is 25,270 s.
-    let seen = passes_after(&home, &[3600.0, 3670.0, 25_200.0, 25_300.0]);
+    let seen = passes_after(&home, begun, &[3600.0, 3670.0, 25_200.0, 25_300.0]);
     assert_eq!(
         seen,
         [1, 2, 2, 3],
@@ -1063,11 +1081,13 @@ fn an_emptied_disk_whose_offers_ripen_past_six_hours_rests_six() {
 
 #[test]
 fn an_emptied_disk_whose_offers_ripen_within_a_minute_rests_one() {
-    // Scratch ten seconds short of a day ripens at once, but a survey
-    // reads gigabytes, so the disk rests the first rest's minute at least.
+    // Scratch 80 s short of a day at the first pass is ten short at the
+    // second, 70 s on, and ripens at once, but a survey reads gigabytes,
+    // so the disk rests the first rest's minute at least.
     let home = Home::new();
-    scratch_idle_for(&home, "run-near", 24.0 - 10.0 / 3600.0);
-    let seen = passes_after(&home, &[3600.0, 3670.0, 3700.0, 3740.0]);
+    let begun = wall().floor();
+    scratch_idle_for(&home, "run-near", 24.0 - 80.0 / 3600.0, begun);
+    let seen = passes_after(&home, begun, &[3600.0, 3670.0, 3700.0, 3740.0]);
     assert_eq!(
         seen,
         [1, 2, 2, 3],
@@ -1133,6 +1153,12 @@ fn builds_an_owner_left_end_an_emptied_disk_s_rest_only_once_surveys_are_spaced(
     assert!(
         built.exists(),
         "an owner's end walked a disk within the spacing"
+    );
+    // Past the hour an emptied disk once rested, yet within the spacing.
+    next.step(&at(70.0 + 3600.0 + 10.0, 7280.0), &CALM).unwrap();
+    assert!(
+        built.exists(),
+        "an owner's end walked a disk an hour on, within the spacing"
     );
     next.step(&at(70.0 + 10_800.0 + 10.0, 14_480.0), &CALM)
         .unwrap();

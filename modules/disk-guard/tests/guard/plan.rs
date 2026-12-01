@@ -707,6 +707,11 @@ fn scratch(name: &str, idle: f64) -> Candidate {
     candidate(name, Class::Scratch { healthy: None }, idle)
 }
 
+/// Every kind freeing all of its size, as one never measured is predicted.
+fn at_size(_: Class) -> f64 {
+    1.0
+}
+
 #[test]
 fn what_ripens_answers_when_enough_the_band_waits_on_will_have_idled() {
     // A filling disk takes scratch a day idle: the first ripens in an
@@ -723,10 +728,30 @@ fn what_ripens_answers_when_enough_the_band_waits_on_will_have_idled() {
             9 * GIB,
         ),
     ];
-    let seconds = ripens(&candidates, Band::Filling, GIB).unwrap();
+    let seconds = ripens(&candidates, Band::Filling, GIB, at_size).unwrap();
     assert!(
         (seconds - 3.0 * HOUR).abs() < 1.0,
         "a gigabyte ripened other than in three hours: {seconds} s"
+    );
+}
+
+#[test]
+fn what_ripens_holds_what_its_kind_frees_of_its_size() {
+    // Scratch measured to free a twentieth of its size holds about 100 MiB
+    // of its 2 GiB toward a gigabyte, so it ripening in an hour isn't
+    // enough, and the gigabyte comes with the dump in three.
+    let candidates = [
+        sized(scratch("compressed-1h", 23.0 * HOUR), 2 * GIB),
+        sized(candidate("nix.zst", Class::Coredump, 21.0 * HOUR), GIB),
+    ];
+    let frees = |class: Class| match class {
+        Class::Scratch { .. } => 0.05,
+        _ => 1.0,
+    };
+    let seconds = ripens(&candidates, Band::Filling, GIB, frees).unwrap();
+    assert!(
+        (seconds - 3.0 * HOUR).abs() < 1.0,
+        "what frees a gigabyte ripened other than in three hours: {seconds} s"
     );
 }
 
@@ -739,7 +764,7 @@ fn nothing_ripens_when_all_that_would_holds_less_than_asked() {
         sized(scratch("ripens-2h", 22.0 * HOUR), 1024),
         sized(scratch("producer-1h", 23.0 * HOUR), 0),
     ];
-    let ripening = ripens(&candidates, Band::Filling, GIB);
+    let ripening = ripens(&candidates, Band::Filling, GIB, at_size);
     assert_eq!(ripening, None, "two kilobytes ripened a gigabyte");
 }
 
@@ -752,7 +777,7 @@ fn a_dump_under_a_day_ripens_at_a_day() {
         candidate("nix.zst", Class::Coredump, 23.0 * HOUR),
         2 * GIB,
     )];
-    let seconds = ripens(&candidates, Band::Filling, GIB).unwrap();
+    let seconds = ripens(&candidates, Band::Filling, GIB, at_size).unwrap();
     assert!(
         (seconds - HOUR).abs() < 1.0,
         "a dump 23 hours old ripened other than in an hour: {seconds} s"
@@ -765,7 +790,11 @@ fn nothing_ripens_where_the_band_takes_all_it_ever_will() {
         candidate("target-ripe", Class::Target, 7.0 * HOUR),
         occupied(candidate("target-shell", Class::Target, 0.0)),
     ];
-    let ripening = ripens(&candidates, Band::Filling, GIB);
+    let ripening = ripens(&candidates, Band::Filling, GIB, at_size);
     assert_eq!(ripening, None, "something the band never waits on ripened");
-    assert_eq!(ripens(&[], Band::Filling, GIB), None, "nothing ripened");
+    assert_eq!(
+        ripens(&[], Band::Filling, GIB, at_size),
+        None,
+        "nothing ripened"
+    );
 }

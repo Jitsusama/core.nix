@@ -12,7 +12,7 @@ use crate::filesystem::Filesystem;
 use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Journaled, Line};
 use crate::pace::{Monotonic, Pacer, Probe};
-use crate::pass::{End, Goal, pass};
+use crate::pass::{End, Goal, Learned, pass};
 use crate::pool::pool;
 use crate::survey::Offer;
 use std::cell::RefCell;
@@ -50,16 +50,20 @@ pub(super) const EMPTIED_LONGEST: f64 = crate::decide::UPKEEP_EVERY;
 
 /// How long a filling disk a second pass in a row found nothing more to
 /// clear on rests, given what the pass was offered there, at `band`:
-/// until `RIPE_FOR_A_SURVEY` of it has idled into the band's reach, or
-/// `EMPTIED_LONGEST`, but never less than `FIRST_REST`. The offers were
-/// walked at most `aged` seconds before the rest starts, so as much is
-/// taken off: the disk surveys again no later than its offers ripen.
-pub(super) fn emptied_rest(offered: &[Offer], band: Band, aged: f64) -> f64 {
+/// until what `learned` says frees `RIPE_FOR_A_SURVEY` of it has idled
+/// into the band's reach, or `EMPTIED_LONGEST`, but never less than
+/// `FIRST_REST`. The offers were walked at most `aged` seconds before the
+/// rest starts, so as much is taken off: the disk surveys again no later
+/// than its offers ripen.
+pub(super) fn emptied_rest(offered: &[Offer], band: Band, aged: f64, learned: &Learned) -> f64 {
     let candidates: Vec<crate::plan::Candidate> = offered
         .iter()
         .map(|offer| offer.candidate.clone())
         .collect();
-    crate::plan::ripens(&candidates, band, RIPE_FOR_A_SURVEY).map_or(EMPTIED_LONGEST, |seconds| {
+    let ripe = crate::plan::ripens(&candidates, band, RIPE_FOR_A_SURVEY, |class| {
+        learned.ratio(class)
+    });
+    ripe.map_or(EMPTIED_LONGEST, |seconds| {
         (seconds - aged).clamp(FIRST_REST, EMPTIED_LONGEST)
     })
 }
@@ -479,7 +483,7 @@ impl Guard {
                     && watched.band == Band::Filling;
                 watched.rest = fell_short.then(|| {
                     let seconds = if emptied {
-                        emptied_rest(&ripening, band, since)
+                        emptied_rest(&ripening, band, since, &self.memory.learned)
                     } else {
                         watched.rest.map_or(FIRST_REST, |rest| {
                             (rest.seconds * 2.0).min(longest_rest(band))

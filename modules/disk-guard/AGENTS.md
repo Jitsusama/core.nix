@@ -229,8 +229,9 @@ or launchd, and [`home.nix`][2] the account's.
   while filling, five when nearly full and one when critically full. One
   on a filling disk that finds nothing left to clear, after one before it
   that found nothing too and whose rest ended at most fifteen minutes
-  before, rests it until a gigabyte of what its survey offered there has
-  idled into the band's windows, at least a minute and at most six hours
+  before, rests it until what frees a gigabyte of what its survey offered
+  there, by each kind's learned share of its size, has idled into the
+  band's windows, at least a minute and at most six hours
   (six too when less ever will, and offers of no size count for nothing),
   since what the band takes ripens by idle time alone and each survey
   reads the metadata of all it walks: on 1 December seven an hour apart

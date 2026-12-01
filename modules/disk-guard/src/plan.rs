@@ -215,11 +215,21 @@ pub fn clears(candidate: &Candidate) -> bool {
 /// and one the band never takes, as a build someone sits in, never counts.
 /// Less than `bytes` ripening ever is none, and an offer of no size, as a
 /// producer's, holds nothing toward it: a survey reads gigabytes, so what
-/// ripens is worth one only for what it holds.
-pub fn ripens(candidates: &[Candidate], band: Band, bytes: u64) -> Option<f64> {
+/// ripens is worth one only for what it holds. Each holds what `ratio`
+/// says its kind frees of its size, as the plan predicts a clear, so a
+/// kind that frees a twentieth of its size counts for a twentieth.
+pub fn ripens(
+    candidates: &[Candidate],
+    band: Band,
+    bytes: u64,
+    ratio: impl Fn(Class) -> f64,
+) -> Option<f64> {
     let mut ripening: Vec<(f64, u64)> = candidates
         .iter()
-        .filter_map(|candidate| Some((ripe_in(candidate, band)?, candidate.size)))
+        .filter_map(|candidate| {
+            let frees = whole(float(candidate.size) * ratio(candidate.class).max(0.0));
+            Some((ripe_in(candidate, band)?, frees))
+        })
         .collect();
     ripening.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut held = 0_u64;
