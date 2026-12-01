@@ -17,8 +17,12 @@ let
   vpns = config.jitsusama.tally.vpns;
 in
 {
+  # The table loads only where the firewall is on nftables.
+  imports = [ ../nftables/nixos.nix ];
+
   options.jitsusama.tally.vpns = lib.mkOption {
-    type = lib.types.listOf lib.types.str;
+    # A link's name as the kernel allows it, so a name can't carry nft's own syntax.
+    type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9_.-]{1,15}");
     default = config.jitsusama.shaper.vpns or [ ];
     defaultText = lib.literalExpression "config.jitsusama.shaper.vpns or [ ]";
     example = [ "wg0" ];
@@ -51,8 +55,14 @@ in
     after = [ "nftables.service" ];
     path = [ pkgs.nftables ];
     script = builtins.readFile ./tally-read.sh;
+    # The wall clock's stamp is JSON only with a point for its decimals.
+    environment.LC_ALL = "C";
+    # While the firewall is down the reader fails each try; it tries again every ten
+    # seconds for as long as that lasts, and never gives up.
+    startLimitIntervalSec = 0;
     serviceConfig = {
       Restart = "on-failure";
+      RestartSec = 10;
       RuntimeDirectory = "tally";
       RuntimeDirectoryMode = "0755";
       UMask = "0022";
@@ -72,8 +82,8 @@ in
       ProtectControlGroups = true;
       ProtectClock = true;
       ProtectHostname = true;
+      # The reader reads the boot clock from /proc/uptime, so all of /proc stays.
       ProtectProc = "invisible";
-      ProcSubset = "pid";
       LockPersonality = true;
       MemoryDenyWriteExecute = true;
       RestrictNamespaces = true;
