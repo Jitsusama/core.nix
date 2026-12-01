@@ -36689,9 +36689,9 @@ esac
         );
         assert_eq!(judged.start.folder, Some(PathBuf::from("src/rows")));
         assert_eq!(
-            judged.start.work.prefers,
-            [Need::Cloud],
-            "though it still would rather"
+            (judged.start.work.needs, judged.start.work.prefers),
+            (vec![Need::Machine("osprey".to_owned())], Vec::new()),
+            "kept here in its tree, as a rule moving it nowhere leaves it"
         );
     }
 
