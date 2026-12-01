@@ -73,6 +73,20 @@ def test_a_long_word_is_quoted_short_in_whole_characters(tab: Page) -> None:
 def test_a_block_waiting_at_no_opacity_to_fade_in_is_judged(tab: Page) -> None:
     """A section set at opacity 0 until it scrolls in is already laid out where it lands."""
     named(tab, f'<section style="opacity: 0"><p>{row(*FIVE)}</p></section>', "alone")
+    named(tab, f'<p style="opacity: 0">{row(*FIVE)}</p>', "alone")
+
+
+def test_words_all_waiting_inside_a_block_to_fade_in_are_judged(tab: Page) -> None:
+    """A reveal wrapped inside the block, or set word by word, lands where it's laid out."""
+    named(tab, f'<p><span style="opacity: 0">{row(*FIVE)}</span></p>', "alone")
+    each = " ".join(f'<span class="w" style="opacity: 0">{word}</span>' for word in FIVE)
+    named(tab, f"<p>{each}</p>", "alone")
+
+
+def test_a_box_drawn_as_its_children_alone_fades_nothing(tab: Page) -> None:
+    """Opacity on a display: contents element draws no box, so its words are seen."""
+    ghost = '<span style="display: contents; opacity: 0">ghost</span>'
+    assert probed(tab, f"<p>{row(*FIVE[:4])} {row('alone')} {ghost}</p>") == []
 
 
 def test_a_paragraph_wrapping_onto_one_word_is_named(tab: Page) -> None:

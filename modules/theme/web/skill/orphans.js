@@ -38,6 +38,9 @@
   // A word of letters may open on a quote and hold an apostrophe, as "machine’s" does.
   // biome-ignore lint/performance/useTopLevelRegex: the probe is one expression, with no top level.
   const letters = /^\p{P}*\p{L}[\p{L}\p{M}]*(?:['’]\p{L}[\p{L}\p{M}]*)*\p{P}*$/u;
+  // A character as a reader sees one: a letter with its accents, or an emoji
+  // of several joined.
+  const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const judged =
     "main h1, main h2, main h3, main h4, main p, main li, main figcaption, main dd, " +
     "main blockquote, h1, h2";
@@ -75,7 +78,7 @@
   // redraw the line it's printed in.
   const quoted = (words) => {
     const plain = words
-      .replace(/[\p{Cc}\p{Cf}]/gu, "")
+      .replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "")
       .replace(/\s+/gu, " ")
       .replaceAll('"', "'")
       .trim();
@@ -85,10 +88,25 @@
   // A word, field or picture set at no opacity inside the block draws
   // nothing a reader sees, as a word shown on hover doesn't, so it keeps no
   // word company. The block itself, or what holds it, waiting at 0 to fade
-  // in is another matter: its lines are set where they land.
+  // in is another matter: its lines are set where they land. An element
+  // drawn as its children alone has no box for its opacity to fade.
   const faded = (element, block) => {
     for (let at = element; at !== null && at !== block; at = at.parentElement) {
-      if (Number.parseFloat(getComputedStyle(at).opacity) === 0) {
+      const { display, opacity } = getComputedStyle(at);
+      if (display !== "contents" && Number.parseFloat(opacity) === 0) {
+        return true;
+      }
+    }
+    return false;
+  };
+  // Whether some of the block's words are drawn now. When none are, its
+  // words all wait at 0 to fade in together, as a reveal wrapped inside the
+  // block does, and are judged where they land; only beside words already
+  // drawn is a faded word one shown on hover.
+  const drawnNow = (block) => {
+    const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+      if (text.data.trim() !== "" && !faded(text.parentElement, block)) {
         return true;
       }
     }
@@ -160,7 +178,10 @@
   const afterHyphen = (node, start, word, hyphenates) => {
     const marked = [...word.matchAll(hyphens)].map((mark) => mark.index + 1);
     const anywhere = hyphenates && letters.test(word);
-    const splits = anywhere ? Array.from({ length: word.length }, (_, at) => at) : marked;
+    // Splits fall between whole characters, and never before a mark that
+    // belongs to the letter it follows.
+    const between = [...characters.segment(word)].map((character) => character.index);
+    const splits = anywhere ? between : marked;
     for (const at of splits.filter((split) => split > 0 && split < word.length).reverse()) {
       const before = drawn(node, start, start + at);
       const after = drawn(node, start + at, start + word.length);
@@ -214,6 +235,7 @@
     if (!shown(block) || block.closest("pre, code, nav, [aria-hidden='true']")) {
       continue;
     }
+    const someDrawn = drawnNow(block);
     const words = [];
     let run = 0;
     let joined = false;
@@ -240,7 +262,7 @@
       if (
         !box ||
         !shown(element) ||
-        faded(element, block) ||
+        (someDrawn && faded(element, block)) ||
         forEarsOnly(element) ||
         element.closest("pre, nav, [aria-hidden='true']") ||
         box.closest(judged) !== block
