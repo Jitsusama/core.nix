@@ -383,9 +383,7 @@ pub(super) fn from_node(
             if let Err(error) = carried {
                 let why = error.to_string();
                 if said.as_ref() != Some(&why) {
-                    said!(
-                        "mycelium: this link can't carry its node's asks of {machine}: {why}"
-                    );
+                    said!("mycelium: this link can't carry its node's asks of {machine}: {why}");
                     said = Some(why);
                 }
             }

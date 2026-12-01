@@ -2660,7 +2660,8 @@ impl<S: Store> End<S> {
             if self.unsettled > 0 {
                 said!(
                     "{}'s unkept were taken otherwise, {} passes on",
-                    self.other, self.unsettled
+                    self.other,
+                    self.unsettled
                 );
             }
             self.unsettled = 0;
@@ -2766,7 +2767,8 @@ impl<S: Store> End<S> {
                     if self.unsettled > 0 {
                         said!(
                             "put {}'s unkept again once presence settled, {} passes on",
-                            self.other, self.unsettled
+                            self.other,
+                            self.unsettled
                         );
                     }
                     self.unsettled = 0;
@@ -2994,7 +2996,8 @@ impl<S: Store> End<S> {
             Err(why) => {
                 said!(
                     "{} asked {} to update, refused: {why}",
-                    self.other, self.here
+                    self.other,
+                    self.here
                 );
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
@@ -3219,7 +3222,8 @@ impl<S: Store> End<S> {
             Err(why) => {
                 said!(
                     "{} asked {} to end {held:?} for its starter {cell:?}, refused: {why}",
-                    self.other, self.here
+                    self.other,
+                    self.here
                 );
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
@@ -3400,11 +3404,13 @@ impl<S: Store> End<S> {
         match self.starters.learned(found, tokio::time::Instant::now()) {
             Some(started::Told::Unasked(why)) => said!(
                 "who started {}'s held sessions goes unsaid to {} until its node says: {why}",
-                self.here, self.other
+                self.here,
+                self.other
             ),
             Some(started::Told::Again) => said!(
                 "who started {}'s held sessions is said to {} again, as its node says",
-                self.here, self.other
+                self.here,
+                self.other
             ),
             None => {}
         }
@@ -12585,11 +12591,11 @@ mod tests {
         let session = json!({"session": "moved", "addresses": ["MOVED1"]});
         skiff.start_here("moved", session.clone(), true);
         skiff
-            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .put_told_carries(
+                "skiff",
+                &[json!({"session": "moved", "to": "t\u{202e}ern"})],
+            )
             .expect("skiff's carries told");
-        skiff.fail_told_reads(true);
-        // Presence moves through every reading, so the first pass gives up.
-        skiff.move_presence_as_read(true);
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
@@ -12616,6 +12622,14 @@ mod tests {
             ],
         )
         .await;
+        // Carried there while it lives here, its word is held among the
+        // unkept, judged by carries read whole.
+        said_holding("not that machine's session").await;
+
+        // Then presence moves through every reading, so the pass the
+        // carries' change brings gives up, and the carries go unread too.
+        skiff.move_presence_as_read(true);
+        skiff.fail_told_reads(true);
         let line = said_holding("couldn't read the carries").await;
         assert!(line.contains("t\\u{202e}ern's unkept"), "{line}");
         said_whole();
