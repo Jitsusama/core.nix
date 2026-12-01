@@ -20434,6 +20434,10 @@ esac
         pi_runs(&socket, 7004, STRICT);
         holds_log(&socket, 7004, "s-ferry");
         steward_claims(&socket).await;
+        // FERRY1 started once the node ran, so the node learns of it on a
+        // turn of its own; an order asked before then finds no session by
+        // that name.
+        listed_as(socket.clone(), "s-ferry", stands).await;
         let order = |address: &str, said: Value| {
             ask(
                 socket.clone(),
