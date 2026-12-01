@@ -71,7 +71,7 @@ pub const PATIENCE: u64 = 15 * 60;
 pub const GRACE: u64 = 10 * 60;
 
 mod again;
-pub use again::{first_kept, hold, ready_in_turn, went};
+pub use again::{hold, keep_once, ready_in_turn, went};
 
 /// A gate going now, as nix-offload said it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -599,9 +599,9 @@ pub fn waiting(head: &str, passes: &[&str], files: &[String]) -> bool {
     }
     // Kept once a hold, since `ready --wait` asks again every half minute
     // and answers.jsonl counts holds, not asks.
-    if first_kept(&why) {
-        crate::answers::keep(head, crate::answers::Verdict::Hold, &shared);
-    }
+    keep_once(&why, || {
+        crate::answers::kept(head, crate::answers::Verdict::Hold, &shared)
+    });
     true
 }
 

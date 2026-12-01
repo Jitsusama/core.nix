@@ -89,20 +89,27 @@ pub fn hold(why: &str) -> bool {
     first_in(&SAID, why)
 }
 
-/// Whether `why` differs from the hold last kept in answers.jsonl, up to
-/// how long it has left, so a hold is kept once however often it's asked.
-pub fn first_kept(why: &str) -> bool {
-    first_in(&KEPT, why)
+/// Keeps the hold `why` through `keep` unless the hold last kept in
+/// answers.jsonl said the same, up to how long it has left, so a hold is
+/// kept once however often it's asked. It counts as kept only once
+/// `keep` says its line was written, so a failed write is tried again on
+/// the next ask rather than lost for the rest of the wait.
+pub fn keep_once(why: &str, keep: impl FnOnce() -> bool) -> bool {
+    let hold = up_to_its_time(why);
+    let mut last = KEPT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *last == hold || !keep() {
+        return false;
+    }
+    *last = hold;
+    true
 }
 
 /// Whether `why`, up to how long it has left, differs from what `last`
 /// holds, which it then holds.
 fn first_in(last: &Mutex<String>, why: &str) -> bool {
-    let hold = why
-        .split("; this one waits")
-        .next()
-        .unwrap_or(why)
-        .to_owned();
+    let hold = up_to_its_time(why);
     let mut last = last
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -111,4 +118,12 @@ fn first_in(last: &Mutex<String>, why: &str) -> bool {
     }
     *last = hold;
     true
+}
+
+/// A hold's words up to how long it has left, which change on every ask.
+fn up_to_its_time(why: &str) -> String {
+    why.split("; this one waits")
+        .next()
+        .unwrap_or(why)
+        .to_owned()
 }

@@ -570,13 +570,42 @@ fn a_hold_said_elsewhere_first_is_still_kept_once() {
     let _alone = alone();
     let why = "a reader of the kit at 0123abc goes first; this one waits at most 8 more";
     hold(why);
+    let writes = std::cell::Cell::new(0);
+    let write = || {
+        writes.set(writes.get() + 1);
+        true
+    };
     let kept = [
-        first_kept(why),
-        first_kept("a reader of the kit at 0123abc goes first; this one waits at most 7 more"),
+        keep_once(why, write),
+        keep_once(
+            "a reader of the kit at 0123abc goes first; this one waits at most 7 more",
+            write,
+        ),
     ];
     assert_eq!(
-        kept,
-        [true, false],
+        (kept, writes.get()),
+        ([true, false], 1),
         "a hold said before it was kept wasn't kept, or was kept again"
+    );
+}
+
+/// A hold whose line wasn't written, on a full disk or a folder it can't
+/// write, is written on the next ask rather than lost for the wait, and
+/// once written isn't written again.
+#[test]
+fn a_hold_not_written_is_kept_on_the_next_ask() {
+    let _alone = alone();
+    let why = "the gate in /g at 0123abc still runs; this one waits at most 8 more";
+    let writes = std::cell::RefCell::new(vec![false, true, true]);
+    let write = || writes.borrow_mut().remove(0);
+    let kept = [
+        keep_once(why, write),
+        keep_once(why, write),
+        keep_once(why, write),
+    ];
+    assert_eq!(
+        (kept, writes.borrow().len()),
+        ([false, true, false], 1),
+        "a hold that failed to write wasn't written again, or was written twice"
     );
 }

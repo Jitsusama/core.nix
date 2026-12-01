@@ -85,14 +85,23 @@ pub fn line(at: u64, head: &str, verdict: Verdict, files: &[String]) -> String {
 /// Keep an answer of `verdict` on `head`, saying so when it can't be,
 /// since the answer stands either way: the session asking was told it.
 pub fn keep(head: &str, verdict: Verdict, files: &[String]) {
+    let _ = kept(head, verdict, files);
+}
+
+/// Keeps an answer as [`keep`] does, and says whether its line was
+/// written, so a hold kept once a wait is tried again when it wasn't.
+#[must_use]
+pub fn kept(head: &str, verdict: Verdict, files: &[String]) -> bool {
     let root = crate::state::State::from_env().root;
     let kept = line(crate::state::now(), head, verdict, files);
-    if let Err(error) = keep_in(&root, &kept) {
-        eprintln!(
-            "merge-net: this answer wasn't kept in {}: {error}",
-            root.display()
-        );
-    }
+    let Err(error) = keep_in(&root, &kept) else {
+        return true;
+    };
+    eprintln!(
+        "merge-net: this answer wasn't kept in {}: {error}",
+        root.display()
+    );
+    false
 }
 
 /// Append `line` to `answers.jsonl` in `root`, in one write, so answers
