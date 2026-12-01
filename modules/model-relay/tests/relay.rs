@@ -1325,6 +1325,37 @@ async fn a_relay_told_not_to_code_sends_each_body_as_it_came() {
     );
 }
 
+#[tokio::test(flavor = "current_thread")]
+async fn a_relay_told_to_code_codes_as_every_machine_starts_it() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (relay, lend) = Relay::start_lending(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--coding", "on"],
+    );
+    let plain = a_plain_body(4 * 1024);
+
+    let got = ask(&lend, json(&host, "/echo", plain)).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::CREATED, plain),
+        "the lend's body wasn't carried whole"
+    );
+    assert_eq!(
+        codings(&origin),
+        [true],
+        "a relay told to code sent a body plain"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains("starts coding plain JSON bodies\n"),
+        "a relay told to code didn't say so at its start: {said}"
+    );
+}
+
 /// Asks `socket` until a body goes to `origin` coded as `coded` says,
 /// since a signal is heard a moment after it's sent.
 async fn asked_until(socket: &Path, host: &str, origin: &Origin, coded: bool) {

@@ -1231,7 +1231,82 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::places;
+    use super::{Coding, places};
+    use model_relay::{Clocks, Origin, Relay, Roots};
+    use std::ffi::OsStr;
+
+    /// What a relay codes whose `--coding` said `set_plain`, sending plain
+    /// now as `now_plain` says.
+    fn coding(set_plain: bool, now_plain: bool) -> Coding {
+        let relay = Relay::new(
+            Origin::parse("https://models.example").expect("an origin"),
+            1,
+            Roots::public(),
+            Clocks::default(),
+        )
+        .expect("a relay");
+        relay.plain().set(now_plain);
+        Coding {
+            set_plain,
+            now: relay.plain(),
+        }
+    }
+
+    /// What such a relay tells a build its hand-over starts with `theirs`
+    /// as the new build's `--coding`, or with none.
+    fn told(set_plain: bool, now_plain: bool, theirs: Option<&str>) -> Option<[&'static str; 2]> {
+        let coding = coding(set_plain, now_plain);
+        let mut words = vec![OsStr::new("--origin"), OsStr::new("https://models.example")];
+        if let Some(theirs) = theirs {
+            words.extend([OsStr::new("--coding"), OsStr::new(theirs)]);
+        }
+        coding.told_to(&words)
+    }
+
+    #[test]
+    fn a_hand_over_tells_only_a_telling_off_an_unchanged_setting() {
+        const TOLD_ON: Option<[&str; 2]> = Some(["--told-coding", "on"]);
+        const TOLD_OFF: Option<[&str; 2]> = Some(["--told-coding", "off"]);
+        // (its setting is plain, it sends plain now, the new build's
+        // --coding, what the new build is told)
+        for (set_plain, now_plain, theirs, expected) in [
+            // Doing as its setting says, it tells nothing.
+            (false, false, Some("on"), None),
+            (true, true, Some("off"), None),
+            // Told otherwise, it tells a new build of the same setting.
+            (false, true, Some("on"), TOLD_OFF),
+            (true, false, Some("off"), TOLD_ON),
+            // A changed setting wins, whatever it was told.
+            (false, true, Some("off"), None),
+            (true, false, Some("on"), None),
+            (false, false, Some("off"), None),
+            (true, true, Some("on"), None),
+            // A build with no word for coding is told nothing.
+            (false, true, None, None),
+            (true, false, None, None),
+            (false, false, None, None),
+            (true, true, None, None),
+        ] {
+            assert_eq!(
+                told(set_plain, now_plain, theirs),
+                expected,
+                "a relay set plain {set_plain} and plain now {now_plain} told a build whose \
+                 --coding is {theirs:?} the wrong thing"
+            );
+        }
+    }
+
+    #[test]
+    fn the_last_coding_of_the_new_builds_words_is_the_one_read() {
+        let coding = coding(false, true);
+        let words = ["--coding", "off", "--coding", "on"].map(OsStr::new);
+
+        assert_eq!(
+            coding.told_to(&words),
+            Some(["--told-coding", "off"]),
+            "a build given --coding twice wasn't read by its last"
+        );
+    }
 
     #[test]
     fn one_socket_unnamed_or_named_by_its_unit_is_pis() {
