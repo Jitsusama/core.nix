@@ -2224,6 +2224,13 @@ mod tests {
             Ok("aa\nbb\ncc\n".to_owned()),
             "a list just at the most read was cut"
         );
+        // Round -000022's A: a line ending just past the most read isn't
+        // kept, so what's kept never passes the most.
+        assert_eq!(
+            lenders_text(&list, 5),
+            Ok("aa\n".to_owned()),
+            "a line ending one byte past the most read was kept"
+        );
         fs::write(&list, "a\n\u{e9}\n").expect("a list with a character of two bytes");
         assert_eq!(
             lenders_text(&list, 3),
