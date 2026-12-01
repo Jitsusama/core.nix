@@ -858,6 +858,44 @@ fn nearby() -> Vec<there::Nearby> {
     nearby_listed()
 }
 
+/// `asked` parted between the machines `nearby` that answer and the rest,
+/// beside what only a machine nearby builds and none can now, owed, which
+/// is said. Held machines are sent nothing ([`nearby_held`]), but what
+/// only they build is still theirs, owed, rather than sent to a lent
+/// builder that can't build it.
+fn parted_nearby<'a>(
+    asked: &there::Asked,
+    nearby: &'a [there::Nearby],
+) -> (
+    Vec<(&'a there::Nearby, there::Asked)>,
+    Option<there::Asked>,
+    Vec<String>,
+) {
+    let held = nearby_held().filter(|_| !nearby.is_empty());
+    if let Some(why) = &held {
+        eprintln!("nix-offload: machines nearby are held ({why}), so none is sent anything");
+    }
+    let sendable = if held.is_some() { &[][..] } else { nearby };
+    let (near, left) = there::shared(asked, sendable, |machine| {
+        machines::nearby_answers(&machine.address, &machine.host)
+    });
+    let (left, owed) = there::owed(left, nearby, &this_system());
+    if !owed.is_empty() && held.is_some() {
+        eprintln!(
+            "nix-offload: {} is built only by a machine nearby, which is held, so it's left \
+             unbuilt, owed for when it isn't",
+            owed.join(", ")
+        );
+    } else if !owed.is_empty() {
+        eprintln!(
+            "nix-offload: no machine nearby that builds for {} answers, and a lent builder \
+             can't, so it's left unbuilt, owed for when one does",
+            owed.join(", ")
+        );
+    }
+    (near, left, owed)
+}
+
 /// Why the person's machines nearby are held, when they are: what
 /// `nix-offload/nearby-held` in the state folder says, which whoever holds
 /// them writes, and removes to let them build again. While it stands none
@@ -1013,30 +1051,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     let vm_dir =
         env::var_os("NIX_OFFLOAD_VM_DIR").map_or_else(|| PathBuf::from(VM_DIR), PathBuf::from);
     let nearby = nearby();
-    // Held machines are sent nothing, but what only they build is still
-    // theirs, owed, rather than sent to a lent builder that can't build it.
-    let held = nearby_held().filter(|_| !nearby.is_empty());
-    if let Some(why) = &held {
-        eprintln!("nix-offload: machines nearby are held ({why}), so none is sent anything");
-    }
-    let sendable = if held.is_some() { &[][..] } else { &nearby[..] };
-    let (near, left) = there::shared(&asked, sendable, |machine| {
-        machines::nearby_answers(&machine.address, &machine.host)
-    });
-    let (left, owed) = there::owed(left, &nearby, &this_system());
-    if !owed.is_empty() && held.is_some() {
-        eprintln!(
-            "nix-offload: {} is built only by a machine nearby, which is held, so it's left \
-             unbuilt, owed for when it isn't",
-            owed.join(", ")
-        );
-    } else if !owed.is_empty() {
-        eprintln!(
-            "nix-offload: no machine nearby that builds for {} answers, and a lent builder \
-             can't, so it's left unbuilt, owed for when one does",
-            owed.join(", ")
-        );
-    }
+    let (near, left, owed) = parted_nearby(&asked, &nearby);
     let (mut status, left) = built_nearby(&near, left, &dir, &scratch, &journal);
     let (vm_dirs, vm_parts, left) = vm_apart_from(left, &vm_dir);
     // The rest goes to a second builder while the first is full, when a
