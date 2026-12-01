@@ -2585,6 +2585,230 @@ in
         && !taken { words = [ "" ]; }
       );
 
+  # What work begun in some folders or naming some words would rather a
+  # machine were is written in mycelium's words, each preference as a need
+  # is, with only what is said, and left out where nothing is. The locked
+  # mycelium reads prefers_in, and its field and its rule's are pinned to
+  # those written here, so a lock that renames, retypes or drops them fails
+  # here rather than leaving the rules unread on every machine.
+  mycelium-declares-where-work-would-go =
+    holds "mycelium-declares-where-work-would-go"
+      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words or in its rules' order, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration doesn't read prefers_in or reads it or its rule by other names or types, under serde attributes over the rule, with a serde word on its fields or prefers_in that the locked mycelium doesn't use, or requiring a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken; or one of its own cases of how it reads serde's words, which no lock moves, fails."
+      (
+        let
+          rule = {
+            folders = [ "src/repo" ];
+            words = [ "forge.example/repo" ];
+            prefers = [
+              "machine=box-1"
+              "cloud"
+              "reach=gateway"
+            ];
+            beginsIn = "src/repo/trees";
+            told = "Cut a tree of your own.";
+          };
+          taken =
+            extra:
+            (builtins.tryEval (builtins.deepSeq (declaredAs { prefersIn = [ (rule // extra) ]; }) true))
+            .success;
+          declaration = rust.structIn (lockedLines "declared.rs") "Declared";
+          # prefers_in's field, or null where the lock doesn't read it.
+          prefersIn = lib.findFirst (field: field.name == "prefers_in") null (declaration.fields or [ ]);
+          rule' = rust.structIn (lockedLines "declared.rs") "PrefersIn";
+          # Each word of a field's serde attributes, one by one, without
+          # the comma rustfmt may leave after the last of a spread one.
+          wordsOf =
+            field:
+            let
+              bare = word: lib.removeSuffix "," (lib.trim word);
+            in
+            map bare (lib.concatMap (lib.splitString ", ") field.serde);
+          # The only serde words the rules' fields and prefers_in may carry,
+          # so one that skips a field or reads it otherwise, as `skip` or
+          # `with` would, fails here rather than leaving it unread.
+          ruleWords = [
+            "default"
+            "skip_serializing_if = \"Vec::is_empty\""
+            "skip_serializing_if = \"Option::is_none\""
+            "deserialize_with = \"some_preferred\""
+            "deserialize_with = \"downward\""
+            "deserialize_with = \"preferences_read\""
+          ];
+          known = field: lib.all (word: lib.elem word ruleWords) (wordsOf field);
+          # Whether serde fills FIELD in where the declaration leaves it
+          # out: it says `default`, bare or naming a function, or it is an
+          # Option read as serde reads one, which a reader of its own isn't.
+          fills =
+            field:
+            let
+              words = wordsOf field;
+              ownReader = lib.any (
+                word: lib.hasPrefix "deserialize_with" word || lib.hasPrefix "with " word
+              ) words;
+            in
+            lib.any (word: builtins.match "default( = .*)?" word != null) words
+            || (lib.hasPrefix "Option<" field.type && !ownReader);
+          # A field of TYPE under the serde attribute words SAID.
+          fieldOf = type: said: {
+            inherit type;
+            serde = [ said ];
+          };
+          pinned = field: {
+            inherit (field) name type;
+            defaulted = fills field;
+          };
+        in
+        (declaredAs { prefersIn = [ rule ]; }).prefers_in or null == [
+          {
+            inherit (rule) folders words told;
+            prefers = [
+              { machine = "box-1"; }
+              "cloud"
+              { reach = "gateway"; }
+            ];
+            begins_in = "src/repo/trees";
+          }
+        ]
+        &&
+          (declaredAs {
+            prefersIn = [
+              {
+                words = [ "forge.example" ];
+                prefers = [ "cloud" ];
+              }
+            ];
+          }).prefers_in or null == [
+            {
+              words = [ "forge.example" ];
+              prefers = [ "cloud" ];
+            }
+          ]
+        &&
+          (declaredAs {
+            prefersIn = [
+              {
+                folders = [ "src/repo" ];
+                prefers = [ "cloud" ];
+              }
+            ];
+          }).prefers_in or null == [
+            {
+              folders = [ "src/repo" ];
+              prefers = [ "cloud" ];
+            }
+          ]
+        # Two rules are written in their order, since only the first
+        # naming work applies.
+        &&
+          map (one: one.prefers) (
+            (declaredAs {
+              prefersIn = [
+                {
+                  words = [ "forge.example" ];
+                  prefers = [ "cloud" ];
+                }
+                {
+                  folders = [ "src/repo" ];
+                  prefers = [ "machine=box-1" ];
+                }
+              ];
+            }).prefers_in or [ ]
+          ) == [
+            [ "cloud" ]
+            [ { machine = "box-1"; } ]
+          ]
+        && !((declared linux) ? prefers_in)
+        && declaration != null
+        && prefersIn != null
+        && prefersIn.type == "Vec<PrefersIn>"
+        # Every machine declaring no rule leaves prefers_in out.
+        && fills prefersIn
+        && known prefersIn
+        # What serde fills in, as the fill test reads it.
+        && fills (fieldOf "Option<PathBuf>" "default, deserialize_with = \"downward\"")
+        && fills (fieldOf "Vec<PathBuf>" "default,")
+        && fills (fieldOf "Vec<PathBuf>" "default = \"none\"")
+        && fills (fieldOf "Option<String>" "skip_serializing_if = \"Option::is_none\"")
+        && !fills (fieldOf "Option<PathBuf>" "deserialize_with = \"downward\"")
+        && !fills (fieldOf "Option<PathBuf>" "with = \"folder\"")
+        && !fills (fieldOf "Vec<Need>" "deserialize_with = \"some_preferred\"")
+        # Only an Option is filled in with no word saying so.
+        && !fills (fieldOf "Vec<PathBuf>" "skip_serializing_if = \"Vec::is_empty\"")
+        # Words are read one by one, from one attribute or several.
+        && fills (fieldOf "Vec<PathBuf>" "skip_serializing_if = \"Vec::is_empty\", default")
+        && known (fieldOf "Vec<PathBuf>" "default, skip_serializing_if = \"Vec::is_empty\"")
+        && fills {
+          type = "Vec<PathBuf>";
+          serde = [
+            "skip_serializing_if = \"Vec::is_empty\""
+            "default"
+          ];
+        }
+        && !known {
+          type = "Vec<PathBuf>";
+          serde = [
+            "default"
+            "skip"
+          ];
+        }
+        # A word the locked mycelium doesn't use is refused.
+        && !known (fieldOf "Option<String>" "skip")
+        && !known (fieldOf "Option<PathBuf>" "default, with = \"folder\"")
+        && !known (fieldOf "Vec<Need>" "deserialize_with = \"any_preferred\"")
+        # Every field the declaration may leave out is one serde fills in,
+        # so a lock requiring one refuses no declared.json unseen.
+        && (
+          rule' != null
+          # No serde attribute over the rule, as itself or within a
+          # cfg_attr, renames its fields or refuses what they leave out.
+          && rule'.serde == [ ]
+          && !lib.any (lib.hasInfix "serde(") rule'.over
+          && lib.all known rule'.fields
+          &&
+            map pinned rule'.fields == [
+              {
+                name = "folders";
+                type = "Vec<PathBuf>";
+                defaulted = true;
+              }
+              {
+                name = "words";
+                type = "Vec<String>";
+                defaulted = true;
+              }
+              {
+                name = "prefers";
+                type = "Vec<Need>";
+                defaulted = false;
+              }
+              {
+                name = "begins_in";
+                type = "Option<PathBuf>";
+                defaulted = true;
+              }
+              {
+                name = "told";
+                type = "Option<String>";
+                defaulted = true;
+              }
+            ]
+        )
+        && taken { folders = [ ]; }
+        && taken { words = [ ]; }
+        && taken { beginsIn = "/srv/trees"; }
+        && !taken {
+          folders = [ ];
+          words = [ ];
+        }
+        && !taken { prefers = [ ]; }
+        && !taken { prefers = [ "colour=blue" ]; }
+        && !taken { beginsIn = "~/src/repo"; }
+        && !taken { beginsIn = "/"; }
+        && !taken { folders = [ "src/../repo" ]; }
+        && !taken { words = [ "" ]; }
+        && !taken { told = ""; }
+      );
+
   # Each realm's node on either system reads what its machine declares from
   # the store, where only root writes, never from the account's config
   # folder, whose link anything running as the account could repoint; it
