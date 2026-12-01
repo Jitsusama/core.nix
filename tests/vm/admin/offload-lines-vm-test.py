@@ -228,25 +228,25 @@ def test_the_agents_door_offers_the_lent_builder_and_never_a_standing_one(
 ) -> None:
     """A build through the agents' door is offered the lent builder, never the standing one.
 
-    Every list but the door's names the standing one, so a door falling back to another tries it.
+    The lender's lists for the door and for root name the standing one first, so a door letting it
+    through or falling back to root's would try it; both end as they began, with none for any work.
     """
     own = lending.succeed(f"cat {LENDER}/machines")
-    write(lending, f"{LENDER}/machines", f"{own}{standing}\n")
-    write(lending, f"{LENDER}/machines-for-anything", f"{lent}\n{standing}\n")
-    lending.wait_until_succeeds(
-        f"grep -qxF {shlex.quote(lent)} {ROOTS}/machines-for-anything", timeout=COPYING
-    )
-    lending.wait_until_succeeds(
-        f"grep -qxF {shlex.quote(standing)} {ROOTS}/machines", timeout=COPYING
-    )
-    assert lending.succeed(f"cat {ROOTS}/machines-for-anything") == f"{lent}\n"
-    lending.wait_for_unit("nix-offload-agents.socket")
     try:
-        # Neither builder answers here, so each one tried is said, and the build falls back to
-        # the machine.
+        write(lending, f"{LENDER}/machines", f"{standing}\n{own}")
+        write(lending, f"{LENDER}/machines-for-anything", f"{standing}\n{lent}\n")
+        lending.wait_until_succeeds(
+            f"grep -qxF {shlex.quote(lent)} {ROOTS}/machines-for-anything"
+            f" && grep -qxF {shlex.quote(standing)} {ROOTS}/machines",
+            timeout=COPYING,
+        )
+        assert lending.succeed(f"cat {ROOTS}/machines-for-anything") == f"{lent}\n"
+        lending.wait_for_unit("nix-offload-agents.socket")
+        # Neither builder answers here, so each tried is said and the build falls back.
         through = built(lending, "agents", f"--store unix://{AGENTS_DOOR}")
     finally:
         write(lending, f"{LENDER}/machines", own)
+        as_lender(lending, f"rm -f {LENDER}/machines-for-anything")
         lending.wait_until_succeeds(
             f'test "$(cat {ROOTS}/machines)" = {shlex.quote(lent)}', timeout=COPYING
         )

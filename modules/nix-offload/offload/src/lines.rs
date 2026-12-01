@@ -546,33 +546,54 @@ const LIST_BYTES: u64 = 1 << 20;
 /// What the lender's account wrote in its instance file at `path`, as
 /// [`lenders_text`] reads it.
 fn lenders_word(path: &Path) -> String {
-    lenders_text(path, INSTANCE_BYTES)
+    // One refused names no builder, as one not there does: the builder it
+    // would name is then given back, and nothing is lent through it.
+    lenders_text(path, INSTANCE_BYTES).unwrap_or_default()
 }
 
 /// What the lender's account wrote at `path`, read without waiting, without
-/// following a link and only as far as `at_most`; empty when it isn't a
-/// plain file of text. A pipe there would hold lines up for good, and with
-/// it every builder the cloud stopped vouching for, and a link would have
-/// root read a file the lender's account can't.
-fn lenders_text(path: &Path, at_most: u64) -> String {
+/// following a link and only as far as `at_most`, cut back to its last
+/// whole line when it runs past; empty when nothing is there. A pipe there
+/// would hold lines up for good, and with it every builder the cloud
+/// stopped vouching for, and a link would have the copier read a file the
+/// lender's account can't: it runs as its own account with no
+/// capabilities, so that's what that account can read, such as its state.
+/// One that's a link, isn't a plain file or isn't text is refused, saying
+/// which.
+fn lenders_text(path: &Path, at_most: u64) -> Result<String, String> {
     use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
-    let Ok(file) = fs::OpenOptions::new()
+    let refused = |why: &str| Err(format!("{} {why}", path.display()));
+    let file = match fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_CLOEXEC)
         .open(path)
-    else {
-        return String::new();
+    {
+        Ok(file) => file,
+        // None there is a lender naming nothing in it, as when it has no
+        // builder up.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+        Err(error) if error.raw_os_error() == Some(libc::ELOOP) => return refused("is a link"),
+        Err(error) => return refused(&format!("couldn't be opened: {error}")),
     };
     if !file.metadata().is_ok_and(|held| held.is_file()) {
-        return String::new();
+        return refused("isn't a plain file");
     }
-    let mut said = String::new();
-    // One that isn't text names no builder, as one that can't be opened.
-    if file.take(at_most).read_to_string(&mut said).is_err() {
-        return String::new();
+    let mut said = Vec::new();
+    if let Err(error) = file.take(at_most + 1).read_to_end(&mut said) {
+        return refused(&format!("couldn't be read: {error}"));
     }
-    said
+    // Past the most read, what's kept ends at a whole line, so neither half
+    // a line nor half a character is read as the lender's.
+    if said.len() as u64 > at_most {
+        said.truncate(usize::try_from(at_most).unwrap_or(usize::MAX));
+        let whole = said
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |at| at + 1);
+        said.truncate(whole);
+    }
+    String::from_utf8(said).or_else(|_| refused("isn't text"))
 }
 
 /// What gcloud says when the network to the cloud failed, as its HTTP
@@ -1170,17 +1191,13 @@ fn lent_line(uri: &str, instance: &str, host_key: &str) -> Option<String> {
 
 /// What each lender's own files carry, read from the folder it names its
 /// instance in, by the URI it lends through.
-fn own_wanted(settings: &Settings) -> HashMap<String, Vec<String>> {
+fn own_wanted(settings: &Settings, keys: &mut HostKeys) -> HashMap<String, Vec<String>> {
     let mut own = HashMap::new();
     for lent in &settings.lent {
         let Some(folder) = lent.instance.parent() else {
             continue;
         };
-        let texts: Vec<String> = settings
-            .files
-            .iter()
-            .map(|file| lenders_text(&folder.join(file), LIST_BYTES))
-            .collect();
+        let texts = lenders_lists(settings, keys, folder);
         if let Some(keys) = wanted(&texts).remove(&lent.uri) {
             own.insert(lent.uri.clone(), keys);
         }
@@ -1215,14 +1232,30 @@ fn put(path: &Path, text: &str) -> std::io::Result<()> {
     fs::rename(draft, path)
 }
 
-/// Copies what passes once: each of the lender's files into root's.
-pub fn copy_once(settings: &Settings, keys: &mut HostKeys) {
-    let texts: Vec<String> = settings
+/// Each of the lender's lists in `folder`, as [`lenders_text`] reads it:
+/// one refused names no builder, and why is said once, while it stays so.
+fn lenders_lists(settings: &Settings, keys: &mut HostKeys, folder: &Path) -> Vec<String> {
+    settings
         .files
         .iter()
-        .map(|file| lenders_text(&settings.from.join(file), LIST_BYTES))
-        .collect();
-    let (every, lent_text) = trusted(settings, keys, &wanted(&texts), &own_wanted(settings));
+        .map(|file| {
+            let path = folder.join(file);
+            let read = lenders_text(&path, LIST_BYTES);
+            let why = read
+                .as_ref()
+                .err()
+                .map(|why| format!("the lender's list {why}, so it names no builder"));
+            keys.say(&path.to_string_lossy(), why);
+            read.unwrap_or_default()
+        })
+        .collect()
+}
+
+/// Copies what passes once: each of the lender's files into root's.
+pub fn copy_once(settings: &Settings, keys: &mut HostKeys) {
+    let texts = lenders_lists(settings, keys, &settings.from);
+    let own = own_wanted(settings, keys);
+    let (every, lent_text) = trusted(settings, keys, &wanted(&texts), &own);
     if let Err(error) = put(&settings.into.join(LENT), &lent_text) {
         eprintln!("nix-offload: couldn't write {LENT}: {error}");
     }
@@ -2151,6 +2184,72 @@ mod tests {
             lent_to_root(&dir),
             "",
             "a list the lender linked to was read through its link"
+        );
+    }
+
+    // Round -000015's A: a lender's own lists, in the folder it names its
+    // instance in, go through the same guarded read as root's copy does.
+    #[test]
+    fn a_second_lenders_own_list_that_is_a_link_carries_no_key() {
+        let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        let uri = beside(&dir, &mut settings);
+        assert!(
+            own_wanted(&settings, &mut keys).contains_key(&uri),
+            "the second lender's own list carried no key"
+        );
+        let list = dir.path().join("vm/machines");
+        let elsewhere = dir.path().join("vm-elsewhere");
+        fs::rename(&list, &elsewhere).expect("the list moved");
+        std::os::unix::fs::symlink(&elsewhere, &list).expect("a link");
+        assert!(
+            !own_wanted(&settings, &mut keys).contains_key(&uri),
+            "a second lender's list was read through its link"
+        );
+    }
+
+    // Round -000015's B: what's kept past the most read ends at a whole
+    // line, and a character cut in two there is dropped with its line.
+    #[test]
+    fn a_lenders_list_past_the_most_read_is_cut_at_its_last_whole_line() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let list = dir.path().join("machines");
+        fs::write(&list, "aa\nbb\ncc\n").expect("a list");
+        assert_eq!(
+            lenders_text(&list, 7),
+            Ok("aa\nbb\n".to_owned()),
+            "a list past the most read kept half a line"
+        );
+        assert_eq!(
+            lenders_text(&list, 9),
+            Ok("aa\nbb\ncc\n".to_owned()),
+            "a list just at the most read was cut"
+        );
+        fs::write(&list, "a\n\u{e9}\n").expect("a list with a character of two bytes");
+        assert_eq!(
+            lenders_text(&list, 3),
+            Ok("a\n".to_owned()),
+            "a character cut at the most read refused the whole list"
+        );
+    }
+
+    #[test]
+    fn a_lenders_list_that_is_a_pipe_is_refused_without_waiting() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let list = dir.path().join("machines");
+        pipe_at(&list);
+        // Asked on a thread, so a read held up by the pipe fails the test
+        // rather than hanging it.
+        let (said, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = said.send(lenders_text(&list, LIST_BYTES));
+        });
+        let read = heard
+            .recv_timeout(Duration::from_secs(10))
+            .expect("reading the list waited on the pipe");
+        assert!(
+            read.as_ref()
+                .is_err_and(|why| why.contains("isn't a plain file")),
+            "a pipe was read as the lender's list: {read:?}"
         );
     }
 
