@@ -430,7 +430,10 @@ mod tests {
             .expect("a thread")
             .join()
             .expect("read");
-        assert!(kept.ends_with("fatal: the reason"), "the reason, last: {kept}");
+        assert!(
+            kept.ends_with("fatal: the reason"),
+            "the reason, last: {kept}"
+        );
         assert!(
             kept.len() <= usize::try_from(WORDS_KEPT).expect("small") + 2,
             "and no more than is kept: {}",
