@@ -48,7 +48,7 @@ USAGE
   starts-its-link STATE OWN KEY -- WORDS...
 
 EXAMPLES
-  starts-its-link ~/.local/state/mycelium OWN '' -- --realm work
+  starts-its-link ~/.local/state/mycelium OWN '' -- node
 
 EXIT
   64    asked wrongly: no -- after KEY
