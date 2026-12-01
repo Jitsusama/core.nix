@@ -271,6 +271,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_line_not_in_utf_8_stops_no_line_after_it() {
+        assert_eq!(
+            turned_away(&b"banner \xff\xfe\ntern@kestrel: Permission denied (publickey).\n"[..])
+                .await,
+            Some(Said::TurnedAway(
+                "tern@kestrel: Permission denied (publickey).".to_owned()
+            )),
+            "a refusal after bytes that aren't text is still told"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "banner \u{fffd}\u{fffd}",
+                "tern@kestrel: Permission denied (publickey).",
+            ],
+            "and both lines are said"
+        );
+    }
+
+    #[tokio::test]
     async fn a_provider_says_its_machine_is_gone_apart_from_out_of_reach() {
         assert_eq!(
             turned_away(&b"making wren\nmycelium-gone: wren-1 no longer exists\n"[..]).await,
