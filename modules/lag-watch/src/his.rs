@@ -86,7 +86,11 @@ fn went_back(now: &Group, old: &Group) -> bool {
 /// What his own units in app.slice stalled from `then` to `now`, over
 /// `seconds`, given the slice's `whole`: their sum, at most the slice's.
 /// A full share is capped at the slice's some, since all of his units
-/// waiting at once is some of the slice waiting.
+/// waiting at once is some of the slice waiting. What the slice stalled
+/// past all its units read at the window's end is a unit's that lived
+/// and ended inside it, read at neither end, as a launcher's scope for a
+/// screenshot may: it counts as his, but in a window where a unit not his
+/// ended too, since then it can't be told whose it was.
 pub fn apps(then: &Snapshot, now: &Snapshot, seconds: f64, whole: &Stalls) -> Stalls {
     let whole = whole.each();
     let his = |name: &&String| !not_his(name);
@@ -101,19 +105,33 @@ pub fn apps(then: &Snapshot, now: &Snapshot, seconds: f64, whole: &Stalls) -> St
     }
     let nothing = Group::default();
     let mut sum = [0.0; 6];
-    for (name, g) in now.apps.iter().filter(|(name, _)| his(name)) {
+    let mut all = [0.0; 6];
+    for (name, g) in &now.apps {
         let old = then.apps.get(name).unwrap_or(&nothing);
         for (i, share) in Stalls::between(g, old, seconds)
             .each()
             .into_iter()
             .enumerate()
         {
-            sum[i] += share;
+            all[i] += share;
+            if his(&name) {
+                sum[i] += share;
+            }
         }
     }
+    let others_ended = then.apps.keys().any(|name| !now.apps.contains_key(name));
+    let unread = |i: usize| {
+        if others_ended {
+            0.0
+        } else {
+            f64::max(whole[i] - all[i], 0.0)
+        }
+    };
     // The fields go some, full, for each of the three, so a field's some
     // is the even one at or before it. `min` gives the other for a NaN.
-    Stalls::of(std::array::from_fn(|i| sum[i].min(whole[i - i % 2])))
+    Stalls::of(std::array::from_fn(|i| {
+        (sum[i] + unread(i)).min(whole[i - i % 2])
+    }))
 }
 
 #[cfg(test)]
@@ -214,6 +232,44 @@ mod tests {
     }
 
     #[test]
+    fn his_unit_living_wholly_inside_a_window_is_the_slice_s_wait_no_unit_read() {
+        // A screenshot's scope opens, waits 0.3 s and ends inside the
+        // window, and the test call waits 0.1 s apart.
+        let (then, now) = window(&[("call-under-load.service", 0, 100_000)]);
+        assert_eq!(
+            apps(&then, &now, 10.0, &slice(4.0)).cpu_some,
+            3.0,
+            "a unit of his read at neither end had its wait taken from him"
+        );
+    }
+
+    #[test]
+    fn his_unit_whose_any_total_went_back_reads_as_restarted() {
+        // 1Password restarted inside the window: its CPU waits rose past
+        // what they were, but its io's full went back. The test call's
+        // 0.3 s and its read 0.1 s are all the slice's 4% but for what
+        // the restart lost.
+        let unit = |cpu: u64, io_full: u64| Group {
+            cpu: Stall { some: cpu, full: 0 },
+            io: Stall {
+                some: 900_000,
+                full: io_full,
+            },
+            ..Group::default()
+        };
+        let (mut then, mut now) = window(&[("call-under-load.service", 0, 300_000)]);
+        then.apps
+            .insert("onepassword.service".into(), unit(100_000, 500_000));
+        now.apps
+            .insert("onepassword.service".into(), unit(200_000, 100_000));
+        assert_eq!(
+            apps(&then, &now, 10.0, &slice(4.0)).cpu_some,
+            4.0,
+            "a unit whose io full alone went back wasn't read as restarted"
+        );
+    }
+
+    #[test]
     fn his_unit_restarting_inside_a_window_leaves_the_slice_s_whole() {
         // His 1Password waited 0.9 s before, then restarted inside the
         // window, its new cgroup reading 0.1 s.
@@ -278,7 +334,7 @@ mod tests {
             "app-niri-slack-8.scope".into(),
             unit([100_000, 200_000, 400_000]),
         );
-        let roomy = Stalls::of([9.0, 0.0, 9.0, 0.0, 9.0, 0.0]);
+        let roomy = Stalls::of([1.0, 0.0, 2.0, 0.0, 4.0, 0.0]);
         assert_eq!(
             apps(&then, &now, 10.0, &roomy).each(),
             [1.0, 0.5, 2.0, 1.0, 4.0, 2.0],
