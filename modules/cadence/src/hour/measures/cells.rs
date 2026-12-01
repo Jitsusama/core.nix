@@ -98,7 +98,9 @@ struct Cell<'a> {
     state: &'a str,
     /// Its presence's state: busy, listening or parked.
     presence: Option<&'a str>,
-    /// When its presence was last written.
+    /// When its presence was last written, for a cell a host keeps whose
+    /// presence doesn't say it ended: one quit for good stamps when, and
+    /// one in a pi of its own isn't started again by a host.
     said: Option<i64>,
     at: Option<i64>,
     next: Option<&'a str>,
@@ -134,9 +136,10 @@ impl Cell<'_> {
     /// 722ILC so, each waking or parking about every ten minutes, and named
     /// both quests' cells ended to their orchestrators. A cell whose process
     /// truly went writes no presence after, so it counts once its last is
-    /// that old; one whose every start fails is a failed unit, which the
-    /// unit watch tells. A presence saying anything else, or stamped more
-    /// than `AHEAD` ahead, reads as it did.
+    /// that old. One whose every start fails may write it fresh at each,
+    /// and is excused at each read: its host resumes it in a new process
+    /// rather than its unit failing. A presence saying anything else, or
+    /// stamped more than `AHEAD` ahead, reads as it did.
     fn coming_or_going(&self, now: i64) -> bool {
         self.state == "ended"
             && self
@@ -157,7 +160,9 @@ fn read(session: &Value) -> Option<Cell<'_>> {
         quest: session["quest"].as_str(),
         state,
         presence: presence["state"].as_str(),
-        said: seconds(&presence["at"]),
+        said: (!session["host"].is_null() && presence["ended"].is_null())
+            .then(|| seconds(&presence["at"]))
+            .flatten(),
         at: seconds(&session["at"]),
         next: session["doing"]["next"]
             .as_str()
@@ -848,8 +853,26 @@ pub(super) mod tests {
             c["presence"]["state"] = json!(presence);
             c["presence"]["at"] = json!(at(minutes_ago));
             c["orchestrated_by"] = json!("ORCH");
+            c["host"] = json!("work-background");
             c
         };
+        let mut quit = ended("NNNNNN", "listening", 1);
+        quit["presence"]["ended"] = json!(at(1));
+        let mut own_pi = ended("PPPPPP", "listening", 1);
+        own_pi["host"] = Value::Null;
+        // ISXEG8's record as the node gave it at 19:24 on 1 December, cut
+        // to what the hour reads, its times moved to a minute before NOW.
+        let real: Value = serde_json::from_str(&format!(
+            r#"{{"id": "01a1ecbf", "address": "RRRRRR", "machine": "here",
+                "state": "ended", "orchestrated_by": "ORCH",
+                "quest": "QEST-20261116-RRRRRR", "host": "work-background",
+                "conversation": "01a1ecbf", "at": "{at}",
+                "presence": {{"addresses": ["RRRRRR"], "at": "{at}", "busy": false,
+                               "state": "listening",
+                               "questInfo": {{"status": "active"}}}}}}"#,
+            at = at(1)
+        ))
+        .expect("a record");
         let mut parked_now = ended("FFFFFF", "parked", 1);
         parked_now["doing"] = json!({"next": "Judge it at Fri 15 02:30"});
         let mut unsaid = ended("MMMMMM", "busy", 1);
@@ -866,10 +889,14 @@ pub(super) mod tests {
             ended("JJJJJJ", "ended", 1),
             ended("KKKKKK", "busy", -20),
             unsaid,
+            quit,
+            own_pi,
+            ended("QQQQQQ", "busy", -2),
+            real,
         ])];
         let quests: Vec<Quest> = [
             "AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF", "GGGGGG", "HHHHHH",
-            "JJJJJJ", "KKKKKK", "MMMMMM",
+            "JJJJJJ", "KKKKKK", "MMMMMM", "NNNNNN", "PPPPPP", "QQQQQQ", "RRRRRR",
         ]
         .into_iter()
         .map(|q| quest_of(q, "active", "driving", None))
@@ -889,10 +916,14 @@ pub(super) mod tests {
                 "JJJJJJ driving, every cell ended · ORCH",
                 "KKKKKK driving, every cell ended · ORCH",
                 "MMMMMM driving, every cell ended · ORCH",
+                "NNNNNN driving, every cell ended · ORCH",
+                "PPPPPP driving, every cell ended · ORCH",
+                "QQQQQQ driving, every cell ended · ORCH",
             ],
-            "a cell waking or parking, its presence saying it runs and written in the \
-             last quarter hour, was said ended; or one whose presence is that old, says \
-             it paused, ended or nothing, or is stamped far ahead, was missed"
+            "a hosted cell waking or parking, its presence saying it runs and written \
+             in the last quarter hour, was said ended, the node's own shape included; \
+             or one whose presence is that old, says it paused, ended or nothing, \
+             stamps its end, is stamped over a minute ahead, or has no host, was missed"
         );
     }
 
