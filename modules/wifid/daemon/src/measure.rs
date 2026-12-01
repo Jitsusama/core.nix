@@ -1482,11 +1482,9 @@ pub(crate) mod tests {
     fn a_minute_alone_holds_none_of_the_minute_before() {
         let start = Instant::now();
         let mut kept = Measures::default();
-        echoed(&mut kept, DESK, start, &[Some(5)]);
-        echoed_in_video(&mut kept, DESK, start, &[Some(500)]);
+        echoed(&mut kept, DESK, start, &[Some(500)]);
         let minute = start + Duration::from_secs(60);
         echoed(&mut kept, DESK, minute, &[Some(5)]);
-        echoed_in_video(&mut kept, DESK, minute, &[Some(5)]);
         let alone = kept
             .minute_of(DESK, minute)
             .expect("the minute was measured");
@@ -1498,12 +1496,12 @@ pub(crate) mod tests {
         assert_eq!(
             alone.p95,
             Some(ms(5)),
-            "and its held video says nothing of this one"
+            "and its slow echo says nothing of this one"
         );
         assert_eq!(
             (span.echoes, span.p95),
             (2, Some(ms(500))),
-            "the span holds both, video's too"
+            "the span holds both"
         );
     }
 
