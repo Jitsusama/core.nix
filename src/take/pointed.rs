@@ -206,11 +206,14 @@ pub(super) fn put_back(links: &Path, name: &str, was: Option<&Path>) -> io::Resu
 /// takes the link away where it named nothing, and with it the root of
 /// a build before, which is then no build to go back to. Once the link
 /// names the build taken no more, nix's root of that build is let go
-/// ([`untaken`]), and then what says a take waits.
+/// ([`untaken`]), and then what says a take waits, whether or not that
+/// root could be: a trial left behind a link pointed back would have
+/// the next start say a build was pointed back from that never was.
 ///
 /// # Errors
 ///
-/// When the link can't be moved or the rest can't be removed.
+/// When the link can't be moved or what says a take waits can't be
+/// removed.
 pub fn back(links: &Path, was: &Was) -> io::Result<()> {
     if let Some(before) = &was.was {
         link(links, LINK, before)?;
@@ -218,7 +221,12 @@ pub fn back(links: &Path, was: &Was) -> io::Result<()> {
         gone(&links.join(LINK))?;
         gone(&links.join(BEFORE))?;
     }
-    untaken(links, &was.path)?;
+    if let Err(error) = untaken(links, &was.path) {
+        eprintln!(
+            "mycelium: {} is held by nix still, though pointed back from: {error}",
+            was.path.display()
+        );
+    }
     proven(links)
 }
 

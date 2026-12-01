@@ -73,7 +73,8 @@ pub const OWN_BUILD: &str = "MYCELIUM_OWN_BUILD";
 
 /// How long a node that failed its health and was asked to stop has to
 /// end before its process is ended for it: what a service manager
-/// allows a stop.
+/// allows a stop, and so the longest a node asked to stop drains what
+/// its machine lends before it is ended.
 pub const STOPS_WITHIN: Duration = Duration::from_secs(90);
 
 /// What a node finds of a take as it starts.

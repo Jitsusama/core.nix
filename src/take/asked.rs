@@ -8,18 +8,18 @@
 //! that fact to move and to name the build, on the watch its machines'
 //! facts move, for at most [`BACK_WITHIN`]. That is the sum of the
 //! longest each part of a take may be from its answer to its fact, so a
-//! part that lengthens lengthens it: the drain of what the machine
-//! lends, the proof of a build whose node stood linked, a build that
-//! won't stop, the longest a link waits before it dials again, and the
-//! time between a link's sayings of its machine, with [`SLACK`] for
-//! two starts.
+//! part that lengthens lengthens it: the node's stop, the proof of a
+//! build whose node stood linked, a build that won't stop, the longest
+//! a link waits before it dials again, and the time between a link's
+//! sayings of its machine, with [`SLACK`] for two starts.
 //!
-//! The drain counted is the one a node is given unless told another.
-//! The far node drains for as long as its own `--lends-drain-within`
-//! says, which this node isn't told, so one told a longer drain may say
-//! its fact after its asker was told it hasn't. Nor does the wait cover
-//! a take whose answer never came: that machine may still be fetching
-//! the build, which has ceilings of its own, and the asker is told so.
+//! The node's stop is counted as long as a service manager allows one,
+//! since that is what ends a node still draining what its machine
+//! lends, whatever its own `--lends-drain-within` says. A machine
+//! whose unit allows a stop longer may say its fact after its asker
+//! was told it hasn't. Nor does the wait cover a take whose answer
+//! never came: that machine may still be fetching the build, which has
+//! ceilings of its own, and the asker is told so.
 //!
 //! The asking node knows the machine's fact only as its link last said
 //! it, which may be behind. So where the machine said when it restarts,
@@ -34,17 +34,16 @@ use tokio::sync::watch;
 
 use super::started::{LINKED_WITHIN, STOPS_WITHIN};
 use super::{Kind, RESTARTING, Take};
-use crate::lend::lender::LENDS_DRAIN_WITHIN;
 use crate::link::KEEP_EVERY;
 use crate::link::starts::Unsent;
 use crate::node::REDIAL_MOST;
 use crate::wire::{Reply, Response};
 
 /// How long a machine restarting on a build has to say how its take
-/// ended before its asker is told it hasn't. It counts the drain a
-/// node is given unless told another, not the far node's own.
+/// ended before its asker is told it hasn't: its node's stop, its
+/// proof, a second stop where that fails, a dial and a link's saying.
 pub const BACK_WITHIN: Duration = Duration::from_secs(
-    LENDS_DRAIN_WITHIN.as_secs()
+    STOPS_WITHIN.as_secs()
         + LINKED_WITHIN.as_secs()
         + STOPS_WITHIN.as_secs()
         + REDIAL_MOST.as_secs()

@@ -3795,7 +3795,11 @@ names no build to go back to, and `links/mycelium.was` and
 `links/mycelium.started` are removed. `links/mycelium.taken` is
 removed too where it names the build pointed back from, by the node
 that points back or, where what starts the node did, by the node it
-starts next; a build that stands `unproved` stays rooted. Something
+starts next; a build that stands `unproved` stays rooted. Where what
+starts the node pointed back to a build from before takes, that build
+reads neither: `links/mycelium.taken` and
+`links/mycelium.pointed-back` stay, and the `taken` fact says nothing
+of it, until a build that knows takes starts there. Something
 must count the start
 for that, with the empty file `links/mycelium.started`. Where a
 unit's own script starts the node it counts before it starts
@@ -3870,13 +3874,15 @@ machine take mycelium so waits, once that machine says it restarts
 or its link drops after the ask went, until the machine's `taken`
 fact names the path, differs from the one it said before the ask,
 and ended no earlier than the machine said it restarts, and answers
-that. After ten minutes it refuses instead, saying the fact hasn't
-said how the take ended and says once the machine's link is back.
-The ten minutes count the drain a node is given unless told another,
-so a machine whose node was given a longer `--lends-drain-within` may
-say its fact after its asker was refused; and where the link dropped
-before any answer, the refusal says the machine may still be fetching
-the build, which the ten minutes don't cover. A
+that. After ten and a half minutes it refuses instead, saying the
+fact hasn't said how the take ended and says once the machine's link
+is back. The wait counts each stop of the node at the 90 seconds
+systemd allows one unless its unit says another, which ends a node
+still draining whatever its `--lends-drain-within` says; a machine
+whose unit allows a stop longer may say its fact after its asker was
+refused. Where the link dropped before any answer, the refusal says
+the machine may still be fetching the build, which the wait doesn't
+cover. A
 machine asked to take mycelium itself answers `restarting` alone.
 
 `"Run"` runs `command` on the machine placement chooses for `work`,
