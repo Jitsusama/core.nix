@@ -10941,8 +10941,11 @@ impl<S: Store> Shared<S> {
         // it counts toward no agent's limit and is never refused, as no
         // start on this path ever was.
         let booked = proven.then(|| {
+            // No fence declared is kept, as for every relayed start,
+            // since the machine that relayed it weighed it.
             self.starts.admit(starts::Kept {
                 relayed_from: Some(from.to_owned()),
+                declared: None,
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
@@ -16733,15 +16736,12 @@ esac
         };
 
         let refused = ask(socket.clone(), end("tern")).await;
-        let (said, ends) = (
-            "skiff ends e0d4 for its starter ",
-            "relayed from tern, and its book says no such start landed as it",
-        );
-        assert!(
-            refused
-                .as_ref()
-                .is_err_and(|why| why.starts_with(said) && why.ends_with(ends)),
-            "wren relayed it, not tern: {refused:?}"
+        let not_terns = "skiff ends e0d4 for its starter only where it took it as a start \
+                         relayed from tern, and its book says no such start landed as it";
+        assert_eq!(
+            refused,
+            Err(not_terns.to_owned()),
+            "wren relayed it, not tern"
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
         assert_eq!(
@@ -16892,7 +16892,8 @@ esac
     // A link's far end asks as a process that isn't the node's, judged
     // an agent's where no person works, as it was when its start was
     // booked relayed: there its starter's end is taken from it, and where
-    // a person works it isn't, since there no start is booked so.
+    // a person works it isn't, since there only the node's own process
+    // and the person's login are taken, whatever the book says.
     #[tokio::test]
     async fn a_starters_end_is_taken_from_the_asker_its_start_was_booked_from() {
         for (processes, unattended) in [

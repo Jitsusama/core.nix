@@ -5737,9 +5737,10 @@ sent from afar lands there as theirs. The asking node sends the end
 only for a start its own book says that cell started as an agent, so
 no cell ends one its node booked as the person's. A machine where the
 person works takes such an end only from its node's own process or an
-asker it judges the person's, so it refuses those an agent asks there. The end goes
-only over a link whose far key proved it, as one this machine dials
-to that machine by ssh is, never over one that machine dialled.
+asker it judges the person's, so it refuses those an agent asks there.
+The end goes only over a link whose far key proved it, as one this
+machine dials to that machine by ssh is, never over one that machine
+dialled.
 
 Once the cell the book names as a hold's starter has ended, no
 session on any machine standing at any address it goes by, nor as a
