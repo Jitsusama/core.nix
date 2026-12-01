@@ -42,7 +42,8 @@
 # max-jobs over a door's, so no door can hold it. Every build it sends,
 # private work included, goes to the lent builders, as `nix-offload
 # there` already sends private checks to them; the standing builders get
-# only public work, so this door doesn't name them.
+# only public work, so this door doesn't name them, and only this door
+# passes the credentials a private fetch needs.
 {
   config,
   pkgs,
@@ -95,8 +96,9 @@ let
   agentsDoor = "/run/nix-offload-agents.sock";
   impureNames = config.jitsusama.nix-daemon.untrustedImpureEnvNames or [ ];
   agentsDoorCommand = doorNaming [ "--option builders @${linesFolder}/machines-for-anything" ];
-  # A door's unit, one a connection, running `command`.
-  doorService = description: command: {
+  # A door's unit, one a connection, running `command`, passing the
+  # credentials a private fetch needs where `credited` says so.
+  doorService = description: command: credited: {
     inherit description;
     after = [ "nix-daemon.socket" ];
     # One unit a connection, gone once it ends, even failed, as the
@@ -112,9 +114,11 @@ let
     }
     # The credentials a private download needs pass as through the
     # sandboxes' door, by the names the machine gives the daemon
-    # (modules/nix-daemon/nixos.nix), or a fetch through this door would
-    # fail. A machine without that module names none.
-    // lib.optionalAttrs (impureNames != [ ]) {
+    # (modules/nix-daemon/nixos.nix), or a private fetch through the
+    # agents' door would fail. A machine without that module names none.
+    # The standing door passes none: its builders get only public work,
+    # and a credential passed may ride a fetch to them.
+    // lib.optionalAttrs (credited && impureNames != [ ]) {
       NIX_CONFIG = "untrusted-impure-env-names = ${builtins.concatStringsSep " " impureNames}";
     };
     serviceConfig = {
@@ -572,7 +576,7 @@ in
     };
 
     systemd.services."nix-offload-standing@" = lib.mkIf (lines != null) (
-      doorService "The Nix daemon, for one untrusted connection to the standing builders" door
+      doorService "The Nix daemon, for one untrusted connection to the standing builders" door false
     );
 
     # The agents' door, the standing door's twin but for the builders it
@@ -590,7 +594,7 @@ in
     };
 
     systemd.services."nix-offload-agents@" = lib.mkIf (lines != null) (
-      doorService "The Nix daemon, for one agent's connection to lent builders" agentsDoorCommand
+      doorService "The Nix daemon, for one agent's link to lent builders" agentsDoorCommand true
     );
 
     # After /etc, which /etc/nix belongs to.

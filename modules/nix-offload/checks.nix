@@ -172,9 +172,10 @@ onLinux {
   # caller as untrusted, run as its unit runs it, over a store of its own,
   # and names root's list of them; only the lender's account may open it,
   # in a folder only root writes. The agents' door holds to the same,
-  # naming the lent builders that take any build. A Nix that renames a
-  # flag or a feature they need leaves a door shut, or worse, open to a
-  # trusted caller.
+  # naming the lent builders that take any build and never the standing
+  # ones, and alone passes the credentials a private fetch needs. A Nix
+  # that renames a flag or a feature they need leaves a door shut, or
+  # worse, open to a trusted caller.
   nix-offload-standing-door-trusts-no-one =
     let
       lender = {
@@ -197,9 +198,10 @@ onLinux {
         self.nixosModules.nix-offload
         lender
       ];
-      # Each door passes the credentials the daemon's names let through,
-      # as the sandboxes' door does, or a private fetch through it fails.
-      # Read, never built, so its Nix needn't be.
+      # The agents' door passes the credentials the daemon's names let
+      # through, as the sandboxes' door does, or a private fetch through it
+      # fails; the standing door passes none, since its builders get only
+      # public work. Read, never built, so its Nix needn't be.
       credited =
         (bareNixos [
           self.nixosModules.nix-daemon
@@ -207,10 +209,8 @@ onLinux {
           lender
           { jitsusama.nix-daemon.untrustedImpureEnvNames = [ "NIX_LISTED" ]; }
         ]).config;
-      passes =
-        name:
-        credited.systemd.services."${name}@".environment.NIX_CONFIG or ""
-        == "untrusted-impure-env-names = NIX_LISTED";
+      configOf = name: credited.systemd.services."${name}@".environment.NIX_CONFIG or "";
+      passes = name: configOf name == "untrusted-impure-env-names = NIX_LISTED";
       doorOf = name: lined.config.systemd.services."${name}@";
       linesFolder = "/run/nix-offload-lines";
       # Whether the door `name` listens at `path`, one connection at a time,
@@ -240,10 +240,17 @@ onLinux {
             opens "nix-offload-standing" "/run/nix-offload-standing.sock" "machines-with-standing"
             && opens "nix-offload-agents" "/run/nix-offload-agents.sock" "machines-for-anything"
           );
-      credits =
-        holds "nix-offload-doors-pass-named-credentials"
-          "a door doesn't pass the impure-env names the daemon takes from an untrusted caller."
-          (passes "nix-offload-standing" && passes "nix-offload-agents");
+      # The agents' door takes private work, which the standing builders
+      # mustn't get, so it names no list holding them.
+      agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
+      apart =
+        holds "nix-offload-agents-door-names-no-standing-builder"
+          "the agents' door names the standing builders, which get only public work."
+          (!lib.hasInfix "machines-with-standing" agentsCommand);
+      credits = holds "nix-offload-only-the-agents-door-passes-credentials" (
+        "the agents' door doesn't pass the impure-env names the daemon takes from an "
+        + "untrusted caller, or the standing door passes some."
+      ) (configOf "nix-offload-standing" == "" && passes "nix-offload-agents");
       trustsNoOne = name: ''
         ${lib.getExe pkgs.bash} ${../nix-daemon/tests/the-sandboxes-door-trusts-no-one.sh} \
           ${lib.getExe' pkgs.systemd "systemd-socket-activate"} \
@@ -253,6 +260,7 @@ onLinux {
     in
     pkgs.runCommandLocal "nix-offload-standing-door-trusts-no-one" { } ''
       test -e ${named}
+      test -e ${apart}
       test -e ${credits}
       # A folder each, so the second door's wait can't pass on the first's
       # socket before it listens.
