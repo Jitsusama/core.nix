@@ -680,7 +680,9 @@ Three seams shape a link:
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node
-  starting again; a line taken out stays linked until it does, blank
+  starting again; a line taken out ends its link at that read, and is
+  dialled afresh if put back, while a file that can't be read takes
+  nothing out; blank
   lines and lines starting `#` are passed over, a last line with no
   newline is dialled once two reads find it the same, and a file
   owned by a user other than the node's or root, or that its group
@@ -712,7 +714,17 @@ Three seams shape a link:
   can't let it go. Once a link came up, the line may be the far
   machine's own, so it counts for nothing. A provider writes it only
   when it knows, never for a machine merely out of reach. A refusal
-  said too is taken over it.
+  said too is taken over it. A line starting `mycelium-stopped:`,
+  read the same way, says the machine exists but is stopped, as a
+  cloud machine someone stopped keeps its disks: it is never
+  released, since what lanes left there is kept, and isn't dialled
+  again until it is named afresh, since a dial before only fails
+  again. One the node made leaves the realm's machines and takes no
+  start, but stays in the book, so a node started again before its
+  time dials it again. One a `--vias-file` line names is dialled
+  again at the first read that finds the file changed in any way, and
+  one given by `--via` once the node starts again. A machine gone is
+  said over one stopped.
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is

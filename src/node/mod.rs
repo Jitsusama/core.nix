@@ -2045,7 +2045,17 @@ async fn keep_linked(
     whose: Whose,
     kept: impl Fn() -> bool,
 ) -> Linked {
-    linking(dial, store, membership, carries, &whose, kept).await
+    let Whose::Given(named) = &whose else {
+        return linking(dial, store, membership, carries, &whose, kept).await;
+    };
+    let (named, described) = (named.clone(), dial.describe());
+    tokio::select! {
+        linked = linking(dial, store, membership, carries, &whose, kept) => linked,
+        () = named.unnamed() => {
+            eprintln!("nothing names {described} now, so its link ends");
+            Linked::Unnamed
+        }
+    }
 }
 
 /// Keeps a link up for as long as the node runs, dialling again after each
@@ -2123,6 +2133,20 @@ async fn linking(
             Some(refused::Said::Gone(why)) if unheard && matches!(whose, Whose::Made) => {
                 return Linked::Gone(why);
             }
+            Some(refused::Said::Stopped(why)) if unheard => match whose {
+                Whose::Made => return Linked::Stopped(why),
+                Whose::Given(named) => {
+                    eprintln!(
+                        "{} says its machine is stopped ({why}), so it isn't dialled again \
+                         until {}",
+                        dial.describe(),
+                        named.afresh_by()
+                    );
+                    named.afresh(write).await;
+                    wait = REDIAL_FIRST;
+                    continue;
+                }
+            },
             Some(refused::Said::Gone(why)) => {
                 let because = if unheard {
                     "the node was given it"

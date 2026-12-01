@@ -276,11 +276,16 @@ impl Filing {
             .cloned()
             .collect();
         for line in &gone {
-            self.naming.remove(line);
+            if let Some(naming) = self.naming.remove(line) {
+                naming.unname();
+            }
         }
         if self.said.as_deref() != Some(said) {
             self.said = Some(said.to_owned());
             self.writes += 1;
+            for naming in self.naming.values() {
+                naming.afresh(self.writes);
+            }
         }
         gone
     }

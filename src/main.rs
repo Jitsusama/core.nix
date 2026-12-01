@@ -914,7 +914,8 @@ struct Node {
     makes_within: Option<PathBuf>,
     /// A file of more machines to keep linked with, a `PROGRAM:PLACE`
     /// line each as `--via` takes it, read again every 30 seconds, so a
-    /// machine added to it is linked without the node starting again.
+    /// machine added to it is linked without the node starting again,
+    /// and one taken out of it has its link ended.
     #[arg(long)]
     vias_file: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its

@@ -202,6 +202,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
             refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
             gone = Some(escaped);
+        } else if stopped.is_none() && line.starts_with(STOPPED) {
+            stopped = Some(escaped);
         }
         if read.is_err() {
             break;
