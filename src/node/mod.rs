@@ -2138,7 +2138,7 @@ async fn linking(
         if let Err(error) = refusals.forget(&words) {
             eprintln!("a refusal of {} wasn't forgotten: {error}", dial.describe());
         }
-        match heeded(&dial.describe(), said, unheard, whose, write).await {
+        match heeded(&dial.describe(), said, unheard, whose) {
             Heeded::Ends(linked) => return linked,
             Heeded::Afresh => {
                 stood_aside(&*dial, &store, whose, write).await;
@@ -2463,19 +2463,13 @@ enum Heeded {
 }
 
 /// What `said` means for a link over `described`, whose way in brought no
-/// link up where `unheard`, for a machine `whose` says, named by `write`
-/// as it was dialled. A provider says its machine is gone or stopped
-/// before it dials, so only a way in that brought no link up says it:
-/// once one did, what is said may be the machine's own, which can't let
-/// itself go. One the node was given and said to be stopped waits until
-/// what names it names it afresh, as [`stood_aside`] says.
-async fn heeded(
-    described: &str,
-    said: Option<refused::Said>,
-    unheard: bool,
-    whose: &Whose,
-    write: u64,
-) -> Heeded {
+/// link up where `unheard`, for a machine `whose` says. A provider says
+/// its machine is gone or stopped before it dials, so only a way in that
+/// brought no link up says it: once one did, what is said may be the
+/// machine's own, which can't let itself go. One the node was given and
+/// said to be stopped waits until what names it names it afresh, as
+/// [`stood_aside`] says.
+fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &Whose) -> Heeded {
     match said {
         Some(refused::Said::Gone(why)) if unheard && matches!(whose, Whose::Made) => {
             Heeded::Ends(Linked::Gone(why))
@@ -15102,16 +15096,19 @@ mod tests {
             0,
             "and the sessions it carried here go with it"
         );
+        let first = store.left_at("wren");
 
         naming.afresh(2);
         tokio::time::timeout(PATIENCE, dials.recv())
             .await
             .expect("named afresh, it is dialled again")
             .expect("the link is kept");
-        assert_eq!(
+        // The store keeps the earliest word of leaving, and this way in says
+        // stopped each time, so a mark let go reads as none or a later one.
+        assert_ne!(
             store.left_at("wren"),
-            None,
-            "named afresh, it may stand again as its link says"
+            first,
+            "named afresh, its word of leaving is let go, to stand as its link says"
         );
         keeping.abort();
     }
@@ -15147,15 +15144,15 @@ mod tests {
     // Once a link came up, what is said may be the far machine's own words,
     // and a made machine taking itself out of the node's care by saying
     // it is stopped would be unbooked while it runs.
-    #[tokio::test]
-    async fn a_made_machine_said_stopped_after_its_link_came_up_is_dialled_again() {
+    #[test]
+    fn a_made_machine_said_stopped_after_its_link_came_up_is_dialled_again() {
         let stopped = || Some(refused::Said::Stopped("osprey is stopped".to_owned()));
-        let heard = heeded("osprey", stopped(), false, &Whose::Made, 0).await;
+        let heard = heeded("osprey", stopped(), false, &Whose::Made);
         assert!(
             matches!(heard, Heeded::Redials),
             "said there, it is dialled again"
         );
-        let unheard = heeded("osprey", stopped(), true, &Whose::Made, 0).await;
+        let unheard = heeded("osprey", stopped(), true, &Whose::Made);
         assert!(
             matches!(unheard, Heeded::Ends(Linked::Stopped(_))),
             "said by its way in before any link, it ends"
