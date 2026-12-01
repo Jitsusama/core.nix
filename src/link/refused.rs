@@ -171,8 +171,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         // The far end's words, its node's last line among them, are said
         // and kept escaped, so they can't turn into lines of this node's
         // own; the line is matched as it came.
+        said!("{line}");
         let escaped = crate::declared::controls_escaped(&line);
-        eprintln!("{escaped}");
         if refused.is_none() && refuses(&line) {
             refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
