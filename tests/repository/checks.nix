@@ -92,6 +92,7 @@
       faces = [
         "Monaspice"
         "Monaspace"
+        "Site Mono"
         "Mona Sans"
         "Hubot Sans"
         "Fira Code"

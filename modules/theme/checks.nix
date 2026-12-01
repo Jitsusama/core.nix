@@ -720,4 +720,32 @@ in
         || { echo "base.css lets code, keycaps and samples go under 12 px."; exit 1; }
       touch $out
     '';
+
+  # The kit's mono is a Modified Version of Monaspace, whose licence
+  # reserves Monaspace and its five subfamilies' names (web/reserved-mono.nix),
+  # so both of the kit's cuts are read back: each is named Site Mono and
+  # spells none of the six outside the copyright, trademark, makers,
+  # description and licence, in any case, and its sheet names no face by one,
+  # in a font-family or in --mono. Each of the five faces, cut upright and
+  # slanted as the kit cuts them and renamed, keeps those records as
+  # released and spells its
+  # PostScript names without a space. On Neon, a read-back refuses the face
+  # as released, and a rename that would leave a name behind is refused, as
+  # are the cut's other faults, each by its message.
+  the-web-kit-names-no-reserved-face =
+    let
+      kit = (account workstation).xdg.dataFile."jitsusama/web".source;
+      python = pkgs.python3.withPackages (packages: [
+        packages.fonttools
+        packages.brotli
+      ]);
+      faces = "${pkgs.monaspace}/share/fonts/truetype";
+      reserved = lib.concatStringsSep "," (import ./web/reserved-mono.nix);
+    in
+    pkgs.runCommandLocal "the-web-kit-names-no-reserved-face" { } ''
+      $BASH ${./the-web-kit-names-no-reserved-face.sh} ${python}/bin/python3 ${./web/fonts.py} \
+        ${./the-web-kit-keeps-its-records.py} ${kit} ${lib.escapeShellArg faces} \
+        ${lib.escapeShellArg reserved}
+      touch $out
+    '';
 }
