@@ -11,6 +11,10 @@
 //! Removing the record, as once the other machine takes the key, withdraws
 //! it: the node looks for it every `LOOK_EVERY`, on its own disk alone, and
 //! dials once it is gone.
+//!
+//! Long because its tests, two thirds of it, stand in for each way a far
+//! end writes its lines: whole, in pieces, past the most, not in UTF-8,
+//! or cut short by a broken pipe.
 
 use std::fs;
 use std::io;
