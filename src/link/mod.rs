@@ -2613,6 +2613,18 @@ impl<S: Store> End<S> {
             self.unjudged = 0;
             return;
         }
+        // One read of the carries told judges every word, away from the
+        // node's thread, as the reading is; only a worker's needs it. It
+        // comes before the reading, so nothing waits between the reading
+        // and the judgment it settles, where a session could park unseen.
+        let told = if self.worker {
+            let (store, here) = (self.store.clone(), self.here.clone());
+            tokio::task::spawn_blocking(move || store.told_carries_of(&here))
+                .await
+                .unwrap_or_else(|error| Err(io::Error::other(error)))
+        } else {
+            Ok(Vec::new())
+        };
         let standing = if self.worker {
             let Some(standing) = self.settled_reading().await else {
                 // Its own back-off grows too, so a reading that gives up
@@ -2625,16 +2637,6 @@ impl<S: Store> End<S> {
             Some(standing)
         } else {
             None
-        };
-        // One read of the carries told judges every word, away from the
-        // node's thread, as the reading is; only a worker's needs it.
-        let told = if self.worker {
-            let (store, here) = (self.store.clone(), self.here.clone());
-            tokio::task::spawn_blocking(move || store.told_carries_of(&here))
-                .await
-                .unwrap_or_else(|error| Err(io::Error::other(error)))
-        } else {
-            Ok(Vec::new())
         };
         let other = self.other.clone();
         let carried = |session: &str| carried_in(&told, &other, session);
