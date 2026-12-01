@@ -625,7 +625,7 @@ fn account(what: &str, pieces: usize, took: Duration, said: &str) -> String {
 /// The derivation's name and its builder from a line in which Nix says it's
 /// building one: `building '/nix/store/<hash>-<name>.drv' on '<builder>'...`,
 /// or with no builder when it builds here.
-fn built_where(line: &str) -> Option<String> {
+pub(crate) fn built_where(line: &str) -> Option<String> {
     let rest = line.trim().strip_prefix("building '")?;
     let (path, rest) = rest.split_once('\'')?;
     let file = path.rsplit('/').next()?;

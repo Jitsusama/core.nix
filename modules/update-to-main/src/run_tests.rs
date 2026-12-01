@@ -293,6 +293,37 @@ fn a_tail_starts_at_an_older_nix_builder_failing() {
 }
 
 #[test]
+fn a_quiet_build_running_on_says_the_piece_it_is_on_and_for_how_long() {
+    let said = "these 2 derivations will be built:\n\
+                building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
+                copying path '/nix/store/def-zlib-1.3' from 'ssh-ng://lent'...\n\
+                building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n";
+    let piece = building_now(said);
+    assert_eq!(piece.as_deref(), Some("linux-6.12 on ssh-ng://lent"));
+    assert_eq!(
+        working_on(
+            "building the system on the machine's builders",
+            piece.as_deref(),
+            Duration::from_secs(1500),
+            Duration::from_secs(240),
+            Pieces::Worked,
+        ),
+        "building the system on the machine's builders: building linux-6.12 on \
+         ssh-ng://lent, 1500s in, quiet 240s"
+    );
+    assert_eq!(
+        working_on(
+            "building",
+            None,
+            Duration::from_secs(9),
+            Duration::from_secs(4),
+            Pieces::Unseen
+        ),
+        "building: its pieces, its builder saying nothing of it, 9s in, quiet 4s"
+    );
+}
+
+#[test]
 fn a_tail_of_only_waiting_pieces_keeps_the_last_lines() {
     let said = (0..8).fold(String::new(), |said, n| {
         said + &cannot_build(&format!("piece{n}"), "1 dependency failed")
