@@ -89,9 +89,13 @@ store_real=$(realpath -e -- "$store" 2>/dev/null || echo "$store")
 
 # Whether a link's target is a build: an entry of the store, one name
 # below it of a 32-letter hash, a dash and a name, with an executable
-# bin/mycelium in it that ends in the store. A folder the account can
-# write could hold any program, which no take signed, and a relative
-# target would be read from the unit's working folder, not links/. Any
+# bin/mycelium in it that ends in the store. The node checks that the
+# take key signed a build before it points the link at it (mycelium's
+# PROTOCOL.md), and whatever else can write the link runs as the account
+# already, so this holds the link's shape, not the signature: a folder
+# the account can write could change after the node checked it, and a
+# relative target would be read from the unit's working folder, not
+# links/. Any
 # account can build a store entry that is itself a link, or holds one,
 # leading out of the store, so the program is followed to where it ends.
 # It answers in built, 1 or 0, rather than by its status, so no caller

@@ -12,6 +12,35 @@ const STARTS: &str = "/nix/store/33333333333333333333333333333333-starts-its-lin
 const TOOK: &str = "/nix/store/44444444444444444444444444444444-mycelium-0.1.0";
 const BUMPED: &str = "/nix/store/55555555555555555555555555555555-mycelium-0.1.0";
 
+#[test]
+fn each_scope_reads_its_own_state_folder() {
+    let set = |name: &str| match name {
+        "XDG_STATE_HOME" => Some("/home/j/state".to_owned()),
+        "HOME" => Some("/home/j".to_owned()),
+        _ => None,
+    };
+    let unset = |name: &str| (name == "HOME").then(|| "/home/j".to_owned());
+    let by_scope = |var: &dyn Fn(&str) -> Option<String>| {
+        SCOPES
+            .into_iter()
+            .zip(state_folders(var))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        by_scope(&set),
+        [
+            ("--system", Some("/var/lib".to_owned())),
+            ("--user", Some("/home/j/state".to_owned()))
+        ],
+        "a scope's %S was read from the other scope's state folder, or past XDG_STATE_HOME"
+    );
+    assert_eq!(
+        by_scope(&unset)[1],
+        ("--user", Some("/home/j/.local/state".to_owned())),
+        "the account's %S wasn't ~/.local/state with XDG_STATE_HOME unset"
+    );
+}
+
 fn service(unit: &str, runs: Runs) -> Service {
     Service {
         unit: unit.to_owned(),
@@ -596,6 +625,15 @@ fn a_change_waits_on_a_stale_or_unread_service_it_reaches() {
         lack(&mycelium, Some(&both)),
         Some(STALE),
         "a take hid a stale service beside it"
+    );
+    let blind = [
+        taken[0].clone(),
+        service("mycelium-other.service", Runs::Unread),
+    ];
+    assert_eq!(
+        lack(&mycelium, Some(&blind)),
+        Some(UNREAD),
+        "a take hid cadence's blindness beside it, asking its owner what only the hour can mend"
     );
     assert!(
         UNLISTED.starts_with(super::super::UNSEEN)

@@ -24,8 +24,10 @@ pub(super) const UNLISTED: &str = "cadence can't list the services running";
 pub(super) const UNREAD: &str = "cadence can't read the build a service it reaches runs";
 
 /// Why a change doesn't run yet while a service it reaches runs the build
-/// its node took in place of its unit's: the take may not hold the change,
-/// and nothing needs restarting, since the node runs it on purpose.
+/// its node took in place of its unit's: the take may not hold the change.
+/// A restart wouldn't mend it, since the node runs the take on purpose, so
+/// the miss stays open and counted, as the change isn't live, until the
+/// take ends.
 pub(super) const TAKEN: &str = "a build the node took runs in its place";
 
 /// The file, in cadence's folder, naming each take the journal was told
@@ -94,7 +96,8 @@ pub(super) struct Service {
 pub(super) fn read(folder: &Path) -> Option<Vec<Service>> {
     let mut services = Vec::new();
     let mut closures = BTreeMap::new();
-    for (scope, state) in ["--system", "--user"].into_iter().zip(state_folders()) {
+    let states = state_folders(|name| std::env::var(name).ok());
+    for (scope, state) in SCOPES.into_iter().zip(states) {
         let listed = command(
             "systemctl",
             &[
@@ -143,14 +146,17 @@ pub(super) fn read(folder: &Path) -> Option<Vec<Service>> {
     Some(services)
 }
 
-/// What `%S` stands for in a unit of each scope `read` reads, the system's
-/// and the account's: `/var/lib`, and the account's state folder.
-fn state_folders() -> [Option<String>; 2] {
-    let account = std::env::var("XDG_STATE_HOME").ok().or_else(|| {
-        std::env::var("HOME")
-            .ok()
-            .map(|home| format!("{home}/.local/state"))
-    });
+/// The scopes `read` reads, in the order `state_folders` answers for them.
+pub(super) const SCOPES: [&str; 2] = ["--system", "--user"];
+
+/// What `%S` stands for in a unit of each of `SCOPES`, by `var`, the
+/// environment: `/var/lib`, and the account's state folder as the user
+/// manager reads it, `XDG_STATE_HOME` or else `~/.local/state`. cadence
+/// runs under that manager, which gives it its own environment, so it
+/// reads the same where nothing sets either for cadence alone.
+pub(super) fn state_folders(var: impl Fn(&str) -> Option<String>) -> [Option<String>; 2] {
+    let account = var("XDG_STATE_HOME")
+        .or_else(|| var("HOME").map(|home| format!("{home}/.local/state")));
     [Some("/var/lib".to_owned()), account]
 }
 
