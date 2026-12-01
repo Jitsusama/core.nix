@@ -22,6 +22,11 @@
               "name": "show",
               "runs": ["launcher", "show", "--drawers", "now", "for-you"],
               "about": "one ask, with its choices and what each does"
+            },
+            {
+              "name": "answer",
+              "runs": ["mycelium", "send", "--intent", "fyi", "--proposes"],
+              "about": "proposes an answer, which Joel's Return confirms"
             }
           ]
         },

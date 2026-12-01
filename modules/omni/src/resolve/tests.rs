@@ -77,6 +77,22 @@ fn any_other_dashes_after_the_action_are_the_commands_own() {
 }
 
 #[test]
+fn an_answer_to_an_ask_only_ever_proposes_it() {
+    // Joel's Return in the launcher is what answers; a line typed
+    // anywhere else offers him the answer, and an older mycelium that
+    // doesn't know --proposes refuses the line rather than answering.
+    assert_eq!(
+        planned("ask answer --from peer.f0bko3 --re 2b8589e1 --text - peer.wcjqsg"),
+        runs(
+            "mycelium send --intent fyi --proposes --from peer.f0bko3 --re 2b8589e1 \
+             --text - peer.wcjqsg",
+            "answer"
+        ),
+        "an answer to an ask went out as more than a proposal"
+    );
+}
+
+#[test]
 fn the_shared_flags_before_the_action_are_passed_on() {
     assert_eq!(
         planned("--json cell --color never list ABC"),
