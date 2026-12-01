@@ -11,7 +11,8 @@
 //! its card forgot at the act's age, and a card forgetting sooner than it
 //! looks holds no other point to choose between its looks. Each pair is
 //! written in the order that keeps that true should a write fail partway
-//! (`Order`).
+//! (`writes`), and a network given later looks by the pair only under its
+//! card's age (`look_under`).
 //!
 //! An act holds until either daemon starts again: wpa_supplicant holds
 //! nothing an act set as it starts, and wifid hands every card the
@@ -94,27 +95,36 @@ pub fn given(
     (mark, fields)
 }
 
-/// Which half of a pair is written first.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Order {
-    /// The card's age, then each network's look: the age grows, so a
-    /// network left at its old look still looks sooner than its card
-    /// forgets.
-    AgeFirst,
-    /// Each network's look, then the card's age: the age shrinks, so it's
-    /// written only once every network looks sooner than it.
-    LooksFirst,
+/// The pair a network given a card now looks by: the pair of now only
+/// while its look is under the card's age, as a write of the age may have
+/// failed. Otherwise none, and the network takes the look wpa_supplicant's
+/// settings give every network, the machine's, which each card started
+/// under; an age wifid can't read gives none too.
+#[must_use]
+pub fn look_under(now: Option<Scanning>, age: Option<u32>) -> Option<Scanning> {
+    now.filter(|scanning| age.is_some_and(|age| scanning.every < age))
 }
 
-/// The order to write a pair to a card now keeping unheard points `was`
-/// seconds, so a write failing partway leaves no network looking later
-/// than its card forgets, as long as none did before.
+/// One half of a pair, as written to a card.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Half {
+    /// How long the card keeps an access point it no longer hears.
+    Age,
+    /// How often each of the card's networks looks.
+    Looks,
+}
+
+/// The halves in the order to write them to a card now keeping unheard
+/// points `was` seconds, so a write failing partway leaves no network
+/// looking later than its card forgets, as long as none did before: a
+/// growing age goes first, a shrinking one only once every network looks
+/// sooner than it.
 #[must_use]
-pub fn order(was: u32, scanning: Scanning) -> Order {
+pub fn writes(was: u32, scanning: Scanning) -> [Half; 2] {
     if scanning.forget >= was {
-        Order::AgeFirst
+        [Half::Age, Half::Looks]
     } else {
-        Order::LooksFirst
+        [Half::Looks, Half::Age]
     }
 }
 
@@ -213,23 +223,28 @@ mod tests {
         // Each state a card passes through as a pair is written, any of
         // which a failed write leaves it in, over three networks: every
         // network's look must stay under the card's age in each.
+        // The halves are walked in the order `writes` gives, as `look_by`
+        // walks them.
         let ends = |was: Scanning, to: Scanning| {
-            let age_first = order(was.forget, to) == Order::AgeFirst;
             let mut age = was.forget;
-            let mut states = vec![(age, vec![was.every; 3])];
-            if age_first {
-                age = to.forget;
-                states.push((age, vec![was.every; 3]));
+            let mut looks = vec![was.every; 3];
+            let mut states = vec![(age, looks.clone())];
+            for half in writes(was.forget, to) {
+                match half {
+                    Half::Age => {
+                        age = to.forget;
+                        states.push((age, looks.clone()));
+                    }
+                    Half::Looks => {
+                        for written in 1..=3 {
+                            looks =
+                                [vec![to.every; written], vec![was.every; 3 - written]].concat();
+                            states.push((age, looks.clone()));
+                        }
+                    }
+                }
             }
-            for written in 1..=3 {
-                let looks = (0..3)
-                    .map(|at| if at < written { to.every } else { was.every })
-                    .collect();
-                states.push((age, looks));
-            }
-            if !age_first {
-                states.push((to.forget, vec![to.every; 3]));
-            }
+            assert_eq!((age, looks), (to.forget, vec![to.every; 3]));
             states
         };
         let short = Scanning {
@@ -254,8 +269,26 @@ mod tests {
                 );
             }
         }
-        assert_eq!(order(180, ACT), Order::AgeFirst);
-        assert_eq!(order(660, MACHINE_PAIR), Order::LooksFirst);
+        assert_eq!(writes(180, ACT), [Half::Age, Half::Looks]);
+        assert_eq!(writes(660, MACHINE_PAIR), [Half::Looks, Half::Age]);
+    }
+
+    #[test]
+    fn a_network_given_later_looks_by_the_pair_only_under_its_cards_age() {
+        assert_eq!(look_under(Some(ACT), Some(660)), Some(ACT));
+        assert_eq!(
+            look_under(Some(ACT), Some(180)),
+            Some(ACT),
+            "the act's look under the machine's age, its own unwritten"
+        );
+        assert_eq!(
+            look_under(Some(ACT), Some(120)),
+            None,
+            "looking no sooner than the card forgets"
+        );
+        assert_eq!(look_under(Some(ACT), Some(60)), None);
+        assert_eq!(look_under(Some(ACT), None), None, "an age unread");
+        assert_eq!(look_under(None, Some(660)), None);
     }
 
     #[test]
@@ -263,6 +296,7 @@ mod tests {
         let said = |text: &str| read(Ok(text.to_owned()));
         assert_eq!(said(r#"{"every": 30, "forget": 180}"#), Some(MACHINE_PAIR));
         assert_eq!(said(r#"{"every": 180, "forget": 180}"#), None);
+        assert_eq!(said(r#"{"every": 180, "forget": 30}"#), None);
         assert_eq!(said(r#"{"every": 9, "forget": 180}"#), None);
         assert_eq!(said(r#"{"every": 30, "forget": 3601}"#), None);
         assert_eq!(said(r#"{"every": 30}"#), None);

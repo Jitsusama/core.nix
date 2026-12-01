@@ -2473,7 +2473,7 @@ impl Wifid<'_> {
         if let Some(scanning) = now
             && let Err(error) = self.look_by(&interface, scanning).await
         {
-            eprintln!("<4>{} may not look as the machine says: {error}", card.name);
+            eprintln!("<4>{} may not look by its pair: {error}", card.name);
         }
         if matches!(
             interface.state().await?.as_str(),
@@ -2580,7 +2580,10 @@ impl Wifid<'_> {
     ) -> zbus::Result<Vec<(String, OwnedObjectPath)>> {
         let mut added: Vec<&str> = Vec::new();
         let mut wanted = Vec::new();
-        let now = self.scans.borrow().now();
+        // Read now, as a write of the card's age may have failed as it was
+        // handed over.
+        let age = interface.forget_after().await.ok();
+        let now = scans::look_under(self.scans.borrow().now(), age);
         for saved in networks {
             let name = saved.network.name.as_str();
             // Nix's networks come first, and win over the launcher's of the
@@ -4612,26 +4615,27 @@ impl Wifid<'_> {
     /// Has the card keep an access point it no longer hears as long as the
     /// pair says, and each network it holds look as often, both halves at
     /// once, in the order that keeps each network looking sooner than its
-    /// card forgets should a write fail partway (`scans::Order`).
+    /// card forgets should a write fail partway (`scans::writes`).
     async fn look_by(
         &self,
         interface: &InterfaceProxy<'_>,
         scanning: Scanning,
     ) -> zbus::Result<()> {
-        let order = scans::order(interface.forget_after().await?, scanning);
-        if order == scans::Order::AgeFirst {
-            interface.set_forget_after(scanning.forget).await?;
-        }
         let background = scanning.background();
-        for network in interface.networks().await? {
-            let fields = HashMap::from([("bgscan", zvariant::Value::from(background.as_str()))]);
-            self.joinable(&network)
-                .await?
-                .set_properties(fields)
-                .await?;
-        }
-        if order == scans::Order::LooksFirst {
-            interface.set_forget_after(scanning.forget).await?;
+        for half in scans::writes(interface.forget_after().await?, scanning) {
+            match half {
+                scans::Half::Age => interface.set_forget_after(scanning.forget).await?,
+                scans::Half::Looks => {
+                    for network in interface.networks().await? {
+                        let fields =
+                            HashMap::from([("bgscan", zvariant::Value::from(background.as_str()))]);
+                        self.joinable(&network)
+                            .await?
+                            .set_properties(fields)
+                            .await?;
+                    }
+                }
+            }
         }
         Ok(())
     }
