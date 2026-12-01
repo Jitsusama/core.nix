@@ -1,15 +1,21 @@
 # shellcheck shell=bash
 # What a Mac's follower runs to tell its person the Mac can't update
 # (src/tell.rs), as a notice in their session. Why it can't comes as the
-# one argument. A pause is told with the command that ends it first, since
-# it waits for a person and trying again passes nothing, and a banner
-# keeps only its opening; the follower's log keeps the whole why. These
-# openings are src/tell.rs's PAUSE_OPENINGS, and its tests hold them here.
-# Anything else is said in a person's words instead.
+# one argument. A pause is told with what ends it first, since it waits
+# for a person and trying again passes nothing, and a banner keeps only
+# its opening; the follower's log keeps the whole why. A held file that
+# couldn't be read is told first that its holds are gone, since resuming
+# is then the last guard dropped. These openings are src/tell.rs's
+# PAUSE_OPENINGS, and its tests hold them here. Anything else is said in
+# a person's words instead.
 case "$1" in
-  "updates have been paused"* | "updates are paused"*)
+  "updates have been paused"*)
     title="This Mac's updates are paused"
     body="Run update-to-main resume to let it update itself. Why is in Library/Logs/update-to-main-follows.log."
+    ;;
+  "updates are paused, since the file keeping what's held couldn't be read"*)
+    title="This Mac's updates are paused"
+    body="Its held commits were lost with an unreadable file. Hold any again before update-to-main resume; Library/Logs/update-to-main-follows.log says more."
     ;;
   *)
     title="This Mac couldn't update"

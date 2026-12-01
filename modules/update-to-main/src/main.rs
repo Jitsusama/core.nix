@@ -380,8 +380,10 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     {
                         println!("stopped until someone asks by hand: {why}");
                     }
-                    if let Some(why) = follower.to_tell() {
-                        told(&config, &why);
+                    if let Some(why) = follower.to_tell()
+                        && !told(&config, &why)
+                    {
+                        follower.not_told();
                     }
                 }
                 // Kept after any look, since someone else's update changes
@@ -462,12 +464,14 @@ fn heard(config: &Config, heads: &Followed) -> std::io::Result<Line> {
 }
 
 /// Tells the person why the machine can't update, with the command the
-/// module gives, and says in the log when that couldn't be done.
-fn told(config: &Config, why: &str) {
+/// module gives, and says in the log when that couldn't be done. False
+/// when the command failed, so it's told again at the next refusal; with
+/// no command, the log is all there is, so it counts as told.
+fn told(config: &Config, why: &str) -> bool {
     let Some([program, args @ ..]) = config.follower_tells.as_deref() else {
         // Kept in the log, since there's nobody to tell it to.
         println!("{}", update_to_main::stamped(&format!("untold: {why}")));
-        return;
+        return true;
     };
     match Command::new(program)
         .args(args)
@@ -475,11 +479,20 @@ fn told(config: &Config, why: &str) {
         .stdin(Stdio::null())
         .status()
     {
-        Ok(status) if status.success() => println!("told: {why}"),
-        Ok(status) => eprintln!(
-            "update-to-main: telling that it can't update ended {status}, so untold: {why}"
-        ),
-        Err(e) => eprintln!("update-to-main: telling that it can't update: {e}, so untold: {why}"),
+        Ok(status) if status.success() => {
+            println!("told: {why}");
+            true
+        }
+        Ok(status) => {
+            eprintln!(
+                "update-to-main: telling that it can't update ended {status}, so untold: {why}"
+            );
+            false
+        }
+        Err(e) => {
+            eprintln!("update-to-main: telling that it can't update: {e}, so untold: {why}");
+            false
+        }
     }
 }
 

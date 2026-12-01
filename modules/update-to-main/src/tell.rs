@@ -18,9 +18,13 @@
 use crate::follows::Followed;
 use crate::held::{self, By, HOLD, RESUME};
 
-/// How each pause's notice opens, so a Mac's notice can tell one
+/// How each pause's notice opens, a pause someone asked for first and an
+/// unreadable held file's second, so a Mac's notice can tell them apart
 /// (tells-on-a-mac.sh matches these).
-pub const PAUSE_OPENINGS: [&str; 2] = ["updates have been paused", "updates are paused"];
+pub const PAUSE_OPENINGS: [&str; 2] = [
+    "updates have been paused",
+    "updates are paused, since the file keeping what's held couldn't be read",
+];
 
 /// How old a pause is before it's told, in seconds.
 pub const PAUSE_TOLD_AFTER: u64 = 24 * 60 * 60;
@@ -55,7 +59,9 @@ impl Telling {
         self.untold = Some(why.to_owned());
     }
 
-    /// Counts an update that went through, so the next failure is told.
+    /// Counts an update that went through, so the next failure is told,
+    /// and the next pause told afresh. Only an unreadable held file's
+    /// pause comes back the same, by uid 0 at 0, so it's what this tells.
     pub fn went_through(&mut self) {
         self.told = None;
         self.pause_told = None;
@@ -80,12 +86,12 @@ impl Telling {
             return;
         }
         let days = old / PAUSE_TOLD_AFTER;
-        let [paused_for, paused] = PAUSE_OPENINGS;
+        let [paused_for, unreadable] = PAUSE_OPENINGS;
         self.untold = Some(if unparsed {
             format!(
-                "{paused}, since the file keeping what's held couldn't be read, so any commit \
-                 it held is no longer held; `update-to-main {RESUME}` lets this machine update \
-                 itself again, and `update-to-main {HOLD} COMMIT` holds one again"
+                "{unreadable}, so any commit it held is no longer held; `update-to-main \
+                 {RESUME}` lets this machine update itself again, and `update-to-main {HOLD} \
+                 COMMIT` holds one again"
             )
         } else {
             format!(
@@ -101,6 +107,14 @@ impl Telling {
     /// Why the machine can't update, once.
     pub fn take(&mut self) -> Option<String> {
         self.untold.take()
+    }
+
+    /// Counts a notice that couldn't be given, so the next failure or
+    /// pause refusal tells it again rather than a week on: at login, a
+    /// desktop's notices may not have started yet.
+    pub fn not_told(&mut self) {
+        self.told = None;
+        self.pause_told = None;
     }
 }
 
@@ -179,20 +193,32 @@ mod tests {
     }
 
     #[test]
-    fn an_update_that_goes_through_lets_the_same_pause_be_told_afresh() {
+    fn a_held_file_that_wont_parse_again_after_an_update_is_told_afresh() {
         let mut f = Follower::default();
-        let paused = paused_at(1_000);
+        let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
         let day = PAUSE_TOLD_AFTER;
-        assert!(answered(&mut f, &paused, 1_000 + day).is_some());
+        assert!(answered(&mut f, &unparsed, 1_800_000_000).is_some());
         let through = Line::Unchanged {
             commit: "c".to_owned(),
             followed: Followed::new(),
             boots: None,
         };
-        answered(&mut f, &through, 1_000 + day * 2);
+        answered(&mut f, &through, 1_800_000_000 + day);
         assert!(
-            answered(&mut f, &paused, 1_000 + day * 3).is_some(),
-            "a pause told before an update went through wasn't told again"
+            answered(&mut f, &unparsed, 1_800_000_000 + day * 2).is_some(),
+            "a held file that broke again after an update went through wasn't told"
+        );
+    }
+
+    #[test]
+    fn a_notice_that_couldnt_be_given_is_told_at_the_next_refusal() {
+        let mut f = Follower::default();
+        let paused = paused_at(1_000);
+        assert!(answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AFTER).is_some());
+        f.not_told();
+        assert!(
+            answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AFTER + 60).is_some(),
+            "a pause whose notice couldn't be given waited a week to be told again"
         );
     }
 
