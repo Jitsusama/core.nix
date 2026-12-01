@@ -21,7 +21,7 @@
 //! longer hears, both in seconds, on the running cards, so a test's on-off
 //! pairs need no switch (`modules/wpa_supplicant`). It holds, for every
 //! card and network wifid gives wpa_supplicant after it too, until
-//! wpa_supplicant starts again, and then the machine's pair does
+//! wpa_supplicant or wifid starts again, and then the machine's pair does
 //! (`scans.rs`).
 //!
 //! A roam readies the access point first, looking over its channel so the

@@ -374,7 +374,12 @@ pub trait Interface {
     fn scanning(&self) -> zbus::Result<bool>;
 
     /// How long, in seconds, the card keeps an access point it no longer
-    /// hears, which a `scanning` act sets on the running card.
+    /// hears.
+    #[zbus(property, name = "BSSExpireAge")]
+    fn forget_after(&self) -> zbus::Result<u32>;
+
+    /// Sets how long the card keeps an access point it no longer hears,
+    /// as wifid writes its pair (`scans.rs`).
     #[zbus(property, name = "BSSExpireAge")]
     fn set_forget_after(&self, seconds: u32) -> zbus::Result<()>;
 

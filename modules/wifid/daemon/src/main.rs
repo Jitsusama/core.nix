@@ -2580,6 +2580,7 @@ impl Wifid<'_> {
     ) -> zbus::Result<Vec<(String, OwnedObjectPath)>> {
         let mut added: Vec<&str> = Vec::new();
         let mut wanted = Vec::new();
+        let now = self.scans.borrow().now();
         for saved in networks {
             let name = saved.network.name.as_str();
             // Nix's networks come first, and win over the launcher's of the
@@ -2608,7 +2609,7 @@ impl Wifid<'_> {
             if let Some(kept) = self.avoided.list(name) {
                 fields.push(("freq_list", supplicant::Value::Text(kept)));
             }
-            wanted.push(supplicant::marked(fields, self.key));
+            wanted.push(scans::given(fields, self.key, now));
             added.push(name);
         }
         let marks: Vec<String> = wanted.iter().map(|(mark, _)| mark.clone()).collect();
@@ -2637,8 +2638,6 @@ impl Wifid<'_> {
             .collect();
         for i in new {
             let (mark, fields) = std::mem::take(&mut wanted[i]);
-            let now = self.scans.borrow().now();
-            let fields = scans::looking(fields, now);
             let network = interface
                 .add_network(supplicant::dictionary(fields))
                 .await?;
@@ -4584,9 +4583,9 @@ impl Wifid<'_> {
     /// keep an access point it no longer hears as long, now, with no join
     /// again: wpa_supplicant takes a network's background look afresh as
     /// it's changed on the network a card is on, and keeps the age for the
-    /// card. Both hold till it starts again, which takes up the machine's
-    /// own from `modules/wpa_supplicant`, and every card and network given
-    /// it afterwards looks by it too (`scans.rs`). It's taken only once
+    /// card. Both hold till it or wifid starts again, which takes up the
+    /// machine's own from `modules/wpa_supplicant`, and every card and
+    /// network given it afterwards looks by it too (`scans.rs`). It's taken only once
     /// every card has, so one refused partway is asked again.
     async fn look_as(&self, scanning: Scanning) -> Result<(), Refused> {
         let failed = |error: zbus::Error| Refused::Failed {
@@ -4612,13 +4611,17 @@ impl Wifid<'_> {
 
     /// Has the card keep an access point it no longer hears as long as the
     /// pair says, and each network it holds look as often, both halves at
-    /// once (`scans.rs`).
+    /// once, in the order that keeps each network looking sooner than its
+    /// card forgets should a write fail partway (`scans::Order`).
     async fn look_by(
         &self,
         interface: &InterfaceProxy<'_>,
         scanning: Scanning,
     ) -> zbus::Result<()> {
-        interface.set_forget_after(scanning.forget).await?;
+        let order = scans::order(interface.forget_after().await?, scanning);
+        if order == scans::Order::AgeFirst {
+            interface.set_forget_after(scanning.forget).await?;
+        }
         let background = scanning.background();
         for network in interface.networks().await? {
             let fields = HashMap::from([("bgscan", zvariant::Value::from(background.as_str()))]);
@@ -4626,6 +4629,9 @@ impl Wifid<'_> {
                 .await?
                 .set_properties(fields)
                 .await?;
+        }
+        if order == scans::Order::LooksFirst {
+            interface.set_forget_after(scanning.forget).await?;
         }
         Ok(())
     }

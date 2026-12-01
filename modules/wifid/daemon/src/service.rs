@@ -99,8 +99,8 @@ pub enum Ask {
         done: oneshot::Sender<Result<(), Refused>>,
     },
     /// Having every card look as often as this below -70 dBm, and keep an
-    /// access point it no longer hears this long, until wpa_supplicant
-    /// starts again.
+    /// access point it no longer hears this long, until wpa_supplicant or
+    /// wifid starts again.
     Scanning {
         scanning: Scanning,
         done: oneshot::Sender<Result<(), Refused>>,
