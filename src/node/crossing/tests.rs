@@ -250,6 +250,31 @@ async fn a_flow_carries_text_one_way_and_keeps_its_id_and_origin() {
     assert_eq!(kept(&work.log)[1]["refused"]["code"], "no_flow");
 }
 
+// A crossing carries only the fields the node reads, so a proposal
+// would land as a plain answer and close the ask it meant to leave open.
+#[tokio::test]
+async fn a_proposal_stays_in_its_realm_and_its_refusal_is_kept_as_a_crossings() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let personal = node(dir.path(), "personal", &["work"], &[], &["Q9METH"]);
+    let work = node(dir.path(), "work", &[], &["personal"], &["16V6F4"]);
+    let proposal = Draft {
+        re: Some("1793046604647-16V6F4-7-1".to_owned()),
+        proposes: true,
+        ..draft(Intent::Fyi, vec![peer("16V6F4")], Some("work"))
+    };
+
+    let code = refused(answer(&personal.socket, Request::Send(proposal)).await);
+
+    assert_eq!(code, Code::NotText, "a proposal isn't plain text to cross");
+    assert!(
+        work.store.message_ids(0).is_empty(),
+        "nothing crosses as a plain answer"
+    );
+    let lines = kept(&personal.log);
+    assert_eq!(lines.len(), 1, "the refusal is kept where it starts");
+    assert_eq!(lines[0]["refused"]["code"], "not_text");
+}
+
 #[tokio::test]
 async fn a_realm_takes_only_what_its_own_flow_lets_in_and_someone_there_hears() {
     let dir = tempfile::tempdir().expect("a temporary folder");

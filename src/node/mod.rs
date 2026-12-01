@@ -21656,24 +21656,24 @@ esac
         let (proposing, answering) = (proposed.clone(), answered.clone());
         let replies = tokio::task::spawn_blocking(move || {
             let mut sender = Client::connect(&socket).expect("the sender connects");
-            let said = |re: Option<&str>, proposes: bool, realm: Option<&str>| Draft {
+            let said = |re: Option<&str>, proposes: bool| Draft {
                 from: "SKIFF1".to_owned(),
                 groups: vec![Group::new("peer.kestrl").expect("a valid group")],
                 intent: Some(Intent::Fyi),
                 text: "he says yes".to_owned(),
                 re: re.map(str::to_owned),
-                realm: realm.map(str::to_owned),
+                realm: None,
                 proposes,
             };
             let mut send = |draft| sender.ask(&Request::Send(draft)).expect("the node answers");
             (
-                send(said(Some(proposing.as_str()), true, None)),
-                send(said(None, true, None)),
-                send(said(Some(proposing.as_str()), true, Some("lent"))),
-                send(said(Some(answering.as_str()), false, None)),
+                send(said(Some(proposing.as_str()), true)),
+                send(said(None, true)),
+                send(said(Some(""), true)),
+                send(said(Some(answering.as_str()), false)),
             )
         });
-        let (proposal, unasked, across, answer) = tokio::time::timeout(PATIENCE, replies)
+        let (proposal, unasked, empty, answer) = tokio::time::timeout(PATIENCE, replies)
             .await
             .expect("the node answers in time")
             .expect("the client runs");
@@ -21702,6 +21702,11 @@ esac
         let Ok(Response::Sent(sent)) = proposal else {
             panic!("the node sends a proposal: {proposal:?}");
         };
+        assert_eq!(
+            sent.rest.get("proposes"),
+            Some(&json!(true)),
+            "what the node says it sent is a proposal, as `mycelium send` reads it"
+        );
         let kept = store
             .message(&sent.id)
             .expect("the proposal is in the mesh's store");
@@ -21711,16 +21716,14 @@ esac
             "it is kept as a file the harness writes keeps a proposal"
         );
         assert!(answer.is_ok(), "the plain answer is sent: {answer:?}");
-        assert!(
-            unasked.is_err(),
-            "a proposal answering nothing was sent: {unasked:?}"
-        );
-        assert!(
-            across
-                .as_ref()
-                .is_err_and(|why| why.contains("stays in its realm")),
-            "a proposal for another realm was taken to cross: {across:?}"
-        );
+        for refused in [&unasked, &empty] {
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|why| why.contains("names what it answers")),
+                "a proposal answering nothing was sent: {refused:?}"
+            );
+        }
         assert_eq!(
             store.message_ids(0).len(),
             4,

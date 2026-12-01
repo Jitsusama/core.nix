@@ -4492,9 +4492,9 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, demand_given, held_through, in_place, is_asked_wrongly, journal_marked,
-        kept_as_asked, kit, mistake, need, orchestrates, processes_here, reader_left, said_text,
-        swarm_asked, tree, width, within, write_line,
+        asked_wrongly_by, demand_given, drafted, held_through, in_place, is_asked_wrongly,
+        journal_marked, kept_as_asked, kit, mistake, need, orchestrates, processes_here,
+        reader_left, said_text, swarm_asked, tree, width, within, write_line,
     };
 
     #[test]
@@ -4696,7 +4696,18 @@ mod tests {
             let send = ["mycelium", "send", "--from", "HARBOR", "--text", "yes"];
             Command::try_parse_from([send.as_slice(), words].concat())
                 .map(|parsed| match parsed.action {
-                    Some(Action::Send { re, proposes, .. }) => (re, proposes),
+                    Some(Action::Send {
+                        from,
+                        intent,
+                        groups,
+                        to_realm,
+                        re,
+                        proposes,
+                        ..
+                    }) => {
+                        let draft = drafted(from, groups, intent, to_realm, re, proposes);
+                        (draft.re, draft.proposes)
+                    }
                     _ => panic!("{words:?} is no send"),
                 })
                 .map_err(|error| error.kind())
@@ -4771,8 +4782,9 @@ mod tests {
         );
         assert!(
             lost.as_ref()
-                .is_err_and(|error| error.to_string().contains("plain answer")),
-            "a proposal kept as a plain answer fails, saying so: {lost:?}"
+                .is_err_and(|error| error.to_string().contains("plain answer")
+                    && error.to_string().contains("don't send it again")),
+            "a proposal kept as a plain answer fails, saying it went: {lost:?}"
         );
         assert!(
             refused.is_ok(),
