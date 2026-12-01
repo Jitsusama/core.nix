@@ -184,11 +184,45 @@ mod tests {
     #[test]
     fn a_machine_started_again_after_its_stop_and_lost_is_told() {
         let stop = NOW - 3_600;
-        let up: Vec<i64> = (1..=6).map(|n| stop + n * 600).collect();
+        let stops = stopped_at(stop);
+        let work = vec!["work".to_owned()];
+        let mut told = Told::default();
+        let tick = |reading, told: &mut Told, now| {
+            let due = watched(&[yonder(reading)], &stops, &work, &work, told, now, true).0;
+            let sent: Result<(), ()> =
+                tell(&due, told, "ORCH", |_| None, |_| Some(7), |_, _| Ok(()));
+            assert_eq!(sent, Ok(()), "a send that couldn't fail failed");
+            due
+        };
+        tick(Reading::Ready, &mut told, stop - 60);
+        for minutes in [5, 10, 15] {
+            tick(Reading::Down, &mut told, stop + minutes * 60);
+        }
         assert_eq!(
-            told_down(&stopped_at(stop), &up).0,
+            told.machines["yonder"].stopped_at,
+            Some(stop),
+            "a machine down after its stop wasn't kept quiet by it"
+        );
+        for minutes in (20..=60).step_by(10) {
+            tick(Reading::Ready, &mut told, stop + minutes * 60);
+        }
+        let tells: usize = (5..=30)
+            .step_by(5)
+            .map(|minutes| tick(Reading::Down, &mut told, NOW + minutes * 60).len())
+            .sum();
+        assert_eq!(
+            tells, 1,
+            "a machine quiet after its stop, up again, then lost wasn't told"
+        );
+    }
+
+    #[test]
+    fn a_stop_speaks_only_for_its_own_machine() {
+        let far = BTreeMap::from([("far".to_owned(), NOW + 60)]);
+        assert_eq!(
+            told_down(&far, &[NOW]).0,
             1,
-            "a machine up an hour after its stop and lost wasn't told"
+            "another machine's stop quieted a lost busy one"
         );
     }
 
@@ -209,11 +243,11 @@ mod tests {
             Some(NOW + 60),
             "the stop that quieted a machine wasn't kept"
         );
+        // Its stop is still said, as a stop's file outlives it.
         let work = vec!["work".to_owned()];
-        let none = BTreeMap::new();
         watched(
             &[yonder(Reading::Ready)],
-            &none,
+            &stopped_at(NOW + 60),
             &work,
             &work,
             &mut told,
@@ -237,11 +271,15 @@ mod tests {
         let long = format!("{:>65}", 1_796_136_679);
         fs::write(folder.join("long"), long).expect("a stop too long");
         fs::create_dir(folder.join("within")).expect("a folder in the stops");
+        let piped = folder.join("piped");
         let made = std::process::Command::new("mkfifo")
-            .arg(folder.join("piped"))
+            .arg(&piped)
             .status()
             .expect("mkfifo runs");
         assert!(made.success(), "mkfifo made no pipe");
+        // A time fed down the pipe, so a read of it says a stop rather than
+        // hangs; with none reading, the writer waits until the run ends.
+        std::thread::spawn(move || fs::write(piped, "1796136679\n"));
         assert_eq!(
             read(root.path()),
             stopped_at(1_796_136_679),
