@@ -124,9 +124,11 @@ fn a_head_adding_its_own_marker_is_refused(
         past(&near).is_empty(),
         "a head that added its own tests.rs inside a crate was read"
     );
-    // It stands for both once it's at both.
+    // It stands for both once it's at both, and at neither commit alone,
+    // the earlier included.
     assert!(
         !cargo_test(repo, (reviewed, &near), "relay/src/near/tests/x.rs")
+            && !cargo_test(repo, (&near, reviewed), "relay/src/near/tests/x.rs")
             && cargo_test(repo, (&near, &near), "relay/src/near/tests/x.rs"),
         "a test module's marker in a crate counted at one commit, or not at both"
     );
