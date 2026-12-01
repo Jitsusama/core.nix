@@ -742,6 +742,7 @@ def test_on_the_disk_slices_weigh_as_set(jobs: Account) -> None:
         (f"{ACCOUNT}/session.slice", 1000),
         (f"{ACCOUNT}/app.slice", 1000),
         (JOBS, 100),
+        (f"{ACCOUNT}/agents.slice", 100),
         (f"{ACCOUNT}/shared.slice", 200),
         (TIMED, 10000),
         (f"{JOBS}/jobs-awaited.slice", 1000),

@@ -177,9 +177,9 @@
 
   # On a disk io.cost shares, jobs keeps systemd's weight, even with agents'
   # sessions, while Joel's programs and session outweigh it, the work other
-  # sessions wait on has at least twice it, and the account's daemons stay
-  # under it, so raising or lowering it past any of them fails. Going back
-  # to 1 changes this check with it.
+  # sessions wait on has at least twice it but less than either, and the
+  # account's daemons stay under it, so raising or lowering it past any of
+  # them fails. Going back to 1 changes this check with it.
   jobs-ranks-under-what-waits-on-it-on-the-disk =
     let
       inherit (graphical.config.systemd.user) slices;
@@ -190,6 +190,8 @@
         "the apps don't outweigh jobs" = disk slices.app > disk slices.jobs;
         "Joel's session doesn't outweigh jobs" = disk slices.session > disk slices.jobs;
         "the work others wait on hasn't twice jobs' weight" = disk slices.shared >= 2 * disk slices.jobs;
+        "the work others wait on isn't under the apps and Joel's session" =
+          disk slices.shared < disk slices.app && disk slices.shared < disk slices.session;
         "the account's daemons don't sit under jobs" = disk slices.background < disk slices.jobs;
       };
       broken = lib.attrNames (lib.filterAttrs (_: held: !held) claims);

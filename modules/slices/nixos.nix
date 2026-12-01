@@ -678,8 +678,11 @@ in
     # on a disk io.cost shares, Joel's programs waited on the disk 0.67% of
     # the time against 0.44% at 100, while jobs stalled on it fully 12.22%
     # of the time against 5.32%. The account's daemons stayed at 1, under
-    # jobs, as they ran then. If his disk wait reads worse over a working
-    # day at 100, it goes back to 1.
+    # jobs, as they ran then, and so do the lenders' uploads in
+    # offload.slice and the account's containers and machines. If cadence's
+    # app or session io_some reads worse over a working day at 100 than the
+    # 0.67% at 1, jobs goes back to 1 and shared work back to 10, with the
+    # checks and the VM test that pin them.
     systemd.user.slices.jobs.sliceConfig = {
       CPUWeight = "idle";
       MemoryHigh = jobsHigh;
