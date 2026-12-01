@@ -25,8 +25,10 @@
 # answer, once for each spell, with since when and its last error:
 # on 13 November slack-unreads restarted 44 times and Google read signed out
 # for two hours before anyone knew. A unit's owner is the one `owners` names
-# for `unit:<unit>`, else for `unstamped:<unit>`, else the session whose mesh
-# address its name carries, else the watcher. One-off runs, merge-net's
+# for `unit:<unit>`, else for `unstamped:<unit>`, else for `failed:<unit>`,
+# else the session whose mesh address its name carries, else the watcher; a
+# failure goes first to the owner of the day's key for it, as the day's does.
+# Any of those lines holds a run, as below. One-off runs, merge-net's
 # reruns and systemd-run's unnamed units, are never told: whoever ran each
 # reads its end. Nor is a service systemd-run started that still has its
 # default description, "[systemd-run] <command>", unless someone holds it
@@ -218,11 +220,13 @@ in
         prefix of its key, the longest matching: `crashes:biome`,
         `failed:quickshell.service`, `pressure.cpu.jobs`, `oom.machine`,
         `switch.minutes.longest`. A unit's finding no prefix matches goes
-        to the owner of `unit:<unit>`, else of `unstamped:<unit>`, else to
-        the session whose mesh address is a dash-separated part of the
-        unit's name, as `garbage-bound-mon-2af2dh.service`; any other
-        goes to the watcher. A broken unit the tick finds goes the same
-        way, as `unit:google.service`. A machine gone down goes to the
+        to the owner of `unit:<unit>`, else of `unstamped:<unit>`, else of
+        `failed:<unit>`, else to the session whose mesh address is a
+        dash-separated part of the unit's name, as
+        `garbage-bound-mon-2af2dh.service`; any other goes to the watcher.
+        A broken unit the tick finds goes the same way, as
+        `unit:google.service`, and a failed one to the owner of the day's
+        key for it first, as `failed:serve-a-*.service`. A machine gone down goes to the
         orchestrator and the owner of `down:<machine>`, never the watcher.
         The owner of `switch.` is also
         asked the tick's alarms only a switch answers (a merge not on the

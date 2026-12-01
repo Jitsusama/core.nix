@@ -1,7 +1,8 @@
 //! Who holds a unit, from its owner lines and its own name: the unit
 //! watch, the day's failed units and health's units with no ready line
 //! all ask `owner`, so a unit is held the same way wherever it's found,
-//! except that the day reads a line for the finding's own key first. On
+//! except that a failure is held by a line for the day's key for it
+//! first, by the tick as by the day (`told`). On
 //! 17 November 66 open findings had no holder, among them units a
 //! session had named for itself and runs whose starter reads their end.
 
@@ -27,6 +28,30 @@ pub fn owner(
         .or_else(|| owner_of(&format!("unstamped:{unit}"), owners))
         .or_else(|| owner_of(&format!("failed:{unit}"), owners))
         .or_else(|| address(unit, known))
+}
+
+/// Who is told of the tick's broken unit `unit`, whose spell is `key`: a
+/// failure goes to whoever the day names for the key it files that
+/// failure under, its digit parts starred, so the tick and the day tell
+/// one session, and a line copied from a day's finding reaches the tick
+/// too; anything else goes to `owner`. Before, a broad `unstamped:` line
+/// outranked a failure's own `failed:` line in the tick alone (1OGSE7's
+/// round of 1 December).
+#[must_use]
+pub fn told(
+    key: &str,
+    unit: &str,
+    owners: &BTreeMap<String, String>,
+    known: &BTreeSet<String>,
+) -> Option<String> {
+    match key.strip_prefix("failed:") {
+        Some(failed) => crate::findings::holder(
+            &format!("failed:{}", crate::day::without_pids(failed)),
+            owners,
+            known,
+        ),
+        None => owner(unit, owners, known),
+    }
 }
 
 /// The session address a unit's name carries, as a session names the
@@ -374,6 +399,39 @@ pub(crate) mod tests {
             owner("people.service", &owners, &known()),
             None,
             "none named"
+        );
+    }
+
+    #[test]
+    fn the_tick_tells_a_failure_to_whoever_the_day_does() {
+        let owners: BTreeMap<String, String> = [
+            ("unstamped:world-", "OTHER1"),
+            ("failed:world-git-maintenance-", "2AF2DH"),
+            ("failed:serve-a-*.service", "RTOIMQ"),
+            ("unit:google.service", "RCTRF8"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect();
+        let known = known();
+        for (unit, day_key, held_by) in [
+            (
+                "world-git-maintenance-health.service",
+                "failed:world-git-maintenance-health.service",
+                "2AF2DH",
+            ),
+            ("serve-a-1234.service", "failed:serve-a-*.service", "RTOIMQ"),
+            ("google.service", "failed:google.service", "RCTRF8"),
+        ] {
+            let tick = told(&format!("failed:{unit}"), unit, &owners, &known);
+            assert_eq!(tick.as_deref(), Some(held_by), "{unit}: the tick");
+            let day = crate::findings::holder(day_key, &owners, &known);
+            assert_eq!(day, tick, "{unit}: the day and the tick");
+        }
+        assert_eq!(
+            told("daemon:world-sync", "world-sync.service", &owners, &known).as_deref(),
+            Some("OTHER1"),
+            "a daemon, held as any unit"
         );
     }
 }

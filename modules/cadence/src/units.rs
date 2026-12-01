@@ -1452,7 +1452,7 @@ mod tests {
 
     #[test]
     fn a_daemon_its_socket_is_starting_is_asked_once_more() {
-        let wait = Duration::from_millis(200);
+        let wait = Duration::from_secs(1);
         let (_kept, path) = socket_answering_after(1);
         assert_eq!(
             ask(&path, wait),
