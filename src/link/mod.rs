@@ -12724,11 +12724,6 @@ mod tests {
         assert!(files.len() > 1, "the link's files are found: {files:?}");
         for path in files {
             let file = path.display();
-            // The link's refusals of a way in are said apart, as they are
-            // changed elsewhere first.
-            if path.ends_with("refused.rs") {
-                continue;
-            }
             let source = std::fs::read_to_string(&path).expect("a file of the link's is read");
             let code = source
                 .split_once("\n#[cfg(test)]\nmod tests {\n")
