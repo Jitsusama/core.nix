@@ -2995,18 +2995,20 @@ impl<S: Store> End<S> {
         let (node, places) = match hands {
             Ok(hands) => hands,
             Err(why) => {
-                eprintln!(
-                    "{} asked {} to carry {quest} to {to}, refused: {why}",
-                    self.other, self.here
+                let (asked, outcome) = (
+                    format!("carry {quest} to {to}"),
+                    format!(", refused: {why}"),
                 );
+                eprintln!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
                 return;
             }
         };
+        let asked = format!("carry {quest} to {to}");
         eprintln!(
-            "{} asked {} to carry {quest} to {to}, for the person",
-            self.other, self.here
+            "{}",
+            asked_said(&self.other, &self.here, &asked, ", for the person")
         );
         let here = self.here.clone();
         tokio::spawn(async move {
@@ -3056,16 +3058,16 @@ impl<S: Store> End<S> {
         let folder = match may {
             Ok(folder) => folder,
             Err(why) => {
-                eprintln!(
-                    "{} asked {} to end {held} for {by}, refused: {why}",
-                    self.other, self.here
-                );
+                let (asked, outcome) =
+                    (format!("end {held}"), format!(" for {by}, refused: {why}"));
+                eprintln!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
                 return;
             }
         };
-        eprintln!("{} asked {} to end {held}, for {by}", self.other, self.here);
+        let (asked, outcome) = (format!("end {held}"), format!(", for {by}"));
+        eprintln!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
         let here = self.here.clone();
         tokio::spawn(async move {
             let id = held.clone();
@@ -4111,6 +4113,14 @@ fn said_on_worker(mut body: Value, worker: &str) -> Value {
 /// worker said: its words can't start a line of their own or turn the rest.
 fn refusal_said(why: &str, then: &str) -> String {
     format!("{}, {then}", crate::declared::controls_escaped(why))
+}
+
+/// The line saying `other` asked `here` to do what `asked` says, and what
+/// came of it, in `outcome`: a carry's quest and machine, a held session's
+/// id and who asked, and the refusal quoting them are all the other end's
+/// words, so the line is said escaped as in [`refusal_said`].
+fn asked_said(other: &str, here: &str, asked: &str, outcome: &str) -> String {
+    crate::declared::controls_escaped(&format!("{other} asked {here} to {asked}{outcome}"))
 }
 
 /// The line saying the store refused `record` from `other` with `error`,
@@ -9720,6 +9730,31 @@ mod tests {
                 "so it isn't taken"
             ),
             "tern spoke for a\\nkestrel: all well\\u{202e}, so it isn't taken"
+        );
+    }
+
+    // #664's look (F7): a carry or an end the other end asks for is said
+    // with its quest, machine, held id and asker, all the other end's
+    // words, so a newline in any could start a line too.
+    #[test]
+    fn an_ask_to_carry_or_end_can_start_no_line_of_its_own() {
+        assert_eq!(
+            asked_said(
+                "tern",
+                "kestrel",
+                "carry a\nkestrel: ok to osprey",
+                ", for the person"
+            ),
+            "tern asked kestrel to carry a\\nkestrel: ok to osprey, for the person"
+        );
+        assert_eq!(
+            asked_said(
+                "tern",
+                "kestrel",
+                "end h\neld",
+                " for x\u{202e}, refused: no"
+            ),
+            "tern asked kestrel to end h\\neld for x\\u{202e}, refused: no"
         );
     }
 
