@@ -960,7 +960,7 @@ async fn a_room_kept_past_its_handover_is_dialled_again_and_released_once_not_ke
         Memory::default(),
         membership,
         (None, starting_in(dir.path()), Refusals::default()),
-        true,
+        Whose::Made,
         move || keeps.load(Ordering::SeqCst),
     ));
 

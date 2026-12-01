@@ -66,6 +66,13 @@ fn names_a_way(c: char) -> bool {
 /// reached can't be let go by quoting it within another line.
 const GONE: &str = "mycelium-gone:";
 
+/// What a provider's program says, on its error output, when the machine
+/// it links to exists but is stopped, as a cloud machine someone stopped
+/// keeps its disks: a line starting `mycelium-stopped: WHY`. Dialling it
+/// again only fails again, and it isn't gone, so nothing it holds is let
+/// go; it is dialled again once it is named afresh.
+const STOPPED: &str = "mycelium-stopped:";
+
 /// What a way in said of the other machine as it ended, beyond its being
 /// out of reach.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +81,8 @@ pub enum Said {
     TurnedAway(String),
     /// Its provider says it no longer exists, in the line that said so.
     Gone(String),
+    /// Its provider says it is stopped, in the line that said so.
+    Stopped(String),
 }
 
 /// How a node keeps the refusals of its links.
@@ -162,11 +171,12 @@ impl Refusals {
 
 /// Passes on each line `said` holds, as SSH's own error output, answering
 /// the first that says the other machine turned this one away, or else
-/// the first that says it is gone, once all of it has been said. A refusal
-/// wins, since it is the one a person must act on.
+/// the first that says it is gone, or else the first that says it is
+/// stopped, once all of it has been said. A refusal wins, since it is the
+/// one a person must act on, and a machine gone can't be started again.
 pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     let mut said = BufReader::new(said);
-    let (mut refused, mut gone) = (None, None);
+    let (mut refused, mut gone, mut stopped) = (None, None, None);
     let mut bytes = Vec::new();
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
@@ -197,7 +207,10 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
             break;
         }
     }
-    refused.map(Said::TurnedAway).or(gone.map(Said::Gone))
+    refused
+        .map(Said::TurnedAway)
+        .or(gone.map(Said::Gone))
+        .or(stopped.map(Said::Stopped))
 }
 
 #[cfg(test)]
@@ -395,6 +408,33 @@ mod tests {
         );
         assert_eq!(
             turned_away(&b"a session said: mycelium-gone: wren-1 no longer exists\n"[..]).await,
+            None,
+            "a line that only quotes the words isn't a provider saying them"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_provider_says_its_machine_is_stopped_apart_from_gone() {
+        assert_eq!(
+            turned_away(&b"linking wren\nmycelium-stopped: wren-1 is TERMINATED\n"[..]).await,
+            Some(Said::Stopped(
+                "mycelium-stopped: wren-1 is TERMINATED".to_owned()
+            )),
+            "a provider says a machine someone stopped is stopped"
+        );
+        assert_eq!(
+            turned_away(
+                &b"mycelium-stopped: wren-1 is TERMINATED\n\
+                   mycelium-gone: wren-1 no longer exists\n"[..]
+            )
+            .await,
+            Some(Said::Gone(
+                "mycelium-gone: wren-1 no longer exists".to_owned()
+            )),
+            "a machine gone, which can't be started again, is said over one stopped"
+        );
+        assert_eq!(
+            turned_away(&b"a session said: mycelium-stopped: wren-1\n"[..]).await,
             None,
             "a line that only quotes the words isn't a provider saying them"
         );

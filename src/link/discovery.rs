@@ -3,12 +3,12 @@
 //! more read again as it runs ([`Filed`]); machines found on the network,
 //! or made by a provider, plug in behind the same trait.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 use super::dial::{Dial, Program, Way};
 
@@ -18,7 +18,99 @@ pub trait Discovery: Send + 'static {
     type Dial: Dial;
 
     /// Each machine as it is found; a machine found again is a new dial.
-    fn found(self) -> mpsc::UnboundedReceiver<Self::Dial>;
+    fn found(self) -> mpsc::UnboundedReceiver<Found<Self::Dial>>;
+}
+
+/// A machine to link with, as it was found, and how what found it still
+/// names it.
+#[derive(Debug)]
+pub struct Found<D> {
+    /// How it is dialled.
+    pub dial: D,
+    /// Whether what found it names it still, and since which write.
+    pub named: Named,
+}
+
+/// How a found machine is named still: for good, as one named up front
+/// is, or by a file, which may take it out, ending its link, or be
+/// written afresh, which names again a machine its provider said is
+/// stopped.
+#[derive(Debug, Clone)]
+pub struct Named(Option<watch::Receiver<Option<u64>>>);
+
+impl Named {
+    /// A machine named for as long as the node runs.
+    #[must_use]
+    pub fn for_good() -> Self {
+        Self(None)
+    }
+
+    /// The write of what names it that names it now, which only grows;
+    /// none for one named for good, or no longer named.
+    #[must_use]
+    pub fn write(&self) -> u64 {
+        self.0
+            .as_ref()
+            .and_then(|named| *named.borrow())
+            .unwrap_or_default()
+    }
+
+    /// Waits until what named the machine no longer does, which for one
+    /// named for good, or by a file the node no longer reads, is never.
+    pub async fn unnamed(&self) {
+        let Some(named) = &self.0 else {
+            return std::future::pending().await;
+        };
+        if named.clone().wait_for(Option::is_none).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    }
+
+    /// Waits until the machine is named by a write later than `after`,
+    /// which for one named for good is never, nor for one no longer
+    /// named, whose link ends instead.
+    pub async fn afresh(&self, after: u64) {
+        let Some(named) = &self.0 else {
+            return std::future::pending().await;
+        };
+        let later = |write: &Option<u64>| write.is_some_and(|write| write > after);
+        if named.clone().wait_for(later).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    }
+
+    /// What names the machine afresh, as a log says it.
+    #[must_use]
+    pub fn afresh_by(&self) -> &'static str {
+        if self.0.is_some() {
+            "the file that names it is written afresh"
+        } else {
+            "the node starts again"
+        }
+    }
+}
+
+/// What names a found machine, to say it is named afresh or no longer.
+#[derive(Debug)]
+pub struct Naming(watch::Sender<Option<u64>>);
+
+impl Naming {
+    /// Says the machine is named by `write`.
+    pub fn afresh(&self, write: u64) {
+        self.0.send_replace(Some(write));
+    }
+
+    /// Says the machine is no longer named, so its link ends.
+    pub fn unname(&self) {
+        self.0.send_replace(None);
+    }
+}
+
+/// A machine named by `write`, and what names it.
+#[must_use]
+pub fn naming(write: u64) -> (Naming, Named) {
+    let (naming, named) = watch::channel(Some(write));
+    (Naming(naming), Named(Some(named)))
 }
 
 /// Machines named up front.
@@ -28,11 +120,12 @@ pub struct Listed<D>(pub Vec<D>);
 impl<D: Dial> Discovery for Listed<D> {
     type Dial = D;
 
-    fn found(self) -> mpsc::UnboundedReceiver<D> {
+    fn found(self) -> mpsc::UnboundedReceiver<Found<D>> {
         let (sender, found) = mpsc::unbounded_channel();
         for dial in self.0 {
+            let named = Named::for_good();
             // The receiver is held right here, so the send can't fail.
-            let _ = sender.send(dial);
+            let _ = sender.send(Found { dial, named });
         }
         found
     }
@@ -45,11 +138,15 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 /// lines, as `--via` takes each, read again every [`READ_EVERY`] while
 /// the node runs, so a machine added to it is dialled without the node
 /// starting again. A line already dialled, by up front or by an earlier
-/// read, is dialled no second time; one taken out of the file stays
-/// linked until the node starts again. Blank lines and lines starting
-/// with `#` are passed over, a last line with no newline is taken only
-/// once a second read finds it unchanged, since it may be a write still
-/// under way, and a line that isn't `PROGRAM:PLACE` is said on the log
+/// read, is dialled no second time; one taken out of the file is no
+/// longer named, so its link ends, and is dialled afresh if put back.
+/// A read that finds the file changed names each of its lines afresh,
+/// so one whose provider said its machine is stopped is dialled again.
+/// A file that can't be read takes nothing out. Blank lines and lines
+/// starting with `#` are passed over, a last line with no newline is
+/// taken only once a second read finds it unchanged, since it may be a
+/// write still under way, though one already dialled stays named
+/// meanwhile, and a line that isn't `PROGRAM:PLACE` is said on the log
 /// once. Since each line names a program the node runs, a file owned by
 /// any user but the node's own or root, or that its group or anyone may
 /// write, is refused, saying so on the log, as SSH refuses a key file
@@ -69,13 +166,14 @@ pub struct Filed {
 impl Discovery for Filed {
     type Dial = Way;
 
-    fn found(self) -> mpsc::UnboundedReceiver<Way> {
+    fn found(self) -> mpsc::UnboundedReceiver<Found<Way>> {
         let (sender, found) = mpsc::unbounded_channel();
         let mut dialled: HashSet<String> = HashSet::new();
-        for way in self.listed {
-            dialled.insert(way.describe());
+        for dial in self.listed {
+            dialled.insert(dial.describe());
+            let named = Named::for_good();
             // The receiver is held right here, so the send can't fail.
-            let _ = sender.send(way);
+            let _ = sender.send(Found { dial, named });
         }
         let Some(file) = self.file else {
             return found;
@@ -85,6 +183,7 @@ impl Discovery for Filed {
             let mut misread: HashSet<String> = HashSet::new();
             let mut unreadable: Option<String> = None;
             let mut lines = Lines::default();
+            let mut filed = Filing::default();
             let mut each = tokio::time::interval(every);
             loop {
                 tokio::select! {
@@ -110,8 +209,17 @@ impl Discovery for Filed {
                 if unreadable.take().is_some() {
                     said!("the links file {} can be read again", file.display());
                 }
-                for line in lines.read(&said) {
-                    let way = match Program::parse(&line) {
+                let taken = lines.read(&said);
+                let still = taken.iter().map(String::as_str).chain(lines.unended());
+                for gone in filed.read(&said, still.filter_map(described)) {
+                    said!(
+                        "the links file {} no longer names {gone}, so its link ends",
+                        file.display()
+                    );
+                    dialled.remove(&gone);
+                }
+                for line in taken {
+                    let dial = match Program::parse(&line) {
                         Ok(program) => Way::Program(program),
                         Err(why) => {
                             if misread.insert(line) {
@@ -120,11 +228,12 @@ impl Discovery for Filed {
                             continue;
                         }
                     };
-                    if !dialled.insert(way.describe()) {
+                    if !dialled.insert(dial.describe()) {
                         continue;
                     }
-                    said!("the links file names {}, dialled now", way.describe());
-                    if sender.send(way).is_err() {
+                    said!("the links file names {}, dialled now", dial.describe());
+                    let named = filed.names(dial.describe());
+                    if sender.send(Found { dial, named }).is_err() {
                         // The node has stopped.
                         return;
                     }
@@ -132,6 +241,55 @@ impl Discovery for Filed {
             }
         });
         found
+    }
+}
+
+/// How a links file's line is known: as the way it dials describes it,
+/// where it is one.
+fn described(line: &str) -> Option<String> {
+    Program::parse(line)
+        .ok()
+        .map(|program| Way::Program(program).describe())
+}
+
+/// What names each machine a links file named, read after read.
+#[derive(Debug, Default)]
+struct Filing {
+    /// What names each line dialled from the file, by how it is known.
+    naming: HashMap<String, Naming>,
+    /// What the file said at the last read.
+    said: Option<String>,
+    /// How many reads have found the file changed.
+    writes: u64,
+}
+
+impl Filing {
+    /// Takes a read of the file, `said`, which names `still`: each line
+    /// no longer there is unnamed, and answered, and where the file
+    /// changed, each left is named afresh.
+    fn read(&mut self, said: &str, still: impl Iterator<Item = String>) -> Vec<String> {
+        let still: HashSet<String> = still.collect();
+        let gone: Vec<String> = self
+            .naming
+            .keys()
+            .filter(|line| !still.contains(*line))
+            .cloned()
+            .collect();
+        for line in &gone {
+            self.naming.remove(line);
+        }
+        if self.said.as_deref() != Some(said) {
+            self.said = Some(said.to_owned());
+            self.writes += 1;
+        }
+        gone
+    }
+
+    /// What names `line`, dialled now, as of the last read.
+    fn names(&mut self, line: String) -> Named {
+        let (naming, named) = naming(self.writes);
+        self.naming.insert(line, naming);
+        named
     }
 }
 
@@ -171,24 +329,133 @@ impl Lines {
             .map(str::to_owned)
             .collect()
     }
+
+    /// The last line with no newline the last read found, settled or
+    /// not, where it names a line to dial.
+    fn unended(&self) -> Option<&str> {
+        self.unended
+            .as_deref()
+            .filter(|line| !line.starts_with('#'))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// How long a test waits on what it needs before failing.
+    const PATIENCE: Duration = Duration::from_secs(10);
+
     /// Reads `found` until it has `count` dials, described, failing past
-    /// ten seconds rather than waiting on a dial that never comes.
-    async fn described(found: &mut mpsc::UnboundedReceiver<Way>, count: usize) -> Vec<String> {
+    /// [`PATIENCE`] rather than waiting on a dial that never comes.
+    async fn described(
+        found: &mut mpsc::UnboundedReceiver<Found<Way>>,
+        count: usize,
+    ) -> Vec<String> {
+        named(found, count)
+            .await
+            .into_iter()
+            .map(|(described, _)| described)
+            .collect()
+    }
+
+    /// Reads `found` until it has `count` dials, each described with what
+    /// names it, failing past [`PATIENCE`].
+    async fn named(
+        found: &mut mpsc::UnboundedReceiver<Found<Way>>,
+        count: usize,
+    ) -> Vec<(String, Named)> {
         let mut said = Vec::new();
         while said.len() < count {
-            let way = tokio::time::timeout(Duration::from_secs(10), found.recv())
+            let found = tokio::time::timeout(PATIENCE, found.recv())
                 .await
-                .expect("a dial within ten seconds")
+                .expect("a dial in time")
                 .expect("a dial");
-            said.push(way.describe());
+            said.push((found.dial.describe(), found.named));
         }
         said
+    }
+
+    /// Writes `said` aside and moves it in whole as the links file in
+    /// `dir`, so no read finds half of it.
+    fn written(dir: &Path, said: &str) {
+        let aside = dir.join("vias.new");
+        std::fs::write(&aside, said).expect("written");
+        std::fs::rename(&aside, dir.join("vias")).expect("moved in");
+    }
+
+    #[tokio::test]
+    async fn a_line_taken_out_of_the_file_ends_its_link_and_is_dialled_afresh_put_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        written(dir.path(), "aquifer-link:tern\naquifer-link:skiff\n");
+        let listed = vec![Way::Program(
+            Program::parse("aquifer-link:kestrel").expect("a via"),
+        )];
+        let mut found = Filed {
+            listed,
+            file: Some(dir.path().join("vias")),
+            every: Duration::from_millis(10),
+        }
+        .found();
+        let first = named(&mut found, 3).await;
+        let [(_, kestrel), (_, tern), (_, skiff)] = &first[..] else {
+            panic!(
+                "three dials: {:?}",
+                first.iter().map(|(said, _)| said).collect::<Vec<_>>()
+            );
+        };
+
+        // Kestrel, named up front, is in the file too until it isn't; skiff
+        // is still being written back as a last line with no newline.
+        written(dir.path(), "aquifer-link:kestrel\naquifer-link:skiff");
+        tokio::time::timeout(PATIENCE, tern.unnamed())
+            .await
+            .expect("a line taken out of the file ends its link");
+        written(dir.path(), "aquifer-link:skiff\naquifer-link:tern\n");
+        assert_eq!(
+            described(&mut found, 1).await,
+            ["aquifer-link tern"],
+            "a line put back is dialled afresh"
+        );
+        let unnamed_too = async {
+            tokio::select! {
+                () = kestrel.unnamed() => "kestrel",
+                () = skiff.unnamed() => "skiff",
+            }
+        };
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), unnamed_too)
+                .await
+                .is_err(),
+            "neither a machine named up front nor a line still being written is unnamed"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_file_written_afresh_names_its_lines_afresh() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        written(dir.path(), "aquifer-link:tern\n");
+        let mut found = Filed {
+            listed: Vec::new(),
+            file: Some(dir.path().join("vias")),
+            every: Duration::from_millis(10),
+        }
+        .found();
+        let first = named(&mut found, 1).await;
+        let (_, tern) = &first[0];
+        let write = tern.write();
+
+        written(dir.path(), "# tern is running again\naquifer-link:tern\n");
+        tokio::time::timeout(PATIENCE, tern.afresh(write))
+            .await
+            .expect("a file changed names its lines afresh");
+        let again = tern.write();
+        assert!(again > write, "by a later write: {again} after {write}");
+        assert_eq!(
+            Named::for_good().afresh_by(),
+            "the node starts again",
+            "while one named up front is named afresh only as the node starts"
+        );
     }
 
     #[test]
@@ -235,14 +502,10 @@ mod tests {
         .found();
 
         let first = described(&mut found, 2).await;
-        // Written aside and moved in whole, so no read finds half of it.
-        let aside = dir.path().join("vias.new");
-        std::fs::write(
-            &aside,
+        written(
+            dir.path(),
             "aquifer-link:tern\naquifer-link:kestrel\nnot a via\naquifer-link:osprey\n",
-        )
-        .expect("written");
-        std::fs::rename(&aside, &file).expect("moved in");
+        );
         let then = described(&mut found, 1).await;
 
         assert_eq!(
@@ -255,8 +518,10 @@ mod tests {
             ["aquifer-link osprey"],
             "only the new line, the rest dialled already"
         );
-        std::fs::write(&aside, "aquifer-link:osprey\naquifer-link:skiff").expect("written");
-        std::fs::rename(&aside, &file).expect("moved in");
+        written(
+            dir.path(),
+            "aquifer-link:tern\naquifer-link:osprey\naquifer-link:skiff",
+        );
         assert_eq!(
             described(&mut found, 1).await,
             ["aquifer-link skiff"],
