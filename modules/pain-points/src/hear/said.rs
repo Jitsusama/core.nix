@@ -257,6 +257,11 @@ const NEGATIONS: [&str; 18] = [
     "wasnt", "wont", "cant", "havent", "hasnt", "arent", "aint",
 ];
 
+/// The words by which he speaks to the agent, as an ask does and a report
+/// of his own doing doesn't: "start the capture you sent me" holds a
+/// report's word but asks again.
+const ASKING: [&str; 6] = ["you", "your", "yours", "u", "please", "pls"];
+
 /// His messages a message of `words`, said `at`, is heard against as said
 /// again: when it reports doing what the turn before handed him, only
 /// those that weren't such reports themselves.
@@ -276,13 +281,19 @@ fn heard_against(carried: &mut Carried, words: &str, at: i64) -> Vec<(i64, Strin
 }
 
 /// Whether his words report doing something, by a word of [`REPORTS`],
-/// and ask and deny nothing: a question or a complaint said again after
-/// an ask of him is still a repeat.
+/// and ask, deny and bid nothing: a question, a complaint or an ask said
+/// again after an ask of him is still a repeat. An ask first said in a
+/// report's place is kept as a report and its repeats there spared, so
+/// this reads his words strictly: what it still takes for a report is an
+/// ask holding a report's word with no question mark, negation or word
+/// to the agent, said each time just after a turn handed him something.
 fn reports(words: &str) -> bool {
     let words = words.to_lowercase();
     let mut split = words.split(|c: char| !c.is_alphanumeric());
     !words.contains('?')
-        && !split.clone().any(|word| NEGATIONS.contains(&word))
+        && !split
+            .clone()
+            .any(|word| NEGATIONS.contains(&word) || ASKING.contains(&word))
         && split.any(|word| REPORTS.contains(&word))
 }
 
@@ -723,6 +734,25 @@ mod tests {
             assert!(
                 said_over(said, &[ran.clone(), ended("stop", offer)]).contains(&"said again"),
                 "{said:?} said again after {offer:?} wasn't heard"
+            );
+        }
+        // An ask holding a report's word, first said just after a turn
+        // handed him something, is kept as no report: said again after
+        // an offer, it is heard.
+        for said in [
+            "start the capture you sent me, the one for the bar",
+            "please start the capture, the one sent to the bar",
+        ] {
+            assert!(
+                reported_over(
+                    said,
+                    &[
+                        ran.clone(),
+                        ended("stop", "Done. Want me to also tidy the bar?")
+                    ]
+                )
+                .contains(&"said again"),
+                "{said:?}, first said after a command handed him, said again after an offer wasn't heard"
             );
         }
         // Only the one message after an ask is spared: his report said
