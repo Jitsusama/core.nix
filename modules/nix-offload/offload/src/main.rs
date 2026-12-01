@@ -858,6 +858,27 @@ fn nearby() -> Vec<there::Nearby> {
     nearby_listed()
 }
 
+/// Why the person's machines nearby are held, when they are: what
+/// `nix-offload/nearby-held` in the state folder says, which whoever holds
+/// them writes, and removes to let them build again. While it stands none
+/// is sent anything, nor asked its room, and a Mac's comparison is kept as
+/// skipped, for the net to run once it's gone. From 21:54 on 30 November,
+/// under velocity's hold on a Mac's builds, four changed-checks runs from
+/// peers' trees each sent a Mac 29 checks, since only the net's own runs
+/// kept to the hold, by a file of its own.
+fn nearby_held() -> Option<String> {
+    let hold = state().join("nix-offload/nearby-held");
+    fs::symlink_metadata(&hold).ok()?;
+    // A hold that can't be read holds still, saying so.
+    let said = fs::read_to_string(&hold).unwrap_or_default();
+    let why = said.trim();
+    Some(if why.is_empty() {
+        format!("{} says no why", hold.display())
+    } else {
+        why.to_owned()
+    })
+}
+
 /// This same program, to run again (`program`).
 pub fn again() -> Command {
     Command::new(program(Path::new("/proc/self/exe")))
@@ -992,11 +1013,24 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     let vm_dir =
         env::var_os("NIX_OFFLOAD_VM_DIR").map_or_else(|| PathBuf::from(VM_DIR), PathBuf::from);
     let nearby = nearby();
-    let (near, left) = there::shared(&asked, &nearby, |machine| {
+    // Held machines are sent nothing, but what only they build is still
+    // theirs, owed, rather than sent to a lent builder that can't build it.
+    let held = nearby_held().filter(|_| !nearby.is_empty());
+    if let Some(why) = &held {
+        eprintln!("nix-offload: machines nearby are held ({why}), so none is sent anything");
+    }
+    let sendable = if held.is_some() { &[][..] } else { &nearby[..] };
+    let (near, left) = there::shared(&asked, sendable, |machine| {
         machines::nearby_answers(&machine.address, &machine.host)
     });
     let (left, owed) = there::owed(left, &nearby, &this_system());
-    if !owed.is_empty() {
+    if !owed.is_empty() && held.is_some() {
+        eprintln!(
+            "nix-offload: {} is built only by a machine nearby, which is held, so it's left \
+             unbuilt, owed for when it isn't",
+            owed.join(", ")
+        );
+    } else if !owed.is_empty() {
         eprintln!(
             "nix-offload: no machine nearby that builds for {} answers, and a lent builder \
              can't, so it's left unbuilt, owed for when one does",
@@ -2202,6 +2236,15 @@ fn held_for_a_mac(arguments: &[String]) -> Option<Failure> {
         .into_iter()
         .filter(|machine| machine.systems.iter().any(|system| system == mac::SYSTEM))
         .find(|machine| machines::nearby_answers(&machine.address, &machine.host))?;
+    if let Some(why) = nearby_held() {
+        return Some(ended::backs_off(
+            left_unbuilt(),
+            format!(
+                "machines nearby are held ({why}), so a run for a Mac's system waits, ended as \
+                 one nothing built"
+            ),
+        ));
+    }
     // A run that goes says the load it went at, so a busy Mac that was
     // sent one can be told from the gate that let it through.
     let read = || there::load_of(&mac, &scratch(), "ssh");
@@ -2318,6 +2361,9 @@ fn on_a_mac(arguments: &[String], folder: &Path, waiting: there::Waiting) -> OnA
     };
     if there::lent_only() {
         return skipped("--lent-only keeps the change off a Mac nearby".to_owned());
+    }
+    if let Some(why) = nearby_held() {
+        return skipped(format!("machines nearby are held ({why})"));
     }
     let answering =
         |machine: &&there::Nearby| machines::nearby_answers(&machine.address, &machine.host);

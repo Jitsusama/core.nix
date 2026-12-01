@@ -2428,13 +2428,15 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
 /// nearby, as its `nearby` line names it, whose ssh is `NEARBY_SSH`
 /// answering `load`; its builds failing when `fails`; built here when
 /// `here`, else beside a lent builder; and a caller that asked the Mac's
-/// room already when `asked_already`.
+/// room already when `asked_already`; with its machines nearby held, as
+/// `held` says why, when it says one.
 struct Asking {
     nearby: &'static str,
     load: &'static str,
     fails: bool,
     here: bool,
     asked_already: bool,
+    held: Option<&'static str>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2451,6 +2453,7 @@ impl Default for Asking {
             fails: false,
             here: false,
             asked_already: false,
+            held: None,
         }
     }
 }
@@ -2514,6 +2517,10 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     if asking.asked_already {
         command.env("NIX_OFFLOAD_MAC_ROOM_ASKED", "1");
     }
+    if let Some(why) = asking.held {
+        fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
+        fs::write(folder.path().join("nix-offload/nearby-held"), why).unwrap();
+    }
     let ran = command
         .args([&flake, "checks.aarch64-darwin.a", "checks.x86_64-linux.b"])
         .env("XDG_CONFIG_HOME", folder.path().join("config"))
@@ -2558,6 +2565,37 @@ fn a_mac_nearby_busy_for_minutes_is_sent_none_of_what_was_named_for_it() {
         named.to("mac").is_empty(),
         "the busy Mac was sent something: {:?}",
         named.to("mac")
+    );
+    assert!(
+        named.given.contains("checks.x86_64-linux.b")
+            && !named.given.contains("checks.aarch64-darwin.a"),
+        "Linux's check didn't go to the lent builder, or the Mac's did: {}",
+        named.given
+    );
+}
+
+#[test]
+fn a_held_mac_nearby_is_sent_nothing_nor_asked_its_room() {
+    // From 21:54 on 30 November, under velocity's hold on a Mac's builds,
+    // four changed-checks runs from peers' trees each sent a Mac 29
+    // checks, since only the merge net's own runs kept to the hold.
+    let named = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert!(
+        named.given.lines().all(|line| line != "mac"),
+        "the held Mac was reached: {}",
+        named.given
+    );
+    assert_eq!(named.asked, "", "the held Mac was asked its room: {said}");
+    assert!(
+        said.contains(
+            "machines nearby are held (velocity holds the Mac's builds), so none is sent \
+             anything"
+        ),
+        "it didn't say the machines nearby were held, and why: {said}"
     );
     assert!(
         named.given.contains("checks.x86_64-linux.b")
