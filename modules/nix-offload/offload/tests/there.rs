@@ -330,7 +330,10 @@ fn there_command(bin: &Path, offload: &Path, state: &Path) -> Command {
         .envs(no_vm_builders(state))
         .env("XDG_RUNTIME_DIR", state)
         .env("XDG_STATE_HOME", state)
-        .env("XDG_CONFIG_HOME", state);
+        .env("XDG_CONFIG_HOME", state)
+        // Round -000016's B: a grant's key from the shell running the
+        // tests never reaches one; a test that wants one gives its own.
+        .env_remove("NIX_OFFLOAD_MAC_GRANT");
     command
 }
 
@@ -5277,6 +5280,20 @@ fn a_granted_run_for_a_mac_and_its_comparison_go_past_the_hold_with_its_key_alon
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains("so they're compared there too"),
         "the granted comparison wasn't sent the Mac: {ran:?}"
+    );
+    // Round -000016's A: that line comes before the comparison's own run,
+    // which reads the hold and the grant again, so the Mac's build and
+    // what's kept show the comparison itself went past the hold.
+    let mac = changed.sent_to("mac");
+    assert!(
+        mac.iter()
+            .any(|line| line.contains("nix build") && line.contains("checks.aarch64-darwin.a")),
+        "the granted comparison's own run didn't build on the Mac: {mac:?}"
+    );
+    let kept = changed.kept_at(&head);
+    assert!(
+        !kept.is_empty() && kept.iter().all(|line| line["because"] != because),
+        "the granted comparison was kept as held: {kept:?}"
     );
 }
 
