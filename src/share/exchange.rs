@@ -5770,6 +5770,40 @@ mod tests {
     }
 
     #[test]
+    fn a_document_kept_beside_is_told_of_escaped() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write(
+            "README.md",
+            "---\nid: QEST-20261013-4UHC5Q\nparent: QEST-20261007-WCJQSG\n---\n",
+        );
+        for machine in [&skiff, &kestrel] {
+            let above = machine.places.quests.join("QEST-20261007-WCJQSG");
+            fs::create_dir_all(&above).expect("made");
+            fs::write(above.join("README.md"), "---\nparent: null\n---\n").expect("written");
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+
+        // The key is the other end's, and its words reach the quest's
+        // sessions.
+        far.kept_beside(QUEST, "plans/a\nb\u{202e}.md", "plans/beside.md");
+        let told = far.findings();
+        assert_eq!(told.len(), 1, "told once: {told:?}");
+        assert!(
+            !told[0].text.contains('\n') && !told[0].text.contains('\u{202e}'),
+            "nothing the other end named starts a line or turns the text: {:?}",
+            told[0].text
+        );
+        assert!(
+            told[0].text.contains("plans/a\\nb\\u{202e}.md"),
+            "the key is named escaped: {}",
+            told[0].text
+        );
+    }
+
+    #[test]
     fn a_deletion_crosses() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
