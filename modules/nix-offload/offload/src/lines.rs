@@ -3444,4 +3444,41 @@ mod tests {
             "a pipe nothing writes to, or one whose writer closed, was read as the lender's word"
         );
     }
+
+    // Round -000020's J: the terms are the one guard that revokes a carry
+    // when the builders' place or image moves, so each setting they hold
+    // moves them.
+    #[test]
+    fn the_terms_move_with_each_setting_a_lent_builder_is_held_to() {
+        type Moving = fn(&mut Settings);
+        let dir = tempfile::tempdir().expect("a folder");
+        let given = settings_in(dir.path(), Path::new("gcloud"));
+        fs::write(&given.hook_key, ROOT_KEY).expect("the hook key");
+        let held = terms(&given);
+        let moved: [(&str, Moving); 5] = [
+            ("the zones", |moved| {
+                moved.zones = vec!["us-central1-a".to_owned()];
+            }),
+            ("the prefix", |moved| moved.prefix = "lend-".to_owned()),
+            ("the project", |moved| moved.project = "b-lab".to_owned()),
+            ("the images", |moved| moved.images = vec![IMAGES.to_owned()]),
+            ("the hook key", |moved| {
+                moved.hook_key = PathBuf::from("/nonexistent");
+            }),
+        ];
+        for (what, move_it) in moved {
+            let mut moved = settings_in(dir.path(), Path::new("gcloud"));
+            move_it(&mut moved);
+            assert_ne!(
+                terms(&moved),
+                held,
+                "moving {what} left the terms as they were"
+            );
+        }
+        assert_eq!(
+            terms(&settings_in(dir.path(), Path::new("gcloud"))),
+            held,
+            "the same settings read as other terms"
+        );
+    }
 }

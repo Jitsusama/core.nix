@@ -156,12 +156,17 @@ pub fn at_start(
 ) -> (Option<Carried>, Option<String>) {
     let carried_file = state.join(CARRIED);
     let before = read(&state.join(TRUSTING)).as_ref().and_then(trusting);
+    // With no note of what last ran, a carry can't be known to be the
+    // last switch's rather than one from a script before it (round
+    // -000020's A), so a start with none carries nothing.
+    let noted = before.is_some();
     let Some(before) = before.filter(|before| before.script != script) else {
         let kept = read(&carried_file)
             .as_ref()
             .and_then(carried)
             .filter(|kept| {
-                kept.from.script != script
+                noted
+                    && kept.from.script != script
                     && kept.stands_at(now)
                     && !revokes(&kept.from.text, text)
                     && kept.from.terms == terms
@@ -493,6 +498,21 @@ mod tests {
             at_start(state.path(), (script, NEW, TERMS), AT),
             (None, None),
             "a note that isn't one carried"
+        );
+        // A carry from a switch before is dropped, not kept, once the note
+        // of what last ran can't be read.
+        ran_on(state.path(), A, OLD, &["offload-1a2b"]);
+        at_start(state.path(), (script, NEW, TERMS), AT);
+        fs::write(state.path().join(TRUSTING), "{\"script\": 1}").expect("a broken note");
+        let c = Path::new("/nix/store/c-startup-script");
+        let (carried, _) = at_start(state.path(), (c, NEW, TERMS), AT + 60);
+        assert!(
+            carried.is_none(),
+            "a carry from a switch before stood with no note of what last ran"
+        );
+        assert!(
+            !state.path().join(CARRIED).exists(),
+            "a carry with no note of what last ran was still noted"
         );
     }
 
