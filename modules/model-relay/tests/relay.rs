@@ -1446,6 +1446,28 @@ async fn a_hand_over_keeps_coding_turned_on_over_a_plain_setting() {
     );
 }
 
+/// Every machine starts its relay with `--coding on`, so a relay reading
+/// that word wrongly at its start would take its setting for plain and
+/// tell its new build nothing, which would then code.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_from_a_relay_set_to_code_keeps_it_told_plain() {
+    let (coded, said) =
+        coded_after_a_hand_over(&["--coding", "on"], Some("-USR1"), &["--coding", "on"]).await;
+
+    assert!(
+        !coded,
+        "a relay set to code and told plain handed a coding build over: {said}"
+    );
+    assert!(
+        said.contains("starts coding plain JSON bodies\n")
+            && said.contains(
+                "starts sending each body as it came, so none is coded, as the build it \
+                 took over from was told"
+            ),
+        "the relay didn't say it started coding and its new build plain, as told: {said}"
+    );
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn a_hand_over_to_a_build_with_no_word_for_coding_tells_it_nothing() {
     let (coded, said) = coded_after_a_hand_over(&[], Some("-USR1"), &[]).await;
