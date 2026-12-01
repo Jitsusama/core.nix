@@ -18,6 +18,7 @@
 //! browser in a scope of its own reads as his until jobs-sorter moves it:
 //! more than he waited, never less.
 
+use crate::kernel::Group;
 use crate::window::{Snapshot, Stalls};
 
 /// The group the stalls of Joel's own units in app.slice are kept under,
@@ -69,6 +70,19 @@ fn not_his(name: &str) -> bool {
     NOT_HIS.iter().any(|not| name.starts_with(not))
 }
 
+/// Whether a unit's totals went back from `old` to `now`, as when it
+/// restarted under the same name inside the window, or was read as it was
+/// torn down: its cgroup began again, so what it stalled before is lost.
+fn went_back(now: &Group, old: &Group) -> bool {
+    [
+        (now.cpu, old.cpu),
+        (now.memory, old.memory),
+        (now.io, old.io),
+    ]
+    .iter()
+    .any(|(now, old)| now.some < old.some || now.full < old.full)
+}
+
 /// What his own units in app.slice stalled from `then` to `now`, over
 /// `seconds`, given the slice's `whole`: their sum, at most the slice's.
 /// A full share is capped at the slice's some, since all of his units
@@ -76,15 +90,16 @@ fn not_his(name: &str) -> bool {
 pub fn apps(then: &Snapshot, now: &Snapshot, seconds: f64, whole: &Stalls) -> Stalls {
     let whole = whole.each();
     let his = |name: &&String| !not_his(name);
+    let ended = |name: &String, old: &Group| now.apps.get(name).is_none_or(|g| went_back(g, old));
     if then
         .apps
-        .keys()
-        .filter(his)
-        .any(|name| !now.apps.contains_key(name))
+        .iter()
+        .filter(|(name, _)| his(name))
+        .any(|(name, old)| ended(name, old))
     {
         return Stalls::of(whole);
     }
-    let nothing = crate::kernel::Group::default();
+    let nothing = Group::default();
     let mut sum = [0.0; 6];
     for (name, g) in now.apps.iter().filter(|(name, _)| his(name)) {
         let old = then.apps.get(name).unwrap_or(&nothing);
@@ -104,7 +119,7 @@ pub fn apps(then: &Snapshot, now: &Snapshot, seconds: f64, whole: &Stalls) -> St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kernel::{Group, Stall};
+    use crate::kernel::Stall;
 
     /// A unit's group that has stalled `cpu` microseconds on a CPU, some.
     fn cpu(some: u64) -> Group {
@@ -186,14 +201,43 @@ mod tests {
 
     #[test]
     fn his_unit_starting_inside_a_window_counts_from_nothing() {
-        // His Slack opens inside the window and waits 0.3 s there.
-        let (then, mut now) = window(&[("call-under-load.service", 0, 0)]);
+        // His Slack opens inside the window and waits 0.3 s there, and the
+        // test call 0.2 s at other moments.
+        let (then, mut now) = window(&[("call-under-load.service", 0, 200_000)]);
         now.apps
             .insert("app-niri-slack-8.scope".to_owned(), cpu(300_000));
         assert_eq!(
-            apps(&then, &now, 10.0, &slice(3.0)).cpu_some,
+            apps(&then, &now, 10.0, &slice(5.0)).cpu_some,
             3.0,
-            "a unit of his new in the window went uncounted"
+            "a unit of his new in the window went uncounted, or the slice was read"
+        );
+    }
+
+    #[test]
+    fn his_unit_restarting_inside_a_window_leaves_the_slice_s_whole() {
+        // His 1Password waited 0.9 s before, then restarted inside the
+        // window, its new cgroup reading 0.1 s.
+        let (then, now) = window(&[
+            ("call-under-load.service", 0, 100_000),
+            ("onepassword.service", 900_000, 100_000),
+        ]);
+        assert_eq!(
+            apps(&then, &now, 10.0, &slice(4.0)).cpu_some,
+            4.0,
+            "a unit of his that restarted in the window had its wait taken from him"
+        );
+    }
+
+    #[test]
+    fn a_unit_not_his_ending_inside_a_window_leaves_his_own() {
+        // The test call waits 0.5 s and ends inside the window.
+        let (mut then, now) = window(&[("app-com.google.Chrome-12.scope", 0, 0)]);
+        then.apps
+            .insert("call-under-load.service".to_owned(), cpu(0));
+        assert_eq!(
+            apps(&then, &now, 10.0, &slice(5.0)).cpu_some,
+            0.0,
+            "the test call's last wait was counted as his"
         );
     }
 
@@ -240,10 +284,10 @@ mod tests {
             [1.0, 0.5, 2.0, 1.0, 4.0, 2.0],
             "a share was read from another field, or a full one capped at the slice's full"
         );
-        let tight = Stalls::of([0.8, 0.0, 1.5, 0.0, 3.0, 0.0]);
+        let tight = Stalls::of([0.4, 0.0, 0.8, 0.0, 3.0, 0.0]);
         assert_eq!(
             apps(&then, &now, 10.0, &tight).each(),
-            [0.8, 0.5, 1.5, 1.0, 3.0, 2.0],
+            [0.4, 0.4, 0.8, 0.8, 3.0, 2.0],
             "a share was said past the slice's some"
         );
     }

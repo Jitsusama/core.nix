@@ -223,7 +223,8 @@ in
         orchestrator and the owner of `down:<machine>`, never the watcher.
         The owner of `switch.` is also
         asked the tick's alarms only a switch answers (a merge not on the
-        machine, updates failing, the follower held), in place of the
+        machine, updates failing, the follower held, another machine's
+        update failing), in place of the
         watcher, and only its replies settle them.
         The key `review` names the owner of Friday's `cadence review`,
         which since 29 November is kept in its folder and sent to no one.

@@ -322,7 +322,7 @@ mod tests {
     use crate::watch::tests::calm;
 
     #[test]
-    fn an_alarm_only_a_switch_answers_is_one_of_three() {
+    fn an_alarm_only_a_switch_answers_is_one_of_four() {
         assert!(switching("alarm:noton:6a811d78d19a"), "a merge not on");
         assert!(
             switching("alarm:noton:after:1795000000"),
@@ -330,6 +330,10 @@ mod tests {
         );
         assert!(switching("alarm:failing:1795000000"), "updates failing");
         assert!(switching("alarm:heldfor:1795000000"), "the follower held");
+        assert!(
+            switching("alarm:elsewhere:there:the update was stopped"),
+            "another machine's update failing"
+        );
         assert!(!switching("alarm:cpu:498611"), "his processor");
         assert!(!switching("noton:6a811d78d19a"), "only an alarm");
     }
