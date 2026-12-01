@@ -116,18 +116,20 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     );
   };
 
-  # Repeated lines and suppressions were ruled ratchets at their counts of
-  # 30 November and 1 December by WCJQSG, under Joel's word against busy
-  # work, rather than paid back to 14 November's targets: a change may not
-  # raise either above the figure here, so one that does is asked of its
-  # author at its own review, and raising a figure is an edit here its
-  # reviewer weighs. A change bringing one down lowers its figure to keep
-  # it; the check says to.
+  # WCJQSG ruled suppressions a ratchet at 30 November's count, and repeated
+  # lines and VM tests' lines at 1 December's, under Joel's word against busy
+  # work, rather than paid back to earlier targets; a VM case moves to nested
+  # niri when it's itself the hurt, and its figure lowers with it. A
+  # change may not raise any above the figure here, so one that does is
+  # asked of its author at its own review, and raising a figure is an edit
+  # here its reviewer weighs. A change bringing one down lowers its figure
+  # to keep it; the check says to.
   no-change-raises-a-held-count = self.lib.noChangeRaisesAHeldCount pkgs {
     src = ../..;
     held = {
       duplicated-lines = 10761;
       suppressions = 564;
+      vm-test-lines = 45486;
     };
   };
 
