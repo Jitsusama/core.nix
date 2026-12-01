@@ -67,6 +67,17 @@ fn sh(script: &str) -> Command {
     sh
 }
 
+/// `program`, which can't start on any platform. A missing program is
+/// only found when the child's exec fails, and x86_64 under Rosetta can
+/// lose that report, so the start would be Ok and end 127 instead. A NUL
+/// in its environment is refused in health's own process, before any
+/// child, and its name, which leaves the environment out, stays as it was.
+fn unstartable(program: &str) -> Command {
+    let mut unstartable = Command::new(program);
+    unstartable.env("HEALTH_TESTS_UNSTARTABLE", "\0");
+    unstartable
+}
+
 /// A command writing `lines`, one to a line. printf given none still
 /// writes an empty line, so for none it's a command that writes
 /// nothing.
@@ -220,7 +231,7 @@ fn a_follower_that_cant_follow_on_is_an_error_naming_it() {
         vec![(history(&[numbered(1, "a1")]), ())],
         None,
         |(), _| {
-            let mut follower = Command::new("/nonexistent/journalctl");
+            let mut follower = unstartable("/nonexistent/journalctl");
             follower.args(["--follow", "-k"]);
             follower
         },
@@ -304,7 +315,7 @@ fn a_replay_whose_follower_cant_follow_on_sends_every_followers_end() {
         if *at == 0 {
             writing(&[])
         } else {
-            Command::new("/nonexistent/follow-on-journalctl")
+            unstartable("/nonexistent/follow-on-journalctl")
         }
     });
     assert_eq!(
@@ -389,7 +400,7 @@ fn a_history_ending_in_failure_is_whole_only_as_a_grep_that_found_nothing() {
 
 #[test]
 fn a_history_that_cant_start_is_an_error_naming_it() {
-    let mut history = Command::new("/nonexistent/journalctl");
+    let mut history = unstartable("/nonexistent/journalctl");
     history.args(["--since=@1", "-k"]);
     assert!(
         History::of(history).is_err_and(|error| error
@@ -472,7 +483,7 @@ fn the_journals_last_line_is_where_journald_numbered_its_last() {
         "a journalctl that couldn't be read gave an end, or wasn't said: {notices:?}"
     );
     assert!(
-        last_written(Command::new("/nonexistent/journalctl"))
+        last_written(unstartable("/nonexistent/journalctl"))
             .is_err_and(|error| error.to_string().starts_with("/nonexistent/journalctl: ")),
         "a journalctl that couldn't start wasn't an error naming it"
     );
@@ -543,10 +554,10 @@ fn the_replay_asks_the_journals_last_line_first_off_healths_own_thread() {
 fn a_replay_that_cant_start_sends_every_followers_end() {
     // Said as a failure, which health ends on, each way it can't, each
     // named for its way so the marks read are its own.
-    let unstartable = || Command::new("/nonexistent/reading-journalctl");
+    let reading = || unstartable("/nonexistent/reading-journalctl");
     for (newest, history) in [
-        (Command::new("/nonexistent/newest-journalctl"), None),
-        (writing(&[]), Some(unstartable as fn() -> Command)),
+        (unstartable("/nonexistent/newest-journalctl"), None),
+        (writing(&[]), Some(reading as fn() -> Command)),
     ] {
         let (send, heard) = mpsc::channel();
         let count = replayed_by(

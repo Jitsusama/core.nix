@@ -114,7 +114,7 @@ fn no_follower_starts_once_health_has_ended() {
     drop(followers);
     let (send, _heard) = mpsc::channel();
     let started = spawn_saying(
-        Command::new("/nonexistent/journalctl"),
+        unstartable("/nonexistent/journalctl"),
         send,
         true,
         |_| {},
