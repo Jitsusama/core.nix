@@ -451,7 +451,8 @@ in
         Group = "nix-offload-lines";
         Restart = "always";
         RestartSec = 5;
-        # gcloud keeps its state here, never in a home.
+        # gcloud keeps its state here, never in a home, and lines notes
+        # what root trusts, so a switch can carry it over (offload/src/carry.rs).
         StateDirectory = "nix-offload-lines";
         StateDirectoryMode = "0700";
         ReadWritePaths = [ linesFolder ];

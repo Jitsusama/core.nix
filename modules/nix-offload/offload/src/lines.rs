@@ -31,10 +31,16 @@
 //! which the fence's ssh agent reads to sign a login to that builder
 //! alone.
 //!
+//! A switch that changes the builders' startup script would leave every
+//! builder running the old one untrusted, what it was finishing with it;
+//! so those trusted before it are carried over, for bringing back what
+//! they built alone, on the terms `carry.rs` sets.
+//!
 //! Long because its tests, nearly half of it, stay beside the private
 //! pieces they prove: the clock each instance is asked again by, and what
 //! is kept of what the cloud last said.
 
+use crate::carry::{self, Carried, Kept, Trusting};
 use crate::vet::{self, Pinned};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -495,6 +501,19 @@ struct Asked {
     /// Whether only [`LENT`] names it, no file root's Nix reads, so it's
     /// asked of every [`ASK_LENT`].
     lent_only: bool,
+    /// The startup script it was trusted on.
+    on: Script,
+}
+
+/// Which startup script a builder was trusted on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Script {
+    /// The one the machine pins now.
+    #[default]
+    Pinned,
+    /// The one before the last switch, so it's vetted against that one,
+    /// named only for its way and never lent anew (`carry.rs`).
+    Before,
 }
 
 impl Asked {
@@ -635,6 +654,12 @@ pub struct HostKeys {
     said: HashMap<String, String>,
     /// Whether the project's metadata holds, and when that was asked.
     project: Option<(Instant, Result<(), String>)>,
+    /// The folder what's trusted is noted in, so a switch can carry it
+    /// over, and what was noted last.
+    state: Option<PathBuf>,
+    noted: Option<Vec<Kept>>,
+    /// What the last switch carried over.
+    carried: Option<Carried>,
 }
 
 impl HostKeys {
@@ -645,7 +670,139 @@ impl HostKeys {
             config,
             said: HashMap::new(),
             project: None,
+            state: None,
+            noted: None,
+            carried: None,
         }
+    }
+
+    /// These, noting what's trusted in `state` as they go.
+    pub fn noting(self, state: PathBuf) -> Self {
+        Self {
+            state: Some(state),
+            ..self
+        }
+    }
+
+    /// Takes up, at `now`, what the last switch carried over, as the state
+    /// folder noted it (`carry.rs`): each builder trusted then is kept as it
+    /// was first trusted, so the cloud is asked of it as it was before.
+    pub fn after_start(&mut self, settings: &Settings, now: u64) {
+        let (Some(state), Some(script)) = (&self.state, &settings.startup_script) else {
+            return;
+        };
+        // A script that can't be read trusts no builder, so carries none.
+        let Ok(text) = fs::read_to_string(script) else {
+            return;
+        };
+        let (carried, said) = carry::at_start(state, script, &text, now);
+        if let Some(said) = said {
+            eprintln!("nix-offload: {said}");
+        }
+        let Some(carried) = carried else {
+            return;
+        };
+        let trusted_at = Instant::now();
+        for kept in &carried.from.builders {
+            let asked = Asked {
+                started: Some(kept.started.clone()),
+                marks: Some(kept.marks.clone()),
+                named: kept.named.clone(),
+                wanted: kept.wanted.clone(),
+                lender: kept.lender.clone(),
+                trusted_at: Some(trusted_at),
+                reread: kept.reread,
+                lent_only: true,
+                on: Script::Before,
+                ..Asked::default()
+            };
+            self.asked
+                .insert((kept.name.clone(), kept.zone.clone()), asked);
+        }
+        self.carried = Some(carried);
+    }
+
+    /// Notes the script `settings` pin and the builders trusted on it now,
+    /// when they differ from what was noted last; none carried over is
+    /// noted, so a second switch never carries the first's.
+    fn note(&mut self, settings: &Settings) {
+        let (Some(state), Some(script)) = (&self.state, &settings.startup_script) else {
+            return;
+        };
+        let mut kept: Vec<Kept> = self
+            .asked
+            .iter()
+            .filter(|(_, asked)| {
+                asked.host_key.is_some()
+                    && asked.trusted_at.is_some()
+                    && !asked.spoiled
+                    && asked.on == Script::Pinned
+            })
+            .filter_map(|((name, zone), asked)| {
+                Some(Kept {
+                    name: name.clone(),
+                    zone: zone.clone(),
+                    lender: asked.lender.clone(),
+                    named: asked.named.clone(),
+                    wanted: asked.wanted.clone(),
+                    started: asked.started.clone()?,
+                    marks: asked.marks.clone()?,
+                    reread: asked.reread,
+                })
+            })
+            .collect();
+        kept.sort_by(|one, other| one.name.cmp(&other.name));
+        if self.noted.as_ref() == Some(&kept) {
+            return;
+        }
+        let text = match fs::read_to_string(script) {
+            Ok(text) => text,
+            Err(error) => {
+                // Unnoted, a switch carries none of them: it fails closed.
+                self.say(
+                    "noting",
+                    Some(format!(
+                        "couldn't read {}, so no builder's trust is noted to carry over a \
+                         switch: {error}",
+                        script.display()
+                    )),
+                );
+                return;
+            }
+        };
+        let trusting = Trusting {
+            script: script.clone(),
+            text,
+            builders: kept.clone(),
+        };
+        match carry::note(state, &trusting) {
+            Ok(()) => self.noted = Some(kept),
+            Err(error) => eprintln!(
+                "nix-offload: couldn't note what root trusts, so a switch carries none of it: \
+                 {error}"
+            ),
+        }
+    }
+
+    /// Whether the builder `key` names, by its name and zone, was trusted
+    /// on the script before the last switch.
+    fn trusted_before(&self, key: &(String, String)) -> bool {
+        self.asked
+            .get(key)
+            .is_some_and(|asked| asked.on == Script::Before)
+    }
+
+    /// What `settings` hold a builder to, against the script it was
+    /// trusted on `on`.
+    fn pinned_for(&self, settings: &Settings, on: Script) -> Result<Option<Pinned>, String> {
+        let pinned = pinned(settings)?;
+        Ok(match (&self.carried, on) {
+            (Some(before), Script::Before) => pinned.map(|pinned| Pinned {
+                script: before.from.text.clone(),
+                ..pinned
+            }),
+            _ => pinned,
+        })
     }
 
     /// Says `what` of `about` when it isn't what was last said of it, so a
@@ -690,6 +847,17 @@ impl HostKeys {
                 return None;
             }
         };
+        // One trusted before the switch is sent nothing new, so nothing
+        // builds on the old script but what was started on it.
+        let key = (name.clone(), zone.clone());
+        if self.trusted_before(&key) {
+            let why = format!(
+                "{about} names {name}, which root trusted on the startup script before the \
+                 switch, so it's lent nothing new and only brings back what it built"
+            );
+            self.say(&about, Some(why));
+            return None;
+        }
         self.say(&about, None);
         self.asked_of(lent, settings, (name, zone), named, (wanted, lent_only))
     }
@@ -769,7 +937,26 @@ impl HostKeys {
             let Some((key, named, wanted)) = then else {
                 continue;
             };
-            handed.extend(self.asked_of(lent, settings, key, named, (&wanted, true)));
+            let carried = self.trusted_before(&key);
+            let kept = self.asked_of(lent, settings, key, named, (&wanted, true));
+            if carried {
+                // Each builder vouched for over a switch is said, with the
+                // script it was trusted on; what it brings back, the run
+                // that brings it says (`there.rs`).
+                let from = self
+                    .carried
+                    .as_ref()
+                    .map(|carried| carried.from.script.clone());
+                let vouched = kept.as_ref().zip(from).map(|(_, from)| {
+                    format!(
+                        "root vouches for {builder}, trusted on {} before the switch, for \
+                         bringing back what it built through its own way alone",
+                        from.display()
+                    )
+                });
+                self.say(&format!("carried {builder}"), vouched);
+            }
+            handed.extend(kept);
         }
         handed
     }
@@ -788,9 +975,18 @@ impl HostKeys {
         before: Asked,
     ) -> Asked {
         let now = Instant::now();
-        if before.spoiled {
+        let lapsed =
+            before.on == Script::Before && !self.carried.as_ref().is_some_and(Carried::stands);
+        if lapsed && !before.spoiled {
+            let hours = carry::CARRIED_FOR.as_secs() / 3600;
+            let why = format!("{name} in {zone} was trusted before a switch {hours} h ago");
+            self.say(name, Some(format!("{why}, so root trusts it no more")));
+        }
+        if before.spoiled || lapsed {
             return Asked {
+                host_key: None,
                 at: Some(now),
+                spoiled: true,
                 ..before
             };
         }
@@ -800,7 +996,7 @@ impl HostKeys {
             .copied(token)
             .map_err(Unvouched::Unanswered)
             .and_then(|token| {
-                let verdict = match pinned(settings) {
+                let verdict = match self.pinned_for(settings, before.on) {
                     Ok(None) => Ok(None),
                     Ok(Some(pinned)) => {
                         let first = (before.started.as_deref().zip(before.marks.as_deref()))
@@ -872,6 +1068,7 @@ impl HostKeys {
             started,
             marks,
             spoiled: false,
+            on: before.on,
             ..Asked::default()
         }
     }
@@ -1256,6 +1453,7 @@ pub fn copy_once(settings: &Settings, keys: &mut HostKeys) {
     let texts = lenders_lists(settings, keys, &settings.from);
     let own = own_wanted(settings, keys);
     let (every, lent_text) = trusted(settings, keys, &wanted(&texts), &own);
+    keys.note(settings);
     if let Err(error) = put(&settings.into.join(LENT), &lent_text) {
         eprintln!("nix-offload: couldn't write {LENT}: {error}");
     }
@@ -1301,9 +1499,12 @@ pub fn copy_once(settings: &Settings, keys: &mut HostKeys) {
     }
 }
 
-/// Copies what passes for as long as it runs, at [`PACE`].
-pub fn serve(settings: &Settings, config: PathBuf) -> ! {
-    let mut keys = HostKeys::new(config);
+/// Copies what passes for as long as it runs, at [`PACE`], keeping gcloud's
+/// state and what root trusts in `state`, and taking up first what the
+/// last switch carried over.
+pub fn serve(settings: &Settings, state: &Path) -> ! {
+    let mut keys = HostKeys::new(state.join("gcloud")).noting(state.to_path_buf());
+    keys.after_start(settings, carry::now());
     loop {
         copy_once(settings, &mut keys);
         std::thread::sleep(PACE);
@@ -1589,6 +1790,8 @@ mod tests {
     const MADE: &str = "2026-11-10T05:14:21.390-08:00";
     const STARTED: &str = "2026-11-10T05:14:27.724-08:00";
     const ROOT_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIRoot";
+    /// The startup script the machine pins and its builders run.
+    const SCRIPT: &str = "#!/bin/bash\n# The builder.\necho the builder\n";
 
     /// Writes what the cloud says of instance offload-1a2b into `dir`: that
     /// it started at `started`, carrying `extra` metadata beside its maker's.
@@ -1601,7 +1804,7 @@ mod tests {
         let mut items = vec![
             json!({"key": "block-project-ssh-keys", "value": "TRUE"}),
             json!({"key": "offload-hook-key", "value": ROOT_KEY}),
-            json!({"key": "startup-script", "value": "#!/bin/bash\necho the builder\n"}),
+            json!({"key": "startup-script", "value": SCRIPT}),
         ];
         items.extend(
             extra
@@ -1648,11 +1851,7 @@ mod tests {
             ),
         );
         let dir = gcloud.parent().expect("the cloud's folder");
-        fs::write(
-            dir.join("startup-script"),
-            "#!/bin/bash\necho the builder\n",
-        )
-        .expect("the startup script");
+        fs::write(dir.join("startup-script"), SCRIPT).expect("the startup script");
         fs::write(
             dir.join("offload_ed25519.pub"),
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIRoot root@machine\n",
@@ -2658,6 +2857,131 @@ mod tests {
             !lent_file(&dir).contains("offload-1a2b"),
             "a way in another lender's folder named a builder it never lent: {}",
             lent_file(&dir)
+        );
+    }
+
+    /// The script a switch moves the machine to, its comments alone moved.
+    const SWITCHED: &str = "#!/bin/bash\n# The builder, said again.\necho the builder\n";
+
+    /// Keys for the lender in `dir` noting what's trusted, as `lines`
+    /// started does.
+    fn noting(dir: &tempfile::TempDir) -> HostKeys {
+        let state = dir.path().join("state");
+        fs::create_dir_all(&state).expect("the state folder");
+        HostKeys::new(dir.path().join("config")).noting(state)
+    }
+
+    /// Switches the machine in `dir` to `script`, at a store path of its
+    /// own, and starts `lines` again on it: the keys it starts with.
+    fn switched_to(dir: &tempfile::TempDir, settings: &mut Settings, script: &str) -> HostKeys {
+        let path = dir.path().join("startup-script-switched");
+        fs::write(&path, script).expect("the new script");
+        settings.startup_script = Some(path);
+        let mut keys = noting(dir);
+        keys.after_start(settings, carry::now());
+        keys
+    }
+
+    /// Writes `script` as the one the cloud says offload-1a2b runs.
+    fn running_in(dir: &Path, script: &str) {
+        let path = dir.join("instance.json");
+        let mut described: Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("the instance"))
+                .expect("the instance, as JSON");
+        for item in described["metadata"]["items"]
+            .as_array_mut()
+            .expect("its metadata")
+        {
+            if item["key"] == "startup-script" {
+                item["value"] = json!(script);
+            }
+        }
+        fs::write(&path, described.to_string()).expect("the instance, rewritten");
+    }
+
+    /// The lender in `dir`, trusted with offload-1a2b, its way held, after
+    /// a switch to `script`, once it has handed over to offload-5e6f.
+    fn handed_over_after_a_switch_to(
+        script: &str,
+    ) -> (tempfile::TempDir, Settings, HostKeys, fs::File) {
+        let (dir, mut settings, _) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        let mut keys = noting(&dir);
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            named("nix-offload", "offload-1a2b"),
+            "the builder wasn't vouched for before the switch"
+        );
+        let mut keys = switched_to(&dir, &mut settings, script);
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            (lent_file(&dir), lent_to_root(&dir)),
+            (String::new(), String::new()),
+            "a builder trusted before the switch was lent anew"
+        );
+        let held = way_held(&dir, "offload-1a2b");
+        fs::write(
+            dir.path().join("from/instance"),
+            "offload-5e6f us-east1-b\n",
+        )
+        .expect("the lender hands over");
+        copy_once(&settings, &mut keys);
+        (dir, settings, keys, held)
+    }
+
+    // The builder made after the switch is described as running the old
+    // script too, so it's refused: only what root trusted before is
+    // carried, and only for its way.
+    #[test]
+    fn a_builder_trusted_before_a_switch_brings_back_through_its_way_alone() {
+        let (dir, _settings, _keys, _held) = handed_over_after_a_switch_to(SWITCHED);
+        assert_eq!(
+            lent_file(&dir),
+            named("nix-offload", "offload-1a2b"),
+            "a builder trusted before the switch wasn't named for its way, or one made after \
+             it on the old script was"
+        );
+        assert_eq!(
+            lent_to_root(&dir),
+            "",
+            "root's machines name a builder on the old script"
+        );
+    }
+
+    #[test]
+    fn a_builder_trusted_before_a_revoking_switch_is_never_named() {
+        let moved = "#!/bin/bash\n# The builder.\necho the new builder\n";
+        let (dir, ..) = handed_over_after_a_switch_to(moved);
+        assert_eq!(
+            lent_file(&dir),
+            "",
+            "a switch changing a line that runs carried a builder over"
+        );
+    }
+
+    #[test]
+    fn a_carried_builder_on_another_script_or_past_its_hours_is_refused() {
+        let (dir, settings, mut keys, _held) = handed_over_after_a_switch_to(SWITCHED);
+        running_in(
+            dir.path(),
+            "#!/bin/bash\n# An older builder.\necho the builder\n",
+        );
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            "",
+            "a carried builder running a script but the one it was trusted on was named"
+        );
+        let (dir, settings, mut keys, _held) = handed_over_after_a_switch_to(SWITCHED);
+        let carried = keys.carried.as_mut().expect("what's carried");
+        carried.switched -= carry::CARRIED_FOR.as_secs();
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            "",
+            "a carried builder was named past its hours"
         );
     }
 

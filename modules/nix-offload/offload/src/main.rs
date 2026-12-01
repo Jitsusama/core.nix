@@ -161,6 +161,7 @@ mod archived;
 mod asking;
 mod busy;
 mod cargo;
+mod carry;
 mod changed;
 mod cloud;
 mod command;
@@ -648,7 +649,8 @@ fn standing_by(standing: Option<String>, beside: Option<String>) -> Result<(), F
 }
 
 /// `lines`: copies the lender's lines into root's, for as long as it runs,
-/// keeping gcloud's state where systemd's `StateDirectory` says.
+/// keeping gcloud's state, and what root trusts, where systemd's
+/// `StateDirectory` says.
 fn lining(config: Option<String>) -> Result<(), Failure> {
     let Some(config) = config else {
         return Err(ended::asked_wrongly("lines needs --config", "lines"));
@@ -668,7 +670,7 @@ fn lining(config: Option<String>) -> Result<(), Failure> {
         || PathBuf::from("/var/lib/nix-offload-lines"),
         PathBuf::from,
     );
-    lines::serve(&settings, state.join("gcloud"))
+    lines::serve(&settings, &state)
 }
 
 /// `prove-standing`: proves, as root, the standing builders lines' settings

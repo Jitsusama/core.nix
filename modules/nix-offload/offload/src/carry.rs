@@ -1,0 +1,433 @@
+//! Root's trust in a lent builder, carried over a switch that changes the
+//! startup script every builder runs, for bringing back what it built.
+//!
+//! `lines` trusts a lent builder only while the cloud says it runs the
+//! machine's own startup script (`vet.rs`), so a switch changing that
+//! script left every builder running the old one untrusted at once. A
+//! builder kept up to finish what it was given could then no longer be
+//! logged in to by a fenced run, whose agent signs only for a builder
+//! root's lent file names, so what it built never came back: at the 04:27
+//! switch on 1 December a lent run lost its build so. Now `lines` notes,
+//! as it goes, the script and the builders it trusts ([`TRUSTING`]), and
+//! started on another script carries those builders over ([`CARRIED`])
+//! on the terms the machine's security owner set on 1 December:
+//!
+//! - only from the one script the switch replaced, which [`CARRIED`]
+//!   names by its store path, so a second switch drops the first's;
+//! - only a builder root trusted before the switch, still as the cloud
+//!   described it then and vetted against the old script, never lent
+//!   anew, and named only while its own way stands (`ways.rs`), so it
+//!   brings back what it built and is sent nothing new;
+//! - for at most [`CARRIED_FOR`] after the switch;
+//! - never over a revoking switch: one that changed any line of the
+//!   script but a comment. What reaches root's trust (the signing key,
+//!   the lender's account, the daemon's hooks, the metadata a builder
+//!   reaches, the cache's login or its mode) is all in lines that run, so
+//!   this decides it from the two scripts alone, never from a word their
+//!   maker has to remember to move. A [`MARK`] line counts as one that
+//!   runs, so moving it revokes a change of comments too.
+
+use serde_json::{Value, json};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// The file, in `lines`' state folder, of the script it runs on and the
+/// builders it trusts now.
+pub const TRUSTING: &str = "trusting.json";
+
+/// The file, in the same folder, of the builders carried over the last
+/// switch, with the script they were trusted on.
+pub const CARRIED: &str = "carried.json";
+
+/// How long after a switch a builder trusted before it is still named:
+/// a lent build seen on 1 December ran 8 minutes, and the longest a
+/// builder is lent for is 12 hours.
+pub const CARRIED_FOR: Duration = Duration::from_hours(6);
+
+/// What a comment that counts as a line that runs starts with, so a
+/// script's maker can have a switch revoke by moving what follows.
+pub const MARK: &str = "# nix-offload trust:";
+
+/// A builder root trusted, as `lines` keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kept {
+    pub name: String,
+    pub zone: String,
+    /// The lender's instance file it was lent through.
+    pub lender: PathBuf,
+    /// What that file and the lender's lines said when it was asked.
+    pub named: String,
+    pub wanted: Vec<String>,
+    /// When it last started, and its fingerprints, when root first
+    /// trusted it.
+    pub started: String,
+    pub marks: String,
+    /// Whether its audit log was read again since.
+    pub reread: bool,
+}
+
+/// The script `lines` runs on, whole, and the builders it trusts on it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trusting {
+    pub script: PathBuf,
+    pub text: String,
+    pub builders: Vec<Kept>,
+}
+
+/// The builders carried over a switch, and when it was, in seconds since
+/// 1970, since an instant doesn't outlive its process.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Carried {
+    pub from: Trusting,
+    pub switched: u64,
+}
+
+impl Carried {
+    /// Whether what's carried still stands at `now`.
+    pub fn stands_at(&self, now: u64) -> bool {
+        now >= self.switched && now - self.switched < CARRIED_FOR.as_secs()
+    }
+
+    /// Whether what's carried still stands.
+    pub fn stands(&self) -> bool {
+        self.stands_at(now())
+    }
+}
+
+/// The seconds since 1970 now.
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// The lines of the script `text` that run: each but a blank line or a
+/// comment, its trailing space dropped; the first line's `#!`, which
+/// names what runs it, and a [`MARK`] line count too.
+fn running(text: &str) -> Vec<&str> {
+    text.lines()
+        .enumerate()
+        .map(|(at, line)| (at, line.trim_end()))
+        .filter(|(at, line)| {
+            let said = line.trim_start();
+            !said.is_empty()
+                && (!said.starts_with('#')
+                    || said.starts_with(MARK)
+                    || (*at == 0 && said.starts_with("#!")))
+        })
+        .map(|(_, line)| line)
+        .collect()
+}
+
+/// Whether a switch from the script `before` to `after` revokes root's
+/// trust in every builder made before it: whether any line that runs
+/// changed.
+pub fn revokes(before: &str, after: &str) -> bool {
+    running(before) != running(after)
+}
+
+/// What's carried over to `lines` started now, `now`, on the script
+/// `text` at `script`, from what its state folder `state` noted, and
+/// what to say of it. A start on the script last noted keeps what the
+/// last switch carried, within its hours; a start on another carries
+/// what was trusted on the last, unless the switch revokes it.
+pub fn at_start(
+    state: &Path,
+    script: &Path,
+    text: &str,
+    now: u64,
+) -> (Option<Carried>, Option<String>) {
+    let carried_file = state.join(CARRIED);
+    let before = read(&state.join(TRUSTING)).as_ref().and_then(trusting);
+    let Some(before) = before.filter(|before| before.script != script) else {
+        let kept = read(&carried_file)
+            .as_ref()
+            .and_then(carried)
+            .filter(|kept| {
+                kept.from.script != script && kept.stands_at(now) && !revokes(&kept.from.text, text)
+            });
+        if kept.is_none() {
+            let _ = fs::remove_file(&carried_file);
+        }
+        return (kept, None);
+    };
+    let moved = format!(
+        "the builders' startup script moved from {} to {}",
+        before.script.display(),
+        script.display()
+    );
+    if revokes(&before.text, text) {
+        let _ = fs::remove_file(&carried_file);
+        return (
+            None,
+            Some(format!(
+                "{moved}, a change to more than its comments, so the switch revokes root's \
+                 trust in every builder made before it"
+            )),
+        );
+    }
+    let carried = Carried {
+        from: before,
+        switched: now,
+    };
+    if let Err(error) = put(&carried_file, &carried_json(&carried)) {
+        let _ = fs::remove_file(&carried_file);
+        return (
+            None,
+            Some(format!(
+                "{moved}, but what's carried over couldn't be noted, so none is: {error}"
+            )),
+        );
+    }
+    let said = format!(
+        "{moved}, so root vouches for the {} builders it trusted on the old one, for bringing \
+         back what they built alone, for {} h at most",
+        carried.from.builders.len(),
+        CARRIED_FOR.as_secs() / 3600
+    );
+    (Some(carried), Some(said))
+}
+
+/// Notes in `state` the script `lines` runs on and the builders it
+/// trusts on it.
+pub fn note(state: &Path, trusting: &Trusting) -> std::io::Result<()> {
+    put(&state.join(TRUSTING), &trusting_json(trusting))
+}
+
+/// Writes `value` to `path` whole, through a file beside it, so a stop
+/// part way never leaves half a note.
+fn put(path: &Path, value: &Value) -> std::io::Result<()> {
+    let draft = path.with_extension("draft");
+    fs::write(&draft, value.to_string())?;
+    fs::rename(draft, path)
+}
+
+/// What `path` holds as JSON, if it can be read as that.
+fn read(path: &Path) -> Option<Value> {
+    // None there is the first start, which carries nothing; one unread or
+    // spoiled carries nothing too, which fails closed: root then trusts
+    // only what runs this machine's script.
+    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+}
+
+fn trusting_json(trusting: &Trusting) -> Value {
+    let builders: Vec<Value> = trusting
+        .builders
+        .iter()
+        .map(|kept| {
+            json!({
+                "name": kept.name,
+                "zone": kept.zone,
+                "lender": kept.lender.display().to_string(),
+                "named": kept.named,
+                "wanted": kept.wanted,
+                "started": kept.started,
+                "marks": kept.marks,
+                "reread": kept.reread,
+            })
+        })
+        .collect();
+    json!({
+        "script": trusting.script.display().to_string(),
+        "text": trusting.text,
+        "builders": builders,
+    })
+}
+
+fn carried_json(carried: &Carried) -> Value {
+    json!({"switched": carried.switched, "from": trusting_json(&carried.from)})
+}
+
+/// The [`Trusting`] `value` holds, when it holds one whole.
+fn trusting(value: &Value) -> Option<Trusting> {
+    let text = |value: &Value, name: &str| value[name].as_str().map(str::to_owned);
+    let builders = value["builders"]
+        .as_array()?
+        .iter()
+        .map(|kept| {
+            Some(Kept {
+                name: text(kept, "name")?,
+                zone: text(kept, "zone")?,
+                lender: PathBuf::from(text(kept, "lender")?),
+                named: text(kept, "named")?,
+                wanted: kept["wanted"]
+                    .as_array()?
+                    .iter()
+                    .map(|key| key.as_str().map(str::to_owned))
+                    .collect::<Option<_>>()?,
+                started: text(kept, "started")?,
+                marks: text(kept, "marks")?,
+                reread: kept["reread"].as_bool()?,
+            })
+        })
+        .collect::<Option<_>>()?;
+    Some(Trusting {
+        script: PathBuf::from(text(value, "script")?),
+        text: text(value, "text")?,
+        builders,
+    })
+}
+
+/// The [`Carried`] `value` holds, when it holds one whole.
+fn carried(value: &Value) -> Option<Carried> {
+    Some(Carried {
+        from: trusting(&value["from"])?,
+        switched: value["switched"].as_u64()?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD: &str = "#!/bin/bash\n# The builder.\necho the builder\n";
+    const NEW: &str = "#!/bin/bash\n# The builder, said again.\n\necho the builder  \n";
+    const AT: u64 = 1_796_117_000;
+    /// The store paths of the script before a switch and after it.
+    const A: &str = "/nix/store/a-startup-script";
+    const B: &str = "/nix/store/b-startup-script";
+
+    fn kept(name: &str) -> Kept {
+        Kept {
+            name: name.to_owned(),
+            zone: "us-east1-b".to_owned(),
+            lender: PathBuf::from("/run/nix-offload/instance"),
+            named: format!("{name} us-east1-b\n"),
+            wanted: vec!["SG9zdA==".to_owned()],
+            started: "2026-11-10T05:14:27.724-08:00".to_owned(),
+            marks: "Kk2h MQpH".to_owned(),
+            reread: true,
+        }
+    }
+
+    /// Notes in `state` that `lines` ran on `script`, holding `text`,
+    /// trusting `builders`.
+    fn ran_on(state: &Path, script: &str, text: &str, builders: &[&str]) {
+        let trusting = Trusting {
+            script: PathBuf::from(script),
+            text: text.to_owned(),
+            builders: builders.iter().map(|name| kept(name)).collect(),
+        };
+        note(state, &trusting).expect("the note");
+    }
+
+    fn names(carried: Option<&Carried>) -> Vec<String> {
+        carried
+            .map(|carried| carried.from.builders.iter().map(|kept| kept.name.clone()))
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+
+    #[test]
+    fn a_switch_carries_what_was_trusted_on_the_script_it_replaced() {
+        let state = tempfile::tempdir().expect("a folder");
+        ran_on(state.path(), A, OLD, &["offload-1a2b"]);
+        let (carried, said) = at_start(state.path(), Path::new(B), NEW, AT);
+        assert_eq!(
+            names(carried.as_ref()),
+            ["offload-1a2b"],
+            "nothing was carried"
+        );
+        let carried = carried.expect("what's carried");
+        assert_eq!(
+            (
+                carried.from.script.as_path(),
+                carried.from.text.as_str(),
+                carried.switched
+            ),
+            (Path::new("/nix/store/a-startup-script"), OLD, AT),
+            "what's carried doesn't name the script it was trusted on, or when the switch was"
+        );
+        assert!(
+            said.is_some_and(|said| said.contains("/nix/store/a-startup-script")),
+            "the carry over wasn't said with the script it came from"
+        );
+    }
+
+    #[test]
+    fn a_start_on_the_same_script_keeps_what_the_last_switch_carried_within_its_hours() {
+        let state = tempfile::tempdir().expect("a folder");
+        ran_on(state.path(), A, OLD, &["offload-1a2b"]);
+        let new = Path::new(B);
+        at_start(state.path(), new, NEW, AT);
+        ran_on(state.path(), B, NEW, &["offload-5e6f"]);
+        let (again, said) = at_start(state.path(), new, NEW, AT + 60);
+        assert_eq!(
+            (names(again.as_ref()), said),
+            (vec!["offload-1a2b".to_owned()], None),
+            "a start again on the same script lost what the switch carried"
+        );
+        let hours = CARRIED_FOR.as_secs();
+        let (late, _) = at_start(state.path(), new, NEW, AT + hours);
+        assert!(late.is_none(), "what was carried outlived its hours");
+        assert!(
+            !state.path().join(CARRIED).exists(),
+            "what outlived its hours was still noted"
+        );
+    }
+
+    #[test]
+    fn a_second_switch_drops_what_the_first_carried() {
+        let state = tempfile::tempdir().expect("a folder");
+        ran_on(state.path(), A, OLD, &["offload-1a2b"]);
+        at_start(state.path(), Path::new(B), NEW, AT);
+        ran_on(state.path(), B, NEW, &["offload-5e6f"]);
+        let third = "#!/bin/bash\n# The builder, said a third time.\necho the builder\n";
+        let c = Path::new("/nix/store/c-startup-script");
+        let (carried, _) = at_start(state.path(), c, third, AT + 60);
+        assert_eq!(
+            names(carried.as_ref()),
+            ["offload-5e6f"],
+            "a second switch carried a builder from the script before the last"
+        );
+    }
+
+    #[test]
+    fn a_switch_changing_more_than_comments_carries_nothing() {
+        let marked =
+            |mark: &str| format!("#!/bin/bash\n# nix-offload trust: {mark}\necho the builder\n");
+        let (one, two) = (marked("one"), marked("two"));
+        let ran = "#!/bin/bash\n# The builder.\necho the new builder\n";
+        let run_by = "#!/bin/sh\n# The builder.\necho the builder\n";
+        let indented = "#!/bin/bash\n# The builder.\n  echo the builder\n";
+        for (before, after, what) in [
+            (OLD, ran, "a line that runs"),
+            (OLD, run_by, "what runs it"),
+            (OLD, indented, "a line's indent"),
+            (OLD, one.as_str(), "a mark added"),
+            (one.as_str(), two.as_str(), "a mark moved"),
+        ] {
+            let state = tempfile::tempdir().expect("a folder");
+            ran_on(state.path(), A, before, &["offload-1a2b"]);
+            let (carried, said) = at_start(state.path(), Path::new(B), after, AT);
+            assert!(carried.is_none(), "a switch to {what} carried a builder");
+            assert!(
+                said.is_some_and(|said| said.contains("revokes")),
+                "a switch to {what} wasn't said to revoke"
+            );
+            assert!(
+                !state.path().join(CARRIED).exists(),
+                "a switch to {what} noted a carry"
+            );
+        }
+    }
+
+    #[test]
+    fn a_first_start_or_an_unreadable_note_carries_nothing() {
+        let state = tempfile::tempdir().expect("a folder");
+        let script = Path::new(B);
+        assert_eq!(
+            at_start(state.path(), script, NEW, AT),
+            (None, None),
+            "a first start carried"
+        );
+        fs::write(state.path().join(TRUSTING), "{\"script\": 1}").expect("a broken note");
+        assert_eq!(
+            at_start(state.path(), script, NEW, AT),
+            (None, None),
+            "a note that isn't one carried"
+        );
+    }
+}

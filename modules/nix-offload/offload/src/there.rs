@@ -4417,6 +4417,12 @@ fn copied_back(
             );
             let way = host.as_deref().map(|host| (port, host));
             if copy_back(paths, store, nix, signatures, way)?.success() {
+                // Said path by path, since a builder root vouches for over
+                // a switch only brings back through its way (`carry.rs`).
+                eprintln!(
+                    "nix-offload: brought back through the builder's own way, on port {port}: {}",
+                    paths.join(" ")
+                );
                 came = true;
                 break;
             }
