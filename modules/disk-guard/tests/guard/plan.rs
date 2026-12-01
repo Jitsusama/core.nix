@@ -1,5 +1,5 @@
 use disk_guard::band::Band;
-use disk_guard::plan::{Candidate, Class, Group, clears, plan, windows};
+use disk_guard::plan::{Candidate, Class, Group, clears, plan, ripens, windows};
 use disk_guard::units::{float, whole};
 use std::path::PathBuf;
 
@@ -696,4 +696,60 @@ fn property_a_plan_takes_only_what_is_due_cheapest_first_and_stops_once_covered(
             assert_eq!(bounded.len(), all.len(), "case {case}: took all it could");
         }
     }
+}
+
+fn sized(mut candidate: Candidate, size: u64) -> Candidate {
+    candidate.size = size;
+    candidate
+}
+
+fn scratch(name: &str, idle: f64) -> Candidate {
+    candidate(name, Class::Scratch { healthy: None }, idle)
+}
+
+#[test]
+fn what_ripens_answers_when_enough_the_band_waits_on_will_have_idled() {
+    // A filling disk takes scratch a day idle: the first ripens in an
+    // hour with a third of a gigabyte, the second in three with another
+    // two thirds, so a gigabyte has ripened in three hours. What the band
+    // takes already, or never does, counts for nothing.
+    let candidates = [
+        sized(scratch("ripens-3h", 21.0 * HOUR), GIB - GIB / 3),
+        sized(scratch("ripens-1h", 23.0 * HOUR), GIB / 3),
+        sized(scratch("ripens-5h", 19.0 * HOUR), GIB),
+        sized(candidate("target-ripe", Class::Target, 7.0 * HOUR), 9 * GIB),
+        sized(
+            occupied(candidate("target-shell", Class::Target, 0.0)),
+            9 * GIB,
+        ),
+    ];
+    let seconds = ripens(&candidates, Band::Filling, GIB).unwrap();
+    assert!(
+        (seconds - 3.0 * HOUR).abs() < 1.0,
+        "a gigabyte ripened other than in three hours: {seconds} s"
+    );
+}
+
+#[test]
+fn what_ripens_waits_on_all_of_it_when_it_holds_less_than_asked() {
+    let candidates = [
+        sized(scratch("ripens-1h", 23.0 * HOUR), 1024),
+        sized(scratch("ripens-2h", 22.0 * HOUR), 1024),
+    ];
+    let seconds = ripens(&candidates, Band::Filling, GIB).unwrap();
+    assert!(
+        (seconds - 2.0 * HOUR).abs() < 1.0,
+        "all of it ripened other than in two hours: {seconds} s"
+    );
+}
+
+#[test]
+fn nothing_ripens_where_the_band_takes_all_it_ever_will() {
+    let candidates = [
+        candidate("target-ripe", Class::Target, 7.0 * HOUR),
+        occupied(candidate("target-shell", Class::Target, 0.0)),
+    ];
+    let ripening = ripens(&candidates, Band::Filling, GIB);
+    assert_eq!(ripening, None, "something the band never waits on ripened");
+    assert_eq!(ripens(&[], Band::Filling, GIB), None, "nothing ripened");
 }

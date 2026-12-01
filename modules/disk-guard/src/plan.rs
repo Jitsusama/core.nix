@@ -206,6 +206,34 @@ pub fn clears(candidate: &Candidate) -> bool {
         .is_some_and(|group| !matches!(group, Group::Occupied | Group::Garbage))
 }
 
+/// How many seconds on the first of `candidates` the band doesn't take
+/// yet will have been idle long enough that together they hold `bytes`,
+/// or all of them have if they hold less, if any ever will: what a pass
+/// that found nothing more to take can
+/// wait for, since a candidate enters the plan only by its idle time
+/// growing to its window. One used meanwhile grows younger, so it ripens
+/// later, never sooner; one in the plan already was judged by that pass,
+/// and one the band never takes, as a build someone sits in, never counts.
+pub fn ripens(candidates: &[Candidate], band: Band, bytes: u64) -> Option<f64> {
+    let mut ripening: Vec<(f64, u64)> = candidates
+        .iter()
+        .filter_map(|candidate| {
+            let window = windows(candidate).1[band as usize]?;
+            (candidate.idle < window).then_some((window - candidate.idle, candidate.size))
+        })
+        .collect();
+    ripening.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let all = ripening
+        .iter()
+        .fold(0_u64, |all, &(_, size)| all.saturating_add(size));
+    let bytes = bytes.min(all);
+    let mut held = 0_u64;
+    ripening.into_iter().find_map(|(seconds, size)| {
+        held = held.saturating_add(size);
+        (held >= bytes).then_some(seconds)
+    })
+}
+
 /// The group a band takes a candidate in, if it takes it at all.
 pub fn group(candidate: &Candidate, band: Band) -> Option<Group> {
     let (group, windows) = windows(candidate);

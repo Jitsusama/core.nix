@@ -933,12 +933,14 @@ fn a_pass_that_falls_short_rests_before_the_next_and_longer_each_time() {
 }
 
 #[test]
-fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_clear_rests_an_hour() {
+fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_hours() {
     // On 25 November a reach pass freed 0 B and found nothing left, and
     // the next came 17 minutes on and read 15 GB of the disk's metadata
     // in 24 minutes, while evaluations and pushes needed it. The first
     // such pass still rests only a minute: the machine's guard expiring
-    // generations leaves garbage only its next pass can take.
+    // generations leaves garbage only its next pass can take. With nothing
+    // offered to grow idle into the band's reach, only six hours end the
+    // second's rest, as upkeep's on a healthy disk.
     let home = Home::new();
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     let mut guard = home.guard(home.config("100%", "100%"));
@@ -949,7 +951,7 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_clear_rests_an_hou
             .count()
     };
     let mut seen = Vec::new();
-    for at in [3600.0, 3670.0, 4600.0, 7260.0, 7280.0] {
+    for at in [3600.0, 3670.0, 7280.0, 25_260.0, 25_280.0] {
         guard.step(&tick_at(at), &CALM).unwrap();
         seen.push(passes());
         assert_eq!(
@@ -961,7 +963,119 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_clear_rests_an_hou
     assert_eq!(
         seen,
         [1, 2, 2, 2, 3],
-        "a filling disk rested other than a minute, then an hour once left with nothing twice"
+        "a filling disk rested other than a minute, then six hours once left with nothing twice"
+    );
+}
+
+/// A scratch entry last written `hours` ago, which a filling disk's band
+/// takes once it's a day idle.
+fn scratch_idle_for(home: &Home, name: &str, hours: f64) -> PathBuf {
+    let entry = home.root.join("scratch").join(name);
+    fs::create_dir_all(&entry).unwrap();
+    fs::write(entry.join("out"), "x".repeat(8192)).unwrap();
+    let written = (wall() - hours * 3600.0).floor();
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a time in seconds since the epoch, floored, fits an i64"
+    )]
+    let written = written as i64;
+    touch(&entry.join("out"), written);
+    touch(&entry, written);
+    entry
+}
+
+#[test]
+fn a_filling_disk_left_with_nothing_rests_until_what_it_was_offered_ripens() {
+    // On 1 December seven surveys an hour apart on a filling disk read 9.3
+    // to 13.5 GB apiece and freed 0.2 to 1.75 GB, as what the band takes
+    // ripens by idle time alone. Scratch 22 hours idle ripens in two.
+    let home = Home::new();
+    let entry = scratch_idle_for(&home, "run-22h", 22.0);
+    let mut guard = home.guard(home.config("100%", "100%"));
+    let passes = || {
+        home.journal()
+            .iter()
+            .filter(|line| line["event"] == "pass")
+            .count()
+    };
+    let mut seen = Vec::new();
+    // Two hours from the second pass at 3,670 s is 10,870 s.
+    for at in [3600.0, 3670.0, 10_800.0, 10_900.0] {
+        guard.step(&tick_at(at), &CALM).unwrap();
+        seen.push(passes());
+    }
+    assert_eq!(
+        seen,
+        [1, 2, 2, 3],
+        "an emptied filling disk rested other than until its scratch ripened"
+    );
+    assert!(entry.exists(), "scratch went before its window");
+}
+
+/// A filling disk's config whose trees' builds an owner holds.
+fn owned_trees_filling(home: &Home) -> Config {
+    let mut config = owned_trees(home);
+    config.bands.filling = Size::Percent(100.0);
+    config.bands.target = Size::Percent(100.0);
+    config
+}
+
+#[test]
+fn builds_an_owner_left_end_an_emptied_disk_s_rest() {
+    // An owner ending spends its builds at once, which no ripening tells.
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees_filling(&home));
+    guard.step(&tick_at(3600.0), &CALM).unwrap();
+    guard.step(&tick_at(3670.0), &CALM).unwrap();
+    assert!(built.exists(), "a held tree's build went");
+    assert_eq!(
+        home.status()["filesystems"][0]["exhausted"],
+        true,
+        "the disk wasn't left with nothing to clear"
+    );
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.step(&tick_at(3740.0), &CALM).unwrap();
+    assert!(
+        !built.exists(),
+        "a build whose holder ended waited out an emptied disk's rest"
+    );
+}
+
+#[test]
+fn builds_an_owner_left_end_an_emptied_disk_s_rest_only_once_surveys_are_spaced() {
+    // Owners end every few minutes on a busy machine, and each survey
+    // reads gigabytes, so one ending wakes an emptied disk no sooner than
+    // the spacing after its last walk.
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let begun = wall();
+    let at = move |wall: f64, monotonic: f64| Tick {
+        wall: begun + wall,
+        monotonic,
+        ..tick()
+    };
+    {
+        let mut first = home.guard(owned_trees_filling(&home));
+        first.step(&at(0.0, 3600.0), &CALM).unwrap();
+        first.step(&at(70.0, 3670.0), &CALM).unwrap();
+    }
+    // A walk of an hour, as on a loaded disk, spaces the next three hours.
+    let mut kept = home.memory();
+    kept["surveyed"] = serde_json::json!([begun + 70.0, 3600.0]);
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    let mut next = home.guard(owned_trees_filling(&home));
+    next.step(&at(130.0, 3730.0), &CALM).unwrap();
+    assert!(
+        built.exists(),
+        "an owner's end walked a disk within the spacing"
+    );
+    next.step(&at(70.0 + 10_800.0 + 10.0, 14_480.0), &CALM)
+        .unwrap();
+    assert!(
+        !built.exists(),
+        "a build whose holder ended waited past the spacing for an emptied disk's rest"
     );
 }
 
@@ -1008,16 +1122,17 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
         "the next guard didn't say the disk has cleared all it may"
     );
     let mut seen = vec![passes()];
-    // The hour left ends about 3,540 s on, at 7,270, and an hour from the
-    // restart would end at 7,330, so a step at 7,300 tells them apart.
-    for (wall, monotonic) in [(3000.0, 6600.0), (3700.0, 7300.0)] {
+    // The six hours left end about 21,540 s on, at 25,270, and six hours
+    // from the restart would end at 25,330, so a step at 25,300 tells
+    // them apart.
+    for (wall, monotonic) in [(21_000.0, 24_600.0), (21_700.0, 25_300.0)] {
         next.step(&at(wall, monotonic), &CALM).unwrap();
         seen.push(passes());
     }
     assert_eq!(
         seen,
         [2, 2, 3],
-        "a guard started within the hour an emptied disk rests didn't rest it for what was left"
+        "a guard started within an emptied disk's rest didn't rest it for what was left"
     );
 }
 
@@ -1064,8 +1179,9 @@ fn a_kept_hour_or_spacing_dated_ahead_of_the_clock_holds_nothing() {
     let mut kept = home.memory();
     let emptied = kept["emptied"].as_object_mut().unwrap();
     assert!(!emptied.is_empty(), "the first guard kept no emptied hour");
+    // Past the longest an emptied disk rests, six hours.
     for until in emptied.values_mut() {
-        *until = serde_json::json!(begun + 7200.0);
+        *until = serde_json::json!(begun + 30_000.0);
     }
     kept["surveyed"] = serde_json::json!([begun + 7200.0, 500.0]);
     fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();

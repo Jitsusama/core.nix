@@ -93,9 +93,17 @@ fn a_disk_resting_while_another_judged_what_an_owner_left_still_judges_its_own()
     let mut config = with_scratch(owned_trees(&home), &scratch);
     config.bands.filling = Size::Percent(100.0);
     config.bands.target = Size::Percent(100.0);
-    let mut guard = home.guard(config.clone());
-    guard.step(&after(start, 0.0), &CALM).unwrap();
+    {
+        let mut first = home.guard(config.clone());
+        first.step(&after(start, 0.0), &CALM).unwrap();
+    }
+    // A walk of an hour spaces the next three, so the owner's end below
+    // doesn't end the emptied disk's rest, as it would once they're spaced.
+    remember(&home, |memory| {
+        memory.surveyed = Some((start, 3600.0));
+    });
     fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    let mut guard = home.guard(config.clone());
     guard.step(&after(start, 61.0), &CALM).unwrap();
     assert!(
         built.exists(),
