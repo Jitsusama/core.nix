@@ -34,9 +34,10 @@ use crate::hosted_attach;
 use crate::lend::lender::STOPPING;
 use crate::lend::{Lend, Lent};
 use crate::link::dial::{Dial, Program};
+use crate::link::discovery::{Discovery, Found, Named};
 use crate::link::refused::{self, Refusals};
 use crate::link::starts::{Asking, Asks, START_ANSWERED_WITHIN, Starting, Unsent};
-use crate::link::{self, discovery::Discovery, membership::Hello, membership::Membership};
+use crate::link::{self, membership::Hello, membership::Membership};
 use crate::made::{self, Book, Made};
 use crate::mesh;
 use crate::murmur::{self, Murmurs};
@@ -1899,11 +1900,12 @@ where
             Some(taken) = taking.join_next() => {
                 break taken.unwrap_or_else(|error| Err(io::Error::other(error)));
             }
-            Some(dial) = found.recv() => {
+            Some(Found { dial, named }) = found.recv() => {
                 let dial = Arc::new(dial);
                 let carries = (sharing.clone(), shared.starting(&dial, &socket.path), refusals.clone());
-                let linked =
-                    keep_linked(dial, store.clone(), membership.clone(), carries, false, || false);
+                let whose = Whose::Given(named);
+                let (store, membership) = (store.clone(), membership.clone());
+                let linked = keep_linked(dial, store, membership, carries, whose, || false);
                 links.spawn(async move {
                     linked.await;
                 });
@@ -1913,7 +1915,8 @@ where
                 let carries = (sharing.clone(), shared.starting(&dial, &socket.path), refusals.clone());
                 let kept = shared.kept_past_handover(&made);
                 let (store, membership) = (store.clone(), membership.clone());
-                let linked = keep_linked(dial.clone(), store, membership, carries, true, kept);
+                let whose = Whose::Made;
+                let linked = keep_linked(dial.clone(), store, membership, carries, whose, kept);
                 let keeping = shared.keeping(&made);
                 links.spawn(keep_made(dial, made, keeping, unwanted, linked));
             }
@@ -1984,6 +1987,34 @@ enum Linked {
     HandedOver,
     /// The machine's provider says it no longer exists, in these words.
     Gone(String),
+    /// The machine's provider says it is stopped, in these words.
+    Stopped(String),
+    /// What named the machine no longer does.
+    Unnamed,
+}
+
+/// Whose a kept link's machine is, which says what ends its link.
+enum Whose {
+    /// This node made it, so its link ends once its provider says it is
+    /// gone or stopped.
+    Made,
+    /// The node was given it, so its link ends once what named it no
+    /// longer does. It is dialled again after its provider says it is
+    /// gone, since the node can't let it go, and after it says it is
+    /// stopped once it is named afresh, since dialling it before only
+    /// fails again.
+    Given(Named),
+}
+
+impl Whose {
+    /// The write that names the machine now, as [`Named::write`] says;
+    /// none for one this node made.
+    fn write(&self) -> u64 {
+        match self {
+            Self::Made => 0,
+            Self::Given(named) => named.write(),
+        }
+    }
 }
 
 /// The refusal a way in described as `described` said, where it counts:
@@ -2003,22 +2034,53 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
     None
 }
 
-/// Keeps a link up for as long as the node runs, dialling again after each
-/// drop, carrying the quests shared and starts. A link whose way in turned
-/// this machine away waits until its refusal is withdrawn instead, logging
-/// it once. Where `ends_when_gone`, as for a machine this node made, a
-/// way in saying its machine is gone ends the link, since nothing is left
-/// to dial; elsewhere, as for a machine the node was given, it is dialled
-/// again as any link that dropped, since the node can't let it go. A
-/// machine whose handover `kept` says keeps it, as a room made for agents
-/// while cells may still come, isn't released as it hands over but
-/// dialled again, so what keeps it lets it go once it has stood empty.
+/// Keeps a link up as [`linking`] does, and for a machine the node was
+/// given, until what named it no longer does, as when its line is taken
+/// out of the links file.
 async fn keep_linked(
     dial: Arc<impl Dial>,
     store: impl Store,
     membership: impl Membership,
+    carries: (Option<Places>, Starting, Refusals),
+    whose: Whose,
+    kept: impl Fn() -> bool,
+) -> Linked {
+    let Whose::Given(named) = &whose else {
+        return linking(dial, store, membership, carries, &whose, kept).await;
+    };
+    let (named, described) = (named.clone(), dial.describe());
+    let (ending, marking) = (Arc::clone(&dial), store.clone());
+    tokio::select! {
+        linked = linking(dial, store, membership, carries, &whose, kept) => linked,
+        () = named.unnamed() => {
+            eprintln!("nothing names {described} now, so its link ends");
+            // The link was dropped mid-run, so it never marked itself
+            // left, and its machine would stand ready with nothing
+            // carrying it; the claim it held went with it.
+            if let Some(machine) = ending.machine() {
+                let at = jiff::Timestamp::now().as_millisecond();
+                store::ended_unmarked(&marking, &machine, at);
+            }
+            Linked::Unnamed
+        }
+    }
+}
+
+/// Keeps a link up for as long as the node runs, dialling again after each
+/// drop, carrying the quests shared and starts. A link whose way in turned
+/// this machine away waits until its refusal is withdrawn instead, logging
+/// it once. A way in saying its machine is gone or stopped ends the link
+/// of one this node made, as [`Whose`] says, since nothing is left to
+/// dial; one the node was given is dialled again. A machine whose
+/// handover `kept` says keeps it, as a room made for agents while cells
+/// may still come, isn't released as it hands over but dialled again, so
+/// what keeps it lets it go once it has stood empty.
+async fn linking(
+    dial: Arc<impl Dial>,
+    store: impl Store,
+    membership: impl Membership,
     (shares, starting, refusals): (Option<Places>, Starting, Refusals),
-    ends_when_gone: bool,
+    whose: &Whose,
     kept: impl Fn() -> bool,
 ) -> Linked {
     let words = dial.there(&[]);
@@ -2033,6 +2095,9 @@ async fn keep_linked(
     let mut wait = REDIAL_FIRST;
     loop {
         let started = tokio::time::Instant::now();
+        // What names the machine as it is dialled, so one named afresh
+        // while its way in was saying it is stopped is dialled again.
+        let write = whose.write();
         let (ended, said) = match dial.dial(&membership.hello().realm).await {
             Ok(mut connection) => {
                 let said = connection.said.take();
@@ -2069,22 +2134,13 @@ async fn keep_linked(
         if let Err(error) = refusals.forget(&words) {
             eprintln!("a refusal of {} wasn't forgotten: {error}", dial.describe());
         }
-        // A provider says its machine is gone before it dials, so only a
-        // way in that brought no link up says it: once one did, what is
-        // said may be the machine's own, which can't let itself go.
-        if let Some(refused::Said::Gone(why)) = said {
-            if ends_when_gone && unheard {
-                return Linked::Gone(why);
+        match heeded(&dial.describe(), said, unheard, whose, write).await {
+            Heeded::Ends(linked) => return linked,
+            Heeded::Afresh => {
+                wait = REDIAL_FIRST;
+                continue;
             }
-            let because = if unheard {
-                "the node was given it"
-            } else {
-                "its link came up, so that was said there"
-            };
-            eprintln!(
-                "{} says its machine is gone ({why}), but {because}, so it is dialled again",
-                dial.describe()
-            );
+            Heeded::Redials => {}
         }
         match ended {
             Ok(link::Ending::HandedOver) if kept() => eprintln!(
@@ -2092,7 +2148,7 @@ async fn keep_linked(
                  so it is kept till it stands empty a while",
                 dial.describe()
             ),
-            Ok(link::Ending::HandedOver) => match dial.release().await {
+            Ok(link::Ending::HandedOver) => match released_whole(&dial, whose).await {
                 Some(Ok(())) => {
                     eprintln!(
                         "the machine over {} handed over and was released",
@@ -2288,7 +2344,8 @@ const RELEASE_AGAIN_AFTER: [Duration; 3] = if cfg!(test) {
 /// It leaves the realm's machines at once, so nothing lists a machine
 /// that is gone, even while a release that fails is asked again, as
 /// [`RELEASE_AGAIN_AFTER`] says. Keeps in the book that it was let go,
-/// and why, once the release has ended.
+/// and why, once the release has ended. One its provider says is
+/// stopped is left as [`unlinked`] says, never released.
 async fn keep_made(
     dial: Arc<Program>,
     made: Made,
@@ -2310,6 +2367,11 @@ async fn keep_made(
         linked = linked => match linked {
             Linked::HandedOver => (None, false),
             Linked::Gone(said) => (Some(format!("its provider says it is gone ({said})")), true),
+            Linked::Stopped(said) => {
+                let why = format!("its provider says it is stopped ({said})");
+                return unlinked(&made, &why, leaves, unbook);
+            }
+            Linked::Unnamed => return unlinked(&made, "nothing names it now", leaves, unbook),
         },
         () = unwanted.notified() => {
             (Some("nothing started on it once it was made".to_owned()), false)
@@ -2350,6 +2412,25 @@ async fn keep_made(
     }
 }
 
+/// Lets go of the link of `made`, for `why`, without releasing it, as one
+/// its provider says is stopped, which keeps what lanes left there: it
+/// leaves the realm's machines and takes no start, but the book keeps it
+/// standing, so a node started again before its time dials it again.
+fn unlinked(
+    made: &Made,
+    why: &str,
+    leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
+    unbook: Box<dyn FnOnce() + Send>,
+) {
+    leaves(jiff::Timestamp::now());
+    unbook();
+    eprintln!(
+        "{} isn't dialled again until the node starts again, nor released, so what it \
+         holds is kept: {why}",
+        made.machine
+    );
+}
+
 /// How long releasing a machine is given in all, its asks again and their
 /// waits included: a provider's release that never answers would
 /// otherwise leave what keeps the machine waiting for good, and its book
@@ -2363,6 +2444,87 @@ const RELEASED_WITHIN: Duration = if cfg!(test) {
 } else {
     Duration::from_secs(9 * 60)
 };
+
+/// What a link does on what its way in said of its machine, as
+/// [`linking`] heeds it.
+enum Heeded {
+    /// The link ends, as this says.
+    Ends(Linked),
+    /// What names the machine has named it afresh, so it is dialled again
+    /// at once.
+    Afresh,
+    /// It is dialled again after the wait a dropped link waits.
+    Redials,
+}
+
+/// What `said` means for a link over `described`, whose way in brought no
+/// link up where `unheard`, for a machine `whose` says, named by `write`
+/// as it was dialled. A provider says its machine is gone or stopped
+/// before it dials, so only a way in that brought no link up says it:
+/// once one did, what is said may be the machine's own, which can't let
+/// itself go. One the node was given and said to be stopped waits until
+/// what names it names it afresh.
+async fn heeded(
+    described: &str,
+    said: Option<refused::Said>,
+    unheard: bool,
+    whose: &Whose,
+    write: u64,
+) -> Heeded {
+    match said {
+        Some(refused::Said::Gone(why)) if unheard && matches!(whose, Whose::Made) => {
+            Heeded::Ends(Linked::Gone(why))
+        }
+        Some(refused::Said::Stopped(why)) if unheard => match whose {
+            Whose::Made => Heeded::Ends(Linked::Stopped(why)),
+            Whose::Given(named) => {
+                eprintln!(
+                    "{described} says its machine is stopped ({why}), so it isn't dialled again \
+                     until {}",
+                    named.afresh_by()
+                );
+                named.afresh(write).await;
+                Heeded::Afresh
+            }
+        },
+        Some(refused::Said::Gone(why)) => {
+            let because = if unheard {
+                "the node was given it"
+            } else {
+                "its link came up, so that was said there"
+            };
+            eprintln!(
+                "{described} says its machine is gone ({why}), but {because}, so it is dialled \
+                 again"
+            );
+            Heeded::Redials
+        }
+        Some(refused::Said::Stopped(why)) => {
+            eprintln!(
+                "{described} says its machine is stopped ({why}), but its link came up, so that \
+                 was said there, and it is dialled again"
+            );
+            Heeded::Redials
+        }
+        Some(refused::Said::TurnedAway(_)) | None => Heeded::Redials,
+    }
+}
+
+/// What `dial` says of releasing its machine as its work hands over. For
+/// one the node was given, it is asked on a task of its own, so a link
+/// ended meanwhile, as its line is taken out of the links file, can't
+/// cut the release off part-way. One the node made is asked here, since
+/// what ends its link, as its time coming, releases it itself, and a
+/// release left running would be asked twice at once.
+async fn released_whole(dial: &Arc<impl Dial>, whose: &Whose) -> Option<io::Result<()>> {
+    if matches!(whose, Whose::Made) {
+        return dial.release().await;
+    }
+    let releasing = Arc::clone(dial);
+    tokio::spawn(async move { releasing.release().await })
+        .await
+        .unwrap_or_else(|error| Some(Err(io::Error::other(error))))
+}
 
 /// What `dial` says of releasing its machine, asked again after each
 /// wait of [`RELEASE_AGAIN_AFTER`] while it fails, and its last answer;
@@ -6226,12 +6388,14 @@ impl<S: Store> Shared<S> {
 
     /// Each other machine of the realm that hasn't left, as its links last
     /// carried it, held for agents where this node names it a room
-    /// ([`made::Book::agent_rooms`]), and reaching and refusing as its
-    /// maker marked it ([`demand::Demand::mark`]).
+    /// ([`made::Book::agent_rooms`]), reaching and refusing as its maker
+    /// marked it ([`demand::Demand::mark`]), and refusing too what the
+    /// taints file gives it ([`demand::Demand::tainted`]).
     fn others(&self) -> Vec<facts::Machine> {
         let now = jiff::Timestamp::now();
         let rooms = self.book.agent_rooms();
         let doubt = self.book.ends().doubt;
+        let tainted = self.demand.tainted();
         self.store
             .machines()
             .into_iter()
@@ -6249,6 +6413,10 @@ impl<S: Store> Shared<S> {
                     facts::HeldFor::AsBooked
                 };
                 self.demand.mark(&mut one, &doubt);
+                // After its marks, so a `world` taint the file gives never
+                // joins those the marks keep till the machine is let go:
+                // the file's taints last only while it names them.
+                demand::taint(&mut one, &tainted);
                 one
             })
             .collect()
@@ -11389,6 +11557,9 @@ impl<S: Store> Shared<S> {
         misses: &[Miss],
         fence: Option<crate::declared::Kind>,
     ) -> Reply {
+        if let Some(why) = self.demand.makes_nothing() {
+            return Err(format!("nowhere: {}, and {why}", placement::said(misses)));
+        }
         let who = self.asker_of_a_make().await;
         let offer = self.offer_to_make(&asked.work, misses, fence).await?;
         self.start_made_of(asked, &offer, &who, fence).await
@@ -11576,6 +11747,9 @@ impl<S: Store> Shared<S> {
         nowhere: String,
         fence: Option<crate::declared::Kind>,
     ) -> Reply {
+        if let Some(why) = self.demand.makes_nothing() {
+            return Err(format!("{nowhere}, and {why}"));
+        }
         let who = self.asker_of_a_make().await;
         let offers = self
             .offered_on_ground(self.offers().await.offers, fence)
@@ -14423,6 +14597,10 @@ mod tests {
             there.extend_from_slice(words);
             there
         }
+
+        fn machine(&self) -> Option<String> {
+            Some(self.machine.to_owned())
+        }
     }
 
     /// What the node at `socket` answers `request`.
@@ -14761,7 +14939,7 @@ mod tests {
             Memory::default(),
             membership,
             (None, starting, Refusals::default()),
-            false,
+            Whose::Given(Named::for_good()),
             || false,
         ));
 
@@ -14788,7 +14966,7 @@ mod tests {
             store.clone(),
             membership,
             (None, starting, Refusals::default()),
-            true,
+            Whose::Made,
             || false,
         ));
 
@@ -14801,6 +14979,165 @@ mod tests {
         assert!(
             store.admitted_at("wren").is_some(),
             "the link came up before the far end closed"
+        );
+    }
+
+    /// A way in whose program says its machine is stopped, telling
+    /// `dialled` each time it is dialled.
+    fn stopped(dialled: mpsc::UnboundedSender<tokio::time::Instant>) -> Saying {
+        Saying {
+            said: refused::Said::Stopped("mycelium-stopped: wren is TERMINATED".to_owned()),
+            ..Saying::gone(dialled, false)
+        }
+    }
+
+    // Time stands still but for what the test waits on, so a dial that
+    // never comes is shown past many redials without waiting them out.
+    #[tokio::test(start_paused = true)]
+    async fn a_given_machine_said_stopped_is_dialled_again_only_once_named_afresh() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(stopped(dialled)),
+            Memory::default(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        assert!(
+            tokio::time::timeout(REDIAL_MOST * 4, dials.recv())
+                .await
+                .is_err(),
+            "a machine said stopped isn't dialled again, however long it stands"
+        );
+        naming.afresh(2);
+        tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("named afresh, it is dialled again")
+            .expect("the link is kept");
+        keeping.abort();
+    }
+
+    #[tokio::test]
+    async fn a_given_machine_no_longer_named_has_its_link_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (naming, named) = link::discovery::naming(1);
+        // Its way in refused, it waits on a withdrawal that never comes.
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(Refusing { dialled }),
+            Memory::default(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        naming.unname();
+        let linked = tokio::time::timeout(PATIENCE, keeping)
+            .await
+            .expect("a machine no longer named has its link ended")
+            .expect("the link ends");
+        assert_eq!(linked, Linked::Unnamed);
+    }
+
+    // Once a link came up, what is said may be the far machine's own words,
+    // and a made machine taking itself out of the node's care by saying
+    // it is stopped would be unbooked while it runs.
+    #[tokio::test]
+    async fn a_made_machine_said_stopped_after_its_link_came_up_is_dialled_again() {
+        let stopped = || Some(refused::Said::Stopped("osprey is stopped".to_owned()));
+        let heard = heeded("osprey", stopped(), false, &Whose::Made, 0).await;
+        assert!(
+            matches!(heard, Heeded::Redials),
+            "said there, it is dialled again"
+        );
+        let unheard = heeded("osprey", stopped(), true, &Whose::Made, 0).await;
+        assert!(
+            matches!(unheard, Heeded::Ends(Linked::Stopped(_))),
+            "said by its way in before any link, it ends"
+        );
+    }
+
+    // A link ended as its line goes is dropped mid-run, before it marks
+    // itself left, which kept its machine ready with nothing carrying it.
+    #[tokio::test]
+    async fn a_given_machine_whose_link_ends_unnamed_is_out_of_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("kestrel"))
+            .expect("kestrel's folder, its owner's alone");
+        let far_store = Memory::default();
+        let _far = alone(&far_store, "kestrel", &far_socket);
+        let dial = Piped {
+            machine: "kestrel",
+            store: far_store,
+            socket: far_socket,
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (naming, named) = link::discovery::naming(1);
+        let near_store = Memory::default();
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(dial),
+            near_store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+        let state = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|one| one.name == "kestrel")
+                .map(|one| one.state)
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while state(&near_store) != Some(Readiness::Ready) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the link says kestrel is ready");
+
+        naming.unname();
+        let linked = tokio::time::timeout(PATIENCE, keeping)
+            .await
+            .expect("a machine no longer named has its link ended")
+            .expect("the link ends");
+
+        assert_eq!(linked, Linked::Unnamed);
+        assert_eq!(
+            state(&near_store),
+            Some(Readiness::Unreachable),
+            "its machine is out of reach once nothing carries it"
+        );
+        assert_eq!(
+            near_store.endings("kestrel", 0),
+            1,
+            "and its link counts as ended"
         );
     }
 
@@ -14828,7 +15165,7 @@ mod tests {
             store.clone(),
             membership,
             (None, starting_in(dir.path()), refusals.clone()),
-            false,
+            Whose::Given(Named::for_good()),
             || false,
         ));
 
@@ -14877,7 +15214,7 @@ mod tests {
             Memory::default(),
             membership,
             (None, starting, refusals.clone()),
-            false,
+            Whose::Given(Named::for_good()),
             || false,
         ));
 
@@ -37123,7 +37460,7 @@ esac
             Memory::default(),
             membership,
             (None, starting_in(dir.path()), Refusals::default()),
-            true,
+            Whose::Made,
             || false,
         );
         let keeping = shared.keeping(&made);
@@ -37184,6 +37521,78 @@ esac
             shared.admits().await,
             Admits::All,
             "nothing is held to a machine that is gone"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_made_machine_its_provider_says_is_stopped_is_let_go_unreleased() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let given = Given {
+            book: book.clone(),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let store = Memory::default();
+        let (shared, _) = Shared::of(
+            store.clone(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let asked = dir.path().join("asked");
+        let provider = dir.path().join("provider");
+        crate::stand_in::program(
+            &provider,
+            &format!(
+                "#!/bin/sh\necho \"$1\" >> '{asked}'\n\
+                 echo 'mycelium-stopped: osprey-place is TERMINATED' >&2\nexit 69\n",
+                asked = asked.display()
+            ),
+        );
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let made = made_by(&provider.display().to_string(), "osprey", later);
+        book.made(&made).expect("the make is booked");
+        let dial = shared.book_for(&made);
+        let linked = keep_linked(
+            dial.clone(),
+            Memory::default(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Made,
+            || false,
+        );
+        let keeping = shared.keeping(&made);
+
+        Box::pin(tokio::time::timeout(
+            PATIENCE,
+            keep_made(dial, made, keeping, Arc::new(Notify::new()), linked),
+        ))
+        .await
+        .expect("a machine stopped is let go long before its time, not redialled");
+
+        assert_eq!(
+            fs::read_to_string(&asked).expect("its provider was asked"),
+            "link\n",
+            "it is dialled once and never released, so what lanes left there stays"
+        );
+        assert_eq!(
+            book.standing().expect("the book reads").made.len(),
+            1,
+            "the book keeps it, so a node started again dials it again"
+        );
+        assert_eq!(
+            shared.admits().await,
+            Admits::All,
+            "nothing is held to a machine that is stopped"
+        );
+        assert!(
+            store.left_at("osprey").is_some(),
+            "and it has left the realm"
         );
     }
 

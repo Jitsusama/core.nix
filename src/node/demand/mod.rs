@@ -24,6 +24,11 @@ use crate::link::dial::Program;
 use crate::made::{Book, Doubt, Made, Marks, Via};
 use crate::offer::Costs;
 
+mod taints;
+
+use taints::Taints;
+pub use taints::{Tainted, taint, taints_said};
+
 /// How long a room made for agents stands with no work in it or on its
 /// way ([`Seen::room_use`]) before it is let go: long enough that a cell
 /// between two pieces of work, or one whose start is a while coming, finds
@@ -63,6 +68,8 @@ pub struct Demand {
     kept: Mutex<Kept>,
     /// The budget makes are held to.
     pub makes: Arc<Makes>,
+    /// The file `--vias-taints` names, if any, and what is held of it.
+    taints: Taints,
 }
 
 /// The marks of each machine made, by name, with the place it was made
@@ -110,6 +117,8 @@ pub struct Given {
     pub via_marks: ViaMarks,
     /// The file `--makes-within` names.
     pub makes_within: Option<PathBuf>,
+    /// The file `--vias-taints` names.
+    pub taints: Option<PathBuf>,
 }
 
 /// Each `--via-marks` given, by the name its `--via` machine's dial learns
@@ -144,7 +153,23 @@ impl Demand {
             via: given.via_marks,
             kept: Mutex::default(),
             makes: Arc::new(Makes::at(given.makes_within, realm).counting(costing)),
+            taints: Taints::at(given.taints),
         }
+    }
+
+    /// What the taints file says now, read at each ask, as the agent
+    /// rooms are, and held between its reads as `taints.rs` says.
+    #[must_use]
+    pub fn tainted(&self) -> Tainted {
+        self.taints.read()
+    }
+
+    /// Why no machine may be made now, where the taints file has never
+    /// been read ([`Demand::tainted`]): one made would be kept from work
+    /// as every other machine is, and let go unused.
+    #[must_use]
+    pub fn makes_nothing(&self) -> Option<String> {
+        self.taints.makes_nothing()
     }
 
     /// Keeps `made`'s marks, as its make's line says them, while it is

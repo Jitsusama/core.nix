@@ -680,11 +680,16 @@ Three seams shape a link:
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node
-  starting again; a line taken out stays linked until it does, blank
+  starting again; a line taken out ends its link once two reads
+  running don't name it, whatever else changed, since one may catch
+  a write part-way, and is dialled afresh if put back, while a file that
+  can't be read takes nothing out; a link so ended marks its machine
+  out of reach, as any link that drops does; blank
   lines and lines starting `#` are passed over, a last line with no
   newline is dialled once two reads find it the same, and a file
   owned by a user other than the node's or root, or that its group
-  or anyone may write, is refused, since each line names a program
+  or anyone may write, or that isn't a plain file, is refused, since
+  each line names a program
   the node runs; root may own it, as Nix's store does), for a machine
   SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
@@ -712,7 +717,17 @@ Three seams shape a link:
   can't let it go. Once a link came up, the line may be the far
   machine's own, so it counts for nothing. A provider writes it only
   when it knows, never for a machine merely out of reach. A refusal
-  said too is taken over it.
+  said too is taken over it. A line starting `mycelium-stopped:`,
+  read the same way, says the machine exists but is stopped, as a
+  cloud machine someone stopped keeps its disks: it is never
+  released, since what lanes left there is kept, and isn't dialled
+  again until it is named afresh, since a dial before only fails
+  again. One the node made leaves the realm's machines and takes no
+  start, but stays in the book, so a node started again before its
+  time dials it again. One a `--vias-file` line names is dialled
+  again at the first read that finds the file changed in any way, and
+  one given by `--via` once the node starts again. A machine gone is
+  said over one stopped.
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
@@ -3199,6 +3214,36 @@ machine once carried the world taint lasts only in the node's memory:
 a taint a machine said of itself, or one a doubt since cleared gave
 it, lasts only until a restart, which loses nothing, since such a
 machine never reaches `world`.
+
+A node started with `--vias-taints FILE` gives the machines it links
+with taints beside their own, read again at each placement, so a
+machine may be kept from work, or let back to it, without the node
+starting again: a `MACHINE KEY WHY` line each, MACHINE the name the
+machine says for itself, WHY optional, blank lines and those starting
+`#` passed over. Each line's taint is `never`, so work that doesn't
+tolerate KEY never goes to MACHINE, as `--tolerate KEY` on a start lets
+it; a taint only narrows where work goes, so the file can't widen it,
+and a line naming a machine alone gives nothing. It is given after the
+maker's marks, which it never changes. A machine the file names that
+said nothing of itself is held out of reach instead, taking no work
+while the file names it, since a carry takes a room that says something
+as the person's own. The file is refused as `--vias-file` is: where it
+isn't a plain file, a user other than the node's or root owns it, or
+its group or anyone may write it, judged on the file it opened. What a
+read adds holds at once, but a taint lifts only once two reads running
+don't give it, whatever else changed, as a links file's line goes.
+Placements may read it moments apart, so that guards little against a
+file written in place: write it whole, by renaming a new file into its
+place, so no read finds it short. A file refused, or one that can't be
+read, keeps the taints held, so a slip keeps work where it was kept;
+before any read of it could be taken, as when the node starts on one
+refused, no work goes to another machine, and none is made, until one
+can. A file taken away gives none, which is how its taints are lifted,
+so its folder is held to the same owners, and may be written by others
+only where it is sticky; a file gone from any other folder is refused,
+as is a link left pointing nowhere. Each change in that, and a file not
+there, is said in the node's journal once. A node older than the flag
+refuses to start with it.
 
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may
