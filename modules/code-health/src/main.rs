@@ -295,7 +295,7 @@ fn run(context: &Context) -> Result<(), Failure> {
                 });
                 if repo.under.is_empty() {
                     let since = Timestamp::now().as_second() - DAY;
-                    match git::merged(&repo.checkout, &repo.reference, since) {
+                    match git::merged(&repo.checkout, &repo.reference, since, merges::FEWEST_READ) {
                         Ok(merged) => {
                             if let Some((figure, named)) = merges::edit_to_merge(&merged) {
                                 health.figures.insert("edit-to-merge", figure);

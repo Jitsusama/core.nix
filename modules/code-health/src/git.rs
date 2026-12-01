@@ -111,13 +111,28 @@ pub fn files(
 }
 
 /// Each change merged into `reference`'s own line since `since`, in Unix
-/// seconds: each merge on its first-parent line, and the earliest author
-/// time of the commits it brought in. A change merged by a squash or a
+/// seconds, or its newest `fewest` when fewer merged since: each merge on
+/// its first-parent line, and the earliest author time of the commits it
+/// brought in. A change merged by a squash or a
 /// fast-forward leaves no merge, so it isn't counted. Each is titled by its
 /// body's first line, where a pull request's merge keeps the request's
 /// title, or by its subject when the body is empty.
-pub fn merged(checkout: &str, reference: &str, since: i64) -> Result<Vec<Merged>, String> {
-    let since = format!("--since=@{since}");
+pub fn merged(
+    checkout: &str,
+    reference: &str,
+    since: i64,
+    fewest: usize,
+) -> Result<Vec<Merged>, String> {
+    let lately = merges(checkout, reference, &format!("--since=@{since}"))?;
+    if lately.len() >= fewest {
+        return Ok(lately);
+    }
+    merges(checkout, reference, &format!("--max-count={fewest}"))
+}
+
+/// Each change merged into `reference`'s own line, of those `span`, a
+/// `git log` limit, gives.
+fn merges(checkout: &str, reference: &str, span: &str) -> Result<Vec<Merged>, String> {
     let format = "--format=%H%x09%ct%x09%P%x09%s%x09%b";
     let log = git(
         checkout,
@@ -126,7 +141,7 @@ pub fn merged(checkout: &str, reference: &str, since: i64) -> Result<Vec<Merged>
             "-z",
             "--first-parent",
             "--merges",
-            &since,
+            span,
             format,
             reference,
         ],
@@ -377,7 +392,7 @@ mod tests {
             ],
         );
         let checkout = path.to_str().expect("the folder's path isn't text");
-        let timed = merged(checkout, "main", START + 1_500).expect("the merges weren't read");
+        let timed = merged(checkout, "main", START + 1_500, 0).expect("the merges weren't read");
         assert_eq!(timed.len(), 1, "not one merge: {timed:?}");
         assert_eq!(
             (
@@ -393,10 +408,35 @@ mod tests {
             ["notes.md"],
             "the merge's files weren't what it brought, without main's meanwhile"
         );
-        let later = merged(checkout, "main", START + 6_000).expect("the merges weren't read");
+        let later = merged(checkout, "main", START + 6_000, 0).expect("the merges weren't read");
         assert!(
             later.is_empty(),
             "a merge before the day was read: {later:?}"
+        );
+        let quiet = merged(checkout, "main", START + 6_000, 2).expect("the merges weren't read");
+        assert_eq!(
+            quiet
+                .iter()
+                .map(|one| one.title.as_str())
+                .collect::<Vec<_>>(),
+            ["Show the change"],
+            "a quiet day didn't read the newest merges, and only merges, before it"
+        );
+        for (at, name) in [(7_000, "second"), (8_000, "third")] {
+            commit_at(path, at, &["checkout", "-q", "-b", name]);
+            commit_at(path, at, &[empty.as_slice(), &[name]].concat());
+            commit_at(path, at, &["checkout", "-q", "main"]);
+            let title = format!("Merge {name}");
+            commit_at(path, at, &["merge", "-q", "--no-ff", "-m", &title, name]);
+        }
+        let newest = merged(checkout, "main", START + 9_000, 2).expect("the merges weren't read");
+        assert_eq!(
+            newest
+                .iter()
+                .map(|one| one.title.as_str())
+                .collect::<Vec<_>>(),
+            ["Merge third", "Merge second"],
+            "a quiet day didn't read just its newest merges"
         );
     }
 
