@@ -188,14 +188,7 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         if bytes.is_empty() {
             break;
         }
-        // A line longer than is read at once is read past to its end, so
-        // what follows its cut is never taken for a line of its own.
         let unended = read.is_ok() && bytes.len() == LINE_READ && !bytes.ends_with(b"\n");
-        let passed = if unended {
-            read_past_line(&mut said).await
-        } else {
-            Ok(())
-        };
         let (line, cut) = kept(&bytes);
         bytes.clear();
         // The far end's words, its node's last line among them, are said
@@ -212,6 +205,14 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         } else if gone.is_none() && line.starts_with(GONE) {
             gone = Some(escaped);
         }
+        // A line longer than is read at once is read past to its end, once
+        // what was kept of it is said, so what follows its cut is never
+        // taken for a line of its own.
+        let passed = if unended {
+            read_past_line(&mut said).await
+        } else {
+            Ok(())
+        };
         if read.is_err() || passed.is_err() {
             break;
         }
@@ -401,6 +402,34 @@ mod tests {
                 "next".to_owned(),
             ],
             "a line past the most is said once, cut and marked, and the next whole"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cut_line_is_said_before_its_end_comes() {
+        // A pipe holding twice the most of a line, its end never written,
+        // as a writer that never ends one leaves it.
+        let (mut writer, reader) = tokio::io::duplex(LINE_MOST * 4);
+        tokio::io::AsyncWriteExt::write_all(&mut writer, &[b'a'; LINE_MOST * 2])
+            .await
+            .expect("the pipe takes the line");
+        let reading = tokio::spawn(turned_away(reader));
+
+        // Only a reading that keeps no more than the most of a line says it
+        // before its end: one keeping it whole waits on an end never sent.
+        let cut = format!("{} (cut)", "a".repeat(LINE_MOST));
+        let said = async {
+            while !crate::lines::said().contains(&cut) {
+                tokio::task::yield_now().await;
+            }
+        };
+        let in_time = tokio::time::timeout(Duration::from_secs(60), said).await;
+        reading.abort();
+        drop(writer);
+        assert!(
+            in_time.is_ok(),
+            "the cut line was said before its end: {:?}",
+            crate::lines::said()
         );
     }
 

@@ -2,6 +2,10 @@
 //! stream each way. SSH carries it ([`Ssh`]), or a provider's program for
 //! machines SSH can't reach, such as a cloud machine behind its provider's
 //! gateway ([`Program`]); [`Way`] is either, so one node links over both.
+//!
+//! Long because its tests, nearly half of it, stand in for each way a
+//! provider's program answers a dial and a release, each with its own
+//! script.
 
 use std::io;
 use std::process::Stdio;
@@ -728,8 +732,15 @@ mod tests {
     #[tokio::test]
     async fn a_release_given_up_on_has_said_its_words() {
         let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
         let way = Program {
-            program: provider(dir.path(), "echo 'freeing'\nexec sleep 600\n"),
+            program: provider(
+                dir.path(),
+                &format!(
+                    "echo $$ > '{}'\necho 'freeing'\nexec sleep 600\n",
+                    pid.display()
+                ),
+            ),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             worker: true,
@@ -748,6 +759,29 @@ mod tests {
             ["freeing"],
             "what it said before it was given up on is said once"
         );
+        let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
+        let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
+        assert!(
+            stopped.await.is_ok(),
+            "the program given up on was left running"
+        );
+    }
+
+    /// Yields until this process's child `pid` runs no longer: reaped
+    /// here, or already reaped by the runtime that spawned it. It asks the
+    /// kernel, so it needs no program the build may lack.
+    async fn until_stopped(pid: &str) {
+        use rustix::io::Errno;
+        use rustix::process::{Pid, WaitOptions, waitpid};
+        let raw = pid.parse().expect("the pid is a number");
+        let pid = Pid::from_raw(raw).expect("the pid is a process's");
+        loop {
+            match waitpid(Some(pid), WaitOptions::NOHANG) {
+                Ok(Some(_)) | Err(Errno::CHILD) => return,
+                Ok(None) => tokio::task::yield_now().await,
+                Err(error) => panic!("its state couldn't be read: {error}"),
+            }
+        }
     }
 
     #[tokio::test]
