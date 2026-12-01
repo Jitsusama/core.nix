@@ -2636,8 +2636,7 @@ impl<S: Store> End<S> {
         // the reading and the judgment it settles. That narrows the time a
         // session can park unseen to the reading's own, which settling
         // makes again where presence moved; it doesn't close it.
-        let told =
-            told_carries(self.worker.then(|| (self.store.clone(), self.here.clone()))).await;
+        let told = told_carries(self.worker.then(|| (self.store.clone(), self.here.clone()))).await;
         let standing = if self.worker {
             let Some(standing) = self.settled_reading().await else {
                 self.reading_gave_up(&told);
