@@ -2615,8 +2615,10 @@ impl<S: Store> End<S> {
         }
         // One read of the carries told judges every word, away from the
         // node's thread, as the reading is; only a worker's needs it. It
-        // comes before the reading, so nothing waits between the reading
-        // and the judgment it settles, where a session could park unseen.
+        // comes before the reading, so no read waits between the reading
+        // and the judgment it settles. That narrows the time a session can
+        // park unseen to the reading's own, which settling makes again
+        // where presence moved; it doesn't close it.
         let told = if self.worker {
             let (store, here) = (self.store.clone(), self.here.clone());
             tokio::task::spawn_blocking(move || store.told_carries_of(&here))
@@ -2627,6 +2629,18 @@ impl<S: Store> End<S> {
         };
         let standing = if self.worker {
             let Some(standing) = self.settled_reading().await else {
+                // The reading's giving up is said as it gives up; carries
+                // unread with it are said here, as often as words left
+                // unjudged are.
+                if let Err(error) = &told
+                    && self.unjudged.is_multiple_of(UNSETTLED_SAID_EVERY)
+                {
+                    eprintln!(
+                        "couldn't read the carries this machine's node told of either, so \
+                         {}'s unkept wait for the next look: {error}",
+                        self.other
+                    );
+                }
                 // Its own back-off grows too, so a reading that gives up
                 // isn't made again at every other look.
                 self.unjudged = self.unjudged.saturating_add(1);
