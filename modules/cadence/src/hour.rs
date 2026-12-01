@@ -180,7 +180,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     }
     let (asking, owners) = switches(&home, &mut measures);
     if !realms.is_empty() {
-        read_realms(&mut measures, realms, to, &state_home, now);
+        read_realms(&mut measures, realms, to, &state_home);
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
@@ -231,8 +231,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     };
     // Each line and the card go to a session the mesh reaches, a gone
     // owner's passed on.
-    let presences = mesh.all();
-    let reached = reaching(&mesh, &presences, now);
+    let reading = Reading::of(&mesh);
+    let reached = reaching(&mesh, &reading);
     let ledger_at = folder.join("findings.jsonl");
     // Judged from the ledger as it stands before the lock, since judging
     // runs git and systemctl, and `cadence owe --done` waits on the lock
@@ -273,7 +273,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // wake its owner a second time and count against collaboration as a
     // question of nobody's. Every other line waits on the card.
     let whom = |owner: &str, text: &str| {
-        let over = orchestrator_of(&presences, owner, now);
+        let over = orchestrator_of(&reading.presences, owner, reading.at);
         put::reach(owner, text, &reached, over.as_deref(), to)
     };
     let asks = put::asks(told);
@@ -337,7 +337,6 @@ fn read_realms(
     realms: &[String],
     to: Option<&str>,
     state_home: &Path,
-    now: i64,
 ) {
     let answers: Vec<String> = realms
         .iter()
@@ -355,6 +354,10 @@ fn read_realms(
             (realm.clone(), answer)
         })
         .collect();
+    // The cells are judged at the moment their sessions were read, as
+    // the mesh is at its own reading, not at the hour's start minutes
+    // before.
+    let now = now_ms() / 1000;
     let fallback = to.unwrap_or_default();
     let quests = quests();
     // The kit's reader, which every tool matching mycelium's names shares.
@@ -1137,13 +1140,36 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
     }
 }
 
+/// The mesh's presences as read, and the moment they were, in seconds,
+/// which they are judged at. Not at the hour's start: the measures are
+/// gathered first, and on 1 December that took 7 minutes 40: a presence
+/// written again meanwhile, as a session's is while it runs, read as
+/// stamped past the five minutes a clock may run ahead, and four owners
+/// were passed on as sessions the mesh can't reach.
+struct Reading {
+    presences: Vec<Presence>,
+    at: i64,
+}
+
+impl Reading {
+    fn of(mesh: &Mesh) -> Self {
+        let presences = mesh.all();
+        Self {
+            presences,
+            at: now_ms() / 1000,
+        }
+    }
+}
+
 /// Whether the mesh reaches the session going by an address, as
-/// `put::reaches` reads it from `presences`, one of this machine's by
-/// `reachable` in this boot. While a pi host resumes, its sessions' pids
-/// are dead until their presences are written again, so each of this
-/// machine's sessions not ended is reached: a line passed on stays asked,
-/// and its owner wouldn't be asked it while it's red (#7498's round, F70).
-fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
+/// `put::reaches` reads it from the `reading`'s presences at its moment,
+/// one of this machine's by `reachable` in this boot. While a pi host
+/// resumes, its sessions' pids are dead until their presences are written
+/// again, so each of this machine's sessions not ended is reached: a line
+/// passed on stays asked, and its owner wouldn't be asked it while it's
+/// red (#7498's round, F70).
+fn reaching<'a>(mesh: &Mesh, reading: &'a Reading) -> impl Fn(&str) -> bool + 'a {
+    let (presences, now) = (&reading.presences, reading.at);
     let resuming = measures::resuming(measures::hosts_started(now).as_deref(), now);
     // A boot that couldn't be read is said as none, which `reached_here`
     // takes as every session here reached but those that said they ended,
@@ -1404,6 +1430,34 @@ mod tests {
             !reached("HERE01", &presences, "here", now, false, dead)
                 && reached("HERE01", &presences, "here", now, false, alive),
             "with no host resuming, a session here wasn't judged as its pid says"
+        );
+    }
+
+    #[test]
+    fn a_session_is_reached_by_its_presence_as_it_stands_when_read() {
+        let dir = tempfile::tempdir().expect("a folder for the mesh");
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        let folder = dir.path().join("mesh-workflow/presence");
+        fs::create_dir_all(&folder).expect("the presence folder");
+        // Written just now, as a busy session's is again and again while
+        // the hour gathers its measures.
+        let presence = serde_json::json!({
+            "session": "s1", "addresses": ["BUSY01"], "state": "busy",
+            "machine": "another machine", "at": Timestamp::now().to_string(),
+            "orchestratedBy": "ORCH01",
+        });
+        fs::write(folder.join("s1.json"), presence.to_string()).expect("the presence");
+        let reading = Reading::of(&mesh);
+        assert!(
+            reaching(&mesh, &reading)("BUSY01"),
+            "a session busy as it was read wasn't reached"
+        );
+        assert_eq!(
+            orchestrator_of(&reading.presences, "BUSY01", reading.at).as_deref(),
+            Some("ORCH01"),
+            "a session busy as it was read wasn't said to be orchestrated as it says"
         );
     }
 
