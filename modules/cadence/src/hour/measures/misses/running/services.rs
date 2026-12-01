@@ -155,8 +155,8 @@ pub(super) const SCOPES: [&str; 2] = ["--system", "--user"];
 /// runs under that manager, which gives it its own environment, so it
 /// reads the same where nothing sets either for cadence alone.
 pub(super) fn state_folders(var: impl Fn(&str) -> Option<String>) -> [Option<String>; 2] {
-    let account = var("XDG_STATE_HOME")
-        .or_else(|| var("HOME").map(|home| format!("{home}/.local/state")));
+    let account =
+        var("XDG_STATE_HOME").or_else(|| var("HOME").map(|home| format!("{home}/.local/state")));
     [Some("/var/lib".to_owned()), account]
 }
 

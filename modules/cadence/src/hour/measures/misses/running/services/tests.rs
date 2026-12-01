@@ -9,8 +9,8 @@ const COREUTILS: &str = "/nix/store/55555555555555555555555555555555-coreutils-9
 const BASH: &str = "/nix/store/22222222222222222222222222222222-bash-5.3";
 const STARTS: &str = "/nix/store/33333333333333333333333333333333-starts-its-link";
 /// A build a node took, and the one a lock bump past the take names.
-const TOOK: &str = "/nix/store/44444444444444444444444444444444-mycelium-0.1.0";
-const BUMPED: &str = "/nix/store/55555555555555555555555555555555-mycelium-0.1.0";
+const TOOK: &str = "/nix/store/66666666666666666666666666666666-mycelium-0.1.0";
+const BUMPED: &str = "/nix/store/77777777777777777777777777777777-mycelium-0.1.0";
 
 #[test]
 fn each_scope_reads_its_own_state_folder() {
