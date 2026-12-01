@@ -77,8 +77,8 @@ pub const GRACE: u64 = 10 * 60;
 /// fetches main only once.
 pub const ASK_AGAIN: u64 = 30;
 
-/// Whether the last [`waiting`] held its change for its turn, which
-/// [`in_turn`] reads to know whether to ask again.
+/// Whether the last ask held its change for its turn, as [`hold`] marks
+/// it, which [`ready_in_turn`] reads to know whether to ask again.
 static HELD: AtomicBool = AtomicBool::new(false);
 
 /// What the last hold said, up to how long it has left, so asking again
@@ -106,14 +106,53 @@ pub fn in_turn<T>(
     }
 }
 
-/// Forgets whether a change was held, before it asks.
-pub fn forget_held() {
-    HELD.store(false, Ordering::Relaxed);
+/// Asks `ready` as [`in_turn`] does, reading whether each ask was held
+/// from what [`hold`] marked during it, so a change held for an earlier
+/// gate or for a reader of the kit asks again until its turn ends. A wait
+/// that ends at `longest` still held says so, since its last hold's words
+/// were said long before and the caller would read only a failure.
+pub fn ready_in_turn<T>(
+    mut ready: impl FnMut() -> T,
+    wait: &mut dyn FnMut(u64),
+    longest: u64,
+) -> T {
+    let said = in_turn(
+        || {
+            HELD.store(false, Ordering::Relaxed);
+            ready()
+        },
+        &|| HELD.load(Ordering::Relaxed),
+        wait,
+        longest,
+    );
+    if HELD.load(Ordering::Relaxed) {
+        eprintln!(
+            "merge-net: this one waited {} minutes, as long as a hold lasts, and is still \
+             held; ask again, or merge what holds it first",
+            longest / 60
+        );
+    }
+    said
 }
 
-/// Whether the last ask held its change for its turn.
-pub fn was_held() -> bool {
-    HELD.load(Ordering::Relaxed)
+/// Marks this ask as held for its turn, for [`ready_in_turn`], and says
+/// whether `why` differs from the hold said before, up to how long it has
+/// left, so asking again says a hold once rather than each time.
+pub fn hold(why: &str) -> bool {
+    HELD.store(true, Ordering::Relaxed);
+    let hold = why
+        .split("; this one waits")
+        .next()
+        .unwrap_or(why)
+        .to_owned();
+    let mut said = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *said == hold {
+        return false;
+    }
+    *said = hold;
+    true
 }
 
 /// A gate going now, as nix-offload said it.
@@ -532,15 +571,15 @@ pub fn waits_to_run(commit: &str) -> Option<String> {
         return None;
     }
     let waits_from = Waited::read(&crate::waited::file()).since(patch.as_deref(), &here, None, now);
-    queue
-        .holds(
-            patch.as_deref(),
-            &ours,
-            &crates,
-            now,
-            now.saturating_sub(waits_from),
-        )
-        .map(|(said, _)| said)
+    let (said, _) = queue.holds(
+        patch.as_deref(),
+        &ours,
+        &crates,
+        now,
+        now.saturating_sub(waits_from),
+    )?;
+    hold(&said);
+    Some(said)
 }
 
 /// Keep `now` in `file` as when the change `patch` in `tree` was first
@@ -626,20 +665,9 @@ pub fn waiting(head: &str, passes: &[&str], files: &[String]) -> bool {
     let Some((why, shared)) = waits(head, passes, files) else {
         return false;
     };
-    HELD.store(true, Ordering::Relaxed);
-    let hold = why
-        .split("; this one waits")
-        .next()
-        .unwrap_or(&why)
-        .to_owned();
-    let mut said = SAID
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if *said != hold {
+    if hold(&why) {
         eprintln!("{why}");
-        *said = hold;
     }
-    drop(said);
     crate::answers::keep(head, crate::answers::Verdict::Hold, &shared);
     true
 }

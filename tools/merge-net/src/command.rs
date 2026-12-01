@@ -27,7 +27,7 @@ pub enum Asked {
     /// Say whether the change runs VM tests before it merges.
     Needs { base: String },
     /// Say whether a commit may merge, with `wait` waiting out a hold for
-    /// an earlier gate's turn rather than ending on it.
+    /// an earlier gate's turn, or a kit reader's, rather than ending on it.
     Ready { commit: String, wait: bool },
     /// Say where the net is.
     Status,
@@ -118,12 +118,12 @@ fn ready() -> Help {
     )
     .example(
         "merge-net ready --wait $(git rev-parse HEAD)",
-        "waits out an earlier gate's turn, then says",
+        "waits out its turn behind an earlier change, then says",
     )
     .argument("COMMIT", "the head about to merge")
     .option(
         "--wait",
-        "waits out a hold for an earlier gate's turn, asking again every 30 s",
+        "waits out a hold for its turn, asking again every 30 s",
     )
     .exit(
         Exit::Failed,

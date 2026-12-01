@@ -491,3 +491,37 @@ fn a_hold_that_never_ends_is_waited_on_no_longer_than_the_longest() {
         "a hold that never ended was waited on past the longest"
     );
 }
+
+/// The only test that marks a hold, since the mark is the process's own:
+/// held through `hold` for two asks, as `waiting` and `waits_to_run` mark
+/// one, `ready_in_turn` asks a third time and then goes, which fails if a
+/// hold marks nothing (one ask) or the mark outlives its ask (every ask
+/// to the longest).
+#[test]
+fn a_change_held_as_a_hold_marks_it_asks_again_until_no_hold_is_marked() {
+    let asks = std::cell::Cell::new(0);
+    let mut waits = Vec::new();
+    let fresh = std::cell::RefCell::new(Vec::new());
+    ready_in_turn(
+        || {
+            asks.set(asks.get() + 1);
+            if asks.get() <= 2 {
+                let left = 15 - asks.get();
+                let why = format!("an earlier gate holds it; this one waits at most {left} more");
+                fresh.borrow_mut().push(hold(&why));
+            }
+        },
+        &mut |seconds| waits.push(seconds),
+        10 * ASK_AGAIN,
+    );
+    assert_eq!(
+        (asks.get(), waits),
+        (3, vec![ASK_AGAIN, ASK_AGAIN]),
+        "a change held twice through hold wasn't asked again until its hold ended"
+    );
+    assert_eq!(
+        fresh.into_inner().last(),
+        Some(&false),
+        "the same hold with less time left was said again"
+    );
+}
