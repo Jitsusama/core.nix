@@ -2,10 +2,12 @@
 # folder's; its opening comment says what each kind of check proves.
 {
   account,
+  bareNixos,
   holds,
   lib,
   onLinux,
   pkgs,
+  self,
   workstation,
   ...
 }:
@@ -74,4 +76,56 @@ onLinux {
         fi
         touch $out
       '';
+
+  # necromass takes a process for a pi host, while a roster is torn, by its
+  # command line alone, which pi's host.nix writes: so each host's and
+  # conversation's unit line is run, with a node that writes down its own
+  # command line, with the harness's .mjs installed and then its .ts alone,
+  # and necromass is asked of each (tests/pi-hosts-are-known-to-necromass.py).
+  pi-hosts-are-known-to-necromass =
+    let
+      # Writes its command line as /proc holds it, each word ended by a NUL.
+      node = pkgs.writeShellScriptBin "node" ''printf '%s\0' "$0" "$@" > "$CMDLINE"'';
+      # A runtime's proof as the harness's host-prove writes it, built from
+      # nothing, since only its being named is read here.
+      proof = builtins.toFile "pi-host-proof.json" (
+        builtins.toJSON {
+          kind = "pi-host-runtime-proof";
+          version = 1;
+          harness = "0000000000000000000000000000000000000000";
+          files = 14;
+          cases = 71;
+          provenAt = "2026-11-10T11:00:00.000Z";
+          runtime = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
+        }
+      );
+      someone = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama.pi.hosts.one = {
+            inherit proof;
+            pi = "${pkgs.emptyDirectory}/pi";
+            node = lib.getExe node;
+          };
+        }
+      ]);
+      inherit (someone.systemd.user) services;
+      starting = lib.filter (
+        name: lib.hasPrefix "pi-host-one-" name || lib.hasPrefix "pi-conversation-one-" name
+      ) (lib.attrNames services);
+      # systemd makes its doubled $ and % single before it runs the line.
+      lineOf =
+        name:
+        lib.replaceStrings [ "$$" "%%" ] [ "$" "%" ] (
+          lib.head (lib.toList services.${name}.Service.ExecStart)
+        );
+    in
+    assert lib.length starting == 4;
+    pkgs.runCommandLocal "pi-hosts-are-known-to-necromass" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+      python3 ${./tests/pi-hosts-are-known-to-necromass.py} \
+        ${./necromass.py} \
+        ${lib.escapeShellArg someone.jitsusama.pi-packages.root} \
+        ${lib.escapeShellArgs (map lineOf starting)}
+      touch $out
+    '';
 }
