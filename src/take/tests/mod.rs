@@ -103,8 +103,10 @@ impl Stood {
 /// A machine's places, with stand-ins for nix that say what they were
 /// asked: its `nix-store` fetches any path but one naming `unfetched`,
 /// making the root it is asked to hold one by, and its `nix` finds any
-/// signed but one naming `unsigned`, each refusing in words of its own. Its `nix-store` fetches a path naming
-/// `slow` only once its fifo `held` has been written and let go. Its
+/// signed but one naming `unsigned`, each refusing in words of its
+/// own. Its `nix-store` fetches a path naming `slow`, held apart for
+/// its check, only once its fifo `held` has been written and let go,
+/// and roots it after without a wait. Its
 /// `nix` finds a path naming `stranger` signed by a key it trusts, and
 /// not by the one key it is asked of alone, the node's own. It
 /// describes a path naming `added` as content-addressed, as an older
@@ -122,7 +124,7 @@ fn stood() -> Stood {
              echo 'warning: trying the cache' >&2; \
              echo \"error: path '$last' is required, but there is no substituter that can \
              build it\" >&2; exit 1;; \
-             *slow*) cat '{held}' > /dev/null;; esac\n\
+             *mycelium.fetched*slow*) cat '{held}' > /dev/null;; esac\n\
              case \"$1\" in --add-root) ln -sfn \"$last\" \"$2\";; esac\n"
         ),
     );
