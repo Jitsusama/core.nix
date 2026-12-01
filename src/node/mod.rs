@@ -20437,7 +20437,7 @@ esac
         // FERRY1 started once the node ran, so the node learns of it on a
         // turn of its own; an order asked before then finds no session by
         // that name.
-        listed_as(socket.clone(), "s-ferry", stands).await;
+        listed_as(socket.clone(), "s-ferry", super::stands).await;
         let order = |address: &str, said: Value| {
             ask(
                 socket.clone(),
