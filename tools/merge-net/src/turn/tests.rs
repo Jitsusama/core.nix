@@ -561,3 +561,22 @@ fn a_change_that_goes_after_a_hold_was_marked_is_asked_once() {
         "a change that went after a hold was marked was asked again"
     );
 }
+
+/// A hold said first where no line is kept, as boarding or running again
+/// says a kit reader's, still keeps its one line when `waiting` meets it,
+/// and only one however often it's asked.
+#[test]
+fn a_hold_said_elsewhere_first_is_still_kept_once() {
+    let _alone = alone();
+    let why = "a reader of the kit at 0123abc goes first; this one waits at most 8 more";
+    hold(why);
+    let kept = [
+        first_kept(why),
+        first_kept("a reader of the kit at 0123abc goes first; this one waits at most 7 more"),
+    ];
+    assert_eq!(
+        kept,
+        [true, false],
+        "a hold said before it was kept wasn't kept, or was kept again"
+    );
+}

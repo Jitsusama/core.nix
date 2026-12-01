@@ -18,6 +18,11 @@ static HELD: AtomicBool = AtomicBool::new(false);
 /// says a hold once rather than each time.
 static SAID: Mutex<String> = Mutex::new(String::new());
 
+/// What the last hold kept in answers.jsonl said, apart from [`SAID`],
+/// since boarding and running again say a hold they keep no line for, and
+/// a later ask held the same way must still keep its one.
+static KEPT: Mutex<String> = Mutex::new(String::new());
+
 /// Asks `ready` until it ends other than held for its turn, as `held` says
 /// after each ask, waiting [`ASK_AGAIN`] seconds through `wait` between
 /// asks. A hold ends by itself within `PATIENCE` and `GRACE` (`turn.rs`),
@@ -81,17 +86,29 @@ pub fn went() {
 /// left, so asking again says a hold once rather than each time.
 pub fn hold(why: &str) -> bool {
     HELD.store(true, Ordering::Relaxed);
+    first_in(&SAID, why)
+}
+
+/// Whether `why` differs from the hold last kept in answers.jsonl, up to
+/// how long it has left, so a hold is kept once however often it's asked.
+pub fn first_kept(why: &str) -> bool {
+    first_in(&KEPT, why)
+}
+
+/// Whether `why`, up to how long it has left, differs from what `last`
+/// holds, which it then holds.
+fn first_in(last: &Mutex<String>, why: &str) -> bool {
     let hold = why
         .split("; this one waits")
         .next()
         .unwrap_or(why)
         .to_owned();
-    let mut said = SAID
+    let mut last = last
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if *said == hold {
+    if *last == hold {
         return false;
     }
-    *said = hold;
+    *last = hold;
     true
 }
