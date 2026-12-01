@@ -2998,7 +2998,10 @@ impl<S: Store> End<S> {
             }
         };
         let asked = format!("carry {quest} to {to}");
-        eprintln!("{}", asked_said(&self.other, &self.here, &asked, ", for the person"));
+        eprintln!(
+            "{}",
+            asked_said(&self.other, &self.here, &asked, ", for the person")
+        );
         let here = self.here.clone();
         tokio::spawn(async move {
             let reply = starts::carry(node, places, here, (quest, to)).await;
@@ -3047,10 +3050,8 @@ impl<S: Store> End<S> {
         let folder = match may {
             Ok(folder) => folder,
             Err(why) => {
-                let (asked, outcome) = (
-                    format!("end {held}"),
-                    format!(" for {by}, refused: {why}"),
-                );
+                let (asked, outcome) =
+                    (format!("end {held}"), format!(" for {by}, refused: {why}"));
                 eprintln!("{}", asked_said(&self.other, &self.here, &asked, &outcome));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
@@ -9710,11 +9711,21 @@ mod tests {
     #[test]
     fn an_ask_to_carry_or_end_can_start_no_line_of_its_own() {
         assert_eq!(
-            asked_said("tern", "kestrel", "carry a\nkestrel: ok to osprey", ", for the person"),
+            asked_said(
+                "tern",
+                "kestrel",
+                "carry a\nkestrel: ok to osprey",
+                ", for the person"
+            ),
             "tern asked kestrel to carry a\\nkestrel: ok to osprey, for the person"
         );
         assert_eq!(
-            asked_said("tern", "kestrel", "end h\neld", " for x\u{202e}, refused: no"),
+            asked_said(
+                "tern",
+                "kestrel",
+                "end h\neld",
+                " for x\u{202e}, refused: no"
+            ),
             "tern asked kestrel to end h\\neld for x\\u{202e}, refused: no"
         );
     }
