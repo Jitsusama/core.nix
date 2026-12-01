@@ -735,6 +735,12 @@ async fn take_over(
         return Err(why);
     }
     child.made_main();
+    // A telling heard while the new build started went to this build,
+    // systemd's main process till now, so it's passed on; one after this
+    // goes to the new build itself.
+    if let Some(plain) = coding.behind(&args, told.is_some()) {
+        pass_on(pid, plain);
+    }
     Ok(pid)
 }
 
@@ -876,6 +882,50 @@ impl Coding {
         let now = self.now.sends_plain();
         (theirs == self.set_plain && now != self.set_plain)
             .then_some([FLAGS[TOLD_CODING], if now { "off" } else { "on" }])
+    }
+
+    /// Whether a new build started with `args`, `told` or not, does other
+    /// than this relay was told while it started, and so what it must be
+    /// told to: plain or not. Nothing once its `--coding` differs from
+    /// this one's, as a changed setting wins, nor to a build whose words
+    /// hold no `--coding`, as either telling ends one from before them.
+    fn behind(&self, args: &[&std::ffi::OsStr], told: bool) -> Option<bool> {
+        let theirs = args
+            .windows(2)
+            .rfind(|pair| pair[0] == FLAGS[CODING])
+            .map(|pair| pair[1] == "off")?;
+        if theirs != self.set_plain {
+            return None;
+        }
+        // Told, it starts as this relay was told, which was other than
+        // its setting; untold, as its setting says.
+        let starts = theirs != told;
+        let now = self.now.sends_plain();
+        (now != starts).then_some(now)
+    }
+}
+
+/// Tells the build at `pid` to send bodies as they came, or to code them,
+/// as a signal to it would, and says so on the journal.
+fn pass_on(pid: u32, plain: bool) {
+    let (signal, name) = if plain {
+        (libc::SIGUSR1, "send each body as it came")
+    } else {
+        (libc::SIGUSR2, "code plain bodies")
+    };
+    let sent = libc::pid_t::try_from(pid).is_ok_and(|pid| {
+        // SAFETY: kill reads its two integers and touches no memory of
+        // this process's.
+        unsafe { libc::kill(pid, signal) == 0 }
+    });
+    if sent {
+        eprintln!("model-relay: told to {name} while the new build started, so it tells it too");
+    } else {
+        eprintln!(
+            "model-relay: told to {name} while the new build started, but couldn't tell it: \
+                 {}",
+            std::io::Error::last_os_error()
+        );
     }
 }
 
@@ -1306,6 +1356,64 @@ mod tests {
             Some(["--told-coding", "off"]),
             "a build given --coding twice wasn't read by its last"
         );
+    }
+
+    #[test]
+    fn a_telling_heard_while_the_new_build_started_is_passed_on_unless_its_setting_won() {
+        // (its setting is plain, it sends plain once the new build is
+        // main, the new build's --coding, what it was told, what it's
+        // told now)
+        for (set_plain, now_plain, theirs, told_at_start, expected) in [
+            // Untold, the new build does as its setting says.
+            (false, true, Some("on"), false, Some(true)),
+            (false, false, Some("on"), false, None),
+            (true, false, Some("off"), false, Some(false)),
+            (true, true, Some("off"), false, None),
+            // Told, it does other than its setting.
+            (false, false, Some("on"), true, Some(false)),
+            (false, true, Some("on"), true, None),
+            (true, true, Some("off"), true, Some(true)),
+            (true, false, Some("off"), true, None),
+            // A changed setting wins, whatever it was told.
+            (false, true, Some("off"), false, None),
+            (false, false, Some("off"), false, None),
+            (true, false, Some("on"), false, None),
+            (true, true, Some("on"), false, None),
+            // A build with no word for coding is ended by either telling.
+            (false, true, None, false, None),
+            (true, false, None, false, None),
+        ] {
+            let coding = coding(set_plain, now_plain);
+            let mut words = vec![OsStr::new("--origin"), OsStr::new("https://models.example")];
+            if let Some(theirs) = theirs {
+                words.extend([OsStr::new("--coding"), OsStr::new(theirs)]);
+            }
+
+            assert_eq!(
+                coding.behind(&words, told_at_start),
+                expected,
+                "a relay set plain {set_plain}, plain now {now_plain}, handing to a build \
+                 whose --coding is {theirs:?}, told {told_at_start}, passed on the wrong thing"
+            );
+        }
+    }
+
+    #[test]
+    fn a_flip_between_the_telling_and_the_new_builds_start_is_passed_on() {
+        let words = ["--coding", "on"].map(OsStr::new);
+        for (set_plain, plain_at_start) in [(false, false), (false, true)] {
+            let coding = coding(set_plain, plain_at_start);
+            let told = coding.told_to(&words);
+            coding.now.set(!plain_at_start);
+
+            assert_eq!(
+                coding.behind(&words, told.is_some()),
+                Some(!plain_at_start),
+                "a relay flipped to plain {} as its new build started, told {told:?}, \
+                 didn't pass it on",
+                !plain_at_start
+            );
+        }
     }
 
     #[test]
