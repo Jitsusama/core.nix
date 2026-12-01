@@ -323,6 +323,9 @@ pub struct Sources {
     /// Whether how busy its processors are is counted from what its system
     /// says. Unlike its other facts the count moves with the work beside
     /// it, so a machine measured to stand in for another leaves it unsaid.
+    /// A caller measuring the machine it runs on keeps it as
+    /// [`Sources::here`] sets it: false drops the count from what the
+    /// machine says, and nothing says it was dropped.
     pub busy: bool,
 }
 
@@ -362,6 +365,16 @@ impl Sources {
             procs: "/nowhere/proc".into(),
             cgroups: "/nowhere/cgroup".into(),
             busy: false,
+        }
+    }
+
+    /// What `declared` declares, and otherwise nothing beyond the machine
+    /// itself, as [`Sources::nowhere`] says.
+    #[cfg(test)]
+    pub(crate) fn declaring(declared: PathBuf) -> Self {
+        Self {
+            declared: Some(declared),
+            ..Self::nowhere()
         }
     }
 }

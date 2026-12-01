@@ -1026,21 +1026,21 @@ async fn asked_of(
     }
 }
 
-/// Where this machine's declaration is read from: the node's file, for a
+/// Where this machine's facts are read from: the node's own sources, for a
 /// link it keeps, so both say the machine alike; the node itself, for a
-/// link another machine dialled; the account's own file for a link with no
+/// link another machine dialled; the account's own for a link with no
 /// node behind it, which says only facts.
 fn declared_of(starting: Option<&Starting>) -> Declaring {
     match starting {
-        None => Declaring::File(crate::place::declared(), None, None),
+        None => Declaring::Sources(Box::new(facts::Sources::here()), None, None),
         Some(Starting {
-            declared: Some(file),
+            sources: Some(sources),
             kit,
             saturation,
             ..
-        }) => Declaring::File(file.clone(), kit.clone(), saturation.clone()),
+        }) => Declaring::Sources(Box::new(sources.clone()), kit.clone(), saturation.clone()),
         Some(Starting {
-            declared: None,
+            sources: None,
             node,
             ..
         }) => Declaring::Node(node.clone()),
@@ -1075,13 +1075,13 @@ async fn measured_by(node: &std::path::Path) -> Option<Machine> {
         .flatten()
 }
 
-/// Where an end of a link reads what its machine declares.
+/// Where an end of a link measures its machine and what it declares.
 enum Declaring {
-    /// From this file, with the realm's kit as the node was given it, if
-    /// it was given one, and the node's judgement of saturation, if a
-    /// node keeps the link.
-    File(
-        PathBuf,
+    /// Measured here from these sources, with the realm's kit as the node
+    /// was given it, if it was given one, and the node's judgement of
+    /// saturation, if a node keeps the link.
+    Sources(
+        Box<facts::Sources>,
         Option<hold::start::Kit>,
         Option<Arc<crate::placement::Saturation>>,
     ),
@@ -1493,7 +1493,8 @@ struct End<S> {
     /// moving has said again at once rather than with the next minute's
     /// keep.
     health: OwnHealth,
-    /// Where what this machine's configuration declares is read from.
+    /// Where this machine, and what its configuration declares, are
+    /// measured from.
     declared: Declaring,
     /// What the other machine last declared, kept through a short silence
     /// about it.
@@ -3293,9 +3294,9 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         let (here, realm) = (self.here.clone(), self.realm.clone());
-        let (declared, kit, saturation) = match &self.declared {
-            Declaring::File(file, kit, saturation) => {
-                (Some(file.clone()), kit.clone(), saturation.clone())
+        let (sources, kit, saturation) = match &self.declared {
+            Declaring::Sources(sources, kit, saturation) => {
+                ((**sources).clone(), kit.clone(), saturation.clone())
             }
             Declaring::Node(node) => match measured_by(node).await {
                 // The node answered, so a machine declaring nothing truly
@@ -3306,17 +3307,20 @@ impl<S: Store> End<S> {
                 }
                 // Nothing the account's files declare is said for it:
                 // anything running as the account could have written them.
-                None => (None, None, None),
+                None => (
+                    facts::Sources {
+                        declared: None,
+                        ..facts::Sources::here()
+                    },
+                    None,
+                    None,
+                ),
             },
         };
         // A file read here answers at once, so a machine whose file declares
         // nothing, or can't be read, truly declares nothing; only a node too
         // slow to answer leaves the far end keeping what it last declared.
-        let read_its_file = declared.is_some();
-        let sources = facts::Sources {
-            declared,
-            ..facts::Sources::here()
-        };
+        let read_its_file = sources.declared.is_some();
         let machine = tokio::task::spawn_blocking(move || {
             let mut machine = facts::measure_in(&here, &realm, &sources);
             machine.declares_nothing = read_its_file && machine.declared.is_none();
@@ -6941,7 +6945,7 @@ mod tests {
             steers: dir.path().join("steer"),
             parked: dir.path().join("parked"),
             health: Some(slot.subscribe()),
-            declared: Some(dir.path().join("declared.json")),
+            sources: Some(facts::Sources::declaring(dir.path().join("declared.json"))),
             kit: None,
             saturation: None,
             lender: None,
@@ -7108,7 +7112,7 @@ mod tests {
             steers: dir.join("steer"),
             parked: dir.join("parked"),
             health: None,
-            declared: Some(dir.join("declared.json")),
+            sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
             kit: None,
             saturation,
             lender: None,
@@ -7152,7 +7156,7 @@ mod tests {
             steers: dir.join("steer"),
             parked: dir.join("parked"),
             health: None,
-            declared: Some(dir.join("declared.json")),
+            sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
             kit: Some(kit),
             saturation: None,
             lender: None,
@@ -7391,7 +7395,7 @@ mod tests {
             steers: dir.join("steer"),
             parked: dir.join("parked"),
             health: None,
-            declared: None,
+            sources: None,
             kit: None,
             saturation: None,
             lender: None,
@@ -7840,7 +7844,7 @@ mod tests {
             steers: dir.join("steer"),
             parked: dir.join("parked"),
             health: None,
-            declared: None,
+            sources: None,
             kit: None,
             saturation: None,
             lender: None,
@@ -8606,7 +8610,7 @@ mod tests {
             steers: dir.path().join("steer"),
             parked: dir.path().join("parked"),
             health: None,
-            declared: None,
+            sources: None,
             kit: None,
             saturation: None,
             lender: None,
@@ -8685,7 +8689,7 @@ mod tests {
             steers: dir.path().join("steer"),
             parked: dir.path().join("parked"),
             health: None,
-            declared: None,
+            sources: None,
             kit: None,
             saturation: None,
             lender: None,
@@ -8874,7 +8878,7 @@ mod tests {
             steers: dir.path().join("steer"),
             parked: dir.path().join("parked"),
             health: None,
-            declared: None,
+            sources: None,
             kit: None,
             saturation: None,
             lender: None,
@@ -9614,7 +9618,7 @@ mod tests {
             steers: dir.path().join("steer"),
             parked: dir.path().join("parked"),
             health: None,
-            declared: Some(declared),
+            sources: Some(facts::Sources::declaring(declared)),
             kit: None,
             saturation: None,
             lender: None,
@@ -11099,7 +11103,7 @@ mod tests {
             steers: dir.join("inboxes"),
             parked: dir.join("parked"),
             health: None,
-            declared: Some(dir.join("declared.json")),
+            sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
             kit: None,
             saturation: None,
             lender: None,

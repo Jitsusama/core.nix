@@ -1529,6 +1529,11 @@ pub struct Given {
     /// It says this to its realm as [`facts::Machine::fences_held`], so
     /// what it says and what it does are one value.
     pub fences_held: bool,
+    /// Whether it counts how busy its machine's processors are, as a
+    /// node measuring the machine it runs on does. The count moves with
+    /// whatever else runs there, so a node standing in for another
+    /// machine, as a test's does on its builder, leaves it unsaid.
+    pub counts_busy: bool,
     /// How it keeps the refusals of links whose way in turned it away.
     pub refusals: Refusals,
     /// This machine's sessions' steer inboxes.
@@ -3011,6 +3016,8 @@ struct Shared<S> {
     /// Whether it starts an agent's held session through its fence's
     /// launcher, as it says it does.
     fences_held: bool,
+    /// Whether it counts how busy its machine's processors are.
+    counts_busy: bool,
     /// Whether the sessions it starts run as an account of their own,
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
@@ -3241,6 +3248,7 @@ impl<S: Clone> Clone for Shared<S> {
             updater: self.updater.clone(),
             starter: self.starter.clone(),
             fences_held: self.fences_held,
+            counts_busy: self.counts_busy,
             starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
@@ -4743,6 +4751,7 @@ impl<S: Store> Shared<S> {
             sharing,
             starter,
             fences_held,
+            counts_busy,
             refusals,
             steers,
             waiting,
@@ -4851,6 +4860,7 @@ impl<S: Store> Shared<S> {
             realm: hello.realm,
             starter: starter.map(Arc::new),
             fences_held,
+            counts_busy,
             starts_apart,
             asks: Asks::default(),
             said,
@@ -5932,15 +5942,13 @@ impl<S: Store> Shared<S> {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
             taken: self.builds.kept.clone(),
+            busy: self.counts_busy,
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
-        // two judge this machine by the same pressure. How busy its
-        // processors are is counted from the kernel's own count alone, so
-        // a stand-in for its folder, as a test's, leaves it unsaid.
+        // two judge this machine by the same pressure.
         if let Processes::Folder(procs) = self.processes.kernel() {
             sources.procs.clone_from(procs);
-            sources.busy = procs.as_path() == Path::new("/proc");
         }
         sources
     }
@@ -6816,7 +6824,7 @@ impl<S: Store> Shared<S> {
             steers: self.steers.clone(),
             parked: self.parked.clone(),
             health: Some(self.health.subscribe()),
-            declared: Some(self.declared.clone()),
+            sources: Some(self.sources()),
             kit: self.given_kit().cloned(),
             saturation: Some(self.saturation.clone()),
             lender: self.lender.clone(),
@@ -13886,6 +13894,8 @@ mod tests {
             // Measured on whatever runs the test, so it says it only
             // where a test sets it.
             fences_held: false,
+            // So is how busy its processors are.
+            counts_busy: false,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -14242,6 +14252,7 @@ mod tests {
             sharing,
             starter,
             fences_held: false,
+            counts_busy: false,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -14379,7 +14390,9 @@ mod tests {
                     machine: machine.to_owned(),
                 };
                 let starting = Starting {
-                    declared: Some(node.with_file_name("declared.json")),
+                    sources: Some(facts::Sources::declaring(
+                        node.with_file_name("declared.json"),
+                    )),
                     node,
                     held: held_here,
                     asking,
@@ -14726,7 +14739,7 @@ mod tests {
             steers: dir.join("steer"),
             parked: dir.join("parked"),
             health: None,
-            declared: Some(dir.join("declared.json")),
+            sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
             kit: None,
             saturation: None,
             lender: None,
@@ -14847,7 +14860,7 @@ mod tests {
             steers: dir.path().join("steer"),
             parked: dir.path().join("parked"),
             health: None,
-            declared: Some(dir.path().join("declared.json")),
+            sources: Some(facts::Sources::declaring(dir.path().join("declared.json"))),
             kit: None,
             saturation: None,
             lender: None,
@@ -30790,19 +30803,29 @@ esac
             !shared.sources().busy,
             "the stand-in's machine says nothing of the builder's load"
         );
-        // A real node's are Linux's own folder or, on a Mac, what `ps`
-        // lists, attended or not, and each counts how busy it is.
+    }
+
+    // #624's round (F7, F10, F11): whether a node counted how busy it was
+    // turned on which kernel it was given, so a test's node on the
+    // builder's own, as Linux's folder or a Mac's listed processes, was
+    // judged by the builder's load, and a loaded builder could move what
+    // it chose.
+    #[test]
+    fn a_test_node_on_its_builders_own_kernel_leaves_how_busy_it_is_unsaid() {
         for kernel in [Processes::Folder("/proc".into()), Processes::Listed] {
             for processes in [kernel.clone(), kernel.unattended()] {
-                let mut given = bare("/nowhere/steer".into(), None);
-                given.processes = processes;
+                let given = Given {
+                    processes,
+                    ..bare("/nowhere/steer".into(), None)
+                };
+                assert!(!given.counts_busy, "a test's node is told not to count");
                 let (to_dial, _) = mpsc::unbounded_channel();
-                let (own, _) = Shared::of(
+                let (tern, _) = Shared::of(
                     Memory::default(),
                     (
                         Realm {
                             name: "work".to_owned(),
-                            machine: "skiff".to_owned(),
+                            machine: "tern".to_owned(),
                         }
                         .hello(),
                         "/nowhere/node".into(),
@@ -30811,12 +30834,37 @@ esac
                     to_dial,
                 );
                 assert!(
-                    own.sources().busy,
-                    "a node on its own kernel counts it: {:?}",
-                    own.processes
+                    !tern.sources().busy,
+                    "the builder's load isn't tern's: {:?}",
+                    tern.processes
                 );
             }
         }
+    }
+
+    // #679's round (A): only the running node is told to count, so a test
+    // of its choice tells a node to.
+    #[test]
+    fn a_node_told_to_count_how_busy_it_is_does() {
+        let given = Given {
+            counts_busy: true,
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let (tern, _) = Shared::of(
+            Memory::default(),
+            (
+                Realm {
+                    name: "work".to_owned(),
+                    machine: "tern".to_owned(),
+                }
+                .hello(),
+                "/nowhere/node".into(),
+            ),
+            given,
+            to_dial,
+        );
+        assert!(tern.sources().busy, "the running node counts its load");
     }
 
     #[tokio::test]
@@ -34273,7 +34321,7 @@ esac
             steers: dir.join("steer"),
             parked: dir.join("parked"),
             health: None,
-            declared: None,
+            sources: None,
             kit: None,
             saturation: None,
             lender: None,
@@ -37260,6 +37308,43 @@ esac
             "and the link holds it saturated still inside the band, as the node's own \
              band does, rather than judging afresh by a band of its own"
         );
+    }
+
+    // #624's round (F7, F10, F11): a link the node keeps measured its
+    // machine from where the account keeps each fact, the builder's load
+    // among them, rather than as its node does, so a test's node said one
+    // machine and its links said another, judged by the builder.
+    #[tokio::test]
+    async fn the_links_a_node_keeps_measure_its_machine_as_it_does() {
+        for counts_busy in [false, true] {
+            let (to_dial, _) = mpsc::unbounded_channel();
+            let membership = Realm {
+                name: "work".to_owned(),
+                machine: "skiff".to_owned(),
+            };
+            let given = Given {
+                counts_busy,
+                ..bare("/nowhere/steer".into(), None)
+            };
+            let (shared, _) = Shared::of(
+                Memory::default(),
+                (membership.hello(), "/nowhere/node".into()),
+                given,
+                to_dial,
+            );
+            let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+            let dial = shared.book_for(&made_by("/nowhere/lend", "kestrel", later));
+            let kept = shared
+                .starting(&dial, Path::new("/nowhere/node"))
+                .sources
+                .expect("a link the node keeps measures its machine");
+            let own = shared.sources();
+            assert_eq!(
+                (kept.busy, kept.procs, kept.taken, kept.declared),
+                (counts_busy, own.procs, own.taken, own.declared),
+                "its link reads each of its node's own, counting load as it's told"
+            );
+        }
     }
 
     #[test]

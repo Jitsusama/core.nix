@@ -2864,6 +2864,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         waiting,
         starter: Some(starter_here()?),
         fences_held: mycelium::facts::FENCES_HELD,
+        counts_busy: true,
         awake: Awake::here(),
         updater: place::updater(),
         serves,
@@ -3183,7 +3184,7 @@ fn run_link(here: Here, realm: String, socket: PathBuf, far: Option<String>) -> 
         parked: place::parked(),
         // A dialled link runs apart from the node, so asks it.
         health: None,
-        declared: None,
+        sources: None,
         kit: None,
         // A dialled link asks the node for its room, verdict and all.
         saturation: None,

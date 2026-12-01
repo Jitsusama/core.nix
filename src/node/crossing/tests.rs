@@ -51,6 +51,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         sharing: None,
         starter: None,
         fences_held: false,
+        counts_busy: false,
         refusals: Refusals::default(),
         steers: dir.join(realm).join("steer"),
         waiting: "/nowhere/waiting".into(),
