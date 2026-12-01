@@ -17,7 +17,11 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
+
+/// The most of a line kept before it is said, so a pipe that never ends
+/// a line can't grow the node: a longer one is said a piece at a time.
+pub const LINE_MOST: usize = 4096;
 
 /// How often a node looks whether a refusal it keeps was withdrawn.
 pub const LOOK_EVERY: Duration = Duration::from_secs(60);
@@ -171,7 +175,10 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
     loop {
-        let read = said.read_until(b'\n', &mut bytes).await;
+        let read = (&mut said)
+            .take(LINE_MOST as u64)
+            .read_until(b'\n', &mut bytes)
+            .await;
         // What was read before an error is still a line, since SSH may have
         // written a refusal whole just before its pipe broke.
         if bytes.is_empty() {

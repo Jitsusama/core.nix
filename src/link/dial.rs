@@ -249,6 +249,31 @@ impl Program {
             )),
         }
     }
+
+    /// Releases the machine it reaches, its words waited on for `within`
+    /// once its program ends.
+    async fn release_within(&self, within: Duration) -> io::Result<()> {
+        let mut release = tokio::process::Command::new(&self.program);
+        release
+            .args(["release", self.place.as_str()])
+            .stdin(Stdio::null())
+            // What it says is read here and said escaped, so a provider's
+            // words can't turn into lines of this node's own.
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            // A release given up on ends with its asker, rather than
+            // running on beside the one asked after it.
+            .kill_on_drop(true);
+        let status = ended(release, within).await?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other(format!(
+                "{} release {} ended {status}",
+                self.program, self.place
+            )))
+        }
+    }
 }
 
 impl Dial for Program {
@@ -280,28 +305,7 @@ impl Dial for Program {
     }
 
     async fn release(&self) -> Option<io::Result<()>> {
-        let mut release = tokio::process::Command::new(&self.program);
-        release
-            .args(["release", self.place.as_str()])
-            .stdin(Stdio::null())
-            // What it says is read here and said escaped, so a provider's
-            // words can't turn into lines of this node's own.
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            // A release given up on ends with its asker, rather than
-            // running on beside the one asked after it.
-            .kill_on_drop(true);
-        let ran = ended(release, RELEASE_SAID_WITHIN).await;
-        Some(ran.and_then(|status| {
-            if status.success() {
-                Ok(())
-            } else {
-                Err(io::Error::other(format!(
-                    "{} release {} ended {status}",
-                    self.program, self.place
-                )))
-            }
-        }))
+        Some(self.release_within(RELEASE_SAID_WITHIN).await)
     }
 }
 
@@ -312,7 +316,8 @@ const RELEASE_SAID_WITHIN: Duration = Duration::from_secs(5);
 /// How `command` ended, each line it says on its piped output and error
 /// output said escaped as it comes. Its words are waited on for `within`
 /// once it ends, and any after that are said as they come, while it
-/// returns.
+/// returns: each line is kept only up to `refused::LINE_MOST`, so words
+/// that never end can't grow the node.
 async fn ended(
     mut command: tokio::process::Command,
     within: Duration,
