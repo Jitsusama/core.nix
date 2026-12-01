@@ -204,7 +204,10 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
         "three waits are judged by their p90, which a stuck one shows"
     );
     assert_eq!(walks.target, Some(60.0), "a minute at most");
-    assert_eq!(walks.owner, "80ECO2", "the workflow's keeper");
+    assert_eq!(
+        walks.owner, "85PKB2",
+        "the World git turns' keeper, the harness workflow's"
+    );
     assert_eq!(walks.class, Class::Queues, "on the queues section");
     assert_eq!(
         walks.says,
@@ -225,6 +228,12 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
     assert!(
         found(&measures, "trains").says.ends_with(QUIET),
         "a train with none landed and none aboard is quiet"
+    );
+    assert_eq!(
+        ["builds", "sends", "trains"].map(|key| found(&measures, key).owner.as_str()),
+        ["85PKB2", "80ECO2", "80ECO2"],
+        "a queue, quiet or unread, wasn't its record's keeper's: builds the harness \
+         workflow's, sends nix-offload's, the train the net's"
     );
     assert!(
         queues(
