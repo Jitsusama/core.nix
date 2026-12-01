@@ -597,9 +597,10 @@ fn temporary_for(
 
 /// The temporary folder of `quest` in the quests' `scratch`, its `tmp`,
 /// made where it isn't yet. Each folder below `scratch` is made and
-/// opened in the one above it without following a link, so nothing
-/// planted between a look and a make sends what is made, or what the
-/// run writes, elsewhere.
+/// opened in the one above it without following a link, so the node
+/// makes nothing through a planted link. The path is handed on, not the
+/// folder held, so a session of that quest, which may write there, can
+/// still change it before the run reads it.
 fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
     use rustix::fs::{Mode, OFlags};
     use rustix::io::Errno;
@@ -7973,6 +7974,15 @@ impl<S: Store> Shared<S> {
         .map_err(|error| format!("who asks couldn't be told: {error}"))?
     }
 
+    /// Keeps in a run's record `started` why an agent's run keeps the
+    /// node's own temporary folder, said on stderr the first time.
+    fn untemporary(&self, started: &mut serde_json::Value, why: String) {
+        if self.untold.first(&why) {
+            said!("a run keeps the node's temporary folder: {why}");
+        }
+        started["untemporary"] = serde_json::Value::from(why);
+    }
+
     /// The session whose work trees a run asked here may stand in, as
     /// [`asker::session_alone`] proves it from the presences here.
     async fn session_alone(&self) -> Result<String, String> {
@@ -12457,16 +12467,23 @@ impl<S: Store> Shared<S> {
             _ => None,
         };
         if asked.from.is_none() {
-            asked.quest = match session.clone() {
+            let proved = match session.clone() {
                 Some(id) => {
                     let sessions = self.runs.trees.sessions.clone();
-                    tokio::task::spawn_blocking(move || spares::quest_of(&id, &sessions))
-                        .await
-                        .ok()
-                        .flatten()
+                    tokio::task::spawn_blocking(move || {
+                        spares::quest_of(&id, &sessions)
+                            .map(Some)
+                            .ok_or_else(|| format!("pi keeps no quest for {id:?}"))
+                    })
+                    .await
+                    .unwrap_or_else(|error| Err(format!("its quest couldn't be read: {error}")))
                 }
-                None => None,
+                None => Ok(None),
             };
+            asked.quest = proved.unwrap_or_else(|why| {
+                self.untemporary(&mut started, why);
+                None
+            });
         }
         if let Some(quest) = &asked.quest {
             started["quest"] = serde_json::json!(quest);
@@ -12507,10 +12524,7 @@ impl<S: Store> Shared<S> {
                             Some(temporary)
                         }
                         Err(why) => {
-                            if self.untold.first(&why) {
-                                said!("a run keeps the node's temporary folder: {why}");
-                            }
-                            started["untemporary"] = serde_json::Value::from(why);
+                            self.untemporary(&mut started, why);
                             None
                         }
                     }

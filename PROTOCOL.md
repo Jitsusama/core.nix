@@ -4153,12 +4153,17 @@ session says, never its presence, which the session's own process
 writes. A run asked from another machine keeps the `"quest"` its
 node said, taken only where that quest's ledger here names the
 asking machine among those sharing it, neither aside nor only above
-another, as for a shared quest's tree; one a client here says is
-cleared, since only a node says it. Each folder below the scratch
-is made and opened without following a link. A quest no folder may
-be named by or not shared so, a machine keeping no scratch, or a
-folder that is a link leaves the run the node's own `TMPDIR`, as
-does the person's run, and the node logs why once. The node takes `runs`
+another, as for a shared quest's tree. That ledger names any
+linked machine that has once asked for a file of the quest, so it
+says which machines take part, not which are allowed. One a client
+here says is cleared, since only a node says it. Each folder below
+the scratch is made and opened without following a link, so the node
+makes nothing through a link; the path is what the run is told, and
+a session of that quest may still change it before the run reads
+it. A proved session pi keeps no quest for, a quest no folder may be
+named by or not shared so, a machine keeping no scratch, or a folder
+that is a link leaves the run the node's own `TMPDIR`, as does the
+person's run, and the node logs why once. The node takes `runs`
 only from a declaration reached through folders and links root owns
 and no one else may write, each followed as written, with any part
 within the Nix store taken as the store's, and only where its first
@@ -4178,8 +4183,9 @@ line: `{"run", "at", "by", "sessions", "from", "on", "folder",
 only where the node spared it a shared quest's tree, `"untold"`, why,
 only where an agent's run asked here was proved no session,
 `"quest"` only where it runs for one, `"temporary"` the folder it
-was told as its `TMPDIR` and `"untemporary"`, why, where that folder
-was refused, these two only on the machine running it, and `"asked_by"`
+was told as its `TMPDIR`, only on the machine running it, and
+`"untemporary"`, why, where that folder was refused there or no
+quest was proved for the session asking here, and `"asked_by"`
 only where the person's run was sent to a room as an agent's, then
 `{"run", "at", "ended"}`, the last `Ran`
 or `{"Stopped": why}` where its asker let go. A word of `"command"`
