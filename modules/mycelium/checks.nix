@@ -2592,7 +2592,7 @@ in
   # to those written here, as needs_in's are.
   mycelium-declares-where-work-would-go =
     holds "mycelium-declares-where-work-would-go"
-      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration reads prefers_in or its rule by other names, or a rule naming no folder or word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration reads prefers_in or its rule by other names or types or requires a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
       (
         let
           rule = {
@@ -2614,6 +2614,13 @@ in
           # prefers_in's field, or null on a lock from before it.
           prefersIn = lib.findFirst (field: field.name == "prefers_in") null (declaration.fields or [ ]);
           rule' = rust.structIn (lockedLines "declared.rs") "PrefersIn";
+          # A field as the pin reads it: its name, its type, and whether
+          # serde fills it in where the declaration leaves it out.
+          defaults = words: builtins.match "(.*, )?default(,.*)?" words != null;
+          pinned = field: {
+            inherit (field) name type;
+            defaulted = lib.any defaults field.serde;
+          };
         in
         (declaredAs { prefersIn = [ rule ]; }).prefers_in or null == [
           {
@@ -2640,19 +2647,55 @@ in
               prefers = [ "cloud" ];
             }
           ]
+        &&
+          (declaredAs {
+            prefersIn = [
+              {
+                folders = [ "src/repo" ];
+                prefers = [ "cloud" ];
+              }
+            ];
+          }).prefers_in or null == [
+            {
+              folders = [ "src/repo" ];
+              prefers = [ "cloud" ];
+            }
+          ]
         && !((declared linux) ? prefers_in)
         && declaration != null
         && (prefersIn == null) == (rule' == null)
         && (prefersIn == null || prefersIn.type == "Vec<PrefersIn>")
+        # Every field the declaration may leave out is one serde fills in,
+        # so a lock requiring one refuses no declared.json unseen.
         && (
           rule' == null
           ||
-            map (field: field.name) rule'.fields == [
-              "folders"
-              "words"
-              "prefers"
-              "begins_in"
-              "told"
+            map pinned rule'.fields == [
+              {
+                name = "folders";
+                type = "Vec<PathBuf>";
+                defaulted = true;
+              }
+              {
+                name = "words";
+                type = "Vec<String>";
+                defaulted = true;
+              }
+              {
+                name = "prefers";
+                type = "Vec<Need>";
+                defaulted = false;
+              }
+              {
+                name = "begins_in";
+                type = "Option<PathBuf>";
+                defaulted = true;
+              }
+              {
+                name = "told";
+                type = "Option<String>";
+                defaulted = true;
+              }
             ]
         )
         && taken { folders = [ ]; }
@@ -2667,6 +2710,7 @@ in
         && !taken { beginsIn = "~/src/repo"; }
         && !taken { beginsIn = "/"; }
         && !taken { folders = [ "src/../repo" ]; }
+        && !taken { words = [ "" ]; }
         && !taken { told = ""; }
       );
 

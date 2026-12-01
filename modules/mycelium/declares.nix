@@ -262,11 +262,16 @@ rec {
           What work sprouted here would rather a machine were, and where it
           then begins: work a rule's folders or words name, as needsIn
           judges them, ranks machines meeting more of its preferences
-          first, and begins in its beginsIn where this machine has that
-          folder. A preference only ranks: it opens no machine booked for
-          another, never sets a need aside, and where no machine it would
-          rather takes the work, placement chooses as it would have. A
-          mycelium that predates this ignores it.
+          first. It begins in the rule's beginsIn, a folder every machine it
+          would rather go to must have, wherever this machine has that
+          folder too; its start stays strict, so a machine it lands on
+          without the folder refuses it. Only the first rule naming the
+          work applies, so where two may name the same work, order them
+          with lib.mkBefore or lib.mkOrder rather than by import. A
+          preference only ranks: it opens no machine booked for another,
+          never sets a need aside, and where no machine it would rather
+          takes the work, placement chooses as it would have. A mycelium
+          that predates this ignores it.
         '';
       };
       # A carry an orchestrator orders lands only in a kind at least as
@@ -324,6 +329,9 @@ rec {
     // {
       description = "folder within home or whole, of plain parts";
     };
+  # A word work may name, such as a link's host; an empty one would name
+  # all work.
+  word = lib.types.nonEmptyStr;
   # Each value in the shape a machine says it: a machine as a realm names
   # one, an accelerator of a kind mycelium knows, and a reach, always or by
   # a probe, system, architecture or tool as a lowercase name. Only the
@@ -347,7 +355,7 @@ rec {
         description = "The folders, each within home unless whole, of plain parts never from ~ or $, whose work or work below needs these.";
       };
       words = lib.mkOption {
-        type = lib.types.listOf lib.types.nonEmptyStr;
+        type = lib.types.listOf word;
         default = [ ];
         example = [ "forge.example" ];
         description = "The words, such as a link's host, whose naming anywhere in work's words, in any case, needs these.";
@@ -370,7 +378,7 @@ rec {
         description = "The folders, each within home unless whole, of plain parts never from ~ or $, whose work or work below would rather these.";
       };
       words = lib.mkOption {
-        type = lib.types.listOf lib.types.nonEmptyStr;
+        type = lib.types.listOf word;
         default = [ ];
         example = [ "forge.example/repo" ];
         description = "The words whose naming anywhere in work's words, in any case, would rather these.";
@@ -387,7 +395,7 @@ rec {
         type = lib.types.nullOr folder;
         default = null;
         example = "src/repo/trees";
-        description = "The folder such work begins in instead, within home unless whole, which every machine it would rather go to has, or null to begin where it was asked.";
+        description = "The folder such work begins in instead, within home unless whole, which every machine it would rather go to must have, since one without it refuses the start; it moves the work only where this machine has it too. Null begins it where it was asked.";
       };
       told = lib.mkOption {
         type = lib.types.nullOr lib.types.nonEmptyStr;
