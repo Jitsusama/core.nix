@@ -10936,12 +10936,14 @@ impl<S: Store> Shared<S> {
         // names as an agent starting it ([`Self::end_start`]): where a
         // person works an agent's start sent from afar lands as the
         // person's, and one parked before its program ran would otherwise
-        // outlive every end but the person's here. The person's start is
-        // never refused by the book, so this admits it.
+        // outlive every end but the person's here. Booked as the person's
+        // whoever was judged to relay it, the node's own process too, so
+        // it counts toward no agent's limit and is never refused, as no
+        // start on this path ever was.
         let booked = proven.then(|| {
             self.starts.admit(starts::Kept {
                 relayed_from: Some(from.to_owned()),
-                ..starts::Kept::asked(now, by, &asked)
+                ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
         let started = match self.here(asked, fence).await {
