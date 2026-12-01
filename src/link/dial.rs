@@ -274,7 +274,7 @@ impl Program {
             // A release given up on ends with its asker, rather than
             // running on beside the one asked after it.
             .kill_on_drop(true);
-        let status = ended(release, within).await?;
+        let status = ended(release, &format!("release of {}", self.place), within).await?;
         if status.success() {
             Ok(())
         } else {
@@ -297,7 +297,8 @@ impl Dial for Program {
         // As with SSH, the link's first line is the wait, but as long as
         // the program runs: it may first make the machine and put the far
         // end there, which takes minutes, and it ends when it can't.
-        std::future::ready(carried(program).map(|connection| Connection {
+        let from = format!("link to {}", self.place);
+        std::future::ready(carried(program, from).map(|connection| Connection {
             releases: true,
             worker: self.worker,
             named: Some(self.named.clone()),
@@ -328,20 +329,21 @@ impl Dial for Program {
 const RELEASE_SAID_WITHIN: Duration = Duration::from_secs(5);
 
 /// How `command` ended, each line it says on its piped output and error
-/// output said escaped as it comes. Its words are waited on for `within`
-/// once it ends, and any after that are said as they come, while it
-/// returns: each line is kept only up to `refused::LINE_MOST`, so words
-/// that never end can't grow the node.
+/// output said escaped as it comes, behind `from`. Its words are waited
+/// on for `within` once it ends, and any after that are said as they
+/// come, while it returns: each line is kept only up to
+/// `refused::LINE_MOST`, so words that never end can't grow the node.
 async fn ended(
     mut command: tokio::process::Command,
+    from: &str,
     within: Duration,
 ) -> io::Result<std::process::ExitStatus> {
     let mut child = command.spawn()?;
     // Each pipe is read as the link's own error output is; what that
     // reading makes of a refusal means nothing here, so it is let go.
     let saying: Vec<JoinHandle<Option<refused::Said>>> = [
-        child.stdout.take().map(said_as_it_comes),
-        child.stderr.take().map(said_as_it_comes),
+        child.stdout.take().map(|said| said_as_it_comes(said, from)),
+        child.stderr.take().map(|said| said_as_it_comes(said, from)),
     ]
     .into_iter()
     .flatten()
@@ -356,11 +358,12 @@ async fn ended(
     Ok(status)
 }
 
-/// Says each line `said` holds, escaped, as it comes.
+/// Says each line `said` holds, escaped, behind `from`, as it comes.
 fn said_as_it_comes(
     said: impl AsyncRead + Unpin + Send + 'static,
+    from: &str,
 ) -> JoinHandle<Option<refused::Said>> {
-    tokio::spawn(refused::turned_away(said))
+    tokio::spawn(refused::turned_away(said, from.to_owned()))
 }
 
 /// Any way a node dials, so one node links over SSH and programs at once.
@@ -417,8 +420,9 @@ impl Dial for Way {
 }
 
 /// Runs `command` with the link over its input and output, passing on
-/// what it says on its error output and reading that for a refusal.
-fn carried(mut command: tokio::process::Command) -> io::Result<Connection> {
+/// what it says on its error output behind `from` and reading that for a
+/// refusal.
+fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Connection> {
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -431,7 +435,7 @@ fn carried(mut command: tokio::process::Command) -> io::Result<Connection> {
     let said = child
         .stderr
         .take()
-        .map(|said| tokio::spawn(refused::turned_away(said)));
+        .map(|said| tokio::spawn(refused::turned_away(said, from)));
     Ok(Connection {
         reading: Box::new(reading),
         writing: Box::new(writing),
@@ -466,7 +470,12 @@ impl Ssh {
             "--realm",
             realm,
         ]);
-        carried(ssh)
+        carried(ssh, self.source())
+    }
+
+    /// What SSH's lines are said behind: the machine it links to.
+    fn source(&self) -> String {
+        format!("link to {}", self.destination)
     }
 }
 
@@ -477,6 +486,16 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
+
+    #[test]
+    fn ssh_says_its_lines_behind_the_machine_it_links_to() {
+        let ssh = Ssh {
+            destination: "tern@kestrel".to_owned(),
+            options: Vec::new(),
+            command: "mycelium".to_owned(),
+        };
+        assert_eq!(ssh.source(), "link to tern@kestrel");
+    }
 
     #[test]
     fn a_word_is_quoted_alike_for_a_posix_shell_and_fish() {
@@ -626,6 +645,11 @@ mod tests {
             "a program says a refusal as SSH does"
         );
         assert_eq!(
+            crate::lines::said(),
+            ["link to sandbox-1: the gateway turned this machine away: no login"],
+            "and its words are said behind the link they came over"
+        );
+        assert_eq!(
             fs::read_to_string(&asked).expect("the provider was asked"),
             "link\n--realm\nwork\nsandbox-1\n",
             "the program is asked to link in the realm, to its place"
@@ -685,7 +709,7 @@ mod tests {
         assert!(released.is_err(), "a release ending 3 failed");
         assert_eq!(
             crate::lines::said(),
-            ["no such sandbox"],
+            [release_said("no such sandbox")],
             "and its reason is said"
         );
     }
@@ -712,12 +736,12 @@ mod tests {
             released.is_ok(),
             "it ended as its program did: {released:?}"
         );
-        until_said("freeing").await;
+        until_said(&release_said("freeing")).await;
 
         // What its child says once the release has returned is still said,
         // since its words are read for as long as it holds the pipes.
         fs::write(&go, "").expect("the child is let go");
-        until_said("after").await;
+        until_said(&release_said("after")).await;
     }
 
     #[tokio::test(start_paused = true)]
@@ -738,9 +762,9 @@ mod tests {
         let waited = started.elapsed();
         // Waited on with no bound, the release would end only once its
         // child had, saying its line.
-        let unbounded = crate::lines::said().iter().any(|said| said == "after");
+        let unbounded = crate::lines::said().contains(&release_said("after"));
         fs::write(&go, "").expect("the child is let go");
-        until_said("after").await;
+        until_said(&release_said("after")).await;
 
         assert!(
             released.is_ok(),
@@ -750,6 +774,12 @@ mod tests {
         assert!(
             waited <= Duration::from_secs(5),
             "a child holding its pipes kept the release {waited:?}"
+        );
+        // It waits out seconds while the child holds the pipes, rather than
+        // ending with its program.
+        assert!(
+            waited >= Duration::from_secs(1),
+            "the release gave its words only {waited:?}"
         );
     }
 
@@ -770,6 +800,11 @@ mod tests {
             go.display(),
             folder.display()
         )
+    }
+
+    /// `line` as the node says it, relayed from the release of sandbox-1.
+    fn release_said(line: &str) -> String {
+        format!("release of sandbox-1: {line}")
     }
 
     /// Yields until `line` is said, as a reader in a task of its own says
@@ -806,17 +841,18 @@ mod tests {
             worker: true,
         };
 
+        let freeing = release_said("freeing");
         tokio::select! {
             released = way.release_within(Duration::ZERO) => {
                 panic!("a release still asleep ended: {released:?}");
             }
-            () = until_said("freeing") => {}
+            () = until_said(&freeing) => {}
         }
 
         // Given up on, the release is dropped, and its program with it.
         assert_eq!(
             crate::lines::said(),
-            ["freeing"],
+            [release_said("freeing")],
             "what it said before it was given up on is said once"
         );
         let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
@@ -864,7 +900,7 @@ mod tests {
         said.sort();
         assert_eq!(
             said,
-            ["gone", "wren\\u{202e} freed"],
+            [release_said("gone"), release_said("wren\\u{202e} freed")],
             "the provider's words reach the log as lines of their own, escaped"
         );
     }

@@ -182,7 +182,10 @@ impl Refusals {
 /// the first that says it is gone, or else the first that says it is
 /// stopped, once all of it has been said. A refusal wins, since it is the
 /// one a person must act on, and a machine gone can't be started again.
-pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
+/// Each line is said behind `from`, the source the node names, such as
+/// `link to kestrel`, so none reads as a line of the node's own; it is
+/// matched as it came.
+pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<Said> {
     let mut said = BufReader::new(said);
     let (mut refused, mut gone, mut stopped) = (None, None, None);
     let mut bytes = Vec::new();
@@ -205,9 +208,9 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         // and kept escaped, so they can't turn into lines of this node's
         // own; the line is matched as it came.
         if cut {
-            said!("{line} (cut)");
+            said!("{from}: {line} (cut)");
         } else {
-            said!("{line}");
+            said!("{from}: {line}");
         }
         let escaped = crate::declared::controls_escaped(&line);
         if refused.is_none() && refuses(&line) {
@@ -276,11 +279,62 @@ mod tests {
         ["ssh", "-t", "--", destination].map(str::to_owned).to_vec()
     }
 
+    /// The source the lines read in these tests come from.
+    const FROM: &str = "link to tern@kestrel";
+
+    fn from() -> String {
+        FROM.to_owned()
+    }
+
+    /// `line` as the node says it, relayed from [`FROM`].
+    fn relayed(line: &str) -> String {
+        format!("{FROM}: {line}")
+    }
+
+    #[tokio::test]
+    async fn a_line_is_said_behind_its_source_and_matched_as_it_came() {
+        assert_eq!(
+            turned_away(
+                &b"mycelium-gone: wren-1 no longer exists\n"[..],
+                "link to kes\u{202e}trel".to_owned(),
+            )
+            .await,
+            Some(Said::Gone(
+                "mycelium-gone: wren-1 no longer exists".to_owned()
+            )),
+            "the words are matched as they came, never behind their source"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            ["link to kes\\u{202e}trel: mycelium-gone: wren-1 no longer exists"],
+            "and said behind their source, escaped, so none reads as the node's own"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_source_named_as_a_refusal_turns_no_line_into_one() {
+        assert_eq!(
+            turned_away(
+                &b"all is well\n"[..],
+                "link to turned this machine away".to_owned(),
+            )
+            .await,
+            None,
+            "only the line as it came is matched, never its source"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            ["link to turned this machine away: all is well"],
+            "though it is said behind that source"
+        );
+    }
+
     #[tokio::test]
     async fn a_refused_key_is_told_from_a_machine_out_of_reach() {
         let refused = turned_away(
             &b"Warning: added a host key\n\
                joel@kestrel.local: Permission denied (publickey,password).\n"[..],
+            from(),
         )
         .await;
         assert_eq!(
@@ -297,7 +351,7 @@ mod tests {
             "ssh: connect to host kestrel.local port 22: Operation timed out\n",
         ] {
             assert_eq!(
-                turned_away(out_of_reach.as_bytes()).await,
+                turned_away(out_of_reach.as_bytes(), from()).await,
                 None,
                 "a machine out of reach hasn't turned this one away: {out_of_reach}"
             );
@@ -328,29 +382,32 @@ mod tests {
     #[tokio::test]
     async fn what_was_said_comes_back_escaped() {
         assert_eq!(
-            turned_away("joel@kes\u{202e}trel\r: Permission denied (publickey).\n".as_bytes())
-                .await,
+            turned_away(
+                "joel@kes\u{202e}trel\r: Permission denied (publickey).\n".as_bytes(),
+                from(),
+            )
+            .await,
             Some(Said::TurnedAway(
                 "joel@kes\\u{202e}trel\\r: Permission denied (publickey).".to_owned()
             )),
             "a refusal, which the node says and keeps, can't turn a line"
         );
         assert_eq!(
-            turned_away("mycelium-gone: wren\u{202e}\n".as_bytes()).await,
+            turned_away("mycelium-gone: wren\u{202e}\n".as_bytes(), from()).await,
             Some(Said::Gone("mycelium-gone: wren\\u{202e}".to_owned())),
             "nor can a machine said gone"
         );
         assert_eq!(
-            turned_away("warning: tern\u{202e} was\tadded\n".as_bytes()).await,
+            turned_away("warning: tern\u{202e} was\tadded\n".as_bytes(), from()).await,
             None,
             "nor can a line that is neither"
         );
         assert_eq!(
             crate::lines::said(),
             [
-                "joel@kes\\u{202e}trel\\r: Permission denied (publickey).",
-                "mycelium-gone: wren\\u{202e}",
-                "warning: tern\\u{202e} was\\tadded",
+                relayed("joel@kes\\u{202e}trel\\r: Permission denied (publickey)."),
+                relayed("mycelium-gone: wren\\u{202e}"),
+                relayed("warning: tern\\u{202e} was\\tadded"),
             ],
             "each is said in one line, escaped as it is kept"
         );
@@ -359,8 +416,11 @@ mod tests {
     #[tokio::test]
     async fn a_line_not_in_utf_8_stops_no_line_after_it() {
         assert_eq!(
-            turned_away(&b"banner \xff\xfe\ntern@kestrel: Permission denied (publickey).\n"[..])
-                .await,
+            turned_away(
+                &b"banner \xff\xfe\ntern@kestrel: Permission denied (publickey).\n"[..],
+                from(),
+            )
+            .await,
             Some(Said::TurnedAway(
                 "tern@kestrel: Permission denied (publickey).".to_owned()
             )),
@@ -369,8 +429,8 @@ mod tests {
         assert_eq!(
             crate::lines::said(),
             [
-                "banner \u{fffd}\u{fffd}",
-                "tern@kestrel: Permission denied (publickey).",
+                relayed("banner \u{fffd}\u{fffd}"),
+                relayed("tern@kestrel: Permission denied (publickey)."),
             ],
             "and both lines are said"
         );
@@ -379,14 +439,18 @@ mod tests {
     #[tokio::test]
     async fn a_line_is_read_whichever_way_ssh_ends_it() {
         assert_eq!(
-            turned_away(&b"banner\r\ntern@kestrel: Permission denied (publickey).\r\n"[..]).await,
+            turned_away(
+                &b"banner\r\ntern@kestrel: Permission denied (publickey).\r\n"[..],
+                from(),
+            )
+            .await,
             Some(Said::TurnedAway(
                 "tern@kestrel: Permission denied (publickey).".to_owned()
             )),
             "a line ended by a carriage return and a newline keeps neither"
         );
         assert_eq!(
-            turned_away(&b"mycelium-gone: wren-1 no longer exists"[..]).await,
+            turned_away(&b"mycelium-gone: wren-1 no longer exists"[..], from()).await,
             Some(Said::Gone(
                 "mycelium-gone: wren-1 no longer exists".to_owned()
             )),
@@ -395,9 +459,9 @@ mod tests {
         assert_eq!(
             crate::lines::said(),
             [
-                "banner",
-                "tern@kestrel: Permission denied (publickey).",
-                "mycelium-gone: wren-1 no longer exists",
+                relayed("banner"),
+                relayed("tern@kestrel: Permission denied (publickey)."),
+                relayed("mycelium-gone: wren-1 no longer exists"),
             ],
             "and each is said"
         );
@@ -408,13 +472,17 @@ mod tests {
         let mut endless = vec![b'a'; LINE_MOST * 2 + 1];
         endless.extend_from_slice(b"\nnext\n");
 
-        assert_eq!(turned_away(&endless[..]).await, None, "nothing refused");
+        assert_eq!(
+            turned_away(&endless[..], from()).await,
+            None,
+            "nothing refused"
+        );
 
         assert_eq!(
             crate::lines::said(),
             [
-                format!("{} (cut)", "a".repeat(LINE_MOST)),
-                "next".to_owned(),
+                relayed(&format!("{} (cut)", "a".repeat(LINE_MOST))),
+                relayed("next"),
             ],
             "a line past the most is said once, cut and marked, and the next whole"
         );
@@ -428,11 +496,11 @@ mod tests {
         tokio::io::AsyncWriteExt::write_all(&mut writer, &[b'a'; LINE_MOST * 2])
             .await
             .expect("the pipe takes the line");
-        let reading = tokio::spawn(turned_away(reader));
+        let reading = tokio::spawn(turned_away(reader, from()));
 
         // Only a reading that keeps no more than the most of a line says it
         // before its end: one keeping it whole waits on an end never sent.
-        let cut = format!("{} (cut)", "a".repeat(LINE_MOST));
+        let cut = relayed(&format!("{} (cut)", "a".repeat(LINE_MOST)));
         let said = async {
             while !crate::lines::said().contains(&cut) {
                 tokio::task::yield_now().await;
@@ -455,11 +523,18 @@ mod tests {
         most.extend_from_slice(&[b'a'; LINE_MOST]);
         most.push(b'\n');
 
-        assert_eq!(turned_away(&most[..]).await, None, "nothing refused");
+        assert_eq!(
+            turned_away(&most[..], from()).await,
+            None,
+            "nothing refused"
+        );
 
         assert_eq!(
             crate::lines::said(),
-            ["a".repeat(LINE_MOST), "a".repeat(LINE_MOST)],
+            [
+                relayed(&"a".repeat(LINE_MOST)),
+                relayed(&"a".repeat(LINE_MOST))
+            ],
             "a line of the most is said whole, with no ending kept"
         );
     }
@@ -469,11 +544,11 @@ mod tests {
         let mut cut = vec![b'a'; LINE_MOST - 1];
         cut.extend_from_slice("\u{e9}\n".as_bytes());
 
-        assert_eq!(turned_away(&cut[..]).await, None, "nothing refused");
+        assert_eq!(turned_away(&cut[..], from()).await, None, "nothing refused");
 
         assert_eq!(
             crate::lines::said(),
-            [format!("{} (cut)", "a".repeat(LINE_MOST - 1))],
+            [relayed(&format!("{} (cut)", "a".repeat(LINE_MOST - 1)))],
             "a character the cut would split is left out whole"
         );
     }
@@ -489,11 +564,11 @@ mod tests {
         }
 
         assert_eq!(
-            turned_away(&padded[..]).await,
+            turned_away(&padded[..], from()).await,
             None,
             "words past the most of a line aren't the start of one"
         );
-        let cut = format!("{} (cut)", "x".repeat(LINE_MOST));
+        let cut = relayed(&format!("{} (cut)", "x".repeat(LINE_MOST)));
         assert_eq!(
             crate::lines::said(),
             [cut.clone(), cut],
@@ -507,14 +582,14 @@ mod tests {
         cut.extend_from_slice(&[b'a'; LINE_MOST]);
         cut.push(b'\n');
 
-        assert_eq!(turned_away(&cut[..]).await, None, "nothing refused");
+        assert_eq!(turned_away(&cut[..], from()).await, None, "nothing refused");
 
         assert_eq!(
             crate::lines::said(),
-            [format!(
+            [relayed(&format!(
                 "banner \u{fffd}{} (cut)",
                 "a".repeat(LINE_MOST - 8)
-            )],
+            ))],
             "a byte that was never a character is replaced, not cut at"
         );
     }
@@ -539,7 +614,7 @@ mod tests {
             Broken,
         );
         assert_eq!(
-            turned_away(said).await,
+            turned_away(said, from()).await,
             Some(Said::TurnedAway(
                 "tern@kestrel: Permission denied (publickey).".to_owned()
             )),
@@ -547,7 +622,10 @@ mod tests {
         );
         assert_eq!(
             crate::lines::said(),
-            ["banner", "tern@kestrel: Permission denied (publickey)."],
+            [
+                relayed("banner"),
+                relayed("tern@kestrel: Permission denied (publickey)."),
+            ],
             "and said"
         );
     }
@@ -555,7 +633,11 @@ mod tests {
     #[tokio::test]
     async fn a_provider_says_its_machine_is_gone_apart_from_out_of_reach() {
         assert_eq!(
-            turned_away(&b"making wren\nmycelium-gone: wren-1 no longer exists\n"[..]).await,
+            turned_away(
+                &b"making wren\nmycelium-gone: wren-1 no longer exists\n"[..],
+                from(),
+            )
+            .await,
             Some(Said::Gone(
                 "mycelium-gone: wren-1 no longer exists".to_owned()
             )),
@@ -564,7 +646,8 @@ mod tests {
         assert_eq!(
             turned_away(
                 &b"mycelium-gone: wren-1 no longer exists\n\
-                   the gateway turned this machine away: no login\n"[..]
+                   the gateway turned this machine away: no login\n"[..],
+                from(),
             )
             .await,
             Some(Said::TurnedAway(
@@ -573,12 +656,16 @@ mod tests {
             "a refusal, which a person must act on, is said over a machine gone"
         );
         assert_eq!(
-            turned_away(&b"wren-1 doesn't answer yet\n"[..]).await,
+            turned_away(&b"wren-1 doesn't answer yet\n"[..], from()).await,
             None,
             "a machine only out of reach isn't gone"
         );
         assert_eq!(
-            turned_away(&b"a session said: mycelium-gone: wren-1 no longer exists\n"[..]).await,
+            turned_away(
+                &b"a session said: mycelium-gone: wren-1 no longer exists\n"[..],
+                from(),
+            )
+            .await,
             None,
             "a line that only quotes the words isn't a provider saying them"
         );
@@ -587,7 +674,11 @@ mod tests {
     #[tokio::test]
     async fn a_provider_says_its_machine_is_stopped_apart_from_gone() {
         assert_eq!(
-            turned_away(&b"linking wren\nmycelium-stopped: wren-1 is TERMINATED\n"[..]).await,
+            turned_away(
+                &b"linking wren\nmycelium-stopped: wren-1 is TERMINATED\n"[..],
+                from(),
+            )
+            .await,
             Some(Said::Stopped(
                 "mycelium-stopped: wren-1 is TERMINATED".to_owned()
             )),
@@ -596,7 +687,8 @@ mod tests {
         assert_eq!(
             turned_away(
                 &b"mycelium-stopped: wren-1 is TERMINATED\n\
-                   mycelium-gone: wren-1 no longer exists\n"[..]
+                   mycelium-gone: wren-1 no longer exists\n"[..],
+                from(),
             )
             .await,
             Some(Said::Gone(
@@ -605,7 +697,7 @@ mod tests {
             "a machine gone, which can't be started again, is said over one stopped"
         );
         assert_eq!(
-            turned_away(&b"a session said: mycelium-stopped: wren-1\n"[..]).await,
+            turned_away(&b"a session said: mycelium-stopped: wren-1\n"[..], from()).await,
             None,
             "a line that only quotes the words isn't a provider saying them"
         );
