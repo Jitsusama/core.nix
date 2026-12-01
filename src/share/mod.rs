@@ -41,25 +41,43 @@ pub mod watch;
 
 #[cfg(test)]
 mod tests {
-    /// The code of `source` before its tests.
-    fn code(source: &str) -> &str {
-        source
-            .split("\n#[cfg(test)]\nmod tests")
-            .next()
-            .unwrap_or(source)
+    /// The code of `source` but for its tests module, whose lines are
+    /// indented, so the first line closing at the margin after its start
+    /// closes it.
+    fn code(source: &str) -> String {
+        let Some((before, tests)) = source.split_once("\n#[cfg(test)]\nmod tests {\n") else {
+            return source.to_owned();
+        };
+        let after = tests.split_once("\n}\n").map_or("", |(_, after)| after);
+        format!("{before}\n{after}")
     }
 
+    /// What says a line, or writes to the log, other than through `said!`.
+    const RAW: [&str; 6] = ["print!(", "println!(", "write!(", "writeln!(", "stderr", "dbg!("];
+
     #[test]
-    fn the_exchange_and_its_clones_say_each_line_escaped() {
+    fn the_exchange_and_its_clones_print_only_through_said() {
         for (file, source) in [
             ("exchange.rs", include_str!("exchange.rs")),
             ("clones.rs", include_str!("clones.rs")),
         ] {
-            let raw: Vec<&str> = code(source)
+            let code = code(source);
+            let raw: Vec<&str> = code
                 .lines()
-                .filter(|line| line.contains("eprintln!"))
+                .filter(|line| RAW.iter().any(|printing| line.contains(printing)))
                 .collect();
-            assert!(raw.is_empty(), "{file} says lines raw: {raw:?}");
+            assert!(raw.is_empty(), "{file} prints other than through said!: {raw:?}");
         }
+    }
+
+    #[test]
+    fn the_guard_reads_the_code_on_both_sides_of_the_tests() {
+        let source = "fn a() {}\n#[cfg(test)]\nmod tests_support {}\n\
+                      #[cfg(test)]\nmod tests {\n    fn t() { eprintln!(\"ok\") }\n}\n\
+                      fn b() { eprint!(\"raw\") }\n";
+        let code = code(source);
+        assert!(code.contains("mod tests_support"), "{code}");
+        assert!(!code.contains("\"ok\""), "{code}");
+        assert!(code.contains("eprint!(\"raw\")"), "{code}");
     }
 }
