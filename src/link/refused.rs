@@ -349,7 +349,11 @@ mod tests {
         assert_eq!(turned_away(&endless[..]).await, None, "nothing refused");
 
         let said = crate::lines::said();
-        assert_eq!(said.len(), 3, "a line with no end is said a piece at a time");
+        assert_eq!(
+            said.len(),
+            3,
+            "a line with no end is said a piece at a time"
+        );
         assert!(
             said.iter().all(|piece| piece.len() <= LINE_MOST),
             "and no piece kept is longer than the most"
@@ -371,7 +375,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_line_a_broken_pipe_cuts_short_is_still_told() {
-        let said = tokio::io::AsyncReadExt::chain(
+        let said = AsyncReadExt::chain(
             &b"banner\ntern@kestrel: Permission denied (publickey)."[..],
             Broken,
         );

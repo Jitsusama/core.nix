@@ -699,7 +699,10 @@ mod tests {
             .status()
             .expect("the child is stopped");
         assert!(stopped.success(), "the child was still there to stop");
-        assert!(released.is_ok(), "and it ended as its program did: {released:?}");
+        assert!(
+            released.is_ok(),
+            "and it ended as its program did: {released:?}"
+        );
     }
 
     /// Yields until `line` is said, as a reader in a task of its own says
