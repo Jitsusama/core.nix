@@ -535,6 +535,68 @@ mod tests {
         );
     }
 
+    // A file rewritten in place, as an editor or a shell's `>` does,
+    // can be read half-written, which took every line past the cut out.
+    #[test]
+    fn a_line_is_taken_out_only_once_two_reads_running_find_it_gone() {
+        fn read(filing: &mut Filing, said: &str) -> Vec<String> {
+            filing.read(said, said.lines().map(str::to_owned))
+        }
+        let mut filing = Filing::default();
+        let (whole, half) = ("tern\nskiff\n", "tern\n");
+        assert!(read(&mut filing, whole).is_empty());
+        let _tern = filing.names("tern".to_owned());
+        let _skiff = filing.names("skiff".to_owned());
+
+        assert!(
+            read(&mut filing, half).is_empty(),
+            "a read that catches it mid-write takes nothing out"
+        );
+        assert!(
+            read(&mut filing, whole).is_empty(),
+            "nor does the read that finds it whole again"
+        );
+        assert!(
+            read(&mut filing, half).is_empty(),
+            "a line gone at one read only may be coming back"
+        );
+        assert_eq!(
+            read(&mut filing, half),
+            ["skiff"],
+            "one gone two reads running is taken out"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_links_file_that_cant_be_read_takes_nothing_out() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("vias");
+        written(dir.path(), "aquifer-link:tern\n");
+        let mut found = Filed {
+            listed: Vec::new(),
+            file: Some(file.clone()),
+            every: Duration::from_millis(10),
+        }
+        .found();
+        let first = named(&mut found, 1).await;
+        let (_, tern) = &first[0];
+
+        // Refused, as others may write it, and emptied meanwhile.
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o666)).expect("set");
+        std::fs::write(&file, "").expect("emptied");
+        assert!(
+            tokio::time::timeout(Duration::from_millis(200), tern.unnamed())
+                .await
+                .is_err(),
+            "a file refused takes nothing out, whatever it says"
+        );
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
+        tokio::time::timeout(PATIENCE, tern.unnamed())
+            .await
+            .expect("read again, it takes out what it no longer names");
+    }
+
     #[tokio::test]
     async fn with_no_file_only_the_listed_are_found() {
         let listed = vec![Way::Program(

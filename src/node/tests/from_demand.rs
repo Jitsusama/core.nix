@@ -877,8 +877,8 @@ fn the_taints_file_keeps_work_off_a_machine_till_its_line_goes() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let taints = dir.path().join("vias-taints");
-    std::fs::write(&taints, "harbour unshown not yet shown\n").expect("written");
-    std::fs::set_permissions(&taints, std::fs::Permissions::from_mode(0o644)).expect("set");
+    fs::write(&taints, "harbour unshown not yet shown\n").expect("written");
+    fs::set_permissions(&taints, fs::Permissions::from_mode(0o644)).expect("set");
     let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
     let harbour = Program::parse("/usr/bin/lend:harbour-1").expect("a --via");
     let mut given = bare("/nowhere/steer".into(), None);
@@ -919,7 +919,7 @@ fn the_taints_file_keeps_work_off_a_machine_till_its_line_goes() {
     on_it.tolerates = vec!["unshown".to_owned()];
     assert!(placed(&on_it), "work tolerating the taint still goes there");
 
-    std::fs::write(&taints, "# shown now\n").expect("written");
+    fs::write(&taints, "# shown now\n").expect("written");
     on_it.tolerates.clear();
     assert!(
         placed(&on_it),

@@ -848,17 +848,26 @@ mod tests {
         facts::measure(name, &facts::Sources::nowhere())
     }
 
+    /// `name`, heard saying something of itself, if only that it
+    /// declares nothing in particular.
+    fn declaring(name: &str) -> facts::Machine {
+        facts::Machine {
+            declared: Some(said_nothing()),
+            ..heard(name)
+        }
+    }
+
     #[test]
     fn the_taints_file_keeps_work_off_each_machine_it_names() {
         let tainted = taints_said(
             "# shown list\n\nwren unshown not yet on the shown list\n\
              osprey  unshown\nosprey proof\nkestrel\n",
         );
-        let mut wren = heard("wren");
+        let mut wren = declaring("wren");
         taint(&mut wren, &tainted);
         let mut skiff = heard("skiff");
         taint(&mut skiff, &tainted);
-        let mut osprey = heard("osprey");
+        let mut osprey = declaring("osprey");
         taint(&mut osprey, &tainted);
         taint(&mut osprey, &tainted);
 
@@ -923,6 +932,24 @@ mod tests {
         assert_eq!(effects, [Effect::PreferNot, Effect::Never]);
     }
 
+    // A taint rides on what a machine says of itself, and a carry reads a
+    // room that says something as the person's own, so giving one that
+    // said nothing a word to carry it widened where sessions went.
+    #[test]
+    fn a_machine_that_said_nothing_and_is_tainted_is_kept_from_all_work() {
+        let tainted = taints_said("wren unshown\n");
+        let mut wren = heard("wren");
+        wren.state = facts::Readiness::Ready;
+        taint(&mut wren, &tainted);
+
+        assert!(wren.declared.is_none(), "it is given no word it didn't say");
+        assert_eq!(
+            wren.state,
+            facts::Readiness::Unreachable,
+            "so it takes no work at all while the file names it"
+        );
+    }
+
     #[test]
     fn a_node_reads_its_taints_file_at_each_ask_and_refuses_one_others_may_write() {
         use std::os::unix::fs::PermissionsExt as _;
@@ -948,10 +975,24 @@ mod tests {
             "what it says once written"
         );
 
+        // Refused, as anyone may write it, and emptied meanwhile: what
+        // it said last stands, so a slip of its mode or a write under way
+        // sends no work to the machines it keeps work off.
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o666)).expect("set");
+        std::fs::write(&file, "").expect("emptied");
+        assert_eq!(
+            demand.tainted().keys().collect::<Vec<_>>(),
+            ["wren"],
+            "a file anyone may write is refused, keeping what it said last"
+        );
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
+        assert!(demand.tainted().is_empty(), "read again, it says nothing");
+        std::fs::write(&file, "wren unshown\n").expect("written");
+        assert!(!demand.tainted().is_empty());
+        std::fs::remove_file(&file).expect("removed");
         assert!(
             demand.tainted().is_empty(),
-            "a file anyone may write is refused"
+            "a file taken away gives nothing, as one never there doesn't"
         );
         assert!(
             Demand::of(Given::default(), "work").tainted().is_empty(),

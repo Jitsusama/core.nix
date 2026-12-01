@@ -14532,6 +14532,10 @@ mod tests {
             there.extend_from_slice(words);
             there
         }
+
+        fn machine(&self) -> Option<String> {
+            Some(self.machine.to_owned())
+        }
     }
 
     /// What the node at `socket` answers `request`.
@@ -14932,7 +14936,7 @@ mod tests {
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
         };
-        let (naming, named) = crate::link::discovery::naming(1);
+        let (naming, named) = link::discovery::naming(1);
         let keeping = tokio::spawn(keep_linked(
             Arc::new(stopped(dialled)),
             Memory::default(),
@@ -14965,7 +14969,7 @@ mod tests {
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
         };
-        let (naming, named) = crate::link::discovery::naming(1);
+        let (naming, named) = link::discovery::naming(1);
         // Its way in refused, it waits on a withdrawal that never comes.
         let keeping = tokio::spawn(keep_linked(
             Arc::new(Refusing { dialled }),
@@ -14983,6 +14987,75 @@ mod tests {
             .expect("a machine no longer named has its link ended")
             .expect("the link ends");
         assert_eq!(linked, Linked::Unnamed);
+    }
+
+    // A link ended as its line goes is dropped mid-run, before it marks
+    // itself left, which kept its machine ready with nothing carrying it.
+    #[tokio::test]
+    async fn a_given_machine_whose_link_ends_unnamed_is_out_of_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("kestrel"))
+            .expect("kestrel's folder, its owner's alone");
+        let far_store = Memory::default();
+        let _far = alone(&far_store, "kestrel", &far_socket);
+        let dial = Piped {
+            machine: "kestrel",
+            store: far_store,
+            socket: far_socket,
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (naming, named) = link::discovery::naming(1);
+        let near_store = Memory::default();
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(dial),
+            near_store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+        let state = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|one| one.name == "kestrel")
+                .map(|one| one.state)
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while state(&near_store) != Some(Readiness::Ready) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the link says kestrel is ready");
+
+        naming.unname();
+        let linked = tokio::time::timeout(PATIENCE, keeping)
+            .await
+            .expect("a machine no longer named has its link ended")
+            .expect("the link ends");
+
+        assert_eq!(linked, Linked::Unnamed);
+        assert_eq!(
+            state(&near_store),
+            Some(Readiness::Unreachable),
+            "its machine is out of reach once nothing carries it"
+        );
+        assert_eq!(
+            near_store.endings("kestrel", 0),
+            1,
+            "and its link counts as ended"
+        );
     }
 
     #[tokio::test]
@@ -37381,8 +37454,9 @@ esac
             book: book.clone(),
             ..bare("/nowhere/steer".into(), None)
         };
+        let store = Memory::default();
         let (shared, _) = Shared::of(
-            Memory::default(),
+            store.clone(),
             (membership.hello(), "/nowhere/node".into()),
             given,
             to_dial,
@@ -37411,10 +37485,10 @@ esac
         );
         let keeping = shared.keeping(&made);
 
-        tokio::time::timeout(
+        Box::pin(tokio::time::timeout(
             PATIENCE,
             keep_made(dial, made, keeping, Arc::new(Notify::new()), linked),
-        )
+        ))
         .await
         .expect("a machine stopped is let go long before its time, not redialled");
 
@@ -37432,6 +37506,10 @@ esac
             shared.admits().await,
             Admits::All,
             "nothing is held to a machine that is stopped"
+        );
+        assert!(
+            store.left_at("osprey").is_some(),
+            "and it has left the realm"
         );
     }
 

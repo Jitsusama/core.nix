@@ -4825,7 +4825,7 @@ mod tests {
     #[test]
     fn a_via_marks_naming_no_via_is_asked_wrongly() {
         let marks = mycelium::made::Via::of("nowhere={}").expect("marks");
-        let Err(refused) = demand_given(&[], vec![marks], None) else {
+        let Err(refused) = demand_given(&[], vec![marks], None, None) else {
             panic!("no --via dials it, so it is refused");
         };
         assert!(is_asked_wrongly(&refused), "{refused}");

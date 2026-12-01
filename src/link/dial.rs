@@ -78,6 +78,12 @@ pub trait Dial: Send + Sync + 'static {
     fn release(&self) -> impl Future<Output = Option<io::Result<()>>> + Send {
         std::future::ready(None)
     }
+
+    /// The name the machine it reaches says for itself, once a link has
+    /// said it; none for a way that doesn't keep it.
+    fn machine(&self) -> Option<String> {
+        None
+    }
 }
 
 /// A machine reached over SSH, whose end of the link is `mycelium link`
@@ -279,6 +285,10 @@ impl Dial for Program {
             .collect()
     }
 
+    fn machine(&self) -> Option<String> {
+        self.named.get().cloned()
+    }
+
     async fn release(&self) -> Option<io::Result<()>> {
         let ran = tokio::process::Command::new(&self.program)
             .args(["release", self.place.as_str()])
@@ -343,6 +353,13 @@ impl Dial for Way {
         match self {
             Self::Ssh(ssh) => ssh.release().await,
             Self::Program(program) => program.release().await,
+        }
+    }
+
+    fn machine(&self) -> Option<String> {
+        match self {
+            Self::Ssh(ssh) => ssh.machine(),
+            Self::Program(program) => program.machine(),
         }
     }
 }
