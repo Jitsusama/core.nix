@@ -2085,7 +2085,11 @@ async fn keep_linked(
                 ),
             },
             Ok(link::Ending::Left) => eprintln!("the link over {} ended", dial.describe()),
-            Err(error) => eprintln!("the link over {} failed: {error}", dial.describe()),
+            Err(error) => eprintln!(
+                "the link over {} failed: {}",
+                dial.describe(),
+                link::failure_said(&error)
+            ),
         }
         // A link that stood a while starts the waits over.
         if started.elapsed() > REDIAL_MOST {

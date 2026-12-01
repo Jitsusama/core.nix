@@ -1326,6 +1326,15 @@ fn unheard_write(error: io::Error) -> io::Error {
     }
 }
 
+/// What a link's failure, `error`, says, each control and format character
+/// escaped as [`crate::declared::controls_escaped`] does. It can quote the
+/// other end's words, as the exchange's error naming a file it sent does,
+/// so a line saying it can't be started or turned by them.
+#[must_use]
+pub fn failure_said(error: &io::Error) -> String {
+    crate::declared::controls_escaped(&error.to_string())
+}
+
 /// Whether a link ended in `error` because the other end closed before
 /// it said hello, so no link ever came up. Only then is what the way in
 /// said its own, as a provider says before it dials, rather than what a
@@ -3532,7 +3541,11 @@ impl<S: Store> End<S> {
                     send(writing, &Frame::Share(say)).await?;
                 }
             }
-            Err(error) => eprintln!("sharing quests with {}: {error}", self.other),
+            Err(error) => eprintln!(
+                "sharing quests with {}: {}",
+                self.other,
+                failure_said(&error)
+            ),
         }
         Ok(())
     }
@@ -4916,6 +4929,15 @@ mod tests {
         assert!(
             !closed_unheard(&heard),
             "an end whose hello came was reached, so its way in's words aren't taken: {heard}"
+        );
+    }
+
+    #[test]
+    fn a_links_failure_quoting_the_other_end_starts_no_line_of_its_own() {
+        let failed = io::Error::other("sharing quests: a\nkestrel: link up\u{202e}");
+        assert_eq!(
+            failure_said(&failed),
+            "sharing quests: a\\nkestrel: link up\\u{202e}"
         );
     }
 
