@@ -129,11 +129,15 @@ impl Said {
 
     /// This, as it goes after `before`: marked as moving the leases where
     /// they differ from those `before` held, or where it is the first to
-    /// go and holds any.
+    /// go and holds any. The mark stays on a send that far ends read the
+    /// same as `before`, such as a tick or a newly named holder, since
+    /// the word that goes with the leases is still to come.
     #[must_use]
     pub fn going_after(mut self, before: Option<&Self>) -> Self {
         self.leases_moved = before.map_or(!self.leases.is_empty(), |before| {
             before.leases != self.leases
+                || (before.leases_moved
+                    && (Arc::ptr_eq(&before.read, &self.read) || before.read == self.read))
         });
         self
     }
