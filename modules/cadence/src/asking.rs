@@ -272,13 +272,20 @@ fn forget_ended_holds(s: &Snapshot, state: &mut State) {
     }
 }
 
-/// Whether an alarm's key says the machine isn't running what merged: a
-/// merge not on, updates failing, or the follower held. Only a switch
-/// answers those.
+/// Whether an alarm's key says a machine isn't running what merged: a
+/// merge not on, updates failing, the follower held, or another machine's
+/// update failing. Only a switch, or its updater mended, answers those: on
+/// 1 December penelope's stopped update reached the watcher, who keeps
+/// neither.
 fn switching(key: &str) -> bool {
-    ["alarm:noton:", "alarm:failing:", "alarm:heldfor:"]
-        .iter()
-        .any(|alarm| key.starts_with(alarm))
+    [
+        "alarm:noton:",
+        "alarm:failing:",
+        "alarm:heldfor:",
+        "alarm:elsewhere:",
+    ]
+    .iter()
+    .any(|alarm| key.starts_with(alarm))
 }
 
 /// Whether an alarm's key says the net is held by a hold on the machine,
@@ -551,11 +558,17 @@ mod tests {
         }];
         s.follower.failed = Some((100_000 - 3600, "no space left".into()));
         s.follower.held = Some((100_000 - 3600, "switching would change x".into()));
+        s.failing_elsewhere = vec![crate::elsewhere::Failing {
+            machine: "there".into(),
+            at: 100_000 - 600,
+            error: "the update was stopped".into(),
+            panicked: None,
+        }];
         let asked = tick(&s, &mut State::default());
         let keys: Vec<_> = asked.iter().filter_map(|q| q.key.as_deref()).collect();
         assert!(
-            keys.len() >= 3,
-            "a merge not on, failing and held: {keys:?}"
+            keys.len() >= 4 && keys.iter().any(|k| k.starts_with("alarm:elsewhere:there:")),
+            "a merge not on, failing, held and another machine's failing: {keys:?}"
         );
         assert!(
             asked.iter().all(|q| q.to == To::Switcher),
