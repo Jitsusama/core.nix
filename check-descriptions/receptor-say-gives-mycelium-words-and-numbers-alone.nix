@@ -5,7 +5,8 @@
   hangs is stopped within its time and said as failing; a refusal is said by mycelium's
   exit alone; mycelium's words are read, kept to 2 KiB and logged as one plain line, with
   no code point Unicode says to ignore, at the journal's warning with its program and
-  source, once per source until they or the exit change; and error output past a pipe's
+  source, once per source until they or the exit change, a log that can't be written losing
+  only the line; and error output past a pipe's
   size or held open by another program holds a say a quarter second at most past
   mycelium's exit, its words still heard; only the account or login declared, ASCII case
   aside, is taken as the source's own; a realm's owners are those it alone lists, none if

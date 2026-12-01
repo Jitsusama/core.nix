@@ -14,7 +14,8 @@ onLinux {
   # stops there and is said by mycelium's exit alone, its words read,
   # kept to 2 KiB and logged as one plain line, no ignorable mark in it, as
   # a warning naming the program and source, once per source until they
-  # or the exit change; a hang is stopped within its time, its words
+  # or the exit change, a log that can't be written losing only the line;
+  # a hang is stopped within its time, its words
   # logged; and error output past a pipe's size, or held open by another
   # program, holds a say a quarter second at most past mycelium's exit,
   # its words still heard; only a declared address or login, ASCII case

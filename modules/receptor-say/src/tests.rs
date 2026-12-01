@@ -707,7 +707,7 @@ fn each_source_s_failure_is_logged_once_until_its_words_exit_or_answer_change() 
 }
 
 #[test]
-fn every_ignorable_range_is_dropped_to_its_ends_and_no_further() {
+fn every_ignorable_range_is_dropped_or_spaced_whole_and_no_further() {
     let letter = |point: u32| char::from_u32(point).expect("a code point");
     let dropped = [
         (0xad, 0xad),
@@ -726,13 +726,16 @@ fn every_ignorable_range_is_dropped_to_its_ends_and_no_further() {
         (0xe0000, 0xe0fff),
     ];
     let spaced = [(0x115f, 0x1160), (0x3164, 0x3164), (0xffa0, 0xffa0)];
-    let ranges = dropped.iter().map(|range| (range, "ab"));
-    for (&(first, last), becomes) in ranges.chain(spaced.iter().map(|range| (range, "a b"))) {
-        for end in [first, last] {
+    let ranges = dropped.iter().map(|range| (range, "ab", "dropped"));
+    let rows = ranges.chain(spaced.iter().map(|range| (range, "a b", "made a space")));
+    for (&(first, last), becomes, done) in rows {
+        // Every code point, not the ends alone, so a gap opened inside a
+        // range fails as a range made narrower does.
+        for within in first..=last {
             assert_eq!(
-                plain(format!("a{}b", letter(end)).as_bytes()),
+                plain(format!("a{}b", letter(within)).as_bytes()),
                 becomes,
-                "U+{end:04X}, an end of U+{first:04X} to U+{last:04X}, wasn't taken out"
+                "U+{within:04X}, in U+{first:04X} to U+{last:04X}, wasn't {done}"
             );
         }
         for beside in [first - 1, last + 1] {
@@ -758,6 +761,70 @@ fn mycelium_s_words_are_logged_as_a_warning_naming_its_program_and_the_source() 
         format!("<4>{MYCELIUM} said, saying the calendar receptor: no node"),
         "mycelium's words weren't logged at the journal's warning, with its program and source"
     );
+}
+
+/// Says `source` off through `speaker` as `heard_through` does, logging
+/// to `log`. A try the busy stand-in refuses never ran, so logs nothing.
+fn logged_through(speaker: &Speaker, source: Source, log: &mut dyn Write) -> Result<(), String> {
+    let arguments = || speaker.arguments(Told::off(source), Duration::from_secs(60), 4242);
+    let mut said = speaker.run_logging(source, arguments(), log);
+    for _ in 0..BUSY_TRIES {
+        match &said {
+            Err(why) if why.contains("os error 26") => {
+                std::thread::yield_now();
+                said = speaker.run_logging(source, arguments(), log);
+            }
+            _ => break,
+        }
+    }
+    said
+}
+
+#[test]
+fn a_say_logs_mycelium_s_words_as_its_warning_line() {
+    let folder = folder("logged");
+    let program = stand_in_running(&folder, "echo no node >&2\nexit 1");
+    let speaker = Speaker::named(Some(program.clone().into()), Some("work".into())).expect("sound");
+    let mut log = Vec::new();
+    let said = logged_through(&speaker, Source::Mail, &mut log);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a refusal logged wasn't said by its exit: {said:?}"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&log),
+        format!("<4>{} said, saying the mail receptor: no node\n", program.display()),
+        "a say didn't log mycelium's words as its one warning line"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// A log every write to fails, as a closed journal stream does.
+struct Gone;
+
+impl Write for Gone {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::from(ErrorKind::BrokenPipe))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Err(std::io::Error::from(ErrorKind::BrokenPipe))
+    }
+}
+
+#[test]
+fn a_log_gone_loses_its_line_and_the_say_is_said_as_it_went() {
+    let folder = folder("unlogged");
+    let program = stand_in_running(&folder, "echo no node >&2\nexit 1");
+    let speaker = Speaker::named(Some(program.into()), Some("work".into())).expect("sound");
+    let said = logged_through(&speaker, Source::Mail, &mut Gone);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a say whose log was gone wasn't said as it went: {said:?}"
+    );
+    let _ = std::fs::remove_dir_all(folder);
 }
 
 #[test]

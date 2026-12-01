@@ -36,7 +36,7 @@
 //!   reads and words them alike.
 
 use std::ffi::OsString;
-use std::io::{ErrorKind, Read};
+use std::io::{ErrorKind, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStderr, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -268,9 +268,21 @@ impl Speaker {
     /// Runs mycelium for `source` with `arguments`, as `heard_run` does,
     /// and logs mycelium's words where it gives any, as a warning.
     fn run(&self, source: Source, arguments: Vec<OsString>) -> Result<(), String> {
+        self.run_logging(source, arguments, &mut std::io::stderr())
+    }
+
+    /// As `run`, logging to `log`. A log that can't be written to loses
+    /// the line and nothing else: the say is said as it went, where
+    /// `eprintln` would end the daemon over a line about mycelium.
+    fn run_logging(
+        &self,
+        source: Source,
+        arguments: Vec<OsString>,
+        log: &mut dyn Write,
+    ) -> Result<(), String> {
         let (said, words) = self.heard_run(source, arguments);
         if let Some(words) = words {
-            eprintln!("{}", self.logged(source, &words));
+            let _ = writeln!(log, "{}", self.logged(source, &words));
         }
         said
     }
