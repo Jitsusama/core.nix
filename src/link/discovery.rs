@@ -385,6 +385,9 @@ impl Lines {
 mod tests {
     use super::*;
 
+    /// What a read of the file takes out where it takes out nothing.
+    const NONE: [String; 0] = [];
+
     /// How long a test waits on what it needs before failing.
     const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -580,7 +583,7 @@ mod tests {
         }
         let mut filing = Filing::default();
         let (whole, half) = ("tern\nskiff\n", "tern\n");
-        assert!(read(&mut filing, whole).is_empty());
+        assert_eq!(read(&mut filing, whole), NONE, "a first read");
         let _tern = filing.names("tern".to_owned());
         let _skiff = filing.names("skiff".to_owned());
 
@@ -612,7 +615,7 @@ mod tests {
             filing.read(said, lines.map(str::to_owned))
         }
         let mut filing = Filing::default();
-        assert!(read(&mut filing, "# at 1\ntern\nskiff\n").is_empty());
+        assert_eq!(read(&mut filing, "# at 1\ntern\nskiff\n"), NONE);
         let _tern = filing.names("tern".to_owned());
         let _skiff = filing.names("skiff".to_owned());
 
@@ -636,18 +639,18 @@ mod tests {
             filing.read(said, said.lines().map(str::to_owned))
         }
         let mut filing = Filing::default();
-        assert!(read(&mut filing, "tern\nskiff\n").is_empty());
+        assert_eq!(read(&mut filing, "tern\nskiff\n"), NONE);
         let tern = filing.names("tern".to_owned());
         let skiff = filing.names("skiff".to_owned());
         let named = skiff.write();
 
-        assert!(read(&mut filing, "tern\n").is_empty());
+        assert_eq!(read(&mut filing, "tern\n"), NONE, "gone at one read only");
         assert!(
             tern.write() > named,
             "the line it still has is named afresh"
         );
         assert_eq!(skiff.write(), named, "the line it lacks isn't");
-        assert!(read(&mut filing, "tern\nskiff\n").is_empty());
+        assert_eq!(read(&mut filing, "tern\nskiff\n"), NONE, "put back");
         assert!(skiff.write() > named, "put back, it is named afresh");
     }
 

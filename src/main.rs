@@ -1107,6 +1107,21 @@ impl Node {
         }
     }
 
+    /// What it is given to make machines and keep work from them
+    /// ([`demand_given`]).
+    ///
+    /// # Errors
+    ///
+    /// When a `--via-marks` names a place no `--via` dials.
+    fn demand(&self) -> io::Result<node::demand::Given> {
+        demand_given(
+            &self.programs,
+            self.via_marks.clone(),
+            self.makes_within.clone(),
+            self.vias_taints.clone(),
+        )
+    }
+
     /// The ways its links are dialled: over SSH, then through programs.
     fn dials(&self) -> Vec<Way> {
         let over_ssh = self.destinations.iter().map(|destination| Ssh {
@@ -2845,12 +2860,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // given, else the system's, recorded once its realm is settled.
     let machine = place::node_machine(node.here.machine.as_deref())?;
     let (discovery, serves) = (node.discovery(), node.serves(&machine)?);
-    let demand = demand_given(
-        &node.programs,
-        node.via_marks,
-        node.makes_within,
-        node.vias_taints,
-    )?;
+    let demand = node.demand()?;
     let providers = node.providers;
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
