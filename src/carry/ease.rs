@@ -895,8 +895,17 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
                     None => return Ok(Taker::refused_by(machine, refused)),
                 }
             }
+            // Each machine's own refusal, as each placed alone says its
+            // own, so one's words never cut another's.
             Placement::Pending { misses } | Placement::Refused { misses } => {
-                refused.push(placement::said(&misses));
+                if misses.is_empty() {
+                    refused.push(placement::said(&misses));
+                }
+                refused.extend(
+                    misses
+                        .iter()
+                        .map(|miss| placement::said(std::slice::from_ref(miss))),
+                );
             }
         }
     }
