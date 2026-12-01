@@ -36,9 +36,11 @@ pub fn owner(
 /// does, so a line copied from that finding reaches the tick too; then,
 /// as anything else, to `owner` of its own name, so a line for the name
 /// as it runs (`unit:user@1000.service`) still holds it, as it did before.
-/// The day sees only the starred name, so such a line holds the tick's
-/// alarm alone. Before, a broad `unstamped:` line outranked a failure's
-/// own `failed:` line in the tick alone (1OGSE7's rounds of 1 December).
+/// The day sees only the starred name and holds a run by the name as it
+/// runs, so such a line holds the tick's alarm alone, and a run held by a
+/// starred line alone is the tick's to tell, the day's to leave. Before,
+/// a broad `unstamped:` line outranked a failure's own `failed:` line in
+/// the tick alone (1OGSE7's rounds of 1 December).
 #[must_use]
 pub fn told(
     key: &str,
@@ -57,8 +59,8 @@ pub fn told(
 }
 
 /// Whether the tick tells of `unit` failing to anyone but the watcher,
-/// as `told` routes it: the tick and the day keep a run by it, so a run
-/// is kept by the line that routes it.
+/// as `told` routes it: the tick keeps a run by it, so a run is kept by
+/// the line that routes it.
 #[must_use]
 pub fn holds_failed(
     unit: &str,

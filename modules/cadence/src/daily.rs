@@ -50,8 +50,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         root: state_home.join("pi/agentic-harness.pi"),
     };
     let known = mesh.known();
-    // A run is kept by the line the tick would tell its failure to.
-    let held = |unit: &str| holders::holds_failed(unit, &told.owners, &known);
+    let held = |unit: &str| holders::owner(unit, &told.owners, &known).is_some();
     let today = read(state_home, now - DAY, now, &held);
     let before = kept(&days, now);
     let mut judged = judge::judge(&today, &before);
