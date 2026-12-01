@@ -17,7 +17,9 @@
 //! miss whose fix another cell holds moves to that cell, as the hour asks
 //! its owner for the test, and its line keeps whose it was before.
 //! pain-points stays the ledger's only writer, so the line is changed
-//! under the ledger's lock and the ledger written whole.
+//! under the ledger's lock and the ledger written whole. Long because each
+//! word an owner can say, and each refusal of two at once, is tested beside
+//! the one parser that weighs them against each other.
 
 mod owned;
 
@@ -93,7 +95,7 @@ pub fn help() -> Help {
             Exit::Usage,
             "no miss, more than one of a test, why it's none and how it's fixed, or none \
              of them, a test not REPO PATH NAME, \
-             a fix not REPO #N or on a heard miss, a miss its owner writes half said, \
+             a fix not REPO #N, on a heard miss or beside --fixed, a miss its owner writes half said, \
              said none or at a time taken, or an owner the routes never send to",
         )
         .exit(Exit::NotFound, "no ledger, or no one miss at that time")
@@ -126,14 +128,21 @@ impl Said<'_> {
             Said::Fixed { how, .. } => ("fixed", how, &["test", "none", "none_at_ms"][..]),
         };
         let same = line[field].as_str() == Some(said);
-        let already = same && rivals.iter().all(|rival| line.get(rival).is_none());
+        // A reason or how with no time, as a hand may write one, stays
+        // open, so saying it again gives it its time.
+        let timed = match self {
+            Said::NoMiss { .. } => line.get("none_at_ms").is_some_and(Value::is_i64),
+            Said::Fixed { .. } => line.get("fixed_at_ms").is_some_and(Value::is_i64),
+            Said::Test(_) => true,
+        };
+        let already = same && timed && rivals.iter().all(|rival| line.get(rival).is_none());
         if !already {
             if let Some(fields) = line.as_object_mut() {
                 for rival in rivals {
                     fields.remove(*rival);
                 }
             }
-            if !same {
+            if !same || !timed {
                 line[field] = json!(said);
                 match self {
                     Said::NoMiss { at_ms, .. } => line["none_at_ms"] = json!(at_ms),
@@ -289,11 +298,18 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
                 "\"{test}\" isn't REPO PATH NAME, such as \"core modules/x/src/y.rs a_test\""
             )));
         }
-        Some(Said::NoMiss { why, .. }) if why.is_empty() || why.contains(char::is_control) => {
+        Some(Said::NoMiss { why, .. }) if !owned::plain(why) => {
             return Err(wrongly("--none says why on one line"));
         }
-        Some(Said::Fixed { how, .. }) if how.is_empty() || how.contains(char::is_control) => {
+        Some(Said::Fixed { how, .. }) if !owned::plain(how) => {
             return Err(wrongly("--fixed says how on one line"));
+        }
+        // A fix still to merge and run here would close the miss before
+        // it mends anything.
+        Some(Said::Fixed { .. }) if fix.is_some() => {
+            return Err(wrongly(
+                "--fixed says it was mended with no change to name, so it takes no --fix",
+            ));
         }
         _ => {}
     }
@@ -580,6 +596,15 @@ mod tests {
             ),
             (&[("--fixed", "  ")][..], "an empty how"),
             (&[("--fixed", "a\nb")][..], "a how of two lines"),
+            (
+                &[("--fixed", "a\u{2028}b")][..],
+                "a how broken by a line separator",
+            ),
+            (&[("--fixed", "a\u{202e}b")][..], "a how turned around"),
+            (
+                &[("--none", "a\u{2029}b")][..],
+                "a reason broken by a paragraph",
+            ),
         ] {
             let mut flags: BTreeMap<&str, String> = given
                 .iter()
@@ -593,6 +618,40 @@ mod tests {
                 "{what} wasn't refused as usage"
             );
         }
+    }
+
+    /// A change still to merge and run here mends nothing yet, so a miss
+    /// said fixed with none to name can't name one too.
+    #[test]
+    fn a_miss_said_fixed_with_its_fix_still_to_run_is_refused() {
+        let path = ledger("fixed-and-fix", &format!(r#"{{"at":"{AT}"}}"#));
+        let failed = named(&flags(&path, &[("--fixed", "x"), ("--fix", "core #1")]))
+            .expect_err("it was taken");
+        assert!(
+            matches!(failed.exit, Exit::Usage) && failed.what.contains("takes no --fix"),
+            "a fix still to run beside --fixed wasn't refused for it: {}",
+            failed.what
+        );
+        let kept = fs::read_to_string(&path).expect("the ledger");
+        assert!(
+            !kept.contains("fixed"),
+            "the refused fix was written: {kept}"
+        );
+    }
+
+    /// A how written by hand with no time stays open, as cadence reads
+    /// it, so saying it again gives it its time rather than "already".
+    #[test]
+    fn a_how_written_with_no_time_gets_its_time_when_said_again() {
+        let path = ledger("untimed", &format!(r#"{{"at":"{AT}","fixed":"x"}}"#));
+        let said = name_in(&path, AT, Said::Fixed { how: "x", at_ms: 7 }).expect("said");
+        let kept = fs::read_to_string(&path).expect("the ledger");
+        let line: Value = serde_json::from_str(kept.trim()).expect("the miss's line");
+        assert_eq!(
+            (said.contains("already"), &line["fixed_at_ms"]),
+            (false, &json!(7)),
+            "a how with no time was taken as said: {said}"
+        );
     }
 
     /// The flags of `pain-points test` for the miss at `AT` in the ledger

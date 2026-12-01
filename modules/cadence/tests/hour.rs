@@ -390,6 +390,57 @@ fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
     );
 }
 
+/// A miss open last hour that its owner has since said was mended with
+/// nothing to test leaves the open misses with how it was mended shown,
+/// and Joel is never told a check now catches it: none does.
+#[test]
+fn a_miss_said_fixed_closes_with_how_and_is_never_told_caught() {
+    let account = account();
+    let kept = account.path().join("state/cadence");
+    fs::create_dir_all(&kept).expect("cadence's folder");
+    fs::write(
+        kept.join("hour.json"),
+        r#"{"open": ["the backup notice stayed up after later runs succeeded · 88LQC0"]}"#,
+    )
+    .expect("last hour");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock past 1970")
+        .as_millis();
+    let how = "the notice goes once a run succeeds";
+    let said = MISS.replace(
+        r#""owner""#,
+        &format!(r#""fixed": "{how}", "fixed_at_ms": {now}, "owner""#),
+    );
+    fs::write(
+        account.path().join("state/mission/misses.jsonl"),
+        format!("{said}\n"),
+    )
+    .expect("the miss said fixed");
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {stderr}");
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains("the notice goes once a run succeeds")
+            && !card.contains("a check now catches it"),
+        "a miss said fixed was told caught by a check, or how wasn't shown: {card}"
+    );
+    assert!(
+        card.contains(
+            "✓ misses Joel found himself, with no check yet running here to catch the \
+             next: 0, at most 0"
+        ),
+        "a miss said fixed was still listed open, or the misses went unjudged: {card}"
+    );
+    let carried = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
+    assert!(
+        !carried.contains("after later runs succeeded"),
+        "a miss said fixed was carried open: {carried}"
+    );
+}
+
 /// A ledger torn mid-write names no miss gone, so the hour carries every
 /// one open last hour, and the one that closes later is still told fixed.
 #[test]

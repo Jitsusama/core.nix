@@ -399,6 +399,24 @@ mod tests {
     }
 
     #[test]
+    fn a_miss_said_fixed_is_named_with_how_unjudged() {
+        let said = Measure {
+            key: SAID_FIXED.to_owned(),
+            target: None,
+            ..measure(
+                Class::Cells,
+                1.0,
+                &["stuck · IKQ63G: asks go through a look"],
+            )
+        };
+        assert_eq!(
+            shown_lines(Class::Cells, &[&said])[1..],
+            ["  stuck · IKQ63G: asks go through a look"],
+            "a miss said fixed was shown without how its owner mended it"
+        );
+    }
+
+    #[test]
     fn the_asks_parked_are_named_by_ruling_unjudged() {
         let held = Measure {
             key: format!("{}-derived", parked::KEY),

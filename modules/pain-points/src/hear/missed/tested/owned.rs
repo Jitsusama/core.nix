@@ -99,7 +99,7 @@ pub(super) fn fix<'a>(flags: &'a BTreeMap<&str, String>) -> Result<Option<&'a st
 
 /// Whether `said` holds something and reads as it shows: no control,
 /// line or paragraph break, nor a mark turning text around on the card.
-fn plain(said: &str) -> bool {
+pub(super) fn plain(said: &str) -> bool {
     !said.is_empty()
         && !said.chars().any(|c| {
             c.is_control()

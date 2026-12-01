@@ -394,7 +394,10 @@ fn said(hour: &Hour) -> String {
 /// in the hour, and its owner was asked of it again, until it aged out.
 /// Its word is read afresh each run, as cadence reads it, so a reason
 /// reworded is kept as reworded, and a none taken back, by naming a test
-/// in its place, opens the pain again unless a landing closed it.
+/// in its place, opens the pain again unless a landing closed it. One
+/// said mended with nothing to test, through `--fixed`, closes it the
+/// same way, with how in place of why, and one said again as the other
+/// keeps it closed.
 /// A pain no misses line holds is said none by its keeper setting it
 /// aside, in the listener's folder (aside.rs), read the same way; which
 /// word closed a pain `aside::unledgered` tells, as the ledger never
@@ -447,21 +450,36 @@ fn close_said_none(ears: &Ears, kept: &mut [Heard]) -> Option<String> {
             ledger.is_some()
         }
     };
+    let fixed = ledger.as_deref().map(heard::said_fixed).unwrap_or_default();
     for h in kept.iter_mut() {
-        match said.iter().find(|(key, _)| *key == h.key) {
-            Some((_, why)) => {
+        let word = |of: &[(String, String)]| {
+            of.iter()
+                .find(|(key, _)| *key == h.key)
+                .map(|(_, said)| said.clone())
+        };
+        match (word(&fixed), word(&said)) {
+            (Some(how), _) => {
                 if !h.closed() {
                     h.closed_at = Some(at);
                 }
-                h.none = Some(why.clone());
-            }
-            None if h.none.is_some() && read(h) => {
+                h.fixed = Some(how);
                 h.none = None;
+            }
+            (None, Some(why)) => {
+                if !h.closed() {
+                    h.closed_at = Some(at);
+                }
+                h.none = Some(why);
+                h.fixed = None;
+            }
+            (None, None) if (h.none.is_some() || h.fixed.is_some()) && read(h) => {
+                h.none = None;
+                h.fixed = None;
                 if h.closed_by.is_none() {
                     h.closed_at = None;
                 }
             }
-            None => {}
+            (None, None) => {}
         }
     }
     unread
@@ -896,6 +914,7 @@ fn hear_logs(
                 shared: false,
                 landed: Vec::new(),
                 none: None,
+                fixed: None,
             });
         }
         // An answer read while the node names no cell for the session
