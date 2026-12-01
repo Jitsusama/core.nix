@@ -452,33 +452,7 @@ enum Action {
         override_usage = "mycelium send [OPTIONS] --from <FROM> --text <TEXT>\n       <GROUPS>...",
         after_help = "Example:\n  echo merged | mycelium send --from HARBOR --text - peer.kelp01"
     )]
-    Send {
-        /// Who sends it.
-        #[arg(long)]
-        from: String,
-        /// What it asks of those who hear it: hold, question, finding, fyi
-        /// or pivot.
-        #[arg(long, value_parser = intent)]
-        intent: Option<Intent>,
-        /// The groups it goes to, such as `peer.4uhc5q`.
-        #[arg(required = true)]
-        groups: Vec<Group>,
-        /// What is said, or `-` to read it from standard input, so it
-        /// never sits in a command line every process here can read.
-        #[arg(long)]
-        text: String,
-        /// The realm it is for, by a flow, if not this one.
-        #[arg(long = "to-realm")]
-        to_realm: Option<String>,
-        /// The id of the message it answers.
-        #[arg(long)]
-        re: Option<String>,
-        /// That it only proposes an answer to what --re names, for the
-        /// person behind those asked to confirm, so the ask stays open.
-        /// It stays in its realm, since a crossing strips it.
-        #[arg(long, requires = "re", conflicts_with = "to_realm")]
-        proposes: bool,
-    },
+    Send(Sending),
     /// Prints the realms this realm's text may cross into.
     ///
     /// Each is a flow the node was started with.
@@ -811,6 +785,53 @@ enum ForgeAct {
         #[arg(long, env = "PI_MESH_SESSION", hide_env_values = true)]
         cell: Option<String>,
     },
+}
+
+/// What `mycelium send` sends, as its flags say it.
+#[derive(clap::Args)]
+struct Sending {
+    /// Who sends it.
+    #[arg(long)]
+    from: String,
+    /// What it asks of those who hear it: hold, question, finding, fyi
+    /// or pivot.
+    #[arg(long, value_parser = intent)]
+    intent: Option<Intent>,
+    /// The groups it goes to, such as `peer.4uhc5q`.
+    #[arg(required = true)]
+    groups: Vec<Group>,
+    /// What is said, or `-` to read it from standard input, so it
+    /// never sits in a command line every process here can read.
+    #[arg(long)]
+    text: String,
+    /// The realm it is for, by a flow, if not this one.
+    #[arg(long = "to-realm")]
+    to_realm: Option<String>,
+    /// The id of the message it answers.
+    #[arg(long)]
+    re: Option<String>,
+    /// That it only proposes an answer to what --re names, for the
+    /// person behind those asked to confirm, so the ask stays open.
+    /// It stays in its realm, since a crossing strips it.
+    #[arg(long, requires = "re", conflicts_with = "to_realm")]
+    proposes: bool,
+}
+
+impl Sending {
+    /// The draft the node is asked to send, and the text it says, still
+    /// to be read where it is `-`.
+    fn drafted(self) -> (Draft, String) {
+        let draft = Draft {
+            from: self.from,
+            groups: self.groups,
+            intent: self.intent,
+            text: String::new(),
+            re: self.re,
+            realm: self.to_realm,
+            proposes: self.proposes,
+        };
+        (draft, self.text)
+    }
 }
 
 /// Which machines a cut names.
@@ -2318,19 +2339,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Messages { groups, limit } => {
             print_reply(&socket, &Request::Messages { groups, limit })
         }
-        Action::Send {
-            from,
-            intent,
-            groups,
-            text,
-            to_realm,
-            re,
-            proposes,
-        } => send(
-            &socket,
-            drafted(from, groups, intent, to_realm, re, proposes),
-            text,
-        ),
+        Action::Send(sending) => {
+            let (draft, text) = sending.drafted();
+            send(&socket, draft, text)
+        }
         Action::Flows => print_reply(&socket, &Request::Flows),
         Action::Attach(asked) => return attach_asked(&realm, &socket, asked),
         Action::Holder {
@@ -2358,26 +2370,6 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
 
 /// Sends `draft` through the node at `socket`, saying what `text`, or
 /// standard input where it is `-`, says (`said_text`).
-/// The draft `mycelium send` asks the node to send, its text read apart.
-fn drafted(
-    from: String,
-    groups: Vec<Group>,
-    intent: Option<Intent>,
-    realm: Option<String>,
-    re: Option<String>,
-    proposes: bool,
-) -> Draft {
-    Draft {
-        from,
-        groups,
-        intent,
-        text: String::new(),
-        re,
-        realm,
-        proposes,
-    }
-}
-
 fn send(socket: &Path, mut draft: Draft, text: String) -> io::Result<()> {
     draft.text = said_text(text, io::stdin().lock())?;
     let proposes = draft.proposes;
@@ -2407,9 +2399,9 @@ fn kept_as_asked(proposes: bool, answer: &Answer) -> io::Result<()> {
         return Ok(());
     }
     Err(io::Error::other(format!(
-        "the node predates proposals, so it sent {} as a plain answer, which closes the ask \
-         it answers for its sender; it went, so don't send it again, but supersede it once \
-         the node is new enough",
+        "the node predates proposals, so it sent {} as a plain answer, which closed the ask \
+         it answers for its sender; it went, so don't send it again, and tell whoever asked \
+         that it was only proposed",
         sent.id
     )))
 }
