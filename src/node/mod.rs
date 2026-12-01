@@ -29534,6 +29534,26 @@ esac
                 && !scratch.join("QEST-20261201-CLAIMS").exists(),
             "no quest the ask or the presence named is made"
         );
+        // pi's record is the only guard of a run asked here, so one naming
+        // a path, or none at all, leaves the run the node's own folder.
+        works(&socket, "s-asker", "../escaped");
+        let pathed = run_through(socket.clone(), run_of("skiff", says))
+            .await
+            .expect("an agent's runs here");
+        fs::remove_file(socket.with_file_name("sessions").join("s-asker.json"))
+            .expect("its record goes");
+        let unrecorded = run_through(socket.clone(), run_of("skiff", says))
+            .await
+            .expect("an agent's runs here");
+        for (what, ran) in [("a path", &pathed), ("no record", &unrecorded)] {
+            assert!(
+                String::from_utf8_lossy(&ran.out).contains("it writes in ")
+                    && !in_scratch(&ran.out),
+                "{what} names no scratch: {}",
+                String::from_utf8_lossy(&ran.out)
+            );
+            assert_eq!(ran.ended, Some(Ran::Exited(0)), "{what} still runs");
+        }
         // A link another machine dialled runs as no agent here, and its
         // node says the quest of the session it proved asks.
         asks_as_person(&socket);
@@ -29624,15 +29644,17 @@ esac
             "the proved run keeps its quest and the folder it was told"
         );
         assert_eq!(
-            said(&kept[2], "temporary"),
+            said(&kept[4], "temporary"),
             Some(there.display().to_string()),
             "as the far run does"
         );
-        assert!(
-            said(&kept[7], "untemporary").is_some_and(|why| why.contains("LNKTMP")),
-            "and a refused folder keeps why: {}",
-            kept[7]
-        );
+        for (at, why) in [(2, "escaped"), (3, "s-asker"), (9, "LNKTMP")] {
+            assert!(
+                said(&kept[at], "untemporary").is_some_and(|said| said.contains(why)),
+                "a refused folder keeps why: {}",
+                kept[at]
+            );
+        }
         drop(stop);
         node.await
             .expect("the node runs to its end")
