@@ -293,29 +293,163 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
     );
 }
 
-#[test]
-fn a_take_is_told_once_as_it_starts_and_kept_while_it_stands() {
-    let root = tempfile::tempdir().expect("a scratch folder");
-    let at = root.path().join(TAKES);
-    let took = |unit: &str| Service {
+fn took(unit: &str) -> Service {
+    Service {
         unit: unit.to_owned(),
         runs: Runs::Taken,
         taken: Some(TOOK.to_owned()),
-    };
-    tell_takes(
-        &at,
-        &[took("mycelium.service"), service("x.service", Runs::Named)],
+    }
+}
+
+#[test]
+fn a_take_is_told_once_as_it_starts_and_again_once_it_ended() {
+    let standing = [took("mycelium.service"), service("x.service", Runs::Named)];
+    let (told, kept) = takes_told("", &standing);
+    assert_eq!(
+        told,
+        vec![format!(
+            "cadence: mycelium.service runs {TOOK}, the build its node took, in place of its unit's"
+        )],
+        "a take starting wasn't told, or a service that took nothing was"
     );
     assert_eq!(
-        std::fs::read_to_string(&at).expect("the takes told"),
+        kept,
         format!("mycelium.service {TOOK}\n"),
         "a take told wasn't kept, or a service that took nothing was"
     );
-    tell_takes(&at, &[service("mycelium.service", Runs::Named)]);
+    let (told, again) = takes_told(&kept, &standing);
+    assert!(
+        told.is_empty(),
+        "a take was told again in an hour it still stood: {told:?}"
+    );
+    assert_eq!(again, kept, "a take standing wasn't kept");
+    let (_, ended) = takes_told(&kept, &[service("mycelium.service", Runs::Named)]);
+    assert_eq!(
+        ended, "",
+        "a take that ended was kept, so its next start would go untold"
+    );
+    let (told, _) = takes_told(&ended, &standing);
+    assert_eq!(told.len(), 1, "a take starting again wasn't told");
+}
+
+#[test]
+fn the_takes_told_are_kept_in_their_file_and_one_that_cant_be_read_tells_none() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let at = root.path().join(TAKES);
+    tell_takes(&at, &[took("mycelium.service")]);
     assert_eq!(
         std::fs::read_to_string(&at).expect("the takes told"),
-        "",
-        "a take that ended was kept, so its next start would go untold"
+        format!("mycelium.service {TOOK}\n"),
+        "the takes told weren't kept"
+    );
+    // A folder where the file should be can't be read as one, so the
+    // hour tells nothing and leaves it, rather than telling every take.
+    let folder = root.path().join("a folder");
+    std::fs::create_dir(&folder).expect("a folder in the file's place");
+    tell_takes(&folder, &[took("mycelium.service")]);
+    assert!(
+        folder.is_dir(),
+        "a takes file that couldn't be read was written over"
+    );
+}
+
+#[test]
+fn a_starter_running_its_units_own_build_stays_named_though_its_link_names_it() {
+    // A take of the build the unit already names runs as the unit says,
+    // so nothing waits on it.
+    let block = format!(
+        "Id=mycelium.service\nMainPID=41\nExecStart={{ path={STARTS}/bin/starts-its-link ; \
+         argv[]={STARTS}/bin/starts-its-link %S/mycelium {BUMPED} '' -- node ; \
+         ignore_errors=no }}\nFragmentPath="
+    );
+    let closure = |root: &str| Some(BTreeSet::from([root.to_owned()]));
+    assert_eq!(
+        judged(
+            &block,
+            |_| None,
+            |_| owned(&[BUMPED]),
+            closure,
+            |_| Some(BUMPED.to_owned())
+        ),
+        vec![service("mycelium.service", Runs::Named)],
+        "a node running its unit's own build was read as a take"
+    );
+}
+
+#[test]
+fn a_take_is_read_from_the_state_folder_its_unit_gives_as_a_store_root_alone() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let state = root
+        .path()
+        .to_str()
+        .expect("a scratch folder named in UTF-8");
+    let links = root.path().join("mycelium/links");
+    std::fs::create_dir_all(&links).expect("the links folder");
+    let link = links.join("mycelium");
+    std::os::unix::fs::symlink(TOOK, &link).expect("the link");
+    let point = |at: &str| {
+        std::fs::remove_file(&link).expect("the link before");
+        std::os::unix::fs::symlink(at, &link).expect("the link");
+    };
+    assert_eq!(
+        taken_link("%S/mycelium", Some(state)),
+        Some(TOOK.to_owned()),
+        "%S wasn't read as the state folder, or a store root wasn't taken"
+    );
+    assert_eq!(
+        taken_link(&format!("{state}/mycelium"), None),
+        Some(TOOK.to_owned()),
+        "a folder given whole wasn't read"
+    );
+    assert_eq!(
+        taken_link("%S/mycelium", None),
+        None,
+        "%S was read with no state folder to stand for"
+    );
+    for not_a_root in [
+        format!("{TOOK}/bin/mycelium"),
+        "/home/someone/mycelium".to_owned(),
+        "mycelium-0.1.0".to_owned(),
+    ] {
+        point(&not_a_root);
+        assert_eq!(
+            taken_link("%S/mycelium", Some(state)),
+            None,
+            "{not_a_root} was read as a take"
+        );
+    }
+    std::fs::remove_file(&link).expect("the link gone");
+    assert_eq!(
+        taken_link("%S/mycelium", Some(state)),
+        None,
+        "no link was read as a take"
+    );
+}
+
+#[test]
+fn a_starters_folder_reads_the_same_from_its_unit_file_as_from_systemd() {
+    let exec = format!(
+        "{{ path={STARTS}/bin/starts-its-link ; argv[]={STARTS}/bin/starts-its-link \
+         %S/mycelium {BUMPED} '' -- node ; ignore_errors=no ; start_time=[n/a] }}"
+    );
+    let file =
+        format!("[Service]\nExecStart=\"{STARTS}/bin/starts-its-link\" \"%S/mycelium\" {BUMPED}\n");
+    assert_eq!(
+        named_state(&exec),
+        Some("%S/mycelium".to_owned()),
+        "systemd's words didn't give the starter its folder"
+    );
+    assert_eq!(
+        fragment_state(&file),
+        named_state(&exec),
+        "a quoted unit file and systemd's words gave the starter different folders"
+    );
+    assert_eq!(
+        named_state(&format!(
+            "{{ path={NODE}/bin/mycelium ; argv[]={NODE}/bin/mycelium %S/mycelium ; x=y }}"
+        )),
+        None,
+        "a program that starts no build was given a folder"
     );
 }
 

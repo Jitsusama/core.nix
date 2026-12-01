@@ -153,6 +153,9 @@ pub fn unrun(
     let mut hosts: Option<Option<Vec<Host>>> = None;
     let mut talks: Option<Option<Vec<Host>>> = None;
     let running_services = std::cell::OnceCell::new();
+    let serve = |repo: &str, path: &str, merge: Option<&str>| {
+        served(repo, path, merge, &running_services, folder)
+    };
     let mut unrun = BTreeMap::new();
     for change in merged.iter().filter(|change| !ran.contains(*change)) {
         let Some(path) = repos.get(&change.repo) else {
@@ -211,15 +214,7 @@ pub fn unrun(
         );
         // A change its revision carries runs only once each service it
         // reaches runs the build its unit names, read once an hour.
-        let why = why.or_else(|| {
-            served(
-                &change.repo,
-                &path,
-                merge.as_deref(),
-                &running_services,
-                folder,
-            )
-        });
+        let why = why.or_else(|| serve(&change.repo, &path, merge.as_deref()));
         // A walk left at its time says so, since its owner can't find a
         // merge that is there, only wait for a quieter hour.
         let why = said_of_walk(why, left);

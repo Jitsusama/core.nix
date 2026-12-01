@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::command;
+use crate::{command, write_whole};
 
 /// Why a change doesn't run yet while a service it reaches runs a build
 /// other than the one its unit names, as `UNRUN` follows a merge with.
@@ -29,8 +29,11 @@ pub(super) const UNREAD: &str = "cadence can't read the build a service it reach
 pub(super) const TAKEN: &str = "a build the node took runs in its place";
 
 /// The file, in cadence's folder, naming each take the journal was told
-/// of, a unit and its build a line, so a take is named once as it starts
-/// rather than every hour it stands.
+/// of, a unit and its build a line, so a take is named once, in the first
+/// hour that reads what runs after it starts, rather than every hour it
+/// stands. What runs is read only in an hour a change reaches a service,
+/// so a take that ends and starts again between two such hours is told
+/// once.
 const TAKES: &str = "takes";
 
 /// The programs that only run another, a unit's or a process's: the
@@ -167,28 +170,53 @@ fn taken_link(folder: &str, state: Option<&str>) -> Option<String> {
 /// Says on stderr, for the hour's journal, each take in `services` that
 /// `at` doesn't name, then writes `at` to name those standing now.
 fn tell_takes(at: &Path, services: &[Service]) {
-    let was = std::fs::read_to_string(at).unwrap_or_default();
-    let now: Vec<String> = services
-        .iter()
-        .filter_map(|service| Some(format!("{} {}", service.unit, service.taken.as_ref()?)))
-        .collect();
-    for take in &now {
-        if !was.lines().any(|line| line == take) {
-            let (unit, build) = take.split_once(' ').unwrap_or((take, ""));
+    let was = match std::fs::read_to_string(at) {
+        Ok(was) => was,
+        // No file yet is no take told yet, as before the first take.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
             eprintln!(
-                "cadence: {unit} runs {build}, the build its node took, in place of its unit's"
+                "cadence: can't read the takes told in {}: {error}, so none is told this hour",
+                at.display()
             );
+            return;
         }
+    };
+    let (told, text) = takes_told(&was, services);
+    for line in told {
+        eprintln!("{line}");
     }
-    let text: String = now.iter().map(|take| format!("{take}\n")).collect();
     if text != was
-        && let Err(error) = std::fs::write(at, text)
+        && let Err(error) = write_whole(at, &text)
     {
         eprintln!(
             "cadence: can't keep the takes told in {}: {error}",
             at.display()
         );
     }
+}
+
+/// What to tell of the takes in `services`, each one `was`, the takes told
+/// before, doesn't name, and the text naming every take standing now.
+pub(super) fn takes_told(was: &str, services: &[Service]) -> (Vec<String>, String) {
+    let now: Vec<String> = services
+        .iter()
+        .filter_map(|service| Some(format!("{} {}", service.unit, service.taken.as_ref()?)))
+        .collect();
+    let told = now
+        .iter()
+        .filter(|take| !was.lines().any(|line| line == take.as_str()))
+        .map(|take| {
+            let (unit, build) = take.split_once(' ').unwrap_or((take, ""));
+            format!("cadence: {unit} runs {build}, the build its node took, in place of its unit's")
+        })
+        .collect();
+    let text = now.iter().fold(String::new(), |mut text, take| {
+        text.push_str(take);
+        text.push('\n');
+        text
+    });
+    (told, text)
 }
 
 /// The services `list-units --plain --no-legend` lists, by their names.

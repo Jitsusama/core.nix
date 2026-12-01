@@ -81,20 +81,24 @@ names() {
 	readlink -- "$1" 2>/dev/null || true
 }
 
-# The store a build must be an entry of. Only the script's tests name
-# another, for builds of their own.
+# The store a build must be an entry of. The unit sets it, and only the
+# script's tests name another, for builds of their own.
 store=${STARTS_ITS_LINK_STORE:-/nix/store}
+store_real=$(realpath -e -- "$store" 2>/dev/null || echo "$store")
 
 # Whether a link's target is a build: an entry of the store, one name
 # below it of a 32-letter hash, a dash and a name, with an executable
-# bin/mycelium in it. A folder the account can write could hold any
-# program, which no take signed, and a relative target would be read
-# from the unit's working folder, not links/.
+# bin/mycelium in it that ends in the store. A folder the account can
+# write could hold any program, which no take signed, and a relative
+# target would be read from the unit's working folder, not links/. Any
+# account can build a store entry that is itself a link, or holds one,
+# leading out of the store, so the program is followed to where it ends.
 is_build() {
-	local entry=${1#"$store"/}
+	local entry=${1#"$store"/} program
 	[ "$entry" != "$1" ] || return 1
 	[[ $entry =~ ^[0-9a-z]{32}-[^/]+$ ]] || return 1
-	[ -x "$1/bin/mycelium" ]
+	program=$(realpath -e -- "$1/bin/mycelium" 2>/dev/null) || return 1
+	[[ $program == "$store_real"/* ]] && [ -x "$program" ]
 }
 
 # Says what couldn't be done, for the journal, and goes on.
@@ -117,6 +121,7 @@ if [ -L "$links/mycelium.was" ]; then
 				couldnt "say the build it points back from"
 		fi
 		back=1
+		# shellcheck disable=SC2310 # is_build is a test, and its status is its answer.
 		if is_build "$was"; then
 			# By a sibling moved over it, so nothing reads a link half made.
 			{
@@ -136,13 +141,18 @@ if [ -L "$links/mycelium.was" ]; then
 			fi
 		fi
 		if [ "$back" = 0 ]; then
-			# The trial stands, so the next start points back again. The
-			# link still names the build on trial, so pointed-back goes
+			# The trial stands, so the next start points back again. Where
+			# the link still names the build on trial, pointed-back goes
 			# again: a node reading it lets go of mycelium.taken, which
-			# roots that build. This start counted nothing, so it says so
-			# by giving the node no count.
-			rm -f -- "$links/mycelium.pointed-back" ||
-				couldnt "take back the word that it pointed back"
+			# roots that build. Where the link already names the build gone
+			# back to, or none, as after a point-back cut short, the word
+			# that point-back gave stays, as the only word of where it came
+			# from. This start counted nothing, so it says so by giving the
+			# node no count.
+			if [ -n "$from" ] && [ "$from" != "$was" ]; then
+				rm -f -- "$links/mycelium.pointed-back" ||
+					couldnt "take back the word that it pointed back"
+			fi
 			counted=0
 			couldnt "point the link back from ${from:-no link}, so its trial stands and this start runs $run_back"
 		else
@@ -169,6 +179,7 @@ fi
 
 program=$own/bin/mycelium
 named=$(names "$link")
+# shellcheck disable=SC2310 # is_build is a test, and its status is its answer.
 if [ -n "$run_back" ]; then
 	program=$run_back/bin/mycelium
 elif is_build "$named"; then

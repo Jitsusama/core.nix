@@ -106,6 +106,28 @@ ln -s "$work/elsewhere-elsewhere" "$links/mycelium"
 ran=$(start "" 2>/dev/null)
 [[ $ran == "own "* ]] || fail "with a link outside the store it ran: $ran"
 
+# A link to a folder in the store that isn't one of its entries, below
+# one or named with no hash: no build, since only an entry is what nix
+# built and a take signed.
+build "$taken/inner"
+build "$store/no-hash"
+for not_an_entry in "$taken/inner" "$store/no-hash"; do
+	fresh
+	ln -s "$not_an_entry" "$links/mycelium"
+	ran=$(start "" 2>/dev/null)
+	[[ $ran == "own "* ]] || fail "with a link to $not_an_entry it ran: $ran"
+done
+
+# An entry of the store that is itself a link leading out of it: no
+# build, since any account can build one, and what it leads to could be
+# anything.
+escape=$store/${hash//0/e}-escape
+ln -s "$work/elsewhere-elsewhere" "$escape"
+fresh
+ln -s "$escape" "$links/mycelium"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "own "* ]] || fail "with a link to a store entry leading out of the store it ran: $ran"
+
 # The first start on trial: counted, and the build on trial runs.
 fresh
 ln -s "$taken" "$links/mycelium"
@@ -199,6 +221,7 @@ ln -s "$taken" "$links/mycelium"
 ln -s "$before" "$links/mycelium.was"
 : >"$links/mycelium.started"
 chmod a-w "$links"
+# shellcheck disable=SC2310 # start failing is a result this case reads, not one to stop at.
 said=$(start "" 2>&1 >/dev/null || true)
 ran=$(cat "$work/ran")
 chmod u+w "$links"
@@ -230,6 +253,22 @@ now=$(readlink "$links/mycelium" || true)
 [ ! -L "$links/mycelium.pointed-back" ] ||
 	fail "a point-back whose link wouldn't move still said it pointed back"
 [ -L "$links/mycelium.was" ] || fail "a point-back whose link wouldn't move ended its trial"
+
+# A point-back cut short after the link moved, whose retry can't move the
+# link again: the word it gave of the build it came from stays, as the
+# only word of it, since the link no longer names that build.
+fresh
+ln -s "$before" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium.pointed-back"
+: >"$links/mycelium.started"
+mkdir -p "$links/.mycelium.new/full"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "before "*" counted=unset "* ]] ||
+	fail "a retried point-back cut short whose link wouldn't move ran: $ran"
+back=$(readlink "$links/mycelium.pointed-back" || true)
+[ "$back" = "$taken" ] ||
+	fail "a retried point-back cut short whose link wouldn't move lost the word of the build it came from"
 
 # A point-back over no build to go back to whose link won't go: the root
 # before stays, since the link still names the build on trial.

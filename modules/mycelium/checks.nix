@@ -1430,7 +1430,7 @@ in
             (linux (links // { takeKey = key; })).systemd.user.services.mycelium.Service.ExecStart
           ) true
         )).success;
-      refused = lib.filter starts [
+      letIn = lib.filter starts [
         "cache-1:key= "
         "cache-1:key= cache-2:key="
         "cache-1:key=,cache-2:key="
@@ -1440,8 +1440,8 @@ in
       ];
     in
     holds "mycelium-takes-one-key-as-nix-writes-it"
-      "A take key not one key as nix writes it was let into the node's unit, or the one it takes was refused: ${lib.concatStringsSep ", " refused}"
-      (refused == [ ] && starts "cache-1:key=");
+      "A take key not one key as nix writes it was let into the node's unit, or the one it takes was refused: ${lib.concatStringsSep ", " letIn}"
+      (letIn == [ ] && starts "cache-1:key=");
 
   # Every act Joel takes on his cells is on all four of his surfaces, the
   # mycelium command, a pi session, the map and the launcher, or owed by a
