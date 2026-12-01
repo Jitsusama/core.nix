@@ -1397,10 +1397,17 @@ async fn coded_after_handing(
         asked_until(&relay.socket, &host, &origin, signal == "-USR2").await;
     }
 
-    let held = draining.map(|_| {
-        let (socket, host) = (relay.socket.clone(), host.clone());
-        tokio::spawn(async move { ask(&socket, request(&host, "/drip", b"")).await })
-    });
+    let held = match draining {
+        Some(_) => {
+            let (mut sender, connection) = pi_asks(&relay.socket).await;
+            let dripping = sender
+                .send_request(request(&host, "/drip", b""))
+                .await
+                .expect("an answer begun");
+            Some((sender, connection, dripping))
+        }
+        None => None,
+    };
 
     let (handed, successor) = hand_over(
         &control,
@@ -1429,8 +1436,16 @@ async fn coded_after_handing(
         "the new build didn't carry the next ask"
     );
     let coded = codings(&origin).get(before).copied();
-    if let Some(held) = held {
-        held.abort();
+    if let Some((sender, connection, dripping)) = held {
+        drop(dripping);
+        drop(sender);
+        connection.abort();
+        // Its socket closes only once the aborted task has been dropped,
+        // which the blocking wait below would never let it be.
+        let _ = connection.await;
+        // The origin drips from this process, so the relay hears pi has
+        // gone on a drip let through here, not in the blocking wait.
+        tokio::time::sleep(DRIPS_EVERY * 3).await;
     }
     let left = relay.left_within(SAYS_WITHIN);
     assert!(
