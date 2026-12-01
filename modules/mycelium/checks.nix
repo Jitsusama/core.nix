@@ -2593,7 +2593,7 @@ in
   # here rather than leaving the rules unread on every machine.
   mycelium-declares-where-work-would-go =
     holds "mycelium-declares-where-work-would-go"
-      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words or in its rules' order, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration doesn't read prefers_in or reads it or its rule by other names or types, under serde attributes over the rule, with a serde word on its fields or prefers_in that the locked mycelium doesn't use, or requiring a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words or in its rules' order, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration doesn't read prefers_in or reads it or its rule by other names or types, under serde attributes over the rule, with a serde word on its fields or prefers_in that the locked mycelium doesn't use, or requiring a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken; or one of its own cases of how it reads serde's words, which no lock moves, fails."
       (
         let
           rule = {
@@ -2751,6 +2751,7 @@ in
             "skip"
           ];
         }
+        # A word the locked mycelium doesn't use is refused.
         && !known (fieldOf "Option<String>" "skip")
         && !known (fieldOf "Option<PathBuf>" "default, with = \"folder\"")
         && !known (fieldOf "Vec<Need>" "deserialize_with = \"any_preferred\"")
