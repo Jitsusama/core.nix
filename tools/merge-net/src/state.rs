@@ -28,8 +28,12 @@
 //! - `drv/`: the derivation each check builds at a commit, named
 //!   `<commit>-<check>`, so a search evaluates each once.
 //! - `pause`: while it's there, the net starts nothing.
+//!
+//! Long because what keeps a log, a head held, a job, a finding or an
+//! excused run, is read from those same files, so the budget that ages
+//! logs out reads them beside the code that writes them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -196,6 +200,11 @@ impl State {
     /// job still settles or a finding names, which its owner is told to
     /// read: a Mac's failure a day before its finding is otherwise past
     /// `LOGS_READ` by the time it's told, on the busy days it's told on.
+    /// Nor one of each check's newest few failures a quarantine excused
+    /// ([`EXCUSED_KEPT`]), which makes no finding
+    /// but is what its entry's owner reads to name a case's cause: the
+    /// closed row's three failures of 20 to 22 November went for the
+    /// budget, so theirs couldn't be named.
     pub fn age_out_logs(&self, now: SystemTime, budget: u64) -> Aged {
         let mut aged = Aged::default();
         let Ok(entries) = fs::read_dir(self.root.join("logs")) else {
@@ -212,7 +221,11 @@ impl State {
             )
             .map(|head| format!("{}-", short(&head)))
             .collect();
-        let told = self.logs_found();
+        let told: HashSet<PathBuf> = self
+            .logs_found()
+            .into_iter()
+            .chain(self.excused())
+            .collect();
         let mut kept = Vec::new();
         for entry in entries.flatten() {
             if entry.file_name() == "net.log" {
@@ -482,6 +495,43 @@ impl State {
         Ok(path)
     }
 
+    /// The logs of the newest [`EXCUSED_KEPT`] runs of each check that a
+    /// quarantine excused, as the results journal names them. Only lines
+    /// holding `"excused":true`, as `record` writes it, are parsed; one of
+    /// a log gone already names nothing kept.
+    fn excused(&self) -> Vec<PathBuf> {
+        const EXCUSED: &[u8] = b"\"excused\":true";
+        let mut lines = self.lines(|line| line.windows(EXCUSED.len()).any(|at| at == EXCUSED));
+        let runs: Vec<(String, PathBuf)> = lines
+            .by_ref()
+            // A line that isn't JSON is one a crash cut short, naming no log.
+            .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
+            .filter(|line| line["excused"] == true)
+            .filter_map(|line| {
+                Some((
+                    line["check"].as_str()?.to_owned(),
+                    PathBuf::from(line["log"].as_str()?),
+                ))
+            })
+            .collect();
+        // A journal that can't be read keeps nothing more, as before.
+        if lines.failed() {
+            return Vec::new();
+        }
+        // The journal is appended to, so its last lines are each check's
+        // newest runs.
+        let mut each: HashMap<String, usize> = HashMap::new();
+        runs.into_iter()
+            .rev()
+            .filter(|(check, _)| {
+                let kept = each.entry(check.clone()).or_default();
+                *kept += 1;
+                *kept <= EXCUSED_KEPT
+            })
+            .map(|(_, log)| log)
+            .collect()
+    }
+
     /// The logs the findings name, for their owners to read.
     fn logs_found(&self) -> Vec<PathBuf> {
         let Ok(entries) = fs::read_dir(self.root.join("findings")) else {
@@ -623,6 +673,12 @@ const LOGS_KEPT: Duration = Duration::from_hours(72);
 /// runs; a day covers them, at the cost of a busy day's logs, about
 /// 6.5 GiB on 16 November, outgrowing the budget.
 const LOGS_READ: Duration = Duration::from_hours(24);
+
+/// How many of each check's newest excused runs keep their logs past the
+/// budget: enough for an entry's owner to name a cause, while a test
+/// quarantined whole and broken outright, every run of it excused, can't
+/// keep them all. On 30 November the net held 16 such logs, 8.7 MB.
+const EXCUSED_KEPT: usize = 3;
 
 /// How many bytes of runs' logs are kept, the newest first. Three days
 /// of logs grew to 14 GiB by 17 November on a disk 83% full, 13 GiB of

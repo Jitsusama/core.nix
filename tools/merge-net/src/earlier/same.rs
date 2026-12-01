@@ -334,7 +334,7 @@ fn same_or_past_tests(
         let Ok(said) = git_at(repo, &["diff", "--name-only", earlier, commit, "--"]) else {
             return Vec::new();
         };
-        let tests = tests_among(&said);
+        let tests = tests_among(repo, (earlier, commit), &said);
         if tests.iter().any(|path| ships(path)) {
             return Vec::new();
         }
@@ -354,13 +354,14 @@ fn same_or_past_tests(
     past
 }
 
-/// The paths counted as tests, as pathspecs leaving them out of a diff: a
-/// `tests.rs`, a `*.test.ts` or a `test_*.py`. A210E4CA's ruling of 29
-/// November also named a `tests` folder and `*_tests.rs`, but core's
-/// `lib.*` outputs and the repository's own rules are read from files
-/// under `tests/`, and code-health ships a `terraform_tests` module, so
-/// both stay code that a round must read. Every `mod tests;` in core is
-/// built for tests alone.
+/// The paths counted as tests by their names alone, as pathspecs leaving
+/// them out of a diff: a `tests.rs`, a `*.test.ts` or a `test_*.py`.
+/// A210E4CA's ruling of 29 November also named a `tests` folder and
+/// `*_tests.rs`, but core's `lib.*` outputs and the repository's own rules
+/// are read from files under `tests/`, and code-health ships a
+/// `terraform_tests` module, so both stay code that a round must read.
+/// Every `mod tests;` in core is built for tests alone. A `tests` folder
+/// that Cargo builds for tests alone counts too, by [`cargo_test`].
 const NOT_TESTS: [&str; 3] = [
     ":(exclude,glob)**/tests.rs",
     ":(exclude,glob)**/*.test.ts",
@@ -384,11 +385,59 @@ fn ships(path: &str) -> bool {
     path.starts_with("bin/") || path.contains("/bin/")
 }
 
-/// The test paths among the lines of `said`, sorted.
-fn tests_among(said: &str) -> Vec<String> {
+/// Whether the Rust file `path` is one Cargo builds for tests alone, as
+/// the repo at `repo` holds it at both of `commits`: under the `tests`
+/// folder beside a crate's `Cargo.toml`, its integration tests, or under
+/// the folder of a `tests.rs` inside a crate, that test module's own
+/// modules. On 30 November #7736 moved past its round by model-relay's
+/// `tests/relay.rs` alone and was refused. A `tests` folder beside neither
+/// stays code, as core's rules and the planted crates its checks read are.
+/// The marker must stand at both, since a `tests.rs` is a test itself,
+/// left out of the patch id, so a head adding one would make the code
+/// beside it a test and merge on an older round. And a `tests.rs` counts
+/// only below a `Cargo.toml` standing at both, which is code and so read:
+/// one that reached main unread, beside core's own `tests/rules`, would
+/// otherwise make every later change to those rules a test. Inside a
+/// crate its folder is built only through a reviewed `mod tests;`, so it
+/// reaches no further than the `tests.rs` itself, already a test.
+fn cargo_test(repo: &Path, commits: (&str, &str), path: &str) -> bool {
+    let Some((folder, _)) = path
+        .strip_suffix(".rs")
+        .and_then(|stem| stem.rsplit_once('/'))
+    else {
+        return false;
+    };
+    // A file, not a folder of its name, since a folder named `Cargo.toml`
+    // would otherwise make the tests folder beside it a crate's.
+    let holds = |file: &str| {
+        [commits.0, commits.1].iter().all(|commit| {
+            git_at(repo, &["cat-file", "-t", &format!("{commit}:{file}")])
+                .is_ok_and(|kind| kind.trim() == "blob")
+        })
+    };
+    let parts: Vec<&str> = folder.split('/').collect();
+    let within = |depth: usize, name: &str| {
+        if depth == 0 {
+            name.to_owned()
+        } else {
+            format!("{}/{name}", parts[..depth].join("/"))
+        }
+    };
+    let in_crate = |depth: usize| (0..=depth).any(|up| holds(&within(up, "Cargo.toml")));
+    parts.iter().enumerate().any(|(at, part)| {
+        *part == "tests"
+            && (holds(&within(at, "Cargo.toml"))
+                || (holds(&within(at, "tests.rs")) && in_crate(at)))
+    })
+}
+
+/// The test paths among the lines of `said`, sorted: those [`is_test`]
+/// names, and the Cargo tests the repo at `repo` holds at both of
+/// `commits`.
+fn tests_among(repo: &Path, commits: (&str, &str), said: &str) -> Vec<String> {
     let mut tests: Vec<String> = said
         .lines()
-        .filter(|path| is_test(path))
+        .filter(|path| is_test(path) || cargo_test(repo, commits, path))
         .map(str::to_owned)
         .collect();
     tests.sort();
@@ -397,8 +446,18 @@ fn tests_among(said: &str) -> Vec<String> {
 
 /// [`read_patch_id`] of every path but the tests, so two changes that
 /// differ only in their tests are one; a change of tests alone has none.
+/// The Cargo tests among the paths it changed are left out by name, since
+/// a pathspec can't say whether a crate holds them.
 fn untested_patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
-    patch_of(repo, (base, head), &READ_SHAPE, "--verbatim", &NOT_TESTS)
+    let said = git_at(repo, &["diff", "--name-only", base, head, "--"]).ok()?;
+    let cargo: Vec<String> = said
+        .lines()
+        .filter(|path| !is_test(path) && cargo_test(repo, (base, head), path))
+        .map(|path| format!(":(exclude,literal){path}"))
+        .collect();
+    let mut paths: Vec<&str> = NOT_TESTS.to_vec();
+    paths.extend(cargo.iter().map(String::as_str));
+    patch_of(repo, (base, head), &READ_SHAPE, "--verbatim", &paths)
 }
 
 /// The shape of the diff a review's patch id is read from, as
