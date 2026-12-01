@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::{Class, Measure, count, seconds, short};
 use crate::axes::plans::{field, front};
-use crate::idle::{dated, routes};
+use crate::idle::{dated, resting, routes};
 
 /// How long a cell may sit idle with a step it could take: a peer silent
 /// this long is one the orchestrator is told of, by its overnight rule of
@@ -296,8 +296,9 @@ pub fn cells(
 /// The cells idle `IDLE_AT_MOST` or more with a step no one else holds,
 /// at `now` in its zone, each with its owner and, off `here`, its machine.
 /// A step that names Joel waits on him, which no orchestrator can move; a
-/// quest that routes is idle by design; and a step dated ahead counts its
-/// idle time from its start, as idle.rs wakes it.
+/// quest that routes is idle by design, and one that rests was parked there
+/// by its cell; and a step dated ahead counts its idle time from its start,
+/// as idle.rs wakes it.
 fn idle(
     all: &[Cell],
     readme: &BTreeMap<&str, &Quest>,
@@ -310,7 +311,7 @@ fn idle(
         .filter(|c| {
             !c.quest
                 .and_then(|q| readme.get(q))
-                .is_some_and(|q| q.routes)
+                .is_some_and(|q| q.routes || resting(&q.status, &q.priority))
         })
         .filter_map(|c| {
             let next = c.next.filter(|next| !next.contains("Joel"))?;
@@ -703,6 +704,7 @@ pub(super) mod tests {
         // started half an hour ago, one ten minutes ago.
         let answers = [answer(&[
             idle("RRRRRR", "hear the next line"),
+            idle("BBBBBB", "answer the debate sheet once it comes"),
             idle("AAAAAA", "Judge it at Fri 15 23:00, over the spell"),
             idle("PPPPPP", "Judge it at Thu 14 09:00, over the spell"),
             idle("SSSSSS", "Judge it at Fri 15 02:30, over the spell"),
@@ -713,7 +715,8 @@ pub(super) mod tests {
         ])];
         let mut router = quest_of("RRRRRR", "active", "driving", None);
         router.routes = true;
-        let all = cells(&answers, Some(&[router]), HERE, &zone(), NOW, "F");
+        let parked = quest_of("BBBBBB", "active", "bench", None);
+        let all = cells(&answers, Some(&[router, parked]), HERE, &zone(), NOW, "F");
         assert_eq!(
             measure(&all, "cells-idle").behind,
             [
@@ -723,8 +726,8 @@ pub(super) mod tests {
                 "FFFFFF on yonder idle 90 min: spawn the streams · ORCH",
                 "NNNNNN idle 90 min: merge it · ORCH",
             ],
-            "a router counted, a step dated ahead counted, a due date or a start passed \
-             left out, or a cell's machine misnamed"
+            "a router or a parked quest's cell counted, a step dated ahead counted, a due \
+             date or a start passed left out, or a cell's machine misnamed"
         );
     }
 

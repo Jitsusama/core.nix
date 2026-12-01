@@ -8,7 +8,7 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use super::{Quiet, Told, dated, due, routes, unsay};
+use super::{Quiet, Told, dated, due, rests, routes, unsay};
 use crate::asking::To;
 use crate::mesh::{self, Mesh, Presence};
 use crate::{clock, message, start, write_whole};
@@ -53,15 +53,15 @@ fn working(root: &Path, p: &Presence) -> bool {
 }
 
 /// The quests in the harness's store `quests` whose READMEs say they
-/// route, by id. Only a README in the folder its id names counts, so a
-/// copy elsewhere in the store can't mark another quest. A store that
-/// can't be read gives none, and says so, since every router is then
-/// woken again.
-fn routers(quests: &Path) -> BTreeSet<String> {
+/// route or rest, by id, whose cells are left alone. Only a README in the
+/// folder its id names counts, so a copy elsewhere in the store can't mark
+/// another quest. A store that can't be read gives none, and says so,
+/// since every one is then woken again.
+fn left_alone(quests: &Path) -> BTreeSet<String> {
     let folders = match fs::read_dir(quests) {
         Ok(folders) => folders,
         Err(err) => {
-            eprintln!("cadence: reading the quests that route: {err}");
+            eprintln!("cadence: reading the quests that route or rest: {err}");
             return BTreeSet::new();
         }
     };
@@ -71,7 +71,8 @@ fn routers(quests: &Path) -> BTreeSet<String> {
             let readme = fs::read_to_string(entry.path().join("README.md")).ok()?;
             let front = crate::axes::plans::front(&readme);
             let id = crate::axes::plans::field(front, "id")?;
-            (routes(&readme) && entry.file_name().to_str() == Some(id)).then(|| id.to_owned())
+            let alone = routes(&readme) || rests(&readme);
+            (alone && entry.file_name().to_str() == Some(id)).then(|| id.to_owned())
         })
         .collect()
 }
@@ -97,7 +98,7 @@ pub fn tell_idle(
         .ok()
         .map(|id| id.trim().to_owned());
     let logged = mesh::logs_written(logs);
-    let routers = routers(quests);
+    let alone = left_alone(quests);
     let zone = TimeZone::system();
     let sessions: Vec<Quiet> = mesh
         .all()
@@ -111,7 +112,7 @@ pub fn tell_idle(
                 |p| p.runs(start::is_pi, start::is_host),
             )
             .map(|q| Quiet {
-                routes: q.quest.as_ref().is_some_and(|id| routers.contains(id)),
+                alone: q.quest.as_ref().is_some_and(|id| alone.contains(id)),
                 starts: q.next.as_deref().and_then(|n| dated::starts(n, now, &zone)),
                 ..q
             })
@@ -157,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_readme_in_its_own_folder_marks_its_quest_as_routing() {
+    fn only_a_readme_in_its_own_folder_leaves_its_quest_alone() {
         let store = tempfile::tempdir().expect("a folder");
         let readme = |folder: &str, front: &str| {
             let path = store.path().join(folder);
@@ -169,16 +170,25 @@ mod tests {
             "QEST-20261112-8GYNJ6",
             "id: QEST-20261112-8GYNJ6\nhears: addressed\nrealm: work\nkind: subquest\n",
         );
-        readme("QEST-1", "id: QEST-1\nstatus: active\n");
+        readme("QEST-1", "id: QEST-1\nstatus: active\npriority: active\n");
         readme("copy", "id: QEST-1\nhears: addressed\n");
+        // V48DDA's quest as `quest park` left it on 30 November.
+        readme(
+            "QEST-20261130-V48DDA",
+            "id: QEST-20261130-V48DDA\nstatus: active\npriority: bench\n",
+        );
+        readme("copy-2", "id: QEST-1\npriority: bench\n");
         assert_eq!(
-            routers(store.path()),
-            BTreeSet::from(["QEST-20261112-8GYNJ6".to_owned()]),
-            "the void unmarked, or a copy marked another quest"
+            left_alone(store.path()),
+            BTreeSet::from([
+                "QEST-20261112-8GYNJ6".to_owned(),
+                "QEST-20261130-V48DDA".to_owned()
+            ]),
+            "the void or a parked quest unmarked, or a copy marked another quest"
         );
         assert!(
-            routers(&store.path().join("gone")).is_empty(),
-            "a store that can't be read named a router"
+            left_alone(&store.path().join("gone")).is_empty(),
+            "a store that can't be read named a quest left alone"
         );
     }
 

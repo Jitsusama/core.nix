@@ -1,6 +1,6 @@
 //! The idle checks' cases. Long because each way a spell is read wrong
-//! (a restart, midnight, a start dated ahead, a router) is a case of its
-//! own, replayed from the session it misled.
+//! (a restart, midnight, a start dated ahead, a router, a parked quest)
+//! is a case of its own, replayed from the session it misled.
 
 use super::*;
 
@@ -23,7 +23,7 @@ fn quiet(idle: i64) -> Quiet {
         next: None,
         stepless: false,
         working: false,
-        routes: false,
+        alone: false,
         starts: None,
     }
 }
@@ -218,7 +218,7 @@ fn a_cell_of_a_quest_that_routes_is_never_woken_or_told_of() {
     let mut told = Told::default();
     // As 8GYNJ6, the void, on 19 November: idle by design on its quest.
     let void = |idle| Quiet {
-        routes: true,
+        alone: true,
         stepless: true,
         ..quiet(idle)
     };
@@ -244,6 +244,36 @@ fn a_cell_of_a_quest_that_routes_is_never_woken_or_told_of() {
     assert!(!routes(&readme("")), "a quest with no mark read as routing");
     assert!(
         !routes("# Q\n\nhears: addressed\n"),
+        "a body's line read as its frontmatter"
+    );
+}
+
+/// A quest its cell parked rests, by its priority or its status, and one
+/// moving, or naming neither, doesn't.
+#[test]
+fn a_quest_parked_waiting_or_ended_rests_and_one_moving_does_not() {
+    let readme = |front: &str| format!("---\nid: QEST-1\n{front}---\n# Q\n");
+    for front in [
+        "status: active\npriority: bench\n",
+        "status: active\npriority: someday\n",
+        "status: active\npriority: queued\n",
+        "status: active\npriority: \"bench\"\n",
+        "status: paused\npriority: active\n",
+        "status: blocked\npriority: driving\n",
+        "status: concluded\npriority: active\n",
+        "status: retired\n",
+    ] {
+        assert!(rests(&readme(front)), "{front:?} read as moving");
+    }
+    for front in [
+        "status: active\npriority: driving\n",
+        "status: active\n",
+        "",
+    ] {
+        assert!(!rests(&readme(front)), "{front:?} read as resting");
+    }
+    assert!(
+        !rests("# Q\n\npriority: bench\n"),
         "a body's line read as its frontmatter"
     );
 }

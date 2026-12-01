@@ -39,6 +39,36 @@ pub fn routes(readme: &str) -> bool {
         .is_some_and(|hears| hears.trim_matches(['"', '\'']) == "addressed")
 }
 
+/// The priorities of a quest left to wait its turn by choice: queued,
+/// parked on the bench or put off to someday, as the hour's cells measure
+/// reads them.
+const WAITING: [&str; 3] = ["queued", "bench", "someday"];
+
+/// The statuses of a quest that isn't moving: paused, blocked on someone,
+/// or ended.
+const STILL: [&str; 4] = ["paused", "blocked", "concluded", "retired"];
+
+/// Whether a quest's README says it rests: its priority waits by choice,
+/// or its status says it isn't moving. Its cell parked it there, as a wake
+/// tells it to when it waits on someone or has nothing left, so it is
+/// never woken and no orchestrator hears of it, as for one that routes. By
+/// 04:32 on 1 December V48DDA had been woken five times since parking its
+/// quest on the bench at 20:32, answering the same each time, a turn each.
+#[must_use]
+pub fn rests(readme: &str) -> bool {
+    let front = crate::axes::plans::front(readme);
+    let said = |key| crate::axes::plans::field(front, key).unwrap_or_default();
+    resting(said("status"), said("priority"))
+}
+
+/// Whether a quest of this `status` and `priority`, as its README writes
+/// them, rests (see `rests`).
+#[must_use]
+pub fn resting(status: &str, priority: &str) -> bool {
+    let plain = |said: &str| said.trim_matches(['"', '\'']).to_owned();
+    WAITING.contains(&plain(priority).as_str()) || STILL.contains(&plain(status).as_str())
+}
+
 /// How long a session with a next step may sit idle before it is woken:
 /// the hour's cells measure names one idle this long, by its
 /// orchestrator's overnight rule of 16 November.
@@ -100,8 +130,9 @@ pub struct Quiet {
     /// Whether background work of its own runs, whose end starts its turn
     /// without a word from anyone.
     pub working: bool,
-    /// Whether its quest routes (see `routes`), so it is left alone.
-    pub routes: bool,
+    /// Whether its quest routes or rests (see `routes` and `rests`), so it
+    /// is left alone.
+    pub alone: bool,
     /// When its next step says it starts (see `dated`), in seconds: its
     /// spell begins no earlier.
     pub starts: Option<i64>,
@@ -151,7 +182,7 @@ impl Quiet {
                 && p.quest.as_deref().is_some_and(|q| !q.is_empty())
                 && p.next_step().is_none(),
             working,
-            routes: false,
+            alone: false,
             starts: None,
         })
     }
@@ -172,7 +203,7 @@ impl Quiet {
     fn led(&self) -> Option<&str> {
         let by = self.orchestrated_by.as_deref()?;
         (!by.is_empty()
-            && !self.routes
+            && !self.alone
             && !by.eq_ignore_ascii_case(&self.address)
             && self.listening
             && self.running)
