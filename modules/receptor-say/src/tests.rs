@@ -707,6 +707,60 @@ fn each_source_s_failure_is_logged_once_until_its_words_exit_or_answer_change() 
 }
 
 #[test]
+fn every_ignorable_range_is_dropped_to_its_ends_and_no_further() {
+    let letter = |point: u32| char::from_u32(point).expect("a code point");
+    let dropped = [
+        (0xad, 0xad),
+        (0x34f, 0x34f),
+        (0x61c, 0x61c),
+        (0x17b4, 0x17b5),
+        (0x180b, 0x180f),
+        (0x200b, 0x200f),
+        (0x202a, 0x202e),
+        (0x2060, 0x206f),
+        (0xfe00, 0xfe0f),
+        (0xfeff, 0xfeff),
+        (0xfff0, 0xfffb),
+        (0x1bca0, 0x1bca3),
+        (0x1d173, 0x1d17a),
+        (0xe0000, 0xe0fff),
+    ];
+    let spaced = [(0x115f, 0x1160), (0x3164, 0x3164), (0xffa0, 0xffa0)];
+    let ranges = dropped.iter().map(|range| (range, "ab"));
+    for (&(first, last), becomes) in ranges.chain(spaced.iter().map(|range| (range, "a b"))) {
+        for end in [first, last] {
+            assert_eq!(
+                plain(format!("a{}b", letter(end)).as_bytes()),
+                becomes,
+                "U+{end:04X}, an end of U+{first:04X} to U+{last:04X}, wasn't taken out"
+            );
+        }
+        for beside in [first - 1, last + 1] {
+            let kept = letter(beside);
+            let spelled = if kept.is_whitespace() {
+                "a b".to_owned()
+            } else {
+                format!("a{kept}b")
+            };
+            assert_eq!(
+                plain(format!("a{kept}b").as_bytes()),
+                spelled,
+                "U+{beside:04X}, beside U+{first:04X} to U+{last:04X}, was taken out"
+            );
+        }
+    }
+}
+
+#[test]
+fn mycelium_s_words_are_logged_as_a_warning_naming_its_program_and_the_source() {
+    assert_eq!(
+        speaker().logged(Source::Calendar, "no node"),
+        format!("<4>{MYCELIUM} said, saying the calendar receptor: no node"),
+        "mycelium's words weren't logged at the journal's warning, with its program and source"
+    );
+}
+
+#[test]
 fn mycelium_s_words_are_logged_as_one_plain_line() {
     assert_eq!(
         plain(
@@ -718,6 +772,23 @@ fn mycelium_s_words_are_logged_as_one_plain_line() {
         ),
         "refused: [31mno node <0>gone 2Jdahs",
         "mycelium's words kept a control character, a hiding mark or a line break"
+    );
+    assert_eq!(
+        plain(
+            concat!(
+                "no\u{ad}de\u{34f} re\u{17b4}\u{17b5}\u{180b}fu\u{180e}\u{180f}sed",
+                " go\u{206a}\u{206f}ne\u{fe00}\u{fe0f} for\u{fff0}\u{fff9}\u{fffb}",
+                " go\u{1bca0}\u{1bca3}od\u{1d173}\u{1d17a} now\u{e0100}\u{e0fff}"
+            )
+            .as_bytes()
+        ),
+        "node refused gone for good now",
+        "mycelium's words kept a code point Unicode says to ignore"
+    );
+    assert_eq!(
+        plain("no\u{115f}node\u{1160}is\u{3164}up\u{ffa0}\u{ffa0}yet".as_bytes()),
+        "no node is up yet",
+        "Hangul's fillers weren't each run one space, as they draw"
     );
     assert_eq!(
         plain(b"cut at \xe2\x80"),
