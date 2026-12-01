@@ -150,7 +150,8 @@ ln -s "$leads_on" "$links/mycelium"
 said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null)
 ran=$(cat "$work/ran")
 [[ $ran == "taken "* ]] || fail "with a store entry whose program leads to another entry's it ran: $ran"
-[[ $said == *"starts $(realpath "$taken")/bin/mycelium"* ]] ||
+taken_real=$(realpath "$taken")
+[[ $said == *"starts $taken_real/bin/mycelium"* ]] ||
 	fail "a program leading to another entry's didn't start where it ends: $said"
 
 # An entry of the store whose program leads out of it and back in: what
@@ -163,7 +164,7 @@ ln -s "$work/hop/mycelium" "$out_and_back/bin/mycelium"
 fresh
 ln -s "$out_and_back" "$links/mycelium"
 said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null)
-[[ $said == *"starts $(realpath "$taken")/bin/mycelium"* ]] ||
+[[ $said == *"starts $taken_real/bin/mycelium"* ]] ||
 	fail "a program going out of the store and back started by its hops: $said"
 
 # An entry of the store whose program is a folder: no build, so the
