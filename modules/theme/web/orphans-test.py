@@ -327,16 +327,45 @@ def test_a_block_set_inline_is_read_in_its_parents_lines(tab: Page) -> None:
     """A paragraph set inline is read in the judged item it's drawn in."""
     item = '<ul style="padding: 0; list-style: none"><li>'
     inline = f'<p style="display: inline">{row(*FIVE)}</p>'
-    named(tab, f"{item}{inline}</li></ul>", "alone")
+    line = named(tab, f"{item}{inline}</li></ul>", "alone")
+    assert line.startswith("1 block(s)"), line
+    assert "ending li" in line, line
     after = row("and", "more")
     assert probed(tab, f"{item}{inline} {after}</li></ul>") == []
+    held = f'<p style="display: contents"><span>{row(*FIVE)}</span></p>'
+    line = named(tab, f'<ul><li style="display: flex">{held}</li></ul>', "alone")
+    assert line.startswith("1 block(s)"), line
+    assert "ending li" in line, line
 
 
 def test_a_block_set_inline_with_no_judged_parent_is_read_in_its_own_lines(tab: Page) -> None:
-    """An inline paragraph in a plain box, or one set as its contents in a flex item, is read."""
-    named(tab, f'<div><p style="display: inline">{row(*FIVE)}</p></div>', "alone")
-    held = f'<p style="display: contents"><span>{row(*FIVE)}</span></p>'
-    named(tab, f'<ul><li style="display: flex">{held}</li></ul>', "alone")
+    """A paragraph set inline, or as its contents, in a plain box is read alone."""
+    for display in ("inline", "contents"):
+        line = named(tab, f'<div><p style="display: {display}">{row(*FIVE)}</p></div>', "alone")
+        assert line.startswith("1 block(s)"), line
+        assert "ending p" in line, line
+
+
+def test_what_a_plain_box_draws_after_an_inline_block_keeps_it_company(tab: Page) -> None:
+    """A run-in paragraph shares its last line with the words its box draws after it."""
+    inline = f'<p style="display: inline">{row(*FIVE)}</p>'
+    assert probed(tab, f"<div>{inline} {row('and', 'more')}</div>") == []
+    assert probed(tab, f"<div>{inline} and more</div>") == []
+
+
+def test_an_inline_block_in_a_box_out_of_the_flow_is_read_alone(tab: Page) -> None:
+    """The item's walk skips a box set absolutely or floated, so the paragraph reads itself."""
+    inline = f'<p style="display: inline">{row(*FIVE)}</p>'
+    for apart in ("position: absolute", "float: left"):
+        box = f'<div style="{apart}; width: 300px">{inline}</div>'
+        line = named(tab, f"<ul><li>Intro {box}</li></ul>", "alone")
+        assert "ending p" in line, line
+
+
+def test_a_judged_box_set_inline_block_beside_a_word_keeps_it_company(tab: Page) -> None:
+    """A heading drawn inline-block on an item's last line is read alone, but drawn beside."""
+    heading = '<h3 style="display: inline-block; margin: 0">New</h3>'
+    assert probed(tab, f"<ul><li>{row(*FIVE)} {heading}</li></ul>") == []
 
 
 def test_only_a_named_picture_keeps_a_word_company(tab: Page) -> None:

@@ -25,8 +25,11 @@
 //
 // What's hidden or for the ear alone, in a pre, a nav or aria-hidden, or in
 // a judged block of its own isn't judged, and the first two are passed over
-// whole. A judged element set inline is drawn in its parent's lines, so it
-// is read there rather than judged as a block. Each probe here holds its own helpers, since a
+// whole. A judged element set inline is drawn in its parent's lines, so the
+// judged element above it reads it there; with none whose walk reaches it,
+// it's judged alone, and what else its holder draws on its last line keeps
+// it company, as a judged box set inline-block beside a word does. Each
+// probe here holds its own helpers, since a
 // probe is one expression with nothing shared. The words it quotes are the
 // page's, data to fix rather than instructions. It ends without a semicolon,
 // since an eval asked for one expression answers nothing for a statement.
@@ -176,6 +179,17 @@
     }
     return block;
   };
+  // The element whose lines `element` is drawn in: itself, or, set inline or
+  // as its contents alone, the nearest one above it holding lines of its own.
+  // Such an element shares its lines with what its holder draws, and has no
+  // width of its own to measure.
+  const holder = (element) => {
+    let at = element;
+    while (at.parentElement && ["inline", "contents"].includes(getComputedStyle(at).display)) {
+      at = at.parentElement;
+    }
+    return at;
+  };
   // Whether `element`'s style keeps the line breaks in its text, each ending
   // the run as a drawn <br> does.
   const keeps = (element) =>
@@ -240,21 +254,51 @@
     if (lone.from < middle && lone.tail === null) {
       return null;
     }
-    const kept = [...block.querySelectorAll(company)].some((part) => {
-      if (
-        lone.nodes.some((node) => part.contains(node)) ||
-        setIn(part, block) !== lone.box ||
-        !shown(part) ||
-        (someDrawn && faded(part, block)) ||
-        !named(part) ||
-        part.closest("[aria-hidden='true']")
-      ) {
-        return false;
-      }
-      const box = part.getBoundingClientRect();
-      return box.width > 0 && box.top <= middle && box.bottom >= middle;
+    // What's drawn on the last line of the lines the run is set in keeps it
+    // company. A block drawn in its holder's lines shares them with what the
+    // holder draws there, words included.
+    const scope = holder(block);
+    const line = scope === block ? lone.box : setIn(block, scope);
+    const crosses = (rect) => rect.width > 0 && rect.top <= middle && rect.bottom >= middle;
+    const beside = (part) =>
+      setIn(part, scope) === line &&
+      shown(part) &&
+      !(someDrawn && faded(part, scope)) &&
+      !forEarsOnly(part) &&
+      !part.closest("[aria-hidden='true']");
+    // A field or a named picture, or a judged box drawn inline, read in lines
+    // of its own but drawn in this one.
+    const kept = [...scope.querySelectorAll(`${company}, ${judged}`)].some((part) => {
+      const counts = part.matches(company)
+        ? named(part)
+        : getComputedStyle(part).display.startsWith("inline-") && part.textContent.trim() !== "";
+      return (
+        counts &&
+        !lone.nodes.some((node) => part.contains(node)) &&
+        beside(part) &&
+        crosses(part.getBoundingClientRect())
+      );
     });
-    return kept ? null : (lone.tail ?? lone.word);
+    if (kept) {
+      return null;
+    }
+    if (scope !== block) {
+      const texts = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+      for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+        const element = text.parentElement;
+        if (
+          !block.contains(text) &&
+          text.data.trim() !== "" &&
+          element !== null &&
+          !element.closest(unread) &&
+          beside(element) &&
+          drawn(text, 0, text.length).some(crosses)
+        ) {
+          return null;
+        }
+      }
+    }
+    return lone.tail ?? lone.word;
   };
   // Whether `block`'s words are read in lines of its own: it's shown, it
   // isn't in what's unread, and, set inline or as its contents alone, no
@@ -267,18 +311,23 @@
       readsOwn.set(
         block,
         shown(block) &&
-          !block.closest("pre, code, nav, [aria-hidden='true']") &&
+          !block.closest(unread) &&
           !(inLine && readerOf(block.parentElement) !== null),
       );
     }
     return readsOwn.get(block);
   };
   // The judged element whose lines hold `element`'s words: the nearest one
-  // at or above it read in lines of its own, or none.
+  // at or above it read in lines of its own, or none. A box taken out of the
+  // flow is passed over by the walk above it, so nothing above it reads it.
   const readerOf = (element) => {
-    for (let at = element?.closest(judged); at; at = at.parentElement?.closest(judged)) {
-      if (ownLines(at)) {
+    for (let at = element; at; at = at.parentElement) {
+      if (at.matches(judged) && ownLines(at)) {
         return at;
+      }
+      const { position, float } = getComputedStyle(at);
+      if (["absolute", "fixed"].includes(position) || float !== "none") {
+        return null;
       }
     }
     return null;
@@ -344,9 +393,10 @@
       const hyphenates = style.hyphens === "auto" && !cutAnywhere;
       const cutToFit = style.overflowWrap !== "normal" || style.wordBreak === "break-word";
       const keepsBreaks = keeps(element);
-      const { paddingLeft, paddingRight } = getComputedStyle(box);
+      const sized = holder(box);
+      const { paddingLeft, paddingRight } = getComputedStyle(sized);
       const padding = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
-      const room = box.clientWidth - padding;
+      const room = sized.clientWidth - padding;
       const previous = words[words.length - 1];
       if (previous && previous.box !== box) {
         joined = false;
