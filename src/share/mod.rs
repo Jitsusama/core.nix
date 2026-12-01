@@ -52,13 +52,15 @@ mod tests {
         format!("{before}\n{after}")
     }
 
-    /// What says a line, or writes to the log, other than through `said!`.
-    const RAW: [&str; 6] = [
+    /// What says a line, or writes to the log, other than through `said!`:
+    /// the node's own stderr, or a child's left to write to it.
+    const RAW: [&str; 7] = [
         "print!(",
         "println!(",
         "write!(",
         "writeln!(",
-        "stderr",
+        "stderr()",
+        "Stdio::inherit",
         "dbg!(",
     ];
 

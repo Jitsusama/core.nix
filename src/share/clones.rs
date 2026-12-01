@@ -269,6 +269,26 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_clone_says_what_git_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut cloning = Cloning::default();
+        let gone = dir.path().join("no such\nremote");
+        let from = clone(gone.to_str().expect("a utf-8 path"), None);
+        assert!(
+            cloning.begin(&dir.path().join("ttc"), &from).expect("begun"),
+            "a clone is begun"
+        );
+        let ended = cloning.wait();
+        let [Some(line)] = ended.as_slice() else {
+            panic!("one clone, failed: {ended:?}");
+        };
+        assert!(
+            line.contains("failed") && line.contains("does not exist"),
+            "git's own reason, as it said it: {line}"
+        );
+    }
+
+    #[test]
     fn a_clone_is_made_from_its_remote_at_its_branch() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let remote = dir.path().join("remote");
@@ -298,7 +318,7 @@ mod tests {
             !cloning.begin(&folder, &from).expect("asked"),
             "but only once while it is being made"
         );
-        assert_eq!(cloning.wait(), vec![true], "and it is made");
+        assert_eq!(cloning.wait(), vec![None], "and it is made");
         assert_eq!(
             Clone::read(&folder),
             Some(from),
