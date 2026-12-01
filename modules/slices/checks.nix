@@ -176,8 +176,10 @@
       (broken == [ ]);
 
   # On a disk io.cost shares, jobs keeps systemd's weight, even with agents'
-  # sessions, while Joel's programs and session, and the work other sessions
-  # wait on, each outweigh it, so raising or lowering it past them fails.
+  # sessions, while Joel's programs and session outweigh it, the work other
+  # sessions wait on has at least twice it, and the account's daemons stay
+  # under it, so raising or lowering it past any of them fails. Going back
+  # to 1 changes this check with it.
   jobs-ranks-under-what-waits-on-it-on-the-disk =
     let
       inherit (graphical.config.systemd.user) slices;
@@ -187,7 +189,8 @@
         "jobs isn't even with agents' sessions" = disk slices.jobs == disk slices.agents;
         "the apps don't outweigh jobs" = disk slices.app > disk slices.jobs;
         "Joel's session doesn't outweigh jobs" = disk slices.session > disk slices.jobs;
-        "the work others wait on doesn't outweigh jobs" = disk slices.shared > disk slices.jobs;
+        "the work others wait on hasn't twice jobs' weight" = disk slices.shared >= 2 * disk slices.jobs;
+        "the account's daemons don't sit under jobs" = disk slices.background < disk slices.jobs;
       };
       broken = lib.attrNames (lib.filterAttrs (_: held: !held) claims);
     in
@@ -390,8 +393,9 @@
       "The account's hard floor doesn't cover the hard floors of app.slice, session.slice and agents.slice on a 62 GiB machine, or passes them by a point or more."
       (account >= inside && account < inside + measuredOnMib / 100);
 
-  # Work other sessions wait on ranks with them on the disk, where nothing
-  # inside the account holds a target, while on the processor it stays below
+  # Work other sessions wait on holds no disk target, as nothing inside the
+  # account does (its weight is jobs-ranks-under-what-waits-on-it-on-the-disk's
+  # to hold), while on the processor it stays below
   # what Joel uses and above idle jobs, and past its ceiling swaps its own
   # memory. A target on one slice there holds back every slice beside it.
   shared-work-ranks-with-the-sessions =

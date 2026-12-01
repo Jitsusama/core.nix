@@ -736,12 +736,13 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
     machine.wait_until_fails(f"pgrep -f '{BUILDS}'", timeout=APPEARING)
 
 
-def test_on_the_disk_slices_weigh_as_on_the_cpu(jobs: Account) -> None:
-    """On the disk, slices weigh as they do on the CPU."""
+def test_on_the_disk_slices_weigh_as_set(jobs: Account) -> None:
+    """On the disk, slices weigh as on the CPU, but jobs keeps systemd's 100 and shared has 200."""
     for path, weight in [
         (f"{ACCOUNT}/session.slice", 1000),
         (f"{ACCOUNT}/app.slice", 1000),
-        (JOBS, 1),
+        (JOBS, 100),
+        (f"{ACCOUNT}/shared.slice", 200),
         (TIMED, 10000),
         (f"{JOBS}/jobs-awaited.slice", 1000),
         (f"{ACCOUNT}/background.slice", 1),

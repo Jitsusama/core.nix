@@ -131,8 +131,8 @@ let
   # weights follow the CPU's but for jobs: Joel's session and programs ten
   # times agents' sessions, jobs even with them and the work others wait on
   # twice jobs, timed and awaited work ahead of agents' within jobs, and the
-  # account ten times the system's other slices. Without io.cost they do nothing, so a machine that names
-  # no disk keeps targets.
+  # account ten times the system's other slices. Without io.cost they do
+  # nothing, so a machine that names no disk keeps targets.
   #
   # Name a disk with a model measured on it, never the kernel's guess: in
   # VM runs a model three times faster than the disk was the worst of
