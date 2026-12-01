@@ -37,13 +37,8 @@ let
     "modules/spend-watch/feeds/claude/tests/logins/ultra.json"
     "modules/spotify/spotify-recent/fixtures/token.json"
     # Written by merge-net as serde lays JSON out, a subtest a line, so a
-    # quarantine it commits never leaves main unformatted: the one file it
-    # was, and the file for each test it's in now.
+    # quarantine it commits never leaves main unformatted.
     "tools/merge-net/quarantine.json"
-    "tools/merge-net/quarantine/*.json"
-    # Planted wrong for the check that holds the list to its shape.
-    "tools/merge-net/quarantine-planted/quarantine.json"
-    "tools/merge-net/quarantine-planted/quarantine/*.json"
   ];
 in
 {

@@ -53,22 +53,18 @@ const APART: [&str; 2] = [
     "modules/quickshell/checks/imports.nix",
 ];
 
-/// Files no build reads, so their move on main reaches no check: the net's
-/// quarantine list, which the net, changed-checks and run-subtests read
-/// from main, and merge-net's package leaves out of its source. On 16
-/// November a move to it sent a gate back to evaluating every check. It's
-/// the one file it was, and each test's file in its folder now
-/// (`changed.rs`).
-const READ_BY_NONE: [&str; 1] = ["tools/merge-net/quarantine.json"];
+/// The crate holding the quarantine list's rule, and the program of the one
+/// check built from the list.
+const LIST_RULE: &str = "modules/quarantine-list/";
 
-/// Whether no build reads `file`: one `READ_BY_NONE` names, or a test's
-/// file of the quarantine list's folder.
-fn read_by_none(file: &str) -> bool {
-    READ_BY_NONE.contains(&file)
-        || file
-            .strip_prefix(crate::changed::FOLDER)
-            .and_then(|name| name.strip_prefix('/'))
-            .is_some_and(|name| name.ends_with(".json") && !name.contains('/'))
+/// Whether a move of `file` on main reaches no check of a change that
+/// leaves the list's rule as it is. The net's quarantine list, which the
+/// net, changed-checks and run-subtests read from main and merge-net's
+/// package leaves out of its source, is read by one build alone, the check
+/// holding each of its files to the rule, which main's own run passed: on
+/// 16 November a move to it sent a gate back to evaluating every check.
+fn reaches_none(file: &str) -> bool {
+    quarantine_list::holds_list(file)
 }
 
 /// Who wrote and committed a commit, and when, given again as they were,
@@ -168,9 +164,16 @@ pub fn refusal(
     forward: bool,
     crates: &Crates,
 ) -> Option<String> {
+    if change.iter().any(|file| file.starts_with(LIST_RULE))
+        && let Some(file) = moved.iter().find(|file| reaches_none(file))
+    {
+        return Some(format!(
+            "main moved {file}, which the change's quarantine-list judges anew"
+        ));
+    }
     let moved: Vec<String> = moved
         .iter()
-        .filter(|file| !read_by_none(file))
+        .filter(|file| !reaches_none(file))
         .cloned()
         .collect();
     if let Some(file) = moved

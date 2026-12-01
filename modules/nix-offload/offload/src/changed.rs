@@ -310,18 +310,10 @@ pub fn to_build(printed: &str, vm: bool) -> Vec<String> {
         .collect()
 }
 
-/// Where the net keeps the tests it holds in quarantine, as changed-checks'
-/// own `quarantine.rs` reads it: a test that failed and then passed on the
-/// same input, whose failure says nothing about a change.
-pub const QUARANTINE: &str = "tools/merge-net/quarantine.json";
-
-/// Where the net keeps that list as a file for each test, `<test>.json`,
-/// as merge-net's quarantine.rs does, so changes to different tests don't
-/// meet; [`QUARANTINE`] is read only where main hasn't the folder.
-pub const FOLDER: &str = "tools/merge-net/quarantine";
-
-/// A test main holds in quarantine, why its failure blocks nothing, and
-/// the subtests it holds, none when it holds the whole test.
+/// A test main holds in quarantine, one that failed and then passed on the
+/// same input, whose failure says nothing about a change: why its failure
+/// blocks nothing, and the subtests it holds, none when it holds the whole
+/// test.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Held {
     pub test: String,
@@ -335,88 +327,32 @@ pub struct Held {
 /// that doesn't read, said so, so every failure still blocks.
 pub fn held_on_main(folder: &Path) -> Vec<Held> {
     let git = |arguments: &[&str]| {
-        Command::new("git")
+        let shown = Command::new("git")
             .arg("-C")
             .arg(folder)
             .args(arguments)
             .stderr(Stdio::null())
             .output()
-            .ok()
-            .filter(|shown| shown.status.success())
-            .map(|shown| String::from_utf8_lossy(&shown.stdout).into_owned())
+            .map_err(|error| format!("running git: {error}"))?;
+        if !shown.status.success() {
+            return Err(format!("git {} failed", arguments.join(" ")));
+        }
+        Ok(String::from_utf8_lossy(&shown.stdout).into_owned())
     };
-    let Some(listed) = listed(&git, "origin/main") else {
-        return Vec::new();
-    };
-    listed.and_then(|list| held(&list)).unwrap_or_else(|why| {
+    held_at(&git, "origin/main").unwrap_or_else(|why| {
         eprintln!("nix-offload: main's quarantine list doesn't read, so none is held: {why}");
         Vec::new()
     })
 }
 
-/// The list as `main` holds it, read with `git`, kept where merge-net's
-/// `kept_at` decides: the folder's files where it holds a test's file, and
-/// the one file only where it holds none; a folder with neither holds
-/// nothing. None where main has neither; why it doesn't read where the one
-/// file doesn't show or a file of the folder's is refused ([`held_in`]).
-fn listed(git: &dyn Fn(&[&str]) -> Option<String>, main: &str) -> Option<Result<String, String>> {
-    let folder = format!("{FOLDER}/");
-    // One listing of both places, asked of the whole tree so a run from a
-    // subfolder still finds them. Only a .json is a test's file: a stray
-    // one, an editor's swap file or a .gitkeep, mustn't make the folder win.
-    let asked = ["ls-tree", "--name-only", "--full-tree", main];
-    let listed = git(&[&asked[..], &[QUARANTINE, &folder]].concat())?;
-    let files: Vec<(&str, &str)> = listed
-        .lines()
-        .filter_map(|path| Some((path, path.strip_prefix(&folder)?)))
-        .filter(|(_, name)| name.ends_with(".json"))
-        .collect();
-    if files.is_empty() {
-        if listed.lines().any(|path| path == QUARANTINE) {
-            let shown = git(&["show", &format!("{main}:{QUARANTINE}")]);
-            return Some(shown.ok_or_else(|| format!("{QUARANTINE} doesn't show")));
-        }
-        // The folder with no test's file stands before its first and after
-        // its last, so once the one file is gone it holds none.
-        let folder_stands = listed.lines().any(|path| path.starts_with(&folder));
-        return folder_stands.then(|| Ok("[]".to_owned()));
+/// The tests `main` holds in quarantine, read with `git` from wherever it
+/// keeps the list, as every reader of it decides (quarantine-list), none
+/// where it keeps none.
+fn held_at(git: quarantine_list::Git, main: &str) -> Result<Vec<Held>, String> {
+    match quarantine_list::read(git, main)? {
+        Some(entries) => held(&serde_json::Value::Array(entries).to_string()),
+        None => Ok(Vec::new()),
     }
-    let mut list = Vec::new();
-    for (path, name) in files {
-        let held = git(&["show", &format!("{main}:{path}")])
-            .ok_or_else(|| format!("{path} doesn't show"))
-            .and_then(|text| held_in(name, &text));
-        match held {
-            Ok(entries) => list.extend(entries),
-            Err(why) => return Some(Err(why)),
-        }
-    }
-    Some(Ok(serde_json::Value::Array(list).to_string()))
-}
-
-/// The entries the folder's file `name` holds, as `text` says them, or why
-/// it's refused, as merge-net refuses it: a name other than `<test>.json`
-/// for a test whose name neither is empty, starts with `.` nor holds `/`,
-/// text that isn't a list, a list holding nothing, or an entry naming any
-/// test but its file's, so a hand edit can't hide an entry.
-fn held_in(name: &str, text: &str) -> Result<Vec<serde_json::Value>, String> {
-    let refused = |why: &str| format!("{FOLDER}/{name} {why}");
-    let test = name
-        .strip_suffix(".json")
-        .filter(|test| !test.is_empty() && !test.starts_with('.') && !test.contains('/'))
-        .ok_or_else(|| refused("isn't named for a test, <test>.json"))?;
-    let entries: Vec<serde_json::Value> =
-        serde_json::from_str(text).map_err(|error| refused(&format!("isn't a list: {error}")))?;
-    if entries.is_empty() {
-        return Err(refused("holds no entry: a test taken off has no file"));
-    }
-    if let Some(other) = entries.iter().find(|entry| entry["test"] != test) {
-        return Err(refused(&format!(
-            "holds an entry for {}, not {test}",
-            other["test"]
-        )));
-    }
-    Ok(entries)
 }
 
 /// One entry of a test: why it is held, said with its owner, and the
@@ -425,7 +361,7 @@ type Listing = (String, BTreeSet<String>);
 
 /// Read a quarantine list, each test with why it blocks nothing, said as
 /// changed-checks says it. A test may have an entry for each owner, each
-/// holding its own subtests (merge-net's quarantine.rs), so a test's
+/// holding its own subtests (as merge-net writes them), so a test's
 /// entries are held as one, naming each owner with its subtests, and an
 /// entry holding the whole test holds it whole.
 pub fn held(listed: &str) -> Result<Vec<Held>, String> {

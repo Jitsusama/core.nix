@@ -518,116 +518,33 @@ fn a_tree_without_main_holds_nothing() {
     assert_eq!(held_on_main(tree.path()), []);
 }
 
-/// A git that shows `files`, by their paths, at any commit, and lists those
-/// under a folder asked for.
-fn shown<'a>(files: &'a [(&'a str, &'a str)]) -> impl Fn(&[&str]) -> Option<String> + 'a {
-    move |arguments: &[&str]| match arguments {
-        ["ls-tree", "--name-only", "--full-tree", _, asked @ ..] => Some(
-            files
-                .iter()
-                .filter(|(path, _)| {
-                    asked
-                        .iter()
-                        .any(|one| path == one || (one.ends_with('/') && path.starts_with(one)))
-                })
-                .map(|(path, _)| *path)
-                .collect::<Vec<_>>()
-                .join("\n"),
-        ),
-        ["show", shown] => {
-            let (_, path) = shown.split_once(':')?;
-            files
-                .iter()
-                .find(|(kept, _)| kept == &path)
-                .map(|(_, text)| (*text).to_owned())
-        }
-        _ => None,
-    }
-}
-
+// Where the list is kept and which files are refused is quarantine-list's,
+// tested there; what's nix-offload's is a list read as tests held, none
+// where main keeps none, and a refused file as a list that doesn't read.
 #[test]
-fn the_folder_is_read_alone_wherever_main_has_it() {
-    let tests = |files: &[(&str, &str)]| -> Vec<String> {
-        let list = listed(&shown(files), "main").expect("nothing showed");
-        held(&list.expect("it was refused"))
-            .unwrap()
-            .into_iter()
-            .map(|held| held.test)
-            .collect()
-    };
-    let old = (QUARANTINE, r#"[{"test": "vm-old"}]"#);
-    let note = ("tools/merge-net/quarantine/README.md", "# The list");
+fn mains_list_is_held_as_its_tests() {
+    use quarantine_list::stand_in::shown;
     let a = (
         "tools/merge-net/quarantine/vm-a.json",
-        r#"[{"test": "vm-a"}]"#,
+        r#"[{"test": "vm-a", "subtests": ["test_p"]}]"#,
+    );
+    let held = held_at(&shown(&[a]), "main").unwrap();
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(held[0].test, "vm-a", "the folder's test wasn't held");
+    assert_eq!(
+        held[0].subtests,
+        BTreeSet::from(["test_p".to_owned()]),
+        "the test's subtests weren't held"
     );
     assert_eq!(
-        tests(&[old, note, a]),
-        ["vm-a"],
-        "a main holding the folder and the one file wasn't read from the folder alone"
+        held_at(&shown(&[]), "main"),
+        Ok(Vec::new()),
+        "a main keeping no list held something"
     );
-    assert_eq!(
-        tests(&[old]),
-        ["vm-old"],
-        "a main without the folder wasn't read from the file"
-    );
-    assert_eq!(
-        tests(&[old, note]),
-        ["vm-old"],
-        "a folder holding its note alone hid the file"
-    );
+    let refused = ("tools/merge-net/quarantine/vm-b.json", "[]");
     assert!(
-        tests(&[note]).is_empty(),
-        "a folder holding its note alone didn't read as empty"
-    );
-    for (refused, why) in [
-        (
-            (
-                "tools/merge-net/quarantine/vm-b.json",
-                r#"[{"test": "vm-c"}]"#,
-            ),
-            "not vm-b",
-        ),
-        (
-            ("tools/merge-net/quarantine/vm-b.json", "[]"),
-            "holds no entry",
-        ),
-        (
-            ("tools/merge-net/quarantine/.b.json", r#"[{"test": ".b"}]"#),
-            "isn't named",
-        ),
-        (
-            ("tools/merge-net/quarantine/vm-b.json", "{"),
-            "isn't a list",
-        ),
-    ] {
-        let files = [a, refused];
-        let said = listed(&shown(&files), "main")
-            .expect("nothing showed")
-            .unwrap_err();
-        assert!(said.contains(why), "{}: {said}", refused.0);
-    }
-    // A stray file, not a .json, is no test's, so it neither wins nor is read.
-    let stray = ("tools/merge-net/quarantine/vm-b", r#"[{"test": "vm-c"}]"#);
-    assert_eq!(tests(&[a, stray]), ["vm-a"], "a stray file was read");
-    assert_eq!(
-        tests(&[old, note, stray]),
-        ["vm-old"],
-        "a stray file hid the file"
-    );
-    assert!(
-        listed(&shown(&[]), "main").is_none(),
-        "a main holding neither read as a list"
-    );
-    let kept = [old, note];
-    let listing = shown(&kept);
-    let unshown = |arguments: &[&str]| match arguments {
-        ["show", _] => None,
-        _ => listing(arguments),
-    };
-    assert!(
-        listed(&unshown, "main").expect("nothing listed").is_err(),
-        "the one file listed but not shown read as a list holding nothing"
+        held_at(&shown(&[a, refused]), "main").is_err(),
+        "a refused file of the folder held the rest"
     );
 }
 

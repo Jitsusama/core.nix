@@ -10,6 +10,9 @@ publish = false
 
 [dependencies]
 jiff = "0.2"
+# Where merge-net's quarantine list lives and how it reads, one rule for
+# every reader of it.
+quarantine-list = { path = "../quarantine-list" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The subjects' hubs the realm's node names, and the needs put to them,
@@ -19,4 +22,6 @@ subject-hubs = { path = "../subject-hubs" }
 terminal-kit = { path = "../terminal-kit" }
 
 [dev-dependencies]
+# Its stand-in git, for the tests that read the list.
+quarantine-list = { path = "../quarantine-list", features = ["testing"] }
 tempfile = "3"

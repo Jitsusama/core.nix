@@ -91,8 +91,14 @@ SERVED = re.compile(
 # branch can't quarantine its own failure.
 QUARANTINE = "tools/merge-net/quarantine.json"
 # Where the net keeps that list as a file for each test, `<test>.json`, as
-# merge-net's quarantine.rs does, so changes to different tests don't meet.
+# every Rust reader reads it (modules/quarantine-list), so changes to
+# different tests don't meet. This is that rule's one copy outside the crate,
+# so a change to it is made in both.
 FOLDER = "tools/merge-net/quarantine"
+# A test's name as its file carries it, as quarantine-list's `test_of` takes
+# it: ASCII letters, digits, dots, dashes and underscores, not starting with a
+# dot or a dash.
+NAMED = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 MAIN = "refs/remotes/origin/main"
 
 # A failed pytest test as a build's log says it, read as merge-net's
@@ -494,9 +500,9 @@ def quarantined(flake: str, check: str) -> list[dict[str, object]]:
     """Give origin main's quarantine entries for the check, none when it holds none.
 
     A gallery, `vm-a.gallery`, is held with its test. The list is read where
-    merge-net's quarantine.rs reads it: where the list's folder on main
-    holds a test's file, every file there, and the one file it was only
-    where it holds none, so a main holding both is read once. A repository
+    quarantine-list reads it: where the list's folder on main holds a test's
+    file, every file there, and the one file it was only where it holds
+    none, so a main holding both is read once. A repository
     without the list, or without git, quarantines nothing, and a list that
     doesn't read, or any test's file the net would refuse, is said so and
     quarantines nothing either, as the net then holds none.
@@ -504,14 +510,14 @@ def quarantined(flake: str, check: str) -> list[dict[str, object]]:
     folder = "." if ":" in flake else flake
     test = check.split(".", maxsplit=1)[0]
     # One listing of both places, asked of the whole tree so a run from a
-    # subfolder still finds them.
+    # subfolder still finds them, each name ended by a NUL rather than quoted.
     listed = main_says(
-        folder, "ls-tree", "--name-only", "--full-tree", MAIN, QUARANTINE, f"{FOLDER}/"
+        folder, "ls-tree", "-z", "--name-only", "--full-tree", MAIN, QUARANTINE, f"{FOLDER}/"
     )
     if listed is None:
         return []
     # Only a .json is a test's file, so a stray file can't make the folder win.
-    lines = listed.splitlines()
+    lines = [line for line in listed.split("\0") if line]
     files = [line for line in lines if line.startswith(f"{FOLDER}/") and line.endswith(".json")]
     paths = files or [QUARANTINE]
     if not files and QUARANTINE not in lines:
@@ -527,14 +533,14 @@ def quarantined(flake: str, check: str) -> list[dict[str, object]]:
         except json.JSONDecodeError as error:
             print(f"run-subtests: {path} on main doesn't read: {error}", file=sys.stderr)
             return []
-        if path != QUARANTINE and not own(held, test_of(path)):
+        if not isinstance(held, list) or (path != QUARANTINE and not own(held, test_of(path))):
             print(
-                f"run-subtests: {path} on main isn't named for its own entries, "
-                "or holds none, so the list holds nothing",
+                f"run-subtests: {path} on main isn't a list, named for its own entries "
+                "and holding one, so the list holds nothing",
                 file=sys.stderr,
             )
             return []
-        entries.extend(held if isinstance(held, list) else [])
+        entries.extend(held)
     return [
         cast("dict[str, object]", entry)
         for entry in entries
@@ -545,12 +551,12 @@ def quarantined(flake: str, check: str) -> list[dict[str, object]]:
 def test_of(path: str) -> str | None:
     """Give the test a folder's file is for, or none where its name can't be one.
 
-    As merge-net's quarantine.rs names them: `<test>.json`, for a test whose
-    name is neither empty, starts with `.` nor holds `/`.
+    As quarantine-list's `test_of` names them: `<test>.json`, for a test named
+    as `NAMED` says.
     """
     name = path.removeprefix(f"{FOLDER}/")
     test = name.removesuffix(".json")
-    if test == name or not test or test.startswith(".") or "/" in test:
+    if test == name or not NAMED.fullmatch(test):
         return None
     return test
 
@@ -564,11 +570,12 @@ def main_says(folder: str, *asked: str) -> str | None:
             ["git", "-C", folder, *asked],  # noqa: S607
             check=False,
             capture_output=True,
-            text=True,
         )
     except FileNotFoundError:
         return None
-    return said.stdout if said.returncode == 0 else None
+    # Read as the Rust readers read git, a byte that isn't UTF-8 replaced,
+    # rather than stopping the run.
+    return said.stdout.decode(errors="replace") if said.returncode == 0 else None
 
 
 def own(entries: object, test: str | None) -> bool:

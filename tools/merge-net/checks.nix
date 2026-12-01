@@ -1,6 +1,5 @@
 # The checks of merge-net, which checks.nix gathers with every other folder's.
 {
-  lib,
   onLinux,
   passesClippy,
   pkgs,
@@ -14,36 +13,20 @@
 
   # Each file of the net's quarantine list is named for its test and holds
   # that test's entries alone, and at least one, since every reader refuses
-  # the whole list over one that doesn't, and the one file holds none beside
-  # them (quarantine-holds.py). It reads the files as it builds, so one that
-  # isn't JSON is named rather than stopping the evaluation of every check.
-  # Each wrong shape is planted and must be named, and the planted folder's
-  # note and its one good file passed over.
+  # the whole list over one that doesn't, and the one file stands beside
+  # none of them. The readers' own crate says so (quarantine-list's
+  # quarantine-holds, whose tests plant each wrong shape), with the parser
+  # they read with, and it reads the files as it builds, so one that isn't
+  # JSON is named rather than stopping the evaluation of every check.
   the-quarantine-holds-one-test-a-file =
     let
-      held = "${pkgs.python3.interpreter} ${./quarantine-holds.py}";
-      # The one file is gone once every entry is in the folder.
-      kept = if builtins.pathExists ./quarantine.json then ./quarantine.json else "/none";
-      planted = ./quarantine-planted;
-      named = "isn't named for a test, <test>.json";
-      want = pkgs.writeText "planted-said" (
-        lib.concatLines [
-          ".vm-h.json ${named}"
-          "vm+j.json ${named}"
-          "vm-b.json holds an entry for \"vm-c\", not vm-b"
-          "vm-d.json holds no entry: a test taken off has no file"
-          "vm-e.json doesn't parse as JSON, at line 2 column 1"
-          "vm-f.json isn't a list"
-          "vm-g.json holds an entry for null, not vm-g"
-          "vm-i ${named}"
-          "quarantine.json still holds entries beside the folder's, so no reader holds them"
-        ]
-      );
+      list = pkgs.callPackage ../../modules/quarantine-list/package.nix { };
+      held = "${list}/bin/quarantine-holds";
+      # Either may be gone: the one file once every entry is in the folder.
+      there = path: if builtins.pathExists path then path else "/none";
     in
     pkgs.runCommandLocal "the-quarantine-holds-one-test-a-file" { } ''
-      ${held} ${./quarantine} ${kept}
-      if ${held} ${planted}/quarantine ${planted}/quarantine.json > said; then exit 1; fi
-      diff ${want} said
+      ${held} ${there ./quarantine} ${there ./quarantine.json}
       touch $out
     '';
 }

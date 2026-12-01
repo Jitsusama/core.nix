@@ -13,11 +13,16 @@ publish = false
 # onto an older main only where ready would take its pass.
 crate-reach = { path = "../../crate-reach" }
 libc = "0.2"
+# Where merge-net's quarantine list lives and how it reads, one rule for
+# every reader of it.
+quarantine-list = { path = "../../quarantine-list" }
 serde_json = "1"
 # Its help, at every depth (src/help.rs).
 terminal-kit = { path = "../../terminal-kit" }
 
 [dev-dependencies]
+# Its stand-in git, for the tests that read the list.
+quarantine-list = { path = "../../quarantine-list", features = ["testing"] }
 tempfile = "3"
 # How long a timed step may take on a host as busy as the one testing.
 test-pace = { path = "../../test-pace" }

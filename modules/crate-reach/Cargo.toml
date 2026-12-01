@@ -10,3 +10,7 @@ publish = false
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+# Which files are merge-net's quarantine list, which no crate's build reads.
+quarantine-list = { path = "../quarantine-list" }

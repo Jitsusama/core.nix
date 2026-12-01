@@ -73,12 +73,13 @@ def test_mains_folder_is_read_alone_and_holds_a_test_only_in_its_own_file(
     assert "main quarantines it (failed then passed; #7 owns it)" in said
 
     # Each file the net refuses leaves the list unread, as the net then holds
-    # none: an entry hidden in another test's file, a file holding none, a
-    # name no test can have, and one that isn't JSON.
+    # none: an entry hidden in another test's file, a file holding none, names
+    # no test can have, and one that isn't JSON.
     for name, text in [
         ("vm-desktop-z.json", json.dumps([{"test": "vm-desktop-x"}])),
         ("vm-desktop-z.json", "[]"),
         (".vm-desktop-z.json", json.dumps([{"test": ".vm-desktop-z"}])),
+        ("vm+desktop-z.json", json.dumps([{"test": "vm+desktop-z"}])),
         ("vm-desktop-z.json", "{"),
     ]:
         refused = folder / name

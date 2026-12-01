@@ -1,7 +1,8 @@
 # merge-net, built from this directory's crate. Its tests run as it builds.
 # It reads which crates read which from modules/crate-reach, and takes its
-# help from the terminal kit (modules/terminal-kit), so the source is cut
-# from the repository's root, and built from this folder.
+# help from the terminal kit (modules/terminal-kit), and reads its quarantine
+# list by modules/quarantine-list, so the source is cut from the repository's
+# root, and built from this folder.
 # The quarantine list isn't part of it: the net reads it from main, so a
 # test put on it moves no check.
 {
@@ -30,6 +31,8 @@ rustPlatform.buildRustPackage rec {
       ./tests
       ../../modules/crate-reach/Cargo.toml
       ../../modules/crate-reach/src
+      ../../modules/quarantine-list/Cargo.toml
+      ../../modules/quarantine-list/src
       ../../modules/terminal-kit/Cargo.toml
       ../../modules/terminal-kit/src
     ];

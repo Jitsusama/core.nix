@@ -708,14 +708,14 @@ fn unread_misses(measures: &mut [Measure]) {
     }
 }
 
-/// The net's quarantine on core's main, as one list, or nothing when it
+/// The net's quarantine on core's main, as one list, or none when it
 /// can't be read, as quarantine.rs reads it.
-fn quarantine(core: &Path) -> String {
+fn quarantine(core: &Path) -> Option<String> {
     let core = core.to_string_lossy();
     let git = |asked: &[&str]| {
         let mut arguments = vec!["-C", &*core];
         arguments.extend_from_slice(asked);
-        command("git", &arguments).ok()
+        command("git", &arguments).map_err(|error| error.to_string())
     };
     quarantine::on(&git, "main")
 }
@@ -764,10 +764,12 @@ fn gather(
         measures::parked(&asks, Tracking::Derived),
         measures::told_late(&asks, now, Tracking::Derived),
         measures::to_first_slice(&asks, now, Tracking::Derived),
-        measures::undated(&quarantine, &today(now), NET_RULES),
+        measures::undated(quarantine.as_deref(), &today(now), NET_RULES),
         landed(&core_log, &harness_log, &machine_log, now),
     ];
-    all.extend(net::read_both(folder, state_home, &core, &quarantine, now));
+    // An unread list excuses no failure, so each still counts as broken.
+    let held = quarantine.as_deref().unwrap_or_default();
+    all.extend(net::read_both(folder, state_home, &core, held, now));
     all.extend(measures::said_none(misses, now));
     all.extend(measures::cited::read(
         state_home,

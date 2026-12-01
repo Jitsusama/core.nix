@@ -19,12 +19,18 @@ pub enum List {
     /// Read by the one check named, which says whether the list holds.
     Judged(String),
     /// The net's quarantine list, a file for each test or the one file it
-    /// was, which no check builds from: the net, changed-checks and
-    /// run-subtests read it from main, so it holds when it reads as a list
-    /// of tests (quarantine.rs), each held whole once or each of its
-    /// subtests once, however many owners' entries hold them.
+    /// was: the net, changed-checks and run-subtests read it from main, so
+    /// it holds when it reads as a list of tests (quarantine.rs), each held
+    /// whole once or each of its subtests once, however many owners'
+    /// entries hold them, and [`HELD`], the one check that builds from it,
+    /// passed.
     Quarantine,
 }
+
+/// The check holding each file of the quarantine list to the readers' rule,
+/// which builds from the list, so a change to it that met another's on
+/// main still runs it again.
+pub const HELD: &str = "the-quarantine-holds-one-test-a-file";
 
 /// The list at `path`, or none for a file that isn't one. A rule's
 /// waiting list is a folder of a file an entry, `tests/rules/<rule>-waiting/`
@@ -80,21 +86,21 @@ pub fn lists(
         .collect();
     let mut need = Vec::new();
     for file in shared {
-        match list(file) {
+        let check = match list(file) {
             None => return Lists::NotAll,
             Some(List::Quarantine) => {
                 if let Err(why) = holds_tests(quarantine) {
                     return Lists::Broken(why);
                 }
+                HELD.to_owned()
             }
-            Some(List::Judged(check)) => {
-                let built = passed
-                    .iter()
-                    .any(|run| run.starts_with("checks.") && run.ends_with(&format!(".{check}")));
-                if !built && !need.contains(&check) {
-                    need.push(check);
-                }
-            }
+            Some(List::Judged(check)) => check,
+        };
+        let built = passed
+            .iter()
+            .any(|run| run.starts_with("checks.") && run.ends_with(&format!(".{check}")));
+        if !built && !need.contains(&check) {
+            need.push(check);
         }
     }
     Lists::Need(need)
@@ -221,11 +227,14 @@ mod tests {
             lists(&shared, "", quarantine),
             Lists::Need(owned(&[
                 "every-check-says-what-it-proves",
-                "every-fixed-wait-says-why"
+                "every-fixed-wait-says-why",
+                HELD
             ]))
         );
         let record = "{\"check\":\"checks.x86_64-linux.every-fixed-wait-says-why\",\"dir\":null}\n\
                       {\"check\":\"checks.x86_64-linux.every-check-says-what-it-proves\",\
+                      \"dir\":null}\n\
+                      {\"check\":\"checks.x86_64-linux.the-quarantine-holds-one-test-a-file\",\
                       \"dir\":null}\n";
         assert_eq!(lists(&shared, record, quarantine), Lists::Need(Vec::new()));
         // A check passed in another folder of the repository says nothing.
@@ -309,13 +318,14 @@ mod tests {
                 "",
                 &read(r#"[{"test":"vm-a","owner_session":"S"}]"#)
             ),
-            Lists::Need(Vec::new())
+            Lists::Need(owned(&[HELD])),
+            "a list that reads as one didn't need the check built from it"
         );
         let owners = r#"[{"test":"vm-a","owner_pr":1,"owner_session":"S","subtests":["test_p"]},
                          {"test":"vm-a","owner_pr":2,"owner_session":"T","subtests":["test_q"]}]"#;
         assert_eq!(
             lists(&shared, "", &read(owners)),
-            Lists::Need(Vec::new()),
+            Lists::Need(owned(&[HELD])),
             "a test listed by two owners, each for its own subtests, read as broken"
         );
         for (merged, why) in [

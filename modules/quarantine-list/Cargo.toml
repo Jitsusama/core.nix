@@ -1,0 +1,22 @@
+# quarantine-list: where merge-net's quarantine list lives on a commit and
+# how it reads, a library each reader names by path, so merge-net,
+# changed-checks, nix-offload and cadence hold one copy of the rule rather
+# than four that drift (src/lib.rs says how), and quarantine-holds, the
+# program the check holding commits to that rule runs, so it parses as they
+# do.
+[package]
+name = "quarantine-list"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+# The stand-in git the readers' tests share, which no release build holds.
+testing = []
+
+[dependencies]
+serde_json = "1"
