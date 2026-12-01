@@ -32,7 +32,9 @@
   const root = document.documentElement;
   const found = [];
   const drawnBetweenSpaces = /\S+/gu;
-  const hyphens = /[-\u00ad\u2010\u2011\u2013\u2014]/gu;
+  // The marks a line may wrap after; a no-break hyphen offers none.
+  const dashes = "-\u00ad\u2010\u2013\u2014";
+  const hyphens = new RegExp(`[${dashes}]`, "gu");
   // biome-ignore lint/performance/useTopLevelRegex: the probe is one expression, with no top level.
   const letters = /^\p{L}+\p{P}*$/u;
   const judged =
@@ -68,8 +70,15 @@
     return null;
   };
   // A page's words quoted into a line, short, with no quote mark of their
-  // own to end the quote early.
-  const quoted = (words) => words.replace(/\s+/gu, " ").replaceAll('"', "'").trim().slice(0, 40);
+  // own to end the quote early, and no control or format character to
+  // redraw the line it's printed in.
+  const quoted = (words) =>
+    words
+      .replace(/[\p{Cc}\p{Cf}]/gu, "")
+      .replace(/\s+/gu, " ")
+      .replaceAll('"', "'")
+      .trim()
+      .slice(0, 40);
   // An element drawn as its children alone, with display: contents, has no
   // box to be seen in, so what it holds is shown where its parent is.
   const shown = (element) => {
@@ -105,11 +114,15 @@
   };
   // The box of `block` whose lines `element` is set in: the nearest one
   // between them laid out as a block or as a flex or grid piece, or the
-  // block itself. Words in another box start a line of their own.
+  // block itself. Words in another box start a line of their own. A piece of
+  // an inline flex or grid is drawn in its line, as one unit with it.
   const setIn = (element, block) => {
     for (let at = element; at && at !== block; at = at.parentElement) {
       const { display } = getComputedStyle(at);
       const parent = at.parentElement && getComputedStyle(at.parentElement).display;
+      if (parent === "inline-flex" || parent === "inline-grid") {
+        continue;
+      }
       const placed = parent && (parent.includes("flex") || parent.includes("grid"));
       if (placed || (display !== "contents" && !display.startsWith("inline"))) {
         return at;
@@ -125,8 +138,8 @@
     return [...range.getClientRects()].filter((rect) => rect.width > 0);
   };
   // What of `word`, at `start` in `node`, starts the line it ends on after a
-  // hyphen it wrapped at, or null when it broke anywhere else. A word of
-  // letters that `hyphenates` may wrap between any two of them.
+  // hyphen it wrapped at, or null when it broke anywhere else. A word the
+  // browser `hyphenates` may wrap between any two of its letters.
   const afterHyphen = (node, start, word, hyphenates) => {
     const marked = [...word.matchAll(hyphens)].map((mark) => mark.index + 1);
     const anywhere = hyphenates && letters.test(word);
@@ -135,9 +148,12 @@
       const before = drawn(node, start, start + at);
       const after = drawn(node, start + at, start + word.length);
       const end = before[before.length - 1];
-      // A soft hyphen draws its mark on the line it ends, in the range after it.
+      // A soft hyphen draws its mark on the line it ends, in the range after
+      // it; any other piece after the split drawn above the last line means
+      // the word broke elsewhere.
+      const mark = word[at - 1] === "\u00ad" ? 1 : 0;
       const below = end ? after.filter((rect) => rect.top >= end.bottom - 1) : [];
-      if (below.length === 1 && after.length - below.length <= 1) {
+      if (below.length === 1 && after.length - below.length <= mark) {
         return word.slice(at);
       }
     }
@@ -187,14 +203,14 @@
     let node = walker.nextNode();
     while (node !== null) {
       // A line break drawn here, or a box of its own, ends the word and the
-      // run before it, though no space is drawn; one taken out of the flow,
-      // set absolutely or floated, ends no line. What isn't drawn, or isn't
-      // this block's to judge, is passed over whole.
+      // run before it, though no space is drawn. What isn't drawn, is taken
+      // out of the flow (set absolutely or floated, so drawn in lines of its
+      // own), or isn't this block's to judge, is passed over whole.
       if (node.nodeType !== Node.TEXT_NODE) {
         const { display, position, float } = getComputedStyle(node);
-        const drawnHere = display !== "none";
         const inFlow = !["absolute", "fixed"].includes(position) && float === "none";
-        if (drawnHere && inFlow && (node.localName === "br" || setIn(node, block) === node)) {
+        const drawnHere = display !== "none" && inFlow;
+        if (drawnHere && (node.localName === "br" || setIn(node, block) === node)) {
           joined = false;
           run += 1;
         }
@@ -215,6 +231,9 @@
         continue;
       }
       const hyphenates = getComputedStyle(element).hyphens === "auto";
+      const { paddingLeft, paddingRight } = getComputedStyle(box);
+      const padding = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
+      const room = box.clientWidth - padding;
       const previous = words[words.length - 1];
       if (previous && previous.box !== box) {
         joined = false;
@@ -230,12 +249,19 @@
           joined = false;
           continue;
         }
-        const tail = boxes.length > 1 ? afterHyphen(node, start, match[0], hyphenates) : null;
+        // A word wider than its line's room was broken to fit, not hyphenated.
+        const wide = boxes.reduce((sum, drawnBox) => sum + drawnBox.width, 0);
+        const tail =
+          boxes.length > 1 ? afterHyphen(node, start, match[0], hyphenates && wide <= room) : null;
         const here = { top: rect.top, bottom: rect.bottom, tail };
         const last = words[words.length - 1];
         if (joined && start === 0 && last && last.run === run) {
-          // A piece drawn on one line carries on the tail before it.
-          const carried = boxes.length > 1 || last.tail === null ? tail : last.tail + match[0];
+          // A piece drawn on one line carries on the tail before it, and one
+          // starting a line after the dash the piece before ended on is a tail.
+          const ending = last.word[last.word.length - 1];
+          const wrapped = dashes.includes(ending) && boxes[0].top >= last.bottom - 1;
+          const before = last.tail === null ? null : last.tail + match[0];
+          const carried = boxes.length > 1 ? tail : wrapped ? match[0] : before;
           Object.assign(last, here, { tail: carried, word: last.word + match[0] });
         } else {
           // Where it starts: a broken word's first box ends above its last line.

@@ -227,7 +227,7 @@ def test_words_for_the_ear_alone_are_no_reading_size(tab: Page) -> None:
     )
 
 
-def test_words_drawn_at_no_size_are_no_reading_size(tab: Page) -> None:
+def test_words_set_at_no_size_are_no_reading_size(tab: Page) -> None:
     """A separator set at 0 px draws nothing to read, so it's held to no floor or contrast.
 
     A site's "·" between a stamp's parts, hidden that way at a narrow width, read as

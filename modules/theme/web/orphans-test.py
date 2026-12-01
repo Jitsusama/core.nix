@@ -1,7 +1,7 @@
 """The web-design skill's orphans probe, held to its cases in Chromium.
 
 Each case sets a small paragraph or heading in a phone's 390 px window and
-runs skill/orphans.js on it as a live page's test does, reading the line it
+runs skill/orphans.js on it as a site's gate does, reading the line it
 answers. Its words are boxes of a fixed width, four to a 300 px line, so
 each case wraps where it means to whatever face the sandbox draws it in.
 The cases come from a site's gate as it read its pages on 30 November 2026:
@@ -65,6 +65,20 @@ def test_a_paragraph_wrapping_onto_one_word_is_named(tab: Page) -> None:
     assert line.startswith("1 block(s) end on a line holding one word alone,"), line
 
 
+def test_each_block_ending_alone_is_counted_once(tab: Page) -> None:
+    """Two blocks alone count two; a block with two runs alone counts one."""
+    line = named(tab, f"<p>{row(*FIVE)}</p><p>{row(*FIVE)}</p>", "alone")
+    assert line.startswith("2 block(s) end"), line
+    line = named(tab, f"<p>{row(*FIVE)}<br>{row(*FIVE)}</p>", "alone")
+    assert line.startswith("1 block(s) end"), line
+
+
+def test_a_count_past_sixty_is_said_as_a_floor(tab: Page) -> None:
+    """The walk stops past 60 blocks, so the count it gives is the least there are."""
+    line = named(tab, f"<p>{row(*FIVE)}</p>" * 62, "alone")
+    assert line.startswith("at least 61 block(s) end"), line
+
+
 def test_a_heading_ending_on_one_word_is_counted_as_one(tab: Page) -> None:
     """A heading left on one word is counted among the headings."""
     assert ", 1 of them heading(s)," in named(tab, f"<h2>{row(*FIVE)}</h2>", "alone")
@@ -87,9 +101,8 @@ def test_a_block_of_fewer_than_four_words_isnt_judged(tab: Page) -> None:
 
 
 def test_a_line_ended_by_force_isnt_judged_as_a_wrap(tab: Page) -> None:
-    """A word after a line break, or after a heading set as a block, can't be balanced."""
+    """A word after a line break can't be balanced."""
     assert probed(tab, "<p>With thanks to all who helped,<br>Joel</p>") == []
-    assert probed(tab, "<ul><li><h3>Title of the card</h3> <time>2026</time></li></ul>") == []
 
 
 def test_a_run_ending_before_a_forced_break_is_judged(tab: Page) -> None:
@@ -105,7 +118,7 @@ def test_a_line_break_not_drawn_at_this_width_ends_no_run(tab: Page) -> None:
 
 def test_a_box_between_words_ends_the_run_though_it_holds_none(tab: Page) -> None:
     """A nested block passed over, or an empty one, still parts the words around it."""
-    for between in ("<p>Nested words</p>", "<pre>kept</pre>", "<div></div>"):
+    for between in ("<h3>A heading</h3>", "<p>Nested words</p>", "<pre>kept</pre>", "<div></div>"):
         body = f"<ul><li>{row(*FIVE[:4])}{between}{row('alone')}</li></ul>"
         assert probed(tab, body) == [], between
 
@@ -127,9 +140,33 @@ def test_the_tail_of_a_word_broken_across_lines_isnt_alone(tab: Page) -> None:
     assert probed(tab, body) == []
 
 
+def test_a_word_of_letters_wider_than_its_line_isnt_read_as_hyphenated(tab: Page) -> None:
+    """Under hyphens: auto, a word too wide for any line was broken to fit, not hyphenated.
+
+    A site's kit sets hyphens: auto at a phone's width. Whether the sandbox's
+    browser can hyphenate isn't known, so only a word no hyphen could fit is set.
+    """
+    style = "hyphens: auto; overflow-wrap: anywhere"
+    body = f'<p style="{style}">{row(*FIVE[:3])} <span id="long">{"a" * 80}</span></p>'
+    assert probed(tab, body) == []
+    lines = tab.evaluate("document.getElementById('long').getClientRects().length")
+    assert lines > 1, f"the word was meant to break across lines, and drew {lines} box(es)"
+
+
+def test_a_dashed_word_broken_past_its_dash_isnt_alone(tab: Page) -> None:
+    """A word broken anywhere after its dash is a broken word, not one wrapped at the dash."""
+    body = f'<p style="word-break: break-all">{row(*FIVE[:3])} <code>ab-{"c" * 20}</code></p>'
+    assert probed(tab, body) == []
+
+
 def test_what_a_word_wrapped_at_its_dash_leaves_on_the_last_line_is_alone(tab: Page) -> None:
     """A hyphen is where a line may wrap, so what follows it reads alone."""
     named(tab, f"<p>{row(*FIVE[:3])} ab-cdefghijklmnopqrstuvw</p>", "cdefghijklmnopqrstuvw")
+
+
+def test_what_follows_a_dash_ending_its_text_is_alone_when_wrapped_there(tab: Page) -> None:
+    """A dash ending one piece of text, before an element's, is still where the line wrapped."""
+    named(tab, f"<p>{row(*FIVE[:3])} ab-<b>cdefghijklmnopqrstuvw</b></p>", "cdefghijklmnopqrstuvw")
 
 
 def test_what_a_linked_word_wrapped_at_its_dash_leaves_keeps_its_stop(tab: Page) -> None:
@@ -155,6 +192,20 @@ def test_a_flex_childs_piece_is_judged_alone(tab: Page) -> None:
     named(tab, column.format(f"<span>The state</span> <span>{row(*FIVE)}</span>"), "alone")
 
 
+def test_an_inline_flex_box_is_drawn_in_its_line(tab: Page) -> None:
+    """An inline flex box wraps as one unit with its words, and keeps the last one company."""
+    pill = '<span style="display: inline-flex"><span>new</span></span>'
+    assert probed(tab, f"<p>{row('One', 'two', 'three', 'four', 'five')} {pill}</p>") == []
+
+
+def test_what_is_taken_out_of_the_flow_parts_no_run(tab: Page) -> None:
+    """A float or a screen reader's words between two words leave one run, judged whole."""
+    badge = '<span style="float: right">badge</span>'
+    named(tab, f"<p>{row(*FIVE[:4])}{badge} {row('alone')}</p>", "alone")
+    ear = '<span class="sr"> and the whole</span>'
+    named(tab, f"<p>{row(*FIVE[:4])}{ear} {row('alone')}</p>", "alone")
+
+
 def test_a_field_on_the_last_line_keeps_its_words_company(tab: Page) -> None:
     """A keycap beside the field it submits isn't alone."""
     field = '<input aria-label="Name" style="width: 120px">'
@@ -165,7 +216,7 @@ def test_an_empty_box_or_a_hidden_picture_on_the_last_line_is_no_company(tab: Pa
     """A blank inline box or a picture hidden from the ear keeps no word company."""
     blank = '<span style="display: inline-block; width: 120px"></span>'
     named(tab, f"<p>{row(*FIVE[:4])} {blank} <kbd>↵</kbd></p>", "↵")
-    mark = '<svg aria-hidden="true" width="16" height="16"></svg>'
+    mark = '<svg aria-hidden="true" role="img" aria-label="Done" width="16" height="16"></svg>'
     named(tab, f"<p>{row(*FIVE)}{mark}</p>", "alone")
 
 
