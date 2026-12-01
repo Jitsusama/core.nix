@@ -68,8 +68,8 @@ fn sh(script: &str) -> Command {
 }
 
 /// `program`, which can't start on any platform. A missing program is
-/// only found when the child's exec fails, and x86_64 under Rosetta can
-/// lose that report, so the start would be Ok and end 127 instead. A NUL
+/// only found when the child's exec fails, and an Intel Linux build run
+/// under Rosetta can lose that report, so the start comes back Ok. A NUL
 /// in its environment is refused in health's own process, before any
 /// child, and its name, which leaves the environment out, stays as it was.
 fn unstartable(program: &str) -> Command {
