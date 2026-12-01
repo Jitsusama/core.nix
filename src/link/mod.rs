@@ -4095,7 +4095,11 @@ fn refusal_said(why: &str, then: &str) -> String {
 /// The line saying the store refused `record` from `other` with `error`,
 /// the record's name and the error escaped as in [`refusal_said`].
 fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
-    format!("refused {record} from {other}: {error}")
+    format!(
+        "refused {} from {other}: {}",
+        crate::declared::controls_escaped(record),
+        crate::declared::controls_escaped(&error.to_string())
+    )
 }
 
 /// Why a worker's frame isn't taken.
