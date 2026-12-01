@@ -206,6 +206,58 @@ pub fn clears(candidate: &Candidate) -> bool {
         .is_some_and(|group| !matches!(group, Group::Occupied | Group::Garbage))
 }
 
+/// How many seconds on the first of `candidates` the band doesn't take
+/// yet will have been idle long enough that together they hold `bytes`,
+/// if they ever will: what a pass that found nothing more to take can
+/// wait for, since a candidate enters the plan only by its idle time
+/// growing to its window. One used meanwhile grows younger, so it ripens
+/// later, never sooner; one in the plan already was judged by that pass,
+/// and one the band never takes, as a build someone sits in, never counts.
+/// Less than `bytes` ripening ever is none, and an offer of no size, as a
+/// producer's, holds nothing toward it: a survey reads gigabytes, so what
+/// ripens is worth one only for what it holds. Each holds what `ratio`
+/// says its kind frees of its size, as the plan predicts a clear, so a
+/// kind that frees a twentieth of its size counts for a twentieth.
+pub fn ripens(
+    candidates: &[Candidate],
+    band: Band,
+    bytes: u64,
+    ratio: impl Fn(Class) -> f64,
+) -> Option<f64> {
+    let mut ripening: Vec<(f64, u64)> = candidates
+        .iter()
+        .filter_map(|candidate| {
+            let frees = whole(float(candidate.size) * ratio(candidate.class).max(0.0));
+            Some((ripe_in(candidate, band)?, frees))
+        })
+        .collect();
+    ripening.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut held = 0_u64;
+    ripening.into_iter().find_map(|(seconds, size)| {
+        held = held.saturating_add(size);
+        (held >= bytes).then_some(seconds)
+    })
+}
+
+/// How long until `band` takes `candidate` by its idle time alone, if it
+/// ever will and doesn't already, by its window at the age it will be
+/// then: a dump under a day no band but the worst takes, and from a day a
+/// filling disk takes it at once.
+fn ripe_in(candidate: &Candidate, band: Band) -> Option<f64> {
+    let now = windows(candidate).1[band as usize];
+    let window = match (now, &candidate.class) {
+        (None, Class::Coredump) if candidate.idle < DAY => {
+            let aged = Candidate {
+                idle: DAY,
+                ..candidate.clone()
+            };
+            windows(&aged).1[band as usize].map(|window| window.max(DAY))
+        }
+        _ => now,
+    }?;
+    (candidate.idle < window).then_some(window - candidate.idle)
+}
+
 /// The group a band takes a candidate in, if it takes it at all.
 pub fn group(candidate: &Candidate, band: Band) -> Option<Group> {
     let (group, windows) = windows(candidate);

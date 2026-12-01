@@ -81,7 +81,8 @@ struct Rest {
     /// disk empties it.
     exhausted: bool,
     /// Whether a second pass in a row found nothing left to clear on a
-    /// filling disk, so the disk rests the hour and the status says it has
+    /// filling disk, so the disk rests until what it was offered ripens
+    /// (`passes::emptied_rest`) and the status says it has
     /// cleared all it may, whatever passes run on other disks meanwhile.
     emptied: bool,
 }

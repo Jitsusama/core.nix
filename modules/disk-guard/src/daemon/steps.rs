@@ -2,8 +2,8 @@
 //! it asks the rest, and what it resumes after a sleep.
 
 use super::hearing::spoken_for;
-use super::passes::healthy_ends_rest;
-use super::{Explained, Guard, Places, Senses, held_off, loaded, predicates};
+use super::passes::{healthy_ends_rest, survey_spacing};
+use super::{Explained, Guard, Places, Rest, Senses, held_off, loaded, predicates};
 use crate::anchor::Dir;
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -247,6 +247,7 @@ impl Guard {
         let mut forgot = false;
         let heard = self.system_heard;
         let writers_held = self.writers_held;
+        let spaced = self.surveys_spaced(tick.wall);
         for (&device, watched) in &mut self.watched {
             let Ok(space) = crate::sys::space(&watched.path) else {
                 watched.space = None;
@@ -273,11 +274,8 @@ impl Guard {
             if watched.band == Band::Healthy && !matches!(decision, Decision::Reach(_)) {
                 self.reached_short.remove(&device);
             }
-            let resting = watched.rest.is_some_and(|rest| {
-                tick.monotonic < rest.until
-                    && !(rest.unvouched && heard)
-                    && matches!(decision, Decision::Reach(band) if band <= rest.band)
-            });
+            let woken = spaced && self.spent_on.contains(&device);
+            let resting = rests(watched.rest, tick.monotonic, heard, decision, woken);
             // A user daemon on this filesystem asks for the garbage in its
             // turn; the system's own upkeep goes on.
             let driven =
@@ -402,6 +400,34 @@ impl Guard {
 }
 
 /// The home a user's guard runs for, or none for the system's guard.
+impl Guard {
+    /// Whether a survey's spacing since the last has passed at `wall`.
+    fn surveys_spaced(&self, wall: f64) -> bool {
+        // As `space_surveys` reads it: a survey dated ahead of a clock set
+        // back spaces nothing.
+        self.memory.surveyed.is_none_or(|(ended, seconds)| {
+            !(0.0..survey_spacing(seconds)).contains(&(wall - ended))
+        })
+    }
+}
+
+/// Whether a disk resting `rest` still rests at `monotonic` for
+/// `decision`: not once the system daemon is `heard` again after a rest
+/// for want of its word, nor at a band worse than it rested at. Nor an
+/// emptied disk's, once `woken`: it rests until what it was offered
+/// ripens, which an owner ending doesn't hasten, yet builds an owner left
+/// spent go at once, so a disk holding them wakes, though no sooner than
+/// a survey's spacing allows, or owners ending every few minutes would
+/// have it walk as often.
+fn rests(rest: Option<Rest>, monotonic: f64, heard: bool, decision: Decision, woken: bool) -> bool {
+    rest.is_some_and(|rest| {
+        monotonic < rest.until
+            && !(rest.unvouched && heard)
+            && !(rest.emptied && woken)
+            && matches!(decision, Decision::Reach(band) if band <= rest.band)
+    })
+}
+
 fn user_home(config: &Config) -> Option<PathBuf> {
     matches!(config.scope, crate::config::Scope::User)
         .then(|| std::env::var_os("HOME").map(PathBuf::from))

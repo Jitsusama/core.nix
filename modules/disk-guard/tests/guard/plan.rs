@@ -1,5 +1,5 @@
 use disk_guard::band::Band;
-use disk_guard::plan::{Candidate, Class, Group, clears, plan, windows};
+use disk_guard::plan::{Candidate, Class, Group, clears, plan, ripens, windows};
 use disk_guard::units::{float, whole};
 use std::path::PathBuf;
 
@@ -696,4 +696,105 @@ fn property_a_plan_takes_only_what_is_due_cheapest_first_and_stops_once_covered(
             assert_eq!(bounded.len(), all.len(), "case {case}: took all it could");
         }
     }
+}
+
+fn sized(mut candidate: Candidate, size: u64) -> Candidate {
+    candidate.size = size;
+    candidate
+}
+
+fn scratch(name: &str, idle: f64) -> Candidate {
+    candidate(name, Class::Scratch { healthy: None }, idle)
+}
+
+/// Every kind freeing all of its size, as one never measured is predicted.
+fn at_size(_: Class) -> f64 {
+    1.0
+}
+
+#[test]
+fn what_ripens_answers_when_enough_the_band_waits_on_will_have_idled() {
+    // A filling disk takes scratch a day idle: the first ripens in an
+    // hour with a third of a gigabyte, the second in three with another
+    // two thirds, so a gigabyte has ripened in three hours. What the band
+    // takes already, or never does, counts for nothing.
+    let candidates = [
+        sized(scratch("ripens-3h", 21.0 * HOUR), GIB - GIB / 3),
+        sized(scratch("ripens-1h", 23.0 * HOUR), GIB / 3),
+        sized(scratch("ripens-5h", 19.0 * HOUR), GIB),
+        sized(candidate("target-ripe", Class::Target, 7.0 * HOUR), 9 * GIB),
+        sized(
+            occupied(candidate("target-shell", Class::Target, 0.0)),
+            9 * GIB,
+        ),
+    ];
+    let seconds = ripens(&candidates, Band::Filling, GIB, at_size).unwrap();
+    assert!(
+        (seconds - 3.0 * HOUR).abs() < 1.0,
+        "a gigabyte ripened other than in three hours: {seconds} s"
+    );
+}
+
+#[test]
+fn what_ripens_holds_what_its_kind_frees_of_its_size() {
+    // Scratch measured to free a twentieth of its size holds about 100 MiB
+    // of its 2 GiB toward a gigabyte, so it ripening in an hour isn't
+    // enough, and the gigabyte comes with the dump in three.
+    let candidates = [
+        sized(scratch("compressed-1h", 23.0 * HOUR), 2 * GIB),
+        sized(candidate("nix.zst", Class::Coredump, 21.0 * HOUR), GIB),
+    ];
+    let frees = |class: Class| match class {
+        Class::Scratch { .. } => 0.05,
+        _ => 1.0,
+    };
+    let seconds = ripens(&candidates, Band::Filling, GIB, frees).unwrap();
+    assert!(
+        (seconds - 3.0 * HOUR).abs() < 1.0,
+        "what frees a gigabyte ripened other than in three hours: {seconds} s"
+    );
+}
+
+#[test]
+fn nothing_ripens_when_all_that_would_holds_less_than_asked() {
+    // A survey reads gigabytes, so two kilobytes ripening is no reason
+    // for one, nor are offers of no size, whose bytes no survey knows.
+    let candidates = [
+        sized(scratch("ripens-1h", 23.0 * HOUR), 1024),
+        sized(scratch("ripens-2h", 22.0 * HOUR), 1024),
+        sized(scratch("producer-1h", 23.0 * HOUR), 0),
+    ];
+    let ripening = ripens(&candidates, Band::Filling, GIB, at_size);
+    assert_eq!(ripening, None, "two kilobytes ripened a gigabyte");
+}
+
+#[test]
+fn a_dump_under_a_day_ripens_at_a_day() {
+    // Under a day no band but the worst takes a dump, and from a day a
+    // filling disk takes it at once: on 9 November two of Nix's held
+    // 3.7 GB of a disk filling for days.
+    let candidates = [sized(
+        candidate("nix.zst", Class::Coredump, 23.0 * HOUR),
+        2 * GIB,
+    )];
+    let seconds = ripens(&candidates, Band::Filling, GIB, at_size).unwrap();
+    assert!(
+        (seconds - HOUR).abs() < 1.0,
+        "a dump 23 hours old ripened other than in an hour: {seconds} s"
+    );
+}
+
+#[test]
+fn nothing_ripens_where_the_band_takes_all_it_ever_will() {
+    let candidates = [
+        candidate("target-ripe", Class::Target, 7.0 * HOUR),
+        occupied(candidate("target-shell", Class::Target, 0.0)),
+    ];
+    let ripening = ripens(&candidates, Band::Filling, GIB, at_size);
+    assert_eq!(ripening, None, "something the band never waits on ripened");
+    assert_eq!(
+        ripens(&[], Band::Filling, GIB, at_size),
+        None,
+        "nothing ripened"
+    );
 }
