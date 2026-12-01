@@ -2315,7 +2315,15 @@ case "$2" in
   *"nix build"*)
     cat "$here/prints" 2>/dev/null
     if [ -e "$here/says" ]; then cat "$here/says" >&2; fi
-    if [ -e "$here/build-fails" ]; then exit 3; fi ;;
+    # A build failing ends 3, or as `build-fails` says: a status, or
+    # killed by a signal.
+    if [ -e "$here/build-fails" ]; then
+      case "$(cat "$here/build-fails")" in
+        '') exit 3 ;;
+        killed) kill -KILL $$ ;;
+        *) exit "$(cat "$here/build-fails")" ;;
+      esac
+    fi ;;
 esac
 exit "$(cat "$here/status")"
 "#;
@@ -2460,6 +2468,8 @@ struct Asking {
     system: &'static str,
     /// Why its machines nearby are held, written as the Mac's room is read.
     held_as_asked: Option<&'static str>,
+    /// How ssh ends a build that fails, as `build-fails` says, when not 3.
+    fails_as: Option<&'static str>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2482,6 +2492,7 @@ impl Default for Asking {
             here_ends: None,
             system: "aarch64-darwin",
             held_as_asked: None,
+            fails_as: None,
         }
     }
 }
@@ -2519,7 +2530,7 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     fs::write(bin.join("status"), "0").unwrap();
     fs::write(bin.join("load"), asking.load).unwrap();
     if asking.fails {
-        fs::write(bin.join("build-fails"), "").unwrap();
+        fs::write(bin.join("build-fails"), asking.fails_as.unwrap_or_default()).unwrap();
     }
     if let Some(says) = asking.says {
         fs::write(bin.join("says"), says).unwrap();
@@ -2831,6 +2842,30 @@ fn a_linux_part_a_mac_has_no_builder_for_is_left_unbuilt_rather_than_failed() {
         "a part built here that failed was hidden by the Mac's left unbuilt: {}",
         named.said
     );
+}
+
+// Round -000001's F28, pinned by -000018's A: ssh's own 255, or an ssh
+// killed by a signal, is a Mac gone, however much of a Linux part its Nix
+// said before it went, so it's never read as that part left unbuilt.
+#[test]
+fn a_mac_gone_after_saying_a_linux_part_is_unreached_not_left_unbuilt() {
+    for ends in ["255", "killed"] {
+        let named = named_for_a_mac(&Asking {
+            fails: true,
+            fails_as: Some(ends),
+            says: Some("       Required system: 'aarch64-linux' with features {}\n"),
+            ..Asking::default()
+        });
+        let said = &named.said;
+        assert!(
+            said.contains("ssh couldn't reach mac, so what it takes goes the other way"),
+            "a Mac whose ssh ended {ends} wasn't read as unreached: {said}"
+        );
+        assert!(
+            !said.contains("left unbuilt rather than failed"),
+            "a Mac whose ssh ended {ends} was read as its Linux part left unbuilt: {said}"
+        );
+    }
 }
 
 #[test]

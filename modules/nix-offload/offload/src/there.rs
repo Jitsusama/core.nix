@@ -6316,12 +6316,13 @@ fn sent_nearby(
     let unrun = |error: std::io::Error| format!("couldn't run {ssh}: {error}");
     let (built, paths, failures) = watched(&mut reached, asked.print).map_err(unrun)?;
     // ssh's own 255 is a Mac gone, however much of a Linux part Nix said
-    // before it went, so it's sent the other way rather than left unbuilt.
-    if !built.success()
-        && built.code() != Some(UNREACHED)
-        && machine.is_mac()
-        && failures.linux_alone()
-    {
+    // before it went, so it's sent the other way rather than left unbuilt;
+    // so is an ssh killed by a signal, which says no status, as everywhere
+    // else here.
+    let failed = built
+        .code()
+        .is_some_and(|code| code != 0 && code != UNREACHED);
+    if failed && machine.is_mac() && failures.linux_alone() {
         counted(&mut sent, &said);
         eprintln!(
             "nix-offload: {} builds none of a Mac's Linux part by velocity's terms, and no \
