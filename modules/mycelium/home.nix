@@ -508,7 +508,9 @@ in
       description = kitDescription;
     };
     takeKey = lib.mkOption {
-      type = lib.types.nullOr (lib.types.strMatching "[^ :]+:[^ ]+");
+      # A name and base64, as nix writes a key, so nothing in it is a
+      # word systemd's ExecStart would rewrite, as % and $ are.
+      type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._-]+:[A-Za-z0-9+/=]+");
       default = null;
       example = "cache-1:AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOnly=";
       description = ''

@@ -33,8 +33,8 @@ build own
 build taken
 build before
 
-# Starts a node of a fresh state folder, set up by the case's words
-# given as $@ after the key, and says what ran.
+# Starts a node of the state folder as the case left it, with the key
+# given, and says what ran.
 start() {
 	local key=$1
 	"$starts" "$work/state" "$work/own" "$key" -- --realm here node
@@ -81,7 +81,9 @@ ran=$(start "")
 [ -e "$links/mycelium.started" ] || fail "the first start on trial wasn't counted"
 [ -L "$links/mycelium.was" ] || fail "the first start on trial ended its trial"
 
-# The second start on trial: pointed back before anything starts.
+# The second start on trial: pointed back before anything starts, with
+# the root of the build before let go.
+ln -s "$work/before" "$links/mycelium.before"
 ran=$(start "")
 [[ $ran == "before "* ]] || fail "the second start on trial ran: $ran"
 now=$(readlink "$links/mycelium")
@@ -107,6 +109,52 @@ ran=$(start "")
 back=$(readlink "$links/mycelium.pointed-back")
 [ "$back" = "$work/taken" ] ||
 	fail "pointing back to none left no word of the build it pointed back from"
+
+# A second start on trial whose build before is gone: the link goes.
+fresh
+ln -s "$work/taken" "$links/mycelium"
+ln -s "$work/gone" "$links/mycelium.was"
+: >"$links/mycelium.started"
+ran=$(start "")
+[[ $ran == "own "* ]] || fail "pointing back to a gone build ran: $ran"
+[ ! -L "$links/mycelium" ] || fail "pointing back to a gone build left the link"
+
+# A point-back cut short after the link moved: ended, and the build it
+# went back to isn't named as the one it came from.
+fresh
+ln -s "$work/before" "$links/mycelium"
+ln -s "$work/before" "$links/mycelium.was"
+: >"$links/mycelium.started"
+ran=$(start "")
+[[ $ran == "before "* ]] || fail "ending a point-back cut short ran: $ran"
+[ ! -L "$links/mycelium.pointed-back" ] ||
+	fail "ending a point-back cut short named the build it went back to"
+[ ! -L "$links/mycelium.was" ] || fail "ending a point-back cut short left its trial"
+
+# A count left with no trial: taken away, so the next take's first
+# start isn't pointed back.
+fresh
+ln -s "$work/taken" "$links/mycelium"
+: >"$links/mycelium.started"
+ran=$(start "")
+[[ $ran == "taken "* ]] || fail "with a count left over it ran: $ran"
+[ ! -e "$links/mycelium.started" ] || fail "a count left with no trial stayed"
+
+# A first start: no state folder at all, so its own build, told so.
+rm -rf "$work/state" "$work/ran"
+ran=$(start "")
+[ "$ran" = "own --realm here node counted=1 own=$work/own key=" ] ||
+	fail "with no state folder it ran: $ran"
+
+# A start on trial it can't count: the node starts all the same, not
+# told the start was counted, so it counts it itself.
+fresh
+ln -s "$work/taken" "$links/mycelium"
+ln -s "$work/before" "$links/mycelium.was"
+chmod a-w "$links"
+ran=$(start "" 2>/dev/null)
+chmod u+w "$links"
+[[ $ran == "taken "*" counted=unset "* ]] || fail "a start it couldn't count ran: $ran"
 
 # Words not split by a separator: refused, rather than read as words.
 fresh

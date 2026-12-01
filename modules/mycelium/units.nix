@@ -16,11 +16,15 @@
     let
       # The node starts as the build its own link names, where a take
       # pointed it at one, and as this build otherwise, with the key a
-      # take must be signed by (starts-its-link.sh says how). The
-      # words stay whole in `holds`, so this build stays rooted too.
+      # take must be signed by (starts-its-link.sh says how). `own`
+      # keeps the build's string context, so `holds` still roots it; a
+      # build taken is rooted by the node, as `links/mycelium.taken`.
+      # With no --state the node finds its folder from the service
+      # manager's XDG_STATE_HOME, or ~/.local/state, which is what %S
+      # says.
       own = lib.removeSuffix "/bin/mycelium" (lib.head words);
       at = lib.lists.findFirstIndex (word: word == "--state") null words;
-      state = if at == null then "${config.xdg.stateHome}/mycelium" else lib.elemAt words (at + 1);
+      state = if at == null then "%S/mycelium" else lib.elemAt words (at + 1);
       takeKey = config.jitsusama.mycelium.takeKey;
       startsItsLink = pkgs.writeShellApplication {
         name = "starts-its-link";

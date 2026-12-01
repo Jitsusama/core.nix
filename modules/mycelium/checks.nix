@@ -1394,23 +1394,27 @@ in
         toString
           (linux (links // { takeKey = "cache-1:key="; })).systemd.user.services.mycelium.Service.ExecStart;
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # Each start opens with the script, then the node's state folder,
+      # its own build and its key, and roots that build: its string
+      # context still names the locked build's derivation.
       opens =
         node: state: key:
-        lib.take 5 (wordsOf node) == [
-          (lib.head (wordsOf node))
-          state
-          "${locked}"
-          key
-          "--"
-        ];
+        lib.hasSuffix "/bin/starts-its-link" (lib.head (wordsOf node))
+        &&
+          lib.drop 1 (lib.take 5 (wordsOf node)) == [
+            state
+            "${locked}"
+            key
+            "--"
+          ]
+        && builtins.getContext node ? ${locked.drvPath};
     in
     holds "mycelium-unit-gives-its-node-its-link-and-key"
-      "A Linux node's unit gave its start script another state folder, build or take key than its own."
+      "A Linux node's unit gave its start script another state folder, build or take key than its own, or no longer roots its own build."
       (
-        lib.hasSuffix "/bin/starts-its-link" (lib.head (wordsOf linuxNode))
-        && opens linuxNode "${home}/.local/state/mycelium" "''"
+        opens linuxNode "%S/mycelium" "''"
         && opens otherNode "${home}/.local/state/mycelium/other" "''"
-        && opens keyed "${home}/.local/state/mycelium" "'cache-1:key='"
+        && opens keyed "%S/mycelium" "'cache-1:key='"
       );
 
   # Every act Joel takes on his cells is on all four of his surfaces, the
