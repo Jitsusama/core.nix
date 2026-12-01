@@ -845,7 +845,7 @@ fn held_nearby(machine: &there::Nearby, scratch: &Path) -> bool {
     let read = || there::load_of(machine, scratch, "ssh");
     match mac::room_held(&machine.host, &read, mac::settle()) {
         Ok(room) => {
-            if let Some(why) = nearby_held() {
+            if let Some(why) = mac_held() {
                 eprintln!(
                     "nix-offload: {room}, but machines nearby are held now ({why}), so it's \
                      sent none of what it was to take"
@@ -882,7 +882,8 @@ fn nearby() -> Vec<there::Nearby> {
 /// beside what only a machine nearby builds and none can now, owed, which
 /// is said. Held machines are sent nothing ([`nearby_held`]), but what
 /// only they build is still theirs, owed, rather than sent to a lent
-/// builder that can't build it.
+/// builder that can't build it. A run its grant lets past the hold is sent
+/// to a Mac alone ([`mac_held`]), every other machine nearby held still.
 fn parted_nearby<'a>(
     asked: &there::Asked,
     nearby: &'a [there::Nearby],
@@ -892,13 +893,31 @@ fn parted_nearby<'a>(
     Vec<String>,
 ) {
     let held = nearby_held().filter(|_| !nearby.is_empty());
-    if let Some(why) = &held {
-        eprintln!("nix-offload: machines nearby are held ({why}), so none is sent anything");
-    }
-    let sendable = if held.is_some() { &[][..] } else { nearby };
-    let (near, left) = there::shared(asked, sendable, |machine| {
+    let macs_held = held.as_ref().and(mac_held());
+    let sendable: Vec<there::Nearby> = match (&held, &macs_held) {
+        (None, _) => nearby.to_vec(),
+        (Some(_), None) => nearby
+            .iter()
+            .filter(|machine| machine.is_mac())
+            .cloned()
+            .collect(),
+        // Said as a Mac's hold, so a refused grant says why.
+        (Some(_), Some(why)) => {
+            eprintln!("nix-offload: machines nearby are held ({why}), so none is sent anything");
+            Vec::new()
+        }
+    };
+    let (near, left) = there::shared(asked, &sendable, |machine| {
         machines::nearby_answers(&machine.address, &machine.host)
     });
+    // Each part named by the machine nearby it was parted from.
+    let near = near
+        .into_iter()
+        .filter_map(|(machine, part)| {
+            let listed = nearby.iter().find(|listed| *listed == machine)?;
+            Some((listed, part))
+        })
+        .collect();
     let (left, owed) = there::owed(left, nearby, &this_system());
     if !owed.is_empty() && held.is_some() {
         eprintln!(
@@ -926,14 +945,23 @@ fn parted_nearby<'a>(
 /// its turn on the machine itself, still builds there. From 21:54 on 30
 /// November, under velocity's hold on a Mac's builds, four changed-checks
 /// runs from peers' trees each sent a Mac 29 checks, since only the net's
-/// own runs kept to the hold, by a file of its own. A run carrying the key
-/// its grant names ([`granted_by`]) is let past the hold alone, and every
-/// other run is held still; a run past the hold is still held to a Mac's
-/// room ([`held_nearby`]).
+/// own runs kept to the hold, by a file of its own. A grant lets one run
+/// past it to a Mac alone ([`mac_held`]); evaluators and every other
+/// machine nearby stay held by this.
 fn nearby_held() -> Option<String> {
-    let (state_home, home) = (env::var_os("XDG_STATE_HOME"), env::var_os("HOME"));
-    let held = held_under(state_home.clone(), home.clone())?;
-    let grant = state_folder(state_home, home).map(|state| state.join(GRANTED));
+    held_under(env::var_os("XDG_STATE_HOME"), env::var_os("HOME"))
+}
+
+/// Why a Mac nearby is held for this run, when it is: the hold on machines
+/// nearby ([`nearby_held`]), unless this run carries the key its grant
+/// names ([`granted_by`]), which lets it past the hold to a Mac alone,
+/// still held to the Mac's room ([`held_nearby`]). Every other run is held
+/// still: at 07:29 on 1 December a hold lifted for one run let another
+/// session's run past it too.
+fn mac_held() -> Option<String> {
+    let held = nearby_held()?;
+    let grant = state_folder(env::var_os("XDG_STATE_HOME"), env::var_os("HOME"))
+        .map(|state| state.join(GRANTED));
     match grant.map(|grant| granted_by(&grant, env::var_os(GRANT).as_deref(), now())) {
         Some(Ok(until)) => {
             static SAID: std::sync::Once = std::sync::Once::new();
@@ -962,6 +990,11 @@ const GRANTED: &str = "nix-offload/nearby-granted";
 
 /// The fewest characters a grant's key has, so no key is guessed.
 const KEY_AT_LEAST: usize = 32;
+
+/// The longest a grant may run from when it's read: one run's comparison
+/// takes minutes, so a grant left behind, or written with no end in
+/// sight, lets nothing past for long.
+const GRANTED_AT_MOST: Duration = Duration::from_hours(2);
 
 /// When the grant at `grant` lets a run carrying `key` past the hold at
 /// `at`, in seconds since the epoch: `Ok` with when it ends, `Err(None)`
@@ -1000,6 +1033,13 @@ fn granted_by(grant: &Path, key: Option<&std::ffi::OsStr>, at: u64) -> Result<u6
     }
     if until <= at {
         return Err(Some(format!("the grant ended at {}", clock(until))));
+    }
+    if until - at > GRANTED_AT_MOST.as_secs() {
+        return Err(Some(format!(
+            "the grant ends at {}, more than {} hours on, longer than one run takes",
+            clock(until),
+            GRANTED_AT_MOST.as_secs() / 3600
+        )));
     }
     Ok(until)
 }
@@ -2407,7 +2447,7 @@ fn held_for_a_mac(arguments: &[String]) -> Option<Failure> {
     }
     // Read before any Mac is asked whether it answers, since a held one
     // is asked nothing.
-    if let Some(why) = nearby_held() {
+    if let Some(why) = mac_held() {
         return Some(ended::backs_off(
             left_unbuilt(),
             format!(
@@ -2536,7 +2576,7 @@ fn on_a_mac(arguments: &[String], folder: &Path, waiting: there::Waiting) -> OnA
     if there::lent_only() {
         return skipped("--lent-only keeps the change off a Mac nearby".to_owned());
     }
-    if let Some(why) = nearby_held() {
+    if let Some(why) = mac_held() {
         return skipped(format!("machines nearby are held ({why})"));
     }
     let answering =
@@ -5165,6 +5205,31 @@ mod tests {
             granted(carried(&another), 100)
                 .is_err_and(|why| why.is_some_and(|why| why.contains("names another run"))),
             "a run carrying another key was let past the hold"
+        );
+
+        // Round -000006's B: a grant runs two hours at most from when it's
+        // read, so one left behind, or with no end in sight, lets nothing past.
+        let most = GRANTED_AT_MOST.as_secs();
+        fs::write(&grant, format!("{key} {}\n", 100 + most)).unwrap();
+        assert_eq!(
+            granted(carried(&key), 100),
+            Ok(100 + most),
+            "a grant of two hours was held"
+        );
+        fs::write(&grant, format!("{key} {}\n", 101 + most)).unwrap();
+        assert!(
+            granted(carried(&key), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("longer than one run"))),
+            "a grant of more than two hours was let past the hold"
+        );
+
+        // Round -000006's H: a key of other than letters and digits is refused.
+        let dashed = format!("{}-", "k".repeat(KEY_AT_LEAST));
+        fs::write(&grant, format!("{dashed} 200\n")).unwrap();
+        assert!(
+            granted(carried(&dashed), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a key"))),
+            "a key with a dash was let past the hold"
         );
 
         // A key short enough to guess is refused, even when the grant names it.

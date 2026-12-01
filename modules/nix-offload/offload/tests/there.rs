@@ -9,7 +9,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// How `there` asks Nix for a build, wherever it runs: with the hour of
 /// silence after which Nix fails it (`there::SILENT_LONGEST`).
@@ -2470,8 +2470,9 @@ struct Asking {
     held_as_asked: Option<&'static str>,
     /// How ssh ends a build that fails, as `build-fails` says, when not 3.
     fails_as: Option<&'static str>,
-    /// The grant beside the hold, as it says, and the key the run carries.
-    grant: Option<(&'static str, &'static str)>,
+    /// The key the grant beside the hold names, ending ten minutes on, and
+    /// the key the run carries, if any.
+    grant: Option<(&'static str, Option<&'static str>)>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2572,10 +2573,23 @@ fn named_for_a_mac(asking: &Asking) -> Named {
         fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
         fs::write(folder.path().join("nix-offload/nearby-held"), why).unwrap();
     }
-    if let Some((said, key)) = asking.grant {
+    // A key from whatever runs the tests never reaches the run.
+    command.env_remove("NIX_OFFLOAD_MAC_GRANT");
+    if let Some((named, key)) = asking.grant {
+        let until = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 600;
         fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
-        fs::write(folder.path().join("nix-offload/nearby-granted"), said).unwrap();
-        command.env("NIX_OFFLOAD_MAC_GRANT", key);
+        fs::write(
+            folder.path().join("nix-offload/nearby-granted"),
+            format!("{named} {until}\n"),
+        )
+        .unwrap();
+        if let Some(key) = key {
+            command.env("NIX_OFFLOAD_MAC_GRANT", key);
+        }
     }
     let mac = format!("checks.{}.a", asking.system);
     let ran = command
@@ -2742,7 +2756,7 @@ const KEY: &str = "0123456789abcdef0123456789abcdef";
 fn a_held_mac_nearby_takes_the_run_its_grant_names_alone() {
     let named = named_for_a_mac(&Asking {
         held: Some("velocity holds the Mac's builds\n"),
-        grant: Some(("0123456789abcdef0123456789abcdef 99999999999\n", KEY)),
+        grant: Some((KEY, Some(KEY))),
         ..Asking::default()
     });
     let said = &named.said;
@@ -2769,17 +2783,50 @@ fn a_held_mac_nearby_takes_the_run_its_grant_names_alone() {
 
     let another = named_for_a_mac(&Asking {
         held: Some("velocity holds the Mac's builds\n"),
-        grant: Some(("fedcba9876543210fedcba9876543210 99999999999\n", KEY)),
+        grant: Some(("fedcba9876543210fedcba9876543210", Some(KEY))),
         ..Asking::default()
     });
     let said = &another.said;
     assert!(
-        another.given.lines().all(|line| line != "mac"),
+        another.asked.is_empty() && another.given.lines().all(|line| line != "mac"),
         "a run another's grant names reached the held Mac: {said}"
     );
     assert!(
         said.contains("velocity holds the Mac's builds, and the grant names another run"),
         "it didn't say why its key wasn't let past the hold: {said}"
+    );
+
+    // Round -000006's C, the 07:29 case: a run carrying no key, while a
+    // grant for another run stands, is held, the Mac neither asked its
+    // room nor sent anything.
+    let keyless = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some((KEY, None)),
+        ..Asking::default()
+    });
+    let said = &keyless.said;
+    assert!(
+        keyless.asked.is_empty() && keyless.given.lines().all(|line| line != "mac"),
+        "a run carrying no key reached the held Mac beside another's grant: {said}"
+    );
+    assert!(
+        !said.contains("grant lets it past"),
+        "a run carrying no key was said to be let past the hold: {said}"
+    );
+
+    // Round -000006's A: a grant lets its run past the hold to a Mac
+    // alone; any other machine nearby stays held.
+    let other = named_for_a_mac(&Asking {
+        nearby: "box x86_64-linux",
+        here: true,
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some((KEY, Some(KEY))),
+        ..Asking::default()
+    });
+    assert!(
+        other.to("box").is_empty(),
+        "a grant let its run past the hold to a machine nearby that isn't a Mac: {}",
+        other.said
     );
 }
 
