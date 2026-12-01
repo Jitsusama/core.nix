@@ -5653,6 +5653,7 @@ Scope {
     // it teaches the find nothing and starts no act's trace, as d from
     // the rows doesn't; Return's acts from the line still do both.
     function commandActs(acts) {
+        actsBegun += 1;
         for (const act of acts) {
             if (typeof act.undo === "function")
                 Operators.doing(act)();
@@ -6707,11 +6708,12 @@ Scope {
     }
     // A failure outranks an operator's word, which the foot says ahead of
     // what's said (foot.toldNow): a d, u or line whose act is refused, as
-    // it runs or later, shows the refusal rather than its done word, which
-    // operatorTells then leaves unsaid for that key (failedFor).
+    // it runs or later, shows the refusal rather than its done word: one
+    // said as it runs leaves operatorTells silent for that act (failedFor),
+    // and one said later clears the word.
     function failedTold(what, why) {
         operatorSaid = null;
-        failedFor = prompt.keysTaken;
+        failedFor = actsBegun;
         return Becoming.told({ mark: Theme.glyph.failed, what, why },
             { what: Theme.alert, why: Theme.muted });
     }
@@ -8265,7 +8267,10 @@ Scope {
     // copy.
     property var operatorSaid: null
     property int operatorSaidFor: -1
-    // The key a failure was last said on, whose done word goes unsaid.
+    // The d, u, Ctrl+R or line's acts under way, counted as each begins,
+    // and the one a failure was last said during, whose done word goes
+    // unsaid; a failure said between acts holds back none.
+    property int actsBegun: 0
     property int failedFor: -1
     // The rows y just copied, by their place, flashed for the key timing's
     // yank-flash as his Neovim's on_yank flashes a yank.
@@ -8292,7 +8297,7 @@ Scope {
     // What's done, and how to take it back, in the success colour until the
     // next key, as the spec's "3 done \u00b7 u brings them back".
     function operatorTells(word) {
-        if (failedFor === prompt.keysTaken)
+        if (failedFor === actsBegun)
             return;
         operatorSaid = [Theme.glyph.done, word, Theme.success];
         operatorSaidFor = prompt.keysTaken;
@@ -8356,6 +8361,7 @@ Scope {
         }
         rowChanges = back.history;
         const entries = [].concat(...back.moved);
+        actsBegun += 1;
         for (const entry of entries)
             entry.undo();
         changedRow();
@@ -8373,6 +8379,7 @@ Scope {
         }
         rowChanges = again.history;
         const entries = [].concat(...again.moved);
+        actsBegun += 1;
         for (const entry of entries)
             entry.redo();
         changedRow();
@@ -8649,6 +8656,7 @@ Scope {
         // What can be put back is kept for u; where all of it can, the
         // foot says so until the next key.
         const doing = () => {
+            actsBegun += 1;
             for (const action of actions)
                 Operators.doing(action)();
             if (changedBy(actions) === actions.length)
