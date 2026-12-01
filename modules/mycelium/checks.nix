@@ -2587,12 +2587,13 @@ in
 
   # What work begun in some folders or naming some words would rather a
   # machine were is written in mycelium's words, each preference as a need
-  # is, with only what is said, and left out where nothing is. Once the
-  # locked mycelium reads prefers_in, its field and its rule's are pinned
-  # to those written here, as needs_in's are.
+  # is, with only what is said, and left out where nothing is. The locked
+  # mycelium reads prefers_in, and its field and its rule's are pinned to
+  # those written here, so a lock that renames, retypes or drops them fails
+  # here rather than leaving the rules unread on every machine.
   mycelium-declares-where-work-would-go =
     holds "mycelium-declares-where-work-would-go"
-      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration reads prefers_in or its rule by other names or types or requires a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration doesn't read prefers_in or reads it or its rule by other names or types or requires a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
       (
         let
           rule = {
@@ -2611,7 +2612,7 @@ in
             (builtins.tryEval (builtins.deepSeq (declaredAs { prefersIn = [ (rule // extra) ]; }) true))
             .success;
           declaration = rust.structIn (lockedLines "declared.rs") "Declared";
-          # prefers_in's field, or null on a lock from before it.
+          # prefers_in's field, or null where the lock doesn't read it.
           prefersIn = lib.findFirst (field: field.name == "prefers_in") null (declaration.fields or [ ]);
           rule' = rust.structIn (lockedLines "declared.rs") "PrefersIn";
           # A field as the pin reads it: its name, its type, and whether
@@ -2663,13 +2664,13 @@ in
           ]
         && !((declared linux) ? prefers_in)
         && declaration != null
-        && (prefersIn == null) == (rule' == null)
-        && (prefersIn == null || prefersIn.type == "Vec<PrefersIn>")
+        && prefersIn != null
+        && prefersIn.type == "Vec<PrefersIn>"
         # Every field the declaration may leave out is one serde fills in,
         # so a lock requiring one refuses no declared.json unseen.
         && (
-          rule' == null
-          ||
+          rule' != null
+          &&
             map pinned rule'.fields == [
               {
                 name = "folders";

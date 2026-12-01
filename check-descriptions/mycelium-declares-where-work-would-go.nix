@@ -5,6 +5,6 @@
   where said, its folders or words left out where none is said, and nothing where nothing
   is said. A rule naming no folder and no word, naming an empty word, preferring nothing or
   what no need could be, beginning in a folder from ~ or the root alone, or telling an
-  empty word is refused; and once the lock reads these rules, their field names and types
-  are its own, and each field core leaves out is one the lock fills in
+  empty word is refused; and the lock reads these rules by the field names and types core
+  writes, filling in each field core leaves out
 ''
