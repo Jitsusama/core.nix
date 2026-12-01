@@ -128,10 +128,10 @@ let
   # measured: 5.8 GB/s of reads, but 403 MB/s of writes once its cache was
   # full. A machine names its measured disks, the one behind /home among
   # them, in jitsusama.slices.disks, and then sets no targets. The
-  # weights follow the CPU's: Joel's session and programs ten times agents'
-  # sessions, the work Joel starts a hundredth of one, timed and awaited
-  # work ahead of agents' within it, and the account ten times the system's
-  # other slices. Without io.cost they do nothing, so a machine that names
+  # weights follow the CPU's but for jobs: Joel's session and programs ten
+  # times agents' sessions, jobs even with them and the work others wait on
+  # twice jobs, timed and awaited work ahead of agents' within jobs, and the
+  # account ten times the system's other slices. Without io.cost they do nothing, so a machine that names
   # no disk keeps targets.
   #
   # Name a disk with a model measured on it, never the kernel's guess: in
@@ -674,10 +674,12 @@ in
     # starts: jobs-sorter lifts it while nothing else waits on memory, and
     # brings it back once anything does (jobs-sorter/src/ceiling.rs).
     # On the disk it keeps systemd's own weight, 100, rather than 1. At 1 it
-    # protected nothing measured: Joel's programs waited on the disk 0.67%
-    # of the time against 0.44% at 100, while jobs stalled on it fully
-    # 12.22% of the time against 5.32%. If his disk wait reads worse over a
-    # working day at 100, it goes back to 1.
+    # protected nothing measured: on 30 November, six pairs of ten minutes
+    # on a disk io.cost shares, Joel's programs waited on the disk 0.67% of
+    # the time against 0.44% at 100, while jobs stalled on it fully 12.22%
+    # of the time against 5.32%. The account's daemons stayed at 1, under
+    # jobs, as they ran then. If his disk wait reads worse over a working
+    # day at 100, it goes back to 1.
     systemd.user.slices.jobs.sliceConfig = {
       CPUWeight = "idle";
       MemoryHigh = jobsHigh;
@@ -702,7 +704,8 @@ in
     };
 
     # Work other sessions wait on, beside jobs rather than in it, so it runs
-    # ahead of jobs, which is idle on the processor. On 5 November, while the
+    # ahead of jobs, which is idle on the processor, and has twice jobs'
+    # weight on the disk. On 5 November, while the
     # account's slices held disk targets, pushes holding one of a
     # repository's few walk slots sat about an hour in jobs waiting in the
     # kernel's latency throttle, while twelve walks queued behind them
@@ -712,7 +715,7 @@ in
     # here, with `systemd-run --user --scope --slice=`.
     systemd.user.slices.shared.sliceConfig = {
       CPUWeight = 10;
-      IOWeight = 10;
+      IOWeight = 200;
       MemoryHigh = "10%";
     };
 

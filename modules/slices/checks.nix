@@ -175,6 +175,26 @@
       "Agents' sessions don't sit beside the apps: ${lib.concatStringsSep "; " broken}."
       (broken == [ ]);
 
+  # On a disk io.cost shares, jobs keeps systemd's weight, even with agents'
+  # sessions, while Joel's programs and session, and the work other sessions
+  # wait on, each outweigh it, so raising or lowering it past them fails.
+  jobs-ranks-under-what-waits-on-it-on-the-disk =
+    let
+      inherit (graphical.config.systemd.user) slices;
+      disk = slice: slice.sliceConfig.IOWeight or 100;
+      claims = {
+        "jobs isn't at systemd's weight" = disk slices.jobs == 100;
+        "jobs isn't even with agents' sessions" = disk slices.jobs == disk slices.agents;
+        "the apps don't outweigh jobs" = disk slices.app > disk slices.jobs;
+        "Joel's session doesn't outweigh jobs" = disk slices.session > disk slices.jobs;
+        "the work others wait on doesn't outweigh jobs" = disk slices.shared > disk slices.jobs;
+      };
+      broken = lib.attrNames (lib.filterAttrs (_: held: !held) claims);
+    in
+    holds "jobs-ranks-under-what-waits-on-it-on-the-disk"
+      "Jobs' disk weight is out of its place: ${lib.concatStringsSep "; " broken}."
+      (broken == [ ]);
+
   # Under every core's load, the processor's one power budget holds each
   # near the same clock, so one of Joel's threads ran no faster on a
   # performance core than on an efficient one. A machine that names its
