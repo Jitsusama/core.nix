@@ -473,7 +473,8 @@ in
                 Attributes it takes whatever their system, as patterns where `*` stands
                 for any run of characters, such as `checks.x86_64-linux.formatting`: those
                 that are mostly evaluation, which it does itself, for a system it only
-                emulates.
+                emulates. A Mac is sent none of them, nor anything for a Linux system,
+                since velocity's terms count its Linux builder inside its 4 cores.
               '';
             };
           };

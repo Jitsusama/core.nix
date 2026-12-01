@@ -3305,9 +3305,7 @@ fn built_only_nearby(system: &str, dir: &Path) -> bool {
     let lent = there::lent_systems(dir);
     !lent.is_empty()
         && !lent.iter().any(|lent| lent == system)
-        && nearby()
-            .iter()
-            .any(|machine| machine.systems.iter().any(|built| built == system))
+        && nearby().iter().any(|machine| machine.builds_for(system))
 }
 
 /// A changed-checks run on the lent builder whose VM tests build apart. Run

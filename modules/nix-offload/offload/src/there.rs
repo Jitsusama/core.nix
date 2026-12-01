@@ -3672,15 +3672,18 @@ pub const NEARBY_AT_ONCE: u32 = 1;
 /// What `nix build` is held to on a machine nearby, by velocity's terms
 /// of 1 December for the Mac: 4 cores in all, as 2 jobs of 2 cores, and
 /// no builder of its own, since a Linux VM it names would take a build's
-/// Linux parts at that VM's own jobs, past the terms. A Linux part no
-/// cache holds then fails there, in Nix's words, and the run is tried
-/// again.
+/// Linux parts at that VM's own jobs, past the terms, which count the VM
+/// inside the 4. A Mac is sent only what's for a Mac ([`Nearby::takes`]),
+/// and a Linux part one of those needs that no cache holds fails there in
+/// Nix's words, which [`watched`] reads: it's then left unbuilt, not
+/// failed.
 const NEARBY_BOUNDS: [&str; 6] = ["--cores", "2", "--max-jobs", "2", "--builders", ""];
 
 /// Put before a build's command on a machine nearby, so the shell and the
-/// Nix it starts run at the lowest priority there. It reaches only the
-/// client, since the daemon builds, so the bounds and the room check are
-/// what hold the load; a shell without `renice` builds anyway.
+/// Nix client it starts ask for little. The daemon's builders aren't the
+/// client's children and run at their usual priority, so what holds the
+/// load is the bounds and the room check; a shell without `renice` builds
+/// anyway.
 const NEARBY_NICE: &str = "renice -n 19 -p $$ >/dev/null 2>&1; ";
 
 /// How many turns a machine nearby's builds are counted in: the two a run
@@ -4915,6 +4918,9 @@ pub fn wanted(dir: &Path) -> bool {
 /// system, as patterns where `*` stands for any run of characters. A Mac's
 /// Linux builder runs under emulation, so it may take the checks that are
 /// only evaluation, which it does itself, without taking every Linux build.
+/// A Mac takes neither since velocity's terms of 1 December, which count
+/// its Linux builder inside its 4 cores: only what's for its own Mac
+/// systems goes to it, and its Linux part goes to a lent builder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Nearby {
     pub address: String,
@@ -4925,12 +4931,28 @@ pub struct Nearby {
 
 impl Nearby {
     fn takes(&self, attribute: &str) -> bool {
-        system_of(attribute).is_some_and(|system| self.systems.iter().any(|s| s == system))
-            || self
-                .attributes
-                .iter()
-                .any(|pattern| matches(pattern, attribute))
+        system_of(attribute).is_some_and(|system| self.builds_for(system))
+            || (!self.is_mac()
+                && self
+                    .attributes
+                    .iter()
+                    .any(|pattern| matches(pattern, attribute)))
     }
+
+    /// Whether it's sent builds for `system`: one of its systems, and for a
+    /// Mac only a Mac's, by velocity's terms.
+    #[must_use]
+    pub fn builds_for(&self, system: &str) -> bool {
+        self.systems.iter().any(|s| s == system) && (!self.is_mac() || is_mac_system(system))
+    }
+
+    fn is_mac(&self) -> bool {
+        self.systems.iter().any(|system| is_mac_system(system))
+    }
+}
+
+fn is_mac_system(system: &str) -> bool {
+    system.ends_with("-darwin")
 }
 
 /// Whether `text` is what `pattern` describes, where each `*` stands for
@@ -5057,10 +5079,7 @@ pub fn owed(left: Option<Asked>, nearby: &[Nearby], system: &str) -> (Option<Ask
     };
     let only_nearby = |attribute: &String| {
         system_of(attribute).is_some_and(|built_for| {
-            built_for != system
-                && nearby
-                    .iter()
-                    .any(|machine| machine.systems.iter().any(|s| s == built_for))
+            built_for != system && nearby.iter().any(|machine| machine.builds_for(built_for))
         })
     };
     let (owed, rest): (Vec<String>, Vec<String>) =
@@ -6285,6 +6304,21 @@ fn sent_nearby(
             "{NEARBY_NICE}{command}"
         ))));
     let unrun = |error: std::io::Error| format!("couldn't run {ssh}: {error}");
+    let (built, paths, linux) = watched(&mut reached, asked.print).map_err(unrun)?;
+    if !built.success() && linux {
+        counted(&mut sent, &said);
+        eprintln!(
+            "nix-offload: {} builds none of a Mac's Linux part by velocity's terms, and no \
+             cache holds the one {} needs, so it's left unbuilt rather than failed",
+            machine.host,
+            asked.attributes.join(" ")
+        );
+        return Ok(Ran {
+            on: Some(machine.host.clone()),
+            status: UNSENT,
+            sent,
+        });
+    }
     let status = if asked.print {
         // What a machine nearby built comes here only signed by a key Nix
         // here trusts, never unchecked, so an account Nix doesn't trust
@@ -6292,7 +6326,6 @@ fn sent_nearby(
         // with no such key is left there, and what it took goes the
         // other way, to be built where it's signed or here.
         let store = format!("ssh-ng://{}", machine.host);
-        let (built, paths) = built_paths(&mut reached).map_err(unrun)?;
         if built.success() && !signed_for_here(nix, &store, &paths) {
             counted(&mut sent, &said);
             return Err(format!(
@@ -6307,7 +6340,7 @@ fn sent_nearby(
             built
         }
     } else {
-        reached.status().map_err(unrun)?
+        built
     };
     counted(&mut sent, &said);
     Ok(Ran {
@@ -6315,6 +6348,61 @@ fn sent_nearby(
         status: status.code().unwrap_or(UNREACHED),
         sent,
     })
+}
+
+/// Runs `command` to a machine nearby, the paths it prints kept when
+/// `printed`, and what it says passed on as it comes, read for Nix saying a
+/// Linux part was needed: with no builder of its own by velocity's terms, a
+/// Mac builds none, and one no cache holds fails there in Nix's words.
+fn watched(
+    command: &mut Command,
+    printed: bool,
+) -> std::io::Result<(std::process::ExitStatus, Vec<String>, bool)> {
+    use std::io::{BufRead, Read};
+    let mut child = command
+        .stdout(if printed {
+            Stdio::piped()
+        } else {
+            Stdio::inherit()
+        })
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let errors = child.stderr.take();
+    // Read apart from what's printed, so neither fills while the other
+    // waits; each line is passed on whole, whatever its bytes.
+    let reading = thread::spawn(move || {
+        let mut linux = false;
+        let Some(errors) = errors else {
+            return linux;
+        };
+        let mut errors = std::io::BufReader::new(errors);
+        let mut line = Vec::new();
+        while errors
+            .read_until(b'\n', &mut line)
+            .is_ok_and(|read| read > 0)
+        {
+            linux |= needs_linux(&String::from_utf8_lossy(&line));
+            let _ = std::io::stderr().write_all(&line);
+            line.clear();
+        }
+        linux
+    });
+    let mut out = String::new();
+    if let Some(mut stdout) = child.stdout.take() {
+        let _ = stdout.read_to_string(&mut out);
+    }
+    let status = child.wait()?;
+    let linux = reading.join().unwrap_or(false);
+    let paths = out.split_whitespace().map(str::to_owned).collect();
+    Ok((status, paths, linux))
+}
+
+/// Whether `line` is Nix saying a build needs a Linux system it has no
+/// builder for, in the words of Nix since 2.19 or before it.
+fn needs_linux(line: &str) -> bool {
+    let line = line.trim();
+    (line.starts_with("Required system: '") || line.contains("is required to build"))
+        && line.contains("-linux'")
 }
 
 /// Adds what ssh's log at `said` says it sent to `sent`, and drops the log.
@@ -9776,7 +9864,7 @@ mod tests {
                 super::NEARBY_NICE,
                 asked.bounded_nearby().command()
             ))),
-            "a build sent nearby waits for a turn, at the lowest priority and within the \
+            "a build sent nearby waits for a turn, its client reniced and within the \
              Mac's bounds, and says which machine it runs on"
         );
     }
@@ -9784,7 +9872,30 @@ mod tests {
     // Velocity's terms of 1 December, as words, so a bound dropped from
     // what's sent fails here rather than passing by the same constant.
     #[test]
-    fn a_build_nearby_takes_4_cores_in_all_no_builder_and_the_lowest_priority() {
+    fn nix_needing_a_linux_part_is_read_in_its_words_before_and_since_2_19() {
+        assert!(
+            super::needs_linux(
+                "error: a 'x86_64-linux' with features {} is required to build \
+                 '/nix/store/abc-a.drv', but I am a 'aarch64-darwin' with features {}\n"
+            ),
+            "Nix's words before 2.19 weren't read as needing a Linux part"
+        );
+        assert!(
+            super::needs_linux("       Required system: 'aarch64-linux' with features {}\n"),
+            "Nix's words since 2.19 weren't read as needing a Linux part"
+        );
+        assert!(
+            !super::needs_linux("       Required system: 'aarch64-darwin' with features {kvm}"),
+            "a Mac's own system needing a feature was read as a Linux part"
+        );
+        assert!(
+            !super::needs_linux("building '/nix/store/abc-x86_64-linux'..."),
+            "a build whose name says Linux was read as needing a Linux part"
+        );
+    }
+
+    #[test]
+    fn a_build_nearby_takes_4_cores_in_all_no_builder_and_a_reniced_client() {
         let asked = asked(&words("github:o/r checks.aarch64-darwin.b")).unwrap();
         let command = asked.bounded_nearby().command();
         assert!(
@@ -9799,7 +9910,7 @@ mod tests {
         assert_eq!(
             super::NEARBY_NICE,
             "renice -n 19 -p $$ >/dev/null 2>&1; ",
-            "a build nearby isn't put at the lowest priority first"
+            "a build nearby's client isn't reniced first"
         );
         assert_eq!(quoted(""), "''", "an empty word was sent as no word at all");
     }
@@ -10759,8 +10870,11 @@ mod tests {
 
     #[test]
     fn an_attribute_a_nearby_machine_names_goes_to_it_whatever_its_system() {
+        let named = words("checks.x86_64-linux.formatting checks.x86_64-linux.*-evaluates");
         let machines = [Nearby {
-            attributes: words("checks.x86_64-linux.formatting checks.x86_64-linux.*-evaluates"),
+            host: "box".to_owned(),
+            systems: words("aarch64-linux"),
+            attributes: named.clone(),
             ..mac()
         }];
         let asked = asked(&words(
@@ -10771,19 +10885,35 @@ mod tests {
         let (near, left) = shared(&asked, &machines, |_| true);
         assert_eq!(
             near[0].1.attributes,
-            words(
-                "checks.x86_64-linux.formatting checks.x86_64-linux.dev-evaluates \
-                 checks.aarch64-darwin.b"
-            )
+            words("checks.x86_64-linux.formatting checks.x86_64-linux.dev-evaluates")
         );
         assert_eq!(
             left.map(|left| left.attributes),
-            Some(words("checks.x86_64-linux.vm-boots"))
+            Some(words(
+                "checks.x86_64-linux.vm-boots checks.aarch64-darwin.b"
+            ))
         );
+
+        // Velocity's terms of 1 December count a Mac's Linux builder inside
+        // its 4 cores, so a Mac is sent only what's for a Mac, whatever it
+        // names.
+        let macs = [Nearby {
+            attributes: named,
+            ..mac()
+        }];
+        let (near, left) = shared(&asked, &macs, |_| true);
+        assert_eq!(
+            near[0].1.attributes,
+            words("checks.aarch64-darwin.b"),
+            "a Mac was sent a Linux attribute it names"
+        );
+        assert_eq!(left.map(|left| left.attributes.len()), Some(3));
     }
 
     #[test]
     fn each_attribute_goes_to_a_nearby_machine_taking_its_system_while_it_answers() {
+        // The Mac builds for Linux too, by a builder of its own, which
+        // velocity's terms count inside its 4 cores: it's sent none of it.
         let machines = [mac()];
         let asked = asked(&words(
             "-L path:/z checks.x86_64-linux.a checks.aarch64-darwin.b \
@@ -10795,12 +10925,13 @@ mod tests {
         assert_eq!(near[0].0, &machines[0]);
         assert_eq!(
             near[0].1.command(),
-            "nix build --no-link --max-silent-time 3600 -L 'path:/z#checks.aarch64-darwin.b' \
-             'path:/z#checks.aarch64-linux.c'"
+            "nix build --no-link --max-silent-time 3600 -L 'path:/z#checks.aarch64-darwin.b'"
         );
         assert_eq!(
             left.map(|left| left.attributes),
-            Some(words("checks.x86_64-linux.a equilibrium"))
+            Some(words(
+                "checks.x86_64-linux.a checks.aarch64-linux.c equilibrium"
+            ))
         );
 
         let (near, left) = shared(&asked, &machines, |_| false);
@@ -10823,13 +10954,14 @@ mod tests {
         let (left, unbuilt) = owed(left, &machines, "x86_64-linux");
         assert_eq!(
             unbuilt,
-            words("checks.aarch64-darwin.b checks.aarch64-linux.c"),
-            "only the away machine builds for its systems"
+            words("checks.aarch64-darwin.b"),
+            "only the away machine builds for a Mac, and it's sent no Linux"
         );
         assert_eq!(
             left.map(|left| left.attributes),
             Some(words(
-                "checks.x86_64-linux.a checks.riscv64-linux.d equilibrium"
+                "checks.x86_64-linux.a checks.aarch64-linux.c checks.riscv64-linux.d \
+                 equilibrium"
             )),
             "what no machine nearby names still goes the lent way"
         );

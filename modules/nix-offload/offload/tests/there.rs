@@ -2309,6 +2309,7 @@ echo "Transferred: sent 3812, received 9 bytes, in 1.0 seconds" > "$log"
 case "$2" in
   *"nix build"*)
     cat "$here/prints" 2>/dev/null
+    if [ -e "$here/says" ]; then cat "$here/says" >&2; fi
     if [ -e "$here/build-fails" ]; then exit 3; fi ;;
 esac
 exit "$(cat "$here/status")"
@@ -2384,8 +2385,7 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
         "{given:?}"
     );
     // Held to velocity's terms of 1 December for the Mac: 4 cores in all,
-    // as 2 jobs of 2, no builder of its own, and the lowest priority its
-    // shell can give the Nix it starts.
+    // as 2 jobs of 2, no builder of its own, and its Nix client reniced.
     let far = within_far(given[3]);
     let bounded =
         format!("{BUILD} -L --cores 2 --max-jobs 2 --builders '' 'path:.#checks.aarch64-darwin.a'");
@@ -2442,6 +2442,8 @@ struct Asking {
     here: bool,
     asked_already: bool,
     held: Option<&'static str>,
+    /// What the Mac's Nix says as it builds.
+    says: Option<&'static str>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2460,6 +2462,7 @@ impl Default for Asking {
             here: false,
             asked_already: false,
             held: None,
+            says: None,
         }
     }
 }
@@ -2498,6 +2501,9 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     fs::write(bin.join("load"), asking.load).unwrap();
     if asking.fails {
         fs::write(bin.join("build-fails"), "").unwrap();
+    }
+    if let Some(says) = asking.says {
+        fs::write(bin.join("says"), says).unwrap();
     }
     let zone = folder.path().join("zone");
     fs::create_dir(&zone).unwrap();
@@ -2668,6 +2674,55 @@ fn a_mac_nearby_asked_before_its_gate_evaluated_is_asked_again_as_its_part_is_se
         "a Mac busy as its part was sent was sent it: {}",
         named.said
     );
+    // With a lent builder, which can't build a Mac's, it waits for the Mac
+    // unbuilt rather than failed, so a gate doesn't count it as the change
+    // breaking the Mac.
+    let lent = named_for_a_mac(&Asking {
+        load: BUSY,
+        asked_already: true,
+        ..Asking::default()
+    });
+    assert_eq!(
+        lent.ran.status.code(),
+        Some(75),
+        "a Mac busy as its part was sent failed the run: {}",
+        lent.said
+    );
+}
+
+#[test]
+fn a_linux_part_a_mac_has_no_builder_for_is_left_unbuilt_rather_than_failed() {
+    // Velocity's terms of 1 December give the Mac no Linux builder, so a
+    // Mac check whose Linux part no cache holds fails there in Nix's words.
+    let named = named_for_a_mac(&Asking {
+        fails: true,
+        here: true,
+        says: Some(
+            "error: Cannot build '/nix/store/abc-part.drv'.\n       Reason: required system \
+             or feature not available\n       Required system: 'aarch64-linux' with \
+             features {}\n",
+        ),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert_eq!(named.ran.status.code(), Some(75), "{said}");
+    assert!(
+        said.contains("Required system: 'aarch64-linux'")
+            && said.contains(
+                "mac builds none of a Mac's Linux part by velocity's terms, and no cache holds \
+                 the one checks.aarch64-darwin.a needs, so it's left unbuilt rather than failed"
+            ),
+        "Nix's words weren't passed on, or the part wasn't said to be left unbuilt: {said}"
+    );
+
+    // Any other failure is the build's own.
+    let named = named_for_a_mac(&Asking {
+        fails: true,
+        here: true,
+        says: Some("error: builder for '/nix/store/abc-part.drv' failed with exit code 1\n"),
+        ..Asking::default()
+    });
+    assert_eq!(named.ran.status.code(), Some(3), "{}", named.said);
 }
 
 #[test]
