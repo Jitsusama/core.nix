@@ -37,13 +37,16 @@ What the theme module gives a website, on every machine:
   `gate-escape-test.py` holds it to focus coming back after Escape, on a
   page that draws itself again too, as `gate-probe-finds-focus-come-back`
   does.
+- `layout-test.py` holds `layout.js`'s squeeze to cells whose words wrap,
+  as `layout-probe-names-a-squeeze-that-wraps` runs it.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the
   `homes-probe-reads-as-the-reader` check runs it, and `looks-test.py`
   holds `looks.js` to its, as `looks-probe-finds-what-a-deploy-lost` does,
   and `pixels-test.py` holds `pixels.js`, `floor.js`, `words.js` and `names.js` to theirs, as
   `pixels-probe-holds-every-pixel` does; every probe's test reads its pages
-  in the one Chromium `probe_browser.py` opens, and `gate-test.py` and
-  `svgtext-test.py` read theirs in the tab it gives at a desk's width.
+  in the one Chromium `probe_browser.py` opens, and `gate-test.py`,
+  `layout-test.py` and `svgtext-test.py` read theirs in the tab it gives
+  at a desk's width.
   `checks.nix` holds their checks, apart from the theme's own, since they
   change with the probes.
 

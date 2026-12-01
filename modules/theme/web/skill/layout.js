@@ -34,10 +34,12 @@
   // another. A row holds its shape by layout: framed ones end level, the
   // parts of alike ones (state, title, figure, line, fold) sit on one line
   // across the row, and none is squeezed under 256 px, where a phone takes
-  // one to a row. A row inside a drawing, a table, the head or a dialog is
-  // the drawing's own business. Boxes are measured as laid out, before any
-  // transform, so a part still arriving by its motion isn't taken for one
-  // the layout moved.
+  // one to a row. A cell is squeezed only when its words wrap there: one
+  // under 256 px because its words are, as a wrapping row of links set at
+  // their own width, holds them on one line and loses nothing. A row
+  // inside a drawing, a table, the head or a dialog is the drawing's own
+  // business. Boxes are measured as laid out, before any transform, so a
+  // part still arriving by its motion isn't taken for one the layout moved.
   const laid = (element) => {
     if (!(element instanceof HTMLElement)) {
       const edges = element.getBoundingClientRect();
@@ -89,6 +91,24 @@
         return cells.length > 1 && alike && apart(cells);
       });
   };
+  // A cell's words wrap when the lines its text is set on sit at more than
+  // one height: each piece of text gives a box per line, and a box whose
+  // middle sits below another's foot is on a later line, however tight the
+  // lines are set or their faces and sizes differ.
+  const wraps = (cell) => {
+    const walker = page.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    const lines = [];
+    const range = page.createRange();
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      for (const box of range.getClientRects()) {
+        if (box.width > 0 && box.height > 0) {
+          lines.push(box);
+        }
+      }
+    }
+    return lines.some((box) => lines.some((other) => other.top + other.height / 2 > box.bottom));
+  };
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
   const rows = [main, ...main.querySelectorAll("*")]
     .filter(
@@ -120,7 +140,7 @@
         );
       }
     }
-    if (widest < 256) {
+    if (widest < 256 && cells.some(wraps)) {
       uneven.add(
         `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(cells[0])}"),` +
           " squeezed under 256 px: drop a column, one to a row on a phone",
