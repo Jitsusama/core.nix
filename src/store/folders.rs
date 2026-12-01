@@ -262,7 +262,20 @@ impl Folders {
 
     /// `machine`'s claim, taken, or `None` while another holds it.
     fn held(&self, machine: &str) -> io::Result<Option<Held>> {
-        let lock = fs::File::create(self.claims.join(format!("{}.lock", safe(machine)?)))?;
+        use rustix::fs::{Mode, OFlags};
+        // Opened without waiting, so a FIFO in its place fails the take
+        // rather than holding it for a reader.
+        let lock = fs::File::from(rustix::fs::open(
+            self.claims.join(format!("{}.lock", safe(machine)?)),
+            OFlags::WRONLY | OFlags::CREATE | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
+            Mode::from_raw_mode(0o666),
+        )?);
+        if !lock.metadata()?.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}.lock is no plain file", safe(machine)?),
+            ));
+        }
         match rustix::fs::flock(&lock, FlockOperation::NonBlockingLockExclusive) {
             Ok(()) => Ok(Some(Held(lock))),
             Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
@@ -754,7 +767,10 @@ impl Store for Folders {
 
     fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
         let file = self.claims.join(format!("{}.newer", safe(machine)?));
-        match fs::read_to_string(&file) {
+        match read_plain(&file).and_then(|bytes| {
+            String::from_utf8(bytes)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+        }) {
             Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -768,7 +784,7 @@ impl Store for Folders {
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
         let file = self.claims.join(format!("{}.linked", safe(machine).ok()?));
-        fs::read_to_string(file).ok()?.trim().parse().ok()
+        mark_in(&file)
     }
 
     fn mark_linked(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -780,7 +796,7 @@ impl Store for Folders {
         let file = self
             .claims
             .join(format!("{}.admitted", safe(machine).ok()?));
-        fs::read_to_string(file).ok()?.trim().parse().ok()
+        mark_in(&file)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -792,10 +808,10 @@ impl Store for Folders {
         let Ok(name) = safe(machine) else {
             return BTreeSet::new();
         };
-        let Ok(text) = fs::read_to_string(self.claims.join(format!("{name}.held"))) else {
+        let Ok(text) = read_plain(&self.claims.join(format!("{name}.held"))) else {
             return BTreeSet::new();
         };
-        serde_json::from_str::<BTreeSet<String>>(&text)
+        serde_json::from_slice::<BTreeSet<String>>(&text)
             .unwrap_or_default()
             .into_iter()
             .filter(|id| sent_since(id, since))
@@ -1227,7 +1243,7 @@ impl Store for Folders {
 
     fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>> {
         let file = self.claims.join(format!("{}{TOLD}", safe(machine)?));
-        match fs::read(&file) {
+        match read_plain(&file) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -1492,7 +1508,38 @@ impl Owner {
 /// this kind; the mesh rewrites these files as it runs, so a file that
 /// fails now is read again at its next change.
 fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
-    serde_json::from_slice(&fs::read(path).ok()?).ok()
+    serde_json::from_slice(&read_plain(path).ok()?).ok()
+}
+
+/// What the plain file at `path` holds. It is opened without waiting, so
+/// a FIFO in its place never holds the reader for a writer, and anything
+/// but a plain file reads as garbled.
+fn read_plain(path: &Path) -> io::Result<Vec<u8>> {
+    use io::Read as _;
+    use rustix::fs::{Mode, OFlags};
+    let mut file = fs::File::from(rustix::fs::open(
+        path,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?);
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{} is no plain file", path.display()),
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+/// The mark of a time the plain file at `path` holds, if it holds one.
+fn mark_in(path: &Path) -> Option<i64> {
+    std::str::from_utf8(&read_plain(path).ok()?)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// What is kept of a presence whose file had `stamp`, from its `read`: its
@@ -3299,6 +3346,99 @@ mod tests {
                 .expect("the mark reads now")
                 .is_some(),
             "the ask's own mark stands in its place"
+        );
+    }
+
+    // #650's look (B): one machine's carries told, read on their own.
+    #[test]
+    fn one_machines_carries_told_read_as_written_or_say_why_not() {
+        let (_dir, store) = store();
+        assert_eq!(
+            store.told_carries_of("kestrel").expect("none told reads"),
+            Vec::<Value>::new(),
+            "none told reads as none"
+        );
+        let told = [json!({"session": "moved", "to": "tern"})];
+        store
+            .put_told_carries("kestrel", &told)
+            .expect("the carries kept");
+        assert_eq!(
+            store.told_carries_of("kestrel").expect("they read"),
+            told.to_vec(),
+            "they read as told"
+        );
+        fs::write(store.claims.join(format!("kestrel{TOLD}")), "torn").expect("garbled");
+        let garbled = store
+            .told_carries_of("kestrel")
+            .expect_err("a garbled file is no carries");
+        assert_eq!(garbled.kind(), io::ErrorKind::InvalidData);
+        assert!(
+            garbled.to_string().contains(&format!("kestrel{TOLD}")),
+            "the error names its file: {garbled}"
+        );
+    }
+
+    // #649's round (F4, F10): a mark read as a file waited on a FIFO for
+    // a writer that never came, holding the thread that read it.
+    #[test]
+    fn a_mark_that_is_no_plain_file_reads_as_garbled_and_never_waits() {
+        let (_dir, store) = store();
+        for mark in [
+            "kestrel.newer",
+            "kestrel.linked",
+            "kestrel.admitted",
+            "kestrel.held",
+            "tern.lock",
+            "tern.carries",
+        ] {
+            let made = std::process::Command::new("mkfifo")
+                .arg(store.claims.join(mark))
+                .status()
+                .expect("mkfifo runs");
+            assert!(made.success(), "the FIFO is made");
+        }
+        fs::create_dir(store.claims.join("osprey.newer")).expect("a folder for a mark");
+        // Read off the test's thread, so a read that waits for a writer
+        // fails the test in time rather than hanging it.
+        let (told, heard) = std::sync::mpsc::channel();
+        let reader = store.clone();
+        std::thread::spawn(move || {
+            told.send((
+                reader.superseded("kestrel").map_err(|error| error.kind()),
+                reader.linked_until("kestrel"),
+                reader.admitted_at("kestrel"),
+                reader.held_back("kestrel", 0),
+                reader.superseded("osprey").map_err(|error| error.kind()),
+                reader.supersede("kestrel").map_err(|error| error.kind()),
+                reader.claim("tern").is_err(),
+                reader.told_carries_of("tern").map_err(|error| error.kind()),
+            ))
+            .expect("the test waits");
+        });
+        let (newer, linked, admitted, held, folder, asked, lock, carries) = heard
+            .recv_timeout(Duration::from_secs(30))
+            .expect("a FIFO for a mark never holds the read");
+        assert_eq!(newer, Err(io::ErrorKind::InvalidData), "a FIFO is no ask");
+        assert_eq!((linked, admitted), (None, None), "a FIFO is no mark");
+        assert!(held.is_empty(), "a FIFO holds nothing back");
+        assert_eq!(
+            folder,
+            Err(io::ErrorKind::InvalidData),
+            "a folder is no ask"
+        );
+        assert_eq!(asked, Ok(()), "an ask writes over a FIFO");
+        assert!(lock, "a FIFO for the lock takes no claim");
+        assert_eq!(
+            carries,
+            Err(io::ErrorKind::InvalidData),
+            "a FIFO tells no carries"
+        );
+        assert!(
+            store
+                .superseded("kestrel")
+                .expect("the mark reads now")
+                .is_some(),
+            "the ask's own mark stands in the FIFO's place"
         );
     }
 
