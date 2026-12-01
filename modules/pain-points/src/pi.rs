@@ -15,7 +15,7 @@
 
 mod lost;
 
-use crate::words::{ALIKE, alike, asking_status, automated, correcting, nudging};
+use crate::words::{ALIKE, alike, asking_status, correcting, heard, nudging};
 pub use lost::painful;
 use serde::{Deserialize, Serialize};
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
@@ -334,7 +334,7 @@ fn user(line: &[u8]) -> Option<User> {
     Some(User {
         enter: entry.message.timestamp,
         delivered: iso_ms(&entry.timestamp)?,
-        text: Some(text).filter(|t| !automated(t)),
+        text: heard(&text).map(str::to_owned),
     })
 }
 
