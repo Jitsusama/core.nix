@@ -98,6 +98,8 @@ struct Cell<'a> {
     state: &'a str,
     /// Its presence's state: busy, listening or parked.
     presence: Option<&'a str>,
+    /// When its presence was last written.
+    said: Option<i64>,
     at: Option<i64>,
     next: Option<&'a str>,
     wanting: bool,
@@ -119,9 +121,22 @@ impl Cell<'_> {
         self.presence == Some("parked") && self.state != "busy"
     }
 
-    /// Whether it runs: neither ended nor parked.
-    fn runs(&self) -> bool {
-        self.state != "ended" && !self.parked()
+    /// Whether it runs at `now`: neither ended nor parked, or waking.
+    fn runs(&self, now: i64) -> bool {
+        (self.state != "ended" && !self.parked()) || self.waking(now)
+    }
+
+    /// Whether the node calls it ended while its presence, written within
+    /// `RESUMING` of `now`, says it runs: a hosted cell passes through
+    /// this as its host starts it again for a message, and as it parks. At
+    /// 14:10 on 1 December the hour read ISXEG8 and 722ILC so, each
+    /// waking or parking about every ten minutes, and named both quests'
+    /// cells ended to their orchestrators. A cell whose process truly went
+    /// writes no presence after, so it counts once its last is that old.
+    fn waking(&self, now: i64) -> bool {
+        self.state == "ended"
+            && self.presence.is_some_and(|p| p != "parked")
+            && self.said.is_some_and(|said| (now - said).abs() < RESUMING)
     }
 }
 
@@ -134,6 +149,7 @@ fn read(session: &Value) -> Option<Cell<'_>> {
         quest: session["quest"].as_str(),
         state,
         presence: presence["state"].as_str(),
+        said: seconds(&presence["at"]),
         at: seconds(&session["at"]),
         next: session["doing"]["next"]
             .as_str()
@@ -401,7 +417,7 @@ fn unrun(
                     || c.id.is_some_and(|id| q.attached.iter().any(|a| a == id))
             })
             .collect();
-        if of_quest.iter().any(|c| c.runs()) {
+        if of_quest.iter().any(|c| c.runs(now)) {
             continue;
         }
         let named = short_id(&q.id);
@@ -802,6 +818,49 @@ pub(super) mod tests {
             measure(&all, "quests-cells-ended").behind,
             ["BBBBBB active, every cell ended · ORCH"],
             "a quest whose cells all ended was missed, or not given its orchestrator"
+        );
+    }
+
+    #[test]
+    fn a_cell_the_node_calls_ended_runs_while_its_presence_is_fresh_and_not_parked() {
+        // At 14:10 on 1 December ISXEG8 and 722ILC were read ended, each
+        // waking or parking under its host, and both orchestrators were
+        // asked of quests whose cells ran.
+        let ended = |address: &str, presence: &str, minutes_ago: i64| {
+            let mut c = cell(address, "ended", address);
+            c["presence"]["state"] = json!(presence);
+            c["presence"]["at"] = json!(at(minutes_ago));
+            c["orchestrated_by"] = json!("ORCH");
+            c
+        };
+        let mut parked_now = ended("FFFFFF", "parked", 1);
+        parked_now["doing"] = json!({"next": "Judge it at Fri 15 02:30"});
+        let answers = [answer(&[
+            ended("AAAAAA", "listening", 1),
+            ended("BBBBBB", "busy", 14),
+            ended("CCCCCC", "busy", 15),
+            ended("DDDDDD", "listening", 60),
+            ended("EEEEEE", "busy", -1),
+            parked_now,
+        ])];
+        let quests: Vec<Quest> = ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF"]
+            .into_iter()
+            .map(|q| quest_of(q, "active", "driving", None))
+            .collect();
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
+        assert_eq!(
+            measure(&all, "quests-parked-past-start").behind,
+            ["FFFFFF driving, parked past its start: Judge it at Fri 15 02:30 · ORCH"],
+            "a cell parked a minute ago past its step's start was taken as waking"
+        );
+        assert_eq!(
+            measure(&all, "quests-cells-ended").behind,
+            [
+                "CCCCCC driving, every cell ended · ORCH",
+                "DDDDDD driving, every cell ended · ORCH",
+            ],
+            "a cell waking or parking, its presence written in the last quarter hour, \
+             was said ended, or one whose presence is that old or older was missed"
         );
     }
 
