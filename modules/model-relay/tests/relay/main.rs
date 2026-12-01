@@ -34,8 +34,9 @@
 //! no test makes that happen when it's wanted, since it needs a goodbye
 //! to cross a request on its way out.
 //!
-//! Coding and handing over keep their cases in `coding` and
-//! `handing_over`, over the origin and relay made here.
+//! Coding, handing over and a tunnel's resets keep their cases in
+//! `coding`, `handing_over` and `tunnel`, over the origin and relay made
+//! here.
 //!
 //! Long because its cases are most of it: each runs the relay's program
 //! against the one origin made here, with its certificate, routes and
@@ -68,6 +69,7 @@ use tokio_rustls::TlsAcceptor;
 // file of its own, over this file's origin and relay.
 mod coding;
 mod handing_over;
+mod tunnel;
 
 /// A header value and a body no log line may hold.
 const SECRET_TOKEN: &str = "Bearer sekrit-token-4f1c";
@@ -281,6 +283,9 @@ enum Serves {
     /// It answers the first and holds every later one without a word, as
     /// an origin taking no more connections might.
     TheFirst,
+    /// It answers all, and each it lets fall ends in a reset rather than
+    /// a close, as WARP's tunnel resets every flow through it.
+    AllEndingInResets,
 }
 
 /// Starts an origin answering HTTP/2 alone, as the model's proxy does.
@@ -346,6 +351,11 @@ fn origin_on(listener: TcpListener, answering: Serves, tls: Tls) -> Origin {
             if connection > 0 && answering == Serves::TheFirst {
                 silent.push(stream);
                 continue;
+            }
+            if answering == Serves::AllEndingInResets {
+                socket2::SockRef::from(&stream)
+                    .set_linger(Some(Duration::ZERO))
+                    .expect("a connection that ends in a reset");
             }
             let acceptor = acceptor.clone();
             let finished = Arc::clone(&finished);
@@ -417,7 +427,8 @@ const BODY_AT_MOST: usize = 64 * 1024 * 1024;
 /// on every connection but the origin's second, `/calm-down` resets
 /// saying to calm down, `/reset-then-calm-down` resets the first time and
 /// says to calm down after, `/drop` reads it and lets the connection fall
-/// with no word at all, `/reset-then-drop` resets the first time and
+/// with no word at all, `/drop-once` does so the first time it's asked
+/// and echoes after, `/reset-then-drop` resets the first time and
 /// drops after, and `/small-frames` streams its answer in `SMALL_FRAMES`
 /// small pieces. An echo says which of the origin's connections it came
 /// on, counted from 0.
@@ -489,6 +500,10 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
             Response::builder().body(boxed(Full::new(Bytes::from_static(b"bye"))))
         }
         "/drop" | "/reset-then-drop" => {
+            gone.notify_one();
+            return std::future::pending().await;
+        }
+        "/drop-once" if heard == 1 => {
             gone.notify_one();
             return std::future::pending().await;
         }

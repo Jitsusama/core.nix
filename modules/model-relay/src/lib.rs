@@ -2509,6 +2509,15 @@ impl Relay {
                             request = sendable(parts, whole);
                             taken = self.another(at, number).await;
                         }
+                        // Lost with every other connection as the tunnel
+                        // under them reset, it goes once more, on one
+                        // opened since, as pi would send its 502 again.
+                        None if reset_on.is_none() && lost_with_the_tunnel(failed.error()) => {
+                            Relay::said_lost(&down);
+                            reset_on = Some((at, number));
+                            request = sendable(parts, whole);
+                            taken = self.reopened(at, number).await;
+                        }
                         _ => break Err(failed.into_error()),
                     }
                 }
@@ -2575,6 +2584,39 @@ impl Relay {
         });
         waiting.over();
         another
+    }
+
+    /// A connection opened since slot `at`'s `number` fell under a request
+    /// for a reset of the tunnel beneath, or why there's none. Never one
+    /// open beside it, which the same reset is ending: on 1 December two
+    /// pushes of WARP's policy reset all 16 within 8 s, while one opened
+    /// 9 s after the first held. A burst of requests lost on the slot's
+    /// connection shares the one opened for the first.
+    async fn reopened(&self, at: usize, number: u64) -> Result<(usize, Kept), Unreachable> {
+        let waiting = Uncounted::new(&self.counts);
+        let waited_from = Instant::now();
+        let _opening = self.slots[at].opening.lock().await;
+        let since = self.slots[at].sender().filter(|kept| kept.number > number);
+        let failed = *self.failed.lock().unwrap_or_else(PoisonError::into_inner);
+        let reopened = match (since, failed) {
+            (Some(kept), _) => Ok((at, kept)),
+            (None, Some((when, why))) if when >= waited_from => Err(why),
+            (None, _) => self.open_now(at).await.map(|kept| (at, kept)),
+        };
+        waiting.over();
+        reopened
+    }
+
+    /// Says connection `at`'s `number` was reset beneath a request, in
+    /// words of its own: cadence counts "the origin reset" as the origin's
+    /// refusal, which this isn't, and the journal holds the tunnel's side.
+    fn said_lost((at, number, _, went): &Down) {
+        eprintln!(
+            "model-relay: connection {at}.{number} was reset beneath a request, its {} bytes \
+             handed over {:.1} s before; it goes once more, on a connection opened since",
+            went.bytes,
+            went.when.elapsed().as_secs_f64(),
+        );
     }
 
     /// What pi is answered for a request that went `down` a connection and
@@ -3010,6 +3052,27 @@ fn goes_once_more(why: &hyper::Error) -> bool {
 /// the request, isn't one to send again at once.
 fn goes_again(reason: h2::Reason) -> bool {
     [h2::Reason::REFUSED_STREAM, h2::Reason::PROTOCOL_ERROR].contains(&reason)
+}
+
+/// Whether a request failing with `why` was lost as the connection under
+/// it was reset, as WARP's tunnel resets every flow through it when its
+/// policy changes: never the origin's word, which comes as h2's reset or
+/// goodbye. A connection that fell with no word, or timed out, isn't
+/// taken for one, as an origin may end one so on purpose.
+fn lost_with_the_tunnel(why: &(dyn std::error::Error + 'static)) -> bool {
+    let mut beneath = Some(why);
+    while let Some(cause) = beneath {
+        if let Some(h2) = cause.downcast_ref::<h2::Error>() {
+            return h2
+                .get_io()
+                .is_some_and(|io| io.kind() == io::ErrorKind::ConnectionReset);
+        }
+        if let Some(io) = cause.downcast_ref::<io::Error>() {
+            return io.kind() == io::ErrorKind::ConnectionReset;
+        }
+        beneath = cause.source();
+    }
+    false
 }
 
 /// Whether a request failing with `why` failed for the relay's path to
