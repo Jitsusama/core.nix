@@ -296,6 +296,22 @@ fn a_build_its_unit_pointed_back_from_is_said_by_the_node_started_next() {
 }
 
 #[test]
+fn a_build_its_unit_pointed_back_from_lets_go_no_root_of_another_build() {
+    let tern = stood();
+    let trial = tern.build("rrr-mycelium", true);
+    let other = tern.build("sss-mycelium", true);
+    std::os::unix::fs::symlink(&trial, tern.links().join("mycelium.pointed-back"))
+        .expect("what its unit left");
+    std::os::unix::fs::symlink(&other, tern.links().join(pointed::TAKEN)).expect("held");
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    assert_eq!(
+        std::fs::read_link(tern.given.links.join(pointed::TAKEN)).ok(),
+        Some(other),
+        "a root naming another build than the one pointed back from is another take's"
+    );
+}
+
+#[test]
 fn a_node_started_as_another_build_than_the_one_taken_points_back_and_runs_on() {
     let (mut tern, before, path) = restarted_on("nnn-mycelium");
     // What starts its node reads no link, so it starts the build before.

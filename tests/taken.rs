@@ -175,22 +175,41 @@ fn a_node_that_stood_linked_proves_itself_only_once_a_link_stands_again() {
     // Its socket has answered what its health asks, as the node says
     // once it has, and no link stands.
     says(home, &said, "proves itself once a link stands again");
+    // Kestrel says itself with no link let in since the node started:
+    // a change the proof is asked at again, and no proof.
+    let claims = state.join("claims");
+    let kestrel = mycelium::facts::measure("kestrel", &nowhere());
+    let record = serde_json::to_vec(&kestrel).expect("a machine writes");
+    let says_itself = || {
+        fs::write(home.join("kestrel.machine"), &record).expect("its record is written");
+        fs::rename(home.join("kestrel.machine"), claims.join("kestrel.machine")).expect("said");
+    };
+    says_itself();
+    let machines = mycelium(home, &["machines"])
+        .output()
+        .expect("its machines are asked");
+    assert!(
+        machines.status.success(),
+        "its socket answers: {machines:?}"
+    );
+    // No ask reaches the thread that proves, so this look is ordered
+    // after nothing that thread does. That a link must stand first is
+    // held, on a paused clock, by take's own tests; what this holds is
+    // that the node is wired to wait on one, and says `took` once one
+    // stands.
     assert!(
         !state.join("taken.json").exists(),
-        "a socket that answers proves no build whose node stood linked"
+        "neither a socket that answers nor a machine saying itself proves a build whose \
+         node stood linked"
     );
 
-    // Kestrel's link is let in, and then kestrel says itself.
-    let claims = state.join("claims");
+    // Kestrel's link is let in, and then kestrel says itself again.
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("a time since the epoch")
         .as_millis();
     fs::write(claims.join("kestrel.admitted"), now.to_string()).expect("let in");
-    let kestrel = mycelium::facts::measure("kestrel", &nowhere());
-    let record = serde_json::to_vec(&kestrel).expect("a machine writes");
-    fs::write(home.join("kestrel.machine"), record).expect("its record is written");
-    fs::rename(home.join("kestrel.machine"), claims.join("kestrel.machine")).expect("and said");
+    says_itself();
     made(home, &state.join("taken.json"), PATIENCE);
 
     let fact = fact(&state);
@@ -447,6 +466,11 @@ fn a_node_whose_units_own_build_is_newer_lets_its_link_go_and_ends_badly() {
     let (build, _) = taken_under(home, &state);
     // A build that took and proved itself, with its unit's own newer.
     fs::remove_file(state.join("links").join("mycelium.was")).expect("no trial waits");
+    // A folder is removed as no file is, so neither of these can be.
+    let stuck = ["mycelium.before", "mycelium.taken"].map(|name| state.join("links").join(name));
+    for folder in &stuck {
+        fs::create_dir(folder).expect("a folder in the way");
+    }
     let own = home.join("own");
     for (build, revision) in [(&build, "1000\n"), (&own, "2000\n")] {
         let says = build.join("share").join("mycelium");
@@ -468,6 +492,13 @@ fn a_node_whose_units_own_build_is_newer_lets_its_link_go_and_ends_badly() {
         "it ends badly, so whatever starts it starts its unit's own build: {said}"
     );
     assert!(said.contains("let go of"), "it says why it ended: {said}");
+    for folder in &stuck {
+        let left = format!("{} isn't removed with the link let go", folder.display());
+        assert!(
+            said.contains(&left),
+            "it says each thing it left, whatever else it left: {said}"
+        );
+    }
     assert!(
         fs::symlink_metadata(state.join("links").join("mycelium")).is_err(),
         "its link is taken away"

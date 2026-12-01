@@ -172,6 +172,30 @@ async fn a_build_this_node_took_is_never_left_for_nix_to_collect() {
     );
 }
 
+// After a point-back the root of the build before is all that holds
+// the build the node runs, so a take that can't make it again leaves it.
+#[tokio::test]
+async fn a_build_held_only_as_the_build_before_stays_held_where_nix_cant_hold_it_again() {
+    let mut tern = stood();
+    let first = tern.build("unheld-mycelium", true);
+    for name in [pointed::LINK, pointed::BEFORE] {
+        std::os::unix::fs::symlink(&first, tern.links().join(name)).expect("as a point-back left");
+    }
+    tern.given.runs = first.join("bin/mycelium");
+    let second = tern.build("bbb-mycelium", true);
+    here(&tern.given, &mycelium_at(&second))
+        .await
+        .expect("the second is taken, since this node's last take holds nothing");
+    assert_eq!(
+        (
+            rooted(&tern, pointed::BEFORE),
+            rooted(&tern, pointed::TAKEN)
+        ),
+        (Some(first), Some(second)),
+        "the build it ran is held as the build before, as it was, and the second as taken"
+    );
+}
+
 #[tokio::test]
 async fn a_build_nix_cant_hold_as_the_one_taken_leaves_what_nix_holds_as_it_was() {
     let mut tern = stood();
