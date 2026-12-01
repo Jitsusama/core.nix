@@ -6705,7 +6705,11 @@ Scope {
     function toldBeside(what, why) {
         tellBeside(failedTold(what, why), true, what);
     }
+    // A failure is newer than an operator's word, which the foot says
+    // ahead of what's said (foot.toldNow): a u whose undo is refused, then
+    // or later, shows the refusal rather than its "undone".
     function failedTold(what, why) {
+        operatorSaid = null;
         return Becoming.told({ mark: Theme.glyph.failed, what, why },
             { what: Theme.alert, why: Theme.muted });
     }
@@ -8346,10 +8350,12 @@ Scope {
         }
         rowChanges = back.history;
         const entries = [].concat(...back.moved);
+        // Told before the undos run, so one refused as it runs says so
+        // over it (failedTold).
+        operatorTells((words.undone ?? "").replace("{count}", String(entries.length)));
         for (const entry of entries)
             entry.undo();
         changedRow();
-        operatorTells((words.undone ?? "").replace("{count}", String(entries.length)));
         Report.say(`undid ${entries.length}`);
     }
 
@@ -8363,10 +8369,11 @@ Scope {
         }
         rowChanges = again.history;
         const entries = [].concat(...again.moved);
+        // As undoChange: told first, so a refusal says so over it.
+        operatorTells((words.redone ?? "").replace("{count}", String(entries.length)));
         for (const entry of entries)
             entry.redo();
         changedRow();
-        operatorTells((words.redone ?? "").replace("{count}", String(entries.length)));
         Report.say(`redid ${entries.length}`);
     }
 

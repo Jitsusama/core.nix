@@ -115,7 +115,11 @@ Provider {
     function refusedBy(answer, words) {
         if ((answer ?? null) === null)
             return HeldTimers.answering ? null : said.away ?? "";
-        return answer.error === undefined ? null : words[answer.reason] ?? answer.error;
+        if (answer.error === undefined)
+            return null;
+        // Only the words' own reasons: a reason such as constructor is no
+        // word of theirs (Qt's engine has no Object.hasOwn).
+        return Object.keys(words).includes(answer.reason) ? words[answer.reason] : answer.error;
     }
 
     // Why the daemon didn't start a timer, given what it answered, or null
