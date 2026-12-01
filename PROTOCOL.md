@@ -1956,7 +1956,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
-| `{"Send": {"from", "groups", "intent", "text", "re"}}` | `{"Sent": message}` |
+| `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`, carrying `"proposes": true` where it was kept as a proposal; `proposes` with a missing or empty `re`, or with another realm's `realm`, is refused |
 | `{"Send": {"from", "groups", "intent", "text", "re", "realm"}}` | `{"Sent": message}`, or refused |
 | `"Flows"` | `{"Flows": {"to"}}`, the realms a `Send` may name |
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
@@ -4848,9 +4848,20 @@ question or anything answering it, down to 20 deep, in whatever order
 they come. A message carrying `"proposes": true` offers an answer for
 the person behind the one asked to confirm, as a steward relaying its
 person does, so it answers no question itself, though an answer to
-it answers its thread; a hold takes it as any reply. Only a message
-written as a file carries it: a `Send` has no such field, and a
-crossing strips it with every field the node doesn't read.
+it answers its thread; a hold takes it as any reply. A message written
+as a file carries it, and so does a `Send` saying `"proposes": true`
+beside its `re`, as `mycelium send --re ID --proposes` does. A crossing
+strips it with every field the node doesn't read, so a `Send` proposing
+for another realm is refused, kept in the crossings log, rather than
+crossing as a plain answer: as `no_flow` where no flow reaches that
+realm, and as `not_text` where one does. A node older than the field
+reads such a `Send` without it and sends a plain answer, closing the
+ask for its sender, so a client proposing reads `proposes` in the
+`Sent` message it is answered: where it's missing, the message went as
+a plain answer, which nothing reopens, so it isn't sent again and
+whoever asked is told it was only proposed.
+`mycelium send --proposes` does so, printing what the node sent and
+then failing.
 A question asked to a group alone waits on nobody named and
 is left out, as is one withdrawn (`supersedes`) or asked again by its
 asker in answer to it. A hold stands until its sender answers or

@@ -30,6 +30,14 @@ impl<S: Store> Shared<S> {
                 ),
             ));
         }
+        // A crossing carries only the fields the node reads, so a
+        // proposal would land as a plain answer and close its ask.
+        if draft.proposes {
+            return Err(Refusal::new(
+                Code::NotText,
+                "a proposal stays in its realm, since a crossing would carry it as a plain answer",
+            ));
+        }
         flow::text_only(draft.intent, &draft.groups)
     }
 
@@ -261,6 +269,7 @@ impl<S: Store> Shared<S> {
             ),
             re: Some(message.id.clone()),
             realm: None,
+            proposes: false,
         };
         if let Err(error) = self.send(&draft) {
             eprintln!(

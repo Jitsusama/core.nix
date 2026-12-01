@@ -5179,6 +5179,7 @@ impl<S: Store> Shared<S> {
             text: told,
             re: None,
             realm: None,
+            proposes: false,
         });
         if let Err(error) = draft.and_then(|draft| self.send(&draft)) {
             eprintln!(
@@ -5202,6 +5203,7 @@ impl<S: Store> Shared<S> {
                 text: notice.text.clone(),
                 re: None,
                 realm: None,
+                proposes: false,
             });
             match draft.and_then(|draft| self.send(&draft)) {
                 Ok(_) => {
@@ -5823,6 +5825,11 @@ impl<S: Store> Shared<S> {
         }
         if draft.groups.is_empty() {
             return Err("a message needs at least one group".to_owned());
+        }
+        if draft.proposes && draft.re.as_deref().is_none_or(str::is_empty) {
+            return Err(
+                "a proposal offers an answer, so it names what it answers in re".to_owned(),
+            );
         }
         store::folders::safe(&draft.from).map_err(|error| format!("from: {error}"))?;
         let (id, body) = mesh::written(draft, std::process::id());
@@ -15484,6 +15491,7 @@ esac
                 text: text.to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             mesh::written(&draft, 1)
         };
@@ -15536,6 +15544,7 @@ esac
                 text: "words that stay here".to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             mesh::written(&draft, 1)
         };
@@ -20684,6 +20693,7 @@ esac
             text: "a word".to_owned(),
             re: None,
             realm: None,
+            proposes: false,
         };
         let (said, body) = mesh::written(&draft, 1);
         store.send_here(&said, body);
@@ -21530,6 +21540,7 @@ esac
             text: text.to_owned(),
             re: None,
             realm: None,
+            proposes: false,
         };
         mesh::written(&draft, 1)
     }
@@ -21630,6 +21641,7 @@ esac
                 text: "slack: 9 asked of you, up from 0; 9 today".to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             sender
                 .ask(&Request::Send(forged))
@@ -21646,6 +21658,113 @@ esac
         assert!(
             store.message_ids(0).is_empty(),
             "a forged receptor's message was stored"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_proposal_sent_through_the_socket_is_kept_as_one_leaving_its_ask_open() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        store.start_here("skiff", listening("skiff", &["SKIFF1"]), true);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let now = jiff::Timestamp::now();
+        let asked = |n: u32| {
+            let id = format!("{}-KESTRL-1-{n:08x}", now.as_millisecond());
+            let body = json!({
+                "v": 1, "id": id, "at": now.to_string(), "from": "KESTRL", "to": ["@SKIFF1"],
+                "intent": "question", "text": format!("question {n}"), "pid": 1,
+            });
+            store.send_here(&id, body);
+            id
+        };
+        let proposed = asked(1);
+        let answered = asked(2);
+        let (mut client, _) = Speaking::hello(&socket).await;
+        client
+            .ask(json!({"id": 2, "ask": "watch", "kind": "unanswered"}))
+            .await;
+        let records = client.next().await["records"].clone();
+        assert_eq!(
+            records.as_array().map(Vec::len),
+            Some(2),
+            "both questions wait on SKIFF1: {records}"
+        );
+        let (proposing, answering) = (proposed.clone(), answered.clone());
+        let replies = tokio::task::spawn_blocking(move || {
+            let mut sender = Client::connect(&socket).expect("the sender connects");
+            let said = |re: Option<&str>, proposes: bool| Draft {
+                from: "SKIFF1".to_owned(),
+                groups: vec![Group::new("peer.kestrl").expect("a valid group")],
+                intent: Some(Intent::Fyi),
+                text: "he says yes".to_owned(),
+                re: re.map(str::to_owned),
+                realm: None,
+                proposes,
+            };
+            let mut send = |draft| sender.ask(&Request::Send(draft)).expect("the node answers");
+            (
+                send(said(Some(proposing.as_str()), true)),
+                send(said(None, true)),
+                send(said(Some(""), true)),
+                send(said(Some(answering.as_str()), false)),
+            )
+        });
+        let (proposal, unasked, empty, answer) = tokio::time::timeout(PATIENCE, replies)
+            .await
+            .expect("the node answers in time")
+            .expect("the client runs");
+        // Messages are heard in the order they're kept, so once the plain
+        // answer has answered its question the proposal before it has been
+        // heard too.
+        let gone = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let event = client.next().await;
+                if event["gone"]
+                    .as_array()
+                    .is_some_and(|gone| !gone.is_empty())
+                {
+                    return event["gone"].clone();
+                }
+            }
+        })
+        .await
+        .expect("the answered question goes in time");
+
+        assert_eq!(
+            gone,
+            json!([format!("unanswered:{answered}")]),
+            "only the plain answer answers its question; the proposal's still waits"
+        );
+        let Ok(Response::Sent(sent)) = proposal else {
+            panic!("the node sends a proposal: {proposal:?}");
+        };
+        assert_eq!(
+            sent.rest.get("proposes"),
+            Some(&json!(true)),
+            "what the node says it sent is a proposal, as `mycelium send` reads it"
+        );
+        let kept = store
+            .message(&sent.id)
+            .expect("the proposal is in the mesh's store");
+        assert_eq!(
+            (&kept["proposes"], &kept["re"]),
+            (&json!(true), &json!(proposed)),
+            "it is kept as a file the harness writes keeps a proposal"
+        );
+        assert!(answer.is_ok(), "the plain answer is sent: {answer:?}");
+        for refused in [&unasked, &empty] {
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|why| why.contains("names what it answers")),
+                "a proposal answering nothing was sent: {refused:?}"
+            );
+        }
+        assert_eq!(
+            store.message_ids(0).len(),
+            4,
+            "the two questions, the proposal and the answer alone were stored"
         );
     }
 
@@ -28513,6 +28632,7 @@ esac
             text: "held".to_owned(),
             re: None,
             realm: None,
+            proposes: false,
         };
         let (id, body) = mesh::written(&draft, 1);
         store.send_here(&id, body);
@@ -28707,6 +28827,7 @@ esac
                 text: text.to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             mesh::written(&draft, pid)
         };
@@ -29065,6 +29186,7 @@ esac
                 text: "how far along?".to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             let sent = sender.ask(&Request::Send(draft));
             let Ok(Response::Sent(sent)) = sent.expect("the node answers") else {

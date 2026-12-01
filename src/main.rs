@@ -452,25 +452,7 @@ enum Action {
         override_usage = "mycelium send [OPTIONS] --from <FROM> --text <TEXT>\n       <GROUPS>...",
         after_help = "Example:\n  echo merged | mycelium send --from HARBOR --text - peer.kelp01"
     )]
-    Send {
-        /// Who sends it.
-        #[arg(long)]
-        from: String,
-        /// What it asks of those who hear it: hold, question, finding, fyi
-        /// or pivot.
-        #[arg(long, value_parser = intent)]
-        intent: Option<Intent>,
-        /// The groups it goes to, such as `peer.4uhc5q`.
-        #[arg(required = true)]
-        groups: Vec<Group>,
-        /// What is said, or `-` to read it from standard input, so it
-        /// never sits in a command line every process here can read.
-        #[arg(long)]
-        text: String,
-        /// The realm it is for, by a flow, if not this one.
-        #[arg(long = "to-realm")]
-        to_realm: Option<String>,
-    },
+    Send(Sending),
     /// Prints the realms this realm's text may cross into.
     ///
     /// Each is a flow the node was started with.
@@ -803,6 +785,53 @@ enum ForgeAct {
         #[arg(long, env = "PI_MESH_SESSION", hide_env_values = true)]
         cell: Option<String>,
     },
+}
+
+/// What `mycelium send` sends, as its flags say it.
+#[derive(clap::Args)]
+struct Sending {
+    /// Who sends it.
+    #[arg(long)]
+    from: String,
+    /// What it asks of those who hear it: hold, question, finding, fyi
+    /// or pivot.
+    #[arg(long, value_parser = intent)]
+    intent: Option<Intent>,
+    /// The groups it goes to, such as `peer.4uhc5q`.
+    #[arg(required = true)]
+    groups: Vec<Group>,
+    /// What is said, or `-` to read it from standard input, so it
+    /// never sits in a command line every process here can read.
+    #[arg(long)]
+    text: String,
+    /// The realm it is for, by a flow, if not this one.
+    #[arg(long = "to-realm")]
+    to_realm: Option<String>,
+    /// The id of the message it answers.
+    #[arg(long)]
+    re: Option<String>,
+    /// That it only proposes an answer to what --re names, for the
+    /// person behind those asked to confirm, so the ask stays open.
+    /// It stays in its realm, since a crossing strips it.
+    #[arg(long, requires = "re", conflicts_with = "to_realm")]
+    proposes: bool,
+}
+
+impl Sending {
+    /// The draft the node is asked to send, and the text it says, still
+    /// to be read where it is `-`.
+    fn drafted(self) -> (Draft, String) {
+        let draft = Draft {
+            from: self.from,
+            groups: self.groups,
+            intent: self.intent,
+            text: String::new(),
+            re: self.re,
+            realm: self.to_realm,
+            proposes: self.proposes,
+        };
+        (draft, self.text)
+    }
 }
 
 /// Which machines a cut names.
@@ -2310,24 +2339,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Messages { groups, limit } => {
             print_reply(&socket, &Request::Messages { groups, limit })
         }
-        Action::Send {
-            from,
-            intent,
-            groups,
-            text,
-            to_realm,
-        } => send(
-            &socket,
-            Draft {
-                from,
-                groups,
-                intent,
-                text: String::new(),
-                re: None,
-                realm: to_realm,
-            },
-            text,
-        ),
+        Action::Send(sending) => {
+            let (draft, text) = sending.drafted();
+            send(&socket, draft, text)
+        }
         Action::Flows => print_reply(&socket, &Request::Flows),
         Action::Attach(asked) => return attach_asked(&realm, &socket, asked),
         Action::Holder {
@@ -2357,7 +2372,38 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
 /// standard input where it is `-`, says (`said_text`).
 fn send(socket: &Path, mut draft: Draft, text: String) -> io::Result<()> {
     draft.text = said_text(text, io::stdin().lock())?;
-    print_answer(socket, &Request::Send(draft))
+    let proposes = draft.proposes;
+    // A flow may refuse it, so the node's answer is read whole.
+    let answer = Client::connect(socket)?.answer(&Request::Send(draft))?;
+    let kept = kept_as_asked(proposes, &answer);
+    // A lost proposal fails though its reader has gone, since the
+    // message went all the same.
+    let printed = print_line(&answer);
+    kept?;
+    printed
+}
+
+/// That a send asked to propose was kept as a proposal. A node older than
+/// `proposes` reads the send without it and keeps a plain answer, which
+/// closes the ask for whoever sent it, so that is a failure said plainly
+/// rather than a proposal seeming kept.
+///
+/// # Errors
+///
+/// When the node sent a proposal back as a plain answer.
+fn kept_as_asked(proposes: bool, answer: &Answer) -> io::Result<()> {
+    let Answer::Ok(Response::Sent(sent)) = answer else {
+        return Ok(());
+    };
+    if !proposes || sent.rest.get("proposes") == Some(&serde_json::Value::Bool(true)) {
+        return Ok(());
+    }
+    Err(io::Error::other(format!(
+        "the node predates proposals, so it sent {} as a plain answer, which closed the ask \
+         it answers for its sender; it went, so don't send it again, and tell whoever asked \
+         that it was only proposed",
+        sent.id
+    )))
 }
 
 /// The most a message read from standard input may hold, its last line's
@@ -4287,11 +4333,6 @@ fn end_own() -> io::Result<()> {
     }
 }
 
-/// Prints the node's answer to a request a flow may refuse.
-fn print_answer(socket: &Path, request: &Request) -> io::Result<()> {
-    print_line(&Client::connect(socket)?.answer(request)?)
-}
-
 fn web(asked: WebAsked) -> io::Result<()> {
     let scratch = asked
         .scratch
@@ -4459,10 +4500,10 @@ mod tests {
     }
 
     use super::{
-        Action, Command, Exit, Failure, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
+        Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
         asked_wrongly_by, demand_given, held_through, in_place, is_asked_wrongly, journal_marked,
-        kit, mistake, need, orchestrates, processes_here, reader_left, said_text, swarm_asked,
-        tree, width, within, write_line,
+        kept_as_asked, kit, mistake, need, orchestrates, processes_here, reader_left, said_text,
+        swarm_asked, tree, width, within, write_line,
     };
 
     #[test]
@@ -4654,6 +4695,110 @@ mod tests {
         assert!(
             parsed.is_err(),
             "its words are named, or `-` asks for input, so an open input never holds it"
+        );
+    }
+
+    #[test]
+    fn a_send_proposes_only_in_answer_to_something() {
+        let asked = "1793046604647-KESTRL-7-1";
+        let parsed = |words: &[&str]| {
+            let send = ["mycelium", "send", "--from", "HARBOR", "--text", "yes"];
+            Command::try_parse_from([send.as_slice(), words].concat())
+                .map(|parsed| match parsed.action {
+                    Some(Action::Send(sending)) => {
+                        let (draft, _) = sending.drafted();
+                        (draft.re, draft.realm, draft.proposes)
+                    }
+                    _ => panic!("{words:?} is no send"),
+                })
+                .map_err(|error| error.kind())
+        };
+        assert_eq!(
+            parsed(&["--re", asked, "--proposes", "peer.kelp01"]),
+            Ok((Some(asked.to_owned()), None, true)),
+            "a proposal names what it answers"
+        );
+        assert_eq!(
+            parsed(&["--re", asked, "peer.kelp01"]),
+            Ok((Some(asked.to_owned()), None, false)),
+            "an answer proposes nothing unasked"
+        );
+        assert_eq!(
+            parsed(&["--re", asked, "--to-realm", "lent", "peer.kelp01"]),
+            Ok((Some(asked.to_owned()), Some("lent".to_owned()), false)),
+            "an answer for another realm keeps what it answers apart from where it goes"
+        );
+        assert_eq!(
+            parsed(&["--proposes", "peer.kelp01"]),
+            Err(clap::error::ErrorKind::MissingRequiredArgument),
+            "a proposal answering nothing is refused"
+        );
+        let crossing = [
+            "--re",
+            asked,
+            "--proposes",
+            "--to-realm",
+            "lent",
+            "peer.kelp01",
+        ];
+        assert_eq!(
+            parsed(&crossing),
+            Err(clap::error::ErrorKind::ArgumentConflict),
+            "a crossing strips what a proposal proposes, so none crosses"
+        );
+    }
+
+    // A node older than `proposes` reads a send without it and keeps it
+    // as a plain answer, which closes its ask, so the send fails saying
+    // so rather than reading as a proposal kept.
+    #[test]
+    fn a_proposal_a_node_kept_as_a_plain_answer_fails_its_send() {
+        use mycelium::wire::{Answer, Response};
+        let sent = |rest: serde_json::Map<String, serde_json::Value>| {
+            Answer::Ok(Response::Sent(Box::new(mycelium::record::Message {
+                id: "1793046604647-HARBOR-7-2".to_owned(),
+                at: "2026-11-30T19:00:00Z".to_owned(),
+                from: "HARBOR".to_owned(),
+                groups: vec![Group::new("peer.kelp01").expect("a valid group")],
+                intent: None,
+                text: "yes".to_owned(),
+                re: Some("1793046604647-KESTRL-7-1".to_owned()),
+                supersedes: None,
+                from_realm: None,
+                for_realm: None,
+                ends_hold: false,
+                pid: None,
+                hosted: false,
+                invite: None,
+                rest,
+            })))
+        };
+        let mut proposed = serde_json::Map::new();
+        proposed.insert("proposes".to_owned(), serde_json::Value::Bool(true));
+
+        let kept = kept_as_asked(true, &sent(proposed));
+        let answered = kept_as_asked(false, &sent(serde_json::Map::new()));
+        let lost = kept_as_asked(true, &sent(serde_json::Map::new()));
+        let refused = kept_as_asked(true, &Answer::Err("no".to_owned()));
+
+        assert!(kept.is_ok(), "a proposal kept as one: {kept:?}");
+        assert!(
+            answered.is_ok(),
+            "an answer proposing nothing: {answered:?}"
+        );
+        assert!(
+            lost.as_ref()
+                .map_err(ToString::to_string)
+                .is_err_and(|why| why.contains("plain answer")
+                    && why.contains("closed")
+                    && why.contains("don't send it again")
+                    && !why.contains("supersede")),
+            "a proposal kept as a plain answer fails, saying it went and closed its ask, \
+             with nothing to undo it: {lost:?}"
+        );
+        assert!(
+            refused.is_ok(),
+            "a refusal is said as the node says it: {refused:?}"
         );
     }
 

@@ -232,6 +232,7 @@ fn fed_draft(source: Source, machine: &str, address: &str, item: &Item) -> Optio
         text: item.words(source),
         re: None,
         realm: None,
+        proposes: false,
     })
 }
 

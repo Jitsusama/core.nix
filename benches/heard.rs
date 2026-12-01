@@ -315,6 +315,7 @@ fn post(
             .text(),
             re: None,
             realm: None,
+            proposes: false,
         };
         let (id, body) = mesh::written(&draft, std::process::id());
         let writing = Instant::now();
