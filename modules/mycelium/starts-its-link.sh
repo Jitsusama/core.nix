@@ -48,8 +48,11 @@ starts-its-link  start a node as the build its link names
   names, or as OWN where it names none. A build on
   trial that starts twice is pointed back first. The
   node's unit runs it. To go back from a take by hand,
-  remove links/mycelium and links/mycelium.was, so no
-  trial points it back again, and restart the node.
+  remove links/mycelium, links/mycelium.was,
+  links/mycelium.started and links/mycelium.pointed-back,
+  restart the node, and only then remove
+  links/mycelium.taken and links/mycelium.before, the
+  roots that kept the taken build while it ran.
 
 USAGE
   starts-its-link STATE OWN KEY -- WORDS...
@@ -99,17 +102,22 @@ store_real=$(realpath -e -- "$store" 2>/dev/null || echo "$store")
 # relative target would be read from the unit's working folder, not
 # links/. Any
 # account can build a store entry that is itself a link, or holds one,
-# leading out of the store, so the program is followed to where it ends.
-# It answers in built, 1 or 0, rather than by its status, so no caller
-# runs it as a condition, where set -e would stop for nothing inside it.
+# leading out of the store, so the program is followed to where it ends,
+# and that end is what runs: a hop outside the store on the way could
+# change between the check and the start, but the store's own can't.
+# It answers in built, 1 or 0, and ends, the program to run, rather than
+# by its status, so no caller runs it as a condition, where set -e would
+# stop for nothing inside it.
 judge_build() {
-	local entry=${1#"$store"/} ends
-	built=0
+	local entry=${1#"$store"/}
+	built=0 ends=
 	[ "$entry" != "$1" ] || return 0
 	[[ $entry =~ ^[0-9a-z]{32}-[^/]+$ ]] || return 0
 	ends=$(realpath -e -- "$1/bin/mycelium" 2>/dev/null) || return 0
 	if [[ $ends == "$store_real"/* ]] && [ -x "$ends" ]; then
 		built=1
+	else
+		ends=
 	fi
 }
 
@@ -134,15 +142,16 @@ if [ -L "$links/mycelium.was" ]; then
 		fi
 		back=1
 		judge_build "$was"
+		was_program=$ends
 		if [ "$built" = 1 ]; then
 			# By a sibling moved over it, so nothing reads a link half made.
 			{
 				ln -sfn -- "$was" "$links/.mycelium.new" &&
 					mv -fT -- "$links/.mycelium.new" "$link"
 			} || back=0
-			run_back=$was
+			run_back=$was_program
 		else
-			run_back=$own
+			run_back=$own/bin/mycelium
 			# mycelium.before roots the build gone back to, so it goes only
 			# where there is none, as the node's own point-back does, and
 			# only once the link no longer names the build on trial.
@@ -193,9 +202,9 @@ program=$own/bin/mycelium
 named=$(names "$link")
 judge_build "$named"
 if [ -n "$run_back" ]; then
-	program=$run_back/bin/mycelium
+	program=$run_back
 elif [ "$built" = 1 ]; then
-	program=$named/bin/mycelium
+	program=$ends
 elif [ -n "$named" ]; then
 	echo "starts-its-link: links/mycelium names $named, which is no build, so the node starts as its own" >&2
 fi

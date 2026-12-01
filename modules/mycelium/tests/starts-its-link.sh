@@ -138,6 +138,32 @@ ln -s "$leads_out" "$links/mycelium"
 ran=$(start "" 2>/dev/null)
 [[ $ran == "own "* ]] || fail "with a store entry whose program leads out of the store it ran: $ran"
 
+# An entry of the store whose program leads to another entry's: that
+# program, run where it ends, so the start names the entry it ends in.
+leads_on=$store/${hash//0/a}-leads-on
+mkdir -p "$leads_on/bin"
+ln -s "$taken/bin/mycelium" "$leads_on/bin/mycelium"
+fresh
+ln -s "$leads_on" "$links/mycelium"
+said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null)
+ran=$(cat "$work/ran")
+[[ $ran == "taken "* ]] || fail "with a store entry whose program leads to another entry's it ran: $ran"
+[[ $said == *"starts $(realpath "$taken")/bin/mycelium"* ]] ||
+	fail "a program leading to another entry's didn't start where it ends: $said"
+
+# An entry of the store whose program leads out of it and back in: what
+# runs is where it ended when judged, so a hop outside the store that
+# changes after the check can't swap the program.
+out_and_back=$store/${hash//0/b}-out-and-back
+mkdir -p "$out_and_back/bin" "$work/hop"
+ln -s "$taken/bin/mycelium" "$work/hop/mycelium"
+ln -s "$work/hop/mycelium" "$out_and_back/bin/mycelium"
+fresh
+ln -s "$out_and_back" "$links/mycelium"
+said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null)
+[[ $said == *"starts $(realpath "$taken")/bin/mycelium"* ]] ||
+	fail "a program going out of the store and back started by its hops: $said"
+
 # An entry of the store whose program can't be run: no build, so the
 # node starts as its own rather than not at all.
 unrun=$store/$hash-unrun
