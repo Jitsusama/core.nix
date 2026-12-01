@@ -37282,6 +37282,38 @@ esac
         );
     }
 
+    // #624's round (F7, F10, F11): a link the node keeps measured its
+    // machine from where the account keeps each fact, the builder's load
+    // among them, rather than as its node does, so a test's node said one
+    // machine and its links said another, judged by the builder.
+    #[tokio::test]
+    async fn the_links_a_node_keeps_measure_its_machine_as_it_does() {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            bare("/nowhere/steer".into(), None),
+            to_dial,
+        );
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let dial = shared.book_for(&made_by("/nowhere/lend", "kestrel", later));
+        let kept = shared
+            .starting(&dial, Path::new("/nowhere/node"))
+            .sources
+            .expect("a link the node keeps measures its machine");
+        assert!(!kept.busy, "the builder's load isn't skiff's");
+        let own = shared.sources();
+        assert_eq!(
+            (kept.procs, kept.taken, kept.declared),
+            (own.procs, own.taken, own.declared),
+            "its link reads each of its node's own"
+        );
+    }
+
     #[test]
     fn a_provider_is_still_asked_by_its_path_or_as_built_again() {
         let at =
