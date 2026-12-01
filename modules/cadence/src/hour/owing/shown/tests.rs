@@ -385,48 +385,68 @@ fn a_fall_the_hour_files_not_again_keeps_its_line_open() {
 /// next hour back in finds no fix shown and closes nothing.
 #[test]
 fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
-    for carried in [false, true] {
-        a_fall_kept_unfiled_drops(carried);
+    for wait in [None, Some(false), Some(true)] {
+        a_fall_kept_unfiled_drops(wait);
     }
 }
 
-fn a_fall_kept_unfiled_drops(carried: bool) {
+/// `wait` is none for a fix said with `cadence owe --done`, which holds no
+/// wait, so a word the fall failed to drop would close the line back in;
+/// otherwise it says whether a merged change's wait was carried.
+fn a_fall_kept_unfiled_drops(wait: Option<bool>) {
     let pains = |past: f64| measure("pains-open", Class::Pains, past, Some(0.0));
     let mut ledger = Vec::new();
     file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
     file(&mut ledger, &[pains(0.0)], "2026-11-14", NOW + 3600);
-    // Only a reply naming a merged change begins a wait, so the word is
-    // one, as a wait carried from an earlier reply has.
+    let carried = wait.unwrap_or(false);
+    let (said, fell, day) = match wait {
+        None => (Said::Fix("core #7196".to_owned()), NOW + 7200, "2026-11-14"),
+        Some(_) => {
+            // Only a reply naming a merged change begins a wait, as one
+            // carried from an earlier reply has.
+            let said = Said::Change {
+                text: "core #7196".to_owned(),
+                live: Live::Merged,
+            };
+            (said, NOW + 5400 + LIVE_WITHIN, "2026-11-16")
+        }
+    };
     ledger[0].shown.word = Some(Word {
-        said: Said::Change {
-            text: "core #7196".to_owned(),
-            live: Live::Merged,
-        },
+        said,
         at: NOW + 5400,
     });
-    // A run's wait, which the fall ends with the run, so the owner's next
-    // merged fix waits on its switch from its own reply (#7611's tenth
-    // round, F277). A firm one, seen merged, shows the fall ends the
-    // wait; a carried one, that it ends its being carried too.
-    ledger[0].shown.merged_at = Some(NOW + 5400);
-    ledger[0].shown.merged_carried = carried;
-    // While the change may still be switched in, a fall says nothing of
-    // it, so the line keeps its word and its wait, carried or not.
-    let mut waiting = ledger.clone();
-    file(
-        &mut waiting,
-        &[pains(2.0), red("drift")],
-        "2026-11-14",
-        NOW + 7200,
-    );
-    let kept = &waiting[0].shown;
-    assert_eq!(
-        (kept.word.is_some(), kept.merged_at, kept.merged_carried),
-        (true, Some(NOW + 5400), carried),
-        "a fall while its change awaited a switch dropped its word or wait, carried: {carried}"
-    );
-    let fell = NOW + 5400 + LIVE_WITHIN;
-    file(&mut ledger, &[pains(2.0), red("drift")], "2026-11-14", fell);
+    if wait.is_some() {
+        // A run's wait, which a fall once its two days are out ends with
+        // the run, so the owner's next merged fix waits on its switch from
+        // its own reply (#7611's tenth round, F277). A firm one, seen
+        // merged, shows the fall ends the wait; a carried one, that it ends
+        // its being carried too.
+        ledger[0].shown.merged_at = Some(NOW + 5400);
+        ledger[0].shown.merged_carried = carried;
+        // While the change may still be switched in, a fall says nothing
+        // of it: the line is red again, not back, and keeps its word and
+        // its wait, carried or not.
+        let mut waiting = ledger.clone();
+        file(
+            &mut waiting,
+            &[pains(2.0), red("drift")],
+            "2026-11-14",
+            NOW + 7200,
+        );
+        let kept = &waiting[0].shown;
+        assert_eq!(
+            (
+                waiting[0].back.is_none(),
+                kept.word.is_some(),
+                kept.merged_at,
+                kept.merged_carried
+            ),
+            (true, true, Some(NOW + 5400), carried),
+            "a fall while its change awaited a switch kept the line back, or dropped its \
+             word or wait, carried: {carried}"
+        );
+    }
+    file(&mut ledger, &[pains(2.0), red("drift")], day, fell);
     let shown = &ledger[0].shown;
     assert_eq!(
         (
@@ -436,19 +456,14 @@ fn a_fall_kept_unfiled_drops(carried: bool) {
             ledger[0].asked.len()
         ),
         (true, None, false, 1),
-        "a fall kept unfiled kept the word it disproved or its wait, carried: {carried}, \
+        "a fall kept unfiled kept the word it disproved or its wait, wait: {wait:?}, \
          or lost its question"
     );
-    file(
-        &mut ledger,
-        &[pains(0.0), back("drift")],
-        "2026-11-14",
-        fell + 3600,
-    );
+    file(&mut ledger, &[pains(0.0), back("drift")], day, fell + 3600);
     assert_eq!(
         (ledger[0].open, ledger[0].shown.ended),
         (true, None),
-        "a pain back in closed on the fix its fall disproved"
+        "a pain back in closed on the fix its fall disproved, wait: {wait:?}"
     );
 }
 

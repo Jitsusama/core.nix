@@ -30,6 +30,14 @@ fn started(name: &str, body: &str) -> Daemon {
         .map_or(0, |d| d.subsec_nanos());
     let id = std::process::id();
     let folder = std::env::temp_dir().join(format!("cadence-spec-{name}-{id}-{nanos}"));
+    let socket = folder.join("cadence-spec.sock");
+    // A Mac's socket path holds 104 bytes with its closing nul, so a longer
+    // one fails here, naming why, rather than as a daemon that won't bind.
+    assert!(
+        socket.as_os_str().len() < 104,
+        "the socket path {} passes a Mac's 104 bytes; shorten the name `{name}`",
+        socket.display()
+    );
     fs::DirBuilder::new()
         .mode(0o700)
         .create(&folder)
@@ -50,7 +58,6 @@ fn started(name: &str, body: &str) -> Daemon {
         include_str!("../../tests/words.json"),
     )
     .expect("its words");
-    let socket = folder.join("cadence-spec.sock");
     Daemon::start(
         Command::new(env!("CARGO_BIN_EXE_cadence-spec"))
             .current_dir(&folder)
