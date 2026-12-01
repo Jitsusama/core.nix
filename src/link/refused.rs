@@ -170,7 +170,11 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     let mut bytes = Vec::new();
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
-    while said.read_until(b'\n', &mut bytes).await.is_ok_and(|read| read > 0) {
+    while said
+        .read_until(b'\n', &mut bytes)
+        .await
+        .is_ok_and(|read| read > 0)
+    {
         let line = {
             let text = String::from_utf8_lossy(&bytes);
             let text = text.strip_suffix('\n').unwrap_or(&text);
