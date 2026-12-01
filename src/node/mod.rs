@@ -37773,6 +37773,56 @@ esac
         }
     }
 
+    // #679's round (-000025 C): a link the node keeps measured its machine
+    // from the node's sources alone, so what the node folds into its own
+    // measure, whether it fences held starts among them, never reached the
+    // machines its links told.
+    #[tokio::test]
+    async fn the_links_a_node_keeps_say_its_machine_as_its_node_measures_it() {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let skiff = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            fences_held: true,
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (skiff.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let dial = shared.book_for(&made_by("/nowhere/lend", "kestrel", later));
+        let kept = shared.starting(&dial, Path::new("/nowhere/node"));
+        let kestrel = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        tokio::spawn(async move {
+            let _ = link::run(Memory::default(), &skiff, piped(near), None, Some(kept)).await;
+        });
+        let heard = kestrel.clone();
+        tokio::spawn(async move {
+            let there = Realm {
+                name: "work".to_owned(),
+                machine: "kestrel".to_owned(),
+            };
+            let _ = link::run(heard, &there, piped(far), None, None).await;
+        });
+        tokio::time::timeout(PATIENCE, async {
+            while kestrel.machines().is_empty() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("kestrel hears skiff's machine");
+        assert!(
+            kestrel.machines()[0].fences_held,
+            "skiff's link says its machine fences held starts, as its node does"
+        );
+    }
+
     #[test]
     fn a_provider_is_still_asked_by_its_path_or_as_built_again() {
         let at =
