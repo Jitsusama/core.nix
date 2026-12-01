@@ -19,9 +19,13 @@ use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 
-/// The most of a line kept before it is said, so a pipe that never ends
-/// a line can't grow the node: a longer one is said a piece at a time.
+/// The most of a line kept, so a pipe that never ends a line can't grow
+/// the node: a longer one is said once, cut there and marked, and the
+/// rest of it is read past unkept.
 pub const LINE_MOST: usize = 4096;
+
+/// The most read of a line at once: the most kept and its ending.
+const LINE_READ: usize = LINE_MOST + "\r\n".len();
 
 /// How often a node looks whether a refusal it keeps was withdrawn.
 pub const LOOK_EVERY: Duration = Duration::from_secs(60);
@@ -176,7 +180,7 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     // text, leaving every line after it unread and SSH's pipe closed.
     loop {
         let read = (&mut said)
-            .take(LINE_MOST as u64)
+            .take(LINE_READ as u64)
             .read_until(b'\n', &mut bytes)
             .await;
         // What was read before an error is still a line, since SSH may have
@@ -184,27 +188,68 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         if bytes.is_empty() {
             break;
         }
-        let line = {
-            let text = String::from_utf8_lossy(&bytes);
-            let text = text.strip_suffix('\n').unwrap_or(&text);
-            text.strip_suffix('\r').unwrap_or(text).to_owned()
+        // A line longer than is read at once is read past to its end, so
+        // what follows its cut is never taken for a line of its own.
+        let unended = read.is_ok() && bytes.len() == LINE_READ && !bytes.ends_with(b"\n");
+        let passed = if unended {
+            read_past_line(&mut said).await
+        } else {
+            Ok(())
         };
+        let (line, cut) = kept(&bytes);
         bytes.clear();
         // The far end's words, its node's last line among them, are said
         // and kept escaped, so they can't turn into lines of this node's
         // own; the line is matched as it came.
-        said!("{line}");
+        if cut {
+            said!("{line} (cut)");
+        } else {
+            said!("{line}");
+        }
         let escaped = crate::declared::controls_escaped(&line);
         if refused.is_none() && refuses(&line) {
             refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
             gone = Some(escaped);
         }
-        if read.is_err() {
+        if read.is_err() || passed.is_err() {
             break;
         }
     }
     refused.map(Said::TurnedAway).or(gone.map(Said::Gone))
+}
+
+/// The line `bytes` holds without its ending, kept to `LINE_MOST` on a
+/// whole character, and whether it was cut.
+fn kept(bytes: &[u8]) -> (String, bool) {
+    let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
+    let cut = bytes.len() > LINE_MOST;
+    let mut bytes = &bytes[..bytes.len().min(LINE_MOST)];
+    if cut && let Err(split) = std::str::from_utf8(bytes) {
+        // Only a character the cut split is left out; any other bytes
+        // that aren't UTF-8 are replaced, as in a line kept whole.
+        if split.error_len().is_none() {
+            bytes = &bytes[..split.valid_up_to()];
+        }
+    }
+    (String::from_utf8_lossy(bytes).into_owned(), cut)
+}
+
+/// Reads past the rest of a line, to its newline or the pipe's end.
+async fn read_past_line(said: &mut BufReader<impl AsyncRead + Unpin>) -> io::Result<()> {
+    loop {
+        let unread = said.fill_buf().await?;
+        if unread.is_empty() {
+            return Ok(());
+        }
+        if let Some(end) = unread.iter().position(|&byte| byte == b'\n') {
+            said.consume(end + 1);
+            return Ok(());
+        }
+        let passed = unread.len();
+        said.consume(passed);
+    }
 }
 
 #[cfg(test)]
@@ -353,7 +398,7 @@ mod tests {
             crate::lines::said(),
             [
                 format!("{} (cut)", "a".repeat(LINE_MOST)),
-                "next".to_owned()
+                "next".to_owned(),
             ],
             "a line past the most is said once, cut and marked, and the next whole"
         );
