@@ -2,9 +2,6 @@
 //! two minutes: how fast and how often its network's gateway answers, and
 //! how many of the card's frames it had to send again or lost.
 //!
-//! Long because its cases, near half of it, stay beside the private
-//! figures they prove one by one, as every module in wifid keeps them.
-//!
 //! An access point's signal says how loud it is, not how well it carries:
 //! on 14 Nov 2026 two radios of one access point, at one desk, heard within
 //! 4 dB of each other, answered the gateway at a p95 of 15 ms and 119 ms.
@@ -41,6 +38,9 @@
 //! queue is spared; and a hold still on unseen until its answers come.
 //! The minute's line says best effort's own figures, and the video
 //! class's beside them, or that video went unmeasured.
+//!
+//! Long because its cases, near half of it, stay beside the private
+//! figures they prove one by one, as every module in wifid keeps them.
 
 use std::collections::{HashMap, VecDeque};
 use std::io;

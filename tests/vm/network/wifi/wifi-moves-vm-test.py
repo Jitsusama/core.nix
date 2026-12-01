@@ -238,12 +238,7 @@ def test_a_card_whose_access_point_doesnt_answer_moves_to_another_of_its_network
     # The next subtest starts on the first, so this one ends there. Left
     # mid-way back, the card's next look may not have heard the first yet,
     # and a join from it takes the second (1 Dec 2026, twice in a row).
-    machine.wait_until_succeeds(
-        "s=$(wpa_cli -i wlan2 status)"
-        ' && echo "$s" | grep -qx wpa_state=COMPLETED'
-        ' && echo "$s" | grep -qx bssid=02:00:00:00:00:00',
-        timeout=timedelta(seconds=60),
-    )
+    rejoined_unpicked(machine)
 
 
 # Comparing one access point's air with another's needs the card moved
