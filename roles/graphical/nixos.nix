@@ -18,9 +18,8 @@
 # stay out of it. A chord, tapped or held, types what Joel
 # says where he's typing. The compositor and sound get the CPU and memory
 # before anything Joel starts, and calls, music and what he waits on get the
-# network before the work he started, the firewall tallies every kind of
-# traffic each way so what the network carried is all accounted for, and a
-# write a program makes behind an upload goes out soon after, and a socket that asks for no receive buffer
+# network before the work he started, and a write a program makes behind an
+# upload goes out soon after, and a socket that asks for no receive buffer
 # has room for a burst, so a VPN over QUIC waits rather than drops; lag-watch keeps a standing watch on whether
 # they wait, load-proof proves on demand that they don't under full load,
 # and call-under-load makes a test call each hour under whatever load there is;
@@ -67,7 +66,6 @@
     nixosModules.shure-mv7
     nixosModules.slices
     nixosModules.swayimg
-    nixosModules.tally
     nixosModules.tcp
     nixosModules.udp
     nixosModules.unlisted

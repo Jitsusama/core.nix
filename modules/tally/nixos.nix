@@ -5,7 +5,8 @@
 # forwarded traffic and short connections among it. The tally leaves none: its kinds add
 # up to all of a link's traffic, and the socket count then splits the TCP part.
 # It only counts. Nothing in it drops, marks or delays a packet, and taking out its
-# import takes out its table and its reader with nothing left behind.
+# import takes out its table and its reader with nothing left behind. No role imports
+# it: a machine that wants its traffic accounted for imports it itself.
 {
   config,
   lib,
