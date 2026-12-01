@@ -356,6 +356,7 @@ mod tests {
             &Processes::Folder(procs),
             &home,
             "osprey",
+            None,
         );
 
         assert_eq!(refused, Err(not_here(&persons)));
@@ -377,8 +378,10 @@ mod tests {
             &Processes::Folder(procs),
             &home,
             "osprey",
+            None,
         )
         .expect("it starts")
+        .0
         .start;
 
         assert_eq!(start.folder, Some(PathBuf::from("src/rows")));
@@ -407,11 +410,65 @@ mod tests {
             &Processes::Folder(procs),
             &home,
             "osprey",
+            None,
         )
         .expect("it starts")
+        .0
         .start;
 
         assert_eq!(start.folder, Some(PathBuf::from("src/rows")));
+    }
+
+    // A rule of what work would rather moves it only to a folder the
+    // asker's own view reaches, since that is the disk its sprout was
+    // judged on, though the node's disk has the rule's folder.
+    #[test]
+    fn an_agents_work_is_moved_by_a_rule_only_where_its_own_view_reaches() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real").join("home");
+        let rows = home.join("src/rows");
+        checkout(&rows);
+        fs::create_dir_all(home.join("reef/trees")).expect("the rule's folder, on the node's disk");
+        let view = place.path().join("view");
+        checkout(&view.join(rows.strip_prefix("/").expect("absolute")));
+        let procs = place.path().join("proc");
+        asking(&procs, 50, 8, Path::new("/"), &rows);
+        asking(&procs, 51, 8, &view, &view);
+        let declared = crate::declared::Declared {
+            prefers_in: vec![crate::declared::PrefersIn {
+                folders: vec![PathBuf::from("src/rows")],
+                words: Vec::new(),
+                prefers: vec![crate::placement::Need::Cloud],
+                begins_in: Some(PathBuf::from("reef/trees")),
+                told: None,
+            }],
+            ..crate::declared::Declared::default()
+        };
+        let processes = Processes::Folder(procs);
+        let sprout = |pid| {
+            super::super::sprouted(
+                &sprout_in(&rows),
+                By::Agent(Kind::Fence),
+                Some((pid, 8)),
+                &processes,
+                &home,
+                "osprey",
+                Some(&declared),
+            )
+            .expect("it starts")
+        };
+
+        let (whole, moved) = sprout(50);
+        let (fenced, kept) = sprout(51);
+
+        assert_eq!(whole.start.folder, Some(PathBuf::from("reef/trees")));
+        assert!(moved.is_some(), "seeing the whole disk, it's moved");
+        assert_eq!(
+            fenced.start.folder,
+            Some(PathBuf::from("src/rows")),
+            "its view hasn't the rule's folder, so it begins where it asked"
+        );
+        assert_eq!(kept, None);
     }
 
     /// A process kept in a mount view of its own by bubblewrap, ended when
@@ -484,11 +541,12 @@ mod tests {
                 &processes,
                 &home,
                 "osprey",
+                None,
             )
         };
 
         let refused = sprout(&hidden);
-        let started = sprout(&seen).expect("it starts where it sees").start;
+        let started = sprout(&seen).expect("it starts where it sees").0.start;
 
         assert_eq!(refused, Err(not_here(&hidden)));
         assert_eq!(started.folder, Some(PathBuf::from("src/rows")));
