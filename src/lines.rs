@@ -3,20 +3,27 @@
 //! said them, so the test reads each line as it was printed rather than
 //! the helper that made it.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 /// Writes `line` to stderr, keeping it for a test on this thread to read.
+/// Under test it goes where libtest captures what a test prints, shown
+/// only beside a failure.
 pub fn say(line: &str) {
     #[cfg(test)]
-    SAID.with_borrow_mut(|said| said.push(line.to_owned()));
-    said_to(&mut io::stderr().lock(), line);
+    {
+        SAID.with_borrow_mut(|said| said.push(line.to_owned()));
+        eprintln!("{line}");
+    }
+    #[cfg(not(test))]
+    said_to(&mut std::io::stderr().lock(), line);
 }
 
-/// Writes `line` and its newline to `log`. A log that can't be written
-/// loses the line rather than stopping what said it, since nowhere is left
-/// to say so and a node goes on while its journal is away.
+/// Writes `line` and its newline to `log` in one write, so no other
+/// writer sharing it lands mid-line. A log that can't be written loses
+/// the line rather than stopping what said it, since nowhere is left to
+/// say so and a node goes on while its journal is away.
 fn said_to(log: &mut impl Write, line: &str) {
-    let _ = writeln!(log, "{line}");
+    let _ = log.write_all(format!("{line}\n").as_bytes());
 }
 
 #[cfg(test)]
