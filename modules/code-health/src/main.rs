@@ -48,9 +48,18 @@
 //! line and once for each mention, and each line listed more often than
 //! it's found, so the list only shrinks (tree.rs). The same rule then
 //! counts each hour and holds each change.
+//!
+//!     code-health held TREE MEASURE=FIGURE...
+//!
+//! holds each measure named at its figure at a change, for a count ruled
+//! a ratchet: it fails naming each counted above its figure in the folder
+//! TREE, so the change raising it is asked of its author at review, and
+//! says each under its figure, so the figure is lowered to keep it
+//! (held.rs).
 
 mod attributes;
 mod git;
+mod held;
 mod hour;
 mod lints;
 mod measure;
@@ -107,6 +116,10 @@ fn help() -> Help {
         "code-health stale ~/src/core.nix waiting.txt",
         "fails on a comment naming a path that's gone, but those waiting",
     )
+    .example(
+        "code-health held ~/src/core.nix duplicated-lines=10761",
+        "fails on a count above the figure it's held at",
+    )
     .option(
         "--repo NAME=CHECKOUT",
         "a repository to read, by the name cadence says",
@@ -132,7 +145,42 @@ fn help() -> Help {
     .exit(Exit::NotFound, "no repository could be read")
     .exit(
         Exit::Refused,
-        "stale: a comment names what's gone, or the list what's back",
+        "stale: a comment names what's gone, or the list what's back; \
+         held: a count is above its figure",
+    )
+}
+
+/// `code-health held TREE MEASURE=FIGURE...`: each measure counted in
+/// `tree` above the figure it's held at said and failed on, and each
+/// under it said, so its figure is lowered.
+fn held_counts(context: &Context, tree: &str, given: &[String]) -> Result<(), Failure> {
+    let given = held::given(given)
+        .map_err(|what| Failure::new(Exit::Usage, what).try_this("code-health --help"))?;
+    let (paths, files) = tree::files(Path::new(tree))
+        .map_err(|what| Failure::new(Exit::NotFound, "the tree couldn't be read").because(what))?;
+    let health = measure::measure(&paths, &files, &git::roots(&[]));
+    let judged = held::judge(&health.figures, &given)
+        .map_err(|what| Failure::new(Exit::Usage, what).try_this("code-health --help"))?;
+    let said: Vec<&str> = judged
+        .raised
+        .iter()
+        .chain(&judged.fallen)
+        .map(String::as_str)
+        .collect();
+    if !said.is_empty() {
+        // Said as lines, each ended, so a refusal after them starts its own.
+        let mut said = said.join("\n");
+        said.push('\n');
+        context.say(&said).map_err(|error| {
+            Failure::new(Exit::Failed, "the answer couldn't be said").because(error.to_string())
+        })?;
+    }
+    if judged.raised.is_empty() {
+        return Ok(());
+    }
+    Err(
+        Failure::new(Exit::Refused, "a count is above the figure it's held at")
+            .because("each is named above"),
     )
 }
 
@@ -213,11 +261,19 @@ fn stray_owners(
     stray.into_iter().map(str::to_owned).collect()
 }
 
+/// What a mode holding one change says, `stale` or `held`, or `None`
+/// when the words given name neither, so they're the hourly read's.
+fn held_mode(context: &Context) -> Option<Result<(), Failure>> {
+    match context.args.as_slice() {
+        [mode, tree, waiting] if mode == "stale" => Some(stale_held(context, tree, waiting)),
+        [mode, tree, given @ ..] if mode == "held" => Some(held_counts(context, tree, given)),
+        _ => None,
+    }
+}
+
 fn run(context: &Context) -> Result<(), Failure> {
-    if let [mode, tree, waiting] = context.args.as_slice()
-        && mode == "stale"
-    {
-        return stale_held(context, tree, waiting);
+    if let Some(held) = held_mode(context) {
+        return held;
     }
     let (repos, into) = options::parse(&context.args)
         .map_err(|what| Failure::new(Exit::Usage, what).try_this("code-health --help"))?;

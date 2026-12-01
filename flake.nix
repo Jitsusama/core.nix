@@ -603,6 +603,13 @@
       # waits with, each `file path`, and on a line listed more often than found.
       lib.commentsNameWhatExists = pkgs: pkgs.callPackage ./tests/rules/comments-name-what-exists.nix { };
 
+      # How a repository built on core holds a count ruled a ratchet, as core
+      # does: `core.lib.noChangeRaisesAHeldCount pkgs { src = ./.; held = {
+      # duplicated-lines = 2075; }; }` is a check that fails on a code-health
+      # count above the figure it's held at, and says one fallen under it.
+      lib.noChangeRaisesAHeldCount =
+        pkgs: pkgs.callPackage ./tests/rules/no-change-raises-a-held-count.nix { };
+
       # How a repository built on core holds every folder to saying what it
       # holds, as core does: `core.lib.everyFolderSaysWhatItHolds pkgs { src =
       # ./.; waiting = [ ... ]; }` is a check that fails on a folder with no

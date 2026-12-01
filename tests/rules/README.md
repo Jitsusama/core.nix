@@ -12,8 +12,13 @@ stale-paths measure says what breaks it, so the figure it counts each hour and
 the check held at each change are one rule, and its
 `comments-name-what-exists.sh` first sees that measure refuse a planted tree
 both ways, for a comment naming what isn't there and a waiting line nothing
-matches, each named.
-`checks.nix` runs all sixteen on core itself, and
+matches, each named. `no-change-raises-a-held-count` has neither a `.py` nor
+a list: it holds code-health's own counts of repeated lines and suppressions
+at the figures `checks.nix` gives it, ruled ratchets, so a change raising one
+fails at its own review rather than being asked of a folder's owner the hour
+after it merged. Its `no-change-raises-a-held-count.sh` first sees code-health
+refuse a planted tree counted above its figure and pass it at its figure.
+`checks.nix` runs all seventeen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.
 
@@ -84,6 +89,7 @@ removal shows in their treefmt check once they take core.
 | `daemons-agree`                                  | every daemon keeps docs/daemons.md's convention               |
 | `commands-agree`                                 | every command keeps docs/commands.md's convention             |
 | `comments-name-what-exists`                      | a comment's path from a top folder names what's there         |
+| `no-change-raises-a-held-count`                  | no change raises a count ruled a ratchet above its figure     |
 
 merge-net knows a file of a `<rule>-waiting/` here by its path: when main moves
 one under a change it's merging, it reruns only that rule's check rather than
