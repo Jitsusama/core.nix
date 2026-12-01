@@ -90,17 +90,22 @@ fn went_back(now: &Group, old: &Group) -> bool {
 /// past all its units read at the window's end is a unit's that lived
 /// and ended inside it, read at neither end, as a launcher's scope for a
 /// screenshot may: it counts as his, but in a window where a unit not his
-/// ended too, since then it can't be told whose it was.
+/// ended or restarted too, since then it can't be told whose it was. A unit
+/// not his read at neither end, as the minutely camera check may be, is
+/// counted as his so: names can't tell it there, and of hiding his wait
+/// and saying a moment too much, the second is the lesser.
 pub fn apps(then: &Snapshot, now: &Snapshot, seconds: f64, whole: &Stalls) -> Stalls {
     let whole = whole.each();
     let his = |name: &&String| !not_his(name);
     let ended = |name: &String, old: &Group| now.apps.get(name).is_none_or(|g| went_back(g, old));
-    if then
+    let (his_ended, others_ended) = then
         .apps
         .iter()
-        .filter(|(name, _)| his(name))
-        .any(|(name, old)| ended(name, old))
-    {
+        .filter(|(name, old)| ended(name, old))
+        .fold((false, false), |(h, o), (name, _)| {
+            if his(&name) { (true, o) } else { (h, true) }
+        });
+    if his_ended {
         return Stalls::of(whole);
     }
     let nothing = Group::default();
@@ -119,7 +124,6 @@ pub fn apps(then: &Snapshot, now: &Snapshot, seconds: f64, whole: &Stalls) -> St
             }
         }
     }
-    let others_ended = then.apps.keys().any(|name| !now.apps.contains_key(name));
     let unread = |i: usize| {
         if others_ended {
             0.0
@@ -220,10 +224,12 @@ mod tests {
     #[test]
     fn his_unit_starting_inside_a_window_counts_from_nothing() {
         // His Slack opens inside the window and waits 0.3 s there, and the
-        // test call 0.2 s at other moments.
-        let (then, mut now) = window(&[("call-under-load.service", 0, 200_000)]);
+        // test call 0.2 s at other moments; a pi host ends, so no stall
+        // unread goes to him.
+        let (mut then, mut now) = window(&[("call-under-load.service", 0, 200_000)]);
         now.apps
             .insert("app-niri-slack-8.scope".to_owned(), cpu(300_000));
+        then.apps.insert("pi-host-3.service".to_owned(), cpu(0));
         assert_eq!(
             apps(&then, &now, 10.0, &slice(5.0)).cpu_some,
             3.0,
@@ -286,14 +292,30 @@ mod tests {
 
     #[test]
     fn a_unit_not_his_ending_inside_a_window_leaves_his_own() {
-        // The test call waits 0.5 s and ends inside the window.
-        let (mut then, now) = window(&[("app-com.google.Chrome-12.scope", 0, 0)]);
+        // The test call waits 0.5 s and ends inside the window, and his
+        // browser waits 0.2 s apart.
+        let (mut then, now) = window(&[("app-com.google.Chrome-12.scope", 0, 200_000)]);
         then.apps
             .insert("call-under-load.service".to_owned(), cpu(0));
         assert_eq!(
-            apps(&then, &now, 10.0, &slice(5.0)).cpu_some,
-            0.0,
-            "the test call's last wait was counted as his"
+            apps(&then, &now, 10.0, &slice(7.0)).cpu_some,
+            2.0,
+            "the test call's last wait was counted as his, or his own went uncounted"
+        );
+    }
+
+    #[test]
+    fn a_unit_not_his_restarting_inside_a_window_leaves_his_own() {
+        // The test call's totals went back, as when it's read torn down,
+        // and his browser waits 0.2 s apart from its 0.5 s.
+        let (then, now) = window(&[
+            ("app-com.google.Chrome-12.scope", 0, 200_000),
+            ("call-under-load.service", 900_000, 100_000),
+        ]);
+        assert_eq!(
+            apps(&then, &now, 10.0, &slice(7.0)).cpu_some,
+            2.0,
+            "a unit not his read as torn down gave its wait to him"
         );
     }
 
