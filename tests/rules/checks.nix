@@ -2,6 +2,10 @@
 # lists, each a folder of a file an entry that waiting.nix reads, which
 # checks.nix gathers with every other folder's; README.md beside this says
 # what each rule holds.
+#
+# Long because commands-agree's list of every command it runs, with the
+# package each is built from, is most of it, and it stays one list until
+# issue #7793 gives each command a file of its own.
 {
   exampleLaptop,
   treefmtSettings,
