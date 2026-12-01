@@ -786,7 +786,9 @@ impl HostKeys {
         let text = match fs::read_to_string(script) {
             Ok(text) => text,
             Err(error) => {
-                // Unnoted, a switch carries none of them: it fails closed.
+                // Unnoted, a switch carries none of them: it fails closed,
+                // the note before forgotten so it doesn't carry instead.
+                carry::forget(&state);
                 self.say(
                     "noting",
                     Some(format!(
@@ -806,10 +808,13 @@ impl HostKeys {
         };
         match carry::note(&state, &trusting) {
             Ok(()) => self.noted = Some(kept),
-            Err(error) => eprintln!(
-                "nix-offload: couldn't note what root trusts, so a switch carries none of it: \
-                 {error}"
-            ),
+            Err(error) => {
+                carry::forget(&state);
+                eprintln!(
+                    "nix-offload: couldn't note what root trusts, so a switch carries none of \
+                     it: {error}"
+                );
+            }
         }
     }
 
@@ -3112,6 +3117,25 @@ mod tests {
             lent_file(&dir),
             "",
             "a start again brought back a carried builder refused since the switch"
+        );
+    }
+
+    // Round -000015's B: a note that can't be written forgets the one
+    // before, so a switch carries none rather than what it said.
+    #[test]
+    fn a_note_that_cant_be_written_leaves_none_to_carry() {
+        let (dir, settings, _) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        let mut keys = noting(&dir);
+        copy_once(&settings, &mut keys);
+        let note = dir.path().join("state").join(carry::TRUSTING);
+        assert!(note.exists(), "what root trusts wasn't noted");
+        // The draft a note goes through can't be written where a folder is.
+        fs::create_dir(note.with_extension("draft")).expect("a folder in the draft's way");
+        let mut keys = noting(&dir);
+        copy_once(&settings, &mut keys);
+        assert!(
+            !note.exists(),
+            "the note before stood once a newer one couldn't be written"
         );
     }
 

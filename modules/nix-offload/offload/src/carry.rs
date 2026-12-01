@@ -27,9 +27,9 @@
 //!   its mode) is all in lines that run, so this decides it from the two
 //!   scripts and their terms alone, never from a word their maker has to
 //!   remember to move. A [`MARK`] line counts as one that runs, so moving
-//!   it revokes a change of comments too; and from the first heredoc or
-//!   unclosed quote on, every line counts as one, since a `#` there is
-//!   what the script writes rather than a comment.
+//!   it revokes a change of comments too; and from the first heredoc,
+//!   quote or line going on to the next on, every line counts as one,
+//!   since a `#` there may be what the script writes, not a comment.
 
 use serde_json::{Value, json};
 use std::fs;
@@ -111,9 +111,12 @@ pub fn now() -> u64 {
 /// The lines of the script `text` that run: each but a blank line or a
 /// comment, its trailing space dropped; the first line's `#!`, which
 /// names what runs it, and a [`MARK`] line count too. This reads no
-/// shell, so from the first line opening a heredoc or leaving a quote
-/// open on, every line counts whole, as what the script writes may hold
-/// a `#` or a space that matters.
+/// shell, so from the first line opening a heredoc, holding a quote or
+/// going on to the next on, every line counts whole, as what the script
+/// writes may hold a `#` or a space that matters. Round -000015's C: a
+/// line's quotes that even out, or one escaped, can still leave a string
+/// open, so any quote at all counts; that revokes more than it must,
+/// which fails closed.
 fn running(text: &str) -> Vec<&str> {
     let mut plain = true;
     let mut kept = Vec::new();
@@ -131,8 +134,7 @@ fn running(text: &str) -> Vec<&str> {
             continue;
         }
         kept.push(line);
-        let open = |quote: char| said.matches(quote).count() % 2 == 1;
-        plain = !(said.contains("<<") || open('\'') || open('"'));
+        plain = !(said.contains("<<") || said.contains(['\'', '"']) || said.ends_with('\\'));
     }
     kept
 }
@@ -161,20 +163,25 @@ pub fn at_start(
     // -000020's A), so a start with none carries nothing.
     let noted = before.is_some();
     let Some(before) = before.filter(|before| before.script != script) else {
-        let kept = read(&carried_file)
-            .as_ref()
-            .and_then(carried)
-            .filter(|kept| {
-                noted
-                    && kept.from.script != script
-                    && kept.stands_at(now)
-                    && !revokes(&kept.from.text, text)
-                    && kept.from.terms == terms
-            });
+        let standing = read(&carried_file).as_ref().and_then(carried);
+        // Round -000015's F: a carry dropped for want of a note is said, so
+        // it isn't taken for the 04:27 loss again.
+        let said = (standing.is_some() && !noted).then(|| {
+            "no note of the script last run on could be read, so what the last switch \
+             carried is dropped"
+                .to_owned()
+        });
+        let kept = standing.filter(|kept| {
+            noted
+                && kept.from.script != script
+                && kept.stands_at(now)
+                && !revokes(&kept.from.text, text)
+                && kept.from.terms == terms
+        });
         if kept.is_none() {
             let _ = fs::remove_file(&carried_file);
         }
-        return (kept, None);
+        return (kept, said);
     };
     let moved = format!(
         "the builders' startup script moved from {} to {}",
@@ -238,6 +245,14 @@ pub fn note(state: &Path, trusting: &Trusting) -> std::io::Result<()> {
     put(&state.join(TRUSTING), &trusting_json(trusting))
 }
 
+/// Forgets the note in `state` of what `lines` trusts, once a newer one
+/// couldn't be written, so a switch carries none of it rather than the
+/// note before (round -000015's B).
+pub fn forget(state: &Path) {
+    // Gone already is as good as removed: either way nothing carries.
+    let _ = fs::remove_file(state.join(TRUSTING));
+}
+
 /// Notes in `state` what's still carried, once a builder carried is
 /// refused for good, so a start again doesn't bring it back.
 pub fn keep(state: &Path, carried: &Carried) -> std::io::Result<()> {
@@ -254,11 +269,31 @@ fn put(path: &Path, value: &Value) -> std::io::Result<()> {
 
 /// What `path` holds as JSON, if it can be read as that.
 fn read(path: &Path) -> Option<Value> {
+    use std::io::Read;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     // None there is the first start, which carries nothing; one unread or
     // spoiled carries nothing too, which fails closed: root then trusts
-    // only what runs this machine's script.
-    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+    // only what runs this machine's script. Round -000015's A: read
+    // without following a link or waiting on a pipe, and only a plain
+    // file this account owns, as `lines` would otherwise stall at start.
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_CLOEXEC)
+        .open(path)
+        .ok()?;
+    // SAFETY: geteuid has no preconditions and can't fail.
+    let me = unsafe { libc::geteuid() };
+    let held = file.metadata().ok()?;
+    if !held.is_file() || held.uid() != me {
+        return None;
+    }
+    let mut said = String::new();
+    file.take(NOTE_BYTES).read_to_string(&mut said).ok()?;
+    serde_json::from_str(&said).ok()
 }
+
+/// The most of a note read, far past any script's and its builders'.
+const NOTE_BYTES: u64 = 16 * 1024 * 1024;
 
 fn trusting_json(trusting: &Trusting) -> Value {
     let builders: Vec<Value> = trusting
@@ -451,6 +486,15 @@ mod tests {
         let (spaced, spaced_moved) = (written("a"), written("a  "));
         let quoted = |line: &str| format!("#!/bin/bash\necho 'one\n{line}\ntwo'\n");
         let (string, string_moved) = (quoted("# a: 1"), quoted("# a: 2"));
+        // Round -000015's C: quotes that even out on a line, an escaped
+        // one, and a line going on to the next can each leave a `#` that
+        // isn't a comment.
+        let evened = |line: &str| format!("#!/bin/bash\necho 'a\"b' \"c\n{line}\nd\"\n");
+        let (even, even_moved) = (evened("# a: 1"), evened("# a: 2"));
+        let escaped = |line: &str| format!("#!/bin/bash\necho \\\" \"x\n{line}\n\"\n");
+        let (escape, escape_moved) = (escaped("# a: 1"), escaped("# a: 2"));
+        let going = |line: &str| format!("#!/bin/bash\necho a\\\n{line}\n");
+        let (on, on_moved) = (going("# a: 1"), going("# a: 2"));
         for (before, after, what) in [
             (OLD, ran, "a line that runs"),
             (OLD, run_by, "what runs it"),
@@ -468,6 +512,9 @@ mod tests {
                 string_moved.as_str(),
                 "a quoted string's line",
             ),
+            (even.as_str(), even_moved.as_str(), "quotes evened out"),
+            (escape.as_str(), escape_moved.as_str(), "an escaped quote"),
+            (on.as_str(), on_moved.as_str(), "a line gone on to"),
         ] {
             let state = tempfile::tempdir().expect("a folder");
             ran_on(state.path(), A, before, &["offload-1a2b"]);
@@ -505,15 +552,40 @@ mod tests {
         at_start(state.path(), (script, NEW, TERMS), AT);
         fs::write(state.path().join(TRUSTING), "{\"script\": 1}").expect("a broken note");
         let c = Path::new("/nix/store/c-startup-script");
-        let (carried, _) = at_start(state.path(), (c, NEW, TERMS), AT + 60);
+        let (carried, said) = at_start(state.path(), (c, NEW, TERMS), AT + 60);
         assert!(
             carried.is_none(),
             "a carry from a switch before stood with no note of what last ran"
         );
         assert!(
+            said.is_some_and(|said| said.contains("is dropped")),
+            "a carry dropped for want of a note wasn't said"
+        );
+        assert!(
             !state.path().join(CARRIED).exists(),
             "a carry with no note of what last ran was still noted"
         );
+    }
+
+    // Round -000015's A: a note behind a link, or a pipe in its place, is
+    // read as none, and a pipe holds no start up.
+    #[test]
+    fn a_note_behind_a_link_or_a_pipe_carries_nothing() {
+        let state = tempfile::tempdir().expect("a folder");
+        ran_on(state.path(), A, OLD, &["offload-1a2b"]);
+        let note = state.path().join(TRUSTING);
+        let elsewhere = state.path().join("elsewhere.json");
+        fs::rename(&note, &elsewhere).expect("the note moved");
+        std::os::unix::fs::symlink(&elsewhere, &note).expect("a link");
+        let (carried, _) = at_start(state.path(), (Path::new(B), NEW, TERMS), AT);
+        assert!(carried.is_none(), "a note behind a link carried");
+
+        fs::remove_file(&note).expect("the link gone");
+        let path = std::ffi::CString::new(note.as_os_str().as_encoded_bytes()).expect("a path");
+        // SAFETY: the path is a valid C string, and mkfifo only makes a file.
+        assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0, "a pipe");
+        let (carried, _) = at_start(state.path(), (Path::new(B), NEW, TERMS), AT);
+        assert!(carried.is_none(), "a pipe for a note carried");
     }
 
     #[test]
