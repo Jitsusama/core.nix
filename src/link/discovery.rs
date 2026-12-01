@@ -268,20 +268,24 @@ struct Filing {
 
 impl Filing {
     /// Takes a read of the file, `said`, which names `still`. Where the
-    /// file's text changed, each line is named afresh. A line no longer
+    /// file's text changed, each line it still has is named afresh, but
+    /// none it lacks, so a stopped machine's line taken out isn't dialled
+    /// again on its way out. A line no longer
     /// there is unnamed, and answered, only once the read before didn't
     /// name it either, since one read may have caught a write part-way;
     /// what else changed between the two doesn't matter, so a file a
     /// tool writes afresh each time still has its lines leave.
     fn read(&mut self, said: &str, still: impl Iterator<Item = String>) -> Vec<String> {
+        let still: HashSet<String> = still.collect();
         if self.said.as_deref() != Some(said) {
             self.said = Some(said.to_owned());
             self.writes += 1;
-            for naming in self.naming.values() {
-                naming.afresh(self.writes);
+            for (line, naming) in &self.naming {
+                if still.contains(line) {
+                    naming.afresh(self.writes);
+                }
             }
         }
-        let still: HashSet<String> = still.collect();
         let absent: HashSet<String> = self
             .naming
             .keys()
@@ -317,10 +321,11 @@ impl Filing {
 pub(crate) fn read(file: &Path) -> Result<String, String> {
     use rustix::fs::{Mode, OFlags};
     use std::io::Read as _;
-    // Opened without waiting, as a pipe opened to read waits for a writer.
+    // Opened without waiting, as a pipe opened to read waits for a writer,
+    // and never as the node's terminal, should a terminal be named.
     let opened = rustix::fs::open(
         file,
-        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
         Mode::empty(),
     )
     .map_err(|error| std::io::Error::from(error).to_string())?;

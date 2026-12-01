@@ -3238,9 +3238,12 @@ place, so no read finds it short. A file refused, or one that can't be
 read, keeps the taints held, so a slip keeps work where it was kept;
 before any read of it could be taken, as when the node starts on one
 refused, no work goes to another machine, and none is made, until one
-can. A file taken away gives none, which is how its taints are lifted.
-Each change in that, and a file not there, is said in the node's
-journal once. A node older than the flag refuses to start with it.
+can. A file taken away gives none, which is how its taints are lifted,
+so its folder is held to the same owners, and may be written by others
+only where it is sticky; a file gone from any other folder is refused,
+as is a link left pointing nowhere. Each change in that, and a file not
+there, is said in the node's journal once. A node older than the flag
+refuses to start with it.
 
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may

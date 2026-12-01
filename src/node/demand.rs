@@ -171,6 +171,26 @@ pub fn taints_said(said: &str) -> Tainted {
     tainted
 }
 
+/// Refuses a taints file gone from a folder others may write, as taking
+/// it away lifts its taints: the folder is held to the file's owners,
+/// and may be written by others only where it is sticky, so only those
+/// owners may take the file from it.
+fn kept_folder(file: &std::path::Path) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let folder = match file.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        _ => std::path::Path::new("."),
+    };
+    let about = std::fs::metadata(folder).map_err(|error| format!("its folder: {error}"))?;
+    if ![0, rustix::process::getuid().as_raw()].contains(&about.uid()) {
+        return Err("it is gone from a folder another user owns".to_owned());
+    }
+    if about.mode() & 0o022 != 0 && about.mode() & 0o1000 == 0 {
+        return Err("it is gone from a folder its group or anyone may write".to_owned());
+    }
+    Ok(())
+}
+
 /// What is held once a read of the taints file gives `said`: each taint
 /// it gives, and each `held` it doesn't but the read before did, since
 /// one read may catch a write part-way. `lacked` comes in as the taints
@@ -261,7 +281,8 @@ impl Demand {
     /// What the taints file says now ([`taints_said`]), read at each ask,
     /// as the agent rooms are; nothing where none is given, and a file
     /// not there says nothing, since taking it away is how its taints
-    /// are lifted. What a read adds holds at once, but a taint lifts only
+    /// are lifted, but only from a folder others can't take it from
+    /// (`kept_folder`). What a read adds holds at once, but a taint lifts only
     /// once two reads running don't give it, whatever else changed, as
     /// the links file's lines go, since a read may catch a write part-way
     /// (`lifted`). One that can't be read, or is refused as the links
@@ -293,16 +314,22 @@ impl Demand {
         let Some(file) = &self.taints else {
             return Tainted::new();
         };
+        // Read under the lock, so reads are taken in the order they're
+        // made: one made before a write, taken after a read of it, could
+        // lift a taint that write had just given.
+        let mut kept = self.lock();
+        // A link pointing nowhere is no file taken away, so it is read,
+        // and refused as one that can't be.
         let missing = matches!(
-            std::fs::metadata(file),
+            std::fs::symlink_metadata(file),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound
         );
         let read = if missing {
-            Ok(String::new())
+            kept_folder(file).map(|()| String::new())
         } else {
             crate::link::discovery::read(file)
         };
-        let mut kept = self.lock();
+        let missing = missing && read.is_ok();
         let unread = match &read {
             Err(why) if kept.taints_taken => {
                 Some(format!("can't be read, so what it said last stands: {why}"))
@@ -311,7 +338,9 @@ impl Demand {
                 "can't be read, so no work goes to another machine, and none is made, \
                  till it can: {why}"
             )),
-            Ok(_) if missing => Some("isn't there, so it taints no machine".to_owned()),
+            Ok(_) if missing => Some(
+                "isn't there, so what it gave lifts once a second read finds it gone".to_owned(),
+            ),
             Ok(_) => None,
         };
         if kept.taints_unread != unread {

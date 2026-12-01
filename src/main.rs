@@ -927,8 +927,9 @@ struct Node {
     /// or anyone may write it, and then, as when it can't be read, the
     /// taints held stand, or before any read was taken no work goes to
     /// another machine, and none is made. A taint lifts once two reads
-    /// running don't give it, as taking the file away lifts every one,
-    /// so write it whole by renaming. A machine it names that said
+    /// running don't give it, as taking the file away lifts every one
+    /// where its folder is held as the file is, unless sticky, so write
+    /// it whole by renaming. A machine it names that said
     /// nothing of itself takes no work.
     #[arg(long)]
     vias_taints: Option<PathBuf>,
