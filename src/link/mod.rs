@@ -9704,22 +9704,30 @@ mod tests {
         // From here presence moves through every reading, so each pass
         // gives up, and only the back-off says when the next comes.
         skiff.move_presence_as_read(true);
-        let since = tokio::time::Instant::now();
         let before = skiff.readings_away();
-        let passes = tokio::time::timeout(PATIENCE, async {
-            while skiff.readings_away() < before + 3 * SETTLING_READS {
-                tokio::time::sleep(Duration::from_millis(20)).await;
+        let read = |count: usize| {
+            let skiff = skiff.clone();
+            async move {
+                let reached = tokio::time::timeout(2 * PATIENCE, async {
+                    while skiff.readings_away() < before + count {
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                })
+                .await;
+                assert!(reached.is_ok(), "the held word stopped being put again");
+                tokio::time::Instant::now()
             }
-        })
-        .await;
-        assert!(passes.is_ok(), "the held word wasn't put again three times");
-        // The wait grows with each pass that gives up, and each pass comes
-        // only at a look, so three take ten looks or more, where an
-        // unchanged wait of two would take six.
-        let took = since.elapsed();
+        };
+        // A pass reads presence SETTLING_READS times and gives up, so two
+        // counts that far apart twice over span two waits between passes,
+        // however much of a pass came before `before`. Each follows a pass
+        // that gave up, so they are four looks and eight, where an
+        // unchanged wait of two would make them four in all.
+        let first = read(2 * SETTLING_READS).await;
+        let took = read(4 * SETTLING_READS).await - first;
         assert!(
-            took >= 10 * LOOK_EVERY,
-            "three passes that gave up came within {took:?}, so the wait never grew"
+            took >= 8 * LOOK_EVERY,
+            "two passes that gave up came within {took:?}, so the wait never grew"
         );
     }
 
