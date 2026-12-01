@@ -141,13 +141,11 @@ fn scanning(said: &Value) -> Result<Scanning, (&'static str, String)> {
             .filter(|seconds| SCANNING.contains(seconds))
             .and_then(|seconds| u32::try_from(seconds).ok())
     };
-    match (seconds("every"), seconds("forget")) {
-        (Some(every), Some(forget)) => Ok(Scanning { every, forget }),
-        _ => {
-            let why = "say every and forget as whole seconds from 10 to 3600";
-            Err(("bad-ask", why.to_owned()))
-        }
-    }
+    let why = "say every and forget as whole seconds from 10 to 3600";
+    let (Some(every), Some(forget)) = (seconds("every"), seconds("forget")) else {
+        return Err(("bad-ask", why.to_owned()));
+    };
+    Ok(Scanning { every, forget })
 }
 
 /// What an `act` ask wants, as the journal says it beside who asked, and
