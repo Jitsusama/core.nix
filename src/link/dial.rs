@@ -280,7 +280,8 @@ impl Dial for Program {
     }
 
     async fn release(&self) -> Option<io::Result<()>> {
-        let ran = tokio::process::Command::new(&self.program)
+        let mut release = tokio::process::Command::new(&self.program);
+        release
             .args(["release", self.place.as_str()])
             .stdin(Stdio::null())
             // What it says is read here and said escaped, so a provider's
@@ -289,16 +290,8 @@ impl Dial for Program {
             .stderr(Stdio::piped())
             // A release given up on ends with its asker, rather than
             // running on beside the one asked after it.
-            .kill_on_drop(true)
-            .output()
-            .await;
-        Some(ran.and_then(|ran| {
-            for said in [&ran.stdout, &ran.stderr] {
-                for line in String::from_utf8_lossy(said).lines() {
-                    said!("{line}");
-                }
-            }
-            let status = ran.status;
+            .kill_on_drop(true);
+        Some(ended(release, RELEASE_SAID_WITHIN).await.and_then(|status| {
             if status.success() {
                 Ok(())
             } else {
@@ -309,6 +302,38 @@ impl Dial for Program {
             }
         }))
     }
+}
+
+/// How long a release's words are waited on once its program has ended,
+/// for a child it left holding its pipes, which may never close them.
+const RELEASE_SAID_WITHIN: Duration = Duration::from_secs(5);
+
+/// How `command` ended, each line it says on its piped output and error
+/// output said escaped as it comes. Its words are waited on for `within`
+/// once it ends, and any after that are said as they come, while it
+/// returns.
+async fn ended(
+    mut command: tokio::process::Command,
+    within: Duration,
+) -> io::Result<std::process::ExitStatus> {
+    let mut child = command.spawn()?;
+    // Each pipe is read as the link's own error output is; what that
+    // reading makes of a refusal means nothing here, so it is let go.
+    let saying: Vec<JoinHandle<Option<refused::Said>>> = [
+        child.stdout.take().map(|said| tokio::spawn(refused::turned_away(said))),
+        child.stderr.take().map(|said| tokio::spawn(refused::turned_away(said))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let status = child.wait().await?;
+    let all_said = async {
+        for said in saying {
+            let _ = said.await;
+        }
+    };
+    let _ = tokio::time::timeout(within, all_said).await;
+    Ok(status)
 }
 
 /// Any way a node dials, so one node links over SSH and programs at once.
