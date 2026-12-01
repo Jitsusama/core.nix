@@ -55,6 +55,7 @@ mod parts;
 mod radio;
 mod rfkill;
 mod rows;
+mod scans;
 mod secret;
 mod seen;
 mod service;
@@ -69,7 +70,7 @@ mod warned;
 mod words;
 mod worse;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::error::Error;
 use std::fs::{self, OpenOptions};
@@ -104,6 +105,7 @@ use link::Link;
 use look::{Again, Ended, Looked, Looks, Since};
 use network::{Account, Address, Inner, Method, Network, Security};
 use others::Others;
+use scans::Scans;
 use secret::{Credentials, Secrets};
 use seen::Seen;
 use service::{Ask, Refused, Scanning, Stage, Wifi};
@@ -307,7 +309,7 @@ async fn serve(
         alone: RefCell::default(),
         stopped: RefCell::default(),
         leaving: RefCell::default(),
-        looking: Cell::default(),
+        scans: RefCell::new(Scans::new(scans::machine())),
     };
     wifid.add_cards().await;
 
@@ -2347,12 +2349,10 @@ struct Wifid<'a> {
     /// wifid started again before that try forgets it, and the card
     /// rejoins.
     leaving: RefCell<HashMap<String, Instant>>,
-    /// How a `scanning` act last had the cards look, for each network
-    /// given a card after it. Without it a network given later would look
-    /// as the machine's does while the card forgets at the act's age,
-    /// which can be sooner than it looks. Held in memory alone, as
-    /// wpa_supplicant holds the act's age.
-    looking: Cell<Option<Scanning>>,
+    /// The pair every card looks by, written whole to each card and
+    /// network wifid gives wpa_supplicant, so a card never forgets sooner
+    /// than it looks.
+    scans: RefCell<Scans>,
 }
 
 impl Wifid<'_> {
@@ -2466,6 +2466,14 @@ impl Wifid<'_> {
                 "<4>{} looks for networks from its own address: {error}",
                 card.name
             );
+        }
+        // Both halves of the pair, as the card may be new, or held over
+        // from a wifid or an act before.
+        let now = self.scans.borrow().now();
+        if let Some(scanning) = now
+            && let Err(error) = self.look_by(&interface, scanning).await
+        {
+            eprintln!("<4>{} may not look as the machine says: {error}", card.name);
         }
         if matches!(
             interface.state().await?.as_str(),
@@ -2628,12 +2636,9 @@ impl Wifid<'_> {
             .filter_map(|(network, mark)| Some((named(mark.as_deref()?)?, network.clone())))
             .collect();
         for i in new {
-            let (mark, mut fields) = std::mem::take(&mut wanted[i]);
-            // Given after the mark is made, so an act leaves the networks
-            // held as they are, rather than taking each away to give again.
-            if let Some(scanning) = self.looking.get() {
-                fields.push(("bgscan", supplicant::Value::Text(scanning.background())));
-            }
+            let (mark, fields) = std::mem::take(&mut wanted[i]);
+            let now = self.scans.borrow().now();
+            let fields = scans::looking(fields, now);
             let network = interface
                 .add_network(supplicant::dictionary(fields))
                 .await?;
@@ -2745,6 +2750,7 @@ impl Wifid<'_> {
                     self.gone(&card);
                 }
                 self.forget_all();
+                self.scans.borrow_mut().supplicant_started();
                 if started {
                     self.add_cards().await;
                 }
@@ -4579,26 +4585,18 @@ impl Wifid<'_> {
     /// again: wpa_supplicant takes a network's background look afresh as
     /// it's changed on the network a card is on, and keeps the age for the
     /// card. Both hold till it starts again, which takes up the machine's
-    /// own from `modules/wpa_supplicant`. A network given a card afterwards
-    /// looks as the act says too (`Wifid::looking`).
+    /// own from `modules/wpa_supplicant`, and every card and network given
+    /// it afterwards looks by it too (`scans.rs`). It's taken only once
+    /// every card has, so one refused partway is asked again.
     async fn look_as(&self, scanning: Scanning) -> Result<(), Refused> {
-        self.looking.set(Some(scanning));
         let failed = |error: zbus::Error| Refused::Failed {
-            reason: format!("wpa_supplicant didn't take how to look: {error}"),
+            reason: format!(
+                "wpa_supplicant didn't take how to look, so some cards may; ask again: {error}"
+            ),
         };
-        let background = scanning.background();
         for card in self.supplicant.interfaces().await.map_err(failed)? {
             let interface = interface(self.bus, card.clone()).await.map_err(failed)?;
-            interface
-                .set_forget_after(scanning.forget)
-                .await
-                .map_err(failed)?;
-            for network in interface.networks().await.map_err(failed)? {
-                let fields =
-                    HashMap::from([("bgscan", zvariant::Value::from(background.as_str()))]);
-                let joinable = self.joinable(&network).await.map_err(failed)?;
-                joinable.set_properties(fields).await.map_err(failed)?;
-            }
+            self.look_by(&interface, scanning).await.map_err(failed)?;
             let name = interface
                 .ifname()
                 .await
@@ -4607,6 +4605,27 @@ impl Wifid<'_> {
             println!(
                 "<6>{name} looks every {every} s on a weak link, keeping unheard points {forget} s"
             );
+        }
+        self.scans.borrow_mut().asked(scanning);
+        Ok(())
+    }
+
+    /// Has the card keep an access point it no longer hears as long as the
+    /// pair says, and each network it holds look as often, both halves at
+    /// once (`scans.rs`).
+    async fn look_by(
+        &self,
+        interface: &InterfaceProxy<'_>,
+        scanning: Scanning,
+    ) -> zbus::Result<()> {
+        interface.set_forget_after(scanning.forget).await?;
+        let background = scanning.background();
+        for network in interface.networks().await? {
+            let fields = HashMap::from([("bgscan", zvariant::Value::from(background.as_str()))]);
+            self.joinable(&network)
+                .await?
+                .set_properties(fields)
+                .await?;
         }
         Ok(())
     }

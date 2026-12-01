@@ -2,7 +2,8 @@
 
 One module for each part of what wifid does or reads: the services it
 talks to (`supplicant.rs`, `nl80211.rs`, `rfkill.rs`, `network.rs`), what
-it holds of the air and its cards (`air.rs`, `state.rs`, `card.rs`), how it
+it holds of the air and its cards (`air.rs`, `state.rs`, `card.rs`), how its
+cards look for access points (`scans.rs`), how it
 chooses and moves between access points (`choose.rs`, `measure.rs`,
 `moves.rs`, `fading.rs`, `arrive.rs`, `transition.rs`, `warned.rs`,
 `worse.rs`), what each change of access point costs a call (`cost.rs`), the

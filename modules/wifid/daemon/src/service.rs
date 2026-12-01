@@ -110,8 +110,8 @@ pub enum Ask {
 /// How often a card on a weak link looks for its network's other access
 /// points, and how long it keeps one it no longer hears, both in seconds,
 /// as `modules/wpa_supplicant` sets them for the machine and a test's on-off
-/// pairs set them on the running cards.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// pairs set them on the running cards (`scans.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub struct Scanning {
     pub every: u32,
     pub forget: u32,

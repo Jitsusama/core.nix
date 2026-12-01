@@ -19,9 +19,10 @@
 //! A `scanning` act sets how often every card looks for its network's
 //! other access points below -70 dBm, and how long it keeps one it no
 //! longer hears, both in seconds, on the running cards, so a test's on-off
-//! pairs need no switch (`modules/wpa_supplicant`). It holds until
-//! wpa_supplicant starts again; a network wifid gives a card after it
-//! looks as the machine is set to.
+//! pairs need no switch (`modules/wpa_supplicant`). It holds, for every
+//! card and network wifid gives wpa_supplicant after it too, until
+//! wpa_supplicant starts again, and then the machine's pair does
+//! (`scans.rs`).
 //!
 //! A roam readies the access point first, looking over its channel so the
 //! move needn't, and one wifid no longer hears, or that wpa_supplicant
