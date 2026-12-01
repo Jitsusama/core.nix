@@ -67,12 +67,16 @@ pub struct Drive {
 }
 
 /// The hour's two measures, keeping this hour's reading beside the last
-/// day's in `folder`.
+/// day's in `folder` when `keeps`, as only the hour that files does: a
+/// look by hand keeps nothing.
 #[must_use]
-pub fn hour(folder: &Path, now: i64) -> [Measure; 2] {
+pub fn hour(folder: &Path, now: i64, keeps: bool) -> [Measure; 2] {
     let file = folder.join(KEPT);
     let kept = fs::read_to_string(&file).unwrap_or_default();
     let (measures, keep) = judged(read().as_deref(), &kept, now);
+    if !keeps {
+        return measures;
+    }
     if let Err(e) = fs::write(&file, keep) {
         eprintln!("cadence: keeping the drives' reading: {e}");
     }

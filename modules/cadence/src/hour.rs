@@ -807,7 +807,7 @@ fn gather(
     all.extend(measures::clean(&text(&state_home.join(CODE_HEALTH))));
     all.extend(measures::apps::read(state_home));
     all.extend(measures::load::hour(state_home, now));
-    all.extend(measures::wear::hour(folder, now));
+    all.extend(measures::wear::hour(folder, now, keeps));
     all.extend(met::met(state_home, now));
     all.extend(measures::site::hour(state_home, now));
     // The balance service names a day's file by the date here, so read yesterday's too.
