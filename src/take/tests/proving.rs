@@ -206,6 +206,33 @@ async fn a_build_pointed_back_keeps_held_only_a_build_before_that_it_goes_back_t
     );
 }
 
+// A trial left behind a link taken away would be read by no start, and
+// a root that can't be removed is no reason to leave one.
+#[test]
+fn a_link_pointed_back_to_no_build_lets_its_trial_go_though_a_root_stays() {
+    let tern = stood();
+    // A folder that holds something is removed as no file is.
+    std::fs::create_dir_all(tern.links().join(pointed::BEFORE).join("kept"))
+        .expect("a folder in the way");
+    let path = tern.build("vvv-mycelium", true);
+    pointed::point(&tern.given.links, &path, None, true).expect("its link is pointed");
+    pointed::count(&tern.given.links).expect("its start is counted");
+    let was = pointed::read(&tern.given.links).expect("a take waits");
+    assert_eq!(was.was, None, "its node ran no build of the store before");
+    pointed::back(&tern.given.links, &was).expect("it is pointed back, whatever stays");
+    assert_eq!(tern.linked(), None, "its link is taken away");
+    assert!(
+        !beside(&tern, "mycelium.was")
+            && !beside(&tern, "mycelium.started")
+            && !beside(&tern, "mycelium.linked"),
+        "and nothing says a take waits"
+    );
+    assert!(
+        beside(&tern, "mycelium.before"),
+        "what couldn't be removed stays"
+    );
+}
+
 // A root names what it was made to hold, so one naming another build
 // than the one pointed back from is another take's, and stays.
 #[tokio::test]

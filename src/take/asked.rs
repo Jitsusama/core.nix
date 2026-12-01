@@ -192,10 +192,11 @@ mod tests {
     }
 
     // Each of these is another part of the node's to set. The wait is
-    // their sum with some slack, so one lengthened lengthens it and
-    // fails nothing here. This fails for a part left out of the sum,
-    // and for the proof of a build whose node stood alone made longer
-    // than that of one whose node stood linked, which the sum counts.
+    // their sum with its slack, so one lengthened lengthens it and
+    // fails nothing here. This fails for a part left out of the sum or
+    // counted otherwise, and for the proof of a build whose node stood
+    // alone made longer than that of one whose node stood linked, which
+    // is the proof the sum counts.
     #[test]
     fn the_wait_on_a_fact_outlasts_all_a_take_may_take_to_say_one() {
         use crate::lend::lender::LENDS_DRAIN_WITHIN;
@@ -207,11 +208,12 @@ mod tests {
         );
         let proof = LINKED_WITHIN.max(PROVEN_WITHIN);
         let longest = STOPS_WITHIN + proof + STOPS_WITHIN + REDIAL_MOST + KEEP_EVERY;
-        assert!(
-            BACK_WITHIN > longest,
+        assert_eq!(
+            BACK_WITHIN,
+            longest + SLACK,
             "a stop of the node, the longer proof of a build, a build that won't stop, the \
-             longest wait before a dial and a link's next saying come to {longest:?}, and \
-             the wait is {BACK_WITHIN:?}"
+             longest wait before a dial and a link's next saying come to {longest:?}, which \
+             the wait is with its slack"
         );
     }
 
