@@ -421,19 +421,20 @@ mod tests {
 
     // A rule of what work would rather moves it only to a folder the
     // asker's own view reaches, since that is the disk its sprout was
-    // judged on, though the node's disk has the rule's folder.
+    // judged on, though the node's disk has the rule's folder. A made-up
+    // view can't show the node's own files, so the fenced half needs
+    // bubblewrap, and where it can't run only the whole view is proved.
     #[test]
     fn an_agents_work_is_moved_by_a_rule_only_where_its_own_view_reaches() {
         let place = tempfile::tempdir().expect("a place");
         let home = place.path().canonicalize().expect("real").join("home");
         let rows = home.join("src/rows");
+        let trees = home.join("reef/trees");
         checkout(&rows);
-        fs::create_dir_all(home.join("reef/trees")).expect("the rule's folder, on the node's disk");
-        let view = place.path().join("view");
-        checkout(&view.join(rows.strip_prefix("/").expect("absolute")));
-        let procs = place.path().join("proc");
-        asking(&procs, 50, 8, Path::new("/"), &rows);
-        asking(&procs, 51, 8, &view, &view);
+        fs::create_dir_all(&trees).expect("the rule's folder, on the node's disk");
+        let procs = PathBuf::from("/proc");
+        let made_up = place.path().join("proc");
+        asking(&made_up, 50, 8, Path::new("/"), &rows);
         let declared = crate::declared::Declared {
             prefers_in: vec![crate::declared::PrefersIn {
                 folders: vec![PathBuf::from("src/rows")],
@@ -444,13 +445,12 @@ mod tests {
             }],
             ..crate::declared::Declared::default()
         };
-        let processes = Processes::Folder(procs);
-        let sprout = |pid| {
+        let sprout = |procs: &Path, pid, ticks| {
             super::super::sprouted(
                 &sprout_in(&rows),
                 By::Agent(Kind::Fence),
-                Some((pid, 8)),
-                &processes,
+                Some((pid, ticks)),
+                &Processes::Folder(procs.to_owned()),
                 &home,
                 "osprey",
                 Some(&declared),
@@ -458,13 +458,18 @@ mod tests {
             .expect("it starts")
         };
 
-        let (whole, moved) = sprout(50);
-        let (fenced, kept) = sprout(51);
+        let (whole, moved) = sprout(&made_up, 50, 8);
 
         assert_eq!(whole.start.folder, Some(PathBuf::from("reef/trees")));
         assert!(moved.is_some(), "seeing the whole disk, it's moved");
+        let Some((_fenced, pid)) = fenced(&trees, &rows) else {
+            eprintln!("bubblewrap can't make a mount view here, so the fenced half proves nothing");
+            return;
+        };
+        let ticks = asker::started(&procs, pid).expect("the fenced process has started");
+        let (hidden, kept) = sprout(&procs, pid, ticks);
         assert_eq!(
-            fenced.start.folder,
+            hidden.start.folder,
             Some(PathBuf::from("src/rows")),
             "its view hasn't the rule's folder, so it begins where it asked"
         );
