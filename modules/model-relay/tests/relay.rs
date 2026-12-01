@@ -668,6 +668,11 @@ impl Relay {
     /// `reload_of(control)`, which holds no asker's until one writes its
     /// own there, and only when asked for that unit's `ControlPID` alone.
     fn start_handing(origin: &str, roots: &Path) -> (Relay, PathBuf) {
+        Relay::start_handing_with(origin, roots, &[])
+    }
+
+    /// Starts the relay as `start_handing` does, with `more` flags.
+    fn start_handing_with(origin: &str, roots: &Path, more: &[&str]) -> (Relay, PathBuf) {
         use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().expect("a folder for the sockets");
         let socket = folder.path().join("agents.sock");
@@ -689,21 +694,16 @@ impl Relay {
             .expect("the stand-in systemctl may run");
         let control_flag = control.to_str().expect("a path in words").to_owned();
         let systemctl_flag = systemctl.to_str().expect("a path in words").to_owned();
-        let relay = Relay::start_at(
-            folder,
-            socket,
-            origin,
-            roots,
-            1,
-            &[
-                "--control-socket",
-                control_flag.as_str(),
-                "--systemctl",
-                systemctl_flag.as_str(),
-                "--unit",
-                UNIT,
-            ],
-        );
+        let mut flags = vec![
+            "--control-socket",
+            control_flag.as_str(),
+            "--systemctl",
+            systemctl_flag.as_str(),
+            "--unit",
+            UNIT,
+        ];
+        flags.extend_from_slice(more);
+        let relay = Relay::start_at(folder, socket, origin, roots, 1, &flags);
         // The control socket is bound after pi's, so it's waited on too.
         listened_at(&control, "its control socket");
         (relay, control)
@@ -860,12 +860,17 @@ impl Relay {
     /// Asks the relay to stop as systemd does, with SIGTERM, leaving it
     /// to end as it will.
     fn stop(&self) {
+        self.signal("-TERM");
+    }
+
+    /// Sends the relay the signal `kill` names as `which`, such as `-USR1`.
+    fn signal(&self, which: &str) {
         let sent = Command::new("kill")
-            .arg("-TERM")
+            .arg(which)
             .arg(self.child.id().to_string())
             .status()
             .expect("kill runs");
-        assert!(sent.success(), "the relay couldn't be sent SIGTERM");
+        assert!(sent.success(), "the relay couldn't be sent {which}");
     }
 
     /// Stops the relay and gives back all it said.
@@ -1272,6 +1277,243 @@ async fn a_body_pi_coded_goes_as_it_came_and_a_refusal_comes_back() {
             "a body pi coded went coded again or changed"
         );
     }
+}
+
+/// Whether each request the origin was handed went coded.
+fn codings(origin: &Origin) -> Vec<bool> {
+    origin
+        .handed
+        .lock()
+        .expect("the record")
+        .iter()
+        .map(|one| {
+            one.headers
+                .iter()
+                .any(|(name, _)| name == "content-encoding")
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_relay_told_not_to_code_sends_each_body_as_it_came() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (relay, lend) = Relay::start_lending(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--coding", "off"],
+    );
+    let plain = a_plain_body(4 * 1024);
+
+    let got = ask(&lend, json(&host, "/echo", plain)).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::CREATED, plain),
+        "the lend's body wasn't carried whole"
+    );
+    assert_eq!(
+        codings(&origin),
+        [false],
+        "a relay told not to code coded a body"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains("starts sending each body as it came, so none is coded"),
+        "a relay told not to code didn't say so at its start: {said}"
+    );
+}
+
+/// Asks `socket` until a body goes to `origin` coded as `coded` says,
+/// since a signal is heard a moment after it's sent.
+async fn asked_until(socket: &Path, host: &str, origin: &Origin, coded: bool) {
+    let plain = a_plain_body(4 * 1024);
+    let started = test_pace::Timed::start();
+    loop {
+        let got = ask(socket, json(host, "/echo", plain)).await;
+        assert_eq!(got.status, StatusCode::CREATED, "the body wasn't carried");
+        if codings(origin).last() == Some(&coded) {
+            return;
+        }
+        assert!(
+            started.within(LISTENS_WITHIN),
+            "the relay never went coded {coded}: it {}",
+            started.said(LISTENS_WITHIN)
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_relay_is_told_to_code_and_not_while_it_serves() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+
+    asked_until(&lend, &host, &origin, true).await;
+    relay.signal("-USR1");
+    asked_until(&lend, &host, &origin, false).await;
+    relay.signal("-USR2");
+    asked_until(&lend, &host, &origin, true).await;
+
+    let said = relay.said();
+    assert!(
+        said.contains("starts coding plain JSON bodies")
+            && said.contains("told to send each body as it came, so none is coded")
+            && said.contains("told to code plain bodies again"),
+        "the relay didn't say what it coded at its start and each change: {said}"
+    );
+}
+
+/// Starts a relay handing over with `set` flags, sends it `signal` when
+/// there's one, hands it over to a build given `new` flags, and says
+/// whether the new build's first body went coded, and all both said.
+async fn coded_after_a_hand_over(
+    set: &[&str],
+    signal: Option<&str>,
+    new: &[&str],
+) -> (bool, String) {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) =
+        Relay::start_handing_with(&format!("https://{host}"), &origin.roots, set);
+    let set_plain = set.windows(2).any(|pair| pair == ["--coding", "off"]);
+    asked_until(&relay.socket, &host, &origin, !set_plain).await;
+    if let Some(signal) = signal {
+        relay.signal(signal);
+        asked_until(&relay.socket, &host, &origin, signal == "-USR2").await;
+    }
+
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        new,
+        true,
+    )
+    .await;
+    let Some(successor) = successor else {
+        panic!("the hand-over wasn't taken: {}", said_of(&handed));
+    };
+    let before = codings(&origin).len();
+    let next = ask(&relay.socket, json(&host, "/echo", a_plain_body(4 * 1024))).await;
+    assert_eq!(
+        next.status,
+        StatusCode::CREATED,
+        "the new build didn't carry the next ask"
+    );
+    let coded = codings(&origin).get(before).copied();
+    let left = relay.left_within(SAYS_WITHIN);
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay handed over didn't leave cleanly: {left:?}"
+    );
+    drop(successor);
+    let Some(coded) = coded else {
+        panic!("the new build's body never reached the origin");
+    };
+    (coded, relay.said())
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_to_a_changed_setting_starts_as_the_setting_says() {
+    let (coded, said) =
+        coded_after_a_hand_over(&["--coding", "off"], None, &["--coding", "on"]).await;
+
+    assert!(
+        coded,
+        "a build whose setting changed to coding kept the old build's plain: {said}"
+    );
+    assert!(
+        said.contains("starts coding plain JSON bodies\n"),
+        "the new build didn't say it starts coding, as its own setting: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_keeps_coding_turned_on_over_a_plain_setting() {
+    let (coded, said) =
+        coded_after_a_hand_over(&["--coding", "off"], Some("-USR2"), &["--coding", "off"]).await;
+
+    assert!(
+        coded,
+        "a relay told to code handed a plain build over: {said}"
+    );
+    assert!(
+        said.contains("starts coding plain JSON bodies, as the build it took over from was told"),
+        "the new build didn't say it codes as it was handed: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_to_a_build_with_no_word_for_coding_tells_it_nothing() {
+    let (coded, said) = coded_after_a_hand_over(&[], Some("-USR1"), &[]).await;
+
+    assert!(
+        coded && !said.contains("--told-coding") && !said.contains("was told"),
+        "a build whose words hold no --coding was told what to code: {said}"
+    );
+}
+
+/// A relay told to send bodies as they came hands its new build the same
+/// while its setting stays as it was, so a plain hour holds across a
+/// switch; and the new build, its sockets taken over, hears its next
+/// telling.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_keeps_what_the_relay_was_told_to_code() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+    asked_until(&relay.socket, &host, &origin, true).await;
+    relay.signal("-USR1");
+    asked_until(&relay.socket, &host, &origin, false).await;
+
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &["--coding", "on"],
+        true,
+    )
+    .await;
+    let Some(successor) = successor else {
+        panic!("the hand-over wasn't taken: {}", said_of(&handed));
+    };
+    let before = codings(&origin).len();
+    let next = ask(&relay.socket, json(&host, "/echo", a_plain_body(4 * 1024))).await;
+
+    assert_eq!(
+        next.status,
+        StatusCode::CREATED,
+        "the new build didn't carry the next ask"
+    );
+    assert_eq!(
+        codings(&origin).get(before),
+        Some(&false),
+        "the new build coded what the relay it took over from was told to send as it came"
+    );
+    let told = Command::new("kill")
+        .arg("-USR2")
+        .arg(successor.0.to_string())
+        .status()
+        .expect("kill runs");
+    assert!(told.success(), "the new build couldn't be sent SIGUSR2");
+    asked_until(&relay.socket, &host, &origin, true).await;
+    let left = relay.left_within(SAYS_WITHIN);
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay handed over didn't leave cleanly: {left:?}"
+    );
+    drop(successor);
+    let said = relay.said();
+    assert!(
+        said.contains(
+            "starts sending each body as it came, so none is coded, as the build it took over \
+             from was told"
+        ) && said.contains("told to code plain bodies again"),
+        "the new build didn't say what it started coding and its change: {said}"
+    );
 }
 
 #[tokio::test(flavor = "current_thread")]

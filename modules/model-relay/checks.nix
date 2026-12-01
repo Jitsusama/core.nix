@@ -65,7 +65,8 @@ onLinux {
   # lend's socket beside pi's is the account's alone too, handed the same
   # relay under the name its source tells it apart by, and so is the one
   # it's asked to hand over on. A switch reloads it, and the reload runs
-  # the same build and flags as its start, asking it to hand over.
+  # the same build and flags as its start, asking it to hand over. It
+  # codes plain bodies unless its machine says not to.
   model-relay-runs-in-background-slice =
     let
       named = account (bareNixos [
@@ -75,6 +76,27 @@ onLinux {
         }
       ]);
       bare = account workstation;
+      # One told not to code bodies starts sending each as it came.
+      plainly = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.sharedModules = [
+            {
+              jitsusama.model-relay = {
+                origin = "https://models.example";
+                codesBodies = false;
+              };
+            }
+          ];
+        }
+      ]);
+      codes =
+        account:
+        lib.match ".* --coding ([a-z]+) .*" (
+          lib.concatStringsSep " " (
+            lib.toList account.systemd.user.services.model-relay-agents.Service.ExecStart
+          )
+        );
       listens = named.systemd.user.sockets.model-relay-agents.Socket;
       lends = named.systemd.user.sockets.model-relay-lend.Socket;
       controls = named.systemd.user.sockets.model-relay-control.Socket;
@@ -147,7 +169,7 @@ onLinux {
       needs = lib.toInt (lib.head drain) + lib.toInt (lib.head goodbyes) + spare;
     in
     holds "model-relay-runs-in-background-slice"
-      "model-relay is installed where no origin is named, lets other accounts ask, leaves its socket behind, hands the relay no lend's or control's socket by its source's name, runs without its socket or outside background.slice, forwards somewhere other than the origin named, sees more of the machine than its origin needs, is restarted by a switch, isn't reloaded as a hand-over to the build and flags it starts with, can't tell systemd its new main process, waits on its answers once stopped past what its stop timeout leaves for its goodbyes, keeps no more connections than its source's default or more than it takes, or doesn't tell pi where it is."
+      "model-relay is installed where no origin is named, lets other accounts ask, leaves its socket behind, hands the relay no lend's or control's socket by its source's name, runs without its socket or outside background.slice, forwards somewhere other than the origin named, sees more of the machine than its origin needs, is restarted by a switch, isn't reloaded as a hand-over to the build and flags it starts with, can't tell systemd its new main process, waits on its answers once stopped past what its stop timeout leaves for its goodbyes, keeps no more connections than its source's default or more than it takes, doesn't code bodies by default and send them as they came when told not to, or doesn't tell pi where it is."
       (
         !(bare.systemd.user.sockets ? model-relay-agents)
         && !(bare.systemd.user.sockets ? model-relay-lend)
@@ -226,6 +248,8 @@ onLinux {
             "AF_INET6"
           ]
         && service.SystemCallArchitectures or null == "native"
+        && codes named == [ "on" ]
+        && codes plainly == [ "off" ]
         && named.systemd.user.sessionVariables.PI_PROXY_RELAY == "\${XDG_RUNTIME_DIR}/model-relay"
       );
 }

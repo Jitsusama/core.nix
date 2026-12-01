@@ -6,5 +6,6 @@
   them, sees of the runtime folder only systemd's notify socket, the user manager's own and its
   control socket, is told the systemctl that names its reload, stops waiting on its answers in
   time to leave before its stop timeout, keeps more connections than its default and no more
-  than it takes, and tells every pi where to find it
+  than it takes, codes plain bodies unless its machine says not to, and tells every pi where to
+  find it
 ''
