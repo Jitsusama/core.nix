@@ -32,7 +32,7 @@ use super::pieces::{PIECE, Pieces, Staged};
 use super::settle::{Merge, Settled, State, settle};
 use super::tree::{Place, Quest, Shared, content, may_name};
 use super::watch::Watch;
-use super::{journey, log};
+use super::{journey, log, said};
 use crate::gate::{self, Gates, Refused};
 use crate::group::Group;
 use crate::record::Intent;
@@ -711,7 +711,7 @@ impl Exchange {
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
         if let Err(error) = pieces.clear() {
-            eprintln!("couldn't clear what an earlier link to {other} left staged: {error}");
+            said!("couldn't clear what an earlier link to {other} left staged: {error}");
         }
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
@@ -877,7 +877,7 @@ impl Exchange {
         } else {
             "a quest of this machine's it wasn't given"
         };
-        eprintln!("{}", untaken_quest(&self.other, id, given));
+        said!("{}", untaken_quest(&self.other, id, given));
         false
     }
 
@@ -969,7 +969,7 @@ impl Exchange {
             }
             Ok(Staged::Astray) => Vec::new(),
             Err(error) => {
-                eprintln!("gate: staging {key} of {id} from {}: {error}", self.other);
+                said!("gate: staging {key} of {id} from {}: {error}", self.other);
                 self.gate_refused(id, key, Refused::Write);
                 Vec::new()
             }
@@ -1005,7 +1005,7 @@ impl Exchange {
         match gate::take(&self.places.scratch, id, key, body) {
             Ok(_) => {
                 self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
-                eprintln!("gate: took {key} of {id} from {}, a worker", self.other);
+                said!("gate: took {key} of {id} from {}, a worker", self.other);
             }
             Err(why) => self.gate_refused(id, key, why),
         }
@@ -1015,7 +1015,7 @@ impl Exchange {
     /// worker, and lets its ask go.
     fn gate_refused(&mut self, id: &str, key: &str, why: Refused) {
         self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
-        eprintln!("{}", gate_refusal(key, id, &self.other, &why.to_string()));
+        said!("{}", gate_refusal(key, id, &self.other, &why.to_string()));
     }
 
     /// Keeps what this end's worker said it holds of `id`, a quest it was
@@ -1178,7 +1178,7 @@ impl Exchange {
                 re: None,
                 realm: None,
             }),
-            None => eprintln!("{text} (its sessions' group couldn't be read, so none was told)"),
+            None => said!("{text} (its sessions' group couldn't be read, so none was told)"),
         }
     }
 
@@ -1241,12 +1241,12 @@ impl Exchange {
         let scratch = self.places.scratch.join(id);
         match take_away_keeping_aside(&scratch, self.users.as_ref()) {
             Removal::Removed => {
-                eprintln!("{id} has ended, so its scratch here is taken away");
+                said!("{id} has ended, so its scratch here is taken away");
             }
             Removal::Kept(kept) => {
                 let kept: Vec<String> =
                     kept.iter().map(|path| path.display().to_string()).collect();
-                eprintln!(
+                said!(
                     "{id} has ended, so its scratch here is taken away, but for this machine's own copies moved aside before it was shared, kept at {}",
                     kept.join(", ")
                 );
@@ -1258,7 +1258,7 @@ impl Exchange {
                 return false;
             }
             Removal::Stuck(error) => {
-                eprintln!(
+                said!(
                     "{id} has ended, but its scratch at {} couldn't be taken away: {error}",
                     scratch.display()
                 );
@@ -1294,7 +1294,7 @@ impl Exchange {
             }
             Err(error) if turns.is_empty() => Err(error),
             Err(error) => {
-                eprintln!("sharing quests with {}: {error}", self.other);
+                said!("sharing quests with {}: {error}", self.other);
                 Ok(turns)
             }
         }
@@ -1596,7 +1596,7 @@ impl Exchange {
         self.unanswered.retain(|(quest, _)| quest != id);
         self.watch.forget(id);
         self.above_again = true;
-        eprintln!("{id} {why}, so it is shared no longer");
+        said!("{id} {why}, so it is shared no longer");
         Ok(())
     }
 
@@ -1688,7 +1688,7 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Want { quest, .. } if !self.serves(&quest) => {
-                eprintln!("{}", unserved_want(&self.other, &quest));
+                said!("{}", unserved_want(&self.other, &quest));
                 Ok(Vec::new())
             }
             // What a worker says of a quest withheld from it is let be, as
@@ -1712,7 +1712,7 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Want { quest, file, .. } if self.worker && gate::withheld(&file) => {
-                eprintln!("{}", withheld_want(&self.other, &file, &quest));
+                said!("{}", withheld_want(&self.other, &file, &quest));
                 Ok(Vec::new())
             }
             Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
@@ -1845,7 +1845,7 @@ impl Exchange {
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)
         {
-            eprintln!(
+            said!(
                 "{id} has ended here, and {} {why}, so this machine's record of it stays \
                  where it is",
                 self.other
@@ -2030,7 +2030,7 @@ impl Exchange {
     /// for `error`, and counts it [`Exchange::refused`], so nothing more of
     /// it is taken up until it is tried again.
     fn refuse(&mut self, id: &str, error: &io::Error) {
-        eprintln!(
+        said!(
             "{id}, which {} shares, isn't taken up: {error}; the rest are, and it's tried again later",
             self.other
         );
@@ -2155,7 +2155,7 @@ impl Exchange {
                 continue;
             };
             if self.cloning.start(&folder, clone)? {
-                eprintln!(
+                said!(
                     "cloning {} into {} for {id}, as {} holds it",
                     clone.remote,
                     folder.display(),
@@ -2183,7 +2183,7 @@ impl Exchange {
         let kept = root.join(&stamp).join(id).join(name);
         let moved = aside(folder, &kept, &root, &stamp, self.mover.as_ref())?;
         if moved == kept {
-            eprintln!(
+            said!(
                 "moved this machine's copy of {id}'s {name} aside to {}",
                 moved.display()
             );
@@ -2199,7 +2199,7 @@ impl Exchange {
                 "it is kept when the quest ends and the rest of its scratch is taken away, \
                  though concluding the quest here takes it with the rest"
             };
-            eprintln!(
+            said!(
                 "moved this machine's copy of {id}'s {name} aside to {}, beside it, as mycelium's own folder is on another filesystem; {kept}",
                 moved.display()
             );
@@ -2411,7 +2411,7 @@ impl Exchange {
             .collect();
         if !gone.is_empty() {
             let quests: BTreeSet<&str> = gone.iter().map(|(quest, _)| quest.as_str()).collect();
-            eprintln!(
+            said!(
                 "{} files asked of {} went unanswered for {}s, first {}, so the next of {} are \
                  asked in their place",
                 gone.len(),
@@ -2663,7 +2663,7 @@ impl Exchange {
             }
             Err(error) if next.is_empty() => Err(error),
             Err(error) => {
-                eprintln!("sharing quests with {}: {error}", self.other);
+                said!("sharing quests with {}: {error}", self.other);
                 Ok(next)
             }
         }
