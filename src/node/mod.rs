@@ -18490,6 +18490,11 @@ esac
         fs::create_dir(&carries).expect("a folder where the carries are read");
         let why = shared.carried_away().expect_err("they can't be read");
         assert!(shared.unreadable.first(&why), "a start says it: {why}");
+        shared.carried_away().expect_err("they still can't be read");
+        assert!(
+            !shared.unreadable.first(&why),
+            "a failed read in a row stays quiet: {why}"
+        );
         fs::remove_dir(&carries).expect("the folder goes");
         shared.carried_away().expect("they read");
         assert!(
