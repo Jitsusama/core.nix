@@ -845,7 +845,7 @@ fn held_nearby(machine: &there::Nearby, scratch: &Path) -> bool {
     let read = || there::load_of(machine, scratch, "ssh");
     match mac::room_held(&machine.host, &read, mac::settle()) {
         Ok(room) => {
-            if let Some(why) = nearby_held() {
+            if let Some(why) = mac_held() {
                 eprintln!(
                     "nix-offload: {room}, but machines nearby are held now ({why}), so it's \
                      sent none of what it was to take"
@@ -882,7 +882,8 @@ fn nearby() -> Vec<there::Nearby> {
 /// beside what only a machine nearby builds and none can now, owed, which
 /// is said. Held machines are sent nothing ([`nearby_held`]), but what
 /// only they build is still theirs, owed, rather than sent to a lent
-/// builder that can't build it.
+/// builder that can't build it. A run its grant lets past the hold is sent
+/// to a Mac alone ([`mac_held`]), every other machine nearby held still.
 fn parted_nearby<'a>(
     asked: &there::Asked,
     nearby: &'a [there::Nearby],
@@ -892,13 +893,32 @@ fn parted_nearby<'a>(
     Vec<String>,
 ) {
     let held = nearby_held().filter(|_| !nearby.is_empty());
-    if let Some(why) = &held {
-        eprintln!("nix-offload: machines nearby are held ({why}), so none is sent anything");
-    }
-    let sendable = if held.is_some() { &[][..] } else { nearby };
-    let (near, left) = there::shared(asked, sendable, |machine| {
+    // The grant is read only when a hold stands and a machine is nearby.
+    let macs_held = held.as_ref().and_then(|_| mac_held());
+    let sendable: Vec<there::Nearby> = match (&held, &macs_held) {
+        (None, _) => nearby.to_vec(),
+        (Some(_), None) => nearby
+            .iter()
+            .filter(|machine| machine.is_mac())
+            .cloned()
+            .collect(),
+        // Said as a Mac's hold, so a refused grant says why.
+        (Some(_), Some(why)) => {
+            eprintln!("nix-offload: machines nearby are held ({why}), so none is sent anything");
+            Vec::new()
+        }
+    };
+    let (near, left) = there::shared(asked, &sendable, |machine| {
         machines::nearby_answers(&machine.address, &machine.host)
     });
+    // Each part named by the machine nearby it was parted from.
+    let near = near
+        .into_iter()
+        .filter_map(|(machine, part)| {
+            let listed = nearby.iter().find(|listed| *listed == machine)?;
+            Some((listed, part))
+        })
+        .collect();
     let (left, owed) = there::owed(left, nearby, &this_system());
     if !owed.is_empty() && held.is_some() {
         eprintln!(
@@ -923,13 +943,106 @@ fn parted_nearby<'a>(
 /// skipped, for the net to run once it's gone. It's read as a run parts
 /// its work and again once a Mac's room has held ([`held_nearby`]), so a
 /// part already past that second read, waiting for a turn to send or for
-/// its turn on the machine itself, still builds there.
-/// From 21:54 on 30 November,
-/// under velocity's hold on a Mac's builds, four changed-checks runs from
-/// peers' trees each sent a Mac 29 checks, since only the net's own runs
-/// kept to the hold, by a file of its own.
+/// its turn on the machine itself, still builds there. From 21:54 on 30
+/// November, under velocity's hold on a Mac's builds, four changed-checks
+/// runs from peers' trees each sent a Mac 29 checks, since only the net's
+/// own runs kept to the hold, by a file of its own. A grant lets one run
+/// past it to a Mac alone ([`mac_held`]); evaluators and every other
+/// machine nearby stay held by this.
 fn nearby_held() -> Option<String> {
     held_under(env::var_os("XDG_STATE_HOME"), env::var_os("HOME"))
+}
+
+/// Why a Mac nearby is held for this run, when it is: the hold on machines
+/// nearby ([`nearby_held`]), unless this run carries the key its grant
+/// names ([`granted_by`]), which lets it past the hold to a Mac alone,
+/// still held to the Mac's room ([`held_nearby`]). Every other run is held
+/// still: at 07:29 on 1 December a hold lifted for one run let another
+/// session's run past it too.
+fn mac_held() -> Option<String> {
+    let held = nearby_held()?;
+    let grant = state_folder(env::var_os("XDG_STATE_HOME"), env::var_os("HOME"))
+        .map(|state| state.join(GRANTED));
+    match grant.map(|grant| granted_by(&grant, env::var_os(GRANT).as_deref(), now())) {
+        Some(Ok(until)) => {
+            static SAID: std::sync::Once = std::sync::Once::new();
+            SAID.call_once(|| {
+                eprintln!(
+                    "nix-offload: machines nearby are held ({held}), but this run's grant lets \
+                     it past the hold until {}, still to their room",
+                    clock(until)
+                );
+            });
+            None
+        }
+        Some(Err(Some(refused))) => Some(format!("{held}, and {refused}")),
+        Some(Err(None)) | None => Some(held),
+    }
+}
+
+/// What a run carries to be let past the hold on machines nearby: the key
+/// the grant beside the hold names ([`granted_by`]).
+pub const GRANT: &str = "NIX_OFFLOAD_MAC_GRANT";
+
+/// The grant beside the hold, in the state folder: a key and the time it
+/// ends, which the hold's owner writes for one run and removes once it
+/// ends.
+const GRANTED: &str = "nix-offload/nearby-granted";
+
+/// The fewest characters a grant's key has, so no key is guessed.
+const KEY_AT_LEAST: usize = 32;
+
+/// The longest a grant may run from when it's read: one run's comparison
+/// takes minutes, so a grant left behind, or written with no end in
+/// sight, lets nothing past for long.
+const GRANTED_AT_MOST: Duration = Duration::from_hours(2);
+
+/// When the grant at `grant` lets a run carrying `key` past the hold at
+/// `at`, in seconds since the epoch: `Ok` with when it ends, `Err(None)`
+/// when the run carries no key, or `Err` saying why the key it carries
+/// isn't let past. Velocity's ruling of 1 December has a grant name one
+/// run: that morning a hold lifted for one run let another session's run
+/// past it too, which sent a Mac 30 checks no grant covered. The grant
+/// says `KEY UNTIL` on its first line, read as the hold is ([`read_held`]),
+/// and a short key, another's or one past its time is refused.
+fn granted_by(grant: &Path, key: Option<&std::ffi::OsStr>, at: u64) -> Result<u64, Option<String>> {
+    let key = key.ok_or(None)?;
+    let key = key
+        .to_str()
+        .filter(|key| key.len() >= KEY_AT_LEAST && key.chars().all(|c| c.is_ascii_alphanumeric()))
+        .ok_or_else(|| {
+            Some(format!(
+                "{GRANT} isn't a key of {KEY_AT_LEAST} letters and digits at least"
+            ))
+        })?;
+    let said = match read_held(grant) {
+        Ok(Some(said)) => said,
+        Ok(None) => return Err(Some(format!("no grant is there for {GRANT}'s key"))),
+        Err(why) => return Err(Some(format!("the grant {why}"))),
+    };
+    let mut words = said.lines().next().unwrap_or_default().split_whitespace();
+    let (Some(named), Some(until), None) = (words.next(), words.next(), words.next()) else {
+        return Err(Some(
+            "the grant doesn't say a key and when it ends".to_owned(),
+        ));
+    };
+    let until: u64 = until
+        .parse()
+        .map_err(|_| Some("the grant doesn't say when it ends".to_owned()))?;
+    if named != key {
+        return Err(Some(format!("the grant names another run than {GRANT}'s")));
+    }
+    if until <= at {
+        return Err(Some(format!("the grant ended at {}", clock(until))));
+    }
+    if until - at > GRANTED_AT_MOST.as_secs() {
+        return Err(Some(format!(
+            "the grant ends at {}, more than {} hours on, longer than one run takes",
+            clock(until),
+            GRANTED_AT_MOST.as_secs() / 3600
+        )));
+    }
+    Ok(until)
 }
 
 /// Why machines nearby are held, given `XDG_STATE_HOME` and `HOME` as
@@ -938,9 +1051,7 @@ fn nearby_held() -> Option<String> {
 /// a relative one would name a hold beside wherever this runs, where none
 /// would be found, so with neither it holds.
 fn held_under(state_home: Option<OsString>, home: Option<OsString>) -> Option<String> {
-    let absolute =
-        |path: Option<OsString>| path.map(PathBuf::from).filter(|path| path.is_absolute());
-    match absolute(state_home).or_else(|| absolute(home).map(|home| home.join(".local/state"))) {
+    match state_folder(state_home, home) {
         Some(state) => held_by(&state.join("nix-offload/nearby-held")),
         None => Some(
             "the hold on machines nearby can't be found, since neither XDG_STATE_HOME nor HOME \
@@ -950,34 +1061,54 @@ fn held_under(state_home: Option<OsString>, home: Option<OsString>) -> Option<St
     }
 }
 
+/// The state folder, as XDG says, from an absolute `state_home`, else
+/// `.local/state` in an absolute `home`, or none from neither.
+fn state_folder(state_home: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
+    let absolute =
+        |path: Option<OsString>| path.map(PathBuf::from).filter(|path| path.is_absolute());
+    absolute(state_home).or_else(|| absolute(home).map(|home| home.join(".local/state")))
+}
+
 /// Why the hold at `hold` holds, or none when there's no file there. Only
 /// a hold that's plainly not there lets machines build: one that can't be
 /// looked at or read, or isn't a plain file, which a read could wait on
-/// for ever, holds still, saying why. What it says is read only so far.
+/// for ever, holds still, saying why ([`read_held`]).
 fn held_by(hold: &Path) -> Option<String> {
-    use std::io::Read;
-    const SAID_AT_MOST: u64 = 4096;
-    let shown = hold.display();
-    let file = match fs::symlink_metadata(hold) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
-        Err(error) => return Some(format!("{shown} can't be looked at ({error}), so it holds")),
-        Ok(file) => file,
+    let said = match read_held(hold) {
+        Ok(None) => return None,
+        Ok(Some(said)) => said,
+        Err(why) => return Some(format!("{why}, so it holds")),
     };
-    if !file.is_file() {
-        return Some(format!("{shown} isn't a plain file, so it holds"));
-    }
-    let mut said = String::new();
-    let read =
-        fs::File::open(hold).and_then(|opened| opened.take(SAID_AT_MOST).read_to_string(&mut said));
-    if let Err(error) = read {
-        return Some(format!("{shown} can't be read ({error}), so it holds"));
-    }
+    let shown = hold.display();
     let why = said.trim();
     Some(if why.is_empty() {
         format!("{shown} says no why")
     } else {
         why.to_owned()
     })
+}
+
+/// What the file at `path` says, read only so far, or none when it's
+/// plainly not there; or why it can't be read: it can't be looked at or
+/// read, or isn't a plain file, which a read could wait on for ever, or a
+/// link, which would read a file its owner didn't write.
+fn read_held(path: &Path) -> Result<Option<String>, String> {
+    use std::io::Read;
+    const SAID_AT_MOST: u64 = 4096;
+    let shown = path.display();
+    let file = match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("{shown} can't be looked at ({error})")),
+        Ok(file) => file,
+    };
+    if !file.is_file() {
+        return Err(format!("{shown} isn't a plain file"));
+    }
+    let mut said = String::new();
+    let read =
+        fs::File::open(path).and_then(|opened| opened.take(SAID_AT_MOST).read_to_string(&mut said));
+    read.map_err(|error| format!("{shown} can't be read ({error})"))?;
+    Ok(Some(said))
 }
 
 /// This same program, to run again (`program`).
@@ -2317,7 +2448,7 @@ fn held_for_a_mac(arguments: &[String]) -> Option<Failure> {
     }
     // Read before any Mac is asked whether it answers, since a held one
     // is asked nothing.
-    if let Some(why) = nearby_held() {
+    if let Some(why) = mac_held() {
         return Some(ended::backs_off(
             left_unbuilt(),
             format!(
@@ -2446,7 +2577,7 @@ fn on_a_mac(arguments: &[String], folder: &Path, waiting: there::Waiting) -> OnA
     if there::lent_only() {
         return skipped("--lent-only keeps the change off a Mac nearby".to_owned());
     }
-    if let Some(why) = nearby_held() {
+    if let Some(why) = mac_held() {
         return skipped(format!("machines nearby are held ({why})"));
     }
     let answering =
@@ -4890,13 +5021,25 @@ fn now() -> u64 {
 
 /// The local time now, in the zone TZ names.
 fn local() -> libc::tm {
-    let now = libc::time_t::try_from(now()).unwrap_or(0);
+    local_at(now())
+}
+
+/// The local time at `at`, in seconds since the epoch, in the zone TZ
+/// names.
+fn local_at(at: u64) -> libc::tm {
+    let at = libc::time_t::try_from(at).unwrap_or(0);
     // SAFETY: localtime_r writes only the tm it's given.
     unsafe {
         let mut tm = std::mem::zeroed();
-        libc::localtime_r(&raw const now, &raw mut tm);
+        libc::localtime_r(&raw const at, &raw mut tm);
         tm
     }
+}
+
+/// `at`, in seconds since the epoch, as the local clock says it.
+fn clock(at: u64) -> String {
+    let tm = local_at(at);
+    format!("{:02}:{:02}", tm.tm_hour, tm.tm_min)
 }
 
 fn into_day() -> u32 {
@@ -5024,6 +5167,137 @@ mod tests {
             held_by(&pipe),
             Some(unplain(&pipe)),
             "a pipe as the hold let machines build"
+        );
+    }
+
+    // Velocity's ruling of 1 December: a grant names one run, since a
+    // hold lifted for one run that morning let another session's past it.
+    #[test]
+    fn a_grant_lets_past_the_hold_only_the_run_carrying_its_key_in_its_time() {
+        let folder = tempfile::tempdir().unwrap();
+        let grant = folder.path().join("nearby-granted");
+        let key = "k".repeat(KEY_AT_LEAST);
+        let carried = |key: &str| Some(std::ffi::OsString::from(key));
+        let granted = |key: Option<OsString>, at| granted_by(&grant, key.as_deref(), at);
+        assert_eq!(
+            granted(None, 100),
+            Err(None),
+            "a run carrying no key wasn't held, saying nothing of a grant"
+        );
+        assert!(
+            granted(carried(&key), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("no grant is there"))),
+            "a key with no grant beside the hold was let past it"
+        );
+
+        fs::write(&grant, format!("{key} 200\n")).unwrap();
+        assert_eq!(
+            granted(carried(&key), 100),
+            Ok(200),
+            "the run its grant names was held"
+        );
+        assert!(
+            granted(carried(&key), 200)
+                .is_err_and(|why| why.is_some_and(|why| why.starts_with("the grant ended at "))),
+            "a grant was let past the hold at the time it ends"
+        );
+        let another = "j".repeat(KEY_AT_LEAST);
+        assert!(
+            granted(carried(&another), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("names another run"))),
+            "a run carrying another key was let past the hold"
+        );
+
+        // Round -000006's B: a grant runs two hours at most from when it's
+        // read, so one left behind, or with no end in sight, lets nothing past.
+        let most = GRANTED_AT_MOST.as_secs();
+        fs::write(&grant, format!("{key} {}\n", 100 + most)).unwrap();
+        assert_eq!(
+            granted(carried(&key), 100),
+            Ok(100 + most),
+            "a grant of two hours was held"
+        );
+        fs::write(&grant, format!("{key} {}\n", 101 + most)).unwrap();
+        assert!(
+            granted(carried(&key), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("longer than one run"))),
+            "a grant of more than two hours was let past the hold"
+        );
+
+        // Round -000006's H: a key of other than letters and digits is refused.
+        let dashed = format!("{}-", "k".repeat(KEY_AT_LEAST));
+        fs::write(&grant, format!("{dashed} 200\n")).unwrap();
+        assert!(
+            granted(carried(&dashed), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a key"))),
+            "a key with a dash was let past the hold"
+        );
+
+        // A key short enough to guess is refused, even when the grant names it.
+        let short = "k".repeat(KEY_AT_LEAST - 1);
+        fs::write(&grant, format!("{short} 200\n")).unwrap();
+        assert!(
+            granted(carried(&short), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a key"))),
+            "a short key was let past the hold"
+        );
+        for said in [
+            format!("{key}\n"),
+            format!("{key} soon\n"),
+            format!("{key} 200 more\n"),
+        ] {
+            fs::write(&grant, &said).unwrap();
+            assert!(
+                granted(carried(&key), 100).is_err(),
+                "a grant saying {said:?} let the run past the hold"
+            );
+        }
+
+        // A grant behind a link, which its owner may not have written, lets nothing past.
+        let elsewhere = folder.path().join("elsewhere");
+        fs::write(&elsewhere, format!("{key} 200\n")).unwrap();
+        fs::remove_file(&grant).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &grant).unwrap();
+        assert!(
+            granted(carried(&key), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a plain file"))),
+            "a grant behind a link let the run past the hold"
+        );
+    }
+
+    // Round -000011's B: a key the grant's starts, ends or holds, or one
+    // only its case apart, names another run: the grant's is longer than a
+    // key must be, so its prefix is a key in itself.
+    #[test]
+    fn a_grant_lets_past_the_hold_no_key_but_its_own_however_near() {
+        let folder = tempfile::tempdir().unwrap();
+        let grant = folder.path().join("nearby-granted");
+        let key = "k".repeat(KEY_AT_LEAST);
+        let carried = |key: &str| Some(std::ffi::OsString::from(key));
+        let granted = |key: Option<OsString>, at| granted_by(&grant, key.as_deref(), at);
+        let long = format!("{key}m");
+        fs::write(&grant, format!("{long} 200\n")).unwrap();
+        for near in [
+            format!("{long}x"),
+            format!("x{long}"),
+            long[1..].to_owned(),
+            key.clone(),
+            long.to_uppercase(),
+        ] {
+            assert!(
+                granted(carried(&near), 100)
+                    .is_err_and(|why| why.is_some_and(|why| why.contains("names another run"))),
+                "a run carrying {near:?} was let past a grant naming {long:?}"
+            );
+        }
+        // Round -000011's F14: a key shaped as mac-grant.sh writes one, 48
+        // letters and digits of base32, is taken.
+        let written = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOP";
+        fs::write(&grant, format!("{written} 200\n")).unwrap();
+        assert_eq!(
+            granted(carried(written), 100),
+            Ok(200),
+            "a key as mac-grant.sh writes it was refused"
         );
     }
 

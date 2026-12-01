@@ -9,7 +9,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// How `there` asks Nix for a build, wherever it runs: with the hour of
 /// silence after which Nix fails it (`there::SILENT_LONGEST`).
@@ -330,7 +330,10 @@ fn there_command(bin: &Path, offload: &Path, state: &Path) -> Command {
         .envs(no_vm_builders(state))
         .env("XDG_RUNTIME_DIR", state)
         .env("XDG_STATE_HOME", state)
-        .env("XDG_CONFIG_HOME", state);
+        .env("XDG_CONFIG_HOME", state)
+        // Round -000016's B: a grant's key from the shell running the
+        // tests never reaches one; a test that wants one gives its own.
+        .env_remove("NIX_OFFLOAD_MAC_GRANT");
     command
 }
 
@@ -2470,6 +2473,9 @@ struct Asking {
     held_as_asked: Option<&'static str>,
     /// How ssh ends a build that fails, as `build-fails` says, when not 3.
     fails_as: Option<&'static str>,
+    /// The key the grant beside the hold names, ending ten minutes on, and
+    /// the key the run carries, if any.
+    grant: Option<(&'static str, Option<&'static str>)>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2493,6 +2499,7 @@ impl Default for Asking {
             system: "aarch64-darwin",
             held_as_asked: None,
             fails_as: None,
+            grant: None,
         }
     }
 }
@@ -2547,11 +2554,10 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let config = folder.path().join("config/nix-offload");
     fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} {}\n", listening.local_addr().unwrap(), asking.nearby),
-    )
-    .unwrap();
+    // Each machine nearby, one a line, answers at the one address.
+    let address = listening.local_addr().unwrap();
+    let listed = asking.nearby.replace('\n', &format!("\n{address} "));
+    fs::write(config.join("nearby"), format!("{address} {listed}\n")).unwrap();
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
     if !asking.here {
@@ -2568,6 +2574,24 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     if let Some(why) = asking.held {
         fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
         fs::write(folder.path().join("nix-offload/nearby-held"), why).unwrap();
+    }
+    // A key from whatever runs the tests never reaches the run.
+    command.env_remove("NIX_OFFLOAD_MAC_GRANT");
+    if let Some((named, key)) = asking.grant {
+        let until = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 600;
+        fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
+        fs::write(
+            folder.path().join("nix-offload/nearby-granted"),
+            format!("{named} {until}\n"),
+        )
+        .unwrap();
+        if let Some(key) = key {
+            command.env("NIX_OFFLOAD_MAC_GRANT", key);
+        }
     }
     let mac = format!("checks.{}.a", asking.system);
     let ran = command
@@ -2721,6 +2745,99 @@ fn a_held_mac_nearby_is_sent_nothing_nor_asked_its_room() {
             && !named.given.contains("checks.aarch64-darwin.a"),
         "Linux's check didn't go to the lent builder, or the Mac's did: {}",
         named.given
+    );
+}
+
+/// A grant's key, as long as a grant's key must be.
+const KEY: &str = "0123456789abcdef0123456789abcdef";
+
+// Velocity's ruling of 1 December: a grant names one run. That morning a
+// hold lifted for one run let another session's run past it too, which
+// sent a Mac 30 checks no grant covered.
+#[test]
+fn a_held_mac_nearby_takes_the_run_its_grant_names_alone() {
+    let named = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some((KEY, Some(KEY))),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert!(
+        said.contains("but this run's grant lets it past the hold until "),
+        "it didn't say the grant let it past the hold: {said}"
+    );
+    assert_eq!(
+        named.asked, "mac\nmac\n",
+        "the granted run didn't read the Mac's room as any run does: {said}"
+    );
+    assert!(
+        named
+            .to("mac")
+            .iter()
+            .any(|sent| sent.contains("nix build") && sent.contains("checks.aarch64-darwin.a")),
+        "the granted run's Mac part wasn't sent the Mac: {said}"
+    );
+    assert_eq!(
+        named.ran.status.code(),
+        Some(0),
+        "the granted run failed: {said}"
+    );
+
+    let another = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some(("fedcba9876543210fedcba9876543210", Some(KEY))),
+        ..Asking::default()
+    });
+    let said = &another.said;
+    assert!(
+        another.asked.is_empty() && another.given.lines().all(|line| line != "mac"),
+        "a run another's grant names reached the held Mac: {said}"
+    );
+    assert!(
+        said.contains("velocity holds the Mac's builds, and the grant names another run"),
+        "it didn't say why its key wasn't let past the hold: {said}"
+    );
+
+    // Round -000006's C, the 07:29 case: a run carrying no key, while a
+    // grant for another run stands, is held, the Mac neither asked its
+    // room nor sent anything.
+    let keyless = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some((KEY, None)),
+        ..Asking::default()
+    });
+    let said = &keyless.said;
+    assert!(
+        keyless.asked.is_empty() && keyless.given.lines().all(|line| line != "mac"),
+        "a run carrying no key reached the held Mac beside another's grant: {said}"
+    );
+    assert!(
+        !said.contains("grant lets it past"),
+        "a run carrying no key was said to be let past the hold: {said}"
+    );
+
+    // Round -000006's A: a grant lets its run past the hold to a Mac
+    // alone; any other machine nearby stays held. Round -000011's C: with
+    // a Mac beside it, so the grant is shown taken.
+    let other = named_for_a_mac(&Asking {
+        nearby: "mac aarch64-darwin\nbox x86_64-linux",
+        here: true,
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some((KEY, Some(KEY))),
+        ..Asking::default()
+    });
+    assert!(
+        other.to("box").is_empty(),
+        "a grant let its run past the hold to a machine nearby that isn't a Mac: {}",
+        other.said
+    );
+    assert!(
+        other
+            .to("mac")
+            .iter()
+            .any(|sent| sent.contains("nix build") && sent.contains("checks.aarch64-darwin.a")),
+        "the granted run's Mac part wasn't sent the Mac beside the box: {}",
+        other.said
     );
 }
 
@@ -3986,16 +4103,18 @@ fn changed_checks_run_on_the_lent_builder_else_an_evaluator_else_nowhere() {
     git(&["update-ref", "refs/remotes/origin/main", &head]);
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
-    let run = || {
+    let run_as = |grant: &[(&str, &str)]| {
         there_command(&bin, &offload, folder.path())
             .args(["--changed", "--build", "--no-vm"])
             .args(["--system", "x86_64-linux"])
             .current_dir(&tree)
             .env("GIT_CONFIG_GLOBAL", &config)
             .env("GIT_CONFIG_NOSYSTEM", "1")
+            .envs(grant.iter().copied())
             .output()
             .unwrap()
     };
+    let run = || run_as(&[]);
     let given = || fs::read_to_string(bin.join("ssh-was-given")).unwrap();
 
     // The lent builder evaluates and builds, in one place.
@@ -4028,7 +4147,7 @@ fn changed_checks_run_on_the_lent_builder_else_an_evaluator_else_nowhere() {
     fs::write(&evaluators, format!("{address} far others\n")).unwrap();
     assert_eq!(run().status.code(), Some(75), "it isn't sent there");
     fs::write(&evaluators, format!("{address} far others,o\n")).unwrap();
-    held_evaluator_is_asked_nothing(&run, &bin, folder.path(), &answering);
+    held_evaluator_is_asked_nothing(&run_as, &bin, folder.path(), &answering);
     let ran = run();
     assert_eq!(ran.status.code(), Some(69), "{ran:?}");
     assert!(
@@ -4967,9 +5086,28 @@ fn a_build_for_a_busy_macs_system_waits_as_one_nothing_built() {
 
 /// That while machines nearby are held, an evaluator, which is one, is
 /// neither asked whether it answers at `answering` nor sent anything by
-/// `run`, with its stand-ins in `bin` and its state in `state`, and the run
-/// says why it evaluated nowhere.
+/// `run`, given its settings, with its stand-ins in `bin` and its state in
+/// `state`, and the run says why it evaluated nowhere. Round -000011's A:
+/// a grant lets its run past the hold to a Mac alone, so that holds for
+/// the run a grant names too.
 fn held_evaluator_is_asked_nothing(
+    run: &RunGiven<'_>,
+    bin: &Path,
+    state: &Path,
+    answering: &std::net::TcpListener,
+) {
+    held_evaluator_is_asked_nothing_by(&|| run(&[]), bin, state, answering);
+    granted(state, KEY);
+    let keyed = || run(&[("NIX_OFFLOAD_MAC_GRANT", KEY)]);
+    held_evaluator_is_asked_nothing_by(&keyed, bin, state, answering);
+    fs::remove_file(state.join("nix-offload/nearby-granted")).unwrap();
+}
+
+/// A run, given settings for its environment.
+type RunGiven<'a> = dyn Fn(&[(&str, &str)]) -> std::process::Output + 'a;
+
+/// [`held_evaluator_is_asked_nothing`], for one `run`.
+fn held_evaluator_is_asked_nothing_by(
     run: &dyn Fn() -> std::process::Output,
     bin: &Path,
     state: &Path,
@@ -4977,7 +5115,7 @@ fn held_evaluator_is_asked_nothing(
 ) {
     let hold = state.join("nix-offload/nearby-held");
     fs::write(&hold, "velocity holds the Mac's builds\n").unwrap();
-    fs::remove_file(bin.join("ssh-was-given")).unwrap();
+    let _ = fs::remove_file(bin.join("ssh-was-given"));
     let ran = run();
     assert_eq!(ran.status.code(), Some(75), "{ran:?}");
     assert!(
@@ -4996,6 +5134,22 @@ fn held_evaluator_is_asked_nothing(
         "the held evaluator was asked whether it answers"
     );
     fs::remove_file(&hold).unwrap();
+}
+
+/// Grants the run carrying `key` past the hold of the machines nearby in
+/// `state`, for the next ten minutes.
+fn granted(state: &Path, key: &str) {
+    let until = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        + 600;
+    fs::create_dir_all(state.join("nix-offload")).unwrap();
+    fs::write(
+        state.join("nix-offload/nearby-granted"),
+        format!("{key} {until}\n"),
+    )
+    .unwrap();
 }
 
 /// Whether anything connected to `mac` since it began listening, as
@@ -5068,6 +5222,83 @@ fn a_gates_mac_comparison_under_a_hold_is_kept_as_skipped_and_asks_the_mac_nothi
     assert!(
         kept.iter().any(|line| line["because"] == because),
         "the comparison wasn't kept as skipped and owed: {kept:?}"
+    );
+}
+
+// Round -000011's A: the grant exists for a run for a Mac's system and a
+// gate's Mac comparison, so each goes past the hold with the key its grant
+// names, and is held still without it.
+#[test]
+fn a_granted_run_for_a_mac_and_its_comparison_go_past_the_hold_with_its_key_alone() {
+    let changed = Changed::new();
+    let mac = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    changed.mac_at(mac.local_addr().unwrap());
+    held(&changed, "velocity holds the Mac's builds\n");
+    granted(changed.folder.path(), KEY);
+    let head = changed.touching("modules/zsh/home.nix");
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    fs::write(
+        changed.bin.join("load-mac"),
+        "{ 8.00 11.00 4.00 }\n12\n0\n80 0 60\n",
+    )
+    .unwrap();
+    let keyed = [("NIX_OFFLOAD_MAC_GRANT", KEY)];
+    let nowhere = Path::new(NO_SECOND);
+
+    let (ran, _) = changed.run(&FOR_A_MAC);
+    assert_eq!(
+        ran.status.code(),
+        Some(69),
+        "a run with no key went: {ran:?}"
+    );
+    assert!(!knocked(&mac), "a run with no key asked the held Mac");
+    let (ran, _) = changed.ran(&[], &FOR_A_MAC, nowhere, &keyed);
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "the granted run was held: {ran:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains("mac has room"),
+        "the granted run didn't read the Mac's room: {ran:?}"
+    );
+
+    let (ran, _) = changed.run(&GATE);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let because = "machines nearby are held (velocity holds the Mac's builds)";
+    assert!(
+        changed
+            .kept_at(&head)
+            .iter()
+            .any(|line| line["because"] == because),
+        "a comparison with no key wasn't kept as skipped: {ran:?}"
+    );
+    // That run passed, and is kept, so it's forgotten to be asked anew.
+    // Round -000004's A: the granted run above sent the Mac the same
+    // build, so what was sent is forgotten too.
+    fs::remove_dir_all(changed.folder.path().join("nix-offload/passed")).unwrap();
+    fs::remove_file(changed.bin.join("ssh-sent")).unwrap();
+    let (ran, _) = changed.ran(&[], &GATE, nowhere, &keyed);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains("so they're compared there too"),
+        "the granted comparison wasn't sent the Mac: {ran:?}"
+    );
+    // Round -000016's A: that line comes before the comparison's own run,
+    // which reads the hold and the grant again, so the Mac's build and
+    // what's kept show the comparison itself went past the hold.
+    let mac = changed.sent_to("mac");
+    assert!(
+        mac.iter()
+            .any(|line| line.contains("nix build") && line.contains("checks.aarch64-darwin.a")),
+        "the granted comparison's own run didn't build on the Mac: {mac:?}"
+    );
+    // Round -000004's B: a comparison held for any reason is kept as
+    // skipped, so none may be.
+    let kept = changed.kept_at(&head);
+    assert!(
+        !kept.is_empty() && kept.iter().all(|line| line.get("skipped").is_none()),
+        "the granted comparison was kept as skipped: {kept:?}"
     );
 }
 
