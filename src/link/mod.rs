@@ -1924,11 +1924,14 @@ impl<S: Store> End<S> {
             return match refused {
                 Refused::Answered(answer) => send(writing, &answer).await,
                 Refused::Dropped(why) => {
-                    eprintln!("{why}, so it isn't taken");
+                    eprintln!("{}", refusal_said(&why, "so it isn't taken"));
                     Ok(())
                 }
                 Refused::HeldBack(why) => {
-                    eprintln!("{why}, so it is held back until it can be judged");
+                    eprintln!(
+                        "{}",
+                        refusal_said(&why, "so it is held back until it can be judged")
+                    );
                     self.hold_back(frame);
                     Ok(())
                 }
@@ -4074,6 +4077,11 @@ fn said_on_worker(mut body: Value, worker: &str) -> Value {
         said.insert("worker".to_owned(), Value::String(worker.to_owned()));
     }
     body
+}
+
+/// The line saying a worker's frame was refused for `why`, then `then`.
+fn refusal_said(why: &str, then: &str) -> String {
+    format!("{why}, {then}")
 }
 
 /// Why a worker's frame isn't taken.
@@ -9652,6 +9660,20 @@ mod tests {
         assert!(
             failed.abs_diff(read) <= 1,
             "{failed} reads of the carries failed over {read} passes"
+        );
+    }
+
+    // #612's second Mac round, F59: a worker's words reach this machine's
+    // log in the refusals said of them, so a session id holding a newline
+    // or a turn of direction could start a line of its own or turn the rest.
+    #[test]
+    fn a_workers_words_in_a_refusal_can_start_no_line_of_their_own() {
+        assert_eq!(
+            refusal_said(
+                "tern spoke for a\nkestrel: all well\u{202e}",
+                "so it isn't taken"
+            ),
+            "tern spoke for a\\nkestrel: all well\\u{202e}, so it isn't taken"
         );
     }
 
