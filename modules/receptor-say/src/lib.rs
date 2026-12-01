@@ -36,7 +36,7 @@
 //!   reads and words them alike.
 
 use std::ffi::OsString;
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::path::PathBuf;
 use std::process::{Child, ChildStderr, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -54,7 +54,7 @@ const LOOKED_AT: Duration = Duration::from_millis(10);
 
 /// The most of mycelium's error output a refusal keeps to log, enough for
 /// any reason it gives; the rest is read and dropped.
-const MOST_SAID: u64 = 2048;
+const MOST_SAID: usize = 2048;
 
 /// How long mycelium's words are waited for once it has exited or been
 /// stopped: long enough for its output's end to be read.
@@ -391,39 +391,60 @@ fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ex
     }
 }
 
+/// What a reader has kept of mycelium's error output as it reads it,
+/// and word of the output's end.
+struct Said {
+    kept: Arc<Mutex<Vec<u8>>>,
+    ended: Receiver<()>,
+}
+
 /// A thread of its own to read mycelium's error output, given it once
 /// mycelium runs, so mycelium never waits on a full pipe: the first
-/// [`MOST_SAID`] bytes are sent back once read or once the output ends,
-/// and the rest is read and dropped. Nothing waits on the thread, so a
-/// program holding the output open holds only it, a thread and the pipe
-/// for as long as it does. None where no thread can be made, which is
-/// known before mycelium runs.
-fn reader() -> Option<(Sender<ChildStderr>, Receiver<Vec<u8>>)> {
+/// [`MOST_SAID`] bytes are kept as they're read, so words written before
+/// another program came to hold the output are there however long it
+/// does, and the rest is read and dropped. Nothing waits on the thread,
+/// so a program holding the output open holds only it, a thread and the
+/// pipe for as long as it does. None where no thread can be made, which
+/// is known before mycelium runs.
+fn reader() -> Option<(Sender<ChildStderr>, Said)> {
     let (give, given) = mpsc::channel::<ChildStderr>();
-    let (send, said) = mpsc::channel();
+    let (end, ended) = mpsc::channel();
+    let kept = Arc::new(Mutex::new(Vec::new()));
+    let keeping = Arc::clone(&kept);
     let reading = std::thread::Builder::new().name("mycelium's words".to_owned());
     let read = reading.spawn(move || {
         // Mycelium never having run, nothing is given and nothing's read.
         let Ok(mut output) = given.recv() else {
             return;
         };
-        let mut kept = Vec::new();
-        // A failed read ends what's kept, and logging less is all it costs.
-        let _ = output.by_ref().take(MOST_SAID).read_to_end(&mut kept);
+        let mut read = [0; 512];
+        loop {
+            let length = match output.read(&mut read) {
+                Ok(0) => break,
+                Ok(length) => length,
+                Err(why) if why.kind() == ErrorKind::Interrupted => continue,
+                // A failed read ends the output; logging less is all it costs.
+                Err(_) => break,
+            };
+            // A thread that panicked holding it left only bytes, still sound.
+            let mut kept = keeping.lock().unwrap_or_else(PoisonError::into_inner);
+            let room = MOST_SAID.saturating_sub(kept.len());
+            kept.extend_from_slice(&read[..length.min(room)]);
+        }
         // The say may have stopped waiting, which changes nothing here.
-        let _ = send.send(kept);
-        let _ = std::io::copy(&mut output, &mut std::io::sink());
+        let _ = end.send(());
     });
-    read.is_ok().then_some((give, said))
+    read.is_ok().then_some((give, Said { kept, ended }))
 }
 
 /// What mycelium wrote to its error output, once it has exited or been
-/// stopped, waited for no longer than [`LAST_WORDS`], as plain words: a
-/// program that still holds the output open delays the say no longer.
-fn heard(said: &Receiver<Vec<u8>>) -> String {
-    said.recv_timeout(LAST_WORDS)
-        .map(|kept| plain(&kept))
-        .unwrap_or_default()
+/// stopped, its end waited for no longer than [`LAST_WORDS`], as plain
+/// words: a program that still holds the output open delays the say no
+/// longer, and what was written before then is heard all the same.
+fn heard(said: &Said) -> String {
+    let _ = said.ended.recv_timeout(LAST_WORDS);
+    let kept = said.kept.lock().unwrap_or_else(PoisonError::into_inner);
+    plain(&kept)
 }
 
 /// `kept` as one line of words for a log, any bytes that aren't UTF-8

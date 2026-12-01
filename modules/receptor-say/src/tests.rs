@@ -514,40 +514,52 @@ fn a_refusal_is_said_by_mycelium_s_exit_alone_whatever_it_wrote() {
 }
 
 #[test]
-fn a_mycelium_writing_more_than_a_pipe_holds_still_answers() {
+fn a_mycelium_writing_more_than_a_pipe_holds_is_still_heard_refusing() {
     let folder = folder("wordy");
     // About 200 KB, past the 64 KiB a pipe holds before its writer waits.
     let program = stand_in_running(
         &folder,
         "i=0\nwhile [ $i -lt 4000 ]; do\n  \
-         echo 0123456789012345678901234567890123456789012345678 >&2\n  i=$((i + 1))\ndone",
+         echo 0123456789012345678901234567890123456789012345678 >&2\n  i=$((i + 1))\ndone\nexit 1",
     );
     let speaker = Speaker::named(Some(program.into()), Some("work".into()))
         .expect("sound")
         .within(Duration::from_secs(5));
-    let said = said_through(&speaker, &[Told::off(Source::Mail)]);
+    let (said, logged) = heard_through(&speaker, Source::Mail);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a mycelium writing more than a pipe holds wasn't heard refusing: {said:?}"
+    );
+    // 2 KiB is 40 of its 50-byte lines, their breaks one space each, and
+    // the first 48 bytes of the next.
+    let line = "0123456789012345678901234567890123456789012345678";
+    let first = format!("{} {}", [line; 40].join(" "), &line[..48]);
     assert_eq!(
-        said,
-        Ok(()),
-        "a mycelium writing more than a pipe holds was held until it was stopped"
+        logged.as_deref(),
+        Some(first.as_str()),
+        "a mycelium's words past a pipe's size weren't kept to their first 2 KiB exactly"
     );
     let _ = std::fs::remove_dir_all(folder);
 }
 
 #[test]
-fn a_program_holding_mycelium_s_error_output_delays_a_quick_refusal_no_more_than_a_moment() {
+fn a_program_holding_mycelium_s_error_output_delays_a_refusal_a_moment_its_words_heard() {
     let folder = folder("held");
     let pid = folder.join("pid");
     // The sleep keeps the error output open after mycelium has exited.
     let program = stand_in_running(
         &folder,
-        &format!("sleep 30 &\necho $! > {}\nexit 1", pid.display()),
+        &format!(
+            "echo no node >&2\nsleep 30 &\necho $! > {}\nexit 1",
+            pid.display()
+        ),
     );
     let speaker = Speaker::named(Some(program.into()), Some("work".into()))
         .expect("sound")
         .within(Duration::from_secs(5));
     let began = Instant::now();
-    let refused = said_through(&speaker, &[Told::off(Source::Mail)]);
+    let (refused, logged) = heard_through(&speaker, Source::Mail);
     let waited = began.elapsed();
     if let Ok(pid) = std::fs::read_to_string(&pid) {
         let _ = std::process::Command::new("/bin/sh")
@@ -563,6 +575,15 @@ fn a_program_holding_mycelium_s_error_output_delays_a_quick_refusal_no_more_than
     assert!(
         waited < Duration::from_secs(2),
         "a program holding mycelium's output held a quick refusal {waited:?}, waiting out its time"
+    );
+    assert!(
+        waited >= Duration::from_millis(250),
+        "a refusal whose output stayed open didn't wait its moment for the end: {waited:?}"
+    );
+    assert_eq!(
+        logged.as_deref(),
+        Some("no node"),
+        "words written before another program held mycelium's output weren't heard"
     );
     let _ = std::fs::remove_dir_all(folder);
 }
