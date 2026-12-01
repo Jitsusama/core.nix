@@ -32,6 +32,7 @@ use serde::{Deserialize, Serialize};
 use crate::mesh::Mesh;
 
 mod reach;
+mod stopped;
 mod telling;
 
 use reach::{Reach, reach, reaches};
@@ -189,6 +190,9 @@ pub struct Spell {
     /// `battery` holds it back, which the journal says once.
     #[serde(default)]
     pub held_at: Option<i64>,
+    /// The stop in `stopped/` keeping it untold this spell, said once.
+    #[serde(default)]
+    pub stopped_at: Option<i64>,
     /// When it was last read ready or down.
     #[serde(default)]
     pub read_at: Option<i64>,
@@ -293,10 +297,11 @@ fn held_back(before: &BTreeSet<String>, told: &Told, now: i64) -> Vec<String> {
         .collect()
 }
 
-/// What's due this tick, as [`due`] finds it, with the journal's word for
-/// each machine it newly holds back, so each is said once a spell.
+/// What's due this tick, as [`due`] finds it with what `stops` quiets, and
+/// the journal's word for each machine newly held back or quiet, once a spell.
 fn watched(
     seen: &[Seen],
+    stops: &BTreeMap<String, i64>,
     asked: &[String],
     answered: &[String],
     told: &mut Told,
@@ -304,8 +309,10 @@ fn watched(
     sure: bool,
 ) -> (Vec<Tell>, Vec<String>) {
     let held = held_now(told);
-    let tells = due(seen, asked, answered, told, now, sure);
-    let said = held_back(&held, told, now);
+    let mut seen = seen.to_vec();
+    let mut said = stopped::quiet(&mut seen, stops, told, now);
+    let tells = due(&seen, asked, answered, told, now, sure);
+    said.extend(held_back(&held, told, now));
     (tells, said)
 }
 
@@ -730,7 +737,8 @@ pub fn run(
     for realm in realms.iter().filter(|realm| !answered.contains(realm)) {
         println!("The {realm} realm's node didn't answer, so no machine is told down");
     }
-    let (tells, held) = watched(&read, realms, &answered, &mut told, now, sure);
+    let stops = stopped::read(folder);
+    let (tells, held) = watched(&read, &stops, realms, &answered, &mut told, now, sure);
     for line in held {
         println!("{line}");
     }
