@@ -2143,7 +2143,11 @@ pub(crate) mod tests {
             [Need::Machine("osprey".to_owned())],
             "a rule moving it nowhere keeps it here"
         );
-        assert!(sprouted.start.work.prefers.is_empty());
+        assert_eq!(
+            sprouted.start.work.prefers,
+            Vec::<Need>::new(),
+            "a rule moving it nowhere adds no preference"
+        );
         let on = sprouting(
             "tidy the rows",
             Some("reef/trees/tidy/areas"),
