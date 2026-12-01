@@ -12635,24 +12635,40 @@ mod tests {
         said_whole();
     }
 
-    /// What says a line on the node's own stderr other than through `said!`.
-    const RAW: [&str; 4] = ["eprintln!(", "eprint!(", "println!(", "dbg!("];
+    /// What says a line on the node's own stderr or stdout other than
+    /// through `said!`, which escapes it first.
+    const RAW: [&str; 8] = [
+        "eprintln!(",
+        "eprint!(",
+        "println!(",
+        "print!(",
+        "dbg!(",
+        "stderr()",
+        "stdout()",
+        "lines::say(",
+    ];
 
     #[test]
     fn the_link_prints_only_through_said() {
-        // The link's refusals of a way in are said apart, as they are
-        // changed elsewhere first.
-        for (file, source) in [
-            ("mod.rs", include_str!("mod.rs")),
-            ("carried.rs", include_str!("carried.rs")),
-            ("declared_heard.rs", include_str!("declared_heard.rs")),
-            ("discovery.rs", include_str!("discovery.rs")),
-            ("hands.rs", include_str!("hands.rs")),
-            ("steers.rs", include_str!("steers.rs")),
-        ] {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/link");
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&folder)
+            .expect("the link's folder is read")
+            .map(|entry| entry.expect("a file of the link's").path())
+            .filter(|path| path.extension().is_some_and(|kind| kind == "rs"))
+            .collect();
+        files.sort();
+        assert!(files.len() > 1, "the link's files are found: {files:?}");
+        for path in files {
+            let file = path.display();
+            // The link's refusals of a way in are said apart, as they are
+            // changed elsewhere first.
+            if path.ends_with("refused.rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).expect("a file of the link's is read");
             let code = source
                 .split_once("\n#[cfg(test)]\nmod tests {\n")
-                .map_or(source, |(code, _)| code);
+                .map_or(source.as_str(), |(code, _)| code);
             let raw: Vec<&str> = code
                 .lines()
                 .filter(|line| RAW.iter().any(|printing| line.contains(printing)))
