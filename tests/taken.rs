@@ -16,8 +16,9 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use notify::{RecursiveMode, Watcher};
 use process::{made, mycelium};
 
 mod process;
@@ -66,6 +67,45 @@ fn serving_at(home: &Path) -> UnixStream {
         .expect("the watch answered");
     assert!(first.contains("Watching"), "it serves: {first}");
     watching
+}
+
+/// Waits up to [`PATIENCE`] for the node whose log is `said`, a file
+/// in `home`, to have said `words` there, hearing each change in
+/// `home`.
+fn says(home: &Path, said: &Path, words: &str) {
+    let (telling, told) = mpsc::channel();
+    let mut watcher = notify::recommended_watcher(telling).expect("a watcher");
+    watcher
+        .watch(home, RecursiveMode::NonRecursive)
+        .expect("the folder is watched");
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let so_far = fs::read_to_string(said).unwrap_or_default();
+        if so_far.contains(words) {
+            return;
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        assert!(!left.is_zero(), "the node never said {words:?}: {so_far}");
+        // A watch that fails or times out has the log read again.
+        let _ = told.recv_timeout(left);
+    }
+}
+
+/// Where a machine stood in for is measured: nowhere on the machine the
+/// test runs on, so its record says nothing of that one.
+fn nowhere() -> mycelium::facts::Sources {
+    mycelium::facts::Sources {
+        home: "/".into(),
+        queue: None,
+        disk_guard: None,
+        declared: None,
+        reached: "/nowhere".into(),
+        updated: "/nowhere".into(),
+        taken: "/nowhere".into(),
+        procs: "/nowhere/proc".into(),
+        cgroups: "/nowhere/cgroup".into(),
+        busy: false,
+    }
 }
 
 /// How `node` ended, waited on for [`PATIENCE`].
@@ -132,14 +172,9 @@ fn a_node_that_stood_linked_proves_itself_only_once_a_link_stands_again() {
         .spawn()
         .expect("the node starts");
     let _watching = serving_at(home);
-    // Its socket answers what its health asks, and no link stands.
-    let machines = mycelium(home, &["machines"])
-        .output()
-        .expect("its machines are asked");
-    assert!(
-        machines.status.success(),
-        "its socket answers: {machines:?}"
-    );
+    // Its socket has answered what its health asks, as the node says
+    // once it has, and no link stands.
+    says(home, &said, "proves itself once a link stands again");
     assert!(
         !state.join("taken.json").exists(),
         "a socket that answers proves no build whose node stood linked"
@@ -152,7 +187,7 @@ fn a_node_that_stood_linked_proves_itself_only_once_a_link_stands_again() {
         .expect("a time since the epoch")
         .as_millis();
     fs::write(claims.join("kestrel.admitted"), now.to_string()).expect("let in");
-    let kestrel = mycelium::facts::measure("kestrel", &mycelium::facts::Sources::here());
+    let kestrel = mycelium::facts::measure("kestrel", &nowhere());
     let record = serde_json::to_vec(&kestrel).expect("a machine writes");
     fs::write(home.join("kestrel.machine"), record).expect("its record is written");
     fs::rename(home.join("kestrel.machine"), claims.join("kestrel.machine")).expect("and said");

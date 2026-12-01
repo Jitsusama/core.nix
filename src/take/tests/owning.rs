@@ -62,6 +62,34 @@ fn a_node_whose_units_own_build_is_newer_lets_its_link_go_and_ends() {
     );
 }
 
+// Once the link is gone the node ends for its unit's own build, so it
+// says so whatever else stays beside where the link was.
+#[test]
+fn a_link_let_go_is_said_though_what_nix_held_cant_be_removed_with_it() {
+    let (tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));
+    // A folder is removed as no file is.
+    std::fs::create_dir_all(tern.links().join(pointed::BEFORE)).expect("a folder in the way");
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::TAKEN)).expect("held by nix");
+    let Started::LetGo(taken) = started::started(&tern.given) else {
+        panic!("it lets its link go, whatever stays beside it");
+    };
+    assert_eq!(
+        (taken.ended.as_str(), taken.why),
+        ("let go", Some(newer(&own)))
+    );
+    assert_eq!(tern.linked(), None, "its link is gone");
+    assert!(
+        std::fs::symlink_metadata(tern.given.links.join(pointed::TAKEN)).is_err(),
+        "and so is what could be removed, after what couldn't"
+    );
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["path"], &fact["ended"]),
+        (&json!(path), &json!("let go")),
+        "its `taken` fact says the link was let go, as it was: {fact}"
+    );
+}
+
 #[test]
 fn a_build_on_trial_is_let_go_with_its_trial_for_its_units_newer_build() {
     let (tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));

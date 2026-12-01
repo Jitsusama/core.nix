@@ -180,16 +180,21 @@ mod tests {
             "at": format!("2026-12-01T{at}:00Z")})
     }
 
-    // Each of these is another part of the node's, so the wait is held
-    // to them here: one of them lengthened lengthens it.
+    // Each of these is another part of the node's to set, and the wait
+    // is none of theirs, so it is held here to outlast them one after
+    // another, whatever it is made of: one lengthened past it, or one
+    // left out of it, fails this.
     #[test]
     fn the_wait_on_a_fact_outlasts_all_a_take_may_take_to_say_one() {
-        let longest = LENDS_DRAIN_WITHIN + LINKED_WITHIN + STOPS_WITHIN + KEEP_EVERY;
-        assert_eq!(
-            BACK_WITHIN,
-            longest + SLACK,
-            "a drain, a linked build's proof, a build that won't stop and a link's next \
-             saying, with what two starts and a dial take"
+        use crate::node::REDIAL_MOST;
+        use crate::take::started::PROVEN_WITHIN;
+        let proof = LINKED_WITHIN.max(PROVEN_WITHIN);
+        let longest = LENDS_DRAIN_WITHIN + proof + STOPS_WITHIN + REDIAL_MOST + KEEP_EVERY;
+        assert!(
+            BACK_WITHIN > longest,
+            "the drain a node is given unless told another, the longer proof of a build, a \
+             build that won't stop, the longest wait before a dial and a link's next saying \
+             come to {longest:?}, and the wait is {BACK_WITHIN:?}"
         );
     }
 
@@ -284,7 +289,8 @@ mod tests {
             Err(
                 "kestrel answered nothing (the link to kestrel dropped before it answered), \
                  and its `taken` fact hasn't said whether it took /nix/store/qqq-mycelium \
-                 after 600s; it says once its link is back"
+                 after 600s; it may still be fetching it, and says once its take has ended \
+                 and its link is back"
                     .to_owned()
             )
         );

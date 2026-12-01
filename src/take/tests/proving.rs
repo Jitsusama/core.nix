@@ -164,8 +164,9 @@ async fn a_build_taken_while_linked_proves_itself_only_once_a_link_stands_again(
 async fn a_build_pointed_back_keeps_held_only_a_build_before_that_it_goes_back_to() {
     let unanswered = || async { Err("no node answers at work.sock".to_owned()) };
     // Pointed back to the build before, which stays held as that.
-    let (tern, before, _) = restarted_on("xxx-mycelium");
+    let (tern, before, path) = restarted_on("xxx-mycelium");
     std::os::unix::fs::symlink(&before, tern.links().join(pointed::BEFORE)).expect("held");
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::TAKEN)).expect("held");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
     };
@@ -175,6 +176,10 @@ async fn a_build_pointed_back_keeps_held_only_a_build_before_that_it_goes_back_t
         Some(before),
         "the build it went back to is held"
     );
+    assert!(
+        !beside(&tern, "mycelium.taken"),
+        "and the build it went back from is held no more, which no start reads again"
+    );
 
     // Pointed back to no build: its node ran none of the store before,
     // and what an earlier take held as the build before is no way back.
@@ -183,6 +188,7 @@ async fn a_build_pointed_back_keeps_held_only_a_build_before_that_it_goes_back_t
     std::os::unix::fs::symlink(&older, tern.links().join(pointed::BEFORE)).expect("held");
     let path = tern.build("zzz-mycelium", true);
     pointed::point(&tern.given.links, &path, None, false).expect("its link is pointed");
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::TAKEN)).expect("held");
     tern.given.runs = path.join("bin/mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
@@ -193,6 +199,28 @@ async fn a_build_pointed_back_keeps_held_only_a_build_before_that_it_goes_back_t
     assert!(
         !beside(&tern, "mycelium.before"),
         "and nothing is held as a build before, where the way back by hand would lead"
+    );
+    assert!(
+        !beside(&tern, "mycelium.taken"),
+        "nor is the build it went back from"
+    );
+}
+
+// A root names what it was made to hold, so one naming another build
+// than the one pointed back from is another take's, and stays.
+#[tokio::test]
+async fn a_build_pointed_back_lets_go_no_root_of_another_build() {
+    let (tern, before, _) = restarted_on("www-mycelium");
+    std::os::unix::fs::symlink(&before, tern.links().join(pointed::TAKEN)).expect("held");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    let unanswered = async { Err("no node answers at work.sock".to_owned()) };
+    started::prove(&tern.given, &was, unanswered).await;
+    assert_eq!(
+        std::fs::read_link(tern.given.links.join(pointed::TAKEN)).ok(),
+        Some(before),
+        "the build its link names again is held as it was"
     );
 }
 
@@ -249,7 +277,12 @@ fn a_build_its_unit_pointed_back_from_is_said_by_the_node_started_next() {
     // left the build it pointed back from to be said.
     std::os::unix::fs::symlink(&trial, tern.links().join("mycelium.pointed-back"))
         .expect("what its unit left");
+    std::os::unix::fs::symlink(&trial, tern.links().join(pointed::TAKEN)).expect("held");
     assert_eq!(started::started(&tern.given), Started::Standing);
+    assert!(
+        !beside(&tern, "mycelium.taken"),
+        "the build its unit pointed back from is held no more"
+    );
     let fact = tern.fact().expect("its fact is kept");
     assert_eq!(
         (&fact["path"], &fact["ended"], &fact["why"]),
@@ -366,6 +399,7 @@ fn a_link_that_cant_be_pointed_back_is_left_and_the_node_runs_on() {
 #[tokio::test]
 async fn a_build_failing_its_health_whose_link_cant_be_pointed_back_stands_unproved() {
     let (tern, _, path) = restarted_on("ttt-mycelium");
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::TAKEN)).expect("held");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
     };
@@ -399,6 +433,10 @@ async fn a_build_failing_its_health_whose_link_cant_be_pointed_back_stands_unpro
     assert!(
         !beside(&tern, "mycelium.was") && !beside(&tern, "mycelium.started"),
         "its trial is over"
+    );
+    assert!(
+        beside(&tern, "mycelium.taken"),
+        "the build its node runs on as is held still"
     );
     // Once what was in the way is gone, the next build is taken.
     std::fs::remove_dir_all(&stuck).expect("what was in the way goes");

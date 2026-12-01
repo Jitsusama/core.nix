@@ -156,11 +156,69 @@ async fn a_build_this_node_took_is_never_left_for_nix_to_collect() {
     let link = tern.links().join(pointed::LINK);
     std::fs::remove_file(&link).expect("the link is taken away");
     std::os::unix::fs::symlink(&by_hand, &link).expect("and pointed by hand");
+    let older = tern.build("aaa-mycelium", true);
+    std::os::unix::fs::symlink(&older, tern.links().join(pointed::BEFORE))
+        .expect("what an older take held as the build before");
     tern.given.runs = by_hand.join("bin/mycelium");
     here(&tern.given, &mycelium_at(&second))
         .await
         .expect("the second is taken from a link pointed by hand");
     assert_eq!(rooted(&tern, pointed::TAKEN), Some(second));
+    assert_eq!(
+        rooted(&tern, pointed::BEFORE),
+        None,
+        "nothing is held as the build before, since nix holds no build the link named: \
+         the way back by hand would lead to an older take's build"
+    );
+}
+
+#[tokio::test]
+async fn a_build_nix_cant_hold_as_the_one_taken_leaves_what_nix_holds_as_it_was() {
+    let mut tern = stood();
+    let first = tern.build("aaa-mycelium", true);
+    let second = tern.build("bbb-mycelium", true);
+    for path in [&first, &second] {
+        here(&tern.given, &mycelium_at(path))
+            .await
+            .expect("it is taken");
+        pointed::proven(&tern.given.links).expect("and proves itself");
+        tern.given.runs = path.join("bin/mycelium");
+    }
+    // It passes every check, and nix then holds the build the link
+    // names as the build before, but not this one as the build taken.
+    let third = tern.build("ccc-unrooted-mycelium", true);
+    let refused = here(&tern.given, &mycelium_at(&third))
+        .await
+        .expect_err("nix can't hold it");
+    assert!(
+        refused.starts_with(&format!("nix couldn't hold {}", third.display())),
+        "it says why: {refused}"
+    );
+    let held_before = format!(
+        "nix-store --add-root {} --realise {}",
+        tern.given.links.join(pointed::BEFORE).display(),
+        second.display()
+    );
+    assert!(
+        tern.asked_of_nix().contains(&held_before),
+        "the root of the build before had moved by then: {:?}",
+        tern.asked_of_nix()
+    );
+    assert_eq!(
+        (
+            rooted(&tern, pointed::BEFORE),
+            rooted(&tern, pointed::TAKEN)
+        ),
+        (Some(first), Some(second.clone())),
+        "the build before and the build running are held as they were"
+    );
+    assert_eq!(rooted(&tern, pointed::FETCHED), None);
+    assert_eq!(
+        tern.linked(),
+        Some(second),
+        "and the link names what it did"
+    );
+    assert_eq!(pointed::read(&tern.given.links), None, "and no take waits");
 }
 
 #[test]
