@@ -691,6 +691,10 @@ mod tests {
         // though its child holds the pipes open, and what it said is still
         // said.
         let released = way.release_within(Duration::ZERO).await;
+        assert!(
+            released.is_ok(),
+            "it ended as its program did: {released:?}"
+        );
         until_said("freeing").await;
 
         let pid = fs::read_to_string(&pid).expect("the child's pid is kept");
@@ -699,17 +703,22 @@ mod tests {
             .status()
             .expect("the child is stopped");
         assert!(stopped.success(), "the child was still there to stop");
-        assert!(
-            released.is_ok(),
-            "and it ended as its program did: {released:?}"
-        );
     }
 
     /// Yields until `line` is said, as a reader in a task of its own says
-    /// it, so a test waits on the line rather than on a clock.
+    /// it, so a test waits on the line rather than on a clock. A line never
+    /// said fails the test after a minute, rather than spinning for good.
     async fn until_said(line: &str) {
-        while !crate::lines::said().iter().any(|said| said == line) {
-            tokio::task::yield_now().await;
+        let said = async {
+            while !crate::lines::said().iter().any(|said| said == line) {
+                tokio::task::yield_now().await;
+            }
+        };
+        if tokio::time::timeout(Duration::from_secs(60), said)
+            .await
+            .is_err()
+        {
+            panic!("{line} was never said: {:?}", crate::lines::said());
         }
     }
 

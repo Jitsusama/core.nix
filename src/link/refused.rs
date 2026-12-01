@@ -343,20 +343,61 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_line_past_the_most_kept_is_said_in_pieces() {
-        let endless = vec![b'a'; LINE_MOST * 2 + 1];
+    async fn a_line_past_the_most_is_said_once_cut() {
+        let mut endless = vec![b'a'; LINE_MOST * 2 + 1];
+        endless.extend_from_slice(b"\nnext\n");
 
         assert_eq!(turned_away(&endless[..]).await, None, "nothing refused");
 
-        let said = crate::lines::said();
         assert_eq!(
-            said.len(),
-            3,
-            "a line with no end is said a piece at a time"
+            crate::lines::said(),
+            [
+                format!("{} (cut)", "a".repeat(LINE_MOST)),
+                "next".to_owned()
+            ],
+            "a line past the most is said once, cut and marked, and the next whole"
         );
-        assert!(
-            said.iter().all(|piece| piece.len() <= LINE_MOST),
-            "and no piece kept is longer than the most"
+    }
+
+    #[tokio::test]
+    async fn a_line_of_the_most_is_said_whole_however_it_ends() {
+        let mut most = vec![b'a'; LINE_MOST];
+        most.extend_from_slice(b"\r\n");
+        most.extend_from_slice(&[b'a'; LINE_MOST]);
+        most.push(b'\n');
+
+        assert_eq!(turned_away(&most[..]).await, None, "nothing refused");
+
+        assert_eq!(
+            crate::lines::said(),
+            ["a".repeat(LINE_MOST), "a".repeat(LINE_MOST)],
+            "a line of the most is said whole, with no ending kept"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cut_keeps_whole_characters() {
+        let mut cut = vec![b'a'; LINE_MOST - 1];
+        cut.extend_from_slice("\u{e9}\n".as_bytes());
+
+        assert_eq!(turned_away(&cut[..]).await, None, "nothing refused");
+
+        assert_eq!(
+            crate::lines::said(),
+            [format!("{} (cut)", "a".repeat(LINE_MOST - 1))],
+            "a character the cut would split is left out whole"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_gone_past_the_most_of_a_line_is_only_quoted() {
+        let mut padded = vec![b'x'; LINE_MOST];
+        padded.extend_from_slice(b"mycelium-gone: wren-1 no longer exists\n");
+
+        assert_eq!(
+            turned_away(&padded[..]).await,
+            None,
+            "words past the most of a line aren't the start of one"
         );
     }
 
