@@ -235,8 +235,8 @@ rec {
           mycelium that predates this ignores it.
         '';
       };
-      # As with needsIn, the node adds these only to a sprout placement
-      # chooses for, and only the first rule naming it applies.
+      # The node adds these only to a sprout placement chooses for, as it
+      # does needsIn; of these, only the first rule naming it applies.
       prefersIn = lib.mkOption {
         type = lib.types.listOf preferRule;
         # A rule naming neither folders nor words would name no work.
@@ -264,8 +264,12 @@ rec {
           judges them, ranks machines meeting more of its preferences
           first. It begins in the rule's beginsIn, a folder every machine it
           would rather go to must have, wherever this machine has that
-          folder too; its start stays strict, so a machine it lands on
-          without the folder refuses it. Only the first rule naming the
+          folder too, and wherever it lands, a machine placement falls
+          back to included; its start stays strict, so a machine it lands
+          on without the folder refuses it. Work's words are its asker's,
+          so a word rule moves, and tells, any sprout whose asker names
+          one, though one naming its folder with --in moves only for its
+          folder. Only the first rule naming the
           work applies, so where two may name the same work, order them
           with lib.mkBefore or lib.mkOrder rather than by import. A
           preference only ranks: it opens no machine booked for another,
@@ -389,7 +393,7 @@ rec {
           "machine=box-1"
           "cloud"
         ];
-        description = "What such work would rather a machine were, most wanted first: cloud, or kind=value, as `mycelium sprout --need` takes it.";
+        description = "What such work would rather a machine were, at least one, a machine meeting more of them ranking first: cloud, or kind=value, as `mycelium sprout --need` takes it.";
       };
       beginsIn = lib.mkOption {
         type = lib.types.nullOr folder;

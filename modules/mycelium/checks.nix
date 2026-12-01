@@ -2593,7 +2593,7 @@ in
   # here rather than leaving the rules unread on every machine.
   mycelium-declares-where-work-would-go =
     holds "mycelium-declares-where-work-would-go"
-      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration doesn't read prefers_in or reads it or its rule by other names or types or requires a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words or in its rules' order, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration doesn't read prefers_in or reads it or its rule by other names or types, under serde attributes over the rule, or requiring a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
       (
         let
           rule = {
@@ -2615,12 +2615,22 @@ in
           # prefers_in's field, or null where the lock doesn't read it.
           prefersIn = lib.findFirst (field: field.name == "prefers_in") null (declaration.fields or [ ]);
           rule' = rust.structIn (lockedLines "declared.rs") "PrefersIn";
-          # A field as the pin reads it: its name, its type, and whether
-          # serde fills it in where the declaration leaves it out.
-          defaults = words: builtins.match "(.*, )?default(,.*)?" words != null;
+          # Each word of a field's serde attributes, one by one.
+          wordsOf = field: lib.concatMap (lib.splitString ", ") field.serde;
+          # Whether serde fills FIELD in where the declaration leaves it
+          # out: it says `default`, bare or naming a function, or it is an
+          # Option read as serde reads one, which a reader of its own isn't.
+          fills =
+            field:
+            let
+              words = wordsOf field;
+              ownReader = lib.any (lib.hasPrefix "deserialize_with") words;
+            in
+            lib.any (word: builtins.match "default( = .*)?" word != null) words
+            || (lib.hasPrefix "Option<" field.type && !ownReader);
           pinned = field: {
             inherit (field) name type;
-            defaulted = lib.any defaults field.serde;
+            defaulted = fills field;
           };
         in
         (declaredAs { prefersIn = [ rule ]; }).prefers_in or null == [
@@ -2662,14 +2672,40 @@ in
               prefers = [ "cloud" ];
             }
           ]
+        # Two rules are written in their order, since only the first
+        # naming work applies.
+        &&
+          map (one: one.prefers) (
+            (declaredAs {
+              prefersIn = [
+                {
+                  words = [ "forge.example" ];
+                  prefers = [ "cloud" ];
+                }
+                {
+                  folders = [ "src/repo" ];
+                  prefers = [ "machine=box-1" ];
+                }
+              ];
+            }).prefers_in or [ ]
+          ) == [
+            [ "cloud" ]
+            [ { machine = "box-1"; } ]
+          ]
         && !((declared linux) ? prefers_in)
         && declaration != null
         && prefersIn != null
         && prefersIn.type == "Vec<PrefersIn>"
+        # Every machine declaring no rule leaves prefers_in out.
+        && fills prefersIn
         # Every field the declaration may leave out is one serde fills in,
         # so a lock requiring one refuses no declared.json unseen.
         && (
           rule' != null
+          # No serde attribute over the rule, as itself or within a
+          # cfg_attr, renames its fields or refuses what they leave out.
+          && rule'.serde == [ ]
+          && !lib.any (lib.hasInfix "serde(") rule'.over
           &&
             map pinned rule'.fields == [
               {
