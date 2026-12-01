@@ -1634,6 +1634,40 @@ fn a_mycelium_change_counts_once_the_core_switched_to_pins_it() {
 }
 
 #[test]
+fn a_switchs_lock_is_read_once_for_every_ask_on_it() {
+    let home = state();
+    let core = home.path().join("core.git");
+    let mycelium = home.path().join("mycelium");
+    let (_, merge) = scratch(&mycelium, 5);
+    std::fs::create_dir_all(&core).expect("a scratch core");
+    git(&core, &["init", "-q", "-b", "main"], NOW);
+    let lock = json!({"nodes": {
+        "root": {"inputs": {"mycelium": "mycelium"}},
+        "mycelium": {"locked": {"rev": merge}},
+    }});
+    std::fs::write(core.join("flake.lock"), lock.to_string()).expect("a lock");
+    git(&core, &["add", "flake.lock"], NOW - 3600);
+    let pins = commit(&core, "chore: pin", NOW - 3600);
+    let line: Value = serde_json::from_str(&switch(1800, 7, &pins)).expect("a switch");
+    let checkouts = [format!("mycelium={}", mycelium.display())];
+    let repos = misses::checkouts_of(home.path(), &checkouts);
+    let locks = RefCell::default();
+    let holds = |locks| misses::holds(&line, "mycelium", &merge, &repos, locks);
+    assert_eq!(holds(&locks), Some(true), "the pinned merge wasn't carried");
+    std::fs::remove_dir_all(&core).expect("the core wasn't taken away");
+    assert_eq!(
+        holds(&locks),
+        Some(true),
+        "a second ask on the same switch read its lock again"
+    );
+    assert_eq!(
+        holds(&RefCell::default()),
+        None,
+        "a lock read with no core to read it from"
+    );
+}
+
+#[test]
 fn a_harness_part_beside_a_core_part_counts_at_once() {
     let pr = json!({"pr": "agentic-harness.pi#2326, core.nix#6835"});
     let asks = list(&[landed("mixed", 3 * 3600, "A", &pr)]);
