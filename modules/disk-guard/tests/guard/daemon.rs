@@ -1361,14 +1361,8 @@ fn a_kept_rest_reading_longer_than_it_was_holds_nothing() {
     // reading as hours, under the six an emptied disk rests at most, and a
     // guard started then mustn't hold a filling disk that long.
     let home = Home::new();
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let (_, at) = emptied_by_a_first_guard(&home);
-    assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    assert_eq!(passes(&home), 2, "a first guard didn't pass twice");
     let mut kept = home.memory();
     let lengths = kept["emptied_for"].as_object_mut().unwrap();
     assert_eq!(
@@ -1384,7 +1378,7 @@ fn a_kept_rest_reading_longer_than_it_was_holds_nothing() {
     let mut next = home.guard(home.config("100%", "100%"));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
     assert_eq!(
-        passes(),
+        passes(&home),
         3,
         "a kept rest reading longer than it was held a filling disk"
     );
