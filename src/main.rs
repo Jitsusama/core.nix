@@ -2980,8 +2980,12 @@ fn serve_link(
         // A build installed since this end began ends it, for its dialler
         // to start the new one.
         tokio::select! {
+            // Its failure is this process's last line, and can quote the
+            // other end's words, so it is said escaped.
             ended = link::run(store, membership, connection, Some(shares), Some(starting)) => {
-                ended.map(|_| ())
+                ended
+                    .map(|_| ())
+                    .map_err(|error| io::Error::new(error.kind(), link::failure_said(&error)))
             }
             newer = install::replaced(running) => {
                 tell!("{} is installed now, so this link ends for it", newer.display());

@@ -1310,6 +1310,15 @@ fn unheard_write(error: io::Error) -> io::Error {
     }
 }
 
+/// What a link's failure, `error`, says, each control and format character
+/// escaped as [`crate::declared::controls_escaped`] does. It can quote the
+/// other end's words, as the exchange's error naming a file it sent does,
+/// so a line saying it can't be started or turned by them.
+#[must_use]
+pub fn failure_said(error: &io::Error) -> String {
+    crate::declared::controls_escaped(&error.to_string())
+}
+
 /// Whether a link ended in `error` because the other end closed before
 /// it said hello, so no link ever came up. Only then is what the way in
 /// said its own, as a provider says before it dials, rather than what a
