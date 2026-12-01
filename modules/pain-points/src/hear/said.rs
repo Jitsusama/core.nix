@@ -76,6 +76,12 @@ pub struct Carried {
     /// is any after it, since an offer ends most turns.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub handed: Option<i64>,
+    /// When each of his `earlier` messages that reported doing what he
+    /// was handed was said: a report is spared against these alone, so
+    /// an ask said again in a report's place, though it holds a report's
+    /// word ("start the one you sent me"), is still heard against the ask.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reported: Vec<i64>,
     /// Whether the agent ran a tool since his last message with nobody
     /// else's between, and no turn of it errored or was cut short: a turn
     /// answering a peer or the harness, or one after a failed turn, isn't
@@ -251,14 +257,22 @@ const NEGATIONS: [&str; 18] = [
     "wasnt", "wont", "cant", "havent", "hasnt", "arent", "aint",
 ];
 
-/// His messages a message of `words` is heard against as said again:
-/// none when it reports doing what the turn before handed him.
-fn heard_against(carried: &mut Carried, words: &str) -> Vec<(i64, String)> {
-    if carried.handed.take().is_some() && reports(words) {
-        Vec::new()
-    } else {
-        carried.earlier.clone()
+/// His messages a message of `words`, said `at`, is heard against as said
+/// again: when it reports doing what the turn before handed him, only
+/// those that weren't such reports themselves.
+fn heard_against(carried: &mut Carried, words: &str, at: i64) -> Vec<(i64, String)> {
+    if !(carried.handed.take().is_some() && reports(words)) {
+        return carried.earlier.clone();
     }
+    let before = carried
+        .earlier
+        .iter()
+        .filter(|(when, _)| !carried.reported.contains(when))
+        .cloned()
+        .collect();
+    carried.reported.push(at);
+    keep_last(&mut carried.reported, EARLIER_KEPT);
+    before
 }
 
 /// Whether his words report doing something, by a word of [`REPORTS`],
@@ -386,7 +400,7 @@ pub fn line(text: &str, carried: &mut Carried) -> Option<Said> {
                 looking_at,
                 tools: std::mem::take(&mut carried.tools),
                 failed: std::mem::take(&mut carried.failed),
-                before: heard_against(carried, &words),
+                before: heard_against(carried, &words, at),
             };
             carried.earlier.push((at, words));
             keep_last(&mut carried.earlier, EARLIER_KEPT);
@@ -564,9 +578,13 @@ mod tests {
         }
     }
 
-    /// What his `said` is heard as when he says it again after `answer`.
-    fn said_over(said: &str, answer: &[String]) -> Vec<&'static str> {
+    /// What his `said` is heard as when he says it again after `answer`,
+    /// having first said it after `first`.
+    fn heard_after(first: &[String], said: &str, answer: &[String]) -> Vec<&'static str> {
         let mut carried = Carried::default();
+        for text in first {
+            line(text, &mut carried);
+        }
         line(&user("e1", "2026-11-16T18:00:05.000Z", said), &mut carried);
         for text in answer {
             line(text, &mut carried);
@@ -576,6 +594,23 @@ mod tests {
         crate::hear::sore::kinds(&said.words, said.at, &said.before)
     }
 
+    /// What his `said` is heard as when he says it again after `answer`,
+    /// having first said it with nothing asked of him.
+    fn said_over(said: &str, answer: &[String]) -> Vec<&'static str> {
+        heard_after(&[], said, answer)
+    }
+
+    /// What his `said` is heard as when he says it again after `answer`,
+    /// having first said it answering a command a turn handed him.
+    fn reported_over(said: &str, answer: &[String]) -> Vec<&'static str> {
+        let first = [
+            user("e0", "2026-11-16T18:00:00.000Z", ASK),
+            called(&["bash"]),
+            ended("stop", "Run this:\n```\nsudo capture\n```"),
+        ];
+        heard_after(&first, said, answer)
+    }
+
     /// On 30 November he said each capture he ran had started, three
     /// captures at WCJQSG's asking, and each was heard as said again.
     const STARTED: &str = "ok, ran it, the capture has started";
@@ -583,7 +618,7 @@ mod tests {
 
     #[test]
     fn a_report_of_doing_a_new_ask_of_his_is_no_repeat_and_all_else_is() {
-        let heard = |answer: &[String]| said_over(STARTED, answer);
+        let heard = |answer: &[String]| reported_over(STARTED, answer);
         let ran = called(&["bash"]);
         let none: Vec<&str> = Vec::new();
         for (asked, why) in [
@@ -680,6 +715,10 @@ mod tests {
                 "it hasn't started, the capture you sent me",
                 "Done. Want me to also tidy the bar?",
             ),
+            (
+                "start the capture you sent me, the one for the bar",
+                "Done. Want me to also tidy the bar?",
+            ),
         ] {
             assert!(
                 said_over(said, &[ran.clone(), ended("stop", offer)]).contains(&"said again"),
@@ -693,6 +732,12 @@ mod tests {
             let said = line(&user(id, stamp, words), carried).expect("his message");
             crate::hear::sore::kinds(&said.words, said.at, &said.before)
         };
+        his("e0", "2026-11-16T18:00:00.000Z", ASK, &mut carried);
+        line(&ran, &mut carried);
+        line(
+            &ended("stop", "Run this:\n```\nsudo capture\n```"),
+            &mut carried,
+        );
         his("e1", "2026-11-16T18:00:05.000Z", STARTED, &mut carried);
         line(&ran, &mut carried);
         line(&ended("stop", "Did the capture start?"), &mut carried);
