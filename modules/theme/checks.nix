@@ -726,10 +726,11 @@ in
   # so both of the kit's cuts are read back: each is named Site Mono and
   # spells none of the six outside the copyright, trademark, makers,
   # description and licence, in any case, and its sheet names no face by one,
-  # in a font-family or in --mono. On Neon, as a fixture cut with the kit's
-  # pins: a cut renamed keeps those records as released, a read-back
-  # refuses the face as released, and a rename that would leave a name
-  # behind is refused, as are the cut's other faults, each by its message.
+  # in a font-family or in --mono. Each of the five faces, cut with the
+  # kit's pins and renamed, keeps those records as released and spells its
+  # PostScript names without a space. On Neon, a read-back refuses the face
+  # as released, and a rename that would leave a name behind is refused, as
+  # are the cut's other faults, each by its message.
   the-web-kit-names-no-reserved-face =
     let
       kit = (account workstation).xdg.dataFile."jitsusama/web".source;
@@ -737,11 +738,13 @@ in
         packages.fonttools
         packages.brotli
       ]);
-      neon = "${pkgs.monaspace}/share/fonts/truetype/Monaspace Neon Var.ttf";
+      faces = "${pkgs.monaspace}/share/fonts/truetype";
+      reserved = lib.concatStringsSep "," (import ./web/reserved-mono.nix);
     in
     pkgs.runCommandLocal "the-web-kit-names-no-reserved-face" { } ''
       $BASH ${./the-web-kit-names-no-reserved-face.sh} ${python}/bin/python3 ${./web/fonts.py} \
-        ${kit} ${lib.escapeShellArg neon} ${lib.concatStringsSep "," (import ./web/reserved-mono.nix)}
+        ${./the-web-kit-keeps-its-records.py} ${kit} ${lib.escapeShellArg faces} \
+        ${lib.escapeShellArg reserved}
       touch $out
     '';
 }

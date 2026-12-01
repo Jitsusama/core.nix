@@ -13,7 +13,8 @@ carry a Reserved Font Name. So a face whose licence reserves its name is
 renamed, given as --rename=OLD=NEW: every name record that spells OLD,
 with or without its spaces, or OLD's first word alone, spells NEW instead,
 but for the copyright, the trademark, the makers, the description and the
-licence, which stay as released. --reserved=WORD,WORD names every name the
+licence, which stay as released; a PostScript name spells NEW without its
+spaces. A cut takes one rename. --reserved=WORD,WORD names every name the
 licence reserves, subfamilies included; a record outside those kept that
 still spells one, in any case, refuses the cut.
 
@@ -59,6 +60,14 @@ def still_named(font: TTFont, reserved: list[str]) -> list[str]:
 
 # The PostScript name and its prefix for instances, which may hold no space.
 POSTSCRIPT = {6, 25}
+# What an instance gives for its PostScript name when it names none.
+NONE = 0xFFFF
+
+
+def postscript(font: TTFont) -> set[int]:
+    """Name the records that spell a PostScript name: its own and each instance's."""
+    instances = font["fvar"].instances if "fvar" in font else []
+    return POSTSCRIPT | {i.postscriptNameID for i in instances if i.postscriptNameID != NONE}
 
 
 def renaming(font: TTFont, old: str, source: str) -> None:
@@ -76,10 +85,11 @@ def renamed(font: TTFont, old: str, new: str) -> list[str]:
     name's family root and each of its words.
     """
     root = old.split(maxsplit=1)[0]
+    spaceless = postscript(font)
     for record in font["name"].names:
         if record.nameID in KEPT:
             continue
-        spaced = new.replace(" ", "") if record.nameID in POSTSCRIPT else new
+        spaced = new.replace(" ", "") if record.nameID in spaceless else new
         # The whole name, then its PostScript spelling, then the bare family a
         # sample line may use.
         spellings = [(old, spaced), (old.replace(" ", ""), new.replace(" ", "")), (root, spaced)]
@@ -126,6 +136,8 @@ def flags(rest: list[str], source: str) -> tuple[list[list[str]], list[str], lis
     for rename in renames:
         if rename.count("=") != 1 or not all(side.strip() for side in rename.split("=")):
             sys.exit(f"{source}: a rename is written --rename=OLD=NEW, not --rename={rename}")
+    if len(renames) > 1:
+        sys.exit(f"{source}: a cut takes one rename, not {len(renames)}")
     if reserved and not renames:
         sys.exit(f"{source}: reserved names are given, but no rename to replace them")
     return [rename.split("=") for rename in renames], reserved, axes
@@ -168,8 +180,6 @@ def main() -> None:
     cutter = subset.Subsetter(options)
     cutter.populate(unicodes=subset.parse_unicodes(unicodes))
     cutter.subset(font)
-    # Every rename is made before any is checked, so one rename can't be
-    # refused for a word a later one replaces.
     spelled = [word for old, new in pairs for word in renamed(font, old, new)]
     left = still_named(font, [*spelled, *reserved])
     if left:
