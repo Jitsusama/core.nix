@@ -12,6 +12,16 @@
 }:
 let
   bare = bareNixos [ self.nixosModules.shaper ];
+  # The shaper's table as a machine loads it with its marks on, the
+  # default, and off, line by line.
+  tableLines = machine: lib.splitString "\n" machine.config.networking.nftables.tables.shaper.content;
+  marked = tableLines bare;
+  unmarked = tableLines (bareNixos [
+    self.nixosModules.shaper
+    { jitsusama.shaper.marks = false; }
+  ]);
+  marking = map (rule: "  ${rule}") (import ./marking.nix);
+  markedOnce = lib.all (rule: lib.count (line: line == rule) marked == 1) marking;
   services = bare.config.systemd.services;
   named =
     (bareNixos [
@@ -327,6 +337,17 @@ onLinux {
       "A link's down under, at or beside an unknown line was refused: "
       + lib.concatStringsSep "; " linesWronglyRefused
   ) (lib.any (lib.hasInfix "${one}.links.wlp0s20f3") over && linesWronglyRefused == [ ]);
+
+  # Marks off leaves the two rules that mark unmarked bulk CS1 out of the
+  # shaper's table and nothing else: with them on, the default, each is
+  # there once, and off, the table is the same lines, in the same order,
+  # without them.
+  shaper-marks-only-what-it-says = holds "shaper-marks-only-what-it-says" (
+    if !markedOnce then
+      "With marks on, the shaper's table doesn't hold each marking rule once."
+    else
+      "With marks off, the shaper's table isn't the same without the marking rules alone."
+  ) (markedOnce && unmarked == lib.filter (line: !lib.elem line marking) marked);
 
   # Only a machine that names the controller shapes from boot: every
   # graphical machine imports the module, and one that never asked for
