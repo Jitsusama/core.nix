@@ -458,7 +458,11 @@ fn tell_prebuild(
         read => read?,
     };
     let written = written.as_deref().map_err(String::as_str);
-    let Some(tell) = prebuild::due(written, &mut told, now) else {
+    let main = written
+        .ok()
+        .and_then(prebuild::built)
+        .and_then(|built| core_main(folder, &built));
+    let Some(tell) = prebuild::due(written, main.as_ref(), &mut told, now) else {
         return Ok(());
     };
     let sent = match switcher {
@@ -478,6 +482,84 @@ fn tell_prebuild(
     }
     write_whole(&path, &serde_json::to_string_pretty(&told)?)?;
     sent
+}
+
+/// Core's main as cadence's own clone in `folder` last fetched it, a
+/// tick ago at most, once it stands past `built`, the tip the newest
+/// build was of: none while main is that tip, or the clone doesn't hold
+/// it as main's ancestor, as when it lags the loop, can't fetch, or is
+/// given a tip it doesn't know. Its time is when main first moved past
+/// the build, the oldest commit on main's first-parent line the build
+/// lacks, so merges landing after it don't put the clock back.
+fn core_main(folder: &Path, built: &str) -> Option<prebuild::Main> {
+    let dir = folder.join("core.git");
+    let dir = dir.to_string_lossy();
+    // Before the first tick has cloned core, with a clone git can't read,
+    // or a tip the clone doesn't hold, main isn't known to stand past the
+    // build, and the prebuild's staleness waits for it.
+    let commit = format!("{built}^{{commit}}");
+    let built = command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &commit,
+        ],
+    )
+    .ok()?;
+    let built = built.trim();
+    let out = command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "refs/heads/main",
+        ],
+    )
+    .ok()?;
+    let tip = out.trim();
+    if tip == built {
+        return None;
+    }
+    // Exit 1 says the build's tip isn't main's ancestor, as on a branch
+    // main never took; either way main isn't past it.
+    command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "merge-base",
+            "--is-ancestor",
+            built,
+            "refs/heads/main",
+        ],
+    )
+    .ok()?;
+    let lacked = format!("{built}..refs/heads/main");
+    let times = command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "log",
+            "--first-parent",
+            "--reverse",
+            "--format=%ct",
+            &lacked,
+        ],
+    )
+    .ok()?;
+    Some(prebuild::Main {
+        tip: tip.to_owned(),
+        at: times.lines().next()?.parse().ok()?,
+    })
 }
 
 /// Tells the orchestrator, and each unit's owner or else the watcher, of
@@ -1073,6 +1155,98 @@ mod tests {
             Some(1_700_000_600),
             "a merge's time wasn't read from the commit alone, so on a large repository each \
              read works out the merge's whole diff first"
+        );
+    }
+
+    #[test]
+    fn core_s_main_is_known_from_cadence_s_clone_only_once_it_stands_past_the_build() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let folder = root.path().join("cadence");
+        let unknown = "ffffffffffffffffffffffffffffffffffffffff";
+        assert_eq!(
+            core_main(&folder, unknown),
+            None,
+            "a main was made up with no clone"
+        );
+        let dir = folder.join("core.git");
+        fs::create_dir_all(&dir).expect("the clone's folder");
+        git_at(&dir, "@1700000000 +0000", &["init", "-q", "-b", "main"]);
+        let commit = ["commit", "-q", "--allow-empty", "-m", "merge"];
+        git_at(&dir, "@1700000000 +0000", &commit);
+        let built = git_at(&dir, "@1700000000 +0000", &["rev-parse", "HEAD"]);
+        git_at(&dir, "@1700000300 +0000", &["checkout", "-q", "-b", "side"]);
+        git_at(&dir, "@1700000300 +0000", &commit);
+        let side = git_at(&dir, "@1700000300 +0000", &["rev-parse", "HEAD"]);
+        git_at(&dir, "@1700000300 +0000", &["checkout", "-q", "main"]);
+        // A change made at 100 and merged to main at 600: main moved past
+        // the build at its merge, never at the change's own time.
+        git_at(
+            &dir,
+            "@1700000100 +0000",
+            &["checkout", "-q", "-b", "change"],
+        );
+        git_at(&dir, "@1700000100 +0000", &commit);
+        git_at(&dir, "@1700000100 +0000", &["checkout", "-q", "main"]);
+        git_at(
+            &dir,
+            "@1700000600 +0000",
+            &["merge", "-q", "--no-ff", "-m", "merge", "change"],
+        );
+        git_at(&dir, "@1700001200 +0000", &commit);
+        let tip = git_at(&dir, "@1700001200 +0000", &["rev-parse", "HEAD"]);
+        let past = Some(prebuild::Main {
+            tip: tip.clone(),
+            at: 1_700_000_600,
+        });
+        assert_eq!(
+            core_main(&folder, &built),
+            past,
+            "main's tip, and when it first moved past the build, weren't read from the clone"
+        );
+        assert_eq!(
+            core_main(&folder, &built[..12]),
+            past,
+            "a short tip of an older build wasn't known"
+        );
+        for (given, why) in [
+            (tip.as_str(), "main built"),
+            (&tip[..12], "main built, its tip short"),
+            (unknown, "a build newer than the clone has fetched"),
+            (side.as_str(), "a build of a branch main never took"),
+        ] {
+            assert_eq!(
+                core_main(&folder, given),
+                None,
+                "{why} read as main past it"
+            );
+        }
+
+        // Through the tick: a build the clone lags is no news, and one main
+        // has stood past for 90 minutes is told to who switches, though a
+        // merge landed since.
+        let state = root.path().join("state");
+        fs::create_dir_all(state.join("integration")).expect("the loop's folder");
+        let mesh = Mesh {
+            root: root.path().join("pi"),
+        };
+        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+        let now = 1_700_000_600 + 90 * 60;
+        for (at, of) in [
+            ("2023-11-14T22:00:00Z", unknown),
+            ("2023-11-14T22:13:20Z", &built),
+        ] {
+            let record = serde_json::json!({"tip": of, "rc": 0, "at": at, "failingSince": null});
+            fs::write(state.join(prebuild::FILE), record.to_string()).expect("a build");
+            tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", now).expect("read");
+        }
+        let sent = mesh.sent_by(FROM);
+        assert!(
+            sent.len() == 1
+                && sent[0].text.contains("its loop looks stopped")
+                && sent[0]
+                    .text
+                    .contains(&format!("is of core {}", &built[..12])),
+            "the build main stood past wasn't told alone: {sent:?}"
         );
     }
 

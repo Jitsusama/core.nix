@@ -8,6 +8,14 @@
 //! a build passes. A spell failing past `FAILING_FOR` is told once, by
 //! when it began, so a failure that clears by itself is no news and one
 //! that stays is heard within the half hour.
+//!
+//! The loop writes only when a build ends, and builds only when main
+//! moves, so a quiet night leaves `at` hours old with nothing wrong. A
+//! loop that stopped, or hangs on a build, leaves its last pass standing:
+//! that's told once main has been past the build's tip for `STALE_FOR`
+//! (16V6F4's bar, 022dd17c, about two and a half of 30 November's
+//! slowest build), counted from whichever came later, main's merge or
+//! the build.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -29,6 +37,23 @@ const FAILING_FOR: i64 = 20 * 60;
 /// How long a spell told is remembered: past any spell still failing
 /// unheard, as a week of failing is.
 const REMEMBER: i64 = 7 * 24 * 3600;
+
+/// How long main may stand past the newest build's tip before the loop
+/// is told stopped: 30 November's builds took 9 to 36 minutes.
+const STALE_FOR: i64 = 90 * 60;
+
+/// Core's main as cadence's own clone of it last fetched: its tip, and
+/// when main first moved past the build, the commit time of the oldest
+/// merge the build lacks, so later merges don't put the clock back. It's
+/// given only
+/// once main stands past the build's tip, which the clone holds as its
+/// strict ancestor: a clone that lags or can't fetch, or a tip it doesn't
+/// know, can't say the loop fell behind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Main {
+    pub tip: String,
+    pub at: i64,
+}
 
 /// How much of the build's error is quoted: its first line is enough to
 /// say what failed, and a store path or two fits.
@@ -72,15 +97,22 @@ pub struct Tell {
 }
 
 /// The spell to tell of the newest build `written`, none when it passed,
-/// failed under `FAILING_FOR`, or was told; remembered in `told`. A file
-/// that can't be read, or isn't a build of its shape, is told once too,
-/// under its error, as the loop writing it would then fail unheard.
+/// failed under `FAILING_FOR`, or was told; remembered in `told`. A pass
+/// main has stood past for `STALE_FOR` is told too, once for each build,
+/// where `main` is known. A file that can't be read, or isn't a build of
+/// its shape, is told once too, under its error, as the loop writing it
+/// would then fail unheard.
 #[must_use]
-pub fn due(written: Result<&str, &str>, told: &mut Told, now: i64) -> Option<Tell> {
+pub fn due(
+    written: Result<&str, &str>,
+    main: Option<&Main>,
+    told: &mut Told,
+    now: i64,
+) -> Option<Tell> {
     told.spells.retain(|_, at| now - *at < REMEMBER);
     let (key, text) = match written
         .map_err(clean)
-        .and_then(|written| said(written, now))
+        .and_then(|written| said(written, main, now))
     {
         Ok(None) => return None,
         Ok(Some(said)) => said,
@@ -96,12 +128,21 @@ pub fn due(written: Result<&str, &str>, told: &mut Told, now: i64) -> Option<Tel
     Some(Tell { key, text })
 }
 
+/// The tip of core the newest build `written` was of, as the loop wrote
+/// it; none when it isn't a build of its shape.
+#[must_use]
+pub fn built(written: &str) -> Option<String> {
+    serde_json::from_str::<Build>(written)
+        .ok()
+        .map(|build| build.tip)
+}
+
 /// The spell `written` holds and what's told of it at `now`, none when
 /// it isn't one to tell; why not when it can't be read.
-fn said(written: &str, now: i64) -> Result<Option<(String, String)>, String> {
+fn said(written: &str, main: Option<&Main>, now: i64) -> Result<Option<(String, String)>, String> {
     let build: Build = serde_json::from_str(written).map_err(|err| clean(&err.to_string()))?;
-    let Some(since) = build.failing_since else {
-        return Ok(None);
+    let Some(since) = build.failing_since.clone() else {
+        return stale(&build, main, now);
     };
     let began =
         seconds(&since).ok_or_else(|| format!("failingSince {} isn't a time", clean(&since)))?;
@@ -123,6 +164,30 @@ fn said(written: &str, now: i64) -> Result<Option<(String, String)>, String> {
         since = clean(&since),
     );
     Ok(Some((since, text)))
+}
+
+/// What's told of a pass `build` that `main` has stood past for
+/// `STALE_FOR`, keyed by the build's time so each is told once; none
+/// while main is the build's tip, or unknown.
+fn stale(build: &Build, main: Option<&Main>, now: i64) -> Result<Option<(String, String)>, String> {
+    let Some(main) = main.filter(|main| main.tip != build.tip) else {
+        return Ok(None);
+    };
+    let at = seconds(&build.at).ok_or_else(|| format!("at {} isn't a time", clean(&build.at)))?;
+    let behind = now - at.max(main.at);
+    if behind < STALE_FOR {
+        return Ok(None);
+    }
+    let short = |tip: &str| clean(&tip.chars().take(12).collect::<String>());
+    let text = format!(
+        "Cadence: this machine's prebuild hasn't built core's main {} in {} min: its newest build, \
+         at {}, is of core {}, so its loop looks stopped, or stuck on a build",
+        short(&main.tip),
+        behind / 60,
+        clean(&build.at),
+        short(&build.tip),
+    );
+    Ok(Some((format!("stale:{}", build.at), text)))
 }
 
 /// `why` without the place serde names it at, " at line L column C": a
@@ -164,6 +229,109 @@ mod tests {
     const NOW: i64 = 1_796_076_000;
     const SINCE: &str = "2026-11-30T16:30:00-05:00";
     const TIP: &str = "3cea3295cac3d5bbd1d3a6fd0e4bb5b8c4e6d0aa";
+    const MAIN: &str = "4d57f8250a1b2c3d4e5f60718293a4b5c6d7e8f9";
+
+    /// [`super::due`] with main unknown, as most cases read.
+    fn due(written: Result<&str, &str>, told: &mut Told, now: i64) -> Option<Tell> {
+        super::due(written, None, told, now)
+    }
+
+    /// A pass of `TIP` that ended at `at`.
+    fn passed_at(at: &str) -> String {
+        serde_json::json!({
+            "tip": TIP, "rc": 0, "at": at, "failingSince": null, "error": null
+        })
+        .to_string()
+    }
+
+    /// Main at `tip`, merged `ago` seconds before `NOW`.
+    fn main(tip: &str, ago: i64) -> Main {
+        Main {
+            tip: tip.to_owned(),
+            at: NOW - ago,
+        }
+    }
+
+    #[test]
+    fn main_standing_past_a_pass_for_ninety_minutes_is_told_once_for_that_build() {
+        let mut told = Told::default();
+        let pass = passed_at("2026-11-30T13:00:00-05:00");
+        let tell = super::due(Ok(&pass), Some(&main(MAIN, 100 * 60)), &mut told, NOW)
+            .expect("main 100 minutes past the build wasn't told");
+        assert_eq!(
+            tell.text,
+            "Cadence: this machine's prebuild hasn't built core's main 4d57f8250a1b in 100 min: its \
+             newest build, at 2026-11-30T13:00:00-05:00, is of core 3cea3295cac3, so its loop \
+             looks stopped, or stuck on a build"
+        );
+        assert_eq!(
+            super::due(Ok(&pass), Some(&main(MAIN, 100 * 60)), &mut told, NOW + 300),
+            None,
+            "the same stale build was told again"
+        );
+        let later = passed_at("2026-11-30T15:20:00-05:00");
+        assert!(
+            super::due(
+                Ok(&later),
+                Some(&main(MAIN, 100 * 60)),
+                &mut told,
+                NOW + 3 * 3600
+            )
+            .is_some(),
+            "a later build gone stale wasn't told"
+        );
+    }
+
+    #[test]
+    fn a_quiet_night_a_fresh_merge_or_main_unknown_is_no_news() {
+        let night = passed_at("2026-11-30T09:00:00-05:00");
+        assert_eq!(
+            super::due(
+                Ok(&night),
+                Some(&main(TIP, 8 * 3600)),
+                &mut Told::default(),
+                NOW
+            ),
+            None,
+            "a pass of main's own tip, hours old, was told"
+        );
+        assert_eq!(
+            super::due(
+                Ok(&night),
+                Some(&main(MAIN, 89 * 60)),
+                &mut Told::default(),
+                NOW
+            ),
+            None,
+            "main merged 89 minutes ago, after a quiet night, was told"
+        );
+        assert!(
+            super::due(
+                Ok(&night),
+                Some(&main(MAIN, 90 * 60)),
+                &mut Told::default(),
+                NOW
+            )
+            .is_some(),
+            "main merged 90 minutes ago wasn't told"
+        );
+        assert_eq!(
+            due(Ok(&night), &mut Told::default(), NOW),
+            None,
+            "with main unknown, a pass was told"
+        );
+        let building = passed_at("2026-11-30T16:00:00-05:00");
+        assert_eq!(
+            super::due(
+                Ok(&building),
+                Some(&main(MAIN, 3 * 3600)),
+                &mut Told::default(),
+                NOW
+            ),
+            None,
+            "a build 60 minutes ago, after main moved, was told"
+        );
+    }
 
     fn build(failing_since: Option<&str>, error: &str) -> String {
         serde_json::json!({
