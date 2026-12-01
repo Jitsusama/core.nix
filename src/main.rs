@@ -4509,9 +4509,9 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, demand_given, drafted, held_through, in_place, is_asked_wrongly,
-        journal_marked, kept_as_asked, kit, mistake, need, orchestrates, processes_here,
-        reader_left, said_text, swarm_asked, tree, width, within, write_line,
+        asked_wrongly_by, demand_given, held_through, in_place, is_asked_wrongly, journal_marked,
+        kept_as_asked, kit, mistake, need, orchestrates, processes_here, reader_left, said_text,
+        swarm_asked, tree, width, within, write_line,
     };
 
     #[test]
@@ -4713,17 +4713,9 @@ mod tests {
             let send = ["mycelium", "send", "--from", "HARBOR", "--text", "yes"];
             Command::try_parse_from([send.as_slice(), words].concat())
                 .map(|parsed| match parsed.action {
-                    Some(Action::Send {
-                        from,
-                        intent,
-                        groups,
-                        to_realm,
-                        re,
-                        proposes,
-                        ..
-                    }) => {
-                        let draft = drafted(from, groups, intent, to_realm, re, proposes);
-                        (draft.re, draft.proposes)
+                    Some(Action::Send(sending)) => {
+                        let (draft, _) = sending.drafted();
+                        (draft.re, draft.realm, draft.proposes)
                     }
                     _ => panic!("{words:?} is no send"),
                 })
@@ -4731,13 +4723,18 @@ mod tests {
         };
         assert_eq!(
             parsed(&["--re", asked, "--proposes", "peer.kelp01"]),
-            Ok((Some(asked.to_owned()), true)),
+            Ok((Some(asked.to_owned()), None, true)),
             "a proposal names what it answers"
         );
         assert_eq!(
             parsed(&["--re", asked, "peer.kelp01"]),
-            Ok((Some(asked.to_owned()), false)),
+            Ok((Some(asked.to_owned()), None, false)),
             "an answer proposes nothing unasked"
+        );
+        assert_eq!(
+            parsed(&["--re", asked, "--to-realm", "lent", "peer.kelp01"]),
+            Ok((Some(asked.to_owned()), Some("lent".to_owned()), false)),
+            "an answer for another realm keeps what it answers apart from where it goes"
         );
         assert_eq!(
             parsed(&["--proposes", "peer.kelp01"]),
@@ -4799,9 +4796,13 @@ mod tests {
         );
         assert!(
             lost.as_ref()
-                .is_err_and(|error| error.to_string().contains("plain answer")
-                    && error.to_string().contains("don't send it again")),
-            "a proposal kept as a plain answer fails, saying it went: {lost:?}"
+                .map_err(ToString::to_string)
+                .is_err_and(|why| why.contains("plain answer")
+                    && why.contains("closed")
+                    && why.contains("don't send it again")
+                    && !why.contains("supersede")),
+            "a proposal kept as a plain answer fails, saying it went and closed its ask, \
+             with nothing to undo it: {lost:?}"
         );
         assert!(
             refused.is_ok(),
