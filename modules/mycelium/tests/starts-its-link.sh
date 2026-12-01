@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Holds starts-its-link.sh to what mycelium's PROTOCOL.md asks of a unit
+# that starts a node: the build its link names or its own, a start on a
+# build on trial counted before anything starts, a second start pointed
+# back, and the node told so with its own build and its take key.
+#
+# Usage: tests/starts-its-link.sh STARTS-ITS-LINK
+#
+# Each build here is a stand-in folder whose bin/mycelium writes what it
+# was started as, and with what, to a file the case reads.
+set -euo pipefail
+
+starts=$1
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fail() {
+	echo "starts-its-link: $*" >&2
+	exit 1
+}
+
+# A stand-in build named $1, whose program records how it was started.
+build() {
+	mkdir -p "$work/$1/bin"
+	cat >"$work/$1/bin/mycelium" <<EOF
+#!$BASH
+printf '%s\n' "$1 \$* counted=\${MYCELIUM_START_COUNTED-unset} own=\${MYCELIUM_OWN_BUILD-unset} key=\${MYCELIUM_TAKE_KEY-unset}" >"$work/ran"
+EOF
+	chmod +x "$work/$1/bin/mycelium"
+}
+
+build own
+build taken
+build before
+
+# Starts a node of a fresh state folder, set up by the case's words
+# given as $@ after the key, and says what ran.
+start() {
+	local key=$1
+	"$starts" "$work/state" "$work/own" "$key" -- --realm here node
+	cat "$work/ran"
+}
+
+fresh() {
+	rm -rf "$work/state" "$work/ran"
+	mkdir -p "$work/state/links"
+}
+
+links=$work/state/links
+
+# No link: the unit's own build, told its own build and the key.
+fresh
+ran=$(start "cache-1:key=")
+[ "$ran" = "own --realm here node counted=1 own=$work/own key=cache-1:key=" ] ||
+	fail "with no link it ran: $ran"
+
+# No key: told none, as a variable set to nothing.
+fresh
+ran=$(start "")
+[ "$ran" = "own --realm here node counted=1 own=$work/own key=" ] ||
+	fail "with no key it ran: $ran"
+
+# A link to a build: that build.
+fresh
+ln -s "$work/taken" "$links/mycelium"
+ran=$(start "")
+[[ $ran == "taken "* ]] || fail "with a link to a build it ran: $ran"
+
+# A link to a build that's gone: its own, rather than nothing.
+fresh
+ln -s "$work/gone" "$links/mycelium"
+ran=$(start "")
+[[ $ran == "own "* ]] || fail "with a link to a build that's gone it ran: $ran"
+
+# The first start on trial: counted, and the build on trial runs.
+fresh
+ln -s "$work/taken" "$links/mycelium"
+ln -s "$work/before" "$links/mycelium.was"
+ran=$(start "")
+[[ $ran == "taken "* ]] || fail "the first start on trial ran: $ran"
+[ -e "$links/mycelium.started" ] || fail "the first start on trial wasn't counted"
+[ -L "$links/mycelium.was" ] || fail "the first start on trial ended its trial"
+
+# The second start on trial: pointed back before anything starts.
+ran=$(start "")
+[[ $ran == "before "* ]] || fail "the second start on trial ran: $ran"
+[ "$(readlink "$links/mycelium")" = "$work/before" ] ||
+	fail "the second start on trial left the link at $(readlink "$links/mycelium")"
+[ "$(readlink "$links/mycelium.pointed-back")" = "$work/taken" ] ||
+	fail "the second start on trial left no word of the build it pointed back from"
+for gone in mycelium.was mycelium.started mycelium.before; do
+	[ ! -e "$links/$gone" ] && [ ! -L "$links/$gone" ] ||
+		fail "the second start on trial left $gone"
+done
+
+# A second start on trial over no build to go back to: the link goes,
+# and the unit's own build runs.
+fresh
+ln -s "$work/taken" "$links/mycelium"
+ln -s none "$links/mycelium.was"
+: >"$links/mycelium.started"
+ran=$(start "")
+[[ $ran == "own "* ]] || fail "pointing back to none ran: $ran"
+[ ! -L "$links/mycelium" ] || fail "pointing back to none left the link"
+[ "$(readlink "$links/mycelium.pointed-back")" = "$work/taken" ] ||
+	fail "pointing back to none left no word of the build it pointed back from"
+
+# Words not split by a separator: refused, rather than read as words.
+fresh
+if "$starts" "$work/state" "$work/own" "" --realm here 2>/dev/null; then
+	fail "words without -- were taken"
+fi
+
+echo "starts-its-link: every case held"

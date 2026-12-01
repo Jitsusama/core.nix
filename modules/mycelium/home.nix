@@ -507,6 +507,18 @@ in
       type = lib.types.listOf lib.types.package;
       description = kitDescription;
     };
+    takeKey = lib.mkOption {
+      type = lib.types.nullOr (lib.types.strMatching "[^ :]+:[^ ]+");
+      default = null;
+      example = "cache-1:AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOnly=";
+      description = ''
+        The one key a take of mycelium must be signed by, as nix writes a
+        key it trusts (NAME:KEY), or null for none, so every take of
+        mycelium is refused before nix runs. A Linux node starts as the
+        build its own link names whichever this is, and is given it at
+        its next start, since no switch restarts it.
+      '';
+    };
     lend = lib.mkOption {
       type = lib.types.nullOr lend;
       default = null;
