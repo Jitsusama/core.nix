@@ -71,19 +71,21 @@ pub struct Starting {
     /// None for a link another machine dialled, which watches it over the
     /// node's socket instead.
     pub health: Option<crate::own_health::Told>,
-    /// What this machine's configuration declares, as its node reads it,
-    /// which the link says in this machine's facts. None for a link
-    /// another machine dialled, which runs apart from the node and asks it
-    /// for this machine's facts instead, so it can't be told another file.
-    pub declared: Option<PathBuf>,
+    /// Where this machine's facts are measured from, as its node
+    /// measures them, what its configuration declares and how busy its
+    /// processors are among them, so the link says the machine its node
+    /// does. None for a link another machine dialled, which runs apart from
+    /// the node and asks it for this machine's facts instead, so it can't
+    /// be told other sources.
+    pub sources: Option<crate::facts::Sources>,
     /// The realm's kit as the node was given it, which the link names in
     /// this machine's facts beside what it declares; read only with
-    /// `declared`, since a dialled link asks the node for both.
+    /// `sources`, since a dialled link asks the node for both.
     pub kit: Option<Kit>,
     /// The node's judgement of whether this machine's processors are
     /// saturated, which the link says in this machine's room as the node
     /// does, so every machine hears the one verdict; read only with
-    /// `declared`, since a dialled link asks the node for its room.
+    /// `sources`, since a dialled link asks the node for its room.
     pub saturation: Option<Arc<crate::placement::Saturation>>,
     /// What this machine lends the other, by which the link's end answers
     /// each lend it asks; none for a machine lending nothing, which

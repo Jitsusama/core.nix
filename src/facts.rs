@@ -367,6 +367,16 @@ impl Sources {
             busy: false,
         }
     }
+
+    /// What `declared` declares, and otherwise nothing beyond the machine
+    /// itself, as [`Sources::nowhere`] says.
+    #[cfg(test)]
+    pub(crate) fn declaring(declared: PathBuf) -> Self {
+        Self {
+            declared: Some(declared),
+            ..Self::nowhere()
+        }
+    }
 }
 
 /// Whether a machine takes work. A node answering for itself is ready,

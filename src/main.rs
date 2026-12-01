@@ -3184,7 +3184,7 @@ fn run_link(here: Here, realm: String, socket: PathBuf, far: Option<String>) -> 
         parked: place::parked(),
         // A dialled link runs apart from the node, so asks it.
         health: None,
-        declared: None,
+        sources: None,
         kit: None,
         // A dialled link asks the node for its room, verdict and all.
         saturation: None,
