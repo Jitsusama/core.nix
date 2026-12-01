@@ -161,7 +161,7 @@
     "When.js"
     "launcher/Recent.js"
   ];
-  "launcher/CarryBack.js" = [ "launcher/Presented.js" ];
+  "launcher/CarryBack.js" = [ "launcher/KeysServed.js" ];
   "launcher/ChangesPresented.js" = [ "launcher/Presented.js" ];
   "launcher/Characters.qml" = [ "launcher/Characters.js" ];
   "launcher/Clocks.qml" = [
@@ -207,6 +207,10 @@
   "launcher/Keyboards.qml" = [
     "launcher/KeyCounts.js"
     "launcher/Keyboards.js"
+  ];
+  "launcher/KeysServed.js" = [
+    "launcher/KeysSaid.js"
+    "launcher/Presented.js"
   ];
   "launcher/Lately.js" = [ "launcher/Order.js" ];
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
@@ -270,6 +274,11 @@
     "pieces/Holding.js"
   ];
   "launcher/NowGroups.js" = [ "launcher/Order.js" ];
+  "launcher/OnSelection.qml" = [
+    "Fuzzy.js"
+    "launcher/KeysServed.js"
+    "launcher/OnSelection.js"
+  ];
   "launcher/Orchestrators.qml" = [
     "launcher/Order.js"
   ];
@@ -319,6 +328,7 @@
     "launcher/ActsSaid.js"
     "launcher/Beneath.js"
     "launcher/Found.js"
+    "launcher/KeysServed.js"
     "launcher/Moved.js"
     "launcher/Presented.js"
     "launcher/ReadyRows.js"
@@ -333,8 +343,8 @@
   "launcher/Runs.qml" = [
     "Fuzzy.js"
     "PiSource.js"
+    "launcher/KeysServed.js"
     "launcher/Order.js"
-    "launcher/Presented.js"
   ];
   "launcher/Showing.js" = [ "launcher/Order.js" ];
   "launcher/Sound.qml" = [
@@ -359,6 +369,11 @@
   ];
   "launcher/TalkAnswers.js" = [ "TalkLine.js" ];
   "launcher/TalkOn.js" = [ "launcher/Order.js" ];
+  "launcher/Timers.qml" = [
+    "Fuzzy.js"
+    "launcher/KeysServed.js"
+    "launcher/Timing.js"
+  ];
   "launcher/Today.qml" = [
     "launcher/Moment.js"
     "launcher/NowDrawers.js"
@@ -396,8 +411,8 @@
     "Fuzzy.js"
     "launcher/ActForms.js"
     "launcher/ActsSaid.js"
+    "launcher/KeysServed.js"
     "launcher/Order.js"
-    "launcher/Presented.js"
     "launcher/ReadyRows.js"
     "launcher/WirelessPlate.js"
   ];

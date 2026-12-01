@@ -47,6 +47,7 @@ import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
 import "CarryBack.js" as CarryBack
 import "Cloud.js" as Cloud
+import "KeysServed.js" as KeysServed
 import "Landed.js" as Landed
 import "Moment.js" as Moment
 import "Numbers.js" as Numbers
@@ -201,12 +202,12 @@ Provider {
         const act = TalkAnswers.topTalkAct(provider.isVoid(one.ask.address),
             !!asking && provider.answerable(asking));
         if (act === "line")
-            return provider.lineOpened(one.key);
+            return provider.lineOpened(KeysServed.keyServed(one.key, top.servedBy));
         if (act === "answer")
             return provider.sessionAct(asking, "talk");
         const talk = provider.talking(one.ask.address, row.name ?? "");
         return thing({
-            key: one.key,
+            key: KeysServed.keyServed(one.key, top.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
@@ -249,7 +250,7 @@ Provider {
         if (!StartsStopped.lifts(one))
             return null;
         return thing({
-            key: one.key,
+            key: KeysServed.keyServed(one.key, top.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
@@ -286,7 +287,7 @@ Provider {
         if (one.key !== "verb:carry:back")
             return null;
         return thing({
-            key: one.key,
+            key: KeysServed.keyServed(one.key, top.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
@@ -297,7 +298,8 @@ Provider {
     }
 
     function carryBack(key, row, ask) {
-        CarryBack.carry({ row, key, ask }, Words.of("verb:carry:back").said ?? {}, {
+        CarryBack.carry({ row, key, ask, daemon: top.servedBy },
+            Words.of("verb:carry:back").said ?? {}, {
             becomes: (shown, side, name, doing, until) =>
                 provider.becomes(shown, side, name, doing, until),
             refused: (shown, why) => provider.refused(shown, why),

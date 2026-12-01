@@ -49,6 +49,7 @@
         "launcher/EmojiDrawer.js"
         "launcher/EmojiSearch.js"
         "launcher/Found.js"
+        "launcher/KeysServed.js"
         "launcher/Moved.js"
         "launcher/Presented.js"
         "launcher/ReadyRows.js"

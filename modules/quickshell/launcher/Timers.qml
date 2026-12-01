@@ -25,7 +25,7 @@ import qs
 import Quickshell
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
-import "Presented.js" as Presented
+import "KeysServed.js" as KeysServed
 import "Timing.js" as Timing
 
 Provider {
@@ -104,14 +104,21 @@ Provider {
         return { verb: Words.verb("verb:timer:again"), run: () => provider.ask("again", record) };
     }
 
+    // A timer's asks by the act a refusal says wasn't done, where the ask's
+    // own word would say another's: Add is a minute given, not an add.
+    readonly property var timerDid: ({ add: "addMinute" })
+
     // Asks the daemon to change it by its own key, saying in the foot why
-    // when it won't, by its row's key, as the launcher holds what a row
-    // becomes.
+    // when it won't. The refusal goes by its row's key, which the launcher
+    // would take back were it holding the row becoming, and otherwise is
+    // said by the timer's name and the act, as nothing holds a timer's row
+    // drawn ahead of its daemon (Provider.qml's refused).
     function ask(act, record) {
         const then = answer => {
             if (answer?.error !== undefined)
-                provider.refused(Presented.keyServed(record.key),
-                    said[answer.reason] ?? answer.error);
+                provider.refused(KeysServed.keyServed(record.key),
+                    said[answer.reason] ?? answer.error,
+                    { name: provider.named(record), act: provider.timerDid[act] ?? act });
         };
         switch (act) {
         case "pause":
@@ -137,7 +144,7 @@ Provider {
         const back = returned(record);
         const row = member({
             thing: true,
-            key: Presented.keyServed(record.key),
+            key: KeysServed.keyServed(record.key),
             name: named(record),
             glyph: Words.glyph("timer"),
             // A clock's hue on its mark, as Time's rows wear, muted while
@@ -212,6 +219,14 @@ Provider {
 
     // What the stopwatch's rows say, in the vocabulary's words.
     readonly property var watchSaid: Words.of("stopwatch").said ?? {}
+    // The stopwatch's ask by the act its row names, as a refusal says what
+    // wasn't done: Run is Start, or Resume once it's paused, as
+    // stopwatch.json's stopped state words it, and Stop is Pause.
+    function watchDid(act, watch) {
+        if (act === "run" && watch?.state === "stopped")
+            return "resume";
+        return ({ run: "start", stop: "pause" })[act] ?? act;
+    }
 
     // The stopwatch's count now, as it shows it.
     function watchCount(watch) {
@@ -229,11 +244,13 @@ Provider {
     }
 
     // Asks the daemon to change the stopwatch, saying in the foot why when
-    // it won't.
-    function watchAsk(act) {
+    // it won't, by its name and what was asked, as a timer's refusal is: its
+    // Stop is the Pause its row says.
+    function watchAsk(act, watch) {
         const then = answer => {
             if (answer?.error !== undefined)
-                provider.refused("stopwatch", watchSaid[answer.reason] ?? answer.error);
+                provider.refused("stopwatch", watchSaid[answer.reason] ?? answer.error,
+                    { name: Words.name("stopwatch"), act: provider.watchDid(act, watch) });
         };
         switch (act) {
         case "run":
@@ -279,7 +296,7 @@ Provider {
             record: watch,
             verb: Words.verb("verb:stopwatch:run", watchState(watch)),
             stays: true,
-            run: () => provider.watchAsk(running ? "stop" : "run")
+            run: () => provider.watchAsk(running ? "stop" : "run", watch)
         });
         row.verbs = () => provider.watchActs(watch);
         row.operands = () => provider.watchOperands(watch);
@@ -303,7 +320,7 @@ Provider {
     function watchActsOf(watch) {
         const running = watch.state === "running";
         const rows = [act("verb:stopwatch:run", watchState(watch),
-            { run: () => provider.watchAsk(running ? "stop" : "run") })];
+            { run: () => provider.watchAsk(running ? "stop" : "run", watch) })];
         if (running)
             rows.push(act("verb:stopwatch:lap", "", { run: () => provider.watchAsk("lap") }));
         for (const lap of Timing.laps(watch))
@@ -413,7 +430,8 @@ Provider {
             run: () => HeldTimers.start(asking.span, asking.name, record => {
                 if (record === null || record.error !== undefined) {
                     provider.refused("command:timer", record === null ? said.away ?? ""
-                        : said[record.reason] ?? record.error);
+                        : said[record.reason] ?? record.error,
+                        { name: provider.named(asking), act: "start" });
                     return;
                 }
                 provider.started = { typed: typed, key: record.key };
