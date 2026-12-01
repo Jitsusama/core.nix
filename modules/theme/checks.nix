@@ -728,10 +728,10 @@ in
   # description and licence, in any case, and its sheet names no face by one,
   # in a font-family or in --mono. Each of the five faces, cut upright and
   # slanted as the kit cuts them and renamed, keeps those records as
-  # released and spells its
-  # PostScript names without a space. On Neon, a read-back refuses the face
-  # as released, and a rename that would leave a name behind is refused, as
-  # are the cut's other faults, each by its message.
+  # released and spells its PostScript names without a space. On Neon, a
+  # read-back refuses the face as released, and a rename that would leave a
+  # name behind is refused, as are the cut's other faults, each by its
+  # message.
   the-web-kit-names-no-reserved-face =
     let
       kit = (account workstation).xdg.dataFile."jitsusama/web".source;

@@ -281,7 +281,10 @@ label put all three on most of them.
   Site Mono, since Monaspace's licence reserves its name for the faces as
   released; `--mono` names it, so a site never spells either. A site that
   recopies a kit from before the rename searches its own sheets for
-  `Monaspace` first: a face it names there no longer loads.
+  `Monaspace` first: a face it names there no longer loads. Its publish
+  names the old faces in `looksMeant` (checks.md's "A deploy keeps its
+  looks"), with the licence's rename as the reason, or the looks probe
+  counts them lost and the site is rolled back.
 
 A site names properties, never a value. Where it needs one the kit lacks,
 derive it from the colours (`color-mix()` of two) and say why in a

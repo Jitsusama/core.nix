@@ -74,7 +74,7 @@ refused() {
 refused "not 'Site Mono'" --names "$neon" 'Site Mono' ''
 refused 'still names a reserved word' --names "$neon" 'Monaspace' "$reserved"
 refused 'still names a reserved word' --names "$neon" 'Monaspace' 'MONASPACE'
-refused 'still names a reserved word' "$neon" "$cut" U+0020-007E \
+refused 'if the licence keeps the record, add its ID to KEPT' "$neon" "$cut" U+0020-007E \
   '--rename=Neon=Site Mono' "--reserved=$reserved"
 refused 'so the rename would miss it' "$neon" "$cut" U+0020-007E \
   '--rename=Monaspace Xenon=Site Mono'
@@ -86,6 +86,9 @@ refused 'a rename is written --rename=OLD=NEW' "$neon" "$cut" U+0020-007E \
   '--rename= =Site Mono'
 refused 'no rename to replace them' "$neon" "$cut" U+0020-007E \
   "--reserved=$reserved"
-refused 'an axis is written tag=value' "$neon" "$cut" U+0020-007E wdth
-refused 'no such flag: --reserve=Monaspace' "$neon" "$cut" U+0020-007E \
+# A face that isn't there proves these two are refused before the font is
+# read: read first, it would end in a traceback.
+missing=$work/missing.ttf
+refused 'an axis is written tag=value' "$missing" "$cut" U+0020-007E wdth
+refused 'no such flag: --reserve=Monaspace' "$missing" "$cut" U+0020-007E \
   '--rename=Monaspace Neon=Site Mono' '--reserve=Monaspace'
