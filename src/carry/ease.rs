@@ -870,7 +870,7 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     let in_cloud = best_alone(&staying, &cloud, loads, now, &mut refused);
     if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
         let machine = best.machine.clone();
-        return Ok(Taker { machine, refused });
+        return Ok(Taker::refused_by(machine, refused));
     }
     if !own.is_empty() {
         let decision = placement::decide_as(work, &own, loads, &[], now, weights);
@@ -886,10 +886,13 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
                     // leaves it to the cloud, which easing is for.
                     Some(room) if ranks.is_none_or(|own| own >= tier(room)) => {}
                     Some(room) => {
-                        refused.push(passed_over(room));
-                        return Ok(Taker { machine, refused });
+                        return Ok(Taker {
+                            machine,
+                            passed_over: Some(passed_over(room)),
+                            refused,
+                        });
                     }
-                    None => return Ok(Taker { machine, refused }),
+                    None => return Ok(Taker::refused_by(machine, refused)),
                 }
             }
             Placement::Pending { misses } | Placement::Refused { misses } => {
@@ -898,23 +901,32 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
         }
     }
     if let Some(best) = in_cloud {
-        let machine = best.machine;
-        return Ok(Taker { machine, refused });
+        return Ok(Taker::refused_by(best.machine, refused));
     }
     match best_alone(work, &workers, loads, now, &mut refused) {
-        Some(best) => Ok(Taker {
-            machine: best.machine,
-            refused,
-        }),
+        Some(best) => Ok(Taker::refused_by(best.machine, refused)),
         None => Err(told(&refused)),
     }
 }
 
-/// The machine a carried session is placed on, and why each machine
+/// The machine a carried session is placed on, why the cloud ground that
+/// would have taken it was passed over, if it was, and why each machine
 /// tried before it refused the session.
 struct Taker {
     machine: String,
+    passed_over: Option<String>,
     refused: Vec<String>,
+}
+
+impl Taker {
+    /// `machine`, taking a session no cloud ground was passed over for.
+    const fn refused_by(machine: String, refused: Vec<String>) -> Self {
+        Self {
+            machine,
+            passed_over: None,
+            refused,
+        }
+    }
 }
 
 /// Whether placement judged `one` heard lately, its processors not
@@ -1052,11 +1064,15 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     let since = history
         .hot_since
         .map_or_else(String::new, |since| format!(" since {since}"));
-    let refused = if to.refused.is_empty() {
-        String::new()
-    } else {
-        format!("; {}", told(&to.refused))
-    };
+    // Why the room was passed over is said first, apart from the most
+    // refusals a reason names, so no number of them cuts it.
+    let refused: String = to
+        .passed_over
+        .iter()
+        .map(|passed| one_line(passed))
+        .chain((!to.refused.is_empty()).then(|| told(&to.refused)))
+        .map(|said| format!("; {said}"))
+        .collect();
     format!(
         "{here} over{load}{since} while {} has room{refused}",
         to.machine
@@ -1948,10 +1964,7 @@ pub(super) mod tests {
                 to: "tern".to_owned(),
                 why: why(
                     "skiff",
-                    &Taker {
-                        machine: "tern".to_owned(),
-                        refused: Vec::new(),
-                    },
+                    &Taker::refused_by("tern".to_owned(), Vec::new()),
                     &reading(&realm, now()),
                     &history
                 ),
