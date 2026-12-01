@@ -276,8 +276,10 @@ onLinux {
           if named == null then [ ] else named
         ) (lib.splitString "\n" rule);
       # niri searches for a rule's pattern within the namespace, where
-      # builtins.match matches the whole of it.
-      matches = namespace: pattern: builtins.match ".*(${pattern}).*" namespace != null;
+      # builtins.match matches the whole of it. An empty pattern matches every
+      # namespace, and is answered here, since it would make an empty group,
+      # which macOS's regex library refuses.
+      matches = namespace: pattern: pattern == "" || builtins.match ".*(${pattern}).*" namespace != null;
       names = namespace: rule: lib.any (matches namespace) (patterns rule);
       # niri reads its rules in order, so the last one saying decides.
       keptOutOf =
