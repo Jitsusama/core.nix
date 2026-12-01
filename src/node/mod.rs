@@ -30790,19 +30790,28 @@ esac
             !shared.sources().busy,
             "the stand-in's machine says nothing of the builder's load"
         );
-        // A real node's are Linux's own folder or, on a Mac, what `ps`
-        // lists, attended or not, and each counts how busy it is.
+    }
+
+    // #624's round (F7, F10, F11): whether a node counted how busy it was
+    // turned on which kernel it was given, so a test's node on the
+    // builder's own, as Linux's folder or a Mac's listed processes, was
+    // judged by the builder's load, and a loaded builder could move what
+    // it chose.
+    #[test]
+    fn a_test_node_on_its_builders_own_kernel_leaves_how_busy_it_is_unsaid() {
         for kernel in [Processes::Folder("/proc".into()), Processes::Listed] {
             for processes in [kernel.clone(), kernel.unattended()] {
-                let mut given = bare("/nowhere/steer".into(), None);
-                given.processes = processes;
+                let given = Given {
+                    processes,
+                    ..bare("/nowhere/steer".into(), None)
+                };
                 let (to_dial, _) = mpsc::unbounded_channel();
-                let (own, _) = Shared::of(
+                let (tern, _) = Shared::of(
                     Memory::default(),
                     (
                         Realm {
                             name: "work".to_owned(),
-                            machine: "skiff".to_owned(),
+                            machine: "tern".to_owned(),
                         }
                         .hello(),
                         "/nowhere/node".into(),
@@ -30811,9 +30820,9 @@ esac
                     to_dial,
                 );
                 assert!(
-                    own.sources().busy,
-                    "a node on its own kernel counts it: {:?}",
-                    own.processes
+                    !tern.sources().busy,
+                    "the builder's load isn't tern's: {:?}",
+                    tern.processes
                 );
             }
         }
