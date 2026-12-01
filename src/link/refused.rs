@@ -192,6 +192,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn what_was_said_comes_back_escaped() {
+        assert_eq!(
+            turned_away("joel@kestrel: Permission denied (\u{202e}key\r).\n".as_bytes()).await,
+            Some(Said::TurnedAway(
+                "joel@kestrel: Permission denied (\\u{202e}key\\r).".to_owned()
+            )),
+            "a refusal, which the node says and keeps, can't turn a line"
+        );
+        assert_eq!(
+            turned_away("mycelium-gone: wren\u{202e}\n".as_bytes()).await,
+            Some(Said::Gone("mycelium-gone: wren\\u{202e}".to_owned())),
+            "nor can a machine said gone"
+        );
+    }
+
+    #[tokio::test]
     async fn a_provider_says_its_machine_is_gone_apart_from_out_of_reach() {
         assert_eq!(
             turned_away(&b"making wren\nmycelium-gone: wren-1 no longer exists\n"[..]).await,
