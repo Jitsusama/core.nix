@@ -351,7 +351,9 @@ mod tests {
         let gone = dir.path().join("no such\nremote");
         let from = clone(gone.to_str().expect("a utf-8 path"), None);
         assert!(
-            cloning.begin(&dir.path().join("ttc"), &from).expect("begun"),
+            cloning
+                .begin(&dir.path().join("ttc"), &from)
+                .expect("begun"),
             "a clone is begun"
         );
         let ended = cloning.wait();
