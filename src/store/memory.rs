@@ -102,6 +102,24 @@ struct Gate {
     opened: Condvar,
 }
 
+impl Gate {
+    /// Tells `begun` a read begins, then waits there until the gate is
+    /// opened, if one is given: a gate taken from the store, so only the
+    /// read waits, not the store.
+    fn pass(gate: Option<(Arc<Self>, std::sync::mpsc::Sender<()>)>) {
+        if let Some((gate, begun)) = gate {
+            // A test no longer counting reads has let them go.
+            let _ = begun.send(());
+            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
+            drop(
+                gate.opened
+                    .wait_while(shut, |shut| *shut)
+                    .unwrap_or_else(PoisonError::into_inner),
+            );
+        }
+    }
+}
+
 /// A store's reads of messages held, each waiting until this is dropped.
 pub struct ReadsHeld(Arc<Gate>);
 
@@ -429,18 +447,8 @@ impl Store for Memory {
     }
 
     fn reading(&self) -> Arc<Reading> {
-        // Waited on with the store let go, so only reads wait.
         let gate = self.held().presences_gate.clone();
-        if let Some((gate, begun)) = gate {
-            // A test no longer counting reads has let them go.
-            let _ = begun.send(());
-            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
-            drop(
-                gate.opened
-                    .wait_while(shut, |shut| *shut)
-                    .unwrap_or_else(PoisonError::into_inner),
-            );
-        }
+        Gate::pass(gate);
         // Read afresh each time, as the folders read while no watch stands,
         // so a fake's reading is never one older than its last change.
         let held = self.held();
@@ -760,18 +768,8 @@ impl Store for Memory {
     }
 
     fn holdings(&self) -> Vec<Value> {
-        // Waited on with the store let go, so only reads wait.
         let gate = self.held().holdings_gate.clone();
-        if let Some((gate, begun)) = gate {
-            // A test no longer counting reads has let them go.
-            let _ = begun.send(());
-            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
-            drop(
-                gate.opened
-                    .wait_while(shut, |shut| *shut)
-                    .unwrap_or_else(PoisonError::into_inner),
-            );
-        }
+        Gate::pass(gate);
         self.held().holdings.values().cloned().collect()
     }
 

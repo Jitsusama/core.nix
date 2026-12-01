@@ -276,8 +276,10 @@ same code, each line a JSON value:
    Have counts it. It goes again at once when its leases, its `held`
    id or its starter change, or the `addresses`, `groups`, `stops` or
    `wake` messages reach and wake it by, or the `fence` or `quest` far
-   authorisation reads; when what else a far end reads of its body
-   changes, at most once every 10 seconds; and when only what none
+   authorisation reads, or the first change a far end reads since its
+   leases changed, since they may have gone with the body said before
+   them; when what else a far end reads of its body changes, at most
+   once every 10 seconds; and when only what none
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
    a far `at` lags by about a minute at most. To a worker, which acts

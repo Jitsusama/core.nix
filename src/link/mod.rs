@@ -3597,7 +3597,7 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (reading, living, holdings) = self.read_living().await?;
+        let (reading, living, holdings) = self.read_living(|store| store.holdings()).await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
@@ -3679,6 +3679,7 @@ impl<S: Store> End<S> {
             };
             send(writing, &frame).await?;
             self.pacing.sent(&session, now);
+            let said = said.going_after(self.sent.get(&session));
             self.sent.insert(session, said);
         }
         Ok(())
@@ -3733,34 +3734,37 @@ impl<S: Store> End<S> {
     /// is started again for what is sent to it, so its address stands on
     /// every machine, not only this one, while it waits.
     async fn living(&mut self) -> io::Result<Living> {
-        Ok(self.read_living().await?.1)
+        Ok(self.read_living(|_| ()).await?.1)
     }
 
     /// This machine's living sessions, as [`Self::living`] says, with the
     /// reading they were read from, for what else is judged by it, and
-    /// every holding of leases, read before it.
-    async fn read_living(&mut self) -> io::Result<(Arc<Reading>, Living, Vec<Value>)> {
+    /// what `first` reads of the store before it.
+    async fn read_living<T: Send + 'static>(
+        &mut self,
+        first: impl FnOnce(&S) -> T + Send + 'static,
+    ) -> io::Result<(Arc<Reading>, Living, T)> {
         // One reading of presence, and of holds, shared by every link told
-        // of the same change, read away from the node's one thread, as are
-        // the holdings, a folder of their own. Those are read first: a
-        // lease moved between the two reads is then left for the next
-        // pass, its own change's, which sends it at once with a body as
-        // new as it. Read after, a lease could go with a body older than
-        // it, and the newer body would wait on its pace.
+        // of the same change, read away from the node's one thread, as is
+        // what `first` reads, such as the holdings, a folder of their own.
+        // Read first, a lease moved between the two reads is left for the
+        // next pass, its own change's, which sends it at once with a body
+        // as new as it. Read after, a lease went with a body older than
+        // it wherever presence was read afresh.
         let (store, holder) = (self.store.clone(), self.held.clone());
-        let (reading, held, holdings) = tokio::task::spawn_blocking(move || {
-            let holdings = store.holdings();
+        let (reading, held, read_first) = tokio::task::spawn_blocking(move || {
+            let read_first = first(&store);
             let reading = store.reading_away();
             let held = holder
                 .as_deref()
                 .map(|dir| held_once::held(dir, &reading))
                 .unwrap_or_default();
-            (reading, held, holdings)
+            (reading, held, read_first)
         })
         .await
         .map_err(io::Error::other)?;
         let living = self.living_in(&reading, &held);
-        Ok((reading, living, holdings))
+        Ok((reading, living, read_first))
     }
 
     /// Every presence held, read away from the node's one thread, which
