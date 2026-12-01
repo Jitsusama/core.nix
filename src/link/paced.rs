@@ -39,6 +39,13 @@
 //! reads go at once rather than on the pace, as leases, the holder and
 //! the starter do, since a far end holds back a message from a link by
 //! where its peers live, and a narrowed fence must not wait.
+//!
+//! The first change a far end reads after a send that moved the leases
+//! goes at once too. A lease may go with the word said before it: the
+//! session took it before writing its word, or the leases were read
+//! before a kept reading of presence saw the word. The far end then
+//! holds the new lease beside the old word, which must not stand for a
+//! whole pace.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -94,6 +101,9 @@ pub struct Said {
     pub held: Option<String>,
     /// Who started it, as its node's book names them.
     pub started_by: Option<String>,
+    /// Whether its leases moved as it went, so the next change a far end
+    /// reads goes at once rather than on the pace.
+    leases_moved: bool,
 }
 
 impl Said {
@@ -113,7 +123,23 @@ impl Said {
             leases,
             held,
             started_by,
+            leases_moved: false,
         }
+    }
+
+    /// This, as it goes after `before`: marked as moving the leases where
+    /// they differ from those `before` held, or where it is the first to
+    /// go and holds any. The mark stays on a send that far ends read the
+    /// same as `before`, such as a tick or a newly named holder, since
+    /// the word that goes with the leases is still to come.
+    #[must_use]
+    pub fn going_after(mut self, before: Option<&Self>) -> Self {
+        self.leases_moved = before.map_or(!self.leases.is_empty(), |before| {
+            before.leases != self.leases
+                || (before.leases_moved
+                    && (Arc::ptr_eq(&before.read, &self.read) || before.read == self.read))
+        });
+        self
     }
 
     /// How a link sends this, last having sent `before`.
@@ -141,6 +167,7 @@ impl Said {
                     Going::Refresh
                 }
             }
+            Some(before) if before.leases_moved => Going::AtOnce,
             Some(_) => Going::Paced,
         }
     }
@@ -150,7 +177,8 @@ impl Said {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Going {
     /// Now, since it is new, or its leases, holder or starter moved, or
-    /// what a far end routes messages by, wakes it by or authorises by.
+    /// what a far end routes messages by, wakes it by or authorises by,
+    /// or it is the first change read since its leases moved.
     AtOnce,
     /// When its pace allows, since only what it says moved.
     Paced,
@@ -369,6 +397,56 @@ mod tests {
         assert_eq!(Going::Refresh.after(false), REFRESH);
         assert_eq!(Going::Refresh.after(true), WORKER_REFRESH);
         assert_eq!(Going::Paced.after(true), PACE);
+    }
+
+    #[test]
+    fn the_first_change_read_after_moved_leases_goes_at_once() {
+        // Proves the first change a far end reads after a send that moved
+        // the leases goes at once, a tick alone still on the refresh, and
+        // the change after that on the pace; and that a first send holding
+        // leases counts as moving them, one holding none as not.
+        let mut pacing = Pacing::default();
+        let mut said = |step: &str, at: &str, leases: Vec<Value>| {
+            let body = Arc::new(json!({"session": "16V6F4", "at": at, "step": step}));
+            let read = pacing.read("16V6F4", &body);
+            Said::of(body, read, leases, None, None)
+        };
+        let lease = || vec![json!({"kind": "change"})];
+        let first = said("a", "18:00:00", vec![]).going_after(None);
+        let leased = said("a", "18:00:00", lease()).going_after(Some(&first));
+        let ticked = said("a", "18:00:05", lease());
+        let stepped = said("b", "18:00:05", lease()).going_after(Some(&leased));
+        let again = said("c", "18:00:05", lease());
+        let first_leased = said("a", "18:00:00", lease()).going_after(None);
+        let unleased = said("b", "18:00:05", vec![]);
+
+        assert_eq!(unleased.after(Some(&first)), Going::Paced);
+        assert_eq!(ticked.after(Some(&leased)), Going::Refresh);
+        assert_eq!(stepped.after(Some(&leased)), Going::AtOnce);
+        assert_eq!(again.after(Some(&stepped)), Going::Paced);
+        assert_eq!(stepped.after(Some(&first_leased)), Going::AtOnce);
+    }
+
+    #[test]
+    fn a_send_reading_the_same_after_moved_leases_keeps_the_next_change_at_once() {
+        // Proves a tick or a newly named holder sent after the leases moved
+        // leaves the first change a far end reads to go at once, since no
+        // word went with the leases yet.
+        let mut pacing = Pacing::default();
+        let mut said = |step: &str, at: &str, held: Option<&str>| {
+            let body = Arc::new(json!({"session": "16V6F4", "at": at, "step": step}));
+            let read = pacing.read("16V6F4", &body);
+            let leases = vec![json!({"kind": "change"})];
+            Said::of(body, read, leases, held.map(str::to_owned), None)
+        };
+        let leased = said("a", "18:00:00", None).going_after(None);
+        let ticked = said("a", "18:01:00", None).going_after(Some(&leased));
+        let after_tick = said("b", "18:01:05", None);
+        let held = said("a", "18:00:00", Some("tern")).going_after(Some(&leased));
+        let after_held = said("b", "18:00:05", Some("tern"));
+
+        assert_eq!(after_tick.after(Some(&ticked)), Going::AtOnce);
+        assert_eq!(after_held.after(Some(&held)), Going::AtOnce);
     }
 
     #[test]

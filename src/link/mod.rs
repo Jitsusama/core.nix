@@ -3713,7 +3713,7 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (reading, living) = self.read_living().await?;
+        let (reading, living, holdings) = self.read_living(Store::holdings).await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
@@ -3735,7 +3735,6 @@ impl<S: Store> End<S> {
             send(writing, &Frame::Ended { session }).await?;
         }
         self.ask_starters(&living);
-        let holdings = self.store.holdings();
         let now = tokio::time::Instant::now();
         for (session, (body, held)) in living {
             let body = match &interest {
@@ -3796,6 +3795,7 @@ impl<S: Store> End<S> {
             };
             send(writing, &frame).await?;
             self.pacing.sent(&session, now);
+            let said = said.going_after(self.sent.get(&session));
             self.sent.insert(session, said);
         }
         Ok(())
@@ -3850,27 +3850,37 @@ impl<S: Store> End<S> {
     /// is started again for what is sent to it, so its address stands on
     /// every machine, not only this one, while it waits.
     async fn living(&mut self) -> io::Result<Living> {
-        Ok(self.read_living().await?.1)
+        Ok(self.read_living(|_| ()).await?.1)
     }
 
     /// This machine's living sessions, as [`Self::living`] says, with the
-    /// reading they were read from, for what else is judged by it.
-    async fn read_living(&mut self) -> io::Result<(Arc<Reading>, Living)> {
+    /// reading they were read from, for what else is judged by it, and
+    /// what `first` reads of the store before it.
+    async fn read_living<T: Send + 'static>(
+        &mut self,
+        first: impl FnOnce(&S) -> T + Send + 'static,
+    ) -> io::Result<(Arc<Reading>, Living, T)> {
         // One reading of presence, and of holds, shared by every link told
-        // of the same change, read away from the node's one thread.
+        // of the same change, read away from the node's one thread, as is
+        // what `first` reads, such as the holdings, a folder of their own.
+        // Read first, a lease moved between the two reads is left for the
+        // next pass, its own change's, which sends it at once with a body
+        // as new as it. Read after, a lease went with a body older than
+        // it wherever presence was read afresh.
         let (store, holder) = (self.store.clone(), self.held.clone());
-        let (reading, held) = tokio::task::spawn_blocking(move || {
+        let (reading, held, read_first) = tokio::task::spawn_blocking(move || {
+            let read_first = first(&store);
             let reading = store.reading_away();
             let held = holder
                 .as_deref()
                 .map(|dir| held_once::held(dir, &reading))
                 .unwrap_or_default();
-            (reading, held)
+            (reading, held, read_first)
         })
         .await
         .map_err(io::Error::other)?;
         let living = self.living_in(&reading, &held);
-        Ok((reading, living))
+        Ok((reading, living, read_first))
     }
 
     /// Every presence held, read away from the node's one thread, which
@@ -5709,6 +5719,45 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_word_said_after_a_moved_lease_goes_within_the_pace() {
+        // Proves the first word a session says once its moved leases went
+        // goes at once, and the word after that on the pace. A lease taken
+        // before its word is written, or read before a kept reading has
+        // seen the word, goes with the word before; the new word must not
+        // then wait ten seconds while the lease stands beside the old.
+        let skiff = Memory::default();
+        let step = |step: &str| json!({"session": "16V6F4", "step": step});
+        skiff.start_here("16V6F4", step("reading"), true);
+        let (_skiff_end, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        skiff.hold_here(
+            "16V6F4",
+            json!({"session": "16V6F4", "leases": [{"kind": "change", "subject": "a"}]}),
+        );
+        heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let leased_at = tokio::time::Instant::now();
+
+        skiff.start_here("16V6F4", step("editing"), true);
+        let said = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let said_at = tokio::time::Instant::now();
+        skiff.start_here("16V6F4", step("testing"), true);
+        heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let next_at = tokio::time::Instant::now();
+
+        assert!(
+            said_at < leased_at + paced::PACE,
+            "the word after the lease waited on the pace"
+        );
+        assert!(
+            matches!(said.last(), Some(Frame::Presence { body, .. }) if body["step"] == "editing"),
+            "the word said after the lease went: {said:?}"
+        );
+        assert!(
+            next_at >= said_at + paced::PACE,
+            "the word after that went before its pace"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_moved_group_goes_within_the_pace() {
         // Proves a session that joined a group goes again at once, within
         // the pace of its last send, since far ends route messages by its
@@ -6509,6 +6558,69 @@ mod tests {
             matches!(mac.as_slice(), [one] if one.elsewhere.is_none() && one.lives),
             "the Mac keeps its own, its end on skiff never carried back: {mac:?}"
         );
+    }
+
+    /// Whether `store` holds kestrel's session `moved` holding a lease on
+    /// `subject`.
+    fn leased(store: &Memory, subject: &str) -> bool {
+        store.holdings().iter().any(|holding| {
+            holding["session"] == "moved"
+                && holding["machine"] == "kestrel"
+                && holding["leases"][0]["subject"] == subject
+        })
+    }
+
+    // Read before its session, a lease that moves while the Mac reads goes
+    // with what the session says as new as it: read after, it went with an
+    // older word, and the newer one waited on its pace.
+    #[tokio::test]
+    async fn a_lease_moved_while_its_session_is_read_goes_with_no_older_word() {
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        kestrel.start_here("moved", json!({"session": "moved", "says": "before"}), true);
+        kestrel.hold_here(
+            "moved",
+            json!({"session": "moved", "leases": [{"kind": "change", "subject": "a"}]}),
+        );
+        let _link = linked(&skiff, &kestrel, 1 << 16);
+        until(&skiff, |store| leased(store, "a")).await;
+
+        // The next read of the holdings waits while the session says more
+        // and takes another lease, as a session here does between reads.
+        let (begun, begins) = std::sync::mpsc::channel();
+        let reads = kestrel.hold_holdings(begun);
+        let moving = kestrel.clone();
+        let moved = std::thread::spawn(move || {
+            begins.recv().expect("the link reads the holdings");
+            moving.miss_start("moved", json!({"session": "moved", "says": "after"}), true);
+            moving.hold_here(
+                "moved",
+                json!({"session": "moved", "leases": [{"kind": "change", "subject": "b"}]}),
+            );
+            drop(reads);
+        });
+        kestrel.start_here("zz-next", json!({"session": "zz-next"}), true);
+        // Kept before its leases, the word skiff holds once the lease is
+        // here is the one it came with.
+        until(&skiff, |store| {
+            let leased = leased(store, "b");
+            if leased {
+                let says: Vec<Value> = store
+                    .presences()
+                    .iter()
+                    .filter(|p| p.session == "moved")
+                    .map(|p| p.body["says"].clone())
+                    .collect();
+                assert_eq!(
+                    says,
+                    vec![json!("after")],
+                    "the lease taken after the session said more goes with what it said"
+                );
+            }
+            leased
+        })
+        .await;
+        moved.join().expect("the session moved");
     }
 
     #[tokio::test]

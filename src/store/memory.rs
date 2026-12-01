@@ -89,6 +89,10 @@ struct Held {
     /// folder does, until the test lets it go on, and what each read tells
     /// as it begins.
     presences_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
+    /// Whether reading the holdings waits, as a slow disk's open of the
+    /// leases folder does, until the test lets it go on, and what each
+    /// read tells as it begins.
+    holdings_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
 }
 
 /// Shut while a test holds a store's reads, opened when it lets them go.
@@ -96,6 +100,24 @@ struct Held {
 struct Gate {
     shut: Mutex<bool>,
     opened: Condvar,
+}
+
+impl Gate {
+    /// Tells `begun` a read begins, then waits there until the gate is
+    /// opened, if one is given: a gate taken from the store, so only the
+    /// read waits, not the store.
+    fn pass(gate: Option<(Arc<Self>, std::sync::mpsc::Sender<()>)>) {
+        if let Some((gate, begun)) = gate {
+            // A test no longer counting reads has let them go.
+            let _ = begun.send(());
+            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
+            drop(
+                gate.opened
+                    .wait_while(shut, |shut| *shut)
+                    .unwrap_or_else(PoisonError::into_inner),
+            );
+        }
+    }
 }
 
 /// A store's reads of messages held, each waiting until this is dropped.
@@ -178,6 +200,19 @@ impl Memory {
             opened: Condvar::new(),
         });
         self.held().presences_gate = Some((Arc::clone(&gate), begun));
+        ReadsHeld(gate)
+    }
+
+    /// Holds every read of the holdings, as a disk too busy to open the
+    /// leases folder would, until what this answers is dropped, telling
+    /// `begun` as each read begins, held or not. Nothing else waits.
+    #[must_use]
+    pub fn hold_holdings(&self, begun: std::sync::mpsc::Sender<()>) -> ReadsHeld {
+        let gate = Arc::new(Gate {
+            shut: Mutex::new(true),
+            opened: Condvar::new(),
+        });
+        self.held().holdings_gate = Some((Arc::clone(&gate), begun));
         ReadsHeld(gate)
     }
 
@@ -412,18 +447,8 @@ impl Store for Memory {
     }
 
     fn reading(&self) -> Arc<Reading> {
-        // Waited on with the store let go, so only reads wait.
         let gate = self.held().presences_gate.clone();
-        if let Some((gate, begun)) = gate {
-            // A test no longer counting reads has let them go.
-            let _ = begun.send(());
-            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
-            drop(
-                gate.opened
-                    .wait_while(shut, |shut| *shut)
-                    .unwrap_or_else(PoisonError::into_inner),
-            );
-        }
+        Gate::pass(gate);
         // Read afresh each time, as the folders read while no watch stands,
         // so a fake's reading is never one older than its last change.
         let held = self.held();
@@ -743,6 +768,8 @@ impl Store for Memory {
     }
 
     fn holdings(&self) -> Vec<Value> {
+        let gate = self.held().holdings_gate.clone();
+        Gate::pass(gate);
         self.held().holdings.values().cloned().collect()
     }
 
