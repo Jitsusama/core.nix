@@ -55,6 +55,7 @@ mod parts;
 mod radio;
 mod rfkill;
 mod rows;
+mod scans;
 mod secret;
 mod seen;
 mod service;
@@ -104,9 +105,10 @@ use link::Link;
 use look::{Again, Ended, Looked, Looks, Since};
 use network::{Account, Address, Inner, Method, Network, Security};
 use others::Others;
+use scans::Scans;
 use secret::{Credentials, Secrets};
 use seen::Seen;
-use service::{Ask, Refused, Stage, Wifi};
+use service::{Ask, Refused, Scanning, Stage, Wifi};
 use stall::Stalls;
 use state::{Progress, Reach, State, Trouble};
 use store::{Saved, Store};
@@ -307,6 +309,7 @@ async fn serve(
         alone: RefCell::default(),
         stopped: RefCell::default(),
         leaving: RefCell::default(),
+        scans: RefCell::new(Scans::new(scans::machine())),
     };
     wifid.add_cards().await;
 
@@ -2346,6 +2349,10 @@ struct Wifid<'a> {
     /// wifid started again before that try forgets it, and the card
     /// rejoins.
     leaving: RefCell<HashMap<String, Instant>>,
+    /// The pair every card looks by, written whole to each card and
+    /// network wifid gives wpa_supplicant, so a card never forgets sooner
+    /// than it looks.
+    scans: RefCell<Scans>,
 }
 
 impl Wifid<'_> {
@@ -2460,6 +2467,14 @@ impl Wifid<'_> {
                 card.name
             );
         }
+        // Both halves of the pair, as the card may be new, or held over
+        // from a wifid or an act before.
+        let now = self.scans.borrow().now();
+        if let Some(scanning) = now
+            && let Err(error) = self.look_by(&interface, scanning).await
+        {
+            eprintln!("<4>{} may not look by its pair: {error}", card.name);
+        }
         if matches!(
             interface.state().await?.as_str(),
             "disconnected" | "inactive"
@@ -2565,6 +2580,17 @@ impl Wifid<'_> {
     ) -> zbus::Result<Vec<(String, OwnedObjectPath)>> {
         let mut added: Vec<&str> = Vec::new();
         let mut wanted = Vec::new();
+        // Read now, as a write of the card's age may have failed as it was
+        // handed over.
+        let age = match interface.forget_after().await {
+            Ok(age) => Some(age),
+            Err(error) => {
+                let name = &card.name;
+                eprintln!("<4>{name}'s networks look as the machine says, its age unread: {error}");
+                None
+            }
+        };
+        let now = scans::look_under(self.scans.borrow().now(), age);
         for saved in networks {
             let name = saved.network.name.as_str();
             // Nix's networks come first, and win over the launcher's of the
@@ -2593,7 +2619,7 @@ impl Wifid<'_> {
             if let Some(kept) = self.avoided.list(name) {
                 fields.push(("freq_list", supplicant::Value::Text(kept)));
             }
-            wanted.push(supplicant::marked(fields, self.key));
+            wanted.push(scans::given(fields, self.key, now));
             added.push(name);
         }
         let marks: Vec<String> = wanted.iter().map(|(mark, _)| mark.clone()).collect();
@@ -2733,6 +2759,7 @@ impl Wifid<'_> {
                     self.gone(&card);
                 }
                 self.forget_all();
+                self.scans.borrow_mut().supplicant_started();
                 if started {
                     self.add_cards().await;
                 }
@@ -3238,6 +3265,10 @@ impl Wifid<'_> {
             }
             Ask::Radio { on, done } => {
                 let _ = done.send(self.turn_radio(on));
+                return;
+            }
+            Ask::Scanning { scanning, done } => {
+                let _ = done.send(self.look_as(scanning).await);
                 return;
             }
             Ask::Forget { name, done } => {
@@ -4553,6 +4584,68 @@ impl Wifid<'_> {
                     if name.as_str() == "fi.w1.wpa_supplicant1.Interface.ScanError" => {}
                 Err(error) => println!("<7>{} didn't look for networks: {error}", card.as_str()),
                 Ok(()) => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Has every card look as often as `scanning` says below -70 dBm, and
+    /// keep an access point it no longer hears as long, now, with no join
+    /// again: wpa_supplicant takes a network's background look afresh as
+    /// it's changed on the network a card is on, and keeps the age for the
+    /// card. Both hold till it or wifid starts again, which takes up the
+    /// machine's own from `modules/wpa_supplicant`, and every card and
+    /// network given it afterwards looks by it too (`scans.rs`). It's taken only once
+    /// every card has, so one refused partway is asked again.
+    async fn look_as(&self, scanning: Scanning) -> Result<(), Refused> {
+        let failed = |error: zbus::Error| Refused::Failed {
+            reason: format!(
+                "wpa_supplicant didn't take how to look, so some cards may; ask again: {error}"
+            ),
+        };
+        let refused = self.scans.borrow().refuses(scanning);
+        if let Some(reason) = refused {
+            return Err(Refused::Failed { reason });
+        }
+        for card in self.supplicant.interfaces().await.map_err(failed)? {
+            let interface = interface(self.bus, card.clone()).await.map_err(failed)?;
+            self.look_by(&interface, scanning).await.map_err(failed)?;
+            let name = interface
+                .ifname()
+                .await
+                .unwrap_or_else(|_| card.to_string());
+            let (every, forget) = (scanning.every, scanning.forget);
+            println!(
+                "<6>{name} looks every {every} s on a weak link, keeping unheard points {forget} s"
+            );
+        }
+        self.scans.borrow_mut().asked(scanning);
+        Ok(())
+    }
+
+    /// Has the card keep an access point it no longer hears as long as the
+    /// pair says, and each network it holds look as often, both halves at
+    /// once, in the order that keeps each network looking sooner than its
+    /// card forgets should a write fail partway (`scans::writes`).
+    async fn look_by(
+        &self,
+        interface: &InterfaceProxy<'_>,
+        scanning: Scanning,
+    ) -> zbus::Result<()> {
+        let background = scanning.background();
+        for half in scans::writes(interface.forget_after().await?, scanning) {
+            match half {
+                scans::Half::Age => interface.set_forget_after(scanning.forget).await?,
+                scans::Half::Looks => {
+                    for network in interface.networks().await? {
+                        let fields =
+                            HashMap::from([("bgscan", zvariant::Value::from(background.as_str()))]);
+                        self.joinable(&network)
+                            .await?
+                            .set_properties(fields)
+                            .await?;
+                    }
+                }
             }
         }
         Ok(())
