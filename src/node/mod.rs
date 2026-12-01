@@ -20771,6 +20771,10 @@ esac
         pi_runs(&socket, 7004, STRICT);
         holds_log(&socket, 7004, "s-ferry");
         steward_claims(&socket).await;
+        // FERRY1 started once the node ran, so the node learns of it on a
+        // turn of its own; an order asked before then finds no session by
+        // that name.
+        listed_as(socket.clone(), "s-ferry", super::stands).await;
         let order = |address: &str, said: Value| {
             ask(
                 socket.clone(),
@@ -30023,6 +30027,19 @@ esac
         )
         .expect("private");
         drop(std::os::unix::net::UnixListener::bind(&former).expect("a node of then"));
+        // A process another test forks carries every open file until it runs
+        // its program, so the listener dropped here can answer a moment
+        // longer, as `unanswered` in hold::end's tests waits out too. Once
+        // one connect is refused no copy is left, so the socket stands as a
+        // node of then that ended leaves it.
+        let until = std::time::Instant::now() + PATIENCE;
+        while std::os::unix::net::UnixStream::connect(&former).is_ok() {
+            assert!(
+                std::time::Instant::now() < until,
+                "the node of then still answers"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let mut bound = bind(&socket).expect("the socket binds");
         bound
             .also_at(&former)
