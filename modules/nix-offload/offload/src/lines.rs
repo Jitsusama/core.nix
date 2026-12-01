@@ -231,7 +231,9 @@ pub fn settings(text: &str) -> Result<Settings, String> {
     let files = texts("files")?;
     // Each file is joined onto both folders, so one naming a path rather
     // than a file, as `../x`, would copy from, and point the agents' door
-    // at, a folder outside the copier's own.
+    // at, a folder outside the copier's own; and the door names its list in
+    // a builders setting, where a `;` or `#` would start a builder or a
+    // comment.
     if let Some(file) = files.iter().find(|file| !plain_name(file)) {
         return Err(format!(
             "files names {file:?}, which isn't a plain file name"
@@ -263,9 +265,15 @@ pub fn settings(text: &str) -> Result<Settings, String> {
 }
 
 /// Whether `file` names a file in the folder it's joined onto, and no
-/// other: neither empty, nor `.` or `..`, and with no `/`.
+/// other, and reads as one name in a builders setting: letters, digits
+/// and `._-` alone, neither empty nor `.` or `..`.
 fn plain_name(file: &str) -> bool {
-    !file.is_empty() && file != "." && file != ".." && !file.contains('/')
+    !file.is_empty()
+        && file != "."
+        && file != ".."
+        && file
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
 /// Whether a field passed as written holds only what Nix reads as one
@@ -2660,7 +2668,7 @@ mod tests {
             settings(&elsewhere).is_err(),
             "a list for any work outside the files was taken, though it would go uncopied"
         );
-        for path in ["../lender", "a/b", "..", ".", ""] {
+        for path in ["../lender", "a/b", "..", ".", "", "a;b", "a#b", "a b"] {
             let outside = text
                 .replacen(
                     r#""files":["machines"]"#,

@@ -244,11 +244,14 @@ onLinux {
       # mustn't get, so it names the list for any work and no other: every
       # other list may hold a standing or beside builder, and root's copier
       # keeps them out of that one alone (src/lines.rs). A list is named by
-      # `@` and a builders setting by the word alone, so one of each, from any
-      # folder, is the one list for any work: the one the copier's own
-      # settings say it keeps every standing and beside builder out of. Its
-      # name is a plain file's, as the copier refuses any other, since one
-      # like `../x` would point the door outside the copier's folder.
+      # `@`, and any setting naming builders holds the word, `--builders`
+      # and `extra-builders` too, so one of each, from any folder, is the
+      # one list for any work: the one the copier's own settings say it
+      # keeps every standing and beside builder out of. A harmless setting
+      # holding the word, as builders-use-substitutes, fails it too, which
+      # fails closed. Its name is a plain file's, as the copier refuses any
+      # other: `../x` would point the door outside the copier's folder, and
+      # a `;` or `#` would have Nix read a builder or a comment after it.
       agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
       copiersSettings = lined.config.environment.etc."nix-offload/lines.json".text;
       copied = builtins.fromJSON (builtins.unsafeDiscardStringContext copiersSettings);
@@ -262,13 +265,13 @@ onLinux {
           (
             lib.hasInfix " builders @${copied.into}/${copied.forAnyWork} " agentsCommand
             && builtins.elem copied.forAnyWork copied.files
-            && builtins.match "[^/]+" copied.forAnyWork != null
+            && builtins.match "[A-Za-z0-9._-]+" copied.forAnyWork != null
             && !builtins.elem copied.forAnyWork [
               "."
               ".."
             ]
             && once "@"
-            && once " builders "
+            && once "builders"
           );
       credits = holds "nix-offload-only-the-agents-door-passes-credentials" (
         "the agents' door doesn't pass the impure-env names the daemon takes from an "
