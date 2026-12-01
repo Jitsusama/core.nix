@@ -1080,6 +1080,9 @@ struct Kept<S = SendRequest<Sent>> {
     number: u64,
     sender: S,
     tally: Arc<Tally>,
+    /// When it was kept, so a request its connection's reset lost goes
+    /// only on one opened since the loss.
+    opened: Instant,
 }
 
 /// What a slot keeps of a connection: something to send down, which says
@@ -1354,6 +1357,7 @@ impl<S: Sender> Slot<S> {
             number,
             sender,
             tally,
+            opened: Instant::now(),
         };
         *self.open.lock().unwrap_or_else(PoisonError::into_inner) = Some(kept.clone());
         kept
@@ -2410,6 +2414,8 @@ impl Relay {
         let mut reset_on: Option<(usize, u64)> = None;
         // Whether that first failure was a goodbye's rather than a reset.
         let mut left_out = false;
+        // When its connection's reset lost it, if that was its first failure.
+        let mut lost: Option<Instant> = None;
         let mut down;
         let answered = loop {
             let (
@@ -2418,6 +2424,7 @@ impl Relay {
                     number,
                     mut sender,
                     tally,
+                    ..
                 },
             ) = match taken {
                 Ok(taken) => taken,
@@ -2467,9 +2474,10 @@ impl Relay {
                             // Reset already, it never goes back to the
                             // connection that reset it, which `sender`
                             // could hand it.
-                            taken = match reset_on {
-                                Some((at, number)) => self.another(at, number).await,
-                                None => self.sender_waited_on().await,
+                            taken = match (reset_on, lost) {
+                                (Some((at, _)), Some(lost)) => self.reopened(at, lost).await,
+                                (Some((at, number)), None) => self.another(at, number).await,
+                                (None, _) => self.sender_waited_on().await,
                             };
                         }
                         // Reset before its answer began, saying the origin
@@ -2495,10 +2503,11 @@ impl Relay {
                         // under them reset, it goes once more, on one
                         // opened since, as pi would send its 502 again.
                         None if reset_on.is_none() && lost_with_the_tunnel(failed.error()) => {
+                            let since = *lost.insert(Instant::now());
                             Relay::said_lost(&down);
                             reset_on = Some((at, number));
                             request = sendable(parts, whole);
-                            taken = self.reopened(at, number).await;
+                            taken = self.reopened(at, since).await;
                         }
                         _ => break Err(failed.into_error()),
                     }
@@ -2594,17 +2603,17 @@ impl Relay {
         another
     }
 
-    /// A connection opened since slot `at`'s `number` fell under a request
-    /// for a reset of the tunnel beneath, or why there's none. Never one
-    /// open beside it, which the same reset is ending: on 1 December two
-    /// pushes of WARP's policy reset all 16 within 8 s, while one opened
-    /// 9 s after the first held. A burst of requests lost on the slot's
-    /// connection shares the one opened for the first.
-    async fn reopened(&self, at: usize, number: u64) -> Result<(usize, Kept), Unreachable> {
+    /// A connection slot `at` opened since `lost`, when a reset of the
+    /// connection beneath a request lost it, or why there's none. Never one
+    /// opened before, in the slot or beside it, which the same reset may be
+    /// ending: on 1 December two pushes of WARP's policy reset all 16
+    /// within 8 s, while those opened 6 s after the second held. A burst of
+    /// requests lost together shares the one opened for the first.
+    async fn reopened(&self, at: usize, lost: Instant) -> Result<(usize, Kept), Unreachable> {
         let waiting = Uncounted::new(&self.counts);
         let waited_from = Instant::now();
         let _opening = self.slots[at].opening.lock().await;
-        let since = self.slots[at].sender().filter(|kept| kept.number > number);
+        let since = self.slots[at].sender().filter(|kept| kept.opened >= lost);
         let failed = *self.failed.lock().unwrap_or_else(PoisonError::into_inner);
         let reopened = match (since, failed) {
             (Some(kept), _) => Ok((at, kept)),

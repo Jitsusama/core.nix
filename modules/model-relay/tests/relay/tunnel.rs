@@ -9,10 +9,14 @@
 
 use std::sync::atomic::Ordering;
 
+use http_body_util::BodyExt;
 use hyper::StatusCode;
 use tokio::net::TcpListener;
 
-use super::{CANT_CARRY_WORDS, Origin, Relay, Serves, ask, handed_to, origin_on, request, tls};
+use super::{
+    CANT_CARRY_WORDS, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay, Serves, ask, handed_to, origin_on,
+    pi_asks, request, tls,
+};
 
 /// An origin whose every connection it lets fall ends in a reset.
 async fn resetting() -> Origin {
@@ -51,6 +55,69 @@ async fn a_request_whose_connection_was_reset_goes_once_more_on_a_new_one() {
     assert!(
         !said.contains("the origin reset") && !said.contains("answered 502"),
         "a connection's reset was said as the origin's, or as a 502: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_whose_connection_was_reset_never_goes_on_one_opened_before() {
+    let origin = resetting().await;
+    let host = origin.address.to_string();
+    let relay = Relay::start(&format!("https://{host}"), &origin.roots, 2);
+    // Both slots' connections open, the second behind the first's.
+    for _ in 0..2 {
+        let got = ask(&relay.socket, request(&host, "/echo", b"warm")).await;
+        assert_eq!(got.status, StatusCode::CREATED, "a warming request");
+    }
+    let opening = test_pace::Timed::start();
+    while origin.connections.load(Ordering::SeqCst) < 2 {
+        assert!(
+            opening.within(LISTENS_WITHIN),
+            "the second slot's connection never opened: it {}",
+            opening.said(LISTENS_WITHIN)
+        );
+        tokio::time::sleep(LOOK_EVERY).await;
+    }
+
+    let got = ask(&relay.socket, request(&host, "/drop-once", b"hi")).await;
+
+    assert_eq!(
+        got.status,
+        StatusCode::CREATED,
+        "a request whose connection was reset wasn't carried"
+    );
+    assert_eq!(
+        got.headers["x-origin-connection"], "2",
+        "a request whose connection was reset went on one opened before the reset"
+    );
+    drop(relay.said());
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn an_answer_begun_when_its_connection_was_reset_is_not_sent_again() {
+    let origin = resetting().await;
+    let host = origin.address.to_string();
+    let relay = Relay::start(&format!("https://{host}"), &origin.roots, 1);
+
+    let (mut pi, _connection) = pi_asks(&relay.socket).await;
+    let cut = pi
+        .send_request(request(&host, "/cut", b""))
+        .await
+        .expect("an answer begun");
+    assert_eq!(cut.status(), StatusCode::OK, "an answer to be cut off");
+    assert!(
+        cut.into_body().collect().await.is_err(),
+        "an answer whose connection was reset midway came whole"
+    );
+
+    assert_eq!(
+        handed_to(&origin, "/cut"),
+        1,
+        "an answer begun was sent again when its connection was reset"
+    );
+    let said = relay.said();
+    assert!(
+        !said.contains("was reset beneath a request"),
+        "an answer begun was taken for a request lost before it: {said}"
     );
 }
 
