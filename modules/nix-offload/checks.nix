@@ -261,6 +261,8 @@ onLinux {
           ${(doorOf name).serviceConfig.ExecStart}
       '';
     in
+    # Kept in Nix because it only joins the store paths of the two doors'
+    # starts and their held checks; the trust test itself is its own script.
     pkgs.runCommandLocal "nix-offload-standing-door-trusts-no-one" { } ''
       test -e ${named}
       test -e ${apart}
