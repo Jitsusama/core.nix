@@ -26,7 +26,12 @@
 //! stale keeps its place rather than going behind every gate since.
 //!
 //! A change that passed waits so for at most [`PATIENCE`] from when it was
-//! first held, across rebases (`waited.rs`), then goes first.
+//! first held, across rebases (`waited.rs`), then goes first. `ready
+//! --wait` waits out a hold itself, asking again every
+//! [`again::ASK_AGAIN`] seconds (`again.rs`), so a change goes the
+//! moment the gate it waits on ends or its change lands, rather than when its author next asks: on 1
+//! December #7815 and #7818 waited 33 and 31 minutes, about 16 of them
+//! between a turn ending and their author asking again.
 //! Waiting saves the other gate's run only by costing this change one of its
 //! own once the other merges, so it's a turn, not a right: on 11 November a
 //! change that passed at 22:40 and again at 23:14 was refused six times in
@@ -64,6 +69,9 @@ pub const PATIENCE: u64 = 15 * 60;
 /// minutes leaves room for its author's merge, while a pass nobody merges
 /// holds others back only so long.
 pub const GRACE: u64 = 10 * 60;
+
+mod again;
+pub use again::{hold, keep_once, ready_in_turn, went};
 
 /// A gate going now, as nix-offload said it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -331,9 +339,9 @@ pub fn waits(commit: &str, passes: &[&str], ours: &[String]) -> Option<(String, 
     let said = format!(
         "merge-net: the gate in {} at {}, which counts as started {} minutes before this \
          one's, as its tree's first gate did, {state} and {}; merging first \
-         would leave its pass stale, so merge again once it ends, which needs no new run \
-         here unless it merges first and moves these; this one waits at most {} more \
-         minutes, then goes first",
+         would leave its pass stale, so merge again once it ends (ready --wait waits it \
+         out), which needs no new run here unless it merges first and moves these; this \
+         one waits at most {} more minutes, then goes first",
         held.gate.folder.display(),
         crate::state::short(&held.gate.commit),
         (asking.started - held.started) / 60,
@@ -457,9 +465,20 @@ impl Queue {
 }
 
 /// Why the change at `commit`, which must run again, waits before that
-/// run starts: a change to the terminal kit waits for a reader owed its
-/// turn (`kit.rs`), whose pass its run would leave stale once it merges.
+/// run starts, as [`kit_hold`] says, marked as a hold for
+/// [`ready_in_turn`], since its caller ends on it.
 pub fn waits_to_run(commit: &str) -> Option<String> {
+    let said = kit_hold(commit)?;
+    hold(&said);
+    Some(said)
+}
+
+/// Why the change at `commit`, which must run again, would wait before
+/// that run starts: a change to the terminal kit waits for a reader owed
+/// its turn (`kit.rs`), whose pass its run would leave stale once it
+/// merges. It marks nothing, so a caller that only asks, as the train's
+/// right of way does, leaves a ready that goes unheld.
+pub fn kit_hold(commit: &str) -> Option<String> {
     let base = git_in(
         Path::new("."),
         &["merge-base", commit, "refs/remotes/origin/main"],
@@ -575,8 +594,14 @@ pub fn waiting(head: &str, passes: &[&str], files: &[String]) -> bool {
     let Some((why, shared)) = waits(head, passes, files) else {
         return false;
     };
-    eprintln!("{why}");
-    crate::answers::keep(head, crate::answers::Verdict::Hold, &shared);
+    if hold(&why) {
+        eprintln!("{why}");
+    }
+    // Kept once a hold, since `ready --wait` asks again every half minute
+    // and answers.jsonl counts holds, not asks.
+    keep_once(&why, || {
+        crate::answers::kept(head, crate::answers::Verdict::Hold, &shared)
+    });
     true
 }
 
@@ -586,6 +611,7 @@ pub fn passed(head: &str, passes: &[&str], files: &[String], ready: &str) -> Exi
     if waiting(head, passes, files) {
         return ExitCode::FAILURE;
     }
+    went();
     println!("{ready}");
     crate::answers::keep(head, crate::answers::Verdict::Ok, files);
     ExitCode::SUCCESS

@@ -149,7 +149,7 @@ pub fn gives_way(head: &str) -> Option<String> {
     let root = crate::state::State::from_env().root;
     let now = crate::state::now();
     let why = why(&root, now, super::going())?;
-    if crate::turn::waits_to_run(head).is_some() {
+    if crate::turn::kit_hold(head).is_some() {
         return None;
     }
     let branch = crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();

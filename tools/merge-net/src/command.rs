@@ -26,8 +26,9 @@ pub enum Asked {
     },
     /// Say whether the change runs VM tests before it merges.
     Needs { base: String },
-    /// Say whether a commit may merge.
-    Ready { commit: String },
+    /// Say whether a commit may merge, with `wait` waiting out a hold for
+    /// an earlier gate's turn, or a kit reader's, rather than ending on it.
+    Ready { commit: String, wait: bool },
     /// Say where the net is.
     Status,
     /// Run changed-checks again at a commit, as `ready` starts it.
@@ -115,7 +116,15 @@ fn ready() -> Help {
         "merge-net ready $(git rev-parse HEAD)",
         "asked before the head merges",
     )
+    .example(
+        "merge-net ready --wait $(git rev-parse HEAD)",
+        "waits out its turn behind an earlier change, then says",
+    )
     .argument("COMMIT", "the head about to merge")
+    .option(
+        "--wait",
+        "waits out a hold for its turn, asking again every 30 s",
+    )
     .exit(
         Exit::Failed,
         "it may not merge yet; stderr says what to run",
@@ -177,7 +186,14 @@ pub fn asked(words: &[String]) -> Result<Asked, Failure> {
             ["--base"] => Err(short_of("--base needs a ref", "needs")),
             [word, ..] => Err(unknown(word, &["--base"], "needs")),
         },
-        "ready" => commit(&rest, "ready").map(|commit| Asked::Ready { commit }),
+        // The merge gate asks without --wait, since its own clock and its
+        // read of main's tip, which a merge it waited on moves, would
+        // refuse a gate that waited.
+        "ready" => {
+            let wait = rest.contains(&"--wait");
+            let rest: Vec<&str> = rest.into_iter().filter(|word| *word != "--wait").collect();
+            commit(&rest, "ready").map(|commit| Asked::Ready { commit, wait })
+        }
         "run-again" => commit(&rest, "run-again").map(|commit| Asked::RunAgain { commit }),
         // The kit refuses a word a subcommand with no arguments doesn't
         // take, so only a flag reaches here.
@@ -284,8 +300,14 @@ mod tests {
             "needs --base r1 didn't compare with r1"
         );
         assert!(
-            matches!(asking(&["ready", "abc123"]), Asked::Ready { commit } if commit == "abc123"),
-            "ready COMMIT didn't judge COMMIT"
+            matches!(asking(&["ready", "abc123"]),
+                Asked::Ready { commit, wait: false } if commit == "abc123"),
+            "ready COMMIT didn't judge COMMIT, ending on a hold"
+        );
+        assert!(
+            matches!(asking(&["ready", "--wait", "abc123"]),
+                Asked::Ready { commit, wait: true } if commit == "abc123"),
+            "ready --wait COMMIT didn't judge COMMIT, waiting out a hold"
         );
         assert!(
             matches!(asking(&["run-again", "c1"]), Asked::RunAgain { commit } if commit == "c1"),

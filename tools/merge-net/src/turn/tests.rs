@@ -1,5 +1,6 @@
 //! What turn decides, case by case.
 
+use super::again::{ASK_AGAIN, in_turn};
 use super::*;
 
 const NOW: u64 = 10_000;
@@ -447,5 +448,164 @@ fn gates_are_read_as_nix_offload_says_them() {
             started: 5
         }],
         "the gates going were misread"
+    );
+}
+
+/// Asks as `in_turn` would, held for the first `holds` asks, giving up
+/// after `longest` seconds, and says how many asks it made and what it
+/// waited between them.
+fn asked_in_turn(holds: usize, longest: u64) -> (usize, Vec<u64>) {
+    let asks = std::cell::Cell::new(0);
+    let mut waits = Vec::new();
+    in_turn(
+        || asks.set(asks.get() + 1),
+        &|| asks.get() <= holds,
+        &mut |seconds| waits.push(seconds),
+        longest,
+    );
+    (asks.get(), waits)
+}
+
+#[test]
+fn a_change_not_held_is_asked_once_and_waits_for_nothing() {
+    assert_eq!(
+        asked_in_turn(0, PATIENCE + GRACE),
+        (1, Vec::new()),
+        "a change free to go waited"
+    );
+}
+
+#[test]
+fn a_held_change_asks_again_until_its_turn_ends() {
+    assert_eq!(
+        asked_in_turn(2, PATIENCE + GRACE),
+        (3, vec![ASK_AGAIN, ASK_AGAIN]),
+        "a held change didn't go the first ask after its turn ended"
+    );
+}
+
+#[test]
+fn a_hold_that_never_ends_is_waited_on_no_longer_than_the_longest() {
+    assert_eq!(
+        asked_in_turn(usize::MAX, 3 * ASK_AGAIN),
+        (4, vec![ASK_AGAIN; 3]),
+        "a hold that never ended was waited on past the longest"
+    );
+}
+
+/// Keeps the tests that mark a hold apart, since the mark is the
+/// process's own. What was last said is the process's own too, and
+/// outlives each test, so each says a hold no other test says.
+static MARKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    MARKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Held through `hold` for two asks, as `waiting` and `waits_to_run` mark
+/// one, `ready_in_turn` asks a third time and then goes, which fails if a
+/// hold marks nothing (one ask) or the mark outlives its ask (every ask
+/// to the longest).
+#[test]
+fn a_change_held_as_a_hold_marks_it_asks_again_until_no_hold_is_marked() {
+    let _alone = alone();
+    let asks = std::cell::Cell::new(0);
+    let mut waits = Vec::new();
+    let fresh = std::cell::RefCell::new(Vec::new());
+    ready_in_turn(
+        || {
+            asks.set(asks.get() + 1);
+            if asks.get() <= 2 {
+                let left = 15 - asks.get();
+                let why = format!("an earlier gate holds it; this one waits at most {left} more");
+                fresh.borrow_mut().push(hold(&why));
+            }
+        },
+        &mut |seconds| waits.push(seconds),
+        10 * ASK_AGAIN,
+    );
+    assert_eq!(
+        (asks.get(), waits),
+        (3, vec![ASK_AGAIN, ASK_AGAIN]),
+        "a change held twice through hold wasn't asked again until its hold ended"
+    );
+    assert_eq!(
+        fresh.into_inner(),
+        vec![true, false],
+        "a new hold wasn't said once, or the same hold with less time left was said again"
+    );
+}
+
+/// A hold only asked after on the way, as the train's right of way asks
+/// the kit's, or said before the change went, never keeps a change that
+/// may merge asking: `passed` clears the mark through `went` as it goes.
+#[test]
+fn a_change_that_goes_after_a_hold_was_marked_is_asked_once() {
+    let _alone = alone();
+    let asks = std::cell::Cell::new(0);
+    let mut waits = Vec::new();
+    ready_in_turn(
+        || {
+            asks.set(asks.get() + 1);
+            hold("a reader of the kit goes first; this one waits at most 9 more");
+            went();
+        },
+        &mut |seconds| waits.push(seconds),
+        10 * ASK_AGAIN,
+    );
+    assert_eq!(
+        (asks.get(), waits),
+        (1, Vec::new()),
+        "a change that went after a hold was marked was asked again"
+    );
+}
+
+/// A hold said first where no line is kept, as boarding or running again
+/// says a kit reader's, still keeps its one line when `waiting` meets it,
+/// and only one however often it's asked.
+#[test]
+fn a_hold_said_elsewhere_first_is_still_kept_once() {
+    let _alone = alone();
+    let why = "a reader of the kit at 0123abc goes first; this one waits at most 8 more";
+    hold(why);
+    let writes = std::cell::Cell::new(0);
+    let write = || {
+        writes.set(writes.get() + 1);
+        true
+    };
+    let kept = [
+        keep_once(why, write),
+        keep_once(
+            "a reader of the kit at 0123abc goes first; this one waits at most 7 more",
+            write,
+        ),
+    ];
+    assert_eq!(
+        (kept, writes.get()),
+        ([true, false], 1),
+        "a hold said before it was kept wasn't kept, or was kept again"
+    );
+}
+
+/// A hold whose line wasn't written, on a full disk or a folder it can't
+/// write, is written on the next ask rather than lost for the wait, and
+/// once written isn't written again.
+#[test]
+fn a_hold_not_written_is_kept_on_the_next_ask() {
+    let _alone = alone();
+    let why = "the gate in /g at 0123abc still runs; this one waits at most 8 more";
+    let writes = std::cell::RefCell::new(vec![false, true, true]);
+    let write = || writes.borrow_mut().remove(0);
+    let kept = [
+        keep_once(why, write),
+        keep_once(why, write),
+        keep_once(why, write),
+    ];
+    assert_eq!(
+        (kept, writes.borrow().len()),
+        ([false, true, false], 1),
+        "a hold that failed to write wasn't written again, or was written twice"
     );
 }
