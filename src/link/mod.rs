@@ -3789,16 +3789,15 @@ impl<S: Store> End<S> {
     /// This machine's living sessions as `reading` says them, as
     /// [`Self::living`] says, each with the id one of `held` keeps it by.
     fn living_in(&self, reading: &Reading, held: &[hold::Held]) -> Living {
-        let boot = self.said.parks.then(store::folders::boot_id);
+        let boot = store::folders::boot_id();
         reading
             .presences
             .iter()
             .filter(|presence| {
                 presence.elsewhere.is_none()
                     && (presence.lives
-                        || boot
-                            .as_ref()
-                            .is_some_and(|boot| parked_in(&presence.body, boot.as_deref())))
+                        || woken_in(&presence.body, boot.as_deref())
+                        || (self.said.parks && parked_in(&presence.body, boot.as_deref())))
             })
             .map(|presence| {
                 let id = mesh::held_by(presence, held).map(|one| one.id.clone());
@@ -3916,9 +3915,13 @@ fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::
 }
 
 /// Whether `presence` stands for a session: one living, or one parked this
-/// boot, here or, as its machine says, on another.
+/// boot, here or, as its machine says, on another, or one its pi host
+/// here woke this boot ([`woken_in`]).
 fn stands(presence: &store::Presence) -> bool {
-    presence.lives || parked_in(&presence.body, store::folders::boot_id().as_deref())
+    let boot = store::folders::boot_id();
+    presence.lives
+        || parked_in(&presence.body, boot.as_deref())
+        || (presence.elsewhere.is_none() && woken_in(&presence.body, boot.as_deref()))
 }
 
 /// A session's presence `body` as it goes over a link: what it says of
@@ -3937,6 +3940,25 @@ fn unclaimed(body: &Value) -> Value {
 /// for its holder to start again. A park of an earlier boot has no holder
 /// left to start it; where the machine names no boot, or the presence
 /// none, any park is taken as this boot's, as a carry takes it.
+/// Whether a presence saying `body` is one a pi host here woke in this
+/// machine's `boot` whose own pi hasn't named itself yet. The host writes
+/// it with no owner, listening, until that pi's first publish, and parks
+/// it again if the start fails, so it stands meanwhile: taken as ended,
+/// far ends told its senders it had ended for the half minute its pi took
+/// to start on 30 November. One saying it ended doesn't stand, nor one
+/// woken in an earlier boot; one naming no boot is taken as this boot's,
+/// as a park is.
+fn woken_in(body: &Value, boot: Option<&str>) -> bool {
+    body.get("owner").is_none_or(Value::is_null)
+        && body.get("hosted").is_some_and(Value::is_object)
+        && body.get("ended").is_none_or(Value::is_null)
+        && body.get("state").and_then(Value::as_str) != Some("parked")
+        && match (boot, body.get("boot").and_then(Value::as_str)) {
+            (Some(boot), Some(woke)) => boot == woke,
+            _ => true,
+        }
+}
+
 fn parked_in(body: &Value, boot: Option<&str>) -> bool {
     body.get("state").and_then(Value::as_str) == Some("parked")
         && match (boot, body.pointer("/owner/bootId").and_then(Value::as_str)) {

@@ -228,7 +228,11 @@ same code, each line a JSON value:
    the end holds within the link's reach, and its machine's living
    sessions, with, to an end saying `parks`, those parked this boot: a
    park whose presence names an earlier boot has no holder left to wake
-   it, and one naming no boot is taken as this one's. An end older
+   it, and one naming no boot is taken as this one's. A hosted session
+   its pi host woke this boot is living too while its presence names no
+   owner and says neither `parked` nor `ended`, as a host writes it
+   until its pi's first publish; its top-level `boot` bounds it as an
+   owner's does a park. An end older
    than `living` names none, and every session of its machine out of
    reach is let go, to come again as it sends each.
    The reach goes back to a minute before the end last heard the
