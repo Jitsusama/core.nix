@@ -1,0 +1,54 @@
+# The tally: what the machine's links carry, counted by kind at the firewall, each way.
+# A socket count sees each TCP connection's cgroup, but not UDP, nor what a virtual
+# machine or container sends through the machine, nor a connection that came and went
+# between two reads. Every packet passes these hooks, so the kinds below add up to all
+# of a link's traffic, headers included. Nothing here drops, marks or delays a packet:
+# each chain accepts everything, and counts after the tables that decide.
+# The set vpns, of the VPNs' links by name, comes before this from nixos.nix.
+
+# Into a VPN's own link, as the programs inside it sent it, and out of it.
+counter tunnelled_out { }
+counter tunnelled_in { }
+# This machine's own, on every other link but loopback. A VPN's sealed packets leave as
+# root's UDP, so they are apart from UDP an account sends, such as a browser's QUIC or a
+# call. An arriving packet's socket isn't known yet at the input hook, so UDP in is one.
+counter tcp_out { }
+counter tcp_in { }
+counter udp_root_out { }
+counter udp_out { }
+counter udp_in { }
+counter icmp_out { }
+counter icmp_in { }
+counter other_out { }
+counter other_in { }
+# What the machine carries for its virtual machines and containers, by which side
+# started the connection: theirs out is the original direction, its answers the reply.
+counter forwarded_original { }
+counter forwarded_reply { }
+
+chain leaving {
+  type filter hook output priority 300; policy accept;
+  oifname "lo" return
+  oifname @vpns counter name tunnelled_out return
+  meta l4proto tcp counter name tcp_out return
+  meta l4proto udp meta skuid 0 counter name udp_root_out return
+  meta l4proto udp counter name udp_out return
+  meta l4proto { icmp, ipv6-icmp } counter name icmp_out return
+  counter name other_out
+}
+
+chain arriving {
+  type filter hook input priority 300; policy accept;
+  iifname "lo" return
+  iifname @vpns counter name tunnelled_in return
+  meta l4proto tcp counter name tcp_in return
+  meta l4proto udp counter name udp_in return
+  meta l4proto { icmp, ipv6-icmp } counter name icmp_in return
+  counter name other_in
+}
+
+chain through {
+  type filter hook forward priority 300; policy accept;
+  ct direction original counter name forwarded_original return
+  counter name forwarded_reply
+}

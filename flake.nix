@@ -462,6 +462,7 @@
         switch-system = ./modules/switch-system/nixos.nix;
         systemd = ./modules/systemd/nixos.nix;
         systemd-networkd = ./modules/systemd-networkd/nixos.nix;
+        tally = ./modules/tally/nixos.nix;
         tcp = ./modules/tcp/nixos.nix;
         touchpad = ./modules/touchpad/nixos.nix;
         tpm = ./modules/tpm/nixos.nix;
