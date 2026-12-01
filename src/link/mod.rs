@@ -12488,4 +12488,165 @@ mod tests {
         assert!(asked.is_ok(), "the other end asked for a file");
         files
     }
+
+    /// The first line said on this thread holding `words`, once one is.
+    async fn said_holding(words: &str) -> String {
+        let said = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let said = crate::lines::said();
+                if let Some(line) = said.into_iter().find(|line| line.contains(words)) {
+                    return line;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        said.unwrap_or_else(|_| panic!("no line said {words}: {:?}", crate::lines::said()))
+    }
+
+    /// That no line said on this thread holds a newline or a turn of
+    /// direction raw, either of which another machine's words could put in.
+    fn said_whole() {
+        let said = crate::lines::said();
+        assert!(
+            !said
+                .iter()
+                .any(|line| line.contains('\n') || line.contains('\u{202e}')),
+            "a line was said raw: {said:?}"
+        );
+    }
+
+    // #664's round (F2, F6, F15): no test read a line as it was printed,
+    // only the helpers, so a call site put back to raw text still passed.
+    // A far machine's name is its own words, and the link says it.
+    #[tokio::test]
+    async fn a_far_machines_name_is_said_escaped_in_one_line() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_lines, mut far_writing) = skiff_sharing(top_and_child(dir.path(), None), false);
+        says(
+            &mut far_writing,
+            &[Frame::Hello(Hello {
+                facts: false,
+                ..realm("ter\nn\u{202e}").hello()
+            })],
+        )
+        .await;
+        let line = said_holding("takes no facts").await;
+        assert!(
+            line.starts_with("ter\\nn\\u{202e} takes no facts"),
+            "{line}"
+        );
+        said_whole();
+    }
+
+    // #664's round (F7, F11): a worker's session id the store refuses is
+    // named in the line saying so, as printed, not only by its helper.
+    #[tokio::test]
+    async fn a_workers_session_the_store_refuses_is_said_escaped_in_one_line() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff,
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                // Its body names another session, so the store refuses it.
+                Frame::Presence {
+                    session: "a\nkestrel\u{202e}".to_owned(),
+                    body: json!({"session": "other", "addresses": ["OTHER1"]}),
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        let line = said_holding("a\\nkestrel\\u{202e}").await;
+        assert!(line.contains("tern"), "{line}");
+        said_whole();
+    }
+
+    // #665's round (F3, F6): the line saying the carries couldn't be read
+    // as the presence reading gave up was reached by no test. The test owns
+    // the clock, as the back-off's test does, so each wait is the link's.
+    #[tokio::test(start_paused = true)]
+    async fn carries_unread_as_a_reading_gives_up_are_said() {
+        let skiff = Memory::default();
+        let session = json!({"session": "moved", "addresses": ["MOVED1"]});
+        skiff.start_here("moved", session.clone(), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        // Presence moves through every reading, so the first pass gives up.
+        skiff.move_presence_as_read(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("t\u{202e}ern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Presence {
+                    session: "moved".to_owned(),
+                    body: session,
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        let line = said_holding("couldn't read the carries").await;
+        assert!(line.contains("t\\u{202e}ern's unkept"), "{line}");
+        said_whole();
+    }
+
+    /// What says a line on the node's own stderr other than through `said!`.
+    const RAW: [&str; 4] = ["eprintln!(", "eprint!(", "println!(", "dbg!("];
+
+    #[test]
+    fn the_link_prints_only_through_said() {
+        // The link's refusals of a way in are said apart, as they are
+        // changed elsewhere first.
+        for (file, source) in [
+            ("mod.rs", include_str!("mod.rs")),
+            ("carried.rs", include_str!("carried.rs")),
+            ("declared_heard.rs", include_str!("declared_heard.rs")),
+            ("discovery.rs", include_str!("discovery.rs")),
+            ("hands.rs", include_str!("hands.rs")),
+            ("steers.rs", include_str!("steers.rs")),
+        ] {
+            let code = source
+                .split_once("\n#[cfg(test)]\nmod tests {\n")
+                .map_or(source, |(code, _)| code);
+            let raw: Vec<&str> = code
+                .lines()
+                .filter(|line| RAW.iter().any(|printing| line.contains(printing)))
+                .collect();
+            assert!(
+                raw.is_empty(),
+                "{file} prints other than through said!: {raw:?}"
+            );
+        }
+    }
 }
