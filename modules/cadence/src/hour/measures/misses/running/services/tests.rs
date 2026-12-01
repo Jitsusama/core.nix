@@ -1,8 +1,11 @@
 use super::*;
 
-const NODE: &str = "/nix/store/p1m6i9bhgngwvizf0nsxn5gmb7qmcg1i-mycelium-0.1.0";
+// Every store path here is made up: a real one, such as the coreutils a
+// git fetch of core builds with, would be read in that fetch's output as a
+// reference, which Nix refuses in a fixed-output (WCJQSG, 1 December).
+const NODE: &str = "/nix/store/44444444444444444444444444444444-mycelium-0.1.0";
 const PINNED: &str = "/nix/store/20lhvy6h000000000000000000000000-mycelium-0.1.0";
-const COREUTILS: &str = "/nix/store/a50ml7za6h61m4mv4cdbvkl33c6sx5yn-coreutils-9.12";
+const COREUTILS: &str = "/nix/store/55555555555555555555555555555555-coreutils-9.12";
 const BASH: &str = "/nix/store/22222222222222222222222222222222-bash-5.3";
 
 fn service(unit: &str, runs: Runs) -> Service {
@@ -46,7 +49,7 @@ fn a_unit_names_its_path_or_what_a_starter_runs() {
     );
     let set = format!(
         "{{ path={COREUTILS}/bin/env ; argv[]={COREUTILS}/bin/env \
-         WORDS=/nix/store/ym0pgbab76dr2zxqnfnlcr97fzhh3ybs-words.json \
+         WORDS=/nix/store/66666666666666666666666666666666-words.json \
          {NODE}/bin/mycelium ; ignore_errors=no }}"
     );
     assert_eq!(
@@ -88,7 +91,7 @@ fn a_unit_file_names_its_first_exec_start_s_program() {
 #[test]
 fn a_process_may_run_its_stored_first_two_arguments_or_its_executable() {
     let python = "/nix/store/00000000000000000000000000000000-python3-3.12";
-    let words = "/nix/store/ym0pgbab76dr2zxqnfnlcr97fzhh3ybs-words.json";
+    let words = "/nix/store/66666666666666666666666666666666-words.json";
     assert_eq!(
         programs(
             &owned(&[&format!("{PINNED}/bin/mycelium"), "node", "--words", words]),
