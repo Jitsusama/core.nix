@@ -5822,7 +5822,7 @@ impl<S: Store> Shared<S> {
         if draft.groups.is_empty() {
             return Err("a message needs at least one group".to_owned());
         }
-        if draft.proposes && draft.re.is_none() {
+        if draft.proposes && draft.re.as_deref().is_none_or(str::is_empty) {
             return Err(
                 "a proposal offers an answer, so it names what it answers in re".to_owned(),
             );

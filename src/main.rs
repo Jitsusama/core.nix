@@ -2328,15 +2328,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             proposes,
         } => send(
             &socket,
-            Draft {
-                from,
-                groups,
-                intent,
-                text: String::new(),
-                re,
-                realm: to_realm,
-                proposes,
-            },
+            drafted(from, groups, intent, to_realm, re, proposes),
             text,
         ),
         Action::Flows => print_reply(&socket, &Request::Flows),
@@ -2366,13 +2358,37 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
 
 /// Sends `draft` through the node at `socket`, saying what `text`, or
 /// standard input where it is `-`, says (`said_text`).
+/// The draft `mycelium send` asks the node to send, its text read apart.
+fn drafted(
+    from: String,
+    groups: Vec<Group>,
+    intent: Option<Intent>,
+    realm: Option<String>,
+    re: Option<String>,
+    proposes: bool,
+) -> Draft {
+    Draft {
+        from,
+        groups,
+        intent,
+        text: String::new(),
+        re,
+        realm,
+        proposes,
+    }
+}
+
 fn send(socket: &Path, mut draft: Draft, text: String) -> io::Result<()> {
     draft.text = said_text(text, io::stdin().lock())?;
     let proposes = draft.proposes;
     // A flow may refuse it, so the node's answer is read whole.
     let answer = Client::connect(socket)?.answer(&Request::Send(draft))?;
-    print_line(&answer)?;
-    kept_as_asked(proposes, &answer)
+    let kept = kept_as_asked(proposes, &answer);
+    // A lost proposal fails though its reader has gone, since the
+    // message went all the same.
+    let printed = print_line(&answer);
+    kept?;
+    printed
 }
 
 /// That a send asked to propose was kept as a proposal. A node older than
@@ -2391,8 +2407,9 @@ fn kept_as_asked(proposes: bool, answer: &Answer) -> io::Result<()> {
         return Ok(());
     }
     Err(io::Error::other(format!(
-        "the node predates proposals, so it kept {} as a plain answer, which closes the ask \
-         it answers for its sender",
+        "the node predates proposals, so it sent {} as a plain answer, which closes the ask \
+         it answers for its sender; it went, so don't send it again, but supersede it once \
+         the node is new enough",
         sent.id
     )))
 }
