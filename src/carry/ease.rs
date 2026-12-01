@@ -2714,7 +2714,10 @@ pub(super) mod tests {
         else {
             panic!("expected a carry");
         };
-        assert_eq!(to, "osprey", "with kestrel and wren refusing, the worker takes it");
+        assert_eq!(
+            to, "osprey",
+            "with kestrel and wren refusing, the worker takes it"
+        );
         assert!(
             why.contains("; \"kestrel ") && why.contains("; \"wren "),
             "each refusal is quoted apart: {why}"
