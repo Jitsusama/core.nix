@@ -280,14 +280,18 @@ impl Dial for Program {
     }
 
     async fn release(&self) -> Option<io::Result<()>> {
-        let ran = tokio::process::Command::new(&self.program)
+        let mut release = tokio::process::Command::new(&self.program);
+        release
             .args(["release", self.place.as_str()])
             .stdin(Stdio::null())
+            // What it says is read here and said escaped, so a provider's
+            // words can't turn into lines of this node's own.
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             // A release given up on ends with its asker, rather than
             // running on beside the one asked after it.
-            .kill_on_drop(true)
-            .status()
-            .await;
+            .kill_on_drop(true);
+        let ran = ended(release, RELEASE_SAID_WITHIN).await;
         Some(ran.and_then(|status| {
             if status.success() {
                 Ok(())
@@ -299,6 +303,45 @@ impl Dial for Program {
             }
         }))
     }
+}
+
+/// How long a release's words are waited on once its program has ended,
+/// for a child it left holding its pipes, which may never close them.
+const RELEASE_SAID_WITHIN: Duration = Duration::from_secs(5);
+
+/// How `command` ended, each line it says on its piped output and error
+/// output said escaped as it comes. Its words are waited on for `within`
+/// once it ends, and any after that are said as they come, while it
+/// returns.
+async fn ended(
+    mut command: tokio::process::Command,
+    within: Duration,
+) -> io::Result<std::process::ExitStatus> {
+    let mut child = command.spawn()?;
+    // Each pipe is read as the link's own error output is; what that
+    // reading makes of a refusal means nothing here, so it is let go.
+    let saying: Vec<JoinHandle<Option<refused::Said>>> = [
+        child.stdout.take().map(said_as_it_comes),
+        child.stderr.take().map(said_as_it_comes),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let status = child.wait().await?;
+    let all_said = async {
+        for said in saying {
+            let _ = said.await;
+        }
+    };
+    let _ = tokio::time::timeout(within, all_said).await;
+    Ok(status)
+}
+
+/// Says each line `said` holds, escaped, as it comes.
+fn said_as_it_comes(
+    said: impl AsyncRead + Unpin + Send + 'static,
+) -> JoinHandle<Option<refused::Said>> {
+    tokio::spawn(refused::turned_away(said))
 }
 
 /// Any way a node dials, so one node links over SSH and programs at once.
@@ -605,7 +648,7 @@ mod tests {
     async fn a_release_that_fails_says_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let way = Way::Program(Program {
-            program: provider(dir.path(), "exit 3\n"),
+            program: provider(dir.path(), "echo 'no such sandbox' >&2\nexit 3\n"),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             worker: true,
@@ -614,5 +657,68 @@ mod tests {
         let released = way.release().await.expect("a program can release");
 
         assert!(released.is_err(), "a release ending 3 failed");
+        assert_eq!(
+            crate::lines::said(),
+            ["no such sandbox"],
+            "and its reason is said"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_release_ends_though_a_child_it_left_holds_its_pipes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
+        let program = provider(
+            dir.path(),
+            &format!(
+                "echo 'freeing'\nsleep 600 &\necho $! > '{}'\n",
+                pid.display()
+            ),
+        );
+        let mut release = tokio::process::Command::new(program);
+        release
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+
+        // Told to wait on its words not at all, it ends with its program,
+        // though its child holds the pipes open.
+        let ended = ended(release, Duration::ZERO).await;
+
+        let pid = fs::read_to_string(&pid).expect("the child's pid is kept");
+        let stopped = std::process::Command::new("sh")
+            .args(["-c", "kill \"$1\"", "sh", pid.trim()])
+            .status()
+            .expect("the child is stopped");
+        assert!(stopped.success(), "the child was still there to stop");
+        assert!(
+            ended.expect("the release ran").success(),
+            "and it ended as its program did"
+        );
+    }
+
+    #[tokio::test]
+    async fn what_a_release_says_is_said_escaped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let way = Way::Program(Program {
+            program: provider(
+                dir.path(),
+                "printf 'wren\\342\\200\\256 freed\\n'\nprintf 'gone\\r\\n' >&2\n",
+            ),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        });
+
+        let released = way.release().await.expect("a program can release");
+
+        assert!(released.is_ok(), "it is released: {released:?}");
+        let mut said = crate::lines::said();
+        said.sort();
+        assert_eq!(
+            said,
+            ["gone", "wren\\u{202e} freed"],
+            "the provider's words reach the log as lines of their own, escaped"
+        );
     }
 }
