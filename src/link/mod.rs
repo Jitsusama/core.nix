@@ -9579,7 +9579,7 @@ mod tests {
     #[tokio::test]
     async fn a_pass_over_held_words_reads_the_carries_once() {
         let skiff = Memory::default();
-        let bodies: Vec<(&str, Value)> = ["moved", "also"]
+        let bodies: Vec<(&str, Value)> = ["moved", "also", "third"]
             .into_iter()
             .map(|id| (id, json!({"session": id, "addresses": [id.to_uppercase()]})))
             .collect();
@@ -9592,6 +9592,7 @@ mod tests {
                 &[
                     json!({"session": "moved", "to": "tern"}),
                     json!({"session": "also", "to": "tern"}),
+                    json!({"session": "third", "to": "tern"}),
                 ],
             )
             .expect("skiff's carries told");
@@ -9627,8 +9628,10 @@ mod tests {
         .await;
         assert!(held.is_ok(), "the words were never held back");
 
-        // Each pass makes one reading, then judges both words by one read
-        // of the carries, so the failed reads never outrun the readings.
+        // Each pass reads the carries once and makes one reading, then
+        // judges every word by them, so the two counts move together: at
+        // most one apart, as either may be caught mid-pass. One read per
+        // word would put three failed reads to each reading.
         let (readings, failed) = (skiff.readings_away(), skiff.told_reads_failed());
         let passes = tokio::time::timeout(PATIENCE, async {
             while skiff.readings_away() < readings + 3 {
@@ -9645,7 +9648,7 @@ mod tests {
             skiff.told_reads_failed() - failed,
         );
         assert!(
-            failed <= read,
+            failed.abs_diff(read) <= 1,
             "{failed} reads of the carries failed over {read} passes"
         );
     }
@@ -9708,8 +9711,9 @@ mod tests {
         })
         .await;
         assert!(passes.is_ok(), "the held word wasn't put again three times");
-        // Two looks, then four, then eight: fourteen, where an unchanged
-        // wait of two would take six.
+        // The wait grows with each pass that gives up, and each pass comes
+        // only at a look, so three take ten looks or more, where an
+        // unchanged wait of two would take six.
         let took = since.elapsed();
         assert!(
             took >= 10 * LOOK_EVERY,
