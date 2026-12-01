@@ -8,11 +8,15 @@ const PINNED: &str = "/nix/store/20lhvy6h000000000000000000000000-mycelium-0.1.0
 const COREUTILS: &str = "/nix/store/55555555555555555555555555555555-coreutils-9.12";
 const BASH: &str = "/nix/store/22222222222222222222222222222222-bash-5.3";
 const STARTS: &str = "/nix/store/33333333333333333333333333333333-starts-its-link";
+/// A build a node took, and the one a lock bump past the take names.
+const TOOK: &str = "/nix/store/44444444444444444444444444444444-mycelium-0.1.0";
+const BUMPED: &str = "/nix/store/55555555555555555555555555555555-mycelium-0.1.0";
 
 fn service(unit: &str, runs: Runs) -> Service {
     Service {
         unit: unit.to_owned(),
         runs,
+        taken: None,
     }
 }
 
@@ -219,13 +223,99 @@ fn a_drop_in_s_pinned_build_reads_against_the_unit_file_the_switch_wrote() {
     };
     let closure = |root: &str| Some(BTreeSet::from([root.to_owned()]));
     assert_eq!(
-        judged(&blocks, fragment, process, closure),
+        judged(&blocks, fragment, process, closure, |_| None),
         vec![
             service("mycelium.service", Runs::Another),
             service("x.service", Runs::Named),
         ],
         "a drop-in that copied ExecStart hid the pinned build, or a unit file that \
          couldn't be read didn't fall back to what systemd shows"
+    );
+}
+
+#[test]
+fn a_node_running_the_build_its_link_names_reads_as_taken() {
+    // A lock bump past the take: the unit names BUMPED, whose closure holds
+    // no TOOK, while the node runs TOOK, which its state folder's link
+    // names. That's a take, not a stale unit, and not the bump running.
+    let starter = |pid: u32, unit: &str| {
+        format!(
+            "Id={unit}\nMainPID={pid}\nExecStart={{ path={STARTS}/bin/starts-its-link ; \
+             argv[]={STARTS}/bin/starts-its-link %S/mycelium {BUMPED} '' -- node ; \
+             ignore_errors=no }}\nFragmentPath=/u/{unit}"
+        )
+    };
+    let blocks = [
+        starter(41, "mycelium.service"),
+        starter(42, "mycelium-other.service"),
+        shown("x.service", 43, &format!("{PINNED}/bin/x"), ""),
+    ]
+    .join("\n\n");
+    let fragment = |path: &str| {
+        path.starts_with("/u/mycelium").then(|| {
+            format!(
+                "[Service]\nExecStart={STARTS}/bin/starts-its-link %S/mycelium {BUMPED} '' -- node\n"
+            )
+        })
+    };
+    // The first node runs the build its link names; the second a build its
+    // link doesn't name; x names no starter, so its link is never asked.
+    let process = |pid: u32| match pid {
+        41 => owned(&[TOOK]),
+        43 => owned(&[NODE]),
+        _ => owned(&[PINNED]),
+    };
+    let closure = |root: &str| Some(BTreeSet::from([root.to_owned()]));
+    let asked = std::cell::RefCell::new(Vec::new());
+    let link = |state: &str| {
+        asked.borrow_mut().push(state.to_owned());
+        Some(TOOK.to_owned())
+    };
+    let read = judged(&blocks, fragment, process, closure, link);
+    assert_eq!(
+        read,
+        vec![
+            Service {
+                unit: "mycelium.service".to_owned(),
+                runs: Runs::Taken,
+                taken: Some(TOOK.to_owned()),
+            },
+            service("mycelium-other.service", Runs::Another),
+            service("x.service", Runs::Another),
+        ],
+        "a node running its link's build past a lock bump wasn't read as a take, \
+         or one running another build was"
+    );
+    assert_eq!(
+        *asked.borrow(),
+        vec!["%S/mycelium".to_owned(), "%S/mycelium".to_owned()],
+        "the link was read of another folder than the starter's, or of a unit with no starter"
+    );
+}
+
+#[test]
+fn a_take_is_told_once_as_it_starts_and_kept_while_it_stands() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let at = root.path().join(TAKES);
+    let took = |unit: &str| Service {
+        unit: unit.to_owned(),
+        runs: Runs::Taken,
+        taken: Some(TOOK.to_owned()),
+    };
+    tell_takes(
+        &at,
+        &[took("mycelium.service"), service("x.service", Runs::Named)],
+    );
+    assert_eq!(
+        std::fs::read_to_string(&at).expect("the takes told"),
+        format!("mycelium.service {TOOK}\n"),
+        "a take told wasn't kept, or a service that took nothing was"
+    );
+    tell_takes(&at, &[service("mycelium.service", Runs::Named)]);
+    assert_eq!(
+        std::fs::read_to_string(&at).expect("the takes told"),
+        "",
+        "a take that ended was kept, so its next start would go untold"
     );
 }
 
@@ -246,7 +336,8 @@ fn a_service_running_another_program_by_design_is_left_out() {
             &blocks,
             |_| None,
             |_| owned(&[PINNED]),
-            |_| Some(BTreeSet::new())
+            |_| Some(BTreeSet::new()),
+            |_| None
         )
         .is_empty(),
         "a service that runs another build by design was judged"
@@ -345,10 +436,30 @@ fn a_change_waits_on_a_stale_or_unread_service_it_reaches() {
         None,
         "a change reaching no service waited on the services"
     );
+    let taken = [Service {
+        unit: "mycelium.service".to_owned(),
+        runs: Runs::Taken,
+        taken: Some(TOOK.to_owned()),
+    }];
+    assert_eq!(
+        lack(&mycelium, Some(&taken)),
+        Some(TAKEN),
+        "a change reaching a node that runs a take read as running, or as stale"
+    );
+    let both = [
+        taken[0].clone(),
+        service("mycelium-other.service", Runs::Another),
+    ];
+    assert_eq!(
+        lack(&mycelium, Some(&both)),
+        Some(STALE),
+        "a take hid a stale service beside it"
+    );
     assert!(
         UNLISTED.starts_with(super::super::UNSEEN)
             && UNREAD.starts_with(super::super::UNSEEN)
-            && !STALE.starts_with(super::super::UNSEEN),
+            && !STALE.starts_with(super::super::UNSEEN)
+            && !TAKEN.starts_with(super::super::UNSEEN),
         "cadence's own blindness wasn't said as it says it elsewhere"
     );
 }
