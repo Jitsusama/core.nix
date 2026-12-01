@@ -5402,6 +5402,10 @@ impl<S: Store> Shared<S> {
     fn carried_away(&self) -> Result<HashSet<String>, String> {
         let carries = kept::read(&self.carries, shown_since())
             .map_err(|error| format!("{}: {error}", self.carries_unread()))?;
+        // The record read, so a later outage of it is said again, though
+        // its error be the same, by a node that doesn't ease as well as
+        // one that does.
+        self.unreadable.read_again(&self.carries_unread());
         let now = jiff::Timestamp::now().as_millisecond();
         let runs_on = self.runs_on();
         // By the carried session alone, never its quest: a sibling of the
