@@ -203,6 +203,9 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         // What was read before an error is still a line, since SSH may have
         // written a refusal whole just before its pipe broke.
         if bytes.is_empty() {
+            if let Err(error) = read {
+                unread(&from, &error);
+            }
             break;
         }
         let unended = read.is_ok() && bytes.len() == LINE_READ && !bytes.ends_with(b"\n");
@@ -232,10 +235,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         } else {
             Ok(())
         };
-        // A pipe that breaks ends the reading, and is said to, so a log
-        // that stops says why rather than reading as a far end gone quiet.
         if let Err(error) = read.and(passed) {
-            said!("{from}: no more could be read: {error}");
+            unread(&from, &error);
             break;
         }
     }
@@ -243,6 +244,13 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         .map(Said::TurnedAway)
         .or(gone.map(Said::Gone))
         .or(stopped.map(Said::Stopped))
+}
+
+/// Says that no more could be read from `from`, and why: a pipe that
+/// breaks ends the reading, so a log that stops says so rather than
+/// reading as a far end gone quiet.
+fn unread(from: &str, error: &io::Error) {
+    said!("{from}: no more could be read: {error}");
 }
 
 /// The line `bytes` holds without its ending, kept to `LINE_MOST` on a
