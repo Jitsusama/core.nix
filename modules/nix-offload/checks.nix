@@ -252,26 +252,56 @@ onLinux {
       # fails closed. Its name is a plain file's, as the copier refuses any
       # other: `../x` would point the door outside the copier's folder, and
       # a `;` or `#` would have Nix read a builder or a comment after it.
-      agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
-      copiersSettings = lined.config.environment.etc."nix-offload/lines.json".text;
-      copied = builtins.fromJSON (builtins.unsafeDiscardStringContext copiersSettings);
-      once = word: builtins.length (lib.splitString word agentsCommand) == 2;
+      # Nix reads settings from the door's environment too, so its
+      # NIX_CONFIG, with credentials passed or not, names no builders nor
+      # includes a file that might, and the unit adds no environment of its
+      # own beside it. Two doors that do are refused, so it's seen to catch
+      # what it's for.
+      apartIn =
+        config:
+        let
+          door = config.systemd.services."nix-offload-agents@";
+          command = door.serviceConfig.ExecStart;
+          setting = door.environment.NIX_CONFIG or "";
+          copiersSettings = config.environment.etc."nix-offload/lines.json".text;
+          copied = builtins.fromJSON (builtins.unsafeDiscardStringContext copiersSettings);
+          once = word: builtins.length (lib.splitString word command) == 2;
+        in
+        lib.hasInfix " builders @${copied.into}/${copied.forAnyWork} " command
+        && builtins.elem copied.forAnyWork copied.files
+        && builtins.match "[A-Za-z0-9._-]+" copied.forAnyWork != null
+        && !builtins.elem copied.forAnyWork [
+          "."
+          ".."
+        ]
+        && once "@"
+        && once "builders"
+        && !lib.hasInfix "builders" setting
+        && !lib.hasInfix "include" setting
+        && !(door.serviceConfig ? Environment)
+        && !(door.serviceConfig ? EnvironmentFile);
+      leaked =
+        unit:
+        (bareNixos [
+          self.nixosModules.nix-offload
+          lender
+          { systemd.services."nix-offload-agents@" = unit; }
+        ]).config;
       apart =
         holds "nix-offload-agents-door-names-no-standing-builder"
           (
             "the agents' door names a list other than the one the copier keeps standing "
-            + "builders out of, or more than one."
+            + "builders out of, or more than one, or this check takes a door that does."
           )
           (
-            lib.hasInfix " builders @${copied.into}/${copied.forAnyWork} " agentsCommand
-            && builtins.elem copied.forAnyWork copied.files
-            && builtins.match "[A-Za-z0-9._-]+" copied.forAnyWork != null
-            && !builtins.elem copied.forAnyWork [
-              "."
-              ".."
-            ]
-            && once "@"
-            && once "builders"
+            apartIn lined.config
+            && apartIn credited
+            && !apartIn (leaked {
+              environment.NIX_CONFIG = lib.mkForce "builders = @/x";
+            })
+            && !apartIn (leaked {
+              serviceConfig.EnvironmentFile = "/x";
+            })
           );
       credits = holds "nix-offload-only-the-agents-door-passes-credentials" (
         "the agents' door doesn't pass the impure-env names the daemon takes from an "

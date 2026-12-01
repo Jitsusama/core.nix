@@ -2685,7 +2685,7 @@ mod tests {
                 Some(format!(
                     "files names {path:?}, which isn't a plain file name"
                 )),
-                "a list named {path:?}, outside the copier's folders, was taken"
+                "a list named {path:?}, not a plain file's name, was taken"
             );
         }
         let unnamed = text.replacen(r#""forAnyWork":"machines","#, "", 1);
