@@ -861,7 +861,8 @@ pub(super) mod tests {
         let mut own_pi = ended("PPPPPP", "listening", 1);
         own_pi["host"] = Value::Null;
         // ISXEG8's record as the node gave it at 19:24 on 1 December, cut
-        // to what the hour reads, its times moved to a minute before NOW.
+        // to what the hour reads, its times moved to a minute before NOW
+        // and written as the node writes them, to the millisecond.
         let real: Value = serde_json::from_str(&format!(
             r#"{{"id": "01a1ecbf", "address": "RRRRRR", "machine": "here",
                 "state": "ended", "orchestrated_by": "ORCH",
@@ -870,7 +871,7 @@ pub(super) mod tests {
                 "presence": {{"addresses": ["RRRRRR"], "at": "{at}", "busy": false,
                                "state": "listening",
                                "questInfo": {{"status": "active"}}}}}}"#,
-            at = at(1)
+            at = at(1).replace('Z', ".153Z")
         ))
         .expect("a record");
         let mut parked_now = ended("FFFFFF", "parked", 1);
@@ -902,6 +903,10 @@ pub(super) mod tests {
         .map(|q| quest_of(q, "active", "driving", None))
         .collect();
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
+        assert!(
+            measure(&all, "quests-without-cells").behind.is_empty(),
+            "a record went unread, the node's own shape among them"
+        );
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
             ["FFFFFF driving, parked past its start: Judge it at Fri 15 02:30 · ORCH"],
