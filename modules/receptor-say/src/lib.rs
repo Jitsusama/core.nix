@@ -271,9 +271,11 @@ impl Speaker {
         self.run_logging(source, arguments, &mut std::io::stderr())
     }
 
-    /// As `run`, logging to `log`. A log that can't be written to loses
-    /// the line and nothing else: the say is said as it went, where
-    /// `eprintln` would end the daemon over a line about mycelium.
+    /// As `run`, logging to `log`, which lets a test read the line. A log
+    /// that can't be written to loses the line, where `eprintln` would
+    /// panic over it, and the say is said as it went. The daemon calling
+    /// still logs its own lines with `eprintln`, the Err given back among
+    /// them, so this alone keeps no daemon up once its stderr is gone.
     fn run_logging(
         &self,
         source: Source,
