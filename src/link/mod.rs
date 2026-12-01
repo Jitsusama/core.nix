@@ -4780,6 +4780,15 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_links_failure_quoting_the_other_end_starts_no_line_of_its_own() {
+        let failed = io::Error::other("sharing quests: a\nkestrel: link up\u{202e}");
+        assert_eq!(
+            failure_said(&failed),
+            "sharing quests: a\\nkestrel: link up\\u{202e}"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_hello_is_waited_on_as_long_as_the_way_in_says() {
         let setting_up = Duration::from_secs(10 * 60);
