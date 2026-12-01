@@ -877,12 +877,7 @@ impl Exchange {
         } else {
             "a quest of this machine's it wasn't given"
         };
-        // The id is the worker's own words, so it is said escaped.
-        eprintln!(
-            "{}, a worker, spoke of {}, {given}, so it isn't taken",
-            self.other,
-            crate::declared::controls_escaped(id)
-        );
+        eprintln!("{}", untaken_quest(&self.other, id, given));
         false
     }
 
@@ -1020,10 +1015,7 @@ impl Exchange {
     /// worker, and lets its ask go.
     fn gate_refused(&mut self, id: &str, key: &str, why: Refused) {
         self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
-        eprintln!(
-            "gate: refused {key} of {id} from {}, a worker: {why}",
-            self.other
-        );
+        eprintln!("{}", gate_refusal(key, id, &self.other, &why.to_string()));
     }
 
     /// Keeps what this end's worker said it holds of `id`, a quest it was
@@ -1696,10 +1688,7 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Want { quest, .. } if !self.serves(&quest) => {
-                eprintln!(
-                    "{} asked for a file of {quest}, a quest it wasn't given, so it isn't sent",
-                    self.other
-                );
+                eprintln!("{}", unserved_want(&self.other, &quest));
                 Ok(Vec::new())
             }
             // What a worker says of a quest withheld from it is let be, as
@@ -1723,10 +1712,7 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Want { quest, file, .. } if self.worker && gate::withheld(&file) => {
-                eprintln!(
-                    "gate: {} asked for {file} of {quest}, which no worker is served (withheld)",
-                    self.other
-                );
+                eprintln!("{}", withheld_want(&self.other, &file, &quest));
                 Ok(Vec::new())
             }
             Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
@@ -2870,6 +2856,30 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
     )))
 }
 
+/// The line saying `other`, a worker, spoke of quest `id`, which this end
+/// doesn't take as `given` says.
+fn untaken_quest(other: &str, id: &str, given: &str) -> String {
+    format!("{other}, a worker, spoke of {id}, {given}, so it isn't taken")
+}
+
+/// The line saying the gate's file `key` of quest `id` from `other`, a
+/// worker, isn't taken, for `why`.
+fn gate_refusal(key: &str, id: &str, other: &str, why: &str) -> String {
+    format!("gate: refused {key} of {id} from {other}, a worker: {why}")
+}
+
+/// The line saying `other` asked for a file of `quest`, which it wasn't
+/// given.
+fn unserved_want(other: &str, quest: &str) -> String {
+    format!("{other} asked for a file of {quest}, a quest it wasn't given, so it isn't sent")
+}
+
+/// The line saying `other` asked for the gate's `file` of `quest`, which
+/// no worker is served.
+fn withheld_want(other: &str, file: &str, quest: &str) -> String {
+    format!("gate: {other} asked for {file} of {quest}, which no worker is served (withheld)")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2878,6 +2888,29 @@ mod tests {
     use super::super::settle::theirs_beside;
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
+
+    // #664's look (F1, F3, F4, F8): each line a worker's words reach is
+    // said with them escaped, so a newline in a quest id, a gate's key or
+    // a file can't start a line that reads as the node's own.
+    #[test]
+    fn a_workers_words_in_the_exchanges_refusals_start_no_line_of_their_own() {
+        assert_eq!(
+            untaken_quest("tern", "a\nkestrel: ok", "a quest it began"),
+            "tern, a worker, spoke of a\\nkestrel: ok, a quest it began, so it isn't taken"
+        );
+        assert_eq!(
+            gate_refusal("k\ney", "q\nid", "tern", "bad\u{202e}"),
+            "gate: refused k\\ney of q\\nid from tern, a worker: bad\\u{202e}"
+        );
+        assert_eq!(
+            unserved_want("tern", "a\nkestrel: ok"),
+            "tern asked for a file of a\\nkestrel: ok, a quest it wasn't given, so it isn't sent"
+        );
+        assert_eq!(
+            withheld_want("tern", "f\nile", "q\nid"),
+            "gate: tern asked for f\\nile of q\\nid, which no worker is served (withheld)"
+        );
+    }
 
     const QUEST: &str = "QEST-20261013-4UHC5Q";
 
