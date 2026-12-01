@@ -9657,8 +9657,10 @@ mod tests {
 
     // #652's look (F18): a reading that gave up left the count where
     // holding the word put it, so the word was put again every two looks
-    // however long presence kept moving.
-    #[tokio::test]
+    // however long presence kept moving. The test owns the clock: paused
+    // time moves only while the link waits, never while a read runs, so
+    // each wait is the one the link asked for, however busy the machine.
+    #[tokio::test(start_paused = true)]
     async fn a_held_word_whose_readings_give_up_is_put_again_ever_less_often() {
         let skiff = Memory::default();
         let session = json!({"session": "moved", "addresses": ["MOVED1"]});
@@ -9704,30 +9706,40 @@ mod tests {
         // From here presence moves through every reading, so each pass
         // gives up, and only the back-off says when the next comes.
         skiff.move_presence_as_read(true);
-        let before = skiff.readings_away();
-        let read = |count: usize| {
-            let skiff = skiff.clone();
-            async move {
-                let reached = tokio::time::timeout(2 * PATIENCE, async {
-                    while skiff.readings_away() < before + count {
-                        tokio::time::sleep(Duration::from_millis(20)).await;
-                    }
-                })
-                .await;
-                assert!(reached.is_ok(), "the held word stopped being put again");
-                tokio::time::Instant::now()
+        // A pass's readings all come at one instant of the paused clock, so
+        // the instant the count of readings moves is when a pass ran; one
+        // seen part way through is still that pass.
+        let mut passes: Vec<tokio::time::Instant> = Vec::new();
+        let mut seen = skiff.readings_away();
+        let watched = tokio::time::timeout(4 * PATIENCE, async {
+            while passes.len() < 5 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                let read = skiff.readings_away();
+                if read == seen {
+                    continue;
+                }
+                seen = read;
+                let at = tokio::time::Instant::now();
+                match passes.last() {
+                    Some(last) if at - *last <= LOOK_EVERY / 2 => {}
+                    _ => passes.push(at),
+                }
             }
-        };
-        // A pass reads presence SETTLING_READS times and gives up, so two
-        // counts that far apart twice over span two waits between passes,
-        // however much of a pass came before `before`. Each follows a pass
-        // that gave up, so they are four looks and eight, where an
-        // unchanged wait of two would make them four in all.
-        let first = read(2 * SETTLING_READS).await;
-        let took = read(4 * SETTLING_READS).await - first;
-        assert!(
-            took >= 8 * LOOK_EVERY,
-            "two passes that gave up came within {took:?}, so the wait never grew"
+        })
+        .await;
+        assert!(watched.is_ok(), "the held word stopped being put again");
+        let look = LOOK_EVERY.as_millis();
+        let waits: Vec<u128> = passes
+            .windows(2)
+            .map(|pair| ((pair[1] - pair[0]).as_millis() + look / 2) / look)
+            .collect();
+        // Each pass that gives up doubles the wait, in looks, up to the most;
+        // an unchanged wait would stay at two.
+        let most = u128::from(UNSETTLED_LOOKS_MOST);
+        assert_eq!(
+            waits,
+            [4, most, most, most],
+            "the waits between passes that gave up, in looks"
         );
     }
 
