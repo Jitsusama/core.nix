@@ -6479,8 +6479,9 @@ mod tests {
         // The Mac says it again naming another session, which no store
         // takes, so what it said before is no longer its word. A change
         // of what it says alone waits on its pace, while a new session
-        // goes at once, so once the later one is here every reading the
-        // Mac makes after holds the session astray.
+        // goes at once. The later one starts after astray, and one link's
+        // passes run in turn, so once it is here every reading the Mac
+        // makes after holds the session astray.
         kestrel.start_here("moved", json!({"session": "astray"}), true);
         kestrel.start_here("zz-later", json!({"session": "zz-later"}), true);
         until(&skiff, |store| holds(store, "zz-later")).await;
