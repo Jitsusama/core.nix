@@ -10963,8 +10963,9 @@ impl<S: Store> Shared<S> {
                 self.starts.keep(admitted, landed, 0);
             }
             // The book refuses the person's line nothing today, so this
-            // is said only should it come to, and the start goes ahead
-            // unbooked from `from`, as every person's relay once did.
+            // is said only should it come to. The start goes ahead with
+            // its line kept as refused, which `relayed_from` passes over,
+            // so no machine ends it from afar, as before any was booked.
             Some(Err(why)) => {
                 eprintln!("a start relayed from {from:?} isn't booked from it: {why}");
             }
@@ -16857,20 +16858,28 @@ esac
         let store = Memory::default();
         let (stop, node) = node(&store, "skiff", Vec::<Piped>::new(), Some(holds), &socket);
         fs::write(socket.with_file_name("starts.stopped"), "").expect("the person's stop");
+        let start = Start {
+            title: None,
+            owner: None,
+            work: work(Vec::new()),
+            folder: None,
+            command: vec!["pi".to_owned()],
+            may_cost: false,
+            carries: false,
+            strict: false,
+            once: None,
+        };
+        let asked_here = ask(socket.clone(), Request::Start(start.clone())).await;
+        assert!(
+            asked_here
+                .as_ref()
+                .is_err_and(|why| why.starts_with("the person stopped agents")),
+            "this client is judged an agent and the stop is read: {asked_here:?}"
+        );
         let relayed = Request::Relayed {
             from: "tern".to_owned(),
             proven: true,
-            start: Start {
-                title: None,
-                owner: None,
-                work: work(Vec::new()),
-                folder: None,
-                command: vec!["pi".to_owned()],
-                may_cost: false,
-                carries: false,
-                strict: false,
-                once: None,
-            },
+            start,
         };
 
         let held = held_by(&ask(socket.clone(), relayed).await);
