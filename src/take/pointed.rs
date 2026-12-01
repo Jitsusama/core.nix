@@ -157,20 +157,48 @@ pub fn proven(links: &Path) -> io::Result<()> {
     gone(&links.join(LINKED))
 }
 
-/// Takes away the link in `links`, and what says a take there waits
-/// to be proved, so what starts the node starts its unit's own build.
+/// Takes away the link in `links`, what says a take there waits to be
+/// proved, and both of nix's roots, so what starts the node starts its
+/// unit's own build and nothing there names a build to go back to.
 ///
 /// # Errors
 ///
 /// When any of it can't be removed.
 pub fn let_go(links: &Path) -> io::Result<()> {
     gone(&links.join(LINK))?;
-    proven(links)
+    proven(links)?;
+    gone(&links.join(BEFORE))?;
+    gone(&links.join(TAKEN))
+}
+
+/// Lets go of the root a take held a build by while it checked it,
+/// where a node stopped in the midst of one left it.
+pub fn unfetched(links: &Path) {
+    let _ = gone(&links.join(FETCHED));
+}
+
+/// Makes the root `name` in `links` name what it `was` naming, or
+/// takes it away where there was none, for a take that wasn't made. It
+/// is written as a sibling of its own, since the one a link is written
+/// as may be what kept the take from being made.
+///
+/// # Errors
+///
+/// When it can't be written, moved or removed.
+pub(super) fn put_back(links: &Path, name: &str, was: Option<&Path>) -> io::Result<()> {
+    let Some(was) = was else {
+        return gone(&links.join(name));
+    };
+    let next = links.join(format!(".{name}.back"));
+    gone(&next)?;
+    std::os::unix::fs::symlink(was, &next)?;
+    std::fs::rename(&next, links.join(name))
 }
 
 /// Points the link in `links` back at what `was` says it named, or
-/// takes the link away where it named nothing, then lets go of what
-/// says a take waits.
+/// takes the link away where it named nothing, and with it the root of
+/// a build before, which is then no build to go back to; then lets go
+/// of what says a take waits.
 ///
 /// # Errors
 ///
@@ -178,7 +206,10 @@ pub fn let_go(links: &Path) -> io::Result<()> {
 pub fn back(links: &Path, was: &Was) -> io::Result<()> {
     match &was.was {
         Some(before) => link(links, LINK, before)?,
-        None => gone(&links.join(LINK))?,
+        None => {
+            gone(&links.join(LINK))?;
+            gone(&links.join(BEFORE))?;
+        }
     }
     proven(links)
 }

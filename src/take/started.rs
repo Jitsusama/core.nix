@@ -71,6 +71,11 @@ pub const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
 /// says it too.
 pub const OWN_BUILD: &str = "MYCELIUM_OWN_BUILD";
 
+/// How long a node that failed its health and was asked to stop has to
+/// end before its process is ended for it: what a service manager
+/// allows a stop.
+pub const STOPS_WITHIN: Duration = Duration::from_secs(90);
+
 /// What a node finds of a take as it starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Started {
@@ -98,6 +103,8 @@ const STARTED_TWICE: &str = "it was started a second time before its health pass
 /// link go where its unit's own build is the newer.
 #[must_use]
 pub fn started(given: &Given) -> Started {
+    // No take checks a build as its node starts.
+    pointed::unfetched(&given.links);
     if let Some(trial) = pointed::pointed_back(&given.links) {
         eprintln!(
             "mycelium: pointed back from {} by what starts this node: {STARTED_TWICE}",

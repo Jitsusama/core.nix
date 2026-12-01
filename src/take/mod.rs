@@ -70,6 +70,7 @@ use serde_json::Value;
 pub mod asked;
 pub mod harness;
 pub mod pointed;
+mod rooted;
 pub mod started;
 #[cfg(test)]
 mod tests;
@@ -438,8 +439,9 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 }
 
 /// Fetches `take`'s build and checks it, has nix hold it and the build
-/// the link names now against its collection, points the node's link
-/// at it and asks the node to restart on it, answering that it does.
+/// the link names now against its collection ([`rooted`]), points the
+/// node's link at it and asks the node to restart on it, answering
+/// that it does.
 async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     let path = take.path.display();
     let Some(key) = given.key.as_deref() else {
@@ -462,11 +464,11 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     // of the node's, and is held by nothing once it is.
     let apart = given.links.join(pointed::FETCHED);
     let passed = match passes(given, &take.path, (&apart, key), ran.as_deref()).await {
-        Ok(()) => held(given, &take.path).await,
-        refused => refused,
+        Ok(()) => rooted::held(given, &take.path).await,
+        Err(refused) => Err(refused),
     };
     let _ = std::fs::remove_file(&apart);
-    passed?;
+    let were = passed?;
     // A link that said nothing for as long as one may is taken as gone.
     let silent = i64::try_from(crate::link::SILENT_AFTER.as_millis()).unwrap_or(i64::MAX);
     let since = jiff::Timestamp::now()
@@ -474,6 +476,8 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
         .saturating_sub(silent);
     let linked = (given.linked)(since);
     pointed::point(&given.links, &take.path, ran.as_deref(), linked).map_err(|error| {
+        // Nothing was taken, so nix holds what it held before.
+        were.put_back(&given.links);
         format!(
             "{} couldn't be pointed at {path}: {error}",
             given.links.join(pointed::LINK).display()
@@ -503,33 +507,6 @@ async fn passes(
     // Before its own program is asked anything: the floor only reads.
     floor(path, ran, now)?;
     takes_builds(path).await
-}
-
-/// Has nix hold, against its collection, the build the node's link
-/// names now, as the build before the one taken, and then the build at
-/// `path`, as the one taken: in that order, so the build the node runs
-/// is never held by neither.
-async fn held(given: &Given, path: &Path) -> Result<(), String> {
-    if let Some(named) = pointed::named(&given.links) {
-        let root = given.links.join(pointed::BEFORE);
-        if let Err(why) = said(&given.realise, &held_by(&root), &named, "hold").await {
-            // A link pointed by hand may name what nix can't hold.
-            eprintln!("mycelium: {why}; it is taken from all the same");
-        }
-    }
-    let root = given.links.join(pointed::TAKEN);
-    said(&given.realise, &held_by(&root), path, "hold")
-        .await
-        .map(|_| ())
-}
-
-/// What nix's store is asked with to fetch a path and hold it by `root`.
-fn held_by(root: &Path) -> [&OsStr; 3] {
-    [
-        OsStr::new("--add-root"),
-        root.as_os_str(),
-        OsStr::new("--realise"),
-    ]
 }
 
 /// The build in `store` that holds the program `runs`, if one does.
@@ -642,7 +619,7 @@ async fn fetched(
     key: Option<&str>,
 ) -> Result<(), String> {
     let realise: Vec<&OsStr> = match root {
-        Some(root) => held_by(root).to_vec(),
+        Some(root) => rooted::held_by(root).to_vec(),
         None => vec![OsStr::new("--realise")],
     };
     said(&given.realise, &realise, path, "fetch").await?;

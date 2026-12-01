@@ -6,11 +6,12 @@
 //! before even that crosses, so how its take ended is read from its
 //! `taken` fact, as its link says it again: the asking node waits for
 //! that fact to move and to name the build, on the watch its machines'
-//! facts move, for at most [`BACK_WITHIN`]. That covers the longest a
-//! take is from its answer to its fact: a minute's drain of what the
-//! machine lends, two minutes for the build's health, a minute and a
-//! half for a build that won't stop, two starts, a dial, and the minute
-//! between a link's sayings of its machine.
+//! facts move, for at most [`BACK_WITHIN`]. That is the sum of the
+//! longest each part of a take may be from its answer to its fact, so a
+//! part that lengthens lengthens it: the drain of what the machine
+//! lends, the proof of a build whose node stood linked, a build that
+//! won't stop, and the time between a link's sayings of its machine,
+//! with [`SLACK`] for two starts and a dial.
 //!
 //! The asking node knows the machine's fact only as its link last said
 //! it, which may be behind. So where the machine said when it restarts,
@@ -23,13 +24,26 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::sync::watch;
 
+use super::started::{LINKED_WITHIN, STOPS_WITHIN};
 use super::{Kind, RESTARTING, Take};
+use crate::lend::lender::LENDS_DRAIN_WITHIN;
+use crate::link::KEEP_EVERY;
 use crate::link::starts::Unsent;
 use crate::wire::{Reply, Response};
 
 /// How long a machine restarting on a build has to say how its take
 /// ended before its asker is told it hasn't.
-pub const BACK_WITHIN: Duration = Duration::from_secs(600);
+pub const BACK_WITHIN: Duration = Duration::from_secs(
+    LENDS_DRAIN_WITHIN.as_secs()
+        + LINKED_WITHIN.as_secs()
+        + STOPS_WITHIN.as_secs()
+        + KEEP_EVERY.as_secs()
+        + SLACK.as_secs(),
+);
+
+/// What two starts of a node and a dial of its link are allowed within
+/// [`BACK_WITHIN`], beyond the parts that have a ceiling of their own.
+const SLACK: Duration = Duration::from_secs(90);
 
 /// What the asker of `take` on `machine` is answered, given what the
 /// machine `said` to the ask, its `taken` fact from `before` the ask,
@@ -170,9 +184,6 @@ mod tests {
     // to them here: one of them lengthened lengthens it.
     #[test]
     fn the_wait_on_a_fact_outlasts_all_a_take_may_take_to_say_one() {
-        use crate::lend::lender::LENDS_DRAIN_WITHIN;
-        use crate::link::KEEP_EVERY;
-        use crate::take::started::{LINKED_WITHIN, STOPS_WITHIN};
         let longest = LENDS_DRAIN_WITHIN + LINKED_WITHIN + STOPS_WITHIN + KEEP_EVERY;
         assert_eq!(
             BACK_WITHIN,

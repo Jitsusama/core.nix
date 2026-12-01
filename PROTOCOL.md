@@ -3727,7 +3727,10 @@ refuses every take of mycelium before nix runs. A unit starts
 whichever build its link names, and a build from before takes refuses
 a flag it doesn't know, so a unit gives the key as `MYCELIUM_TAKE_KEY`
 in the node's environment instead, which such a build ignores, and
-which set to nothing gives no key. A node given it there, or
+which set to nothing gives no key. What is no key as nix writes one,
+by the flag or the variable, gives none either: the node says so in
+its log and starts, since a node kept down could be mended by no
+take. A node given it there, or
 `MYCELIUM_START_COUNTED` or `MYCELIUM_OWN_BUILD` below, starts
 itself again with each as its flag (`--take-key`, `--start-counted`,
 `--own-build`) and with none of them in its environment, so nothing
@@ -3758,11 +3761,18 @@ no `links/mycelium.was` is left, and restart the node.
 
 While it checks the path the node has nix root it as
 `links/mycelium.fetched` (`nix-store --add-root`), which it takes
-away once the check ends. Only where every check passed does it
-have nix root the build
+away once the check ends, and which a node removes as it starts,
+where one stopped in a check left it. Only where every check passed
+does it have nix root the build
 the link names as `links/mycelium.before`, and the build taken as
 `links/mycelium.taken`, since nix collects
-a build nothing roots, so a build refused moves neither. It makes
+a build nothing roots, so a build refused moves neither; where the
+link then can't be pointed, both are put back as they were. Where
+nix can't root the build the link names, and `links/mycelium.taken`
+names that build, the take is refused, since that root is the one
+about to move and the build the node runs would be held by nothing.
+Where a hand pointed the link at it, nothing held it before, and the
+take goes on. It makes
 `links/mycelium.was` a link to the
 build the link named, or to the build the node runs where there was
 no link, or to `none` where that is no build of the store. Where a
@@ -3779,7 +3789,8 @@ the first has ended.
 A build on trial started a second time before it proved itself
 crashed or was stopped first, and is pointed back: the link is made
 to name what `links/mycelium.was` names, or taken away where that is
-no build of the store, and `links/mycelium.was` and
+no build of the store, with `links/mycelium.before`, which then
+names no build to go back to, and `links/mycelium.was` and
 `links/mycelium.started` are removed. Something must count the start
 for that, with the empty file `links/mycelium.started`. Where a
 unit's own script starts the node it counts before it starts
@@ -3834,7 +3845,8 @@ environment of the node it starts, a store path, which set to
 nothing says none. A node that runs the build its link names, and
 finds its unit's own says a newer revision, removes the link, and
 `links/mycelium.was`, `links/mycelium.started` and
-`links/mycelium.linked` with it, says so as `let go`, and ends
+`links/mycelium.linked` with it, and both of nix's roots, so nothing
+there names a build to go back to; it says so as `let go`, and ends
 badly, to be started as its unit's own. Where the two say the same
 revision, or either says none, the link stays. A node told no build
 of its unit's keeps its link until a hand removes it.

@@ -966,8 +966,10 @@ struct Node {
     /// environment instead, which such a build ignores; the node then
     /// starts itself again without it there, so nothing it starts is
     /// given it. Unnamed both ways, or named as nothing there, the node
-    /// takes no build of mycelium.
-    #[arg(long, value_name = "NAME:KEY", value_parser = mycelium::take::key)]
+    /// takes no build of mycelium; nor does one given what is no key,
+    /// which starts all the same and says so, since a node kept down
+    /// could be mended by no take.
+    #[arg(long, value_name = "NAME:KEY")]
     take_key: Option<String>,
     /// That what started this node counted its start on a build of
     /// mycelium on trial, so the node counts none itself. A unit says
@@ -2889,7 +2891,14 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
 /// machine until its store says with which.
 fn builds_given(node: &Node, state: &Path) -> mycelium::take::Given {
     let mut builds = mycelium::take::Given::here(state, Arc::new(restart_as_stopped));
-    builds.key.clone_from(&node.take_key);
+    builds.key = match node.take_key.as_deref().map(mycelium::take::key) {
+        Some(Ok(key)) => Some(key),
+        Some(Err(why)) => {
+            tell!("mycelium: this node takes no build of mycelium: {why}");
+            None
+        }
+        None => None,
+    };
     builds.counted = node.start_counted;
     builds.own.clone_from(&node.own_build);
     builds
@@ -2917,12 +2926,15 @@ fn on_trial_at_start(
     store: &Folders,
     socket: PathBuf,
 ) -> io::Result<()> {
+    // Watched before the start is counted: a store that can't be
+    // watched ends the node, which must not read as a build that crashed.
+    let told = store.changes()?;
     let began = jiff::Timestamp::now().as_millisecond();
     let proving = proving_at_start(&builds)?;
-    let linking = match &proving {
-        Some(was) if was.linked => Some((store.changes()?, began)),
-        _ => None,
-    };
+    let linking = proving
+        .as_ref()
+        .filter(|was| was.linked)
+        .map(|_| (told, began));
     prove_apart(builds, proving, socket, linking);
     Ok(())
 }
@@ -2942,8 +2954,7 @@ fn on_trial_at_start(
 ///
 /// # Errors
 ///
-/// When what it was given is no key ([`mycelium::take::key`]), or the
-/// node can't be started again.
+/// When the node can't be started again.
 fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     use mycelium::take::started::OWN_BUILD;
     use mycelium::take::{KEY_GIVEN, START_COUNTED};
@@ -2965,8 +2976,9 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         again.arg(said);
     }
     if let Some(key) = key.filter(|key| !key.is_empty() && node.take_key.is_none()) {
-        let key = mycelium::take::key(&key.to_string_lossy()).map_err(io::Error::other)?;
-        again.arg(format!("--take-key={key}"));
+        let mut said = std::ffi::OsString::from("--take-key=");
+        said.push(key);
+        again.arg(said);
     }
     if counted.is_some() && !node.start_counted {
         again.arg("--start-counted");
@@ -3007,11 +3019,6 @@ fn proving_at_start(
     }
 }
 
-/// How long a node that failed its health and was asked to stop has to
-/// end before its process is ended for it: what a service manager
-/// allows a stop.
-const STOPS_WITHIN: std::time::Duration = std::time::Duration::from_secs(90);
-
 /// Proves the build `proving` names, if it names one, by this node's own
 /// health as its `socket` answers it, and points the node's link back
 /// where that fails. Given `linking`, its store's changes and when this
@@ -3028,7 +3035,7 @@ fn prove_apart(
     socket: PathBuf,
     linking: Option<(mycelium::store::Changes, i64)>,
 ) {
-    use mycelium::take::started::{answers, linked_again};
+    use mycelium::take::started::{STOPS_WITHIN, answers, linked_again};
     let Some(was) = proving else { return };
     let stands = Arc::clone(&builds.linked);
     let proving = move || {

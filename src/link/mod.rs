@@ -122,7 +122,7 @@ const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 /// How often this end says again that the sessions it carried here still
 /// stand, so a copy nothing keeps saying so can be judged gone, and says
 /// again what its machine is, whose room changes by the minute.
-const KEEP_EVERY: Duration = Duration::from_secs(60);
+pub(crate) const KEEP_EVERY: Duration = Duration::from_secs(60);
 
 /// How long a link waits on an end that says its machine each minute
 /// before taking it as gone: three of its minutes, so a late one or two
