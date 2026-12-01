@@ -730,8 +730,9 @@ in
   # slanted as the kit cuts them and renamed, keeps those records as
   # released and spells its PostScript names without a space. On Neon, a
   # read-back refuses the face as released, and a rename that would leave a
-  # name behind is refused, as are the cut's other faults, each by its
-  # message.
+  # name behind or names another face is refused, each by its message. The
+  # cut's faulty flags are refused on a face that isn't there, which proves
+  # they are refused before the font is read.
   the-web-kit-names-no-reserved-face =
     let
       kit = (account workstation).xdg.dataFile."jitsusama/web".source;
