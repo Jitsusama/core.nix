@@ -34,6 +34,9 @@ const LOADED: &str = " No quest is loaded here, so it is made at the top of the 
 /// The tie, written only when a cell is named as where it came from.
 const TIE: &str = " Once it exists, tie it on the map to the cell it came from: mycelium web ";
 
+/// What the tie says before the cell it names.
+const TIED: &str = "<its id> tie <its id> ";
+
 /// How a tie ends.
 const TIE_END: &str = " --how sprouted-from.";
 
@@ -80,8 +83,10 @@ pub fn brief(text: &str) -> Option<Brief<'_>> {
     noted(&rest[closed + CLOSE.len()..])?;
     let (head, asked) = match rest[..closed].rfind(TIE) {
         Some(tie) => {
-            let cells = &rest[tie + TIE.len()..closed];
-            cells.ends_with(TIE_END).then_some(())?;
+            let cell = rest[tie + TIE.len()..closed]
+                .strip_suffix(TIE_END)?
+                .strip_prefix(TIED)?;
+            (!cell.is_empty() && !cell.contains(char::is_whitespace)).then_some(())?;
             (&rest[..tie], true)
         }
         None => (&rest[..closed], false),
@@ -140,9 +145,7 @@ pub fn written(seed: &str, link: bool, from: Option<&str>, note: Option<&str>) -
     } else {
         format!("{WORDS}{seed}{WORDS_ASK}")
     };
-    let tie = from.map_or_else(String::new, |from| {
-        format!("{TIE}<its id> tie <its id> {from}{TIE_END}")
-    });
+    let tie = from.map_or_else(String::new, |from| format!("{TIE}{TIED}{from}{TIE_END}"));
     let note = note.map_or_else(String::new, |note| format!(" {note}"));
     format!("{OPENING}{make}{LOADED}{tie}{CLOSE}{note}")
 }
@@ -278,6 +281,11 @@ mod tests {
                 ),
             ),
             ("a tie cut short", whole.replace(TIE_END, "")),
+            (
+                "his words within its tie",
+                whole.replace("IKQ63G", "IKQ63G\n\nwhy is this damn thing broken"),
+            ),
+            ("a tie naming no cell", whole.replace("IKQ63G", "")),
         ] {
             assert_eq!(brief(&text), None, "{case}: {text}");
         }
