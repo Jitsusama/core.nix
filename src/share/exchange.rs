@@ -1163,12 +1163,13 @@ impl Exchange {
     /// Tells the sessions on quest `id` that its file `key` was written on
     /// both machines apart, and where the other's now is.
     fn kept_beside(&mut self, id: &str, key: &str, beside: &str) {
-        let text = format!(
+        // The key is the other end's, so its words are told escaped.
+        let text = crate::declared::controls_escaped(&format!(
             "{key} of {id} was written on {other} and {here} apart. {here} kept its own, \
              and {other}'s is beside it on {here} as {beside}: read both and keep what each says.",
             other = self.other,
             here = self.machine,
-        );
+        ));
         match self.places.group(id) {
             Some(group) => self.findings.push(Draft {
                 from: format!("mycelium@{}", self.machine.replace('-', "_")),
