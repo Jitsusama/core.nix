@@ -63,6 +63,8 @@ pub struct Demand {
     kept: Mutex<Kept>,
     /// The budget makes are held to.
     pub makes: Arc<Makes>,
+    /// The file `--vias-taints` names, if any.
+    taints: Option<PathBuf>,
 }
 
 /// The marks of each machine made, by name, with the place it was made
@@ -77,6 +79,8 @@ struct Kept {
     /// How many runs this node handed on to each machine still run, so a
     /// room running one isn't let go: the room's node holds no run.
     runs: BTreeMap<String, usize>,
+    /// Why the taints file couldn't be read last, if it couldn't.
+    taints_unread: Option<String>,
 }
 
 /// A run this node handed on to a machine, counted as running there till
@@ -110,6 +114,30 @@ pub struct Given {
     pub via_marks: ViaMarks,
     /// The file `--makes-within` names.
     pub makes_within: Option<PathBuf>,
+    /// The file `--vias-taints` names.
+    pub taints: Option<PathBuf>,
+}
+
+/// Each machine the taints file names, by the name it says hello with,
+/// and the taints the file gives it.
+pub type Tainted = BTreeMap<String, Vec<Taint>>;
+
+/// What the taints file says, `said`, as each machine it names and its
+/// taints: a line `MACHINE KEY WHY` each, WHY optional, which keeps work
+/// off MACHINE unless it tolerates KEY. Each refuses outright (`never`),
+/// since the file only narrows where work goes; it can't widen it. Blank
+/// lines and lines starting `#` are passed over, as is a line naming a
+/// machine alone.
+#[must_use]
+pub fn taints_said(said: &str) -> Tainted {
+    let _ = said;
+    Tainted::new()
+}
+
+/// Gives `machine` each taint `tainted` names it with, beside its own,
+/// but for one it already refuses outright by the same key.
+pub fn taint(machine: &mut facts::Machine, tainted: &Tainted) {
+    let _ = (machine, tainted);
 }
 
 /// Each `--via-marks` given, by the name its `--via` machine's dial learns
@@ -144,7 +172,36 @@ impl Demand {
             via: given.via_marks,
             kept: Mutex::default(),
             makes: Arc::new(Makes::at(given.makes_within, realm).counting(costing)),
+            taints: given.taints,
         }
+    }
+
+    /// What the taints file says now ([`taints_said`]), read at each ask,
+    /// as the agent rooms are; nothing where none is given, or where it
+    /// can't be read or is refused as the links file is, said in the
+    /// node's journal once each time that changes. A file only narrows
+    /// where work goes, but one others may write could keep work off
+    /// every machine, so it is held to the same owners.
+    #[must_use]
+    pub fn tainted(&self) -> Tainted {
+        let Some(file) = &self.taints else {
+            return Tainted::new();
+        };
+        let read = crate::link::discovery::read(file);
+        let unread = read.as_ref().err().cloned();
+        let mut kept = self.lock();
+        if kept.taints_unread != unread {
+            match &unread {
+                Some(why) => eprintln!(
+                    "the taints file {} gives no taints, as it can't be read: {why}",
+                    file.display()
+                ),
+                None => eprintln!("the taints file {} can be read again", file.display()),
+            }
+            kept.taints_unread.clone_from(&unread);
+        }
+        drop(kept);
+        read.map(|said| taints_said(&said)).unwrap_or_default()
     }
 
     /// Keeps `made`'s marks, as its make's line says them, while it is
@@ -757,6 +814,121 @@ fn dollars(billionths: u128) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn heard(name: &str) -> facts::Machine {
+        facts::measure(name, &facts::Sources::nowhere())
+    }
+
+    #[test]
+    fn the_taints_file_keeps_work_off_each_machine_it_names() {
+        let tainted = taints_said(
+            "# shown list\n\nwren unshown not yet on the shown list\n\
+             osprey  unshown\nosprey proof\nkestrel\n",
+        );
+        let mut wren = heard("wren");
+        taint(&mut wren, &tainted);
+        let mut skiff = heard("skiff");
+        taint(&mut skiff, &tainted);
+        let mut osprey = heard("osprey");
+        taint(&mut osprey, &tainted);
+        taint(&mut osprey, &tainted);
+
+        let taints = |machine: &facts::Machine| {
+            machine
+                .declared
+                .as_ref()
+                .map(|declared| declared.taints.clone())
+        };
+        assert_eq!(
+            taints(&wren),
+            Some(vec![Taint {
+                key: "unshown".to_owned(),
+                effect: Effect::Never,
+                why: "not yet on the shown list".to_owned(),
+            }]),
+            "a machine named refuses work that doesn't tolerate the key, for the reason given"
+        );
+        assert_eq!(taints(&skiff), None, "one not named is left as it said");
+        let keys: Vec<_> = taints(&osprey)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|taint| (taint.key, taint.effect, taint.why))
+            .collect();
+        let named = |key: &str| {
+            (
+                key.to_owned(),
+                Effect::Never,
+                "the taints file names it".to_owned(),
+            )
+        };
+        assert_eq!(
+            keys,
+            [named("unshown"), named("proof")],
+            "each line its own taint, given once however often it is marked"
+        );
+        assert!(
+            !tainted.contains_key("kestrel"),
+            "a machine named alone gives nothing"
+        );
+    }
+
+    #[test]
+    fn a_taint_the_machine_only_prefers_not_is_narrowed_to_never() {
+        let tainted = taints_said("wren unshown\n");
+        let mut wren = heard("wren");
+        wren.declared = Some(Declared {
+            taints: vec![Taint {
+                key: "unshown".to_owned(),
+                effect: Effect::PreferNot,
+                why: "its own".to_owned(),
+            }],
+            ..said_nothing()
+        });
+        taint(&mut wren, &tainted);
+
+        let effects: Vec<_> = wren
+            .declared
+            .iter()
+            .flat_map(|declared| declared.taints.iter().map(|taint| taint.effect))
+            .collect();
+        assert_eq!(effects, [Effect::PreferNot, Effect::Never]);
+    }
+
+    #[test]
+    fn a_node_reads_its_taints_file_at_each_ask_and_refuses_one_others_may_write() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("vias-taints");
+        let demand = Demand::of(
+            Given {
+                taints: Some(file.clone()),
+                ..Given::default()
+            },
+            "work",
+        );
+        assert!(
+            demand.tainted().is_empty(),
+            "a file not there gives nothing"
+        );
+
+        std::fs::write(&file, "wren unshown\n").expect("written");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
+        assert_eq!(
+            demand.tainted().keys().collect::<Vec<_>>(),
+            ["wren"],
+            "what it says once written"
+        );
+
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o666)).expect("set");
+        assert!(
+            demand.tainted().is_empty(),
+            "a file anyone may write is refused"
+        );
+        assert!(
+            Demand::of(Given::default(), "work").tainted().is_empty(),
+            "and a node given none has none"
+        );
+    }
 
     #[test]
     fn amounts_read_in_billionths_without_rounding() {

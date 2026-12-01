@@ -6330,12 +6330,14 @@ impl<S: Store> Shared<S> {
 
     /// Each other machine of the realm that hasn't left, as its links last
     /// carried it, held for agents where this node names it a room
-    /// ([`made::Book::agent_rooms`]), and reaching and refusing as its
-    /// maker marked it ([`demand::Demand::mark`]).
+    /// ([`made::Book::agent_rooms`]), reaching and refusing as its maker
+    /// marked it ([`demand::Demand::mark`]), and refusing too what the
+    /// taints file gives it ([`demand::Demand::tainted`]).
     fn others(&self) -> Vec<facts::Machine> {
         let now = jiff::Timestamp::now();
         let rooms = self.book.agent_rooms();
         let doubt = self.book.ends().doubt;
+        let tainted = self.demand.tainted();
         self.store
             .machines()
             .into_iter()
@@ -6353,6 +6355,9 @@ impl<S: Store> Shared<S> {
                     facts::HeldFor::AsBooked
                 };
                 self.demand.mark(&mut one, &doubt);
+                // After its marks, which take away what a machine says it
+                // reaches: a taint only narrows, so it is given apart.
+                demand::taint(&mut one, &tainted);
                 one
             })
             .collect()

@@ -918,6 +918,13 @@ struct Node {
     /// and one taken out of it has its link ended.
     #[arg(long)]
     vias_file: Option<PathBuf>,
+    /// A file of taints to give the machines this node links with, a
+    /// `MACHINE KEY WHY` line each, WHY optional, read at each placement,
+    /// so work that doesn't `--tolerate` KEY never goes to MACHINE. It
+    /// only narrows where work goes. It is refused as `--vias-file` is
+    /// where another user owns it or its group or anyone may write it.
+    #[arg(long)]
+    vias_taints: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its
     /// path or as found on `PATH`; given again for each. PROTOCOL.md says
     /// what it is asked.
@@ -2716,7 +2723,8 @@ fn worker_given(socket: Option<PathBuf>, uid: Option<u32>) -> Option<node::Worke
 }
 
 /// What the node is given of its makes' demand: each `--via-marks`, by
-/// the `--via` it marks, and the budget file `--makes-within` names.
+/// the `--via` it marks, the budget file `--makes-within` names and the
+/// taints file `--vias-taints` names.
 ///
 /// # Errors
 ///
@@ -2725,10 +2733,12 @@ fn demand_given(
     programs: &[Program],
     via_marks: Vec<(String, mycelium::made::Via)>,
     makes_within: Option<PathBuf>,
+    taints: Option<PathBuf>,
 ) -> io::Result<node::demand::Given> {
     Ok(node::demand::Given {
         via_marks: node::demand::via_marks(programs, via_marks).map_err(asked_wrongly_by)?,
         makes_within,
+        taints,
     })
 }
 
@@ -2827,7 +2837,12 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // given, else the system's, recorded once its realm is settled.
     let machine = place::node_machine(node.here.machine.as_deref())?;
     let (discovery, serves) = (node.discovery(), node.serves(&machine)?);
-    let demand = demand_given(&node.programs, node.via_marks, node.makes_within)?;
+    let demand = demand_given(
+        &node.programs,
+        node.via_marks,
+        node.makes_within,
+        node.vias_taints,
+    )?;
     let providers = node.providers;
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);

@@ -686,6 +686,7 @@ fn a_via_machine_is_marked_only_by_its_via_marks() {
         demand::Given {
             via_marks: given,
             makes_within: None,
+            taints: None,
         },
         "work",
     );
@@ -764,6 +765,7 @@ async fn a_via_machine_given_a_cost_is_counted_by_the_budget_once_it_links() {
         demand::Given {
             via_marks: demand::via_marks(&programs, said).expect("each marks a --via"),
             makes_within: Some(dir.path().join("budget.json")),
+            taints: None,
         },
         "work",
     );
@@ -819,6 +821,7 @@ fn a_node_started_again_keeps_world_machines_off_ground_work() {
         via_marks: demand::via_marks(std::slice::from_ref(&harbour), vec![via])
             .expect("it marks a --via"),
         makes_within: None,
+        taints: None,
     };
     let membership = Realm {
         name: "work".to_owned(),
@@ -865,6 +868,63 @@ fn a_node_started_again_keeps_world_machines_off_ground_work() {
         on_it.tolerates = vec![WORLD.to_owned()];
         assert!(placed(&on_it), "{name} still takes work naming world");
     }
+}
+
+// A machine linked but not yet shown to take work had no way to be kept
+// from it but its own word, which an image the person can't change says.
+#[test]
+fn the_taints_file_keeps_work_off_a_machine_till_its_line_goes() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let taints = dir.path().join("vias-taints");
+    std::fs::write(&taints, "harbour unshown not yet shown\n").expect("written");
+    std::fs::set_permissions(&taints, std::fs::Permissions::from_mode(0o644)).expect("set");
+    let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+    let harbour = Program::parse("/usr/bin/lend:harbour-1").expect("a --via");
+    let mut given = bare("/nowhere/steer".into(), None);
+    given.book = book.clone();
+    given.demand = demand::Given {
+        taints: Some(taints.clone()),
+        ..demand::Given::default()
+    };
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let (to_dial, _) = mpsc::unbounded_channel();
+    let (shared, _) = Shared::of(
+        Memory::default(),
+        (membership.hello(), "/nowhere/node".into()),
+        given,
+        to_dial,
+    );
+    harbour.named.set("harbour".to_owned()).expect("named once");
+    shared
+        .store
+        .put_machine(&claiming("harbour", &["basin"]))
+        .expect("what it says is kept");
+
+    let person = Admits::Asker(made::PERSON.to_owned());
+    let mut on_it = work(vec![Need::Machine("harbour".to_owned())]);
+    let placed = |work: &Work| {
+        matches!(
+            shared.place(work, Counts::Never, None, Screen::Ground, &person),
+            Placement::Placed { .. }
+        )
+    };
+    assert!(
+        !placed(&on_it),
+        "a machine the file taints takes no work that doesn't tolerate it"
+    );
+    on_it.tolerates = vec!["unshown".to_owned()];
+    assert!(placed(&on_it), "work tolerating the taint still goes there");
+
+    std::fs::write(&taints, "# shown now\n").expect("written");
+    on_it.tolerates.clear();
+    assert!(
+        placed(&on_it),
+        "its line gone, it takes work again with no restart"
+    );
 }
 
 /// A way in to wren, whose far end says its hello, that it holds nothing,

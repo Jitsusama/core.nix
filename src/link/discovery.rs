@@ -299,8 +299,9 @@ impl Filing {
 }
 
 /// What the links file at `file` says, refused where a user other than
-/// this one or root owns it, or its group or anyone may write it.
-fn read(file: &Path) -> Result<String, String> {
+/// this one or root owns it, or its group or anyone may write it. The
+/// taints file is held to the same ([`crate::node::demand::Demand::tainted`]).
+pub(crate) fn read(file: &Path) -> Result<String, String> {
     let about = std::fs::metadata(file).map_err(|error| error.to_string())?;
     if ![0, rustix::process::getuid().as_raw()].contains(&about.uid()) {
         return Err("another user owns it".to_owned());
