@@ -149,6 +149,57 @@ fn an_answer_names_two_of_the_questions_names_or_its_only_one() {
 }
 
 #[test]
+fn a_questions_only_name_answers_it_only_beside_a_word_of_what_it_asks() {
+    // On 1 December the hour counted the orchestrator's "3. Is IPv6
+    // delivered on request?" answered by a cell's firewall rules, whose
+    // one word in common with it was IPv6.
+    let firewall = heard(
+        "BE5699FB",
+        4 * 3600,
+        "finding",
+        "bf047d76",
+        "Piece 2 pushed: DNAT/SNAT pod address<->guest 169.254.88.2, drops IPv6, a forged \
+         MAC or source (counter forged).",
+    );
+    let m = answered(
+        &said("3. Is IPv6 delivered on request?"),
+        &[firewall],
+        "WCJQSG",
+    );
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a message naming the question's only name, about something else, answered it"
+    );
+    let rebase = heard(
+        "80ECO2",
+        600,
+        "fyi",
+        "aaaa0006",
+        "core.nix#7485 needs a rebase.",
+    );
+    let m = answered(&said("Has #7485 landed yet?"), &[rebase], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a change's rebase answered whether it landed"
+    );
+    let unsure = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa0007",
+        "S5O7Z5: which of these is it?",
+    );
+    let m = answered(&said("Which room is S5O7Z5 in?"), &[unsure], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a word any message holds answered what a question asks"
+    );
+}
+
+#[test]
 fn a_line_asking_nothing_or_naming_nothing_is_no_question_here() {
     let told = said("joel4 and fresh4 are gone.\nShall I go ahead?");
     let m = answered(&told, &[machines_gone(53)], "WCJQSG");

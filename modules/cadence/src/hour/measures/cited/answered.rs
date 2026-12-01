@@ -6,7 +6,15 @@
 //! line to him ending in a question counts here when, in the hours before
 //! it, a cell other than the writer or cadence itself sent a message,
 //! not itself a question, naming what the line names: two of its names,
-//! or its one.
+//! or its one beside a word of what it asks.
+//!
+//! One name alone is too common to answer anything: on 1 December the
+//! hour counted "3. Is IPv6 delivered on request?" answered by a cell's
+//! firewall rules, which dropped IPv6 and said nothing of delivery. So a
+//! question naming one thing is answered only by a message that also
+//! shares one of its words of `WORDY` letters or more, other than the
+//! commonest (`PLAIN`), as "landed" in "Has #7485 landed yet?". A
+//! question with no such word never counts.
 //!
 //! A name is a word holding a letter and a digit, as `joel4`, `S5O7Z5` or
 //! a commit, or a number after `#`, as `#7485`; a count with its unit
@@ -39,6 +47,17 @@ const SHARED: usize = 2;
 /// The shortest word holding a letter and a digit that names something.
 const SHORTEST: usize = 4;
 
+/// The fewest letters in a word that says what a question asks.
+const WORDY: usize = 5;
+
+/// Words of `WORDY` letters or more that say nothing of what a question
+/// asks, as any message may hold them.
+const PLAIN: [&str; 21] = [
+    "about", "after", "again", "before", "being", "could", "every", "other", "should", "still",
+    "their", "there", "these", "those", "under", "until", "where", "which", "while", "would",
+    "yours",
+];
+
 /// Each line in `said` ending in a question that one of `heard` answered,
 /// by the rule above, with `writer` answering for the count.
 #[must_use]
@@ -51,6 +70,12 @@ pub fn answered(said: &[Said], heard: &[Message], writer: &str) -> Measure {
                 continue;
             }
             let needed = named.len().min(SHARED);
+            // A lone name needs a word of what is asked beside it.
+            let asked = if named.len() < SHARED {
+                Some(words(line))
+            } else {
+                None
+            };
             let since = message.at - ANSWERED_WITHIN;
             // Cadence's own card and questions are no cell's answer.
             let answer = heard.iter().find(|m| {
@@ -59,6 +84,9 @@ pub fn answered(said: &[Said], heard: &[Message], writer: &str) -> Measure {
                     && m.intent != "question"
                     && sent_at(m).is_some_and(|at| (since..=message.at).contains(&at))
                     && names(&m.text).intersection(&named).count() >= needed
+                    && asked
+                        .as_ref()
+                        .is_none_or(|asked| !words(&m.text).is_disjoint(asked))
             });
             // The answer's sender and id are a peer's words, kept to the
             // card's one line.
@@ -136,6 +164,16 @@ fn names(text: &str) -> BTreeSet<String> {
         }
     }
     found
+}
+
+/// The words of `text` saying what it is about, lower case: those of
+/// `WORDY` letters or more, letters alone, other than the `PLAIN` ones.
+fn words(text: &str) -> BTreeSet<String> {
+    text.split(|c: char| !c.is_alphabetic())
+        .filter(|word| word.chars().count() >= WORDY)
+        .map(str::to_lowercase)
+        .filter(|word| !PLAIN.contains(&word.as_str()))
+        .collect()
 }
 
 /// Whether `word` holds a letter and a digit and isn't a count with its
