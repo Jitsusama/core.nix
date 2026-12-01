@@ -117,14 +117,30 @@ impl Making {
     }
 }
 
-/// Reads what git says on its own thread, keeping the first of it and
-/// letting the rest go, so a clone that says much is never stalled.
-fn heard(mut said: impl Read + Send + 'static) -> JoinHandle<String> {
-    thread::spawn(move || {
-        let mut kept = Vec::new();
-        let _ = said.by_ref().take(WORDS_KEPT).read_to_end(&mut kept);
-        let _ = io::copy(&mut said, &mut io::sink());
-        String::from_utf8_lossy(&kept).trim().to_owned()
+/// Reads what git says on its own thread, keeping the last of it, where
+/// git says why it failed, and letting the rest go, so a clone that says
+/// much is never stalled.
+///
+/// # Errors
+///
+/// When no thread can be started to read it.
+fn heard(mut said: impl Read + Send + 'static) -> io::Result<JoinHandle<String>> {
+    let keep = usize::try_from(WORDS_KEPT).unwrap_or(usize::MAX);
+    thread::Builder::new().spawn(move || {
+        let (mut kept, mut chunk) = (Vec::new(), [0; 4096]);
+        loop {
+            match said.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(read) => kept.extend_from_slice(&chunk[..read]),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+            if kept.len() > keep * 2 {
+                kept.drain(..kept.len() - keep);
+            }
+        }
+        let from = kept.len().saturating_sub(keep);
+        String::from_utf8_lossy(&kept[from..]).trim().to_owned()
     })
 }
 
@@ -182,7 +198,19 @@ impl Cloning {
             .spawn();
         match child {
             Ok(mut git) => {
-                let words = git.stderr.take().map(heard);
+                let words = match git.stderr.take().map(heard).transpose() {
+                    Ok(words) => words,
+                    Err(error) => {
+                        // Unread, git could stall on a full pipe.
+                        let _ = git.kill();
+                        let _ = git.wait();
+                        said!(
+                            "cloning into {}: what git says couldn't be read: {error}",
+                            folder.display()
+                        );
+                        return Ok(false);
+                    }
+                };
                 self.making.push(Making {
                     folder: folder.to_owned(),
                     git,
@@ -237,6 +265,20 @@ impl Cloning {
         });
     }
 
+    /// Says how the clone `making` ended, once it has, waiting on it and
+    /// on what it says.
+    fn told(mut making: Making) {
+        match making.ended.map_or_else(|| making.git.wait(), Ok) {
+            Ok(status) => {
+                let words = making.words.take().and_then(|words| words.join().ok());
+                if let Some(line) = ended_line(&making.folder, status, words.as_deref()) {
+                    said!("{line}");
+                }
+            }
+            Err(error) => said!("cloning into {}: {error}", making.folder.display()),
+        }
+    }
+
     /// Waits for every clone being made, for a test that must see them
     /// made, answering the line each failure says, or none where it was.
     #[cfg(test)]
@@ -249,6 +291,19 @@ impl Cloning {
                 ended_line(&making.folder, status, words.as_deref())
             })
             .collect()
+    }
+}
+
+impl Drop for Cloning {
+    /// Hands each clone still being made to a thread that waits on it, so
+    /// one that fails after its link has ended is still told of.
+    fn drop(&mut self) {
+        for making in self.making.drain(..) {
+            let folder = making.folder.clone();
+            if let Err(error) = thread::Builder::new().spawn(move || Self::told(making)) {
+                said!("cloning into {} goes untold: {error}", folder.display());
+            }
+        }
     }
 }
 
@@ -372,6 +427,7 @@ mod tests {
         // are, cut through a character two bytes wide.
         let said = format!("{}fatal: the reason\n", "\u{e9}".repeat(3000));
         let kept = heard(io::Cursor::new(said.into_bytes()))
+            .expect("a thread")
             .join()
             .expect("read");
         assert!(kept.ends_with("fatal: the reason"), "the reason, last: {kept}");
