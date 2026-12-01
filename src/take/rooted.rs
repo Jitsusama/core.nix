@@ -9,14 +9,16 @@
 //! under another name and moved into place: on a node's first take nix
 //! would know nothing at the name it was moved to.
 //!
-//! The build the link names may be one nix can't hold. Where a hand
-//! pointed the link, nothing held it before either, and the take goes
-//! on, with no build held as the one before: what an older take held
-//! as that is no build the link named. Where it is the build this node
-//! took last, the root that holds
-//! it is the one about to move to the build taken, so the take is
-//! refused rather than leave the build the node runs, and would be
-//! pointed back to, for nix to collect.
+//! The build the link names may be one nix can't hold, in one of three
+//! ways. Where it is the build this node took last, the root that
+//! holds it is the one about to move to the build taken, so the take
+//! is refused rather than leave the build the node runs, and would be
+//! pointed back to, for nix to collect. Where the root of the build
+//! before names it already, as a point-back leaves the build gone back
+//! to, that root holds it still and stays, and the take goes on. Where
+//! a hand pointed the link, nothing held it before either, and the
+//! take goes on with no build held as the one before: what an older
+//! take held as that is no build the link named.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

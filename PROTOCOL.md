@@ -3771,6 +3771,9 @@ link then can't be pointed, both are put back as they were. Where
 nix can't root the build the link names, and `links/mycelium.taken`
 names that build, the take is refused, since that root is the one
 about to move and the build the node runs would be held by nothing.
+Where `links/mycelium.before` names that build already, as a
+point-back leaves the build gone back to, that root holds it still
+and stays, and the take goes on.
 Where a hand pointed the link at it, nothing held it before, and the
 take goes on with nothing rooted as `links/mycelium.before`: what an
 older take rooted there is no build the link named. It makes
@@ -3792,7 +3795,8 @@ crashed or was stopped first, and is pointed back: the link is made
 to name what `links/mycelium.was` names, or taken away where that is
 no build of the store, with `links/mycelium.before`, which then
 names no build to go back to, and `links/mycelium.was` and
-`links/mycelium.started` are removed. `links/mycelium.taken` is
+`links/mycelium.started` are removed, whether or not a root could
+be. `links/mycelium.taken` is
 removed too where it names the build pointed back from, by the node
 that points back or, where what starts the node did, by the node it
 starts next; a build that stands `unproved` stays rooted. Where what
