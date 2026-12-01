@@ -64,11 +64,20 @@ fn file(config: &Config) -> PathBuf {
 /// Who a held file that couldn't be parsed is paused by: nobody, at 1970.
 pub(crate) const UNPARSED: By = By { uid: 0, at: 0 };
 
-/// What holds updates back now. A file that can't be read holds nothing
-/// back, as when nothing was ever held, but one that can't be parsed
-/// pauses, since it was written to hold something.
+/// What holds updates back now. No file holds nothing back, as when
+/// nothing was ever held, but one that can't be read or parsed pauses,
+/// since it was written to hold something.
 pub fn read(config: &Config) -> Held {
-    parsed(fs::read_to_string(file(config)).ok().as_deref())
+    read_as(fs::read_to_string(file(config)))
+}
+
+pub(crate) fn read_as(read: std::io::Result<String>) -> Held {
+    match read {
+        Ok(text) => parsed(Some(&text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => parsed(None),
+        // Read as text that won't parse, so it pauses and is told so.
+        Err(_) => parsed(Some("")),
+    }
 }
 
 pub(crate) fn parsed(text: Option<&str>) -> Held {
@@ -140,10 +149,11 @@ pub fn changed(held: &mut Held, ask: &str, uid: u32, at: u64) -> Option<Result<S
         [HOLD | LIFT, ..] => Err(format!("`{HOLD}` and `{LIFT}` take one commit's full id")),
         _ => return None,
     };
-    // A change written over a file that couldn't be parsed keeps its
-    // pause as the asker's, so the file reads again and isn't told as
-    // unreadable, with its holds lost, after they were held again.
-    if said.is_ok() && held.paused == Some(UNPARSED) {
+    // A hold written over a file that couldn't be parsed, as its notice
+    // asks, makes its pause the holder's, so the file isn't told as
+    // unreadable, with its holds lost, after they were held again. Any
+    // other ask leaves it told so, since nothing was held again.
+    if said.is_ok() && words.first() == Some(&HOLD) && held.paused == Some(UNPARSED) {
         held.paused = Some(By { uid, at });
     }
     Some(said.map(|()| said_of(held)))
@@ -476,6 +486,15 @@ mod tests {
             Some(By { uid: 1000, at: 50 }),
             "a hold made after the file broke left it paused by nobody, still told as unreadable"
         );
+        for ask in ["pause", "lift ea720d0500112233445566778899aabbccddeeff"] {
+            let mut held = parsed(Some("{"));
+            let _said = changed(&mut held, ask, 1000, 50).expect("an ask");
+            assert_eq!(
+                held.paused,
+                Some(UNPARSED),
+                "{ask} over a file that broke made its lost holds untold"
+            );
+        }
     }
 
     #[test]
@@ -574,6 +593,16 @@ mod tests {
             "a broken held file let updates run"
         );
         assert_eq!(parsed(None), Held::default(), "no held file held something");
+        assert_eq!(
+            read_as(Err(std::io::ErrorKind::NotFound.into())),
+            Held::default(),
+            "no held file held something"
+        );
+        assert_eq!(
+            read_as(Err(std::io::ErrorKind::PermissionDenied.into())).paused,
+            Some(UNPARSED),
+            "a held file that couldn't be read let updates run"
+        );
         let mut held = Held::default();
         changed(
             &mut held,

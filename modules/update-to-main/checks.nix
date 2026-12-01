@@ -121,6 +121,8 @@ in
         tells != null
         && lib.hasSuffix "/bin/notify-send" (lib.head tells)
         && lib.last tells == "This machine isn't updating itself"
+        # So a why opening with a dash, which follows, isn't an option.
+        && lib.elemAt tells (lib.length tells - 2) == "--"
       );
   # A Mac's follower is its primary user's launchd agent, started again
   # whenever follow ends, as it does when it can't start a newer one, and

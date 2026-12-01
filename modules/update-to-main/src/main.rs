@@ -381,9 +381,6 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                         println!("stopped until someone asks by hand: {why}");
                     }
                 }
-                // Each look, not only after an ask, since a notice that
-                // couldn't be given is tried again though nothing asks.
-                tell_any(&config, &mut follower);
                 // Kept after any look, since someone else's update changes
                 // what the machine runs too.
                 keep_runs(runs_file.as_deref(), follower.runs(), &mut kept);
@@ -395,6 +392,10 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
             }
             Err(_) => {}
         }
+        // Each look, whether or not main's heads could be read or
+        // anything asked, since a notice that couldn't be given is tried
+        // again though nothing asks, and giving it needs no network.
+        tell_any(&config, &mut follower);
         thread::sleep(follow::LOOK_EVERY);
     }
 }
@@ -467,13 +468,7 @@ fn tell_any(config: &Config, follower: &mut Follower) {
     let wall = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
-    if let Some(why) = follower.to_tell(wall) {
-        if told(config, &why) {
-            follower.told();
-        } else {
-            follower.not_told(&why, wall);
-        }
-    }
+    follower.tell(wall, |why| told(config, why));
 }
 
 /// Tells the person why the machine can't update, with the command the

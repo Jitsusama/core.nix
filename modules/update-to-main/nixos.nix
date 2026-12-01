@@ -92,10 +92,12 @@ in
 
     # The follower's person is told on their desktop, since a pause left
     # for twelve days on a NixOS machine was said only in its journal.
-    # The why follows the summary as the notice's body.
+    # The why follows the summary as the notice's body, after `--`, so a
+    # why opening with a dash isn't read as an option.
     jitsusama.update-to-main.followerTells = lib.mkDefault [
       (lib.getExe' pkgs.libnotify "notify-send")
       "--app-name=update-to-main"
+      "--"
       "This machine isn't updating itself"
     ];
 

@@ -15,7 +15,8 @@
 //! nobody asked for it, and again each week. Each is told again a week
 //! after it was last told, and afresh once an update has gone through.
 //! A notice that couldn't be given is tried again a minute on, and twice
-//! as long each time after, up to a day, whether or not anything asks.
+//! as long each time after, up to a day, whether or not anything asks,
+//! until an ask ends for another reason, which makes it stale.
 
 use crate::follows::Followed;
 use crate::held::{self, By, HOLD, RESUME};
@@ -45,6 +46,9 @@ pub const RETELL_AT_MOST: u64 = PAUSE_TOLD_AFTER;
 #[derive(Debug)]
 struct Retell {
     why: String,
+    /// Why the ask that raised it ended, so an ask that ends otherwise
+    /// drops it as stale.
+    from: String,
     /// When it's tried again, in seconds since 1970; never while it's
     /// being given.
     due: u64,
@@ -58,8 +62,11 @@ pub struct Telling {
     /// The heads whose failure has been told, so heads that keep failing
     /// are told once however often they're asked for.
     told: Option<Followed>,
-    /// Why the machine can't update, until it's been said.
-    untold: Option<String>,
+    /// Why the machine can't update, until it's been said, and why the
+    /// ask that raised it ended.
+    untold: Option<(String, String)>,
+    /// Why the ask behind what `take` last gave ended, for `not_told`.
+    taken: Option<String>,
     /// The pause last told, and when, in seconds since 1970, so each is
     /// told once a week.
     pause_told: Option<(By, u64)>,
@@ -74,13 +81,27 @@ impl Telling {
     pub fn failed(&mut self, heads: &Followed, why: &str) {
         if self.told.as_ref() != Some(heads) {
             self.told = Some(heads.clone());
-            self.untold = Some(why.to_owned());
+            self.untold = Some((why.to_owned(), why.to_owned()));
         }
     }
 
     /// Counts a refusal for `why` that waits for a person's ask.
     pub fn waits(&mut self, why: &str) {
-        self.untold = Some(why.to_owned());
+        self.untold = Some((why.to_owned(), why.to_owned()));
+    }
+
+    /// Counts an ask that failed or was refused for `why`, before
+    /// anything else counts it: a notice still to try again that another
+    /// ending raised is stale, as for a pause since resumed or a wait for
+    /// a hold since held, so it's dropped.
+    pub fn ended(&mut self, why: &str) {
+        if self
+            .retell
+            .as_ref()
+            .is_some_and(|retell| retell.from != why)
+        {
+            self.retell = None;
+        }
     }
 
     /// Counts an update that went through, so the next failure is told,
@@ -98,7 +119,7 @@ impl Telling {
         let Some(by) = held::paused_by(why) else {
             return;
         };
-        let unparsed = by.at == 0;
+        let unparsed = by == held::UNPARSED;
         let old = now.saturating_sub(by.at);
         if !unparsed && old < PAUSE_TOLD_AFTER {
             return;
@@ -112,7 +133,7 @@ impl Telling {
         }
         let days = old / PAUSE_TOLD_AFTER;
         let [paused_for, unreadable] = PAUSE_OPENINGS;
-        self.untold = Some(if unparsed {
+        let told = if unparsed {
             format!(
                 "{unreadable}, so any commit it held is no longer held; hold any again with \
                  `update-to-main {HOLD} COMMIT` before `update-to-main {RESUME}` lets this \
@@ -125,7 +146,8 @@ impl Telling {
                 if days == 1 { "" } else { "s" },
                 by.uid
             )
-        });
+        };
+        self.untold = Some((told, why.to_owned()));
         self.pause_told = Some((by, now));
     }
 
@@ -133,12 +155,14 @@ impl Telling {
     /// 1970: a new why first, which stands in for one still to try again,
     /// or else one that couldn't be given once its wait is over.
     pub fn take(&mut self, now: u64) -> Option<String> {
-        if let Some(why) = self.untold.take() {
+        if let Some((why, from)) = self.untold.take() {
             self.retell = None;
+            self.taken = Some(from);
             return Some(why);
         }
         let retell = self.retell.as_mut().filter(|retell| now >= retell.due)?;
         retell.due = u64::MAX;
+        self.taken = Some(retell.from.clone());
         Some(retell.why.clone())
     }
 
@@ -158,6 +182,7 @@ impl Telling {
         };
         self.retell = Some(Retell {
             why: why.to_owned(),
+            from: self.taken.clone().unwrap_or_default(),
             due: now.saturating_add(wait),
             wait,
         });
@@ -243,7 +268,10 @@ mod tests {
         let mut f = Follower::default();
         let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
         let day = PAUSE_TOLD_AFTER;
-        assert!(answered(&mut f, &unparsed, 1_800_000_000).is_some());
+        assert!(
+            answered(&mut f, &unparsed, 1_800_000_000).is_some(),
+            "a held file that won't parse went untold"
+        );
         let through = Line::Unchanged {
             commit: "c".to_owned(),
             followed: Followed::new(),
@@ -303,6 +331,65 @@ mod tests {
             f.to_tell(now + RETELL_AT_MOST * 9),
             None,
             "a notice given was tried again"
+        );
+    }
+
+    #[test]
+    fn a_notice_to_try_again_is_dropped_once_it_no_longer_stands() {
+        let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
+        let through = Line::Unchanged {
+            commit: "c".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        let busy = refused("a call is on");
+        for (after, ending) in [("went through", &through), ("was refused as busy", &busy)] {
+            let mut f = Follower::default();
+            f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
+            let told = f.to_tell(1_000).expect("a wait for a person went untold");
+            f.not_told(&told, 1_000);
+            f.asked(at("a"), ending, "", None, Instant::now());
+            assert_eq!(
+                f.to_tell(1_000 + RETELL_AT_MOST),
+                None,
+                "a wait for a hold was told again after an ask {after}"
+            );
+        }
+        let mut f = Follower::default();
+        f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
+        let told = f.to_tell(1_000).expect("a wait for a person went untold");
+        f.not_told(&told, 1_000);
+        f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
+        f.to_tell(1_000);
+        assert_eq!(
+            f.to_tell(1_000 + RETELL_AT_MOST),
+            None,
+            "the same wait, told afresh, was kept to try again too"
+        );
+    }
+
+    #[test]
+    fn what_is_told_is_counted_by_whether_its_notice_was_given() {
+        let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
+        let mut f = Follower::default();
+        f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
+        let mut given = Vec::new();
+        f.tell(1_000, |told| {
+            given.push(told.to_owned());
+            false
+        });
+        f.tell(1_000 + RETELL_FIRST, |told| {
+            given.push(told.to_owned());
+            true
+        });
+        f.tell(1_000 + RETELL_AT_MOST * 9, |told| {
+            given.push(told.to_owned());
+            true
+        });
+        assert_eq!(
+            given,
+            [why.clone(), why],
+            "a notice that failed wasn't tried again, or one given was given again"
         );
     }
 
@@ -373,7 +460,7 @@ mod tests {
         );
         assert!(
             answered(&mut f, &paused_at(day * 3), day * 5).is_some(),
-            "a pause asked after the first was resumed went untold"
+            "a pause newer than the one told went untold"
         );
         assert_eq!(
             answered(&mut f, &refused("a call is on"), day * 9),
@@ -424,8 +511,14 @@ mod tests {
             followed: Followed::new(),
             boots: None,
         };
+        f.not_told("it didn't evaluate", 0);
         f.asked(at("a"), &through, "", None, t + FAILED_AGAIN);
         assert_eq!(f.to_tell(0), None, "an update that went through was told");
+        assert_eq!(
+            f.to_tell(RETELL_AT_MOST),
+            None,
+            "a failure whose notice failed was told again after an update went through"
+        );
         f.asked(at("a"), &broke, "", None, t + FAILED_AGAIN * 2);
         assert!(
             f.to_tell(0).is_some(),

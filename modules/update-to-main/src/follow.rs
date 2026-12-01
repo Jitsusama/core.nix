@@ -413,6 +413,20 @@ impl Follower {
         self.telling.take(wall)
     }
 
+    /// Gives anything there is to tell at `wall` to `told`, which says
+    /// whether its notice could be given, and counts it so: the follower's
+    /// loop calls this each look, so a notice that failed is tried again
+    /// though nothing asks.
+    pub fn tell(&mut self, wall: u64, told: impl FnOnce(&str) -> bool) {
+        if let Some(why) = self.to_tell(wall) {
+            if told(&why) {
+                self.told();
+            } else {
+                self.not_told(&why, wall);
+            }
+        }
+    }
+
     /// Keeps how an ask ended, as `asked` does, and counts it at `wall`, in
     /// seconds since 1970, for what is told by its age: a refusal for a
     /// pause a day old (`crate::tell`). The follower's loop calls this
@@ -453,6 +467,9 @@ impl Follower {
         self.last = Some(heads.clone());
         if matches!(ending, Line::Done { .. }) {
             self.switched = Some(now);
+        }
+        if let Line::Failed { why, .. } | Line::Refused { why, .. } = ending {
+            self.telling.ended(why);
         }
         match ending {
             Line::Done {
