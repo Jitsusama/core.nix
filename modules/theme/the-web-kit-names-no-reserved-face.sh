@@ -20,8 +20,9 @@ for face in monaspace monaspace-italic; do
 done
 
 said=$(mktemp)
+cut=$(mktemp -d)/cut.woff2
 refused() {
-  if "$python" "$fonts" "$neon" "$(mktemp -u).woff2" U+0020-007E "$@" 2>"$said"; then
+  if "$python" "$fonts" "$neon" "$cut" U+0020-007E "$@" 2>"$said"; then
     echo "A cut with $* was let through."
     exit 1
   fi
