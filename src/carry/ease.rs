@@ -870,7 +870,7 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     let in_cloud = best_alone(&staying, &cloud, loads, now, &mut refused);
     if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
         let machine = best.machine.clone();
-        return Ok(Taker { machine, refused });
+        return Ok(Taker::refused_by(machine, refused));
     }
     if !own.is_empty() {
         let decision = placement::decide_as(work, &own, loads, &[], now, weights);
@@ -886,10 +886,13 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
                     // leaves it to the cloud, which easing is for.
                     Some(room) if ranks.is_none_or(|own| own >= tier(room)) => {}
                     Some(room) => {
-                        refused.push(passed_over(room));
-                        return Ok(Taker { machine, refused });
+                        return Ok(Taker {
+                            machine,
+                            passed_over: Some(passed_over(room)),
+                            refused,
+                        });
                     }
-                    None => return Ok(Taker { machine, refused }),
+                    None => return Ok(Taker::refused_by(machine, refused)),
                 }
             }
             Placement::Pending { misses } | Placement::Refused { misses } => {
@@ -898,23 +901,32 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
         }
     }
     if let Some(best) = in_cloud {
-        let machine = best.machine;
-        return Ok(Taker { machine, refused });
+        return Ok(Taker::refused_by(best.machine, refused));
     }
     match best_alone(work, &workers, loads, now, &mut refused) {
-        Some(best) => Ok(Taker {
-            machine: best.machine,
-            refused,
-        }),
+        Some(best) => Ok(Taker::refused_by(best.machine, refused)),
         None => Err(told(&refused)),
     }
 }
 
-/// The machine a carried session is placed on, and why each machine
+/// The machine a carried session is placed on, why the cloud ground that
+/// would have taken it was passed over, if it was, and why each machine
 /// tried before it refused the session.
 struct Taker {
     machine: String,
+    passed_over: Option<String>,
     refused: Vec<String>,
+}
+
+impl Taker {
+    /// `machine`, taking a session no cloud ground was passed over for.
+    const fn refused_by(machine: String, refused: Vec<String>) -> Self {
+        Self {
+            machine,
+            passed_over: None,
+            refused,
+        }
+    }
 }
 
 /// Whether placement judged `one` heard lately, its processors not
@@ -1052,10 +1064,18 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     let since = history
         .hot_since
         .map_or_else(String::new, |since| format!(" since {since}"));
-    let refused = if to.refused.is_empty() {
+    // Why the room was passed over is said first, apart from the most
+    // refusals a reason names, so no number of them cuts it.
+    let said: Vec<String> = to
+        .passed_over
+        .iter()
+        .map(|passed| one_line(passed))
+        .chain((!to.refused.is_empty()).then(|| told(&to.refused)))
+        .collect();
+    let refused = if said.is_empty() {
         String::new()
     } else {
-        format!("; {}", told(&to.refused))
+        format!("; {}", said.join("; "))
     };
     format!(
         "{here} over{load}{since} while {} has room{refused}",
@@ -1948,10 +1968,7 @@ pub(super) mod tests {
                 to: "tern".to_owned(),
                 why: why(
                     "skiff",
-                    &Taker {
-                        machine: "tern".to_owned(),
-                        refused: Vec::new(),
-                    },
+                    &Taker::refused_by("tern".to_owned(), Vec::new()),
                     &reading(&realm, now()),
                     &history
                 ),
@@ -2720,6 +2737,47 @@ pub(super) mod tests {
         }
     }
 
+    // #619's second Mac round, F28/F17: why the room was passed over is
+    // said first, so rooms refusing past the most a reason names never
+    // count it among those cut.
+    #[test]
+    fn a_room_passed_over_is_said_though_more_rooms_refuse_than_are_named() {
+        use crate::declared::{Effect, Taint};
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("osprey", 20.0),
+            unheard(a_room("tern", 4.6)),
+        ];
+        for n in 0..MOST_REFUSALS_TOLD + 2 {
+            let mut room = a_room(&format!("cloud{n}"), 4.6);
+            room.declared
+                .as_mut()
+                .expect("declared")
+                .taints
+                .push(Taint {
+                    key: "serviced".to_owned(),
+                    effect: Effect::Never,
+                    why: "it is being serviced".to_owned(),
+                });
+            realm.push(room);
+        }
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "osprey", "osprey goes before the unheard room");
+        let first = " while osprey has room; \"tern passed over, as it hasn't said its room \
+                     lately\"; ";
+        assert!(
+            why.contains(&format!("{first}\"cloud")),
+            "the room passed over is said first, then the rooms refusing: {why}"
+        );
+        assert!(
+            why.ends_with("; 2 more"),
+            "the note is said outside the cap, so only the rooms past it are counted: {why}"
+        );
+    }
+
     // #619's second Mac round, F22: one of the person's own that placement
     // ranks better, though not clear, still goes before the room.
     #[test]
@@ -3246,6 +3304,33 @@ pub(super) mod tests {
             carries(&chose(&realm, &[cell("s1")], &history)),
             Some(("s1", "osprey")),
             "the next machine with room takes it"
+        );
+    }
+
+    // #650's look, D: where a session refuses each machine left and one
+    // was left out before any session, the reason says both, the
+    // session's first.
+    #[test]
+    fn a_reason_says_a_session_refused_and_a_machine_left_out_together() {
+        let mut realm = realm();
+        let mut runs_nothing = declaring(&[Kind::Fence]);
+        runs_nothing
+            .fence
+            .as_mut()
+            .and_then(|fences| fences.get_mut(&Kind::Fence))
+            .expect("a fence")
+            .runs
+            .clear();
+        realm[1].declared = Some(runs_nothing);
+        let mut strict_only = machine("osprey", 9.0);
+        strict_only.declared = Some(declaring(&[Kind::Strict]));
+        realm.push(strict_only);
+        let history = hot_for(&realm, 11);
+        assert_eq!(
+            why_not(&chose(&realm, &[cell("s1")], &history)),
+            "S1: \"osprey runs no fenced session, so the session would land looser there\"; \
+             \"tern declares no way to run a command as its fenced sessions run that its \
+             launcher accepts, or its node is too old to say one\""
         );
     }
 
