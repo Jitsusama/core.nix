@@ -241,7 +241,8 @@ onLinux {
             && opens "nix-offload-agents" "/run/nix-offload-agents.sock" "machines-for-anything"
           );
       # The agents' door takes private work, which the standing builders
-      # mustn't get, so it names no list holding them.
+      # mustn't get, so it names no list holding them; root's copier keeps
+      # them out of the list it names (src/lines.rs).
       agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
       apart =
         holds "nix-offload-agents-door-names-no-standing-builder"
@@ -250,7 +251,9 @@ onLinux {
       credits = holds "nix-offload-only-the-agents-door-passes-credentials" (
         "the agents' door doesn't pass the impure-env names the daemon takes from an "
         + "untrusted caller, or the standing door passes some."
-      ) (configOf "nix-offload-standing" == "" && passes "nix-offload-agents");
+      ) (standingThere && configOf "nix-offload-standing" == "" && passes "nix-offload-agents");
+      # A unit gone would pass none too, so it must be there.
+      standingThere = credited.systemd.services ? "nix-offload-standing@";
       trustsNoOne = name: ''
         ${lib.getExe pkgs.bash} ${../nix-daemon/tests/the-sandboxes-door-trusts-no-one.sh} \
           ${lib.getExe' pkgs.systemd "systemd-socket-activate"} \

@@ -79,6 +79,9 @@ const ASK_LENT: Duration = Duration::from_secs(300);
 /// ssh host is; empty while none is.
 pub const LENT: &str = "lent";
 
+/// The list of builders for any work, which the agents' door names.
+const FOR_ANY_WORK: &str = "machines-for-anything";
+
 /// How long after first trust the audit log is read once more, for what
 /// it hadn't shown yet: a change logged late, or an insert made with a
 /// script of its own and set back, whose entries don't say what metadata
@@ -1160,18 +1163,24 @@ pub fn copy_once(settings: &Settings, keys: &mut HostKeys) {
         .iter()
         .map(|file| fs::read_to_string(settings.from.join(file)).unwrap_or_default())
         .collect();
-    let (trusted, lent_text) = trusted(settings, keys, &wanted(&texts), &own_wanted(settings));
+    let (every, lent_text) = trusted(settings, keys, &wanted(&texts), &own_wanted(settings));
     if let Err(error) = put(&settings.into.join(LENT), &lent_text) {
         eprintln!("nix-offload: couldn't write {LENT}: {error}");
     }
+    // The agents' door names the list for any work and passes the
+    // credentials a private fetch needs, so no standing builder, which
+    // gets only public work, passes into it, whoever wrote the lender's.
+    let lent: Vec<Trusted> = every
+        .iter()
+        .filter(|one| !settings.standing.contains(one))
+        .cloned()
+        .collect();
     for (file, text) in settings.files.iter().zip(&texts) {
-        let passed = passing(text, &trusted);
+        let trusted = if file == FOR_ANY_WORK { &lent } else { &every };
+        let passed = passing(text, trusted);
         let dropped =
             text.lines().filter(|line| !line.trim().is_empty()).count() - passed.lines().count();
-        let asking = text
-            .lines()
-            .filter(|line| asks_more(line, &trusted))
-            .count();
+        let asking = text.lines().filter(|line| asks_more(line, trusted)).count();
         keys.say(file, left_out(file, dropped - asking, asking));
         if let Err(error) = put(&settings.into.join(file), &passed) {
             eprintln!("nix-offload: couldn't write {file}: {error}");
@@ -1671,6 +1680,40 @@ mod tests {
                 .count(),
             5,
             "the cloud was asked again before it was due"
+        );
+    }
+
+    // The agents' door passes the credentials a private fetch needs, so a
+    // standing builder's line, passing in its own list, is left out of
+    // the list for any work the door names, whoever wrote it there.
+    #[test]
+    fn a_standing_builder_never_passes_into_the_list_for_any_work() {
+        let dir = tempfile::tempdir().expect("a folder");
+        for folder in ["from", "into"] {
+            fs::create_dir(dir.path().join(folder)).expect("a folder for the files");
+        }
+        let mut settings = settings_in(dir.path(), &dir.path().join("no-gcloud"));
+        settings.lent.clear();
+        settings.files.push(FOR_ANY_WORK.to_owned());
+        let standing =
+            format!("ssh-ng://builder@home x86_64-linux /etc/nix/home_ed25519 4 1 - - {OTHER}");
+        for file in ["machines-with-standing", FOR_ANY_WORK] {
+            fs::write(dir.path().join("from").join(file), format!("{standing}\n"))
+                .expect("the lender's line");
+        }
+        copy_once(&settings, &mut HostKeys::new(dir.path().join("config")));
+        let read = |name: &str| {
+            fs::read_to_string(dir.path().join("into").join(name)).expect("a written file")
+        };
+        assert_eq!(
+            read("machines-with-standing"),
+            format!("{standing}\n"),
+            "the standing builder was lost from its own list"
+        );
+        assert_eq!(
+            read(FOR_ANY_WORK),
+            "",
+            "a standing builder passed into the list for any work"
         );
     }
 
