@@ -77,6 +77,25 @@ fn any_other_dashes_after_the_action_are_the_commands_own() {
 }
 
 #[test]
+fn an_answer_to_an_ask_runs_send_as_a_proposal_before_any_word_typed() {
+    // Joel's Return in the launcher is what answers; this action offers
+    // him the answer. The route's words come first, so a word typed
+    // after them can't stand in for them: mycelium refuses a second
+    // --intent, and a mycelium command older than --proposes refuses
+    // the flag. A newer command whose node is still older sends it
+    // plain and then reports the send failed, which mycelium owns.
+    assert_eq!(
+        planned("ask answer --from peer.f0bko3 --re 2b8589e1 --text - peer.wcjqsg"),
+        runs(
+            "mycelium send --intent fyi --proposes --from peer.f0bko3 --re 2b8589e1 \
+             --text - peer.wcjqsg",
+            "answer"
+        ),
+        "an answer to an ask went out as more than a proposal"
+    );
+}
+
+#[test]
 fn the_shared_flags_before_the_action_are_passed_on() {
     assert_eq!(
         planned("--json cell --color never list ABC"),
