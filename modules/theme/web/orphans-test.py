@@ -59,6 +59,19 @@ def named(tab: Page, body: str, word: str) -> str:
     return found[0]
 
 
+def test_a_long_word_is_quoted_short_in_whole_characters(tab: Page) -> None:
+    """A word past 40 characters drawn from two units each is cut between characters."""
+    wide = "\U0001d431" * 45
+    line = named(tab, f'<p>{row(*FIVE[:4])} <span class="w wide">{wide}</span></p>', wide[:40])
+    # Half a character drawn from two units can't be written as UTF-8.
+    assert line.encode("utf-8", "replace") == line.encode("utf-8", "surrogatepass"), line
+
+
+def test_a_block_waiting_at_no_opacity_to_fade_in_is_judged(tab: Page) -> None:
+    """A section set at opacity 0 until it scrolls in is already laid out where it lands."""
+    named(tab, f'<section style="opacity: 0"><p>{row(*FIVE)}</p></section>', "alone")
+
+
 def test_a_paragraph_wrapping_onto_one_word_is_named(tab: Page) -> None:
     """A paragraph wrapping onto a last line of one word is named, with the word."""
     line = named(tab, f"<p>{row(*FIVE)}</p>", "alone")
@@ -113,7 +126,7 @@ def test_a_run_ending_before_a_forced_break_is_judged(tab: Page) -> None:
 def test_a_line_break_not_drawn_at_this_width_ends_no_run(tab: Page) -> None:
     """A heading's break hidden on a phone leaves one run, judged whole."""
     hidden = '<br style="display: none">'
-    named(tab, f"<h2>{row(*FIVE[:2])}{hidden}{row(*FIVE[2:])}</h2>", "alone")
+    named(tab, f"<h2>{row(*FIVE[:2])} {hidden}{row(*FIVE[2:])}</h2>", "alone")
 
 
 def test_a_box_between_words_ends_the_run_though_it_holds_none(tab: Page) -> None:

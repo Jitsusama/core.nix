@@ -35,8 +35,9 @@
   // The marks a line may wrap after; a no-break hyphen offers none.
   const dashes = "-\u00ad\u2010\u2013\u2014";
   const hyphens = new RegExp(`[${dashes}]`, "gu");
+  // A word of letters may open on a quote and hold an apostrophe, as "machine’s" does.
   // biome-ignore lint/performance/useTopLevelRegex: the probe is one expression, with no top level.
-  const letters = /^\p{L}+\p{P}*$/u;
+  const letters = /^\p{P}*\p{L}+(?:['’]\p{L}+)*\p{P}*$/u;
   const judged =
     "main h1, main h2, main h3, main h4, main p, main li, main figcaption, main dd, " +
     "main blockquote, h1, h2";
@@ -72,15 +73,19 @@
   // A page's words quoted into a line, short, with no quote mark of their
   // own to end the quote early, and no control or format character to
   // redraw the line it's printed in.
-  const quoted = (words) =>
-    words
+  const quoted = (words) => {
+    const plain = words
       .replace(/[\p{Cc}\p{Cf}]/gu, "")
       .replace(/\s+/gu, " ")
       .replaceAll('"', "'")
-      .trim()
-      .slice(0, 40);
+      .trim();
+    // Cut by code point, so a character drawn from two units isn't halved.
+    return Array.from(plain).slice(0, 40).join("");
+  };
   // An element drawn as its children alone, with display: contents, has no
   // box to be seen in, so what it holds is shown where its parent is.
+  // Opacity moves no line break, and a section waiting at 0 to fade in as it
+  // scrolls into view is already set where it lands, so only visibility hides.
   const shown = (element) => {
     let at = element;
     while (at?.isConnected === true && getComputedStyle(at).display === "contents") {
@@ -91,7 +96,7 @@
     }
     return (
       at?.isConnected === true &&
-      at.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      at.checkVisibility({ visibilityProperty: true })
     );
   };
   // Text kept for a screen reader alone, clipped to a pixel, draws no line.
