@@ -182,7 +182,10 @@ impl Refusals {
 /// the first that says it is gone, or else the first that says it is
 /// stopped, once all of it has been said. A refusal wins, since it is the
 /// one a person must act on, and a machine gone can't be started again.
-pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
+/// Each line is said behind `from`, the source the node names, such as
+/// `link to kestrel`, so none reads as a line of the node's own; it is
+/// matched as it came.
+pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<Said> {
     let mut said = BufReader::new(said);
     let (mut refused, mut gone, mut stopped) = (None, None, None);
     let mut bytes = Vec::new();
@@ -205,9 +208,9 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         // and kept escaped, so they can't turn into lines of this node's
         // own; the line is matched as it came.
         if cut {
-            said!("{line} (cut)");
+            said!("{from}: {line} (cut)");
         } else {
-            said!("{line}");
+            said!("{from}: {line}");
         }
         let escaped = crate::declared::controls_escaped(&line);
         if refused.is_none() && refuses(&line) {

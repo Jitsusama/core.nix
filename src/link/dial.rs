@@ -274,7 +274,7 @@ impl Program {
             // A release given up on ends with its asker, rather than
             // running on beside the one asked after it.
             .kill_on_drop(true);
-        let status = ended(release, within).await?;
+        let status = ended(release, &format!("release of {}", self.place), within).await?;
         if status.success() {
             Ok(())
         } else {
@@ -297,7 +297,8 @@ impl Dial for Program {
         // As with SSH, the link's first line is the wait, but as long as
         // the program runs: it may first make the machine and put the far
         // end there, which takes minutes, and it ends when it can't.
-        std::future::ready(carried(program).map(|connection| Connection {
+        let from = format!("link to {}", self.place);
+        std::future::ready(carried(program, from).map(|connection| Connection {
             releases: true,
             worker: self.worker,
             named: Some(self.named.clone()),
@@ -328,20 +329,21 @@ impl Dial for Program {
 const RELEASE_SAID_WITHIN: Duration = Duration::from_secs(5);
 
 /// How `command` ended, each line it says on its piped output and error
-/// output said escaped as it comes. Its words are waited on for `within`
-/// once it ends, and any after that are said as they come, while it
-/// returns: each line is kept only up to `refused::LINE_MOST`, so words
-/// that never end can't grow the node.
+/// output said escaped as it comes, behind `from`. Its words are waited
+/// on for `within` once it ends, and any after that are said as they
+/// come, while it returns: each line is kept only up to
+/// `refused::LINE_MOST`, so words that never end can't grow the node.
 async fn ended(
     mut command: tokio::process::Command,
+    from: &str,
     within: Duration,
 ) -> io::Result<std::process::ExitStatus> {
     let mut child = command.spawn()?;
     // Each pipe is read as the link's own error output is; what that
     // reading makes of a refusal means nothing here, so it is let go.
     let saying: Vec<JoinHandle<Option<refused::Said>>> = [
-        child.stdout.take().map(said_as_it_comes),
-        child.stderr.take().map(said_as_it_comes),
+        child.stdout.take().map(|said| said_as_it_comes(said, from)),
+        child.stderr.take().map(|said| said_as_it_comes(said, from)),
     ]
     .into_iter()
     .flatten()
@@ -356,11 +358,12 @@ async fn ended(
     Ok(status)
 }
 
-/// Says each line `said` holds, escaped, as it comes.
+/// Says each line `said` holds, escaped, behind `from`, as it comes.
 fn said_as_it_comes(
     said: impl AsyncRead + Unpin + Send + 'static,
+    from: &str,
 ) -> JoinHandle<Option<refused::Said>> {
-    tokio::spawn(refused::turned_away(said))
+    tokio::spawn(refused::turned_away(said, from.to_owned()))
 }
 
 /// Any way a node dials, so one node links over SSH and programs at once.
@@ -417,8 +420,9 @@ impl Dial for Way {
 }
 
 /// Runs `command` with the link over its input and output, passing on
-/// what it says on its error output and reading that for a refusal.
-fn carried(mut command: tokio::process::Command) -> io::Result<Connection> {
+/// what it says on its error output behind `from` and reading that for a
+/// refusal.
+fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Connection> {
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -431,7 +435,7 @@ fn carried(mut command: tokio::process::Command) -> io::Result<Connection> {
     let said = child
         .stderr
         .take()
-        .map(|said| tokio::spawn(refused::turned_away(said)));
+        .map(|said| tokio::spawn(refused::turned_away(said, from)));
     Ok(Connection {
         reading: Box::new(reading),
         writing: Box::new(writing),
@@ -466,7 +470,7 @@ impl Ssh {
             "--realm",
             realm,
         ]);
-        carried(ssh)
+        carried(ssh, format!("link to {}", self.destination))
     }
 }
 
