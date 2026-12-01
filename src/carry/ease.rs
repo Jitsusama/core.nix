@@ -2720,6 +2720,36 @@ pub(super) mod tests {
         }
     }
 
+    // #619's second Mac round, F28/F17: why the room was passed over is
+    // said first, so rooms refusing past the most a reason names never
+    // count it among those cut.
+    #[test]
+    fn a_room_passed_over_is_said_though_more_rooms_refuse_than_are_named() {
+        use crate::declared::{Effect, Taint};
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("osprey", 20.0),
+            unheard(a_room("tern", 4.6)),
+        ];
+        for n in 0..MOST_REFUSALS_TOLD {
+            let mut room = a_room(&format!("cloud{n}"), 4.6);
+            room.declared.as_mut().expect("declared").taints.push(Taint {
+                key: "serviced".to_owned(),
+                effect: Effect::Never,
+                why: "it is being serviced".to_owned(),
+            });
+            realm.push(room);
+        }
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "osprey", "osprey goes before the unheard room");
+        let first = " while osprey has room; \"tern passed over, as it hasn't said its room \
+                     lately\"; ";
+        assert!(why.contains(first), "the room passed over is said first: {why}");
+    }
+
     // #619's second Mac round, F22: one of the person's own that placement
     // ranks better, though not clear, still goes before the room.
     #[test]
@@ -3246,6 +3276,33 @@ pub(super) mod tests {
             carries(&chose(&realm, &[cell("s1")], &history)),
             Some(("s1", "osprey")),
             "the next machine with room takes it"
+        );
+    }
+
+    // #650's look, D: where a session refuses each machine left and one
+    // was left out before any session, the reason says both, the
+    // session's first.
+    #[test]
+    fn a_reason_says_a_session_refused_and_a_machine_left_out_together() {
+        let mut realm = realm();
+        let mut runs_nothing = declaring(&[Kind::Fence]);
+        runs_nothing
+            .fence
+            .as_mut()
+            .and_then(|fences| fences.get_mut(&Kind::Fence))
+            .expect("a fence")
+            .runs
+            .clear();
+        realm[1].declared = Some(runs_nothing);
+        let mut strict_only = machine("osprey", 9.0);
+        strict_only.declared = Some(declaring(&[Kind::Strict]));
+        realm.push(strict_only);
+        let history = hot_for(&realm, 11);
+        assert_eq!(
+            why_not(&chose(&realm, &[cell("s1")], &history)),
+            "S1: \"osprey runs no fenced session, so the session would land looser there\"; \
+             \"tern declares no way to run a command as its fenced sessions run that its \
+             launcher accepts, or its node is too old to say one\""
         );
     }
 
