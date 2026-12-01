@@ -693,16 +693,9 @@ mod tests {
     #[tokio::test]
     async fn a_release_ends_though_a_child_it_left_holds_its_pipes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let pid = dir.path().join("pid");
-        let program = provider(
-            dir.path(),
-            &format!(
-                "echo 'freeing'\nsleep 600 &\necho $! > '{}'\n",
-                pid.display()
-            ),
-        );
+        let go = dir.path().join("go");
         let way = Program {
-            program,
+            program: provider(dir.path(), &child_saying_once_let_go(&go, "after")),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             worker: true,
@@ -721,28 +714,78 @@ mod tests {
         );
         until_said("freeing").await;
 
-        let pid = fs::read_to_string(&pid).expect("the child's pid is kept");
-        let stopped = std::process::Command::new("sh")
-            .args(["-c", "kill \"$1\"", "sh", pid.trim()])
-            .status()
-            .expect("the child is stopped");
-        assert!(stopped.success(), "the child was still there to stop");
+        // What its child says once the release has returned is still said,
+        // since its words are read for as long as it holds the pipes.
+        fs::write(&go, "").expect("the child is let go");
+        until_said("after").await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_release_waits_on_a_child_holding_its_pipes_for_seconds_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let go = dir.path().join("go");
+        let way = Program {
+            program: provider(dir.path(), &child_saying_once_let_go(&go, "after")),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        };
+
+        // On a paused clock, the wait on its words is the only thing to
+        // advance it, so the clock reads that wait whole.
+        let started = tokio::time::Instant::now();
+        let released = way.release().await.expect("a program can release");
+        let waited = started.elapsed();
+        // Waited on with no bound, the release would end only once its
+        // child had, saying its line.
+        let unbounded = crate::lines::said().iter().any(|said| said == "after");
+        fs::write(&go, "").expect("the child is let go");
+        until_said("after").await;
+
+        assert!(
+            released.is_ok(),
+            "it ended as its program did: {released:?}"
+        );
+        assert!(!unbounded, "the release waited on its child's end");
+        assert!(
+            waited <= Duration::from_secs(5),
+            "a child holding its pipes kept the release {waited:?}"
+        );
+    }
+
+    /// A provider's body that says `freeing` and ends, leaving a child that
+    /// holds its pipes until `go` is made, then says `line` and ends. The
+    /// child ends as well once the folder `go` would be made in is gone, as
+    /// a test that fails leaves it, or after about a minute, as a test that
+    /// is killed leaves it, so no run leaves it behind.
+    fn child_saying_once_let_go(go: &std::path::Path, line: &str) -> String {
+        let folder = go.parent().expect("go is made in a folder");
+        format!(
+            "echo 'freeing'\n\
+             ( n=0\n\
+               while [ ! -e '{}' ] && [ -d '{}' ] && [ \"$n\" -lt 1200 ]; do\n\
+                 sleep 0.05; n=$((n + 1))\n\
+               done\n\
+               echo '{line}' ) &\n",
+            go.display(),
+            folder.display()
+        )
     }
 
     /// Yields until `line` is said, as a reader in a task of its own says
     /// it, so a test waits on the line rather than on a clock. A line never
     /// said fails the test after a minute, rather than spinning for good.
+    /// The minute is the real clock's, since a paused one never moves while
+    /// a task keeps yielding.
     async fn until_said(line: &str) {
-        let said = async {
-            while !crate::lines::said().iter().any(|said| said == line) {
-                tokio::task::yield_now().await;
-            }
-        };
-        if tokio::time::timeout(Duration::from_secs(60), said)
-            .await
-            .is_err()
-        {
-            panic!("{line} was never said: {:?}", crate::lines::said());
+        let given_up = std::time::Instant::now() + Duration::from_secs(60);
+        while !crate::lines::said().iter().any(|said| said == line) {
+            assert!(
+                std::time::Instant::now() < given_up,
+                "{line} was never said: {:?}",
+                crate::lines::said()
+            );
+            tokio::task::yield_now().await;
         }
     }
 
