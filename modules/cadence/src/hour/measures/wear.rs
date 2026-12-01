@@ -140,8 +140,8 @@ pub fn health(said: &str, serial: String) -> Option<Drive> {
 }
 
 /// The two measures from `drives`, none where they couldn't be read, and
-/// what to keep: the readings in `kept` a day may still be judged
-/// against, with this hour's after them.
+/// what to keep: the readings in `kept` a later hour may still judge a
+/// day against, under 25 hours old now, with this hour's after them.
 #[must_use]
 pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], String) {
     let mut readings: Vec<Reading> = kept
@@ -169,7 +169,11 @@ pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], 
                 .collect(),
         });
     }
-    let keep: String = readings.iter().map(|r| r.line() + "\n").collect();
+    let keep: String = readings
+        .iter()
+        .filter(|r| r.at > now - DAY_TO)
+        .map(|r| r.line() + "\n")
+        .collect();
     (measures, keep)
 }
 
