@@ -18,8 +18,9 @@
 //! merge-net, changed-checks, nix-offload and cadence's hour read it
 //! through here, and the check `the-quarantine-holds-one-test-a-file` holds
 //! commits to it with this crate's own program, `quarantine-holds`, so the
-//! check and the readers parse with one parser. run-subtests.py keeps the
-//! same rule in Python, so a change to it is made there as well.
+//! check and the readers parse with one parser. run-subtests, written in
+//! Python, reads it with another, `quarantine-at`, so no copy of the rule
+//! or the parser is kept anywhere else.
 
 use serde_json::Value;
 
@@ -36,13 +37,18 @@ pub const FOLDER: &str = "tools/merge-net/quarantine";
 /// which hands the program the list. A folder ends with a slash.
 pub const JUDGES: [&str; 2] = ["modules/quarantine-list/", "tools/merge-net/checks.nix"];
 
-/// The first of `moved`, files main moved, holding the list, when `change`
-/// touches what judges it. No crate's build reads the list, so a gate
-/// counts a list file main moved as reaching none of a change; but a
-/// change to how the list is judged was judged over the list it saw, and
-/// must be again over the one main holds now.
+/// A file of the list one side holds that the other side judges anew: the
+/// first of `moved`, files main moved, holding the list, when `change`
+/// touches what judges it, or else the first of `change` holding it when
+/// `moved` does. No crate's build reads the list, so a gate counts a list
+/// file as reaching none of the other side; but a list file was judged by
+/// the rule its side saw, and must be again where the other side changed
+/// that rule.
 #[must_use]
-pub fn judged_anew<'moved>(change: &[String], moved: &'moved [String]) -> Option<&'moved String> {
+pub fn judged_anew<'files>(
+    change: &'files [String],
+    moved: &'files [String],
+) -> Option<&'files String> {
     let judges = |file: &str| {
         JUDGES.iter().any(|judge| {
             judge.strip_suffix('/').map_or(file == *judge, |folder| {
@@ -51,11 +57,14 @@ pub fn judged_anew<'moved>(change: &[String], moved: &'moved [String]) -> Option
             })
         })
     };
-    if change.iter().any(|file| judges(file)) {
-        moved.iter().find(|file| holds_list(file))
-    } else {
-        None
-    }
+    let anew = |judging: &[String], judged: &'files [String]| {
+        judging
+            .iter()
+            .any(|file| judges(file))
+            .then(|| judged.iter().find(|file| holds_list(file)))
+            .flatten()
+    };
+    anew(change, moved).or_else(|| anew(moved, change))
 }
 
 /// What git printed for the arguments it was given, or why it failed.
@@ -480,6 +489,24 @@ mod tests {
             ),
             None,
             "a change to the judges was held where main moved no list file"
+        );
+        // The other way round: a change to a list file, over judges main
+        // moved, was judged by the rule main no longer holds.
+        let listing = owned(&["tools/merge-net/quarantine/vm-b.json"]);
+        for judge in [
+            "modules/quarantine-list/src/lib.rs",
+            "tools/merge-net/checks.nix",
+        ] {
+            assert_eq!(
+                judged_anew(&listing, &owned(&[judge])).map(String::as_str),
+                Some("tools/merge-net/quarantine/vm-b.json"),
+                "a change to a list file was carried over {judge}, which main moved"
+            );
+        }
+        assert_eq!(
+            judged_anew(&listing, &owned(&["tools/merge-net/src/kit.rs"])),
+            None,
+            "a change to a list file was held where main moved no judge"
         );
     }
 }

@@ -1,9 +1,9 @@
 # quarantine-list: where merge-net's quarantine list lives on a commit and
 # how it reads, a library each reader names by path, so merge-net,
 # changed-checks, nix-offload and cadence hold one copy of the rule rather
-# than four that drift (src/lib.rs says how), and quarantine-holds, the
+# than four that drift (src/lib.rs says how); quarantine-holds, the
 # program the check holding commits to that rule runs, so it parses as they
-# do.
+# do; and quarantine-at, which prints a commit's list for run-subtests.
 [package]
 name = "quarantine-list"
 version = "0.1.0"

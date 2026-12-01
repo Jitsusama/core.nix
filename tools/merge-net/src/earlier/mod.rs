@@ -126,14 +126,7 @@ pub fn judged_among(
         let beside = crates.beside(&files, &since);
         shared.retain(|file| !beside.contains(file));
         shared.extend(beside);
-        // No crate's build reads the quarantine list, but its check does,
-        // so a change to how it's judged shares a list file main moved.
-        if let Some(file) = quarantine_list::judged_anew(&files, &since)
-            && !shared.contains(file)
-        {
-            shared.push(file.clone());
-        }
-        Some(shared)
+        Some(judged_too(shared, &files, &since))
     };
     let same = |candidate: &str| {
         ready::when_same(candidate, change.as_deref()?, base_of, id_of, |base| {
@@ -148,6 +141,20 @@ pub fn judged_among(
         files,
         before,
     })
+}
+
+/// `shared`, the files a change and main's moves since share, with a list
+/// file one side moved where the other side moved how it's judged: no
+/// crate's build reads the quarantine list, but its check does
+/// (`quarantine_list::judged_anew`), so a pass of either side's doesn't
+/// vouch for the two together.
+fn judged_too(mut shared: Vec<String>, change: &[String], since: &[String]) -> Vec<String> {
+    if let Some(file) = quarantine_list::judged_anew(change, since)
+        && !shared.contains(file)
+    {
+        shared.push(file.clone());
+    }
+    shared
 }
 
 /// The tree merging `commit` into `main` in the repository at `folder`
@@ -187,6 +194,44 @@ mod tests {
             .flat_map(|name| ["  ./", name, ".nix\n"])
             .collect();
         format!("[\n{body}]\n")
+    }
+
+    #[test]
+    fn a_list_file_is_shared_where_the_other_side_moved_how_its_judged() {
+        let owned = |files: &[&str]| {
+            files
+                .iter()
+                .map(|&file| file.to_owned())
+                .collect::<Vec<_>>()
+        };
+        let (list, judge) = (
+            "tools/merge-net/quarantine/vm-a.json",
+            "tools/merge-net/checks.nix",
+        );
+        assert_eq!(
+            judged_too(Vec::new(), &owned(&[judge]), &owned(&[list])),
+            [list],
+            "a change to how the list is judged stood apart from a list file main moved"
+        );
+        assert_eq!(
+            judged_too(Vec::new(), &owned(&[list]), &owned(&[judge])),
+            [list],
+            "a change to a list file stood apart from main moving how it's judged"
+        );
+        assert_eq!(
+            judged_too(owned(&[list]), &owned(&[judge]), &owned(&[list])),
+            [list],
+            "a list file already shared was named twice"
+        );
+        assert!(
+            judged_too(
+                Vec::new(),
+                &owned(&["tools/merge-net/src/kit.rs"]),
+                &owned(&[list])
+            )
+            .is_empty(),
+            "a change judging no list was held over a list file main moved"
+        );
     }
 
     #[test]

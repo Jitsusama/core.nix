@@ -13,8 +13,8 @@ holds as many files as the net holds tests, read whole by every reader.
 Every reader of the list, the net, changed-checks, nix-offload, cadence and
 run-subtests, reads this folder once it holds a test's file, any `.json`
 here, and the one file it was, quarantine.json beside it, only while it
-holds none: the Rust ones through one crate, `modules/quarantine-list`, and
-run-subtests by its one copy of the rule. A test's file that doesn't parse
+holds none, all through one crate, `modules/quarantine-list`: run-subtests,
+written in Python, through the crate's program quarantine-at. A test's file that doesn't parse
 leaves the list unread, and so does one any reader refuses, as below.
 Until every reader on main and on the machine that runs the net reads it so,
 the entries stay in that one file and this folder holds its note alone.

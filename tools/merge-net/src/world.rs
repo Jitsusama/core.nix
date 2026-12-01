@@ -2692,6 +2692,31 @@ mod tests {
     }
 
     #[test]
+    fn no_entry_is_added_to_a_list_no_reader_reads() {
+        let (net, root) = a_net("unread", &json!([{"test": "old"}]));
+        let main = root.join("main");
+        let folder = main.join(crate::quarantine::FOLDER);
+        fs::create_dir_all(&folder).unwrap();
+        // Another test's file holds an entry for a test not its own, so
+        // every reader holds none, and an entry added beside it would too.
+        fs::write(folder.join("vm-a.json"), r#"[{"test": "vm-z"}]"#).unwrap();
+        git_in(&main, &["add", "-A"]);
+        git_in(
+            &main,
+            &["commit", "-qm", "Merge pull request #30 from someone/fix"],
+        );
+        git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
+        net.git(&["fetch", "-q", "origin"]).unwrap();
+        let said =
+            listing(&net, "vm-b", &[]).expect_err("vm-b was added to a list no reader reads");
+        assert!(
+            said.contains("doesn't read, so nothing is added"),
+            "the writer's refusal didn't say why: {said}"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn a_change_beyond_the_list_meeting_another_on_main_says_where() {
         let (net, root) = a_net("conflict", &json!([{"test": "kept"}]));
         let main = root.join("main");

@@ -1,7 +1,8 @@
 # quarantine-list, built from this directory's crate, its tests run as it
 # builds: a library each reader of merge-net's quarantine list names by path
-# and adds to its own fileset, and quarantine-holds, the program the check
-# the-quarantine-holds-one-test-a-file runs.
+# and adds to its own fileset; quarantine-holds, the program the check
+# the-quarantine-holds-one-test-a-file runs; and quarantine-at, which
+# run-subtests reads the list through.
 { lib, rustPlatform }:
 rustPlatform.buildRustPackage {
   pname = "quarantine-list";

@@ -258,6 +258,11 @@ fn a_change_is_checked_where_main_moved_only_what_no_build_reads() {
                 refusal(&[list.to_owned()], &[judge.to_owned()], true, &none).is_some(),
                 "a change to {judge} was replayed over {list}, which the list's check reads"
             );
+            // And a change to the list over a judge main moved.
+            assert!(
+                refusal(&[judge.to_owned()], &[list.to_owned()], true, &none).is_some(),
+                "a change to {list} was replayed over {judge}, which main moved"
+            );
         }
     }
     assert!(

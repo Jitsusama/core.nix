@@ -162,7 +162,8 @@ pub fn refusal(
 ) -> Option<String> {
     if let Some(file) = quarantine_list::judged_anew(change, moved) {
         return Some(format!(
-            "main moved {file}, which the change judges anew, touching how the list is judged"
+            "{file} holds the quarantine list, and how it's judged moved on the other side, \
+             so it's judged again rather than carried"
         ));
     }
     let moved: Vec<String> = moved

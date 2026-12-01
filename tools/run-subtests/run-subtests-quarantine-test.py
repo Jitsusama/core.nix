@@ -74,8 +74,11 @@ def test_mains_folder_is_read_alone_and_holds_a_test_only_in_its_own_file(
 
     # Each file the net refuses leaves the list unread, as the net then holds
     # none: an entry hidden in another test's file, a file holding none, names
-    # no test can have, one that isn't JSON, and two Python's json would take
-    # but serde_json, which the net reads with, refuses.
+    # no test can have, one that isn't JSON, and what Python's json would take
+    # but serde_json, which the net reads with, refuses: a constant JSON
+    # hasn't, a lone surrogate, numbers past a float's range, and nesting past
+    # serde_json's 128 levels.
+    deep = "[" * 200 + "]" * 200
     for name, text in [
         ("vm-desktop-z.json", json.dumps([{"test": "vm-desktop-x"}])),
         ("vm-desktop-z.json", "[]"),
@@ -84,12 +87,16 @@ def test_mains_folder_is_read_alone_and_holds_a_test_only_in_its_own_file(
         ("vm-desktop-z.json", "{"),
         ("vm-desktop-z.json", '[{"test": "vm-desktop-z", "owner_pr": NaN}]'),
         ("vm-desktop-z.json", '[{"test": "vm-desktop-z", "reason": "\\ud800"}]'),
+        ("vm-desktop-z.json", '[{"test": "vm-desktop-z", "owner_pr": 1e400}]'),
+        ("vm-desktop-z.json", '[{"test": "vm-desktop-z", "owner_pr": ' + "9" * 400 + "}]"),
+        ("vm-desktop-z.json", '[{"test": "vm-desktop-z", "reason": ' + deep + "}]"),
     ]:
         refused = folder / name
         refused.write_text(text)
         assert tool.main(["--there", "vm-desktop-x", "launcher"]) == 1, f"{name} {text} read"
         said = capsys.readouterr().err
-        assert f"quarantine/{name} on main" in said, said
+        assert f"quarantine/{name} " in said, said
+        assert "quarantine list doesn't read" in said, said
         refused.unlink()
 
 

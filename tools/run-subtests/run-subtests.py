@@ -87,19 +87,13 @@ SERVED = re.compile(
     r"`(?P<forget>nix-offload passed forget \S+)` has them run again"
 )
 
-# Where the net keeps its quarantine list, and the main it's read from, so a
-# branch can't quarantine its own failure.
-QUARANTINE = "tools/merge-net/quarantine.json"
-# Where the net keeps that list as a file for each test, `<test>.json`, as
-# every Rust reader reads it (modules/quarantine-list), so changes to
-# different tests don't meet. This is that rule's one copy outside the crate,
-# so a change to it is made in both.
-FOLDER = "tools/merge-net/quarantine"
-# A test's name as its file carries it, as quarantine-list's `test_of` takes
-# it: ASCII letters, digits, dots, dashes and underscores, not starting with a
-# dot or a dash.
-NAMED = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# The main the net's quarantine list is read from, so a branch can't
+# quarantine its own failure.
 MAIN = "refs/remotes/origin/main"
+# The program reading that list as every Rust reader does, with their rule
+# and their parser (modules/quarantine-list), which run-subtests.nix puts in
+# place of this word as it builds the tool, so no copy of either is kept here.
+QUARANTINE_AT = "@quarantineAt@"
 
 # A failed pytest test as a build's log says it, read as merge-net's
 # subtests.rs reads it: by its function's name, its parameters dropped,
@@ -499,112 +493,34 @@ def say_pictures(out: Path, check: str) -> None:
 def quarantined(flake: str, check: str) -> list[dict[str, object]]:
     """Give origin main's quarantine entries for the check, none when it holds none.
 
-    A gallery, `vm-a.gallery`, is held with its test. The list is read where
-    quarantine-list reads it: where the list's folder on main holds a test's
-    file, every file there, and the one file it was only where it holds
-    none, so a main holding both is read once. A repository
-    without the list, or without git, quarantines nothing, and a list that
-    doesn't read, or any test's file the net would refuse, is said so and
-    quarantines nothing either, as the net then holds none.
+    A gallery, `vm-a.gallery`, is held with its test. The list is read by
+    quarantine-at, as every Rust reader reads it, so a main without it
+    quarantines nothing, and a list that doesn't read, or a test's file the
+    net would refuse, is said so and quarantines nothing either, as the net
+    then holds none.
     """
     folder = "." if ":" in flake else flake
     test = check.split(".", maxsplit=1)[0]
-    # One listing of both places, asked of the whole tree so a run from a
-    # subfolder still finds them, each name ended by a NUL rather than quoted.
-    listed = main_says(
-        folder, "ls-tree", "-z", "--name-only", "--full-tree", MAIN, QUARANTINE, f"{FOLDER}/"
-    )
-    if listed is None:
+    try:
+        # quarantine-at is the tool's own, put in place as it builds.
+        read = subprocess.run(  # noqa: S603
+            [QUARANTINE_AT, folder, MAIN], check=False, capture_output=True, text=True
+        )
+    except OSError as error:
+        print(f"run-subtests: quarantine-at doesn't run: {error}", file=sys.stderr)
         return []
-    # Only a .json is a test's file, so a stray file can't make the folder win.
-    lines = [line for line in listed.split("\0") if line]
-    files = [line for line in lines if line.startswith(f"{FOLDER}/") and line.endswith(".json")]
-    paths = files or [QUARANTINE]
-    if not files and QUARANTINE not in lines:
+    if read.returncode != 0:
+        print(f"run-subtests: {read.stderr.strip()}", file=sys.stderr)
         return []
-    entries: list[object] = []
-    for path in paths:
-        shown = main_says(folder, "show", f"{MAIN}:{path}")
-        if shown is None:
-            print(f"run-subtests: {path} on main doesn't show", file=sys.stderr)
-            return []
-        try:
-            held = strict_json(shown)
-        except ValueError as error:
-            print(f"run-subtests: {path} on main doesn't read: {error}", file=sys.stderr)
-            return []
-        if not isinstance(held, list) or (path != QUARANTINE and not own(held, test_of(path))):
-            print(
-                f"run-subtests: {path} on main isn't a list, named for its own entries "
-                "and holding one, so the list holds nothing",
-                file=sys.stderr,
-            )
-            return []
-        entries.extend(held)
+    # serde_json wrote it, so Python's json reads it as the net did.
+    entries: object = json.loads(read.stdout)
+    if not isinstance(entries, list):
+        return []
     return [
         cast("dict[str, object]", entry)
         for entry in entries
         if isinstance(entry, dict) and entry.get("test") == test
     ]
-
-
-def refused(constant: str) -> object:
-    """Refuse a constant JSON doesn't have, as serde_json refuses it."""
-    message = f"{constant} isn't JSON"
-    raise ValueError(message)
-
-
-def strict_json(text: str) -> object:
-    """Parse `text` as the net's readers do, with serde_json.
-
-    Python's json takes NaN, Infinity and a lone surrogate's escape, which
-    serde_json refuses, so a file the net reads as no list at all would
-    otherwise excuse a test here.
-    """
-    held: object = json.loads(text, parse_constant=refused)
-    # A lone surrogate is the one string that can't be written as UTF-8.
-    json.dumps(held, ensure_ascii=False).encode()
-    return held
-
-
-def test_of(path: str) -> str | None:
-    """Give the test a folder's file is for, or none where its name can't be one.
-
-    As quarantine-list's `test_of` names them: `<test>.json`, for a test named
-    as `NAMED` says.
-    """
-    name = path.removeprefix(f"{FOLDER}/")
-    test = name.removesuffix(".json")
-    if test == name or not NAMED.fullmatch(test):
-        return None
-    return test
-
-
-def main_says(folder: str, *asked: str) -> str | None:
-    """Give what git prints asked about main's quarantine list, or none where it fails."""
-    try:
-        # git is the person's own, found on the path, as nix is.
-        said = subprocess.run(  # noqa: S603
-            # Reads main's quarantine list and nothing else.
-            ["git", "-C", folder, *asked],  # noqa: S607
-            check=False,
-            capture_output=True,
-        )
-    except FileNotFoundError:
-        return None
-    # Read as the Rust readers read git, a byte that isn't UTF-8 replaced,
-    # rather than stopping the run.
-    return said.stdout.decode(errors="replace") if said.returncode == 0 else None
-
-
-def own(entries: object, test: str | None) -> bool:
-    """Say whether a test's file holds its entries alone, and at least one."""
-    return (
-        test is not None
-        and isinstance(entries, list)
-        and bool(entries)
-        and all(isinstance(entry, dict) and entry.get("test") == test for entry in entries)
-    )
 
 
 def excused(held: list[dict[str, object]], failed: frozenset[str]) -> bool:
