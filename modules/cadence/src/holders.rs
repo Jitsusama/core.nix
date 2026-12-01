@@ -12,9 +12,11 @@ use serde::Deserialize;
 use crate::findings::owner_of;
 
 /// The owner of `unit`: whoever `owners` names for `unit:<unit>`, or,
-/// failing that, for `unstamped:<unit>`, since the session that owns a
-/// unit's readiness owns the unit; or else the session its name carries,
-/// one of `known`.
+/// failing that, for `unstamped:<unit>` or `failed:<unit>`, since the
+/// session that owns a unit's readiness or its failures owns the unit; or
+/// else the session its name carries, one of `known`. On 1 December the
+/// unit watch sent a failed unit named only by a `failed:` line to the
+/// watcher (80ECO2 393fd352).
 #[must_use]
 pub fn owner(
     unit: &str,
@@ -23,6 +25,7 @@ pub fn owner(
 ) -> Option<String> {
     owner_of(&format!("unit:{unit}"), owners)
         .or_else(|| owner_of(&format!("unstamped:{unit}"), owners))
+        .or_else(|| owner_of(&format!("failed:{unit}"), owners))
         .or_else(|| address(unit, known))
 }
 
@@ -347,6 +350,7 @@ pub(crate) mod tests {
             ("unit:google.service", "RTOIMQ"),
             ("unstamped:google.service", "OTHER1"),
             ("unstamped:slack-unreads.service", "RCTRF8"),
+            ("failed:world-git-maintenance-", "2AF2DH"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -360,6 +364,11 @@ pub(crate) mod tests {
             owner("slack-unreads.service", &owners, &known()).as_deref(),
             Some("RCTRF8"),
             "its readiness owner"
+        );
+        assert_eq!(
+            owner("world-git-maintenance-health.service", &owners, &known()).as_deref(),
+            Some("2AF2DH"),
+            "its failures' owner"
         );
         assert_eq!(
             owner("people.service", &owners, &known()),
