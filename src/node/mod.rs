@@ -30818,6 +30818,7 @@ esac
                     processes,
                     ..bare("/nowhere/steer".into(), None)
                 };
+                assert!(!given.counts_busy, "a test's node is told not to count");
                 let (to_dial, _) = mpsc::unbounded_channel();
                 let (tern, _) = Shared::of(
                     Memory::default(),
@@ -30839,6 +30840,31 @@ esac
                 );
             }
         }
+    }
+
+    // #679's round (A): only the running node is told to count, so a test
+    // of its choice tells a node to.
+    #[test]
+    fn a_node_told_to_count_how_busy_it_is_does() {
+        let given = Given {
+            counts_busy: true,
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let (tern, _) = Shared::of(
+            Memory::default(),
+            (
+                Realm {
+                    name: "work".to_owned(),
+                    machine: "tern".to_owned(),
+                }
+                .hello(),
+                "/nowhere/node".into(),
+            ),
+            given,
+            to_dial,
+        );
+        assert!(tern.sources().busy, "the running node counts its load");
     }
 
     #[tokio::test]
@@ -37290,30 +37316,35 @@ esac
     // machine and its links said another, judged by the builder.
     #[tokio::test]
     async fn the_links_a_node_keeps_measure_its_machine_as_it_does() {
-        let (to_dial, _) = mpsc::unbounded_channel();
-        let membership = Realm {
-            name: "work".to_owned(),
-            machine: "skiff".to_owned(),
-        };
-        let (shared, _) = Shared::of(
-            Memory::default(),
-            (membership.hello(), "/nowhere/node".into()),
-            bare("/nowhere/steer".into(), None),
-            to_dial,
-        );
-        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
-        let dial = shared.book_for(&made_by("/nowhere/lend", "kestrel", later));
-        let kept = shared
-            .starting(&dial, Path::new("/nowhere/node"))
-            .sources
-            .expect("a link the node keeps measures its machine");
-        assert!(!kept.busy, "the builder's load isn't skiff's");
-        let own = shared.sources();
-        assert_eq!(
-            (kept.procs, kept.taken, kept.declared),
-            (own.procs, own.taken, own.declared),
-            "its link reads each of its node's own"
-        );
+        for counts_busy in [false, true] {
+            let (to_dial, _) = mpsc::unbounded_channel();
+            let membership = Realm {
+                name: "work".to_owned(),
+                machine: "skiff".to_owned(),
+            };
+            let given = Given {
+                counts_busy,
+                ..bare("/nowhere/steer".into(), None)
+            };
+            let (shared, _) = Shared::of(
+                Memory::default(),
+                (membership.hello(), "/nowhere/node".into()),
+                given,
+                to_dial,
+            );
+            let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+            let dial = shared.book_for(&made_by("/nowhere/lend", "kestrel", later));
+            let kept = shared
+                .starting(&dial, Path::new("/nowhere/node"))
+                .sources
+                .expect("a link the node keeps measures its machine");
+            let own = shared.sources();
+            assert_eq!(
+                (kept.busy, kept.procs, kept.taken, kept.declared),
+                (counts_busy, own.procs, own.taken, own.declared),
+                "its link reads each of its node's own, counting load as it's told"
+            );
+        }
     }
 
     #[test]
