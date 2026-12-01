@@ -535,7 +535,7 @@ fn a_mycelium_writing_more_than_a_pipe_holds_still_answers() {
 }
 
 #[test]
-fn a_program_holding_mycelium_s_error_output_delays_the_say_no_longer_than_its_time() {
+fn a_program_holding_mycelium_s_error_output_delays_a_quick_refusal_no_more_than_a_moment() {
     let folder = folder("held");
     let pid = folder.join("pid");
     // The sleep keeps the error output open after mycelium has exited.
@@ -545,7 +545,7 @@ fn a_program_holding_mycelium_s_error_output_delays_the_say_no_longer_than_its_t
     );
     let speaker = Speaker::named(Some(program.into()), Some("work".into()))
         .expect("sound")
-        .within(Duration::from_millis(300));
+        .within(Duration::from_secs(5));
     let began = Instant::now();
     let refused = said_through(&speaker, &[Told::off(Source::Mail)]);
     let waited = began.elapsed();
@@ -562,7 +562,7 @@ fn a_program_holding_mycelium_s_error_output_delays_the_say_no_longer_than_its_t
     );
     assert!(
         waited < Duration::from_secs(2),
-        "a program holding mycelium's output held the say {waited:?}, past its 300 ms"
+        "a program holding mycelium's output held a quick refusal {waited:?}, waiting out its time"
     );
     let _ = std::fs::remove_dir_all(folder);
 }
@@ -588,10 +588,23 @@ fn heard_through(speaker: &Speaker, source: Source) -> (Result<(), String>, Opti
 fn mycelium_s_words_are_read_and_logged_once_until_they_change() {
     let folder = folder("heard");
     let words = folder.join("words");
-    let program = stand_in_running(&folder, &format!("cat {} >&2\nexit 1", words.display()));
+    // With no words to write, the stand-in answers.
+    let program = stand_in_running(
+        &folder,
+        &format!(
+            "test -s {words} || exit 0\ncat {words} >&2\nexit 1",
+            words = words.display()
+        ),
+    );
     let speaker = Speaker::named(Some(program.into()), Some("work".into())).expect("sound");
     let mut logged = Vec::new();
-    for said in ["no node\n", "no node\n", "refused, past the day\n"] {
+    for said in [
+        "no node\n",
+        "no node\n",
+        "",
+        "no node\n",
+        "refused, past the day\n",
+    ] {
         std::fs::write(&words, said).expect("the stand-in's words are written");
         logged.push(heard_through(&speaker, Source::Mail).1);
     }
@@ -602,10 +615,13 @@ fn mycelium_s_words_are_read_and_logged_once_until_they_change() {
         [
             Some("no node".to_owned()),
             None,
+            None,
+            Some("no node".to_owned()),
             Some("refused, past the day".to_owned()),
             Some("a".repeat(2048)),
         ],
-        "mycelium's words weren't read, kept to 2 KiB, and logged once until they changed"
+        "mycelium's words weren't read, kept to 2 KiB, and logged once until they or an answer \
+         changed"
     );
     let _ = std::fs::remove_dir_all(folder);
 }
@@ -616,11 +632,11 @@ fn a_hung_mycelium_s_words_are_logged_as_it_is_stopped() {
     let program = stand_in_running(&folder, "echo stuck on the socket >&2\nexec sleep 30");
     let speaker = Speaker::named(Some(program.into()), Some("work".into()))
         .expect("sound")
-        .within(Duration::from_millis(200));
+        .within(Duration::from_secs(1));
     let (said, logged) = heard_through(&speaker, Source::Mail);
     assert!(
         said.as_ref()
-            .is_err_and(|why| why.contains("didn't answer within 200 ms")),
+            .is_err_and(|why| why.contains("didn't answer within 1000 ms")),
         "a hung mycelium wasn't said as failing to answer: {said:?}"
     );
     assert_eq!(
@@ -673,8 +689,11 @@ fn each_source_s_failure_is_logged_once_until_its_words_exit_or_answer_change() 
 fn mycelium_s_words_are_logged_as_one_plain_line() {
     assert_eq!(
         plain(
-            "  refused:\n\x1b[31mno\tnode\x07\r\n<0>gone \u{9b}2J\u{202e}dahs\u{200b}\u{feff} \n"
-                .as_bytes()
+            concat!(
+                "  refused:\n\x1b[31mno\tnode\x07\r\n<0>gone ",
+                "\u{9b}2J\u{202e}dahs\u{200b}\u{feff}\u{61c}\u{e0041} \n"
+            )
+            .as_bytes()
         ),
         "refused: [31mno node <0>gone 2Jdahs",
         "mycelium's words kept a control character, a hiding mark or a line break"

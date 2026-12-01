@@ -17,12 +17,13 @@
 //! - mycelium is run by the absolute path the service names, its
 //!   arguments given one by one and never through a shell, and is given
 //!   [`LONGEST_SAY`] to answer, so a hung node stalls no daemon's round
-//!   for longer than that.
+//!   for longer than that and a quarter second for its last words.
 //! - What mycelium writes to its error output is read on a thread of its
-//!   own, so a full pipe never holds it, and waited for no later than the
-//!   say's time. A source's failure is logged with mycelium's words once,
-//!   and again only when they or its exit change, so a node refusing
-//!   every round for one reason doesn't fill the daemon's log with it.
+//!   own, so a full pipe never holds it, and waited for a quarter second
+//!   at most once mycelium has exited or been stopped. A source's
+//!   failure is logged with mycelium's words once, and again only when
+//!   they or its exit change, so a node refusing every round for one
+//!   reason doesn't fill the daemon's log with it.
 //! - The realm is the service's, in `MYCELIUM_REALM`, of mycelium's own
 //!   letters, never anything a source holds. With it or `MYCELIUM` unset,
 //!   as on a machine in no realm, nothing is said.
@@ -38,7 +39,7 @@ use std::ffi::OsString;
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Child, ChildStderr, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -55,8 +56,8 @@ const LOOKED_AT: Duration = Duration::from_millis(10);
 /// any reason it gives; the rest is read and dropped.
 const MOST_SAID: u64 = 2048;
 
-/// How long mycelium's words are waited for once the say's time is gone,
-/// as when it was stopped: long enough for its output's end to be read.
+/// How long mycelium's words are waited for once it has exited or been
+/// stopped: long enough for its output's end to be read.
 const LAST_WORDS: Duration = Duration::from_millis(250);
 
 /// The sources a receptor reads, as mycelium names them.
@@ -290,17 +291,29 @@ impl Speaker {
         arguments: Vec<OsString>,
     ) -> (Result<(), String>, Option<String>) {
         let program = self.program.display();
+        // Where no thread can read mycelium's words, they go where the
+        // daemon's own do, as they did before, rather than to a pipe
+        // nothing reads, whose closing would change how mycelium answers.
+        let reader = reader();
+        let errors = if reader.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::inherit()
+        };
         let spawned = Command::new(&self.program)
             .args(arguments)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::piped())
+            .stderr(errors)
             .spawn();
         let mut child = match spawned {
             Ok(child) => child,
             Err(why) => return (Err(format!("running {program}: {why}")), None),
         };
-        let said = child.stderr.take().and_then(drain);
+        let said = reader.and_then(|(give, said)| {
+            let output = child.stderr.take()?;
+            give.send(output).ok().map(|()| said)
+        });
         let deadline = Instant::now() + self.within;
         let (exit, failed) = match wait_until(&mut child, deadline) {
             Err(why) => return (Err(format!("waiting on {program}: {why}")), None),
@@ -317,7 +330,7 @@ impl Speaker {
                 ),
             ),
         };
-        let words = said.map(|said| heard(&said, deadline)).unwrap_or_default();
+        let words = said.map(|said| heard(&said)).unwrap_or_default();
         (Err(failed), self.answered(source, Some((exit, words))))
     }
 
@@ -378,17 +391,22 @@ fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ex
     }
 }
 
-/// Reads `output` on a thread of its own, so mycelium never waits on a
-/// full pipe: the first [`MOST_SAID`] bytes are sent back once read or
-/// once the output ends, and the rest is read and dropped. Nothing waits
-/// on the thread, so a program holding the output open holds only it,
-/// a thread and the pipe for as long as it does. Where no thread can be
-/// made, the output is closed and its words go unheard, never stalling
-/// or stopping the daemon.
-fn drain(mut output: ChildStderr) -> Option<Receiver<Vec<u8>>> {
+/// A thread of its own to read mycelium's error output, given it once
+/// mycelium runs, so mycelium never waits on a full pipe: the first
+/// [`MOST_SAID`] bytes are sent back once read or once the output ends,
+/// and the rest is read and dropped. Nothing waits on the thread, so a
+/// program holding the output open holds only it, a thread and the pipe
+/// for as long as it does. None where no thread can be made, which is
+/// known before mycelium runs.
+fn reader() -> Option<(Sender<ChildStderr>, Receiver<Vec<u8>>)> {
+    let (give, given) = mpsc::channel::<ChildStderr>();
     let (send, said) = mpsc::channel();
     let reading = std::thread::Builder::new().name("mycelium's words".to_owned());
     let read = reading.spawn(move || {
+        // Mycelium never having run, nothing is given and nothing's read.
+        let Ok(mut output) = given.recv() else {
+            return;
+        };
         let mut kept = Vec::new();
         // A failed read ends what's kept, and logging less is all it costs.
         let _ = output.by_ref().take(MOST_SAID).read_to_end(&mut kept);
@@ -396,17 +414,14 @@ fn drain(mut output: ChildStderr) -> Option<Receiver<Vec<u8>>> {
         let _ = send.send(kept);
         let _ = std::io::copy(&mut output, &mut std::io::sink());
     });
-    read.is_ok().then_some(said)
+    read.is_ok().then_some((give, said))
 }
 
-/// What mycelium wrote to its error output, waited for no later than the
-/// say's `deadline`, or [`LAST_WORDS`] once that's gone, as plain words:
-/// a program that still holds the output open delays the say no longer.
-fn heard(said: &Receiver<Vec<u8>>, deadline: Instant) -> String {
-    let left = deadline
-        .saturating_duration_since(Instant::now())
-        .max(LAST_WORDS);
-    said.recv_timeout(left)
+/// What mycelium wrote to its error output, once it has exited or been
+/// stopped, waited for no longer than [`LAST_WORDS`], as plain words: a
+/// program that still holds the output open delays the say no longer.
+fn heard(said: &Receiver<Vec<u8>>) -> String {
+    said.recv_timeout(LAST_WORDS)
         .map(|kept| plain(&kept))
         .unwrap_or_default()
 }
@@ -419,7 +434,8 @@ fn heard(said: &Receiver<Vec<u8>>, deadline: Instant) -> String {
 fn plain(kept: &[u8]) -> String {
     let hidden = |letter: char| {
         matches!(letter, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}')
-            || matches!(letter, '\u{2060}'..='\u{2069}' | '\u{feff}')
+            || matches!(letter, '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{061c}')
+            || matches!(letter, '\u{e0000}'..='\u{e007f}')
     };
     let words: String = String::from_utf8_lossy(kept)
         .chars()
