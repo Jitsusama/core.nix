@@ -9,9 +9,10 @@
 //! there, so nothing a session did in a clone is lost.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::thread::{self, JoinHandle};
 
 use serde::{Deserialize, Serialize};
 
@@ -86,8 +87,58 @@ fn origin(config: &str) -> Option<String> {
 /// The clones this end is making, for those the other end holds.
 #[derive(Default)]
 pub struct Cloning {
-    /// Each clone being made, by the folder it goes to.
-    making: Vec<(PathBuf, Child)>,
+    /// Each clone being made.
+    making: Vec<Making>,
+}
+
+/// How much of what git says a failed clone's line keeps.
+const WORDS_KEPT: u64 = 2048;
+
+/// A clone being made.
+struct Making {
+    /// The folder it goes to.
+    folder: PathBuf,
+    /// The git making it.
+    git: Child,
+    /// What git says, read as it comes so a full pipe never stalls it, and
+    /// kept for the line a failure says, which escapes it.
+    words: Option<JoinHandle<String>>,
+    /// How git ended, kept for one more look while its words are still
+    /// being read.
+    ended: Option<ExitStatus>,
+}
+
+impl Making {
+    /// What git said, where its words have all been read.
+    fn words(&mut self) -> Option<String> {
+        self.words
+            .take_if(|words| words.is_finished())
+            .and_then(|words| words.join().ok())
+    }
+}
+
+/// Reads what git says on its own thread, keeping the first of it and
+/// letting the rest go, so a clone that says much is never stalled.
+fn heard(mut said: impl Read + Send + 'static) -> JoinHandle<String> {
+    thread::spawn(move || {
+        let mut kept = Vec::new();
+        let _ = said.by_ref().take(WORDS_KEPT).read_to_end(&mut kept);
+        let _ = io::copy(&mut said, &mut io::sink());
+        String::from_utf8_lossy(&kept).trim().to_owned()
+    })
+}
+
+/// The line a clone into `folder` that ended in `status` says, or none
+/// where it was made.
+fn ended_line(folder: &Path, status: ExitStatus, words: Option<&str>) -> Option<String> {
+    if status.success() {
+        return None;
+    }
+    let folder = folder.display();
+    Some(match words.filter(|words| !words.is_empty()) {
+        Some(words) => format!("cloning into {folder} failed: {status}: {words}"),
+        None => format!("cloning into {folder} failed: {status}"),
+    })
 }
 
 impl Cloning {
@@ -105,7 +156,7 @@ impl Cloning {
     /// remote. A machine with no `git` to clone with is told so, and the
     /// clone is passed over.
     fn begin(&mut self, folder: &Path, clone: &Clone) -> io::Result<bool> {
-        if folder.exists() || self.making.iter().any(|(making, _)| making == folder) {
+        if folder.exists() || self.making.iter().any(|making| making.folder == folder) {
             return Ok(false);
         }
         if let Some(parent) = folder.parent() {
@@ -125,10 +176,19 @@ impl Cloning {
             .env("GIT_TERMINAL_PROMPT", "0")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
+            // What git says, a remote's words among it, is kept for the
+            // line a failure says rather than reaching the log raw.
+            .stderr(Stdio::piped())
             .spawn();
         match child {
-            Ok(child) => {
-                self.making.push((folder.to_owned(), child));
+            Ok(mut git) => {
+                let words = git.stderr.take().map(heard);
+                self.making.push(Making {
+                    folder: folder.to_owned(),
+                    git,
+                    words,
+                    ended: None,
+                });
                 Ok(true)
             }
             Err(error) => {
@@ -143,35 +203,51 @@ impl Cloning {
     pub fn making(&self) -> Vec<PathBuf> {
         self.making
             .iter()
-            .map(|(folder, _)| folder.clone())
+            .map(|making| making.folder.clone())
             .collect()
     }
 
     /// Lets go of the clones made since last asked, telling of any that
-    /// failed.
+    /// failed and what git said of it. A clone whose words are still being
+    /// read when it ends is looked at once more, then told without them,
+    /// since a process git started may hold its stderr open.
     pub fn reap(&mut self) {
-        self.making
-            .retain_mut(|(folder, child)| match child.try_wait() {
-                Ok(None) => true,
-                Ok(Some(status)) => {
-                    if !status.success() {
-                        said!("cloning into {} failed: {status}", folder.display());
+        self.making.retain_mut(|making| {
+            let status = match making.ended {
+                Some(status) => status,
+                None => match making.git.try_wait() {
+                    Ok(None) => return true,
+                    Ok(Some(status)) => status,
+                    Err(error) => {
+                        said!("cloning into {}: {error}", making.folder.display());
+                        return false;
                     }
-                    false
-                }
-                Err(error) => {
-                    said!("cloning into {}: {error}", folder.display());
-                    false
-                }
-            });
+                },
+            };
+            let words = making.words();
+            let unheard = words.is_none() && making.words.is_some();
+            if unheard && !status.success() && making.ended.is_none() {
+                making.ended = Some(status);
+                return true;
+            }
+            if let Some(line) = ended_line(&making.folder, status, words.as_deref()) {
+                said!("{line}");
+            }
+            false
+        });
     }
 
-    /// Waits for every clone being made, for a test that must see them made.
+    /// Waits for every clone being made, for a test that must see them
+    /// made, answering the line each failure says, or none where it was.
     #[cfg(test)]
-    pub fn wait(&mut self) -> Vec<bool> {
+    pub fn wait(&mut self) -> Vec<Option<String>> {
         self.making
             .drain(..)
-            .map(|(_, mut child)| child.wait().is_ok_and(|status| status.success()))
+            .map(|mut making| {
+                let status = making.git.wait().expect("git ends");
+                let words = making.words.take().and_then(|words| words.join().ok());
+                ended_line(&making.folder, status, words.as_deref())
+            })
             .collect()
     }
 }
