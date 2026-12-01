@@ -228,11 +228,7 @@ def test_the_agents_door_offers_the_lent_builder_and_never_a_standing_one(
 ) -> None:
     """A build through the agents' door is offered the lent builder, never the standing one.
 
-    The lender names both in the list for any work, and the standing one in root's own list too,
-    so every list but the door's names it: a door naming no list, or one the daemon passed over,
-    would fall back to root's and try it. Whatever setting reached the door, from its unit, its
-    environment or a file Nix reads, a build through it trying the standing builder would say
-    so, which the door check in modules/nix-offload/checks.nix can't see whole.
+    Every list but the door's names the standing one, so a door falling back to another tries it.
     """
     own = lending.succeed(f"cat {LENDER}/machines")
     write(lending, f"{LENDER}/machines", f"{own}{standing}\n")

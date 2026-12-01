@@ -129,7 +129,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     held = {
       duplicated-lines = 10761;
       suppressions = 564;
-      vm-test-lines = 45486;
+      vm-test-lines = 45513;
     };
   };
 
