@@ -266,14 +266,15 @@ pub fn settings(text: &str) -> Result<Settings, String> {
 
 /// Whether `file` names a file in the folder it's joined onto, and no
 /// other, and reads as one name in a builders setting: letters, digits
-/// and `._-` alone, neither empty nor `.` or `..`.
+/// and `_-` alone, and not empty. It's none of the copier's own files
+/// either: not [`LENT`], and with no `.`, since a file's draft is its name
+/// with its extension made `draft`, so `a.b`'s would be `a.draft`'s.
 fn plain_name(file: &str) -> bool {
     !file.is_empty()
-        && file != "."
-        && file != ".."
+        && file != LENT
         && file
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
 }
 
 /// Whether a field passed as written holds only what Nix reads as one
@@ -2668,7 +2669,19 @@ mod tests {
             settings(&elsewhere).is_err(),
             "a list for any work outside the files was taken, though it would go uncopied"
         );
-        for path in ["../lender", "a/b", "..", ".", "", "a;b", "a#b", "a b"] {
+        for path in [
+            "../lender",
+            "a/b",
+            "..",
+            ".",
+            "",
+            "a;b",
+            "a#b",
+            "a b",
+            LENT,
+            "machines.draft",
+            "a.b",
+        ] {
             let outside = text
                 .replacen(
                     r#""files":["machines"]"#,
@@ -2689,9 +2702,10 @@ mod tests {
             );
         }
         let unnamed = text.replacen(r#""forAnyWork":"machines","#, "", 1);
-        assert!(
-            settings(&unnamed).is_err(),
-            "settings naming no list for any work were taken"
+        assert_eq!(
+            settings(&unnamed).err().as_deref(),
+            Some("forAnyWork is missing"),
+            "settings naming no list for any work were taken, or refused for another reason"
         );
         assert_eq!(
             (read.startup_script, read.hook_key, read.images),
