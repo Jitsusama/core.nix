@@ -4,6 +4,7 @@
   bareNixos,
   failure,
   lib,
+  onLinux,
   pkgs,
   self,
   ...
@@ -87,21 +88,44 @@ let
   ) chains;
   uses = name: lib.count (line: lib.hasInfix "counter name ${name}" line) lines;
   unused = lib.filter (name: uses name != 1) counters;
-  hooks = lib.filter (line: lib.hasPrefix "type filter hook" line) lines;
-  accepting = lib.length hooks == 3 && lib.all (lib.hasSuffix "policy accept;") hooks;
+  # The three hooks, each before raw, conntrack and the firewall, and accepting all.
+  hooks = lib.filter (line: lib.hasPrefix "type filter" line) lines;
+  hooked = map (hook: "type filter hook ${hook} priority -400; policy accept;") [
+    "output"
+    "input"
+    "forward"
+  ];
+  accepting = hooks == hooked;
+  # set and priority are words only the set's own line and the hooks may say, since
+  # "meta priority set" would change a packet.
+  stray = lib.filter (
+    line:
+    line != "set vpns {"
+    && !(lib.elem line hooked)
+    && (lib.elem "set" (words line) || lib.elem "priority" (words line))
+  ) lines;
+  # Each chain ends on a counter that takes whatever its rules above let by, so the
+  # kinds add up to everything that reached the chain.
+  unending = lib.filter (
+    rules: rules == [ ] || lib.match "counter name [a-z_]+" (lib.last rules) == null
+  ) chains;
   joined = lib.concatStringsSep "; ";
   problems =
     lib.optional (strange != [ ]) "A tally rule says what counting never does: ${toString strange}"
-    ++ lib.optional (!accepting) "The hooked chains aren't three that accept all: ${joined hooks}"
+    ++ lib.optional (stray != [ ]) "A tally rule sets or ranks a packet: ${joined stray}"
+    ++ lib.optional (!accepting) "The hooked chains aren't the three at -400: ${joined hooks}"
+    ++ lib.optional (unending != [ ]) "A chain doesn't end on its catch-all counter"
     ++ lib.optional (counting != [ ]) "A counted packet is counted again: ${joined counting}"
     ++ lib.optional (unused != [ ]) "A counter isn't counted by one rule: ${toString unused}"
     ++ lib.optional (setLine != ''elements = { "wg0" }'') "VPNs aren't the shaper's: ${setLine}";
 in
-{
+# What follows needs Linux to build, since it builds a NixOS machine's firewall rules.
+onLinux {
   # The tally only counts: every word of its rules is one a counting rule says, its
-  # three hooked chains let everything through, a packet is counted once in each, by
-  # one counter of each kind, and its VPNs default to the shaper's. The ruleset with
-  # them loads in nft, which nftables.service's rules check while they build.
+  # three hooks come before the firewall and let everything through, a packet is
+  # counted once in each chain, which ends on a counter for whatever is left, by one
+  # counter of each kind, and its VPNs default to the shaper's. The ruleset with them
+  # loads in nft, which nftables.service's rules check while they build.
   tally-only-counts =
     if problems == [ ] then
       pkgs.runCommandLocal "tally-only-counts" { } ''

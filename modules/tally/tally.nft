@@ -6,8 +6,14 @@
 # in, those ending _in and forwarded_in. Each chain counts at priority -400, before raw,
 # conntrack and the firewall, so a packet the firewall refuses is counted as it arrived.
 # The bytes are IP packets' lengths, so a link's own frame headers aren't in them, and
-# its driver may count a few per cent more. Nothing here drops, marks or delays a packet:
-# each chain accepts everything.
+# its driver may count a few per cent more. Three gaps more, none measured yet:
+# - A packet the kernel splits or joins for the card (GSO and GRO) is counted once,
+#   whole, so each segment's own IP and TCP headers are missing from bulk transfers.
+# - A packet a queue drops after the output hook, as the shaper's CAKE does, is counted
+#   but never sent; one dropped before the input hook, by the shaper's download queue on
+#   ingress or by prerouting's reverse-path filter, crossed the link but isn't counted.
+# - A forwarded packet is counted before the forward filters, so one they drop counts.
+# Nothing here drops, marks or delays a packet: each chain accepts everything.
 # The set vpns, of the VPNs' links by name, comes before this from nixos.nix.
 
 # Into a VPN's own link, as the programs inside it sent it, and out of it. These sit
