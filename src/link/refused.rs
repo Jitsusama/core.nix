@@ -674,7 +674,11 @@ mod tests {
     #[tokio::test]
     async fn a_provider_says_its_machine_is_stopped_apart_from_gone() {
         assert_eq!(
-            turned_away(&b"linking wren\nmycelium-stopped: wren-1 is TERMINATED\n"[..]).await,
+            turned_away(
+                &b"linking wren\nmycelium-stopped: wren-1 is TERMINATED\n"[..],
+                from(),
+            )
+            .await,
             Some(Said::Stopped(
                 "mycelium-stopped: wren-1 is TERMINATED".to_owned()
             )),
@@ -683,7 +687,8 @@ mod tests {
         assert_eq!(
             turned_away(
                 &b"mycelium-stopped: wren-1 is TERMINATED\n\
-                   mycelium-gone: wren-1 no longer exists\n"[..]
+                   mycelium-gone: wren-1 no longer exists\n"[..],
+                from(),
             )
             .await,
             Some(Said::Gone(
@@ -692,7 +697,7 @@ mod tests {
             "a machine gone, which can't be started again, is said over one stopped"
         );
         assert_eq!(
-            turned_away(&b"a session said: mycelium-stopped: wren-1\n"[..]).await,
+            turned_away(&b"a session said: mycelium-stopped: wren-1\n"[..], from()).await,
             None,
             "a line that only quotes the words isn't a provider saying them"
         );
