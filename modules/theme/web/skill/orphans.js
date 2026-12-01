@@ -256,14 +256,15 @@
     }
     // What's drawn on the last line of the lines the run is set in keeps it
     // company. A block drawn in its holder's lines shares them with what the
-    // holder draws there, words included.
+    // holder draws there, words included; a box of its own inside the block
+    // keeps its own lines.
     const scope = holder(block);
-    const line = scope === block ? lone.box : setIn(block, scope);
+    const line = lone.box !== block ? lone.box : setIn(block, scope);
     const crosses = (rect) => rect.width > 0 && rect.top <= middle && rect.bottom >= middle;
     const beside = (part) =>
       setIn(part, scope) === line &&
       shown(part) &&
-      !(someDrawn && faded(part, scope)) &&
+      !(someDrawn && faded(part, block.contains(part) ? block : scope)) &&
       !forEarsOnly(part) &&
       !part.closest("[aria-hidden='true']");
     // A field or a named picture, or a judged box drawn inline, read in lines

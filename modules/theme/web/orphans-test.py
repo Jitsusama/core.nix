@@ -3,7 +3,8 @@
 Each case sets a small paragraph or heading in a phone's 390 px window and
 runs skill/orphans.js on it as a site's gate does, reading the line it
 answers. Its words are boxes of a fixed width, four to a 300 px line, so
-each case wraps where it means to whatever face the sandbox draws it in.
+the boxed cases wrap where they mean to whatever face the sandbox draws
+them in; a case set in plain words wraps only where it's short of a line.
 The cases come from a site's gate as it read its pages on 30 November 2026:
 a keycap beside the field it submits, a link drawn as a column of two
 pieces, and a long code word broken across lines, each read as a word alone
@@ -158,7 +159,8 @@ def test_the_last_words_tied_together_pass(tab: Page) -> None:
     """Tying the last two words, as the probe's remedy asks, takes the alone word off its line.
 
     The words here are boxes, which a no-break space can't hold together, so
-    white-space: nowrap ties them as the space ties words of text.
+    white-space: nowrap ties them as the space ties words of text. It holds
+    the probe to reading a tie as Chromium draws it, not to finding one.
     """
     tied = f'<span style="white-space: nowrap">{row("here", "alone")}</span>'
     assert probed(tab, f"<p>{row(*FIVE[:3])} {tied}</p>") == []
@@ -366,6 +368,47 @@ def test_a_judged_box_set_inline_block_beside_a_word_keeps_it_company(tab: Page)
     """A heading drawn inline-block on an item's last line is read alone, but drawn beside."""
     heading = '<h3 style="display: inline-block; margin: 0">New</h3>'
     assert probed(tab, f"<ul><li>{row(*FIVE)} {heading}</li></ul>") == []
+
+
+def test_what_a_plain_box_draws_elsewhere_keeps_an_inline_block_no_company(tab: Page) -> None:
+    """The box's words on another line, or for the ear alone, leave the last word alone."""
+    inline = f'<p style="display: inline">{row(*FIVE)}</p>'
+    named(tab, f"<div>Intro<br>{inline}</div>", "alone")
+    named(tab, f'<div>{inline}<span class="sr"> and more</span></div>', "alone")
+
+
+def test_a_field_a_plain_box_draws_after_an_inline_block_keeps_it_company(tab: Page) -> None:
+    """A field drawn after a run-in paragraph, outside it, shares its last line."""
+    inline = f'<p style="display: inline">{row(*FIVE)}</p>'
+    field = '<input aria-label="Name" style="width: 120px">'
+    assert probed(tab, f"<div>{inline} {field}</div>") == []
+
+
+def test_a_box_of_its_own_inside_an_inline_block_keeps_its_fields_company(tab: Page) -> None:
+    """A block inside a paragraph set as its contents draws its own lines, field and all."""
+    field = '<input aria-label="Name" style="width: 120px">'
+    words = f"{row(*FIVE[:4])} {field} <kbd>↵</kbd>"
+    own = f'<p style="display: contents"><span style="display: block">{words}</span></p>'
+    assert probed(tab, f"<div>{own}</div>") == []
+    piece = f'<p style="display: contents"><span>{words}</span></p>'
+    assert probed(tab, f'<div style="display: flex">{piece}</div>') == []
+
+
+def test_a_field_fading_in_with_its_inline_block_keeps_company(tab: Page) -> None:
+    """A run-in paragraph waiting at 0 to fade in is judged as drawn, its field with it."""
+    field = '<input aria-label="Name" style="width: 120px">'
+    inline = f'<p style="display: inline; opacity: 0">{row(*FIVE[:4])} {field} <kbd>↵</kbd></p>'
+    assert probed(tab, f"<div>{inline}</div>") == []
+
+
+def test_each_judged_block_in_main_is_read(tab: Page) -> None:
+    """A heading, caption, definition or quote in main is judged as a paragraph is."""
+    for tag, around in (("h3", ""), ("h4", ""), ("blockquote", ""), ("figcaption", "figure")):
+        block = f"<{tag} style='margin: 0'>{row(*FIVE)}</{tag}>"
+        body = f"<{around} style='margin: 0'>{block}</{around}>" if around else block
+        assert f"ending {tag}" in named(tab, body, "alone")
+    definition = f"<dl><dt>Term</dt><dd style='margin: 0'>{row(*FIVE)}</dd></dl>"
+    assert "ending dd" in named(tab, definition, "alone")
 
 
 def test_only_a_named_picture_keeps_a_word_company(tab: Page) -> None:
