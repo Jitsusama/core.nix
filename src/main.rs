@@ -475,7 +475,8 @@ enum Action {
         re: Option<String>,
         /// That it only proposes an answer to what --re names, for the
         /// person behind those asked to confirm, so the ask stays open.
-        #[arg(long, requires = "re")]
+        /// It stays in its realm, since a crossing strips it.
+        #[arg(long, requires = "re", conflicts_with = "to_realm")]
         proposes: bool,
     },
     /// Prints the realms this realm's text may cross into.
@@ -2367,7 +2368,33 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
 /// standard input where it is `-`, says (`said_text`).
 fn send(socket: &Path, mut draft: Draft, text: String) -> io::Result<()> {
     draft.text = said_text(text, io::stdin().lock())?;
-    print_answer(socket, &Request::Send(draft))
+    let proposes = draft.proposes;
+    // A flow may refuse it, so the node's answer is read whole.
+    let answer = Client::connect(socket)?.answer(&Request::Send(draft))?;
+    print_line(&answer)?;
+    kept_as_asked(proposes, &answer)
+}
+
+/// That a send asked to propose was kept as a proposal. A node older than
+/// `proposes` reads the send without it and keeps a plain answer, which
+/// closes the ask for whoever sent it, so that is a failure said plainly
+/// rather than a proposal seeming kept.
+///
+/// # Errors
+///
+/// When the node sent a proposal back as a plain answer.
+fn kept_as_asked(proposes: bool, answer: &Answer) -> io::Result<()> {
+    let Answer::Ok(Response::Sent(sent)) = answer else {
+        return Ok(());
+    };
+    if !proposes || sent.rest.get("proposes") == Some(&serde_json::Value::Bool(true)) {
+        return Ok(());
+    }
+    Err(io::Error::other(format!(
+        "the node predates proposals, so it kept {} as a plain answer, which closes the ask \
+         it answers for its sender",
+        sent.id
+    )))
 }
 
 /// The most a message read from standard input may hold, its last line's
@@ -4295,11 +4322,6 @@ fn end_own() -> io::Result<()> {
         Some(why) => Err(io::Error::other(why.to_owned())),
         None => print_line(&answer),
     }
-}
-
-/// Prints the node's answer to a request a flow may refuse.
-fn print_answer(socket: &Path, request: &Request) -> io::Result<()> {
-    print_line(&Client::connect(socket)?.answer(request)?)
 }
 
 fn web(asked: WebAsked) -> io::Result<()> {

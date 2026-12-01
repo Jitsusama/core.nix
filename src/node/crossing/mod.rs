@@ -40,6 +40,15 @@ impl<S: Store> Shared<S> {
     /// its line in each node's log.
     pub(super) async fn send_across(&self, draft: Draft) -> Answer {
         let realm = draft.realm.clone().unwrap_or_default();
+        // A crossing carries only the fields the node reads, so a
+        // proposal would arrive as a plain answer and close its ask.
+        if draft.proposes {
+            return Answer::Err(
+                "a proposal stays in its realm, since a crossing would carry it as a plain \
+                 answer"
+                    .to_owned(),
+            );
+        }
         if let Err(why) = store::folders::safe(&draft.from) {
             return Answer::Err(format!("from: {why}"));
         }

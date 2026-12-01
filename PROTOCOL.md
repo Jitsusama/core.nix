@@ -1956,7 +1956,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
-| `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`; `proposes` without `re` is refused |
+| `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`; `proposes` without `re`, or with another realm's `realm`, is refused |
 | `{"Send": {"from", "groups", "intent", "text", "re", "realm"}}` | `{"Sent": message}`, or refused |
 | `"Flows"` | `{"Flows": {"to"}}`, the realms a `Send` may name |
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
@@ -4850,8 +4850,11 @@ the person behind the one asked to confirm, as a steward relaying its
 person does, so it answers no question itself, though an answer to
 it answers its thread; a hold takes it as any reply. A message written
 as a file carries it, and so does a `Send` saying `"proposes": true`
-beside its `re`, as `mycelium send --re ID --proposes` does, while a
-crossing strips it with every field the node doesn't read.
+beside its `re`, as `mycelium send --re ID --proposes` does. A crossing
+strips it with every field the node doesn't read, so a `Send` proposing
+for another realm is refused rather than crossing as a plain answer,
+and `mycelium send --proposes` fails, after printing what the node
+sent, where a node older than the field kept it as a plain answer.
 A question asked to a group alone waits on nobody named and
 is left out, as is one withdrawn (`supersedes`) or asked again by its
 asker in answer to it. A hold stands until its sender answers or
