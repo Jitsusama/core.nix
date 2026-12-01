@@ -235,6 +235,40 @@ rec {
           mycelium that predates this ignores it.
         '';
       };
+      # As with needsIn, the node adds these only to a sprout placement
+      # chooses for, and only the first rule naming it applies.
+      prefersIn = lib.mkOption {
+        type = lib.types.listOf preferRule;
+        # A rule naming neither folders nor words would name no work.
+        apply = map (
+          rule:
+          lib.throwIf (rule.folders == [ ] && rule.words == [ ])
+            "jitsusama.mycelium.declares.prefersIn: the rule preferring ${lib.concatStringsSep ", " rule.prefers} names no folder and no word"
+            rule
+        );
+        default = [ ];
+        example = [
+          {
+            folders = [ "src/repo" ];
+            words = [ "forge.example/repo" ];
+            prefers = [
+              "machine=box-1"
+              "cloud"
+            ];
+            beginsIn = "src/repo/trees";
+          }
+        ];
+        description = ''
+          What work sprouted here would rather a machine were, and where it
+          then begins: work a rule's folders or words name, as needsIn
+          judges them, ranks machines meeting more of its preferences
+          first, and begins in its beginsIn where this machine has that
+          folder. A preference only ranks: it opens no machine booked for
+          another, never sets a need aside, and where no machine it would
+          rather takes the work, placement chooses as it would have. A
+          mycelium that predates this ignores it.
+        '';
+      };
       # A carry an orchestrator orders lands only in a kind at least as
       # strict as the session's own, behind no door it lacked, judged from
       # what each machine says here; a kind left unsaid is one no ordered carry lands in, so the
@@ -275,27 +309,39 @@ rec {
       };
     };
   };
+  # Mycelium compares folders part by part, expanding nothing, so a folder
+  # written from `~` or `$`, with an empty, `.` or `..` part (home itself,
+  # the root alone or a trailing `/` among them), or with space at an end,
+  # would match nothing, or everything.
+  folder =
+    lib.types.addCheck lib.types.str (
+      folder:
+      builtins.match "[~$].*|[[:space:]].*|.*[[:space:]]|.*/[$].*" folder == null
+      && lib.all (part: part != "" && part != "." && part != "..") (
+        lib.splitString "/" (lib.removePrefix "/" folder)
+      )
+    )
+    // {
+      description = "folder within home or whole, of plain parts";
+    };
+  # Each value in the shape a machine says it: a machine as a realm names
+  # one, an accelerator of a kind mycelium knows, and a reach, always or by
+  # a probe, system, architecture or tool as a lowercase name. Only the
+  # shape is judged here; which machine says it is placement's to find.
+  need = lib.types.strMatching (
+    lib.concatStringsSep "|" [
+      "cloud"
+      "machine=[a-z0-9][a-z0-9-]*"
+      "accelerator=(gpu|npu)"
+      "(reach|system|arch|tool)=[a-z0-9][a-z0-9_.-]*"
+    ]
+  );
   # Work begun in some folders, or naming some words, and what it needs,
   # each need as `mycelium sprout --need` takes it.
   needRule = lib.types.submodule {
     options = {
-      # Mycelium compares folders part by part, expanding nothing, so a
-      # folder written from `~` or `$`, with an empty, `.` or `..` part
-      # (home itself, the root alone or a trailing `/` among them), or
-      # with space at an end, would match nothing, or everything.
       folders = lib.mkOption {
-        type = lib.types.listOf (
-          lib.types.addCheck lib.types.str (
-            folder:
-            builtins.match "[~$].*|[[:space:]].*|.*[[:space:]]|.*/[$].*" folder == null
-            && lib.all (part: part != "" && part != "." && part != "..") (
-              lib.splitString "/" (lib.removePrefix "/" folder)
-            )
-          )
-          // {
-            description = "folder within home or whole, of plain parts";
-          }
-        );
+        type = lib.types.listOf folder;
         default = [ ];
         example = [ "src/inner" ];
         description = "The folders, each within home unless whole, of plain parts never from ~ or $, whose work or work below needs these.";
@@ -306,24 +352,48 @@ rec {
         example = [ "forge.example" ];
         description = "The words, such as a link's host, whose naming anywhere in work's words, in any case, needs these.";
       };
-      # Each value in the shape a machine says it: a machine as a realm
-      # names one, an accelerator of a kind mycelium knows, and a reach,
-      # always or by a probe, system, architecture or tool as a lowercase
-      # name. Only the shape is judged here; which machine says it is
-      # placement's to find.
       needs = lib.mkOption {
-        type = lib.types.nonEmptyListOf (
-          lib.types.strMatching (
-            lib.concatStringsSep "|" [
-              "cloud"
-              "machine=[a-z0-9][a-z0-9-]*"
-              "accelerator=(gpu|npu)"
-              "(reach|system|arch|tool)=[a-z0-9][a-z0-9_.-]*"
-            ]
-          )
-        );
+        type = lib.types.nonEmptyListOf need;
         example = [ "reach=inner" ];
         description = "What such work needs: cloud, or kind=value, as `mycelium sprout --need` takes it.";
+      };
+    };
+  };
+  # Work begun in some folders, or naming some words, as a need rule names
+  # it, what it would rather a machine were, and where it then begins.
+  preferRule = lib.types.submodule {
+    options = {
+      folders = lib.mkOption {
+        type = lib.types.listOf folder;
+        default = [ ];
+        example = [ "src/repo" ];
+        description = "The folders, each within home unless whole, of plain parts never from ~ or $, whose work or work below would rather these.";
+      };
+      words = lib.mkOption {
+        type = lib.types.listOf lib.types.nonEmptyStr;
+        default = [ ];
+        example = [ "forge.example/repo" ];
+        description = "The words whose naming anywhere in work's words, in any case, would rather these.";
+      };
+      prefers = lib.mkOption {
+        type = lib.types.nonEmptyListOf need;
+        example = [
+          "machine=box-1"
+          "cloud"
+        ];
+        description = "What such work would rather a machine were, most wanted first: cloud, or kind=value, as `mycelium sprout --need` takes it.";
+      };
+      beginsIn = lib.mkOption {
+        type = lib.types.nullOr folder;
+        default = null;
+        example = "src/repo/trees";
+        description = "The folder such work begins in instead, within home unless whole, which every machine it would rather go to has, or null to begin where it was asked.";
+      };
+      told = lib.mkOption {
+        type = lib.types.nullOr lib.types.nonEmptyStr;
+        default = null;
+        example = "Cut a tree of your own and push each commit.";
+        description = "What its session is told after its first words, such as how to cut a tree of its own where it begins, or null to tell it nothing more.";
       };
     };
   };

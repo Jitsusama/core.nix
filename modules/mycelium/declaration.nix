@@ -29,6 +29,18 @@ let
     in
     if said == "cloud" then said else { ${kind} = lib.removePrefix "${kind}=" said; };
   needsIn = map (rule: rule // { needs = map need rule.needs; }) cfg.declares.needsIn;
+  # Each preference as a need is, its folder and words left out where none
+  # is said, as mycelium writes them.
+  prefersIn = map (
+    rule:
+    {
+      prefers = map need rule.prefers;
+    }
+    // lib.optionalAttrs (rule.folders != [ ]) { inherit (rule) folders; }
+    // lib.optionalAttrs (rule.words != [ ]) { inherit (rule) words; }
+    // lib.optionalAttrs (rule.beginsIn != null) { begins_in = rule.beginsIn; }
+    // lib.optionalAttrs (rule.told != null) { inherit (rule) told; }
+  ) cfg.declares.prefersIn;
   lively = cfg.declares.keptLively;
   runsIn =
     kind:
@@ -64,6 +76,7 @@ builtins.toJSON (
   // lib.optionalAttrs (cfg.declares.within != null) { inherit (cfg.declares) within; }
   // lib.optionalAttrs (cfg.declares.hosts != [ ]) { inherit (cfg.declares) hosts; }
   // lib.optionalAttrs (needsIn != [ ]) { needs_in = needsIn; }
+  // lib.optionalAttrs (prefersIn != [ ]) { prefers_in = prefersIn; }
   // lib.optionalAttrs (fenced != { }) { fence = fenced; }
   // lib.optionalAttrs cfg.declares.piFencesItself { pi_fences_itself = true; }
   // lib.optionalAttrs (lively != null) {

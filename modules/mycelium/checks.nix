@@ -2585,6 +2585,91 @@ in
         && !taken { words = [ "" ]; }
       );
 
+  # What work begun in some folders or naming some words would rather a
+  # machine were is written in mycelium's words, each preference as a need
+  # is, with only what is said, and left out where nothing is. Once the
+  # locked mycelium reads prefers_in, its field and its rule's are pinned
+  # to those written here, as needs_in's are.
+  mycelium-declares-where-work-would-go =
+    holds "mycelium-declares-where-work-would-go"
+      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration reads prefers_in or its rule by other names, or a rule naming no folder or word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
+      (
+        let
+          rule = {
+            folders = [ "src/repo" ];
+            words = [ "forge.example/repo" ];
+            prefers = [
+              "machine=box-1"
+              "cloud"
+              "reach=gateway"
+            ];
+            beginsIn = "src/repo/trees";
+            told = "Cut a tree of your own.";
+          };
+          taken =
+            extra:
+            (builtins.tryEval (builtins.deepSeq (declaredAs { prefersIn = [ (rule // extra) ]; }) true))
+            .success;
+          declaration = rust.structIn (lockedLines "declared.rs") "Declared";
+          # prefers_in's field, or null on a lock from before it.
+          prefersIn = lib.findFirst (field: field.name == "prefers_in") null (declaration.fields or [ ]);
+          rule' = rust.structIn (lockedLines "declared.rs") "PrefersIn";
+        in
+        (declaredAs { prefersIn = [ rule ]; }).prefers_in or null == [
+          {
+            inherit (rule) folders words told;
+            prefers = [
+              { machine = "box-1"; }
+              "cloud"
+              { reach = "gateway"; }
+            ];
+            begins_in = "src/repo/trees";
+          }
+        ]
+        &&
+          (declaredAs {
+            prefersIn = [
+              {
+                words = [ "forge.example" ];
+                prefers = [ "cloud" ];
+              }
+            ];
+          }).prefers_in or null == [
+            {
+              words = [ "forge.example" ];
+              prefers = [ "cloud" ];
+            }
+          ]
+        && !((declared linux) ? prefers_in)
+        && declaration != null
+        && (prefersIn == null) == (rule' == null)
+        && (prefersIn == null || prefersIn.type == "Vec<PrefersIn>")
+        && (
+          rule' == null
+          ||
+            map (field: field.name) rule'.fields == [
+              "folders"
+              "words"
+              "prefers"
+              "begins_in"
+              "told"
+            ]
+        )
+        && taken { folders = [ ]; }
+        && taken { words = [ ]; }
+        && taken { beginsIn = "/srv/trees"; }
+        && !taken {
+          folders = [ ];
+          words = [ ];
+        }
+        && !taken { prefers = [ ]; }
+        && !taken { prefers = [ "colour=blue" ]; }
+        && !taken { beginsIn = "~/src/repo"; }
+        && !taken { beginsIn = "/"; }
+        && !taken { folders = [ "src/../repo" ]; }
+        && !taken { told = ""; }
+      );
+
   # Each realm's node on either system reads what its machine declares from
   # the store, where only root writes, never from the account's config
   # folder, whose link anything running as the account could repoint; it
