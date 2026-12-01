@@ -335,6 +335,20 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_line_past_the_most_kept_is_said_in_pieces() {
+        let endless = vec![b'a'; LINE_MOST * 2 + 1];
+
+        assert_eq!(turned_away(&endless[..]).await, None, "nothing refused");
+
+        let said = crate::lines::said();
+        assert_eq!(said.len(), 3, "a line with no end is said a piece at a time");
+        assert!(
+            said.iter().all(|piece| piece.len() <= LINE_MOST),
+            "and no piece kept is longer than the most"
+        );
+    }
+
     /// A pipe that breaks when read.
     struct Broken;
 

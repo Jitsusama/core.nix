@@ -675,15 +675,18 @@ mod tests {
                 pid.display()
             ),
         );
-        let mut release = tokio::process::Command::new(program);
-        release
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+        let way = Program {
+            program,
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        };
 
         // Told to wait on its words not at all, it ends with its program,
-        // though its child holds the pipes open.
-        let ended = ended(release, Duration::ZERO).await;
+        // though its child holds the pipes open, and what it said is still
+        // said.
+        let released = way.release_within(Duration::ZERO).await;
+        until_said("freeing").await;
 
         let pid = fs::read_to_string(&pid).expect("the child's pid is kept");
         let stopped = std::process::Command::new("sh")
@@ -691,9 +694,39 @@ mod tests {
             .status()
             .expect("the child is stopped");
         assert!(stopped.success(), "the child was still there to stop");
-        assert!(
-            ended.expect("the release ran").success(),
-            "and it ended as its program did"
+        assert!(released.is_ok(), "and it ended as its program did: {released:?}");
+    }
+
+    /// Yields until `line` is said, as a reader in a task of its own says
+    /// it, so a test waits on the line rather than on a clock.
+    async fn until_said(line: &str) {
+        while !crate::lines::said().iter().any(|said| said == line) {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_release_given_up_on_has_said_its_words() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let way = Program {
+            program: provider(dir.path(), "echo 'freeing'\nexec sleep 600\n"),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        };
+
+        tokio::select! {
+            released = way.release_within(Duration::ZERO) => {
+                panic!("a release still asleep ended: {released:?}");
+            }
+            () = until_said("freeing") => {}
+        }
+
+        // Given up on, the release is dropped, and its program with it.
+        assert_eq!(
+            crate::lines::said(),
+            ["freeing"],
+            "what it said before it was given up on is said once"
         );
     }
 
