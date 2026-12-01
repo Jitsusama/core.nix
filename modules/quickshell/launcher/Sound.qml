@@ -914,6 +914,8 @@ Provider {
         const moving = { program: program.name, to: to, sink: node.isSink, ids: ids,
             left: ids.length, refused: false };
         if (to !== node) {
+            // Its word comes once it's there (arrived), an act of its own.
+            launcher?.actBegins?.();
             following = moving;
             followFor.restart();
         }

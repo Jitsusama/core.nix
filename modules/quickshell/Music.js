@@ -154,13 +154,19 @@ function refusal(said, who, act, fill) {
     if (who === "") {
         return said.nothing ?? "";
     }
-    let text = (said.refused ?? "").replace("{name}", who)
-        .replace("{done}", said[`done:${act}`] ?? act)
-        .replace("{why}", said[`why:${act}`] ?? "");
-    for (const key of Object.keys(fill ?? {})) {
-        text = text.replace(`{${key}}`, fill[key]);
-    }
-    return text;
+    // Each text filled in one pass, each value put in as it is, as
+    // Becoming.js's notDone fills: a player named `{why}` or `$&` is said as
+    // named, not filled twice or read as a pattern. The act's own words
+    // hold `fill`'s braces, as done:move's {at}, so they're filled first.
+    const given = fill ?? {};
+    const filledIn = (text, values) => text.replace(/\{(\w+)\}/g,
+        (whole, key) => Object.keys(values).includes(key) ? String(values[key]) : whole);
+    const filled = Object.assign({}, given, {
+        name: who,
+        done: filledIn(said[`done:${act}`] ?? act, given),
+        why: filledIn(said[`why:${act}`] ?? "", given),
+    });
+    return filledIn(said.refused ?? "", filled);
 }
 
 // A place in a track as typed: seconds, as 90, or m:ss or h:mm:ss, as

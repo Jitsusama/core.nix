@@ -21,7 +21,7 @@ ShellRoot {
 
     // The launcher as Timers asks it, shut. A refusal is decided as the
     // launcher decides it, over no row held becoming, and what's told is
-    // worded as its toldNot words it.
+    // worded by Becoming.notDone, as its toldNot words it.
     QtObject {
         id: theLauncher
 
@@ -43,10 +43,8 @@ ShellRoot {
         }
 
         function toldNot(name, act, why) {
-            const words = Words.field.becoming ?? {};
-            const what = words.refused.replace("{object}", name)
-                .replace("{did}", Becoming.did(words.did, act, words.done ?? ""));
-            told = told.concat([`${what} \u00b7 ${why}`]);
+            const said = Becoming.notDone(Words.field.becoming, name, act, why);
+            told = told.concat([`${said.what} \u00b7 ${said.why}`]);
         }
     }
 
@@ -126,5 +124,69 @@ ShellRoot {
         HeldTimers.refusal = claiming("paused");
         row.run();
         same("an act taken says nothing", theLauncher.told, []);
+
+        // No record back while the daemon answers is a timer ended, said
+        // nothing of; with the daemon gone, it's told as not answering.
+        HeldTimers.refusal = null;
+        row.run();
+        same("no record back from a daemon answering says nothing", theLauncher.told, []);
+        HeldTimers.answering = false;
+        row.run();
+        timers.everything().find(one => one.key === "stopwatch").run();
+        same("an act with the daemon gone is told", theLauncher.told, [
+            "Tea not paused \u00b7 the timers aren't answering",
+            "Stopwatch not resumed \u00b7 the timers aren't answering"
+        ]);
+        HeldTimers.answering = true;
+
+        // d's undo starts it again, told by its name where the start fails,
+        // and a paused one's pause after, told where that's refused. The
+        // timer started again has a key of its own, as the daemon gives
+        // it, so its pause is seen asking by that key, not the ended one's.
+        theLauncher.told = [];
+        const undo = state => timers.operands(claiming(state))[0].undo();
+        const startedAgain = Object.assign(claiming("running"), { key: "timer:again" });
+        HeldTimers.started = null;
+        undo("running");
+        HeldTimers.started = { error: "zero", reason: "nothing" };
+        undo("running");
+        HeldTimers.started = startedAgain;
+        HeldTimers.refusal = { error: "not running", reason: "pausesRunning" };
+        HeldTimers.asked = [];
+        undo("paused");
+        same("an undone end that fails is told", theLauncher.told, [
+            "Tea not started \u00b7 the timers aren't answering",
+            "Tea not started \u00b7 a timer counts more than nothing",
+            "Tea not paused \u00b7 only a running timer pauses"
+        ]);
+        // Each start by what it had left, to the second, and its name.
+        const asks = () => HeldTimers.asked.map(one => one.replace(/^start (\d+)/,
+            (_, span) => `start ${Math.round(Number(span) / 1000)}s`));
+        same("a paused one's undo pauses the timer started again", asks(),
+            ["start 600s tea", "pause timer:again"]);
+
+        // A running one's undo starts it and asks nothing more.
+        theLauncher.told = [];
+        HeldTimers.asked = [];
+        undo("running");
+        same("a running one's undo starts it and leaves it running", asks(),
+            ["start 600s tea"]);
+        same("and says nothing", theLauncher.told, []);
+
+        // A paused one's start refused is told, and asks no pause.
+        HeldTimers.asked = [];
+        HeldTimers.started = { error: "zero", reason: "nothing" };
+        undo("paused");
+        same("a paused one's refused start is told", theLauncher.told,
+            ["Tea not started \u00b7 a timer counts more than nothing"]);
+        same("and asks no pause", asks(), ["start 600s tea"]);
+
+        // A reason the vocabulary has no words for, even one named as an
+        // object's own field, is said in the daemon's words.
+        theLauncher.told = [];
+        HeldTimers.refusal = { error: "it went", reason: "constructor" };
+        row.run();
+        same("an unworded reason is said as the daemon said it", theLauncher.told,
+            ["Tea not paused \u00b7 it went"]);
     }
 }

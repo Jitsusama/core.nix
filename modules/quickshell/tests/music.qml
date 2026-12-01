@@ -223,7 +223,13 @@ QtObject {
             [["Spotify", "shuffle", {}], "Spotify not shuffled \u00b7 it can't shuffle"],
             [["mpv", "place", { at: "soon" }],
                 "mpv not moved to soon \u00b7 that isn't a time in a track"],
-            [["", "shuffle", {}], "nothing is playing"]
+            [["", "shuffle", {}], "nothing is playing"],
+            // A player names itself on the session bus, so its name is said
+            // as named, never filled again or read as a pattern.
+            [["{why} $& $'", "shuffle", {}],
+                "{why} $& $' not shuffled \u00b7 it can't shuffle"],
+            [["mpv", "place", { at: "{why} $&" }],
+                "mpv not moved to {why} $& \u00b7 that isn't a time in a track"]
         ];
         for (const [[name, act, fill], expected] of told) {
             asked++;
