@@ -22,7 +22,7 @@
 //! Python, reads it with another, `quarantine-at`, so no copy of the rule
 //! or the parser is kept anywhere else. Both are commands on the terminal
 //! kit, so they're a crate of their own (programs/), and the readers take
-//! serde_json alone from here.
+//! `serde_json` alone from here.
 
 use serde_json::Value;
 

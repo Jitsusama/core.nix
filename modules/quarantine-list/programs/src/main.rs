@@ -39,11 +39,14 @@ fn read(path: &Path) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| "isn't UTF-8 text".to_owned())
 }
 
+/// A file's name, with what it says or why it doesn't read.
+type File = (String, Result<String, String>);
+
 /// Each file in `folder`, by its name, with what it says. Only a folder
 /// that isn't there holds no file, as the check passes one for a tree
 /// without it; one that won't list fails, since a check that can't see
 /// the files mustn't vouch for them.
-fn files(folder: &str) -> Result<Vec<(String, Result<String, String>)>, Failure> {
+fn files(folder: &str) -> Result<Vec<File>, Failure> {
     let unlisted = |error: std::io::Error| {
         Failure::new(Exit::NotFound, format!("{folder} doesn't list: {error}"))
     };
