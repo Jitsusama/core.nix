@@ -275,7 +275,7 @@ fn forget_ended_holds(s: &Snapshot, state: &mut State) {
 /// Whether an alarm's key says a machine isn't running what merged: a
 /// merge not on, updates failing, the follower held, or another machine's
 /// update failing. Only a switch, or its updater mended, answers those: on
-/// 1 December penelope's stopped update reached the watcher, who keeps
+/// 1 December a laptop's stopped update reached the watcher, who keeps
 /// neither.
 fn switching(key: &str) -> bool {
     [
