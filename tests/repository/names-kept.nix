@@ -36,6 +36,7 @@
     linux-builder-lets-only-those-named-restart-it = "a VM and a service restart; the Mac isn't rebooted";
     nix-offload-lines-reach-root-alone = "a line is a builder's entry in Nix's machines files, not a connection";
     pi-fence-display-passes-clippy = "a Wayland display is a compositor's socket, not a screen";
+    pi-hosts-are-known-to-necromass = "a pi host is the harness's process holding many pi conversations, not a machine";
     pi-hosts-ignore-sigusr1 = "a pi host is the harness's process holding many pi conversations, not a machine";
     pi-hosts-keep-async-context = "a pi host is the harness's process holding many pi conversations, not a machine";
     pi-hosts-refuse-an-unproven-runtime = "a pi host is the harness's process holding many pi conversations, not a machine";
