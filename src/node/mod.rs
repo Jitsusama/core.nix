@@ -29685,7 +29685,12 @@ esac
             fs::Permissions::from_mode(0o700),
         )
         .expect("private");
-        drop(std::os::unix::net::UnixListener::bind(&former).expect("a node of then"));
+        // A socket nothing serves, as a node of then leaves. It is bound for
+        // datagrams, which no stream connects to, rather than a listener
+        // dropped: a test on another thread that spawns a process while the
+        // listener is open hands its child a copy until the child execs, so
+        // the socket could still be listening when it is probed.
+        drop(std::os::unix::net::UnixDatagram::bind(&former).expect("a node of then"));
         let mut bound = bind(&socket).expect("the socket binds");
         bound
             .also_at(&former)
