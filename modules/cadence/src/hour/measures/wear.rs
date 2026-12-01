@@ -188,13 +188,16 @@ pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], 
         (Some(drives), None) => {
             let at = drives.iter().map(|d| d.updated).min().unwrap_or(now);
             let measures = [worn(drives), written(drives, &readings, at)];
-            readings.push(Reading {
-                at,
-                written: drives
-                    .iter()
-                    .map(|d| (d.serial.clone(), d.written))
-                    .collect(),
-            });
+            // A log read once and judged in two hours is kept once.
+            if !readings.iter().any(|r| r.at == at) {
+                readings.push(Reading {
+                    at,
+                    written: drives
+                        .iter()
+                        .map(|d| (d.serial.clone(), d.written))
+                        .collect(),
+                });
+            }
             measures
         }
     };

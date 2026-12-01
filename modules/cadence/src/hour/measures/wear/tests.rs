@@ -156,6 +156,18 @@ fn a_reading_is_dated_when_its_oldest_log_was_read_and_its_day_scaled_from_then(
 }
 
 #[test]
+fn a_log_judged_again_before_it_is_read_again_is_kept_once() {
+    let read = NOW - 1800;
+    let drives = [Drive {
+        updated: read,
+        ..drive(SERIAL, 10.0, 7)
+    }];
+    let before = kept(read, &[(SERIAL, 7)]);
+    let (_, keep) = judged(Some(&drives), &before, NOW);
+    assert_eq!(keep, before, "a reading already kept was kept again");
+}
+
+#[test]
 fn the_share_used_is_the_most_worn_drives_each_drive_behind_it() {
     let drives = [
         drive(SERIAL, 10.0, 164_000_000_000_000),
