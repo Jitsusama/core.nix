@@ -9,9 +9,10 @@
 //! there, so nothing a session did in a clone is lost.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::thread::{self, JoinHandle};
 
 use serde::{Deserialize, Serialize};
 
@@ -86,8 +87,74 @@ fn origin(config: &str) -> Option<String> {
 /// The clones this end is making, for those the other end holds.
 #[derive(Default)]
 pub struct Cloning {
-    /// Each clone being made, by the folder it goes to.
-    making: Vec<(PathBuf, Child)>,
+    /// Each clone being made.
+    making: Vec<Making>,
+}
+
+/// How much of what git says a failed clone's line keeps.
+const WORDS_KEPT: u64 = 2048;
+
+/// A clone being made.
+struct Making {
+    /// The folder it goes to.
+    folder: PathBuf,
+    /// The git making it.
+    git: Child,
+    /// What git says, read as it comes so a full pipe never stalls it, and
+    /// kept for the line a failure says, which escapes it.
+    words: Option<JoinHandle<String>>,
+    /// How git ended, kept for one more look while its words are still
+    /// being read.
+    ended: Option<ExitStatus>,
+}
+
+impl Making {
+    /// What git said, where its words have all been read.
+    fn words(&mut self) -> Option<String> {
+        self.words
+            .take_if(|words| words.is_finished())
+            .and_then(|words| words.join().ok())
+    }
+}
+
+/// Reads what git says on its own thread, keeping the last of it, where
+/// git says why it failed, and letting the rest go, so a clone that says
+/// much is never stalled.
+///
+/// # Errors
+///
+/// When no thread can be started to read it.
+fn heard(mut said: impl Read + Send + 'static) -> io::Result<JoinHandle<String>> {
+    let keep = usize::try_from(WORDS_KEPT).unwrap_or(usize::MAX);
+    thread::Builder::new().spawn(move || {
+        let (mut kept, mut chunk) = (Vec::new(), [0; 4096]);
+        loop {
+            match said.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(read) => kept.extend_from_slice(&chunk[..read]),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+            if kept.len() > keep * 2 {
+                kept.drain(..kept.len() - keep);
+            }
+        }
+        let from = kept.len().saturating_sub(keep);
+        String::from_utf8_lossy(&kept[from..]).trim().to_owned()
+    })
+}
+
+/// The line a clone into `folder` that ended in `status` says, or none
+/// where it was made.
+fn ended_line(folder: &Path, status: ExitStatus, words: Option<&str>) -> Option<String> {
+    if status.success() {
+        return None;
+    }
+    let folder = folder.display();
+    Some(match words.filter(|words| !words.is_empty()) {
+        Some(words) => format!("cloning into {folder} failed: {status}: {words}"),
+        None => format!("cloning into {folder} failed: {status}"),
+    })
 }
 
 impl Cloning {
@@ -105,7 +172,7 @@ impl Cloning {
     /// remote. A machine with no `git` to clone with is told so, and the
     /// clone is passed over.
     fn begin(&mut self, folder: &Path, clone: &Clone) -> io::Result<bool> {
-        if folder.exists() || self.making.iter().any(|(making, _)| making == folder) {
+        if folder.exists() || self.making.iter().any(|making| making.folder == folder) {
             return Ok(false);
         }
         if let Some(parent) = folder.parent() {
@@ -125,10 +192,31 @@ impl Cloning {
             .env("GIT_TERMINAL_PROMPT", "0")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
+            // What git says, a remote's words among it, is kept for the
+            // line a failure says rather than reaching the log raw.
+            .stderr(Stdio::piped())
             .spawn();
         match child {
-            Ok(child) => {
-                self.making.push((folder.to_owned(), child));
+            Ok(mut git) => {
+                let words = match git.stderr.take().map(heard).transpose() {
+                    Ok(words) => words,
+                    Err(error) => {
+                        // Unread, git could stall on a full pipe.
+                        let _ = git.kill();
+                        let _ = git.wait();
+                        said!(
+                            "cloning into {}: what git says couldn't be read: {error}",
+                            folder.display()
+                        );
+                        return Ok(false);
+                    }
+                };
+                self.making.push(Making {
+                    folder: folder.to_owned(),
+                    git,
+                    words,
+                    ended: None,
+                });
                 Ok(true)
             }
             Err(error) => {
@@ -143,36 +231,79 @@ impl Cloning {
     pub fn making(&self) -> Vec<PathBuf> {
         self.making
             .iter()
-            .map(|(folder, _)| folder.clone())
+            .map(|making| making.folder.clone())
             .collect()
     }
 
     /// Lets go of the clones made since last asked, telling of any that
-    /// failed.
+    /// failed and what git said of it. A clone whose words are still being
+    /// read when it ends is looked at once more, then told without them,
+    /// since a process git started may hold its stderr open.
     pub fn reap(&mut self) {
-        self.making
-            .retain_mut(|(folder, child)| match child.try_wait() {
-                Ok(None) => true,
-                Ok(Some(status)) => {
-                    if !status.success() {
-                        said!("cloning into {} failed: {status}", folder.display());
+        self.making.retain_mut(|making| {
+            let status = match making.ended {
+                Some(status) => status,
+                None => match making.git.try_wait() {
+                    Ok(None) => return true,
+                    Ok(Some(status)) => status,
+                    Err(error) => {
+                        said!("cloning into {}: {error}", making.folder.display());
+                        return false;
                     }
-                    false
-                }
-                Err(error) => {
-                    said!("cloning into {}: {error}", folder.display());
-                    false
-                }
-            });
+                },
+            };
+            let words = making.words();
+            let unheard = words.is_none() && making.words.is_some();
+            if unheard && !status.success() && making.ended.is_none() {
+                making.ended = Some(status);
+                return true;
+            }
+            if let Some(line) = ended_line(&making.folder, status, words.as_deref()) {
+                said!("{line}");
+            }
+            false
+        });
     }
 
-    /// Waits for every clone being made, for a test that must see them made.
+    /// Says how the clone `making` ended, once it has, waiting on it and
+    /// on what it says.
+    fn told(mut making: Making) {
+        match making.ended.map_or_else(|| making.git.wait(), Ok) {
+            Ok(status) => {
+                let words = making.words.take().and_then(|words| words.join().ok());
+                if let Some(line) = ended_line(&making.folder, status, words.as_deref()) {
+                    said!("{line}");
+                }
+            }
+            Err(error) => said!("cloning into {}: {error}", making.folder.display()),
+        }
+    }
+
+    /// Waits for every clone being made, for a test that must see them
+    /// made, answering the line each failure says, or none where it was.
     #[cfg(test)]
-    pub fn wait(&mut self) -> Vec<bool> {
+    pub fn wait(&mut self) -> Vec<Option<String>> {
         self.making
             .drain(..)
-            .map(|(_, mut child)| child.wait().is_ok_and(|status| status.success()))
+            .map(|mut making| {
+                let status = making.git.wait().expect("git ends");
+                let words = making.words.take().and_then(|words| words.join().ok());
+                ended_line(&making.folder, status, words.as_deref())
+            })
             .collect()
+    }
+}
+
+impl Drop for Cloning {
+    /// Hands each clone still being made to a thread that waits on it, so
+    /// one that fails after its link has ended is still told of.
+    fn drop(&mut self) {
+        for making in self.making.drain(..) {
+            let folder = making.folder.clone();
+            if let Err(error) = thread::Builder::new().spawn(move || Self::told(making)) {
+                said!("cloning into {} goes untold: {error}", folder.display());
+            }
+        }
     }
 }
 
@@ -269,6 +400,48 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_clone_says_what_git_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut cloning = Cloning::default();
+        let gone = dir.path().join("no such\nremote");
+        let from = clone(gone.to_str().expect("a utf-8 path"), None);
+        assert!(
+            cloning
+                .begin(&dir.path().join("ttc"), &from)
+                .expect("begun"),
+            "a clone is begun"
+        );
+        let ended = cloning.wait();
+        let [Some(line)] = ended.as_slice() else {
+            panic!("one clone, failed: {ended:?}");
+        };
+        assert!(
+            line.contains("failed") && line.contains("does not exist"),
+            "git's own reason, as it said it: {line}"
+        );
+    }
+
+    #[test]
+    fn what_git_says_last_is_kept() {
+        // Much said before git's reason, as a banner or a remote's lines
+        // are, cut through a character two bytes wide.
+        let said = format!("{}fatal: the reason\n", "\u{e9}".repeat(3000));
+        let kept = heard(io::Cursor::new(said.into_bytes()))
+            .expect("a thread")
+            .join()
+            .expect("read");
+        assert!(
+            kept.ends_with("fatal: the reason"),
+            "the reason, last: {kept}"
+        );
+        assert!(
+            kept.len() <= usize::try_from(WORDS_KEPT).expect("small") + 2,
+            "and no more than is kept: {}",
+            kept.len()
+        );
+    }
+
+    #[test]
     fn a_clone_is_made_from_its_remote_at_its_branch() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let remote = dir.path().join("remote");
@@ -298,7 +471,7 @@ mod tests {
             !cloning.begin(&folder, &from).expect("asked"),
             "but only once while it is being made"
         );
-        assert_eq!(cloning.wait(), vec![true], "and it is made");
+        assert_eq!(cloning.wait(), vec![None], "and it is made");
         assert_eq!(
             Clone::read(&folder),
             Some(from),

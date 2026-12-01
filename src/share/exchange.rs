@@ -1163,12 +1163,13 @@ impl Exchange {
     /// Tells the sessions on quest `id` that its file `key` was written on
     /// both machines apart, and where the other's now is.
     fn kept_beside(&mut self, id: &str, key: &str, beside: &str) {
-        let text = format!(
+        // The key is the other end's, so its words are told escaped.
+        let text = crate::declared::controls_escaped(&format!(
             "{key} of {id} was written on {other} and {here} apart. {here} kept its own, \
              and {other}'s is beside it on {here} as {beside}: read both and keep what each says.",
             other = self.other,
             here = self.machine,
-        );
+        ));
         match self.places.group(id) {
             Some(group) => self.findings.push(Draft {
                 from: format!("mycelium@{}", self.machine.replace('-', "_")),
@@ -5768,6 +5769,40 @@ mod tests {
             told[0].text
         );
         assert!(near.findings().is_empty(), "the other end tells nothing");
+    }
+
+    #[test]
+    fn a_document_kept_beside_is_told_of_escaped() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write(
+            "README.md",
+            "---\nid: QEST-20261013-4UHC5Q\nparent: QEST-20261007-WCJQSG\n---\n",
+        );
+        for machine in [&skiff, &kestrel] {
+            let above = machine.places.quests.join("QEST-20261007-WCJQSG");
+            fs::create_dir_all(&above).expect("made");
+            fs::write(above.join("README.md"), "---\nparent: null\n---\n").expect("written");
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+
+        // The key is the other end's, and its words reach the quest's
+        // sessions.
+        far.kept_beside(QUEST, "plans/a\nb\u{202e}.md", "plans/beside.md");
+        let told = far.findings();
+        assert_eq!(told.len(), 1, "told once: {told:?}");
+        assert!(
+            !told[0].text.contains('\n') && !told[0].text.contains('\u{202e}'),
+            "nothing the other end named starts a line or turns the text: {:?}",
+            told[0].text
+        );
+        assert!(
+            told[0].text.contains("plans/a\\nb\\u{202e}.md"),
+            "the key is named escaped: {}",
+            told[0].text
+        );
     }
 
     #[test]
