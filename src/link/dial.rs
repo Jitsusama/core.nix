@@ -2,6 +2,10 @@
 //! stream each way. SSH carries it ([`Ssh`]), or a provider's program for
 //! machines SSH can't reach, such as a cloud machine behind its provider's
 //! gateway ([`Program`]); [`Way`] is either, so one node links over both.
+//!
+//! Long because its tests, nearly half of it, stand in for each way a
+//! provider's program answers a dial and a release, each with its own
+//! script.
 
 use std::io;
 use std::process::Stdio;
