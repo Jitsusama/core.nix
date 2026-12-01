@@ -724,9 +724,10 @@ in
   # The kit's mono is a Modified Version of Monaspace, whose licence
   # reserves Monaspace and its five subfamilies' names (web/reserved-mono.nix),
   # so both of the kit's cuts are read back: each is named Site Mono and
-  # spells none of the six outside the copyright, makers, description and
-  # licence, in any case, and its sheet names no face by one. On Neon, as a
-  # fixture: a cut renamed keeps those records as released, a read-back
+  # spells none of the six outside the copyright, trademark, makers,
+  # description and licence, in any case, and its sheet names no face by one,
+  # in a font-family or in --mono. On Neon, as a fixture cut with the kit's
+  # pins: a cut renamed keeps those records as released, a read-back
   # refuses the face as released, and a rename that would leave a name
   # behind is refused, as are the cut's other faults, each by its message.
   the-web-kit-names-no-reserved-face =
