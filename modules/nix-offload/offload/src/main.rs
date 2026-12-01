@@ -893,7 +893,8 @@ fn parted_nearby<'a>(
     Vec<String>,
 ) {
     let held = nearby_held().filter(|_| !nearby.is_empty());
-    let macs_held = held.as_ref().and(mac_held());
+    // The grant is read only when a hold stands and a machine is nearby.
+    let macs_held = held.as_ref().and_then(|_| mac_held());
     let sendable: Vec<there::Nearby> = match (&held, &macs_held) {
         (None, _) => nearby.to_vec(),
         (Some(_), None) => nearby
@@ -5181,7 +5182,7 @@ mod tests {
         assert_eq!(
             granted(None, 100),
             Err(None),
-            "a run carrying no key was refused"
+            "a run carrying no key wasn't held, saying nothing of a grant"
         );
         assert!(
             granted(carried(&key), 100)
@@ -5261,6 +5262,42 @@ mod tests {
             granted(carried(&key), 100)
                 .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a plain file"))),
             "a grant behind a link let the run past the hold"
+        );
+    }
+
+    // Round -000011's B: a key the grant's starts, ends or holds, or one
+    // only its case apart, names another run: the grant's is longer than a
+    // key must be, so its prefix is a key in itself.
+    #[test]
+    fn a_grant_lets_past_the_hold_no_key_but_its_own_however_near() {
+        let folder = tempfile::tempdir().unwrap();
+        let grant = folder.path().join("nearby-granted");
+        let key = "k".repeat(KEY_AT_LEAST);
+        let carried = |key: &str| Some(std::ffi::OsString::from(key));
+        let granted = |key: Option<OsString>, at| granted_by(&grant, key.as_deref(), at);
+        let long = format!("{key}m");
+        fs::write(&grant, format!("{long} 200\n")).unwrap();
+        for near in [
+            format!("{long}x"),
+            format!("x{long}"),
+            long[1..].to_owned(),
+            key.clone(),
+            long.to_uppercase(),
+        ] {
+            assert!(
+                granted(carried(&near), 100)
+                    .is_err_and(|why| why.is_some_and(|why| why.contains("names another run"))),
+                "a run carrying {near:?} was let past a grant naming {long:?}"
+            );
+        }
+        // Round -000011's F14: a key shaped as mac-grant.sh writes one, 48
+        // letters and digits of base32, is taken.
+        let written = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOP";
+        fs::write(&grant, format!("{written} 200\n")).unwrap();
+        assert_eq!(
+            granted(carried(written), 100),
+            Ok(200),
+            "a key as mac-grant.sh writes it was refused"
         );
     }
 
