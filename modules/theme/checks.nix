@@ -720,4 +720,26 @@ in
         || { echo "base.css lets code, keycaps and samples go under 12 px."; exit 1; }
       touch $out
     '';
+
+  # The kit's mono is a Modified Version of Monaspace, whose licence
+  # reserves Monaspace and its five subfamilies' names (its LICENSE's first
+  # line), so both of the kit's cuts are read back: each is named Site Mono
+  # and spells none of the six outside the copyright, makers, description
+  # and licence, in any case. A rename that would leave one behind, here
+  # a subfamily renamed without its family, is refused, as are a rename
+  # of a family the font isn't and a rename written without its new name.
+  the-web-kit-names-no-reserved-face =
+    let
+      kit = (account workstation).xdg.dataFile."jitsusama/web".source;
+      python = pkgs.python3.withPackages (packages: [
+        packages.fonttools
+        packages.brotli
+      ]);
+      neon = "${pkgs.monaspace}/share/fonts/truetype/Monaspace Neon Var.ttf";
+    in
+    pkgs.runCommandLocal "the-web-kit-names-no-reserved-face" { } ''
+      $BASH ${./the-web-kit-names-no-reserved-face.sh} ${python}/bin/python3 ${./web/fonts.py} \
+        ${kit} ${lib.escapeShellArg neon} Monaspace,Argon,Krypton,Neon,Radon,Xenon
+      touch $out
+    '';
 }

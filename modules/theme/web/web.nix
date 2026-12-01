@@ -220,10 +220,20 @@ let
     '');
 
   # What the web's cut of Monaspace is called. Monaspace's licence reserves
-  # its name, and a cut is a Modified Version, so the cut can't carry it: its
-  # font files and every name a sheet gives it say this instead, and its
-  # copyright and licence records stay as released (fonts.py).
+  # its name and its subfamilies' (reservedMono), and a cut is a Modified
+  # Version, so the cut can't carry them: the names inside its font files
+  # and every name a sheet gives it say this instead, and its copyright and
+  # licence records stay as released (fonts.py). The files keep their
+  # monaspace.woff2 paths, which name no font to a reader.
   cutMono = "Site Mono";
+  reservedMono = lib.concatStringsSep "," [
+    "Monaspace"
+    "Argon"
+    "Krypton"
+    "Neon"
+    "Radon"
+    "Xenon"
+  ];
 
   # Latin, its punctuation, and the arrows, boxes, shapes and checks marks and
   # tables draw with.
@@ -270,7 +280,10 @@ let
         "wdth=100"
         "slnt=0"
       ];
-      renames = [ "--rename=Monaspace ${mono}=${cutMono}" ];
+      renames = [
+        "--rename=Monaspace ${mono}=${cutMono}"
+        "--reserved=${reservedMono}"
+      ];
     };
     "monaspace-italic.woff2" = {
       source = "${pkgs.monaspace}/share/fonts/truetype/Monaspace ${mono} Var.ttf";
@@ -278,7 +291,10 @@ let
         "wdth=100"
         "slnt=-11"
       ];
-      renames = [ "--rename=Monaspace ${mono}=${cutMono}" ];
+      renames = [
+        "--rename=Monaspace ${mono}=${cutMono}"
+        "--reserved=${reservedMono}"
+      ];
     };
   };
 
