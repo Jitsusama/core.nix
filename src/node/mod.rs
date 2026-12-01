@@ -582,12 +582,12 @@ fn temporary_for(
     // that machine, not aside and not only as one above another, so a
     // far machine writes in no scratch of a quest it doesn't share.
     if let Some(far) = from {
-        let shared = shares
+        let takes_part = shares
             .and_then(|places| places.ledgers().read(quest).ok())
             .is_some_and(|ledger| {
                 !ledger.aside && !ledger.above && ledger.theirs.contains_key(far)
             });
-        if !shared {
+        if !takes_part {
             return Err(format!("{quest} isn't shared with {far:?}"));
         }
     }
@@ -7974,6 +7974,80 @@ impl<S: Store> Shared<S> {
         .map_err(|error| format!("who asks couldn't be told: {error}"))?
     }
 
+    /// The quest `asked` runs for, kept in its record `started`: that of
+    /// the `session` proved to ask it here, as pi's record of it says, or
+    /// the one its node said where it was asked from another machine.
+    async fn quest(
+        &self,
+        asked: &mut Run,
+        session: Option<String>,
+        started: &mut serde_json::Value,
+    ) {
+        if asked.from.is_none() {
+            let proved = match session {
+                Some(id) => {
+                    let sessions = self.runs.trees.sessions.clone();
+                    tokio::task::spawn_blocking(move || {
+                        spares::quest_of(&id, &sessions)
+                            .map(Some)
+                            .ok_or_else(|| format!("pi keeps no quest for {id:?}"))
+                    })
+                    .await
+                    .unwrap_or_else(|error| Err(format!("its quest couldn't be read: {error}")))
+                }
+                None => Ok(None),
+            };
+            asked.quest = proved.unwrap_or_else(|why| {
+                self.untemporary(started, why);
+                None
+            });
+        }
+        if let Some(quest) = &asked.quest {
+            started["quest"] = serde_json::json!(quest);
+        }
+    }
+
+    /// The temporary folder a run `asked` here as `by` is told, kept in
+    /// its record `started`. An agent's is its quest's scratch, as a
+    /// session of that quest is told, which is how pi-fence knows the one
+    /// scratch it may write; a person's keeps the node's own, as does an
+    /// agent's refused one, said once.
+    async fn temporary(
+        &self,
+        by: By,
+        asked: &Run,
+        started: &mut serde_json::Value,
+    ) -> Option<PathBuf> {
+        let (By::Agent(_), Some(quest)) = (by, asked.quest.clone()) else {
+            return None;
+        };
+        let (scratch, shares, far) = (
+            self.scratch.clone(),
+            self.shares.clone(),
+            asked.from.clone(),
+        );
+        let told = tokio::task::spawn_blocking(move || {
+            temporary_for(
+                scratch.as_deref(),
+                shares.as_deref(),
+                far.as_deref(),
+                &quest,
+            )
+        })
+        .await
+        .unwrap_or_else(|error| Err(format!("its scratch couldn't be told: {error}")));
+        match told {
+            Ok(temporary) => {
+                started["temporary"] = serde_json::json!(temporary);
+                Some(temporary)
+            }
+            Err(why) => {
+                self.untemporary(started, why);
+                None
+            }
+        }
+    }
+
     /// Keeps in a run's record `started` why an agent's run keeps the
     /// node's own temporary folder, said on stderr the first time.
     fn untemporary(&self, started: &mut serde_json::Value, why: String) {
@@ -12466,71 +12540,17 @@ impl<S: Store> Shared<S> {
                 .ok(),
             _ => None,
         };
-        if asked.from.is_none() {
-            let proved = match session.clone() {
-                Some(id) => {
-                    let sessions = self.runs.trees.sessions.clone();
-                    tokio::task::spawn_blocking(move || {
-                        spares::quest_of(&id, &sessions)
-                            .map(Some)
-                            .ok_or_else(|| format!("pi keeps no quest for {id:?}"))
-                    })
-                    .await
-                    .unwrap_or_else(|error| Err(format!("its quest couldn't be read: {error}")))
-                }
-                None => Ok(None),
-            };
-            asked.quest = proved.unwrap_or_else(|why| {
-                self.untemporary(&mut started, why);
-                None
-            });
-        }
-        if let Some(quest) = &asked.quest {
-            started["quest"] = serde_json::json!(quest);
-        }
+        self.quest(&mut asked, session.clone(), &mut started).await;
         let said = if machine == self.machine {
             let home =
                 std::env::home_dir().ok_or_else(|| format!("{machine} has no home to run in"))?;
             let folder = start::begins_in(asked.folder.as_deref(), &home);
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             let launcher = self.launcher(by, ground.as_ref(), &from, &mut started)?;
+            let temporary = self.temporary(by, &asked, &mut started).await;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
-            // An agent's run is told its quest's scratch as its temporary
-            // folder, as a session of that quest is, which is how pi-fence
-            // knows the one scratch it may write; a person's keeps the
-            // node's own, as does an agent's refused one, said once.
-            let temporary = match (by, asked.quest.clone()) {
-                (By::Agent(_), Some(quest)) => {
-                    let (scratch, shares, far) = (
-                        self.scratch.clone(),
-                        self.shares.clone(),
-                        asked.from.clone(),
-                    );
-                    let told = tokio::task::spawn_blocking(move || {
-                        temporary_for(
-                            scratch.as_deref(),
-                            shares.as_deref(),
-                            far.as_deref(),
-                            &quest,
-                        )
-                    })
-                    .await
-                    .unwrap_or_else(|error| Err(format!("its scratch couldn't be told: {error}")));
-                    match told {
-                        Ok(temporary) => {
-                            started["temporary"] = serde_json::json!(temporary);
-                            Some(temporary)
-                        }
-                        Err(why) => {
-                            self.untemporary(&mut started, why);
-                            None
-                        }
-                    }
-                }
-                _ => None,
-            };
             let (ran, said) = mpsc::channel(run::BACKLOG);
             // It signs as who asks, not as the session proved: an agent's
             // run gets the agents' proxy whether or not one is.
