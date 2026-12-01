@@ -48,11 +48,12 @@ starts-its-link  start a node as the build its link names
   names, or as OWN where it names none. A build on
   trial that starts twice is pointed back first. The
   node's unit runs it. To go back from a take by hand,
-  remove links/mycelium, links/mycelium.was,
-  links/mycelium.started and links/mycelium.pointed-back,
-  restart the node, and only then remove
-  links/mycelium.taken and links/mycelium.before, the
-  roots that kept the taken build while it ran.
+  stop the node, remove links/mycelium,
+  links/mycelium.was, links/mycelium.started and
+  links/mycelium.pointed-back, start it, and only then
+  remove links/mycelium.taken and links/mycelium.before,
+  the roots of the taken build and the one before it.
+  While a take key is set the node may take again.
 
 USAGE
   starts-its-link STATE OWN KEY -- WORDS...
@@ -100,10 +101,9 @@ store_real=$(realpath -e -- "$store" 2>/dev/null || echo "$store")
 # already, so this holds the link's shape, not the signature: a folder
 # the account can write could change after the node checked it, and a
 # relative target would be read from the unit's working folder, not
-# links/. Any
-# account can build a store entry that is itself a link, or holds one,
-# leading out of the store, so the program is followed to where it ends,
-# and that end is what runs: a hop outside the store on the way could
+# links/. Any account can build a store entry that is itself a link, or
+# holds one, leading out of the store, so the program is followed to
+# where it ends, a file, and that end is what runs: a hop outside the store on the way could
 # change between the check and the start, but the store's own can't.
 # It answers in built, 1 or 0, and ends, the program to run, rather than
 # by its status, so no caller runs it as a condition, where set -e would
@@ -114,7 +114,7 @@ judge_build() {
 	[ "$entry" != "$1" ] || return 0
 	[[ $entry =~ ^[0-9a-z]{32}-[^/]+$ ]] || return 0
 	ends=$(realpath -e -- "$1/bin/mycelium" 2>/dev/null) || return 0
-	if [[ $ends == "$store_real"/* ]] && [ -x "$ends" ]; then
+	if [[ $ends == "$store_real"/* ]] && [ -f "$ends" ] && [ -x "$ends" ]; then
 		built=1
 	else
 		ends=

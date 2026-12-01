@@ -267,6 +267,8 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
     // A lock bump past the take: the unit names BUMPED, whose closure holds
     // no TOOK, while the node runs TOOK, which its state folder's link
     // names. That's a take, not a stale unit, and not the bump running.
+    // TOOK's program leads on to NODE, which the starter runs in its place,
+    // so a node running NODE is that take too.
     let starter = |pid: u32, unit: &str| {
         format!(
             "Id={unit}\nMainPID={pid}\nExecStart={{ path={STARTS}/bin/starts-its-link ; \
@@ -277,6 +279,7 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
     let blocks = [
         starter(41, "mycelium.service"),
         starter(42, "mycelium-other.service"),
+        starter(44, "mycelium-leads.service"),
         shown("x.service", 43, &format!("{PINNED}/bin/x"), ""),
     ]
     .join("\n\n");
@@ -288,17 +291,22 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
         })
     };
     // The first node runs the build its link names; the second a build its
-    // link doesn't name; x names no starter, so its link is never asked.
+    // link doesn't name; the third the build its link's program ends in;
+    // x runs that build too but names no starter, so its link is never
+    // asked.
     let process = |pid: u32| match pid {
         41 => owned(&[TOOK]),
-        43 => owned(&[NODE]),
+        43 | 44 => owned(&[NODE]),
         _ => owned(&[PINNED]),
     };
     let closure = |root: &str| Some(BTreeSet::from([root.to_owned()]));
     let asked = std::cell::RefCell::new(Vec::new());
     let link = |state: &str| {
         asked.borrow_mut().push(state.to_owned());
-        Some(TOOK.to_owned())
+        Some(Take {
+            build: TOOK.to_owned(),
+            runs: NODE.to_owned(),
+        })
     };
     let read = judged(&blocks, fragment, process, closure, link);
     assert_eq!(
@@ -310,14 +318,19 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
                 taken: Some(TOOK.to_owned()),
             },
             service("mycelium-other.service", Runs::Another),
+            Service {
+                unit: "mycelium-leads.service".to_owned(),
+                runs: Runs::Taken,
+                taken: Some(TOOK.to_owned()),
+            },
             service("x.service", Runs::Another),
         ],
-        "a node running its link's build past a lock bump wasn't read as a take, \
-         or one running another build was"
+        "a node running its link's build, or the build its program ends in, past a \
+         lock bump wasn't read as a take, or one running another build was"
     );
     assert_eq!(
         *asked.borrow(),
-        vec!["%S/mycelium".to_owned(), "%S/mycelium".to_owned()],
+        vec!["%S/mycelium".to_owned(); 3],
         "the link was read of another folder than the starter's, or of a unit with no starter"
     );
 }

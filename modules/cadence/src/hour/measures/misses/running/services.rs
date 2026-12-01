@@ -70,9 +70,19 @@ pub(super) enum Runs {
     /// A build cadence couldn't find in the named build's closure, since
     /// reading the closure failed.
     Unread,
-    /// Exactly the build a build starter's link names, which its node took
-    /// in place of the one its unit names.
+    /// Exactly the build a build starter's link names, or the one its
+    /// program leads on to, which its node took in place of the one its
+    /// unit names.
     Taken,
+}
+
+/// A take a build starter's link names: the build, and the build its
+/// program ends in, which the starter runs, the same build where it
+/// leads nowhere else.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Take {
+    pub(super) build: String,
+    pub(super) runs: String,
 }
 
 /// A running service, by its unit's name, what its process runs, and the
@@ -139,7 +149,7 @@ pub(super) fn read(folder: &Path) -> Option<Vec<Service>> {
             |path| std::fs::read_to_string(path).ok(),
             running,
             read_closure,
-            |folder| taken_link(folder, state.as_deref()),
+            |folder| take(folder, state.as_deref()),
         ));
     }
     tell_takes(&folder.join(TAKES), &services);
@@ -158,6 +168,23 @@ pub(super) fn state_folders(var: impl Fn(&str) -> Option<String>) -> [Option<Str
     let account =
         var("XDG_STATE_HOME").or_else(|| var("HOME").map(|home| format!("{home}/.local/state")));
     [Some("/var/lib".to_owned()), account]
+}
+
+/// The take a build starter's state folder's link names, as `Take`: the
+/// build `taken_link` reads, and where its program ends, since the
+/// starter runs the end and a process shows only that.
+fn take(folder: &str, state: Option<&str>) -> Option<Take> {
+    let build = taken_link(folder, state)?;
+    let runs = program_ends(&build).unwrap_or_else(|| build.clone());
+    Some(Take { build, runs })
+}
+
+/// The build a build's `bin/mycelium` ends in, followed through every
+/// link as the starter follows it before it runs it; `None` where it
+/// ends nowhere or outside the store, which the starter runs not at all.
+fn program_ends(build: &str) -> Option<String> {
+    let real = std::fs::canonicalize(Path::new(build).join("bin/mycelium")).ok()?;
+    store_root(real.to_str()?)
 }
 
 /// The build a build starter's state folder's `links/mycelium` names, as
@@ -247,7 +274,7 @@ pub(super) fn judged(
     fragment: impl Fn(&str) -> Option<String>,
     process: impl Fn(u32) -> Vec<String>,
     mut closure: impl FnMut(&str) -> Option<BTreeSet<String>>,
-    link: impl Fn(&str) -> Option<String>,
+    link: impl Fn(&str) -> Option<Take>,
 ) -> Vec<Service> {
     let mut services = Vec::new();
     for block in shown.split("\n\n") {
@@ -279,7 +306,8 @@ pub(super) fn judged(
         let taken = state
             .filter(|_| runs == Runs::Another)
             .and_then(|state| link(&state))
-            .filter(|taken| programs.contains(taken));
+            .filter(|take| programs.contains(&take.build) || programs.contains(&take.runs))
+            .map(|take| take.build);
         if taken.is_some() {
             runs = Runs::Taken;
         }

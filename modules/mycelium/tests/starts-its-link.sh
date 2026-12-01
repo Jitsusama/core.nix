@@ -31,12 +31,14 @@ fail() {
 }
 
 # A stand-in build at $1, whose program records how it was started,
-# opening with the name after its hash.
+# opening with the name after the hash of the build it was run as, so a
+# case sees which path ran, not only which file.
 build() {
 	mkdir -p "$1/bin"
 	cat >"$1/bin/mycelium" <<EOF
 #!$BASH
-printf '%s\n' "${1##*-} \$* counted=\${MYCELIUM_START_COUNTED-unset} own=\${MYCELIUM_OWN_BUILD-unset} key=\${MYCELIUM_TAKE_KEY-unset}" >"$work/ran"
+as=\${0%/bin/mycelium}
+printf '%s\n' "\${as##*-} \$* counted=\${MYCELIUM_START_COUNTED-unset} own=\${MYCELIUM_OWN_BUILD-unset} key=\${MYCELIUM_TAKE_KEY-unset}" >"$work/ran"
 EOF
 	chmod +x "$1/bin/mycelium"
 }
@@ -163,6 +165,17 @@ ln -s "$out_and_back" "$links/mycelium"
 said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null)
 [[ $said == *"starts $(realpath "$taken")/bin/mycelium"* ]] ||
 	fail "a program going out of the store and back started by its hops: $said"
+
+# An entry of the store whose program is a folder: no build, so the
+# node starts as its own rather than not at all.
+folder=$store/${hash//0/c}-folder
+mkdir -p "$folder/bin/mycelium"
+fresh
+ln -s "$folder" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node 2>/dev/null ||
+	fail "with a store entry whose program is a folder, no node started"
+ran=$(cat "$work/ran")
+[[ $ran == "own "* ]] || fail "with a store entry whose program is a folder it ran: $ran"
 
 # An entry of the store whose program can't be run: no build, so the
 # node starts as its own rather than not at all.

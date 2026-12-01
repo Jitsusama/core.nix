@@ -519,12 +519,13 @@ in
         mycelium is refused before nix runs. A Linux node starts as the
         build its own link names whichever this is, and is given it at
         its next start, since no switch restarts it. To go back from a
-        take by hand, remove links/mycelium and the trial's files beside
-        it in the node's state folder (mycelium.was, mycelium.started and
-        mycelium.pointed-back), restart the node, which then starts as
-        its own build, and only then remove mycelium.taken and
-        mycelium.before, the roots that kept the taken build while it
-        ran, as the script's help says. A Mac's node
+        take by hand, stop the node, remove links/mycelium and the
+        trial's files beside it in the node's state folder (mycelium.was,
+        mycelium.started and mycelium.pointed-back), start it, which then
+        starts as its own build, and only then remove mycelium.taken and
+        mycelium.before, the roots of the taken build and the one before
+        it, as the script's help says. While this is set the node may
+        take again, so set it to null to keep it from that. A Mac's node
         reads none of this yet, so it is left unset there.
       '';
     };
