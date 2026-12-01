@@ -124,6 +124,16 @@ def test_two_words_on_the_last_line_pass(tab: Page) -> None:
     assert probed(tab, f"<p>{row('Six', 'words', 'sit', 'here', 'two', 'more')}</p>") == []
 
 
+def test_the_last_words_tied_together_pass(tab: Page) -> None:
+    """Tying the last two words, as the probe's remedy asks, takes the alone word off its line.
+
+    The words here are boxes, which a no-break space can't hold together, so
+    white-space: nowrap ties them as the space ties words of text.
+    """
+    tied = f'<span style="white-space: nowrap">{row("here", "alone")}</span>'
+    assert probed(tab, f"<p>{row(*FIVE[:3])} {tied}</p>") == []
+
+
 def test_a_block_of_fewer_than_four_words_isnt_judged(tab: Page) -> None:
     """Three words, the last wrapped alone, are too few to balance."""
     wide = " ".join(f'<span class="w wide">{word}</span>' for word in ("Three", "wide", "alone"))
@@ -186,6 +196,12 @@ def test_a_word_of_letters_wider_than_its_line_isnt_read_as_hyphenated(tab: Page
 def test_a_dashed_word_broken_past_its_dash_isnt_alone(tab: Page) -> None:
     """A word broken anywhere after its dash is a broken word, not one wrapped at the dash."""
     body = f'<p style="word-break: break-all">{row(*FIVE[:3])} <code>ab-{"c" * 20}</code></p>'
+    assert probed(tab, body) == []
+
+
+def test_a_word_of_letters_broken_at_any_letter_isnt_read_as_hyphenated(tab: Page) -> None:
+    """Under hyphens: auto with word-break: break-all, a word that fits its line was still cut."""
+    body = f'<p style="hyphens: auto; word-break: break-all">{row(*FIVE[:3])} {"a" * 40}</p>'
     assert probed(tab, body) == []
 
 

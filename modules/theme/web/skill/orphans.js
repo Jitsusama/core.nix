@@ -32,12 +32,15 @@
   const root = document.documentElement;
   const found = [];
   const drawnBetweenSpaces = /\S+/gu;
-  // The marks a line may wrap after; a no-break hyphen offers none.
+  // The marks a line may wrap after; a no-break hyphen offers none. Each
+  // string here is set into a character class, so `-` stays first.
   const dashes = "-\u00ad\u2010\u2013\u2014";
   const hyphens = new RegExp(`[${dashes}]`, "gu");
   // A word of letters may open on a quote and hold an apostrophe, as "machine’s" does.
   const apostrophes = "'\u2019";
-  const letters = new RegExp(String.raw`^\p{P}*\p{L}[\p{L}\p{M}]*(?:[${apostrophes}]\p{L}[\p{L}\p{M}]*)*\p{P}*$`, "u");
+  const letter = String.raw`\p{L}[\p{L}\p{M}]*`;
+  const held = String.raw`${letter}(?:[${apostrophes}]${letter})*`;
+  const letters = new RegExp(String.raw`^\p{P}*${held}\p{P}*$`, "u");
   // A character as a reader sees one: a letter with its accents, or an emoji
   // of several joined.
   const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -271,7 +274,9 @@
         node = walker.nextNode();
         continue;
       }
-      const hyphenates = getComputedStyle(element).hyphens === "auto";
+      // A word broken at any letter to fill its line was cut, not hyphenated.
+      const { hyphens: hyphenation, wordBreak } = getComputedStyle(element);
+      const hyphenates = hyphenation === "auto" && wordBreak !== "break-all";
       const { paddingLeft, paddingRight } = getComputedStyle(box);
       const padding = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
       const room = box.clientWidth - padding;
