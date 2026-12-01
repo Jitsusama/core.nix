@@ -230,8 +230,9 @@ pub fn settings(text: &str) -> Result<Settings, String> {
         .collect::<Result<_, String>>()?;
     let files = texts("files")?;
     let for_any_work = text("forAnyWork")?;
-    // A list for any work outside the files would never be filtered, so
-    // settings naming one are refused rather than copied unfiltered.
+    // A list for any work outside the files would go uncopied while the
+    // agents' door names it, so its builders would be whatever was left
+    // there last; settings that disagree with themselves copy nothing.
     if !files.contains(&for_any_work) {
         return Err(format!("forAnyWork, {for_any_work}, isn't one of files"));
     }
@@ -1783,6 +1784,33 @@ mod tests {
     // A builder the machine names standing is kept out of the list for any
     // work even when the cloud vouches for it as lent too, since what
     // matches is the fields that name it, not the whole entry.
+    #[test]
+    fn the_list_kept_apart_is_the_one_the_settings_name() {
+        let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        settings.standing = vec![Trusted {
+            uri: URI.to_owned(),
+            key: KEY.to_owned(),
+            host_key: HOST.to_owned(),
+            systems: Some(vec!["x86_64-linux".to_owned()]),
+            max_jobs: Some(8),
+        }];
+        settings.for_any_work = "machines".to_owned();
+        let lent = line(URI, KEY, HOST);
+        for file in ["machines", "machines-with-standing"] {
+            fs::write(dir.path().join("from").join(file), format!("{lent}\n"))
+                .expect("the lender's list");
+        }
+        copy_once(&settings, &mut keys);
+        let read = |name: &str| {
+            fs::read_to_string(dir.path().join("into").join(name)).expect("a written file")
+        };
+        assert_eq!(
+            (read("machines"), read("machines-with-standing")),
+            (String::new(), format!("{lent}\n")),
+            "the standing builder was kept from a list other than the one the settings name"
+        );
+    }
+
     #[test]
     fn a_builder_both_lent_and_standing_is_kept_from_the_list_for_any_work() {
         let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));

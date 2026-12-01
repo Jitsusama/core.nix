@@ -243,14 +243,18 @@ onLinux {
       # The agents' door takes private work, which the standing builders
       # mustn't get, so it names the list for any work and no other: every
       # other list may hold a standing or beside builder, and root's copier
-      # keeps them out of that one alone (src/lines.rs).
+      # keeps them out of that one alone (src/lines.rs). A list is named by
+      # `@` and any builders setting holds the word, so one of each, from any
+      # folder, is the one list for any work.
       agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
+      once = word: builtins.length (lib.splitString word agentsCommand) == 2;
       apart =
         holds "nix-offload-agents-door-names-no-standing-builder"
           "the agents' door names a list other than the one for any work, or more than one."
           (
-            lib.hasInfix "builders @/run/nix-offload-lines/machines-for-anything " agentsCommand
-            && builtins.length (lib.splitString "@/run/nix-offload-lines/" agentsCommand) == 2
+            lib.hasInfix " builders @/run/nix-offload-lines/machines-for-anything " agentsCommand
+            && once "@"
+            && once "builders"
           );
       credits = holds "nix-offload-only-the-agents-door-passes-credentials" (
         "the agents' door doesn't pass the impure-env names the daemon takes from an "
