@@ -14,14 +14,6 @@
 }:
 let
   vpns = config.jitsusama.tally.vpns;
-  read = pkgs.writeShellApplication {
-    name = "tally-read";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.nftables
-    ];
-    text = builtins.readFile ./tally-read.sh;
-  };
 in
 {
   options.jitsusama.tally.vpns = lib.mkOption {
@@ -56,8 +48,9 @@ in
     description = "Writes the firewall's tally of each link's traffic for any account";
     wantedBy = [ "multi-user.target" ];
     after = [ "nftables.service" ];
+    path = [ pkgs.nftables ];
+    script = builtins.readFile ./tally-read.sh;
     serviceConfig = {
-      ExecStart = lib.getExe read;
       Restart = "on-failure";
       RuntimeDirectory = "tally";
       RuntimeDirectoryMode = "0755";

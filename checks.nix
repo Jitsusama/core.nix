@@ -749,6 +749,7 @@ gather {
     ./modules/system/checks.nix
     ./modules/systemd/checks.nix
     ./modules/systemd-networkd/checks.nix
+    ./modules/tally/checks.nix
     ./modules/tcp/checks.nix
     ./modules/terminal-kit/checks.nix
     ./modules/test-pace/checks.nix
