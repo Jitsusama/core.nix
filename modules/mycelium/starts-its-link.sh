@@ -19,7 +19,8 @@
 # `links/mycelium.pointed-back` naming the build it pointed back from for
 # the node it starts to say. Where it can't move the link, the trial
 # stands, so the next start points back again, and this one runs what it
-# would have gone back to. It tells the node so with
+# would have gone back to, with no count and no pointed-back, since the
+# link still names the build on trial. It tells the node a counted start with
 # MYCELIUM_START_COUNTED, gives it its own build as MYCELIUM_OWN_BUILD
 # and the key as MYCELIUM_TAKE_KEY; a build from before takes ignores all
 # three, and a newer one starts itself again with each as its flag.
@@ -44,7 +45,8 @@ starts-its-link  start a node as the build its link names
   Starts mycelium as the build links/mycelium in STATE
   names, or as OWN where it names none. A build on
   trial that starts twice is pointed back first. The
-  node's unit runs it.
+  node's unit runs it. To go back from a take by hand,
+  remove links/mycelium and restart the node.
 
 USAGE
   starts-its-link STATE OWN KEY -- WORDS...
@@ -79,6 +81,22 @@ names() {
 	readlink -- "$1" 2>/dev/null || true
 }
 
+# The store a build must be an entry of. Only the script's tests name
+# another, for builds of their own.
+store=${STARTS_ITS_LINK_STORE:-/nix/store}
+
+# Whether a link's target is a build: an entry of the store, one name
+# below it of a 32-letter hash, a dash and a name, with an executable
+# bin/mycelium in it. A folder the account can write could hold any
+# program, which no take signed, and a relative target would be read
+# from the unit's working folder, not links/.
+is_build() {
+	local entry=${1#"$store"/}
+	[ "$entry" != "$1" ] || return 1
+	[[ $entry =~ ^[0-9a-z]{32}-[^/]+$ ]] || return 1
+	[ -x "$1/bin/mycelium" ]
+}
+
 # Says what couldn't be done, for the journal, and goes on.
 couldnt() {
 	echo "starts-its-link: couldn't $*; the node starts all the same" >&2
@@ -99,8 +117,7 @@ if [ -L "$links/mycelium.was" ]; then
 				couldnt "say the build it points back from"
 		fi
 		back=1
-		# A build is a folder with an executable bin/mycelium in it.
-		if [ "$was" != none ] && [ -n "$was" ] && [ -x "$was/bin/mycelium" ]; then
+		if is_build "$was"; then
 			# By a sibling moved over it, so nothing reads a link half made.
 			{
 				ln -sfn -- "$was" "$links/.mycelium.new" &&
@@ -108,14 +125,25 @@ if [ -L "$links/mycelium.was" ]; then
 			} || back=0
 			run_back=$was
 		else
-			rm -f -- "$link" || back=0
 			run_back=$own
 			# mycelium.before roots the build gone back to, so it goes only
-			# where there is none, as the node's own point-back does.
-			rm -f -- "$links/mycelium.before" || couldnt "let go of the root before"
+			# where there is none, as the node's own point-back does, and
+			# only once the link no longer names the build on trial.
+			if rm -f -- "$link"; then
+				rm -f -- "$links/mycelium.before" || couldnt "let go of the root before"
+			else
+				back=0
+			fi
 		fi
 		if [ "$back" = 0 ]; then
-			# The trial stands, so the next start points back again.
+			# The trial stands, so the next start points back again. The
+			# link still names the build on trial, so pointed-back goes
+			# again: a node reading it lets go of mycelium.taken, which
+			# roots that build. This start counted nothing, so it says so
+			# by giving the node no count.
+			rm -f -- "$links/mycelium.pointed-back" ||
+				couldnt "take back the word that it pointed back"
+			counted=0
 			couldnt "point the link back from ${from:-no link}, so its trial stands and this start runs $run_back"
 		else
 			run_back=
@@ -143,9 +171,12 @@ program=$own/bin/mycelium
 named=$(names "$link")
 if [ -n "$run_back" ]; then
 	program=$run_back/bin/mycelium
-elif [ -n "$named" ] && [ -x "$named/bin/mycelium" ]; then
+elif is_build "$named"; then
 	program=$named/bin/mycelium
+elif [ -n "$named" ]; then
+	echo "starts-its-link: links/mycelium names $named, which is no build, so the node starts as its own" >&2
 fi
+echo "starts-its-link: starts $program" >&2
 
 if [ "$counted" = 1 ]; then
 	export MYCELIUM_START_COUNTED=1
