@@ -36,7 +36,7 @@
 //!   reads and words them alike.
 
 use std::ffi::OsString;
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::path::PathBuf;
 use std::process::{Child, ChildStderr, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -418,8 +418,14 @@ fn reader() -> Option<(Sender<ChildStderr>, Said)> {
             return;
         };
         let mut read = [0; 512];
-        // A failed read ends the output, and logging less is all it costs.
-        while let Ok(length @ 1..) = output.read(&mut read) {
+        loop {
+            let length = match output.read(&mut read) {
+                Ok(0) => break,
+                Ok(length) => length,
+                Err(why) if why.kind() == ErrorKind::Interrupted => continue,
+                // A failed read ends the output; logging less is all it costs.
+                Err(_) => break,
+            };
             // A thread that panicked holding it left only bytes, still sound.
             let mut kept = keeping.lock().unwrap_or_else(PoisonError::into_inner);
             let room = MOST_SAID.saturating_sub(kept.len());

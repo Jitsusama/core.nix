@@ -531,17 +531,20 @@ fn a_mycelium_writing_more_than_a_pipe_holds_is_still_heard_refusing() {
             .is_err_and(|why| why.ends_with("exit status: 1")),
         "a mycelium writing more than a pipe holds wasn't heard refusing: {said:?}"
     );
-    assert!(
-        logged
-            .as_deref()
-            .is_some_and(|words| { words.starts_with("0123456789") && words.len() <= 2048 }),
-        "a mycelium's words past a pipe's size weren't kept to their first 2 KiB: {logged:?}"
+    // 2 KiB is 40 of its 50-byte lines, their breaks one space each, and
+    // the first 48 bytes of the next.
+    let line = "0123456789012345678901234567890123456789012345678";
+    let first = format!("{} {}", [line; 40].join(" "), &line[..48]);
+    assert_eq!(
+        logged.as_deref(),
+        Some(first.as_str()),
+        "a mycelium's words past a pipe's size weren't kept to their first 2 KiB exactly"
     );
     let _ = std::fs::remove_dir_all(folder);
 }
 
 #[test]
-fn a_program_holding_mycelium_s_error_output_delays_a_quick_refusal_no_more_than_a_moment() {
+fn a_program_holding_mycelium_s_error_output_delays_a_refusal_a_moment_its_words_heard() {
     let folder = folder("held");
     let pid = folder.join("pid");
     // The sleep keeps the error output open after mycelium has exited.

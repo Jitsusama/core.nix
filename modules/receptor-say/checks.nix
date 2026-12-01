@@ -16,8 +16,8 @@ onLinux {
   # they or the exit change; a hang is stopped within its time, its words
   # logged; and error output past a pipe's size, or held open by another
   # program, holds a say a quarter second at most past mycelium's
-  # exit, its words still heard; only a declared
-  # address or login, ASCII case aside, is taken as the source's own; a
+  # exit, its words still heard; only a declared address or login,
+  # ASCII case aside, is taken as the source's own; a
   # realm's owners are those it alone lists; and the declared owners
   # mycelium takes, and those the given items spell, are each named once
   # in byte order before the items as given. What a caller adds is proved by its own
