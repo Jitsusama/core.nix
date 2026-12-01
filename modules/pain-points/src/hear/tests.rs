@@ -875,11 +875,6 @@ fn a_pain_its_owner_says_was_fixed_closes_with_how() {
         (Some("he was describing"), None, closed_at),
         "a fix said again as a none reopened it, or kept the fix"
     );
-    let mut tested = line.clone();
-    let fields = tested.as_object_mut().expect("a line of fields");
-    fields.remove("fixed");
-    fields.remove("fixed_at_ms");
-    tested["test"] = json!("core modules/p tests/p.rs a_case");
     // Said fixed again, the fix replaces the none, still closed from then.
     fs::write(&misses, line.to_string() + "\n").expect("said fixed again");
     hear(&later, CELLS, &mut |_, _| true).expect("a fourth run");
@@ -894,6 +889,11 @@ fn a_pain_its_owner_says_was_fixed_closes_with_how() {
         "a none said again as a fix reopened it, or kept the none"
     );
     // Taken back, by naming a test, it opens again.
+    let mut tested = line.clone();
+    let fields = tested.as_object_mut().expect("a line of fields");
+    fields.remove("fixed");
+    fields.remove("fixed_at_ms");
+    tested["test"] = json!("core modules/p tests/p.rs a_case");
     fs::write(&misses, tested.to_string() + "\n").expect("a test named");
     let hour = hear(&later, CELLS, &mut |_, _| true).expect("a fifth run");
     let kept = place.heard();

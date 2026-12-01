@@ -351,7 +351,7 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
         let mut heard = false;
         let mut already = false;
         let mut still = false;
-        let mut both = false;
+        let mut owes = false;
         let mut lines: Vec<String> = before
             .lines()
             .map(|line| {
@@ -369,7 +369,7 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
                         .is_some_and(|was| was.eq_ignore_ascii_case(owner))
                 });
                 already = said.on(&mut read);
-                both = read.get("fixed").is_some() && read.get("check").is_some();
+                owes = owes_and_mended(&read);
                 read.to_string()
             })
             .collect();
@@ -383,15 +383,8 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
             let failed = Failure::new(Exit::Usage, what);
             return Err(failed.try_this("its test, as a heard miss closes on its landing"));
         }
-        // Said in two calls as in one: a fix still to merge and run here
-        // would close the miss before it mends anything.
-        if both && (said.fix.is_some() || matches!(said.said, Some(Said::Fixed { .. }))) {
-            let what =
-                format!("the miss at {at} would name a fix and say it was fixed without one");
-            let failed = Failure::new(Exit::Usage, what);
-            return Err(failed.try_this(
-                "its fix alone, which closes it once it runs, or --fixed on one naming none",
-            ));
+        if owes {
+            return Err(owes_its_fix(at));
         }
         if already {
             let said = format!("pain-points: the miss at {at} already {}", said.says(false));
@@ -401,6 +394,25 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
         let said = format!("pain-points: the miss at {at} now {}", said.says(still));
         Ok((Some(lines.join("\n")), said))
     })
+}
+
+/// Whether a miss's `line` would say it was mended with nothing to test
+/// beside a fix its owner named, still to merge and run, so it would close
+/// before it mends anything. A check pain-points wrote on a landing, with
+/// the commit it closed on, has run, so a how beside it is no such thing.
+/// Both writers weigh the line once what is said is on it, so it is
+/// refused however the two arrive, in one call or two.
+pub(super) fn owes_and_mended(line: &Value) -> bool {
+    let named = line.get("check").is_some_and(|check| !check.is_null());
+    line.get("fixed").is_some() && named && line.get("closed_by").is_none()
+}
+
+/// The refusal of a how beside a fix still to run, on the miss at `at`.
+pub(super) fn owes_its_fix(at: &str) -> Failure {
+    let what = format!("the miss at {at} would name a fix still to run and how it was mended");
+    Failure::new(Exit::Usage, what).try_this(
+        "the one said first: a fix closes it once it runs, and --fixed only one naming none",
+    )
 }
 
 /// Changes `ledger` as `change` says, given what it holds and its name,
@@ -652,22 +664,29 @@ mod tests {
         );
     }
 
-    /// The same said in two calls, either way round, is refused too, and
-    /// leaves the line as the first call wrote it.
+    /// The same said in two calls, either way round, through either writer
+    /// (by its time alone, or written again with its owner and what), is
+    /// refused too, and leaves the line as the first call wrote it.
     #[test]
     fn a_fix_and_a_how_said_in_two_calls_are_refused() {
-        let owned = json!({"at": AT, "heard_by": super::owned::OWNER}).to_string();
-        for (first, then) in [
-            (("--fix", "core #1"), ("--fixed", "x")),
-            (("--fixed", "x"), ("--fix", "core #1")),
+        let owned = json!({"at": AT, "what": "w", "owner": "ABC123",
+            "heard_by": super::owned::OWNER})
+        .to_string();
+        let writing: [(&'static str, &str); 2] = [("--owner", "ABC123"), ("--what", "w")];
+        for (writer, (first, then)) in [
+            (0, (("--fix", "core #1"), ("--fixed", "x"))),
+            (0, (("--fixed", "x"), ("--fix", "core #1"))),
+            (2, (("--fix", "core #1"), ("--fixed", "x"))),
+            (2, (("--fixed", "x"), ("--fix", "core #1"))),
         ] {
-            let path = ledger(&format!("two-calls{}", first.0), &owned);
-            named(&flags(&path, &[first])).expect("the first said");
+            let path = ledger(&format!("two-calls{writer}{}", first.0), &owned);
+            let said = |one| [&writing[..writer], &[one][..]].concat();
+            named(&flags(&path, &said(first))).expect("the first said");
             let was = fs::read_to_string(&path).expect("the ledger");
-            let failed = named(&flags(&path, &[then])).expect_err("the second taken");
+            let failed = named(&flags(&path, &said(then))).expect_err("the second taken");
             assert!(
-                matches!(failed.exit, Exit::Usage) && failed.what.contains("fixed without one"),
-                "{then:?} after {first:?} wasn't refused for it: {}",
+                matches!(failed.exit, Exit::Usage) && failed.what.contains("still to run"),
+                "{then:?} after {first:?}, {writer} flags written, wasn't refused for it: {}",
                 failed.what
             );
             assert_eq!(
@@ -676,6 +695,18 @@ mod tests {
                 "the refused {then:?} was written"
             );
         }
+    }
+
+    /// A heard miss pain-points closed on its landing holds the check it
+    /// ran, which is no fix still to run, so its owner may still say how
+    /// it was mended.
+    #[test]
+    fn a_heard_miss_closed_on_its_landing_may_be_said_fixed() {
+        let landed = json!({"at": AT, "heard_by": "pain-points", "check": "core #1",
+            "closed_by": "abc"});
+        let path = ledger("landed", &landed.to_string());
+        let said = named(&flags(&path, &[("--fixed", "x")])).expect("refused");
+        assert!(said.contains("fixed with nothing to test"), "{said}");
     }
 
     /// A how written by hand with no time stays open, as cadence reads

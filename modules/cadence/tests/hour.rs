@@ -408,9 +408,15 @@ fn a_miss_said_fixed_closes_with_how_and_is_never_told_caught() {
         .expect("a clock past 1970")
         .as_millis();
     let how = "the notice goes once a run succeeds";
-    let said = MISS.replace(
+    // Mended with nothing to test, it names no check: one beside the how
+    // would still owe its fix's run.
+    let said = MISS.replace(r#", "check": "world #2450001""#, "").replace(
         r#""owner""#,
         &format!(r#""fixed": "{how}", "fixed_at_ms": {now}, "owner""#),
+    );
+    assert!(
+        !said.contains("check"),
+        "the miss still names a check: {said}"
     );
     fs::write(
         account.path().join("state/mission/misses.jsonl"),
