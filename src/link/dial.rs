@@ -450,7 +450,13 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
 
 impl Ssh {
     fn spawn(&self, realm: &str) -> io::Result<Connection> {
-        let mut ssh = tokio::process::Command::new("ssh");
+        self.spawn_through("ssh", realm)
+    }
+
+    /// The link over SSH, run as `program`, which a test names a stand-in
+    /// for SSH.
+    fn spawn_through(&self, program: &str, realm: &str) -> io::Result<Connection> {
+        let mut ssh = tokio::process::Command::new(program);
         // Never a prompt, and a dead link found within 45 seconds.
         ssh.args([
             "-o",

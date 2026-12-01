@@ -228,7 +228,10 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         } else {
             Ok(())
         };
-        if read.is_err() || passed.is_err() {
+        // A pipe that breaks ends the reading, and is said to, so a log
+        // that stops says why rather than reading as a far end gone quiet.
+        if let Err(error) = read.and(passed) {
+            said!("{from}: no more could be read: {error}");
             break;
         }
     }
