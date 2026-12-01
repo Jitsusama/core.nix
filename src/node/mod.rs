@@ -29960,23 +29960,33 @@ esac
             !shared.sources().busy,
             "the stand-in's machine says nothing of the builder's load"
         );
-        let mut given = bare("/nowhere/steer".into(), None);
-        given.processes = Processes::Folder("/proc".into()).unattended();
-        let (to_dial, _) = mpsc::unbounded_channel();
-        let (own, _) = Shared::of(
-            Memory::default(),
-            (
-                Realm {
-                    name: "work".to_owned(),
-                    machine: "skiff".to_owned(),
-                }
-                .hello(),
-                "/nowhere/node".into(),
-            ),
-            given,
-            to_dial,
-        );
-        assert!(own.sources().busy, "a node on its own kernel counts it");
+        // A real node's are Linux's own folder or, on a Mac, what `ps`
+        // lists, attended or not, and each counts how busy it is.
+        for kernel in [Processes::Folder("/proc".into()), Processes::Listed] {
+            for processes in [kernel.clone(), kernel.unattended()] {
+                let mut given = bare("/nowhere/steer".into(), None);
+                given.processes = processes;
+                let (to_dial, _) = mpsc::unbounded_channel();
+                let (own, _) = Shared::of(
+                    Memory::default(),
+                    (
+                        Realm {
+                            name: "work".to_owned(),
+                            machine: "skiff".to_owned(),
+                        }
+                        .hello(),
+                        "/nowhere/node".into(),
+                    ),
+                    given,
+                    to_dial,
+                );
+                assert!(
+                    own.sources().busy,
+                    "a node on its own kernel counts it: {:?}",
+                    own.processes
+                );
+            }
+        }
     }
 
     #[tokio::test]
