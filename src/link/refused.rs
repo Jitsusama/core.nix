@@ -405,6 +405,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_cut_line_is_said_before_its_end_comes() {
+        // A pipe holding twice the most of a line, its end never written,
+        // as a writer that never ends one leaves it.
+        let (mut writer, reader) = tokio::io::duplex(LINE_MOST * 4);
+        tokio::io::AsyncWriteExt::write_all(&mut writer, &[b'a'; LINE_MOST * 2])
+            .await
+            .expect("the pipe takes the line");
+        let reading = tokio::spawn(turned_away(reader));
+
+        // Only a reading that keeps no more than the most of a line says it
+        // before its end: one keeping it whole waits on an end never sent.
+        let cut = format!("{} (cut)", "a".repeat(LINE_MOST));
+        let said = async {
+            while !crate::lines::said().contains(&cut) {
+                tokio::task::yield_now().await;
+            }
+        };
+        let in_time = tokio::time::timeout(Duration::from_secs(60), said).await;
+        reading.abort();
+        drop(writer);
+        assert!(
+            in_time.is_ok(),
+            "the cut line was said before its end: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
     async fn a_line_of_the_most_is_said_whole_however_it_ends() {
         let mut most = vec![b'a'; LINE_MOST];
         most.extend_from_slice(b"\r\n");

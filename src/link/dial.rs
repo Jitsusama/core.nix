@@ -728,8 +728,15 @@ mod tests {
     #[tokio::test]
     async fn a_release_given_up_on_has_said_its_words() {
         let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
         let way = Program {
-            program: provider(dir.path(), "echo 'freeing'\nexec sleep 600\n"),
+            program: provider(
+                dir.path(),
+                &format!(
+                    "echo $$ > '{}'\necho 'freeing'\nexec sleep 600\n",
+                    pid.display()
+                ),
+            ),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             worker: true,
@@ -748,6 +755,28 @@ mod tests {
             ["freeing"],
             "what it said before it was given up on is said once"
         );
+        let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
+        let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
+        assert!(
+            stopped.await.is_ok(),
+            "the program given up on was left running"
+        );
+    }
+
+    /// Yields until the process `pid` runs no longer: gone, or a zombie
+    /// waiting to be reaped.
+    async fn until_stopped(pid: &str) {
+        loop {
+            let state = std::process::Command::new("ps")
+                .args(["-o", "stat=", "-p", pid])
+                .output()
+                .expect("ps runs");
+            let state = String::from_utf8_lossy(&state.stdout);
+            if state.trim().is_empty() || state.trim_start().starts_with('Z') {
+                return;
+            }
+            tokio::task::yield_now().await;
+        }
     }
 
     #[tokio::test]
