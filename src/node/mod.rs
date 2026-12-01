@@ -1982,11 +1982,7 @@ enum Linked {
 /// The refusal a way in described as `described` said, where it counts:
 /// only one that brought no link up, `unheard`, refuses. Once one came
 /// up, it was the far machine's to say, so it is only told.
-fn refusal<'a>(
-    described: &str,
-    said: Option<&'a refused::Said>,
-    unheard: bool,
-) -> Option<&'a str> {
+fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) -> Option<&'a str> {
     let Some(refused::Said::TurnedAway(why)) = said else {
         return None;
     };
