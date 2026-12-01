@@ -345,25 +345,11 @@ function intoKept(keyAt, into, whole) {
     return whole || keyAt - into < intoSoon ? into : undefined;
 }
 
-// Which of the launcher's own kinds a key is of, as `place:`, or undefined where it's of none.
+// Which of the launcher's own kinds a key is of, as `place:`, or undefined where it's of none;
+// KeysServed.js's keyServed reads it too.
 function ownKind(key) {
     const text = String(key);
     return KeysSaid.keysOwn.find(kind => text.startsWith(kind));
-}
-
-// The key a row a daemon serves is made with, from the key it wrote: kept as written, unless it
-// claims a kind of the launcher's own, as `place:`, which is kept under `row:` as a daemon's
-// record is, since keyShown says a key of those kinds whole as the launcher's id, and a daemon's
-// may hold a name. Timers', Runs' and OnSelection's rows are made with it; the daemon is still
-// asked by its own key. Kept here beside ownKind, as ReadyRows.js is at biome's length.
-function keyServed(key) {
-    return ownKind(key) === undefined ? key : `row:${key}`;
-}
-
-// The key a served row is made with (ReadyRows.qml): its thing, else its key, as its daemon
-// wrote them, made as keyServed makes one.
-function keyMade(row, key) {
-    return keyServed(row.thing ?? key);
 }
 
 // A program's own id, as a power profile's hold names it: whole where `whole`, else where it's
@@ -389,11 +375,12 @@ function kindsLed(parts, kinds) {
 // launcher's own ids are whole, and an own kind's key holding more than an id is said by that kind
 // alone. `window:<app>:<title>` is `window:<app>`, and the programs daemon's `program:<id>` whole,
 // so each program's drawer is timed apart (RTOIMQ, 2026-11-24), only where its id is shaped as an
-// app's and else by its kind, as another daemon's so keyed. A `verb:` key, its daemon's own words,
-// goes to its kind, and its act where that's one of KeysSaid's actWords: `verb:agent:close` whole,
-// `verb:disk:nvme0:/home` as `verb:disk`, `verb:notice:offer:<id>` as `verb:notice:offer`. A new
-// kind says nothing more until it's named here, and a first part that isn't a kind's word, as a
-// name with a colon in it, nothing at all. A number is read as text.
+// app's and else by its kind; another daemon's so keyed comes as `row:program:` (KeysServed.js),
+// so it's said by its kind. A `verb:` key, its daemon's own words, goes to its kind, and its act
+// where that's one of KeysSaid's actWords: `verb:agent:close` whole, `verb:disk:nvme0:/home` as
+// `verb:disk`, `verb:notice:offer:<id>` as `verb:notice:offer`. A new kind says nothing more
+// until it's named here, and a first part that isn't a kind's word, as a name with a colon in it,
+// nothing at all. A number is read as text.
 function keyShown(key, whole) {
     const text = String(key);
     if (whole) {

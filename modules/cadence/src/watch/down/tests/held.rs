@@ -4,6 +4,11 @@
 
 use super::*;
 
+/// No machine said stopped on purpose.
+fn none() -> BTreeMap<String, i64> {
+    BTreeMap::new()
+}
+
 /// A busy machine as the work realm reads it, with power as given.
 fn powered(reading: Reading, battery: Option<bool>) -> Seen {
     Seen {
@@ -109,11 +114,11 @@ fn said_over_two_spells(battery: Option<bool>) -> Vec<String> {
     let mut said = Vec::new();
     for start in [NOW, NOW + 3_600] {
         let ready = powered(Reading::Ready, battery);
-        watched(&[ready], &work(), &work(), &mut told, start, true);
+        watched(&[ready], &none(), &work(), &work(), &mut told, start, true);
         for minutes in (5..=30).step_by(5) {
             let now = start + minutes * 60;
             let down = std::slice::from_ref(&down);
-            let (tells, lines) = watched(down, &work(), &work(), &mut told, now, true);
+            let (tells, lines) = watched(down, &none(), &work(), &work(), &mut told, now, true);
             assert!(tells.is_empty(), "a machine held back was told: {tells:?}");
             said.extend(lines);
         }
@@ -205,12 +210,12 @@ fn an_idle_laptop_and_one_not_ready_lately_are_never_said_held() {
         ("one not ready lately", laptop(true), NOW + READY_WITHIN),
     ] {
         let mut told = Told::default();
-        watched(&[ready], &work(), &work(), &mut told, NOW, true);
+        watched(&[ready], &none(), &work(), &work(), &mut told, NOW, true);
         let mut said = Vec::new();
         for minutes in (5..=30).step_by(5) {
             let now = from + minutes * 60;
             let down = std::slice::from_ref(&down);
-            let (tells, lines) = watched(down, &work(), &work(), &mut told, now, true);
+            let (tells, lines) = watched(down, &none(), &work(), &work(), &mut told, now, true);
             assert!(tells.is_empty(), "{case} was told: {tells:?}");
             said.extend(lines);
         }

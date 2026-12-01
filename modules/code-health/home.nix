@@ -31,7 +31,8 @@
 let
   cfg = config.jitsusama.code-health;
   package = pkgs.callPackage ./package.nix { };
-  # A target, note or owner as its flag takes it, NAME/MEASURE=VALUE.
+  # A target, its day, a note or an owner as its flag takes it,
+  # NAME/MEASURE=VALUE.
   byMeasure =
     flag: name: values:
     lib.concatLists (
@@ -40,10 +41,49 @@ let
         "${name}/${measure}=${toString value}"
       ]) values
     );
+  # A real day of the calendar as YYYY-MM-DD, since code-health refuses any
+  # other, and a refused flag would stop it for every repository.
+  calendarDay = lib.types.addCheck (lib.types.strMatching "[0-9]{4}-[0-9]{2}-[0-9]{2}") (
+    text:
+    let
+      part = start: length: lib.toIntBase10 (builtins.substring start length text);
+      year = part 0 4;
+      month = part 5 2;
+      day = part 8 2;
+      leap = lib.mod year 4 == 0 && (lib.mod year 100 != 0 || lib.mod year 400 == 0);
+      february = if leap then 29 else 28;
+      lengths = [
+        31
+        february
+        31
+        30
+        31
+        30
+        31
+        31
+        30
+        31
+        30
+        31
+      ];
+    in
+    month >= 1 && month <= 12 && day >= 1 && day <= builtins.elemAt lengths (month - 1)
+  );
+  # A repository's set days, each for a measure it gives a target, since
+  # code-health refuses a day with none, which would stop it for all.
+  setDays =
+    name: repo:
+    let
+      untargeted = lib.filter (measure: !(repo.targets ? ${measure})) (lib.attrNames repo.setOn);
+    in
+    lib.throwIf (untargeted != [ ])
+      "code-health: ${name}'s setOn names ${lib.concatStringsSep ", " untargeted}, which its targets don't"
+      repo.setOn;
   judged = lib.concatLists (
     lib.mapAttrsToList (
       name: repo:
       byMeasure "--target" name repo.targets
+      ++ byMeasure "--set-on" name (setDays name repo)
       # systemd expands a % or $ in ExecStart, which a note's prose may hold.
       ++ byMeasure "--note" name (
         lib.mapAttrs (_: lib.replaceStrings [ "%" "$" ] [ "%%" "$$" ]) repo.notes
@@ -100,6 +140,14 @@ in
               long-files = 0;
             };
             description = "The most each measure should be, by its name; a measure left out is unjudged.";
+          };
+          setOn = lib.mkOption {
+            type = lib.types.attrsOf calendarDay;
+            default = { };
+            example = {
+              suppressions = "2026-11-30";
+            };
+            description = "The day a measure's target was set, by its name, as YYYY-MM-DD on the machine's own calendar, as its day records are named, so the records before it don't lower it: a target raised to a figure ruled on is held there, not read as past for the week before it. A measure named here needs a target, and a day that isn't on the calendar is refused when the machine is built.";
           };
           notes = lib.mkOption {
             # No control character nor backslash, since systemd unescapes a

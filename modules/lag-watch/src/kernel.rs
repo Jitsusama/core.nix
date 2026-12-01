@@ -273,6 +273,66 @@ pub fn available_mib(meminfo: &str) -> Option<u64> {
     Some(kib >> 10)
 }
 
+/// What io.cost says of the drive it paces, from the root cgroup's
+/// `io.stat`: the drive's `MAJ:MIN`, the drive time its model reckons
+/// spent, in microseconds since boot, and the rate it lets the drive run
+/// at, in percent, under 100 when it sees the drive missing its latency
+/// goal. Only the root's row holds these, and only for a drive io.cost
+/// paces.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Paced {
+    pub device: String,
+    pub usage_us: u64,
+    pub vrate: f64,
+}
+
+/// The drive io.cost paces in the root's `io.stat`, or none where it
+/// paces none.
+pub fn paced(io_stat: &str) -> Option<Paced> {
+    io_stat.lines().find_map(|line| {
+        let mut words = line.split_whitespace();
+        let device = words.next()?;
+        let (mut usage_us, mut vrate) = (None, None);
+        for word in words {
+            if let Some(n) = word.strip_prefix("cost.usage=") {
+                usage_us = n.parse().ok();
+            } else if let Some(n) = word.strip_prefix("cost.vrate=") {
+                vrate = n.parse().ok();
+            }
+        }
+        Some(Paced {
+            device: device.to_owned(),
+            usage_us: usage_us?,
+            vrate: vrate?,
+        })
+    })
+}
+
+/// A drive's reads completed and milliseconds spent reading, running
+/// totals from its own row of `/proc/diskstats`, so the drive itself is
+/// timed and never a layer over it, whose time holds io.cost's holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Reads {
+    pub reads: u64,
+    pub read_ms: u64,
+}
+
+/// The row of `diskstats` for `device`, a `MAJ:MIN`, or none where
+/// there's none.
+pub fn reads(diskstats: &str, device: &str) -> Option<Reads> {
+    let (major, minor) = device.split_once(':')?;
+    diskstats.lines().find_map(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.len() < 7 || fields[0] != major || fields[1] != minor {
+            return None;
+        }
+        Some(Reads {
+            reads: fields[3].parse().ok()?,
+            read_ms: fields[6].parse().ok()?,
+        })
+    })
+}
+
 /// A thread worth watching: a process by its name, and within it the
 /// threads named so, or its main thread for an empty name.
 #[derive(Clone, Debug, PartialEq, Eq)]

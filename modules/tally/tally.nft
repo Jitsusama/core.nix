@@ -1,0 +1,81 @@
+# The tally: what the machine's links carry, counted by kind at the firewall, each way.
+# A socket count sees each TCP connection's cgroup, but not UDP, nor what a virtual
+# machine or container sends through the machine, nor a connection that came and went
+# between two reads. Every packet on a link passes these hooks, so the kinds below add up
+# to all of a link's traffic each way: out, the five kinds ending _out and forwarded_out;
+# in, those ending _in and forwarded_in. Each chain counts at priority -400, before raw,
+# conntrack and the firewall, so a packet the firewall refuses is counted as it arrived.
+# The bytes are IP packets' lengths, so a link's own frame headers aren't in them, and
+# its driver may count a few per cent more. Three gaps more, none measured yet:
+# - A packet the kernel splits or joins for the card (GSO and GRO) is counted once,
+#   whole, so each segment's own IP and TCP headers are missing from bulk transfers.
+# - A packet a queue drops after the output hook, as the shaper's CAKE does, is counted
+#   but never sent; one dropped before the input hook, by the shaper's download queue on
+#   ingress or by prerouting's reverse-path filter, crossed the link but isn't counted.
+# - A forwarded packet is counted before the forward filters, so one they drop counts.
+# Nothing here drops, marks or delays a packet: each chain accepts everything.
+# The set vpns, of the VPNs' links by name, comes before this from nixos.nix.
+
+# Into a VPN's own link, as the programs inside it sent it, and out of it. These sit
+# beside the link totals rather than in them: the same bytes cross the link beneath
+# again, sealed, among the UDP.
+counter tunnelled_out { }
+counter tunnelled_in { }
+# This machine's own, on every link that leaves it. A VPN run by a root daemon, such as
+# WARP, seals its packets as root's UDP, so they are apart from UDP an account sends,
+# such as a browser's QUIC or a call. A kernel VPN's, such as WireGuard's, have no
+# socket and land in udp_out. An arriving packet's socket isn't known yet at the input
+# hook, so UDP in is one.
+counter tcp_out { }
+counter tcp_in { }
+counter udp_root_out { }
+counter udp_out { }
+counter udp_in { }
+counter icmp_out { }
+counter icmp_in { }
+counter other_out { }
+counter other_in { }
+# What the machine carries for its virtual machines and containers across a link that
+# leaves it: theirs going out, and what comes in for them. What they send into a VPN is
+# left to the sealed UDP the VPN sends for it.
+counter forwarded_out { }
+counter forwarded_in { }
+
+# The links that never leave the machine: loopback, and the bridges, taps and pairs
+# libvirt, Podman and Docker give their guests, so the machine talking to its own guests
+# isn't counted as traffic on the line.
+chain leaving {
+  type filter hook output priority -400; policy accept;
+  oifname { "lo", "virbr*", "vnet*", "tap*", "podman*", "veth*", "docker*", "br-*" } return
+  oifname @vpns counter name tunnelled_out return
+  meta l4proto tcp counter name tcp_out return
+  meta l4proto udp meta skuid 0 counter name udp_root_out return
+  meta l4proto udp counter name udp_out return
+  meta l4proto { icmp, ipv6-icmp } counter name icmp_out return
+  counter name other_out
+}
+
+chain arriving {
+  type filter hook input priority -400; policy accept;
+  iifname { "lo", "virbr*", "vnet*", "tap*", "podman*", "veth*", "docker*", "br-*" } return
+  iifname @vpns counter name tunnelled_in return
+  meta l4proto tcp counter name tcp_in return
+  meta l4proto udp counter name udp_in return
+  meta l4proto { icmp, ipv6-icmp } counter name icmp_in return
+  counter name other_in
+}
+
+# A guest's packet bound for a guest crosses no link, so only those with one side
+# outside are counted, by which side that is.
+chain through {
+  type filter hook forward priority -400; policy accept;
+  oifname @vpns return
+  iifname @vpns return
+  oifname { "virbr*", "vnet*", "tap*", "podman*", "veth*", "docker*", "br-*" } goto towards
+  counter name forwarded_out
+}
+
+chain towards {
+  iifname { "virbr*", "vnet*", "tap*", "podman*", "veth*", "docker*", "br-*" } return
+  counter name forwarded_in
+}

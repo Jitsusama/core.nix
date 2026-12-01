@@ -61,17 +61,29 @@ fn file(config: &Config) -> PathBuf {
     config.state.join("held.json")
 }
 
-/// What holds updates back now. A file that can't be read holds nothing
-/// back, as when nothing was ever held, but one that can't be parsed
-/// pauses, since it was written to hold something.
+/// Who a held file that couldn't be parsed is paused by: nobody, at 1970.
+pub(crate) const UNPARSED: By = By { uid: 0, at: 0 };
+
+/// What holds updates back now. No file holds nothing back, as when
+/// nothing was ever held, but one that can't be read or parsed pauses,
+/// since it was written to hold something.
 pub fn read(config: &Config) -> Held {
-    parsed(fs::read_to_string(file(config)).ok().as_deref())
+    read_as(fs::read_to_string(file(config)))
 }
 
-fn parsed(text: Option<&str>) -> Held {
+pub(crate) fn read_as(read: std::io::Result<String>) -> Held {
+    match read {
+        Ok(text) => parsed(Some(&text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => parsed(None),
+        // Read as text that won't parse, so it pauses and is told so.
+        Err(_) => parsed(Some("")),
+    }
+}
+
+pub(crate) fn parsed(text: Option<&str>) -> Held {
     match text {
         Some(text) => serde_json::from_str(text).unwrap_or_else(|_| Held {
-            paused: Some(By { uid: 0, at: 0 }),
+            paused: Some(UNPARSED),
             commits: Vec::new(),
         }),
         None => Held::default(),
@@ -137,6 +149,13 @@ pub fn changed(held: &mut Held, ask: &str, uid: u32, at: u64) -> Option<Result<S
         [HOLD | LIFT, ..] => Err(format!("`{HOLD}` and `{LIFT}` take one commit's full id")),
         _ => return None,
     };
+    // A hold written over a file that couldn't be parsed, as its notice
+    // asks, makes its pause the holder's, so the file isn't told as
+    // unreadable, with its holds lost, after they were held again. Any
+    // other ask leaves it told so, since nothing was held again.
+    if said.is_ok() && words.first() == Some(&HOLD) && held.paused == Some(UNPARSED) {
+        held.paused = Some(By { uid, at });
+    }
     Some(said.map(|()| said_of(held)))
 }
 
@@ -144,14 +163,38 @@ pub fn changed(held: &mut Held, ask: &str, uid: u32, at: u64) -> Option<Result<S
 /// holds now; none when the ask isn't one. An asker whose uid couldn't be
 /// read changes nothing, since what's held names who asked.
 pub fn ask(config: &Config, ask: &str, uid: Option<u32>) -> Option<Result<String, String>> {
-    let mut held = read(config);
-    let said = changed(&mut held, ask, uid.unwrap_or(u32::MAX), now())?;
+    let path = file(config);
+    let kept = over(fs::read_to_string(&path), ask, uid, now())?;
+    Some(kept.and_then(|(held, said)| write(config, &held).map(|()| said)))
+}
+
+/// What's held once `ask` by `uid` at `at` changes what `read` gave, and
+/// what it says holds now; none when `ask` isn't one. A file there that
+/// couldn't be read changes nothing, since writing over it would drop
+/// what it holds, unread and untold.
+pub(crate) fn over(
+    read: std::io::Result<String>,
+    ask: &str,
+    uid: Option<u32>,
+    at: u64,
+) -> Option<Result<(Held, String), String>> {
+    let unread = match &read {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Some(e.to_string()),
+        _ => None,
+    };
+    let mut held = read_as(read);
+    let said = changed(&mut held, ask, uid.unwrap_or(u32::MAX), at)?;
     if uid.is_none() {
         return Some(Err(
             "who asked couldn't be told, so nothing changed".to_owned()
         ));
     }
-    Some(said.and_then(|said| write(config, &held).map(|()| said)))
+    if let Some(e) = unread {
+        return Some(Err(format!(
+            "what's held couldn't be read ({e}), so nothing changed"
+        )));
+    }
+    Some(said.map(|said| (held, said)))
 }
 
 /// How what holds now begins, after anything the ask stopped, so an
@@ -188,6 +231,22 @@ pub fn said_of(held: &Held) -> String {
         "{paused}, and no head holding {} switches",
         commits.join(", ")
     )
+}
+
+/// Who paused updates and when, read back from a refusal's words, which
+/// `said_of` wrote: the follower runs as the account, and the state the
+/// pause is kept in is root's alone, so a refusal is all it hears of one.
+#[must_use]
+pub fn paused_by(why: &str) -> Option<By> {
+    let since = why
+        .split_once(&format!("{PAUSED} for the follower, since uid "))?
+        .1;
+    let (uid, rest) = since.split_once(" asked at ")?;
+    let at = rest.split(|c: char| !c.is_ascii_digit()).next()?;
+    Some(By {
+        uid: uid.parse().ok()?,
+        at: at.parse().ok()?,
+    })
 }
 
 /// Why no update the follower alone asked for may run now, if updates
@@ -440,6 +499,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_hold_over_a_file_that_wont_parse_keeps_its_pause_as_the_askers() {
+        let mut held = parsed(Some("{"));
+        let commit = "a".repeat(40);
+        changed(&mut held, &format!("hold {commit}"), 1000, 50)
+            .expect("hold is an ask")
+            .expect("a hold is kept");
+        assert_eq!(
+            held.paused,
+            Some(By { uid: 1000, at: 50 }),
+            "a hold made after the file broke left it paused by nobody, still told as unreadable"
+        );
+        for ask in ["pause", "lift ea720d0500112233445566778899aabbccddeeff"] {
+            let mut held = parsed(Some("{"));
+            let _said = changed(&mut held, ask, 1000, 50).expect("an ask");
+            assert_eq!(
+                held.paused,
+                Some(UNPARSED),
+                "{ask} over a file that broke made its lost holds untold"
+            );
+        }
+    }
+
+    #[test]
     fn a_pause_holds_until_resumed_and_keeps_who_asked_first() {
         let mut held = Held::default();
         let said = changed(&mut held, "pause", 1000, 10).expect("pause is an ask");
@@ -456,6 +538,31 @@ mod tests {
         );
         changed(&mut held, "resume", 1001, 30);
         assert_eq!(held.paused, None, "resume left updates paused");
+    }
+
+    #[test]
+    fn a_refusal_for_a_pause_says_who_paused_and_when() {
+        let mut held = Held::default();
+        changed(&mut held, "pause", 1000, 1_795_456_620);
+        let why = format!("the follower's ask is refused: {}", said_of(&held));
+        assert_eq!(
+            paused_by(&why),
+            Some(By {
+                uid: 1000,
+                at: 1_795_456_620
+            }),
+            "a pause's refusal didn't say who paused it and when"
+        );
+        assert_eq!(
+            paused_by(&said_of(&Held::default())),
+            None,
+            "updates that run read as paused"
+        );
+        assert_eq!(
+            paused_by("a call is on"),
+            None,
+            "a busy refusal read as a pause"
+        );
     }
 
     #[test]
@@ -510,6 +617,16 @@ mod tests {
             "a broken held file let updates run"
         );
         assert_eq!(parsed(None), Held::default(), "no held file held something");
+        assert_eq!(
+            read_as(Err(std::io::ErrorKind::NotFound.into())),
+            Held::default(),
+            "no held file held something"
+        );
+        assert_eq!(
+            read_as(Err(std::io::ErrorKind::PermissionDenied.into())).paused,
+            Some(UNPARSED),
+            "a held file that couldn't be read let updates run"
+        );
         let mut held = Held::default();
         changed(
             &mut held,
@@ -522,6 +639,30 @@ mod tests {
             parsed(Some(&text)),
             held,
             "what was kept didn't read back the same"
+        );
+    }
+
+    #[test]
+    fn an_ask_over_a_held_file_that_couldnt_be_read_changes_nothing() {
+        let denied = || Err(std::io::ErrorKind::PermissionDenied.into());
+        for ask in [
+            "resume",
+            "pause",
+            "hold ea720d0500112233445566778899aabbccddeeff",
+        ] {
+            assert!(
+                matches!(over(denied(), ask, Some(1000), 1), Some(Err(_))),
+                "`{ask}` wrote over a held file that couldn't be read"
+            );
+        }
+        assert!(
+            over(denied(), "update", Some(1000), 1).is_none(),
+            "an ask that changes nothing held was taken for one"
+        );
+        let gone = || Err(std::io::ErrorKind::NotFound.into());
+        assert!(
+            matches!(over(gone(), "pause", Some(1000), 1), Some(Ok((held, _))) if held.paused.is_some()),
+            "a pause with no held file yet wasn't kept"
         );
     }
 }

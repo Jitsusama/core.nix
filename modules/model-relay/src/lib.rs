@@ -1052,6 +1052,18 @@ struct Slot<S = SendRequest<Sent>> {
     kept: AtomicU64,
     opening: Mutex<()>,
     retired: Held<Option<Instant>>,
+    /// Which of its connections a reset last lost a request beneath, and
+    /// when the first of them heard it.
+    lost: Held<Option<(u64, Instant)>>,
+}
+
+/// An attempt to open a connection that failed: when its dial began, when
+/// it failed and why.
+#[derive(Clone, Copy)]
+struct Failed {
+    dialled: Instant,
+    when: Instant,
+    why: Unreachable,
 }
 
 /// How seldom a slot retires a connection for a reset, at most. One bad
@@ -1080,6 +1092,9 @@ struct Kept<S = SendRequest<Sent>> {
     number: u64,
     sender: S,
     tally: Arc<Tally>,
+    /// When its dial began, so a request its connection's reset lost goes
+    /// only on one dialled since the loss.
+    opened: Instant,
 }
 
 /// What a slot keeps of a connection: something to send down, which says
@@ -1328,12 +1343,25 @@ impl<S> Slot<S> {
             kept: AtomicU64::new(0),
             opening: Mutex::new(()),
             retired: Held::new(None),
+            lost: Held::new(None),
         }
     }
 
     /// The number the next connection opened in this slot is known by.
     fn next_number(&self) -> u64 {
         self.kept.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// When a reset of connection `number` beneath a request was first
+    /// heard: now for the first request it lost, and that same moment for
+    /// every other, so a burst lost together takes the one connection
+    /// the first began to dial, rather than each turning down the last.
+    fn lost_beneath(&self, number: u64) -> Instant {
+        let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
+        match *lost {
+            Some((was, when)) if was == number => when,
+            _ => lost.insert((number, Instant::now())).1,
+        }
     }
 }
 
@@ -1349,11 +1377,19 @@ impl<S: Sender> Slot<S> {
     }
 
     /// Keeps `sender` as this connection's, counted by `tally`.
+    #[cfg(test)]
     fn keep(&self, number: u64, sender: S, tally: Arc<Tally>) -> Kept<S> {
+        self.keep_from(Instant::now(), number, sender, tally)
+    }
+
+    /// Keeps `sender` as `keep` does, as opened when its dial began, at
+    /// `opened`.
+    fn keep_from(&self, opened: Instant, number: u64, sender: S, tally: Arc<Tally>) -> Kept<S> {
         let kept = Kept {
             number,
             sender,
             tally,
+            opened,
         };
         *self.open.lock().unwrap_or_else(PoisonError::into_inner) = Some(kept.clone());
         kept
@@ -1445,7 +1481,7 @@ pub struct Relay {
     slots: Vec<Slot>,
     next: AtomicUsize,
     /// When an attempt to open a connection last failed, and why.
-    failed: Held<Option<(Instant, Unreachable)>>,
+    failed: Held<Option<Failed>>,
     /// The relay's clock and the wall's when a request was last taken, a
     /// connection last asked for, or the machine last checked on for a
     /// sleep, to tell when it slept between.
@@ -1473,6 +1509,55 @@ pub struct Relay {
     /// When the origin last refused a body coded, so none is coded for
     /// `CODING_RESTS_FOR` after, unless it refused that body plain too.
     coding_refused: Held<Option<Instant>>,
+    /// Whether it has been told to send every body as it came.
+    plain: Arc<AtomicBool>,
+}
+
+/// What tells a relay to code plain bodies or to send every body as it
+/// came, taken before it serves, so it can be told while it does: a test
+/// of what coding saves is a pair of hours each way, and a flip here is no
+/// restart, which would send every agent past the relay as it drained.
+#[derive(Clone)]
+pub struct Plain(Arc<AtomicBool>);
+
+impl Plain {
+    /// Sets what it starts doing, and says so on its journal whichever it
+    /// is, so each start, a hand-over's or a restart's, names what it codes
+    /// and a build that says nothing of it is known to predate the telling;
+    /// `told` when it's what the build it took over from was told.
+    pub fn start(&self, plain: bool, told: bool) {
+        self.0.store(plain, Ordering::Relaxed);
+        let why = if told {
+            ", as the build it took over from was told"
+        } else {
+            ""
+        };
+        if plain {
+            eprintln!("model-relay: starts sending each body as it came, so none is coded{why}");
+        } else {
+            eprintln!("model-relay: starts coding plain JSON bodies{why}");
+        }
+    }
+
+    /// Whether it has been told to send every body as it came.
+    #[must_use]
+    pub fn sends_plain(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    /// Tells it to send every body as it came, or to code plain ones
+    /// again, and says so on its journal when that changes what it does,
+    /// so a test's edges are read rather than guessed.
+    pub fn set(&self, plain: bool) {
+        if self.0.swap(plain, Ordering::Relaxed) == plain {
+            return;
+        }
+        if plain {
+            eprintln!("model-relay: told to send each body as it came, so none is coded");
+        } else {
+            eprintln!("model-relay: told to code plain bodies again");
+        }
+    }
 }
 
 /// The sockets a relay answers: pi's, and the lend's when it's given one.
@@ -1550,7 +1635,15 @@ impl Relay {
             alone: AtomicU64::new(0),
             alone_now: Arc::new(Connections::default()),
             coding_refused: Held::new(None),
+            plain: Arc::new(AtomicBool::new(false)),
         })
+    }
+
+    /// What tells it, while it serves, to send every body as it came or to
+    /// code plain ones again; until told, it codes them.
+    #[must_use]
+    pub fn plain(&self) -> Plain {
+        Plain(Arc::clone(&self.plain))
     }
 
     /// What keeps it from leaving idle, for work it holds that no request
@@ -2098,7 +2191,10 @@ impl Relay {
                     .to_ascii_lowercase()
                     .starts_with("application/json")
             });
-        if !json || whole.len() < CODED_FROM || parts.headers.contains_key(header::CONTENT_ENCODING)
+        if !json
+            || whole.len() < CODED_FROM
+            || parts.headers.contains_key(header::CONTENT_ENCODING)
+            || self.plain.load(Ordering::Relaxed)
         {
             return None;
         }
@@ -2350,6 +2446,8 @@ impl Relay {
         let mut reset_on: Option<(usize, u64)> = None;
         // Whether that first failure was a goodbye's rather than a reset.
         let mut left_out = false;
+        // When its connection's reset lost it, if that was its first failure.
+        let mut lost: Option<Instant> = None;
         let mut down;
         let answered = loop {
             let (
@@ -2358,24 +2456,11 @@ impl Relay {
                     number,
                     mut sender,
                     tally,
+                    ..
                 },
             ) = match taken {
                 Ok(taken) => taken,
-                Err(why) => {
-                    let Some(was) = reset_on else {
-                        self.counts.failed.fetch_add(1, Ordering::Relaxed);
-                        let said = if lends {
-                            why.said_to_the_lend()
-                        } else {
-                            why.said()
-                        };
-                        return Err(NotCarried::Answered(Box::new(said)));
-                    };
-                    if lends && matches!(why, Unreachable::Unfit) {
-                        return Err(self.unfit_again());
-                    }
-                    return Err(self.not_sent_again(was, left_out, direct, lends));
-                }
+                Err(why) => return Err(self.none_to_take(why, reset_on, left_out, direct, lends)),
             };
             // Dropped while it waits for the answer, as when pi hangs up, it's
             // counted as cancelled here.
@@ -2391,14 +2476,10 @@ impl Relay {
                 }
             };
             // Gone to the origin, it's said as sent again, answered or not.
-            if let Some((was_at, was)) = reset_on
+            if let Some(was) = reset_on
                 && unread.is_none()
             {
-                let how = if left_out { "left out" } else { "reset" };
-                eprintln!(
-                    "model-relay: a request {how} on connection {was_at}.{was} is sent again on \
-                     connection {at}.{number}"
-                );
+                Relay::said_sent_again(was, left_out, (at, number));
             }
             match failed {
                 Ok(answer) => {
@@ -2425,9 +2506,10 @@ impl Relay {
                             // Reset already, it never goes back to the
                             // connection that reset it, which `sender`
                             // could hand it.
-                            taken = match reset_on {
-                                Some((at, number)) => self.another(at, number).await,
-                                None => self.sender_waited_on().await,
+                            taken = match (reset_on, lost) {
+                                (Some((at, _)), Some(lost)) => self.reopened(at, lost).await,
+                                (Some((at, number)), None) => self.another(at, number).await,
+                                (None, _) => self.sender_waited_on().await,
                             };
                         }
                         // Reset before its answer began, saying the origin
@@ -2449,12 +2531,48 @@ impl Relay {
                             request = sendable(parts, whole);
                             taken = self.another(at, number).await;
                         }
+                        // Lost with every other connection as the tunnel
+                        // under them reset, it goes once more, on one
+                        // opened since, as pi would send its 502 again.
+                        None if reset_on.is_none() && lost_with_the_tunnel(failed.error()) => {
+                            let since = *lost.insert(self.slots[at].lost_beneath(number));
+                            Relay::said_lost(&down);
+                            reset_on = Some((at, number));
+                            request = sendable(parts, whole);
+                            taken = self.reopened(at, since).await;
+                        }
                         _ => break Err(failed.into_error()),
                     }
                 }
             }
         };
         answered.map_err(|why| self.not_carried(&why, &down, reset_on, direct, lends))
+    }
+
+    /// What pi, or the lend's when it `lends`, is answered for a request
+    /// no connection would take for `why`: what that says, or, when it was
+    /// first reset or `left_out` on `reset_on`, what one not sent again is.
+    fn none_to_take(
+        &self,
+        why: Unreachable,
+        reset_on: Option<(usize, u64)>,
+        left_out: bool,
+        direct: &str,
+        lends: bool,
+    ) -> NotCarried {
+        let Some(was) = reset_on else {
+            self.counts.failed.fetch_add(1, Ordering::Relaxed);
+            let said = if lends {
+                why.said_to_the_lend()
+            } else {
+                why.said()
+            };
+            return NotCarried::Answered(Box::new(said));
+        };
+        if lends && matches!(why, Unreachable::Unfit) {
+            return self.unfit_again();
+        }
+        self.not_sent_again(was, left_out, direct, lends)
     }
 
     /// What the lend is answered for a request reset that met an origin it
@@ -2515,6 +2633,53 @@ impl Relay {
         });
         waiting.over();
         another
+    }
+
+    /// A connection slot `at` opened since `lost`, when a reset of the
+    /// connection beneath a request lost it, or why there's none. Never one
+    /// opened before, in the slot or beside it, which the same reset may be
+    /// ending: on 1 December two pushes of WARP's policy reset all 16
+    /// within 8 s, while those opened 6 s after the second held. A burst of
+    /// requests lost together shares the one opened for the first.
+    async fn reopened(&self, at: usize, lost: Instant) -> Result<(usize, Kept), Unreachable> {
+        let waiting = Uncounted::new(&self.counts);
+        let waited_from = Instant::now();
+        let _opening = self.slots[at].opening.lock().await;
+        let since = self.slots[at].sender().filter(|kept| kept.opened >= lost);
+        let failed = *self.failed.lock().unwrap_or_else(PoisonError::into_inner);
+        let reopened = match (since, failed) {
+            (Some(kept), _) => Ok((at, kept)),
+            // Only a dial begun since the loss says the origin is out of
+            // reach: one begun before may have died of the same reset.
+            (None, Some(failed)) if failed.when >= waited_from && failed.dialled >= lost => {
+                Err(failed.why)
+            }
+            (None, _) => self.open_now(at).await.map(|kept| (at, kept)),
+        };
+        waiting.over();
+        reopened
+    }
+
+    /// Says a request reset, or `left_out` of a goodbye, on slot `was_at`'s
+    /// connection `was` has gone again on slot `at`'s `number`.
+    fn said_sent_again((was_at, was): (usize, u64), left_out: bool, (at, number): (usize, u64)) {
+        let how = if left_out { "left out" } else { "reset" };
+        eprintln!(
+            "model-relay: a request {how} on connection {was_at}.{was} is sent again on \
+             connection {at}.{number}"
+        );
+    }
+
+    /// Says connection `at`'s `number` was reset beneath a request, in
+    /// words of its own: cadence counts "the origin reset" as the origin's
+    /// refusal, which this isn't, and the journal holds the tunnel's side.
+    fn said_lost((at, number, _, went): &Down) {
+        eprintln!(
+            "model-relay: connection {at}.{number} was reset beneath a request, its {} bytes \
+             handed over {:.1} s before; it goes once more, on a connection opened since",
+            went.bytes,
+            went.when.elapsed().as_secs_f64(),
+        );
     }
 
     /// What pi is answered for a request that went `down` a connection and
@@ -2649,10 +2814,10 @@ impl Relay {
             ForAgain::Closed => {}
         }
         let failed = *self.failed.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((when, why)) = failed
-            && when >= waited_from
+        if let Some(failed) = failed
+            && failed.when >= waited_from
         {
-            return Some(Err(why));
+            return Some(Err(failed.why));
         }
         Some(self.open_now(at).await.map(|kept| (at, kept)))
     }
@@ -2765,7 +2930,7 @@ impl Relay {
             .failed
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .is_some_and(|(when, _)| when.elapsed() < OPEN_BEHIND_AGAIN_AFTER);
+            .is_some_and(|failed| failed.when.elapsed() < OPEN_BEHIND_AGAIN_AFTER);
         if lately {
             return;
         }
@@ -2792,10 +2957,10 @@ impl Relay {
             return Ok(kept);
         }
         let failed = *self.failed.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((when, why)) = failed
-            && when >= waited_from
+        if let Some(failed) = failed
+            && failed.when >= waited_from
         {
-            return Err(why);
+            return Err(failed.why);
         }
         self.open_now(at).await
     }
@@ -2806,18 +2971,24 @@ impl Relay {
         let number = self.slots[at].next_number();
         let tally = Arc::new(Tally::of(at, number));
         let named = Named { at, number };
+        // Its dial's start, not its handshake's end, says when it opened,
+        // so one a reset lost a request beside is never taken as since.
+        let dialled = Instant::now();
         match self.connect(named).await {
             Ok((sender, tcp)) => {
-                let kept = self
-                    .probes
-                    .keep(named, &tcp, || self.slots[at].keep(number, sender, tally));
+                let kept = self.probes.keep(named, &tcp, || {
+                    self.slots[at].keep_from(dialled, number, sender, tally)
+                });
                 // The origin is back, so others may be opened behind.
                 *self.failed.lock().unwrap_or_else(PoisonError::into_inner) = None;
                 Ok(kept)
             }
             Err(why) => {
-                *self.failed.lock().unwrap_or_else(PoisonError::into_inner) =
-                    Some((Instant::now(), why));
+                *self.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(Failed {
+                    when: Instant::now(),
+                    dialled,
+                    why,
+                });
                 Err(why)
             }
         }
@@ -2950,6 +3121,27 @@ fn goes_once_more(why: &hyper::Error) -> bool {
 /// the request, isn't one to send again at once.
 fn goes_again(reason: h2::Reason) -> bool {
     [h2::Reason::REFUSED_STREAM, h2::Reason::PROTOCOL_ERROR].contains(&reason)
+}
+
+/// Whether a request failing with `why` was lost as the connection under
+/// it was reset, as WARP's tunnel resets every flow through it when its
+/// policy changes: never the origin's word, which comes as h2's reset or
+/// goodbye. A connection that fell with no word, or timed out, isn't
+/// taken for one, as an origin may end one so on purpose.
+fn lost_with_the_tunnel(why: &(dyn std::error::Error + 'static)) -> bool {
+    let mut beneath = Some(why);
+    while let Some(cause) = beneath {
+        if let Some(h2) = cause.downcast_ref::<h2::Error>() {
+            return h2
+                .get_io()
+                .is_some_and(|io| io.kind() == io::ErrorKind::ConnectionReset);
+        }
+        if let Some(io) = cause.downcast_ref::<io::Error>() {
+            return io.kind() == io::ErrorKind::ConnectionReset;
+        }
+        beneath = cause.source();
+    }
+    false
 }
 
 /// Whether a request failing with `why` failed for the relay's path to

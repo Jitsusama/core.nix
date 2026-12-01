@@ -33,7 +33,8 @@ fn starting() -> MutexGuard<'static, ()> {
 /// git as changed-checks asks it: where the repository is, the merge base
 /// with origin's main, with `older`, a commit origin's main holds, and with
 /// `unpushed`, one it doesn't, and no untracked files. Main's quarantine
-/// list is `quarantine.json`, once a test writes it. The working
+/// list is `quarantine.json`, once a test writes it, listed as `ls-tree
+/// -z` lists it, ended by a NUL. The working
 /// tree has a change in it, until a test writes `clean`, and then it's its
 /// commit; origin has that commit once a test writes `pushed`. A
 /// commit's tree is `tree`'s, or `basetree`; asked to verify it, as keeping
@@ -60,6 +61,10 @@ case "$1" in
           *) exit 1 ;;
         esac ;;
       ls-files) ;;
+      ls-tree)
+        if [ -e "$STAND_IN/quarantine.json" ]; then
+          printf 'tools/merge-net/quarantine.json\0'
+        fi ;;
       rev-parse)
         if [ "$4" = --verify ]; then
           commit="${5%%^*}"

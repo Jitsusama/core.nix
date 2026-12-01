@@ -60,7 +60,9 @@ onLinux {
           };
         in
         if found == [ ] then 0 else lib.toInt (lib.head pick) * scale.${suffix} or 0;
-      waited = seconds ".*/udevadm wait --timeout ([0-9]+)() .*" false (
+      # The unit's group is optional, never an empty (), since macOS's regex library
+      # refuses an empty group and the error stops a Mac evaluating every Linux check.
+      waited = seconds ".*/udevadm wait --timeout ([0-9]+)(s|min)? .*" false (
         services.ir-camera-loopback.serviceConfig.ExecStart.text or ""
       );
       allowed = seconds "JobRunningTimeoutSec=([0-9]+)(s|min)?" true (unit.text or "");

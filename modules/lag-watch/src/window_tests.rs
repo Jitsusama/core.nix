@@ -72,6 +72,82 @@ fn work_waiting_on_work_is_no_trouble() {
     assert!((mean - 20.0).abs() < 1e-9, "niri's mean wait is {mean} us");
 }
 
+#[test]
+fn a_window_keeps_his_own_apps_stall_beside_the_slices_only_with_app_read() {
+    let ends = |at: f64, probe: u64, his: u64| {
+        let mut s = snapshot(at, &[("app", group(probe + his, 0, 0))], 0, 0);
+        s.apps
+            .insert("call-under-load.service".into(), group(probe, 0, 0));
+        s.apps
+            .insert("app-com.google.Chrome-12.scope".into(), group(his, 0, 0));
+        s
+    };
+    // The test call waits 0.6 s of ten and his browser 0.2 s apart.
+    let w = between(
+        &ends(0.0, 0, 0),
+        &ends(10.0, 600_000, 200_000),
+        quiet_niri(),
+        1,
+        "sys",
+    );
+    assert_eq!(
+        (w.stalls["app"].cpu_some, w.stalls[his::APPS].cpu_some),
+        (8.0, 2.0),
+        "his own apps' stall wasn't kept beside the slice's, or held the test call's"
+    );
+    let unread = snapshot(10.0, &[], 0, 0);
+    assert!(
+        !between(&snapshot(0.0, &[], 0, 0), &unread, quiet_niri(), 1, "sys")
+            .stalls
+            .contains_key(his::APPS),
+        "his own apps' stall was kept with app.slice unread"
+    );
+}
+
+/// A snapshot at `at` with io.cost pacing `device`, `usage_us` used, and
+/// that drive's `reads` and `read_ms`.
+fn on_the_drive(at: f64, device: &str, usage_us: u64, reads: u64, read_ms: u64) -> Snapshot {
+    Snapshot {
+        at,
+        paced: Some(Paced {
+            device: device.to_owned(),
+            usage_us,
+            vrate: 90.0,
+        }),
+        reads: Some(Reads { reads, read_ms }),
+        ..Snapshot::default()
+    }
+}
+
+#[test]
+fn a_window_says_the_drive_s_reads_and_its_use() {
+    let then = on_the_drive(0.0, "259:0", 1_000_000, 4_000, 3_000);
+    // 10 s on: 12,000 reads in 9,600 ms, and 2.5 s of its time used.
+    let now = on_the_drive(10.0, "259:0", 3_500_000, 16_000, 12_600);
+    let w = between(&then, &now, quiet_niri(), 0, "gen");
+    assert_eq!(
+        w.drive,
+        Some(Drive {
+            reads: 12_000,
+            read_ms: 9_600,
+            used: 0.25,
+            vrate: 90.0
+        }),
+        "the drive's window was misread"
+    );
+    let moved = on_the_drive(10.0, "8:0", 3_500_000, 16_000, 12_600);
+    assert_eq!(
+        between(&then, &moved, quiet_niri(), 0, "gen").drive,
+        None,
+        "one drive's reads were taken from another's"
+    );
+    assert_eq!(
+        between(&Snapshot::default(), &now, quiet_niri(), 0, "gen").drive,
+        None,
+        "a drive read at one end only gave a window"
+    );
+}
+
 fn waiting_on_io(us: u64) -> Group {
     Group {
         io: Stall { some: us, full: 0 },

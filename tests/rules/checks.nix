@@ -2,6 +2,10 @@
 # lists, each a folder of a file an entry that waiting.nix reads, which
 # checks.nix gathers with every other folder's; README.md beside this says
 # what each rule holds.
+#
+# Long because commands-agree's list of every command it runs, with the
+# package each is built from, is most of it, and it stays one list until
+# issue #7793 gives each command a file of its own.
 {
   exampleLaptop,
   treefmtSettings,
@@ -116,6 +120,23 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     );
   };
 
+  # WCJQSG ruled suppressions a ratchet at 30 November's count, and repeated
+  # lines and VM tests' lines at 1 December's, under Joel's word against busy
+  # work, rather than paid back to earlier targets; a VM case moves to nested
+  # niri when it's itself the hurt, and its figure lowers with it. A
+  # change may not raise any above the figure here, so one that does is
+  # asked of its author at its own review, and raising a figure is an edit
+  # here its reviewer weighs. A change bringing one down lowers its figure
+  # to keep it; the check says to.
+  no-change-raises-a-held-count = self.lib.noChangeRaisesAHeldCount pkgs {
+    src = ../..;
+    held = {
+      duplicated-lines = 10761;
+      suppressions = 564;
+      vm-test-lines = 45513;
+    };
+  };
+
   # shellcheck's optional checks for a hidden failure, a set -e turned off,
   # an uppercase variable nothing sets and a case with no default find
   # faults, but too many scripts break them for treefmt to run them yet.
@@ -221,6 +242,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pineapple = pkgs.callPackage ../../modules/pineapple/package.nix { };
         recentFiles = pkgs.callPackage ../../modules/open-with/recent-files.nix { };
         clipboardDoor = pkgs.callPackage ../../modules/pi/clipboard-door/package.nix { };
+        quarantineList = pkgs.callPackage ../../modules/quarantine-list/programs/package.nix { };
         # A script whose help is in our shape, run as its module's wrapper
         # runs it: `before` sets what the wrapper sets, and `words` go ahead
         # of a person's, as the wrapper's own do. Only its help is asked.
@@ -330,6 +352,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           run0 = "run0";
           sudo = "sudo";
         };
+        starts-its-link = script "starts-its-link" ../../modules/mycelium/starts-its-link.sh { };
         swap-file-grows = script "swap-file-grows" ../../modules/disko/swap-file-grows.sh { };
         swayidle-away = script "swayidle-away" ../../modules/swayidle/away.sh { };
         swayimg-command = script "swayimg-command" ../../modules/swayimg/command.sh { };
@@ -451,6 +474,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         plymouth-waits = pkgs.callPackage ../../modules/plymouth/waits/package.nix { };
         processor-telemetry = pkgs.callPackage ../../modules/processor-telemetry/package.nix { };
         programs = pkgs.callPackage ../../modules/programs/package.nix { };
+        quarantine-at = quarantineList;
+        quarantine-holds = quarantineList;
         quests = pkgs.callPackage ../../modules/quests/package.nix { };
         quickshell-hands-over = import ../../modules/quickshell/hands-over.nix { inherit pkgs; };
         reader = pkgs.callPackage ../../modules/reader/package.nix { };

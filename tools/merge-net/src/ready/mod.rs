@@ -19,8 +19,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::apart::{
-    LISTS, apart, cases_apart, checks_apart, descriptions_apart, is_cases, is_prose, lines_apart,
-    prose_apart,
+    LISTS, apart, cases_apart, checks_apart, is_cases, is_prose, lines_apart, prose_apart,
 };
 
 /// Whether nix-offload's record for a commit holds a changed-checks run that
@@ -231,10 +230,9 @@ fn names(text: &str, file: &str, path: &str) -> bool {
             .is_some_and(|near| !folder.is_empty() && text.contains(&format!("./{near}")))
 }
 
-/// Whether `file`, which the branch shares with main, is a JSON file,
-/// check-descriptions.nix, a folder's checks.nix, a list of modules, a
-/// pytest file or a note in docs/, both changed `apart`, so it stands as
-/// two files would.
+/// Whether `file`, which the branch shares with main, is a JSON file, a
+/// folder's checks.nix, a list of modules, a pytest file or a note in
+/// docs/, both changed `apart`, so it stands as two files would.
 /// One naming a path either side renamed or deleted stays shared, as
 /// `shared` holds. `base` gives a file where the branch was checked from,
 /// and `checked` where it was checked at.
@@ -249,9 +247,7 @@ pub fn stands_apart(
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
     let checks = file == "checks.nix" || file.ends_with("/checks.nix");
-    let read: fn(&str, &str, &str, &str) -> bool = if file == "check-descriptions.nix" {
-        descriptions_apart
-    } else if file == "checks.nix" {
+    let read: fn(&str, &str, &str, &str) -> bool = if file == "checks.nix" {
         // The root's checks.nix gives checks and lists every folder's.
         |base, branch, main, head| {
             checks_apart(base, branch, main, head) || lines_apart(base, branch, main, head)

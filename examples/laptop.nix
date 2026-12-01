@@ -20,6 +20,7 @@ nixpkgs.lib.nixosSystem {
     core.nixosModules.guide
     core.nixosModules.inlyne
     core.nixosModules.mx-brio
+    core.nixosModules.tally
     core.nixosModules.update-to-main
     (
       { config, ... }:

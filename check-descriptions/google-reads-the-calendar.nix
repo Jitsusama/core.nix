@@ -1,0 +1,39 @@
+''
+  google reads the harness's Google account without writing its file, refreshes a stale token in
+  memory, is signed out by a refused sign-in until a new one, keeps what was heard while Google
+  can't be reached, tells the shell each meeting's times, answer, the one link it's joined by,
+  how many are on it besides Joel, each address once, and how its series repeats, asking each series only every five minutes and keeping its rule while
+  Google fails, and answers an invitation the shell asks it to, changing only Joel's own answer,
+  cancels a meeting only when Joel holds it, telling every guest, moves one through the calendar
+  Google lets him change it on, telling everyone asked, tells it the mail that wants Joel, newest
+  first, each asked for once, with who it went to, who was copied and whom a reply to all copies,
+  never Joel, its text, never an attachment's, and each file it carries, by its name, kind and
+  size, but what its HTML shows inline, fetching one only when asked, never to open one that runs,
+  into a folder only Joel reads or into Downloads, never over a file there, marking it read or
+  archiving it when asked, marking it unread again, mail read here wanting Joel again at once, and
+  the documents of each kind he looked at lately, his last first, asking Drive again only every
+  five minutes and keeping them while Drive fails, and Drive's own places, its Recent of every
+  kind, Starred, Shared with Me and the shared drives he hasn't hidden, each by its own search
+  and order with every figure a row shows and whether there's more, asked with the documents
+  and one failing costing the rest nothing, makes a Meet meeting for its link when asked,
+  only once Joel's sign-in grants Meet's scope, lists a Drive folder only when asked, the last
+  few asked each told, folders first, a shortcut as what it points at, leaving out what it
+  can't show and never asking of a folder no id names, and downloads a Drive file to open, pick
+  or save, Google's own kinds as their office program's file, never opening one that runs, one
+  to open or pick kept in the cache, readable only, and fetched again only once Drive changes
+  it, the copies handed out longest ago let go past their room, each
+  download asked lately told, and a file cut short leaving nothing behind, and sends what Joel
+  saves through the picker up to Drive once it's written and left a moment, a new file and then
+  new versions of it, never a second file for one it may not replace, saying which program
+  saved each as the picker named it, keeping each staged copy and letting go of those sent a
+  week ago, with what was kept beside them, and serves the same in the daemon interface, a record
+  for each meeting, mail, document and the account, a watch told them all and then only those a
+  change touched and those gone, of the kinds it watches, an act handed on as the old socket's
+  asks are, on the socket systemd hands it; and Calendar's, Documents' and Mail's rows and
+  drawers, read in the account's own vocabulary each apart, so one lacking a word serves none
+  and says so while the others serve on, say no word but the vocabulary's, a meeting's, a file's
+  or a mail's own and the clock's, sizes to three figures, and a documents watch hears its rows
+  and a drawer watch only the drawer a change touched, each place's rows spaced 1024 apart, one
+  row moving told alone, midway, as the rest keep their order; and google-people watches for
+  people the moment google's socket is made, past the wait it would otherwise back off to
+''

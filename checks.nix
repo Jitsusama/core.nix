@@ -414,11 +414,11 @@ let
       ;
   };
 
-  # What each check proves (check-descriptions.nix), each a sentence however
-  # its lines are wrapped.
-  descriptions = lib.mapAttrs (
-    _: text: lib.concatStringsSep " " (lib.splitString "\n" (lib.trim text))
-  ) (import ./check-descriptions.nix);
+  # What each check proves, a file of its own in check-descriptions/, each a
+  # sentence however its lines are wrapped, and what in the folder isn't one
+  # (tests/repository/descriptions.nix).
+  described = import ./tests/repository/descriptions.nix { inherit lib; } ./check-descriptions;
+  inherit (described) descriptions;
 
   # Every jitsusama.* option a Linux machine can set, NixOS's and
   # home-manager's, read from the two Linux examples, which between them
@@ -465,10 +465,11 @@ let
       unchecked = lib.subtractLists named (lib.attrNames descriptions);
       wrong =
         lib.optional (undescribed != [ ])
-          "these checks say nothing in check-descriptions.nix of what they prove: ${lib.concatStringsSep ", " undescribed}"
-        ++
-          lib.optional (unchecked != [ ])
-            "these descriptions in check-descriptions.nix name no check: ${lib.concatStringsSep ", " unchecked}";
+          "these checks say nothing in check-descriptions/ of what they prove: ${lib.concatStringsSep ", " undescribed}"
+        ++ lib.optional (
+          unchecked != [ ]
+        ) "these descriptions in check-descriptions/ name no check: ${lib.concatStringsSep ", " unchecked}"
+        ++ described.wrong;
       all =
         entries
         // lib.mapAttrs (_: here) (onLinux {
@@ -715,6 +716,7 @@ gather {
     ./modules/programs/checks.nix
     ./modules/prompt/checks.nix
     ./modules/qt/checks.nix
+    ./modules/quarantine-list/checks.nix
     ./modules/quests/checks.nix
     ./modules/quickshell/checks.nix
     ./modules/reader/checks.nix
@@ -747,6 +749,7 @@ gather {
     ./modules/system/checks.nix
     ./modules/systemd/checks.nix
     ./modules/systemd-networkd/checks.nix
+    ./modules/tally/checks.nix
     ./modules/tcp/checks.nix
     ./modules/terminal-kit/checks.nix
     ./modules/test-pace/checks.nix

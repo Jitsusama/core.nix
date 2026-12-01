@@ -16,20 +16,21 @@
 //! card's link is fading, and moves.rs has it give way at once.
 //!
 //! Each second's echo goes twice, once unmarked and once in Wi-Fi's video
-//! queue (echo.rs), and the chooser and the hours are handed the worse of
-//! the two classes' p50, of their p95s and of their losses, each taken
-//! apart, so a point holding a call's queue is passed over however fast
-//! its best effort. A video echo answered past its second counts as slow
-//! as it took and as lost, as a queue held for seconds answers late, in
-//! order, and only a held queue answers late. One never answered isn't
-//! weighed, and video's times aren't unless half its echoes were
-//! answered: a gateway that polices marked echoes does so through every
-//! access point alike, says nothing of the air, and leaves few answers to
-//! time. Which leaves a point dropping a call's queue in the air, rather
-//! than holding it, unseen by video, as by best effort wherever its own
-//! queue is spared; and a hold still on unseen until its answers come.
-//! The minute's line says best effort's own figures, and the video
-//! class's beside them, or that video went unmeasured.
+//! queue (echo.rs), and the chooser is handed best effort's figures alone,
+//! call or none, as the hours are (`learn_from`). Video is said each
+//! minute but never weighed, as no call of Joel's rides that queue: on 1
+//! Dec 2026, in a call, every one of the browser's sockets and the tunnel
+//! carrying them was unmarked, so the air saw best effort. Weighed, video
+//! only misled: on 30 Nov 2026 both of a mesh node's 5 GHz radios, heard
+//! at -36 and -44 dBm, held video echoes 1.8 to 4.1 s at p95 while best
+//! effort came back in 4 to 25 ms, and video alone sent the card off
+//! each, keeping it at -74 to -81 dBm on a radio that lost whole seconds
+//! of best effort three times in half an hour. A video echo answered past
+//! its second is said as slow as it took and as held, and video's times
+//! aren't said as timed unless half its echoes were answered, as a gateway
+//! that polices marked echoes leaves few answers to time. The minute's
+//! line says best effort's figures, and the video class's beside them, or
+//! that video went unmeasured.
 //!
 //! Long because its cases, near half of it, stay beside the private
 //! figures they prove one by one, as every module in wifid keeps them.
@@ -122,8 +123,7 @@ pub struct Video {
     pub echoes: usize,
     /// Of them, those answered, in time or late.
     pub answered: usize,
-    /// The answers' middle and slow end, a late one's at what it took.
-    pub p50: Option<Duration>,
+    /// The answers' slow end, a late one's at what it took.
     pub p95: Option<Duration>,
     /// The share of echoes sent that were answered past [`LOST`], in
     /// percent, as best effort's loss is a share of its echoes sent.
@@ -302,32 +302,19 @@ impl Measures {
         (lost, signal)
     }
 
-    /// The access point's figures over the span up to now, each the worse
-    /// class's, if anything was measured of it in it.
+    /// The access point's figures over the span up to now, in best effort,
+    /// if anything was measured of it in it.
     pub fn of(&self, point: &str, now: Instant) -> Option<Measured> {
-        self.figures(point, now, true, SPAN)
+        self.figures(point, now, SPAN)
     }
 
-    /// The access point's figures over the minute up to now alone, each
-    /// the worse class's, as a trial is judged early by single minutes
-    /// rather than spans of two.
+    /// The access point's figures over the minute up to now alone, as a
+    /// trial is judged early by single minutes rather than spans of two.
     pub fn minute_of(&self, point: &str, now: Instant) -> Option<Measured> {
-        self.figures(point, now, true, MINUTE)
+        self.figures(point, now, MINUTE)
     }
 
-    /// The access point's figures over the span up to now in best effort
-    /// alone, as logged, if anything was measured of it in it.
-    pub fn best_effort_of(&self, point: &str, now: Instant) -> Option<Measured> {
-        self.figures(point, now, false, SPAN)
-    }
-
-    fn figures(
-        &self,
-        point: &str,
-        now: Instant,
-        weighing_video: bool,
-        over: Duration,
-    ) -> Option<Measured> {
+    fn figures(&self, point: &str, now: Instant, over: Duration) -> Option<Measured> {
         let kept = self.points.get(point)?;
         let echoes: Vec<Echo> = within(&kept.echoes, now, over).collect();
         let counts: Vec<Counts> = within(&kept.counts, now, over).collect();
@@ -335,16 +322,8 @@ impl Measures {
             return None;
         }
         let (times, lost) = timed(&echoes);
-        let (mut p50, mut p95) = (percentile(&times, 50), percentile(&times, 95));
-        let mut lost = per_hundred(lost, echoes.len());
-        let video_echoes: Vec<Echo> = within(&kept.video, now, over).collect();
-        if let Some(video) = video(&video_echoes).filter(|_| weighing_video) {
-            lost = lost.max(video.held);
-            if video.timed() {
-                p50 = worse(p50, video.p50);
-                p95 = worse(p95, video.p95);
-            }
-        }
+        let (p50, p95) = (percentile(&times, 50), percentile(&times, 95));
+        let lost = per_hundred(lost, echoes.len());
         let (sent, retries, failed) = sent_since(&counts);
         let filled = filled(&counts);
         Some(Measured {
@@ -486,13 +465,11 @@ pub async fn follow(
                 keep_with_cards(&mut choosers, &joined, |card| state.borrow().has_card(card));
                 forget_the_forgotten(&mut learned, &state.borrow().saved_names());
                 for on in joined {
-                    let carried = measures.of(&on.point, now);
-                    let best = measures.best_effort_of(&on.point, now);
-                    let (Some(carried), Some(best)) = (carried, best) else {
+                    let Some(carried) = measures.of(&on.point, now) else {
                         continue;
                     };
                     let video = measures.video_of(&on.point, now);
-                    println!("<6>{}", said(&on, (&best, &carried), video, call));
+                    println!("<6>{}", said(&on, &carried, video, call));
                     let around = state.borrow().around(&on.card);
                     learn_from(&mut learned, &on, &carried, &around, (booted.since_boot(), hour));
                     let chooser = chooser_of(&mut choosers, &mut worse, &on, booted);
@@ -870,7 +847,7 @@ fn counted(station: &Station) -> Option<Counts> {
 
 /// Folds what the access point a card is on carried into what it's learned
 /// to carry at this hour, heard as loud as it's heard now, as of `booted`
-/// on the boot clock (`learn::booted`).
+/// on the boot clock (`learn::booted`), in best effort, as all is judged.
 fn learn_from(
     learned: &mut Learned,
     on: &Joined,
@@ -916,14 +893,9 @@ pub fn ms(time: Option<Duration>) -> String {
 /// An access point's figures, as logged: its gateway's in best effort,
 /// then in video, or that video went unmeasured where no video echo went,
 /// then the rest of what was measured, and whether a call was on.
-fn said(
-    on: &Joined,
-    (best, measured): (&Measured, &Measured),
-    video: Option<Video>,
-    call: bool,
-) -> String {
-    // A card whose video echoes don't go is judged by best effort alone,
-    // which is said each minute rather than once, hours back.
+fn said(on: &Joined, measured: &Measured, video: Option<Video>, call: bool) -> String {
+    // That a card's video echoes don't go is said each minute rather than
+    // once, hours back.
     let video = video.map_or("; video unmeasured".into(), |video| {
         format!(
             "; video {} at p95, {:.1}% of {} echoes answered past {} s, {} unanswered{}",
@@ -963,10 +935,10 @@ fn said(
          {frames}; signal {signal}{moving}{own}{}",
         on.card,
         on.point,
-        ms(best.p50),
-        ms(best.p95),
-        best.lost,
-        best.echoes,
+        ms(measured.p50),
+        ms(measured.p95),
+        measured.lost,
+        measured.echoes,
         if call { ", during a call" } else { "" },
     )
 }
@@ -1054,15 +1026,6 @@ fn timed(echoes: &[Echo]) -> (Vec<Duration>, usize) {
     (times, lost)
 }
 
-/// The slower of best effort's figure and video's. Best effort never
-/// answered stays unanswered, as slow as can be, however quick video.
-fn worse(best: Option<Duration>, video: Option<Duration>) -> Option<Duration> {
-    match (best, video) {
-        (Some(best), Some(video)) => Some(best.max(video)),
-        (best, _) => best,
-    }
-}
-
 /// What video echoes carried, if any were sent: their answers' times, a
 /// late one's at what it took, and the share of those sent that came
 /// late. One never answered is in no figure but the count of answers.
@@ -1085,7 +1048,6 @@ fn video(echoes: &[Echo]) -> Option<Video> {
     Some(Video {
         echoes: echoes.len(),
         answered: times.len(),
-        p50: percentile(&times, 50),
         p95: percentile(&times, 95),
         held: per_hundred(held, echoes.len()),
     })
@@ -1421,7 +1383,7 @@ pub(crate) mod tests {
             moving: Some(12),
             room: Some(286),
         };
-        let line = said(&joined(DESK), (&measured, &measured), None, true);
+        let line = said(&joined(DESK), &measured, None, true);
         assert!(
             line.ends_with("unread; moving 12 of 286 Mbit/s, during a call"),
             "what it moved, and of what, is why it keeps to a band: {line}"
@@ -1430,7 +1392,7 @@ pub(crate) mod tests {
             room: None,
             ..measured
         };
-        let line = said(&joined(DESK), (&unsaid, &unsaid), None, false);
+        let line = said(&joined(DESK), &unsaid, None, false);
         let alone = "unread; moving 12 Mbit/s";
         assert!(line.ends_with(alone), "no room: {line}");
     }
@@ -1448,7 +1410,7 @@ pub(crate) mod tests {
             moving: Some(52),
             room: Some(1200),
         };
-        let line = said(&joined(DESK), (&downloading, &downloading), None, false);
+        let line = said(&joined(DESK), &downloading, None, false);
         assert!(
             line.ends_with("moving 52 of 1200 Mbit/s, slowed by what it moves"),
             "why it stays is said: {line}"
@@ -1457,7 +1419,7 @@ pub(crate) mod tests {
             moving: Some(9),
             ..downloading
         };
-        let line = said(&joined(DESK), (&idle, &idle), None, false);
+        let line = said(&joined(DESK), &idle, None, false);
         assert!(line.ends_with("moving 9 of 1200 Mbit/s"), "idle: {line}");
     }
 
@@ -1520,11 +1482,9 @@ pub(crate) mod tests {
     fn a_minute_alone_holds_none_of_the_minute_before() {
         let start = Instant::now();
         let mut kept = Measures::default();
-        echoed(&mut kept, DESK, start, &[Some(5)]);
-        echoed_in_video(&mut kept, DESK, start, &[Some(500)]);
+        echoed(&mut kept, DESK, start, &[Some(500)]);
         let minute = start + Duration::from_secs(60);
         echoed(&mut kept, DESK, minute, &[Some(5)]);
-        echoed_in_video(&mut kept, DESK, minute, &[Some(5)]);
         let alone = kept
             .minute_of(DESK, minute)
             .expect("the minute was measured");
@@ -1536,12 +1496,12 @@ pub(crate) mod tests {
         assert_eq!(
             alone.p95,
             Some(ms(5)),
-            "and its held video says nothing of this one"
+            "and its slow echo says nothing of this one"
         );
         assert_eq!(
             (span.echoes, span.p95),
             (2, Some(ms(500))),
-            "the span holds both, video's too"
+            "the span holds both"
         );
     }
 
@@ -1675,39 +1635,31 @@ pub(crate) mod tests {
             room: None,
         };
 
-        let both = (&measured, &measured);
         assert_eq!(
-            said(&on, both, None, false),
+            said(&on, &measured, None, false),
             "wlan2 on 02:00:00:00:a4:00: gateway 5.1 ms at p50, 15.0 ms at p95, 0.0% of 120 \
              echoes lost; video unmeasured; 1.25 in 100 frames sent again, 0.00 lost; \
              signal -47 dBm",
             "one line says all of it, and that video went unmeasured"
         );
         assert!(
-            said(&on, both, None, true).ends_with("signal -47 dBm, during a call"),
+            said(&on, &measured, None, true).ends_with("signal -47 dBm, during a call"),
             "a call on is said, since the card stays put for it"
         );
         let video = Video {
             echoes: 120,
             answered: 118,
-            p50: Some(ms(640)),
             p95: Some(ms(2400)),
             held: 37.5,
         };
-        let folded = Measured {
-            p50: Some(ms(640)),
-            p95: Some(ms(2400)),
-            lost: 37.5,
-            ..measured.clone()
-        };
-        let line = said(&on, (&measured, &folded), Some(video), false);
+        let line = said(&on, &measured, Some(video), false);
         assert!(
             line.contains(
                 "gateway 5.1 ms at p50, 15.0 ms at p95, 0.0% of 120 echoes lost; video \
                  2400.0 ms at p95, 37.5% of 120 echoes answered past 1 s, 2 unanswered; \
                  1.25 in 100"
             ),
-            "best effort's own figures, then the video class's, for a call's path: {line}"
+            "best effort's own figures, then the video class's: {line}"
         );
         let policed = Video {
             answered: 10,
@@ -1715,7 +1667,7 @@ pub(crate) mod tests {
             held: 1.7,
             ..video
         };
-        let line = said(&on, both, Some(policed), false);
+        let line = said(&on, &measured, Some(policed), false);
         assert!(
             line.contains(
                 "; video 1500.0 ms at p95, 1.7% of 120 echoes answered past 1 s, \
@@ -1725,12 +1677,11 @@ pub(crate) mod tests {
         );
         let unanswered = Video {
             answered: 0,
-            p50: None,
             p95: None,
             held: 0.0,
             ..video
         };
-        let line = said(&on, both, Some(unanswered), false);
+        let line = said(&on, &measured, Some(unanswered), false);
         assert!(
             line.contains(
                 "; video none at p95, 0.0% of 120 echoes answered past 1 s, \
@@ -1758,38 +1709,35 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn an_access_point_holding_video_carries_as_its_video_does() {
-        // As a mesh node's 5 GHz point carried a card on 23 Nov 2026: best
-        // effort in 6 ms, video held near a second and past it, in order.
+    fn a_point_holding_video_carries_as_its_best_effort_does() {
+        // As Main Floor 5 GHz low carried the card at -36 dBm on 30 Nov
+        // 2026: best effort in 4 ms, video held for seconds, in order.
         let start = Instant::now();
         let mut kept = Measures::default();
-        echoed(&mut kept, DESK, start, &[Some(6); 4]);
+        echoed(&mut kept, DESK, start, &[Some(4); 4]);
         echoed_in_video(
             &mut kept,
             DESK,
             start,
-            &[Some(900), Some(1900), Some(800), Some(2400)],
+            &[Some(4100), Some(3800), Some(9), Some(4126)],
         );
         let now = start + Duration::from_secs(4);
-        let measured = kept.of(DESK, now);
-        let measured = measured.expect("an access point echoed through is measured");
-        assert_eq!(
-            measured.p95,
-            Some(ms(2400)),
-            "the held class's slow end, late"
-        );
-        assert_eq!(measured.p50, Some(ms(900)), "and its middle");
+        for (judged, by) in [
+            (kept.of(DESK, now), "the span"),
+            (kept.minute_of(DESK, now), "the minute"),
+        ] {
+            let judged = judged.expect("an access point echoed through is measured");
+            assert_eq!(judged.p95, Some(ms(4)), "{by} is best effort's");
+            assert!(judged.lost.abs() < 1e-9, "{by} lost none: {}", judged.lost);
+            assert_eq!(judged.echoes, 4, "{by} counts each second once");
+        }
+        let video = kept.video_of(DESK, now).expect("video was echoed");
+        assert_eq!(video.p95, Some(ms(4126)), "video's slow end is read, late");
         assert!(
-            (measured.lost - 50.0).abs() < 1e-9,
-            "the answers past a second count lost: {}",
-            measured.lost
+            (video.held - 75.0).abs() < 1e-9,
+            "its answers past a second read as held: {}",
+            video.held
         );
-        assert_eq!(measured.echoes, 4, "echoes count each second once");
-        let best = kept
-            .best_effort_of(DESK, now)
-            .expect("best effort was echoed");
-        assert_eq!(best.p95, Some(ms(6)), "best effort's own, as logged");
-        assert!(best.lost.abs() < 1e-9, "its loss its own: {}", best.lost);
     }
 
     #[test]
@@ -1848,7 +1796,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_queue_held_past_every_echo_s_wait_is_weighed_as_held() {
+    fn a_queue_held_past_every_echo_s_wait_reads_as_held_unweighed() {
         // Held longer than its second each time, every video echo first
         // counts lost, then answers late, as the held frames are let go.
         let start = Instant::now();
@@ -1860,14 +1808,18 @@ pub(crate) mod tests {
             start,
             &[Some(4900), Some(3900), Some(2900)],
         );
-        let measured = kept.of(DESK, start + Duration::from_secs(3));
-        let measured = measured.expect("an access point echoed through is measured");
-        assert_eq!(measured.p95, Some(ms(4900)), "as slow as it was held");
+        let now = start + Duration::from_secs(3);
+        let video = kept.video_of(DESK, now).expect("video echoes were sent");
+        assert_eq!(video.p95, Some(ms(4900)), "as slow as it was held");
         assert!(
-            (measured.lost - 100.0).abs() < 1e-9,
+            (video.held - 100.0).abs() < 1e-9,
             "every answer late: {}",
-            measured.lost
+            video.held
         );
+        let measured = kept.of(DESK, now);
+        let measured = measured.expect("an access point echoed through is measured");
+        assert_eq!(measured.p95, Some(ms(6)), "judged by best effort alone");
+        assert!(measured.lost.abs() < 1e-9, "none lost: {}", measured.lost);
     }
 
     #[test]
@@ -1901,9 +1853,10 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_point_holding_video_then_dropping_it_loses_what_it_held() {
+    fn a_point_holding_video_then_dropping_it_reads_as_held_unweighed() {
         // Held past a second and then dropped, most of it: too few
-        // answered to time, but each late answer is a held one.
+        // answered to time, but each late answer is a held one, and best
+        // effort loses none of it.
         let start = Instant::now();
         let mut kept = Measures::default();
         echoed(&mut kept, DESK, start, &[Some(5); 6]);
@@ -1913,13 +1866,16 @@ pub(crate) mod tests {
             start,
             &[Some(2500), Some(1500), None, None, None, None],
         );
-        let measured = kept.of(DESK, start + Duration::from_secs(6));
-        let measured = measured.expect("an access point echoed through is measured");
+        let now = start + Duration::from_secs(6);
+        let video = kept.video_of(DESK, now).expect("video echoes were sent");
         assert!(
-            (measured.lost - 100.0 / 3.0).abs() < 1e-9,
+            (video.held - 100.0 / 3.0).abs() < 1e-9,
             "two held of six sent: {}",
-            measured.lost
+            video.held
         );
+        let measured = kept.of(DESK, now);
+        let measured = measured.expect("an access point echoed through is measured");
+        assert!(measured.lost.abs() < 1e-9, "none lost: {}", measured.lost);
         assert_eq!(measured.p95, Some(ms(5)), "best effort's own slow end");
     }
 
@@ -1928,7 +1884,6 @@ pub(crate) mod tests {
         let answered = |echoes, answered| Video {
             echoes,
             answered,
-            p50: None,
             p95: None,
             held: 0.0,
         };
@@ -1946,36 +1901,14 @@ pub(crate) mod tests {
         let mut kept = Measures::default();
         echoed(&mut kept, DESK, start, &[Some(5); 4]);
         echoed_in_video(&mut kept, DESK, start, &[Some(1500), Some(7), None, None]);
-        let measured = kept.of(DESK, start + Duration::from_secs(4));
-        let measured = measured.expect("an access point echoed through is measured");
+        let video = kept.video_of(DESK, start + Duration::from_secs(4));
+        let video = video.expect("video echoes were sent");
         assert!(
-            (measured.lost - 25.0).abs() < 1e-9,
+            (video.held - 25.0).abs() < 1e-9,
             "one late of four sent: {}",
-            measured.lost
+            video.held
         );
-        assert_eq!(measured.p95, Some(ms(1500)), "held as long as it was");
-    }
-
-    #[test]
-    fn each_figure_is_the_worse_class_s_taken_apart() {
-        // Best effort steadily 20 ms, video quicker at its middle but
-        // slower at its end: neither class is worse at both.
-        let start = Instant::now();
-        let mut kept = Measures::default();
-        echoed(&mut kept, DESK, start, &[Some(20); 4]);
-        echoed_in_video(
-            &mut kept,
-            DESK,
-            start,
-            &[Some(5), Some(5), Some(5), Some(90)],
-        );
-        let measured = kept.of(DESK, start + Duration::from_secs(4));
-        let measured = measured.expect("an access point echoed through is measured");
-        assert_eq!(
-            (measured.p50, measured.p95),
-            (Some(ms(20)), Some(ms(90))),
-            "best effort's middle, video's slow end"
-        );
+        assert_eq!(video.p95, Some(ms(1500)), "held as long as it was");
     }
 
     #[test]
@@ -2039,7 +1972,7 @@ pub(crate) mod tests {
         assert_eq!(
             measured.p95,
             Some(ms(120)),
-            "the worse class is best effort"
+            "best effort's own, however quick video"
         );
         assert!(
             (measured.lost - 50.0).abs() < 1e-9,
@@ -2147,7 +2080,7 @@ pub(crate) mod tests {
         kept.counted(DESK, start + Duration::from_secs(60), counts(46_000, 0, 0));
         let measured = kept.of(DESK, start + Duration::from_secs(60));
         let measured = measured.expect("an access point counted on wasn't measured");
-        let line = said(&joined(DESK), (&measured, &measured), None, false);
+        let line = said(&joined(DESK), &measured, None, false);
 
         assert_eq!(
             measured.retried, None,
@@ -2175,7 +2108,7 @@ pub(crate) mod tests {
         );
         let measured = kept.of(DESK, start + Duration::from_secs(60));
         let measured = measured.expect("an access point counted on wasn't measured");
-        let line = said(&joined(DESK), (&measured, &measured), None, false);
+        let line = said(&joined(DESK), &measured, None, false);
 
         assert!(
             near(measured.retried, 0.0),

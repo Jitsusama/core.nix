@@ -16,6 +16,7 @@ import Quickshell
 import Quickshell.Services.Pipewire
 import QtQuick
 import "launcher" as Launcher
+import "launcher/Becoming.js" as Becoming
 import "launcher/Targets.js" as Targets
 
 ShellRoot {
@@ -62,6 +63,14 @@ ShellRoot {
 
         function toldNot(name, act, why) {
             notDone = notDone.concat([`${name} ${act}: ${why}`]);
+        }
+
+        // A refusal, with no row held becoming, is told by the name and act
+        // its source gave, decided by the launcher's own Becoming.refusal.
+        function becameNot(key, why, asked) {
+            const refusal = Becoming.refusal({}, key, asked);
+            if (refusal?.told)
+                toldNot(refusal.told.name, refusal.told.act, why);
         }
 
         function wants(source) {

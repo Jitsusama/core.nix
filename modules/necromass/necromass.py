@@ -131,6 +131,9 @@ EXIT
 # The line's own version, raised when a field changes what it means. The second gave `how`
 # the mycelium's words in place of `unknown`, and `end_reason` the reason none fits.
 VERSION = 2
+# What a pi host's command line runs: the harness's .mjs entry, or the .ts one a host
+# started before it.
+HOST_ENTRIES = (b"/scripts/pi-host.mjs", b"/scripts/pi-host.ts")
 # How a cell ended, in the mycelium's words.
 LANDED = "landed"
 SEPTUM = "septum"
@@ -282,6 +285,23 @@ def still_there(pid: int) -> bool:
     except OSError:
         return True
     return True
+
+
+def runs_a_host(line: bytes) -> bool:
+    """Say whether a command line is a pi host's: a node, its own flags, then a host's entry.
+
+    A node may be named for its version, as node22 is, so any program whose name begins
+    with node counts.
+
+    A unit gives each of node's flags its value after `=`, so the first word past them is the
+    program node runs; one that names the entry anywhere else, an editor's or a later
+    argument, runs no host.
+    """
+    program, *words = line.split(b"\0")
+    if not program.rsplit(b"/", 1)[-1].startswith(b"node"):
+        return False
+    script = next((word for word in words if not word.startswith(b"-")), b"")
+    return script.endswith(HOST_ENTRIES)
 
 
 def change(named: object) -> str | None:
@@ -621,10 +641,10 @@ class Standing:
         process = self.places.proc / str(pid)
         try:
             pi = (process / "comm").read_bytes().strip() == b"pi"
-            host = b"/scripts/pi-host.ts" in (process / "cmdline").read_bytes()
+            line = (process / "cmdline").read_bytes()
         except OSError:
             return False
-        return pi or (host and self.torn)
+        return pi or (self.torn and runs_a_host(line))
 
     def _lives(self, presence: object, record: object, last_write: float) -> bool:
         """Whether a session nothing says has ended may still be running."""

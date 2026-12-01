@@ -235,6 +235,10 @@ def test_a_card_whose_access_point_doesnt_answer_moves_to_another_of_its_network
         f"wpa_cli -i wlan2 set_network {lantern} priority {ranked}"
         " && systemctl stop lantern-two && systemctl start lantern"
     )
+    # The next subtest starts on the first, so this one ends there. Left
+    # mid-way back, the card's next look may not have heard the first yet,
+    # and a join from it takes the second (1 Dec 2026, twice in a row).
+    rejoined_unpicked(machine)
 
 
 # Comparing one access point's air with another's needs the card moved

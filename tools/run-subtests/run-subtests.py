@@ -19,8 +19,8 @@ With --there, all of it is built elsewhere: nix-offload builds the flake's
 which runs this same program on the check's driver there, and copies the
 pictures back. An nix-offload that can't take that runs it here.
 
-A check the net holds in quarantine on origin's main
-(tools/merge-net/quarantine.json) still runs, but its failure is said and
+A check the net holds in quarantine on origin's main (its own file in
+tools/merge-net/quarantine/, or the one file it was) still runs, but its failure is said and
 blocks nothing: the run exits 0. An entry naming subtests excuses only a run
 built elsewhere whose every failed subtest it names, as the net judges one.
 A test may have several entries, each owned by the PR that broke what it
@@ -87,10 +87,13 @@ SERVED = re.compile(
     r"`(?P<forget>nix-offload passed forget \S+)` has them run again"
 )
 
-# Where the net keeps its quarantine list, and the main it's read from, so a
-# branch can't quarantine its own failure.
-QUARANTINE = "tools/merge-net/quarantine.json"
+# The main the net's quarantine list is read from, so a branch can't
+# quarantine its own failure.
 MAIN = "refs/remotes/origin/main"
+# The program reading that list as every Rust reader does, with their rule
+# and their parser (modules/quarantine-list), which run-subtests.nix puts in
+# place of this word as it builds the tool, so no copy of either is kept here.
+QUARANTINE_AT = "@quarantineAt@"
 
 # A failed pytest test as a build's log says it, read as merge-net's
 # subtests.rs reads it: by its function's name, its parameters dropped,
@@ -490,33 +493,32 @@ def say_pictures(out: Path, check: str) -> None:
 def quarantined(flake: str, check: str) -> list[dict[str, object]]:
     """Give origin main's quarantine entries for the check, none when it holds none.
 
-    A gallery, `vm-a.gallery`, is held with its test. A repository without
-    the list, or without git, quarantines nothing, and a list that doesn't
-    read is said so and quarantines nothing either.
+    A gallery, `vm-a.gallery`, is held with its test. The list is read by
+    quarantine-at, as every Rust reader reads it, so a main without it
+    quarantines nothing, and a list that doesn't read, or a test's file the
+    net would refuse, is said so and quarantines nothing either, as the net
+    then holds none.
     """
     folder = "." if ":" in flake else flake
-    try:
-        # git is the person's own, found on the path, as nix is.
-        shown = subprocess.run(  # noqa: S603
-            # Reads main's quarantine list and nothing else.
-            ["git", "-C", folder, "show", f"{MAIN}:{QUARANTINE}"],  # noqa: S607
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-    except FileNotFoundError:
-        return []
-    if shown.returncode != 0:
-        return []
-    try:
-        entries: object = json.loads(shown.stdout)
-    except json.JSONDecodeError as error:
-        print(f"run-subtests: {QUARANTINE} on main doesn't read: {error}", file=sys.stderr)
-        return []
     test = check.split(".", maxsplit=1)[0]
+    try:
+        # quarantine-at is the tool's own, put in place as it builds.
+        read = subprocess.run(  # noqa: S603
+            [QUARANTINE_AT, folder, MAIN], check=False, capture_output=True, text=True
+        )
+    except OSError as error:
+        print(f"run-subtests: quarantine-at doesn't run: {error}", file=sys.stderr)
+        return []
+    if read.returncode != 0:
+        print(f"run-subtests: {read.stderr.strip()}", file=sys.stderr)
+        return []
+    # serde_json wrote it, so Python's json reads it as the net did.
+    entries: object = json.loads(read.stdout)
+    if not isinstance(entries, list):
+        return []
     return [
         cast("dict[str, object]", entry)
-        for entry in (entries if isinstance(entries, list) else [])
+        for entry in entries
         if isinstance(entry, dict) and entry.get("test") == test
     ]
 

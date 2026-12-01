@@ -10,7 +10,9 @@
 //! for cadence's hour to hold to the limits set for how loaded it may be;
 //! they never make trouble here.
 
-use crate::kernel::{CALLERS, Group, Sched, Stall, Thread};
+use crate::drive::{Drive, drive};
+use crate::his;
+use crate::kernel::{CALLERS, Group, Paced, Reads, Sched, Stall, Thread};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -46,6 +48,10 @@ pub struct Snapshot {
     pub groups: BTreeMap<String, Group>,
     /// The memory the kernel could give a program, in MiB, where it says.
     pub available_mib: Option<u64>,
+    /// The drive io.cost paces, by the root's io.stat, where it paces one.
+    pub paced: Option<Paced>,
+    /// That drive's reads, from its own row of /proc/diskstats.
+    pub reads: Option<Reads>,
     /// Each of app.slice's own units and scopes, by its name: what an app
     /// is to Joel isn't always what runs there, so a stall names its unit.
     pub apps: BTreeMap<String, Group>,
@@ -137,6 +143,23 @@ pub struct Stalls {
     pub memory_full: f64,
     pub io_some: f64,
     pub io_full: f64,
+}
+
+impl Stalls {
+    /// What the group `g` stalled since `old`, over `seconds`.
+    pub fn between(g: &Group, old: &Group, seconds: f64) -> Self {
+        let (cpu_some, cpu_full) = share(g.cpu, old.cpu, seconds);
+        let (memory_some, memory_full) = share(g.memory, old.memory, seconds);
+        let (io_some, io_full) = share(g.io, old.io, seconds);
+        Stalls {
+            cpu_some,
+            cpu_full,
+            memory_some,
+            memory_full,
+            io_some,
+            io_full,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -264,6 +287,11 @@ pub struct Window {
     /// MiB. Left out where it didn't say, and of windows written before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub available_mib: Option<u64>,
+    /// The drive io.cost paces, for cadence's hour to tell the drive slow
+    /// from work held back while it had room. Left out where none is
+    /// paced, and of windows written before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drive: Option<Drive>,
     pub niri: Answers,
     /// What counted as Joel waiting, in words.
     pub trouble: Vec<String>,
@@ -389,20 +417,7 @@ pub fn between(then: &Snapshot, now: &Snapshot, niri: Answers, ended: u64, syste
         let Some(old) = then.groups.get(name) else {
             continue;
         };
-        let (cpu_some, cpu_full) = share(g.cpu, old.cpu, seconds);
-        let (memory_some, memory_full) = share(g.memory, old.memory, seconds);
-        let (io_some, io_full) = share(g.io, old.io, seconds);
-        stalls.insert(
-            name.clone(),
-            Stalls {
-                cpu_some,
-                cpu_full,
-                memory_some,
-                memory_full,
-                io_some,
-                io_full,
-            },
-        );
+        stalls.insert(name.clone(), Stalls::between(g, old, seconds));
         // The machine keeps no memory of its own to lose, only stalls.
         if name == MACHINE {
             continue;
@@ -415,6 +430,10 @@ pub fn between(then: &Snapshot, now: &Snapshot, niri: Answers, ended: u64, syste
                 sock_throttled: g.sock_throttled.saturating_sub(old.sock_throttled),
             },
         );
+    }
+    if let Some(whole) = stalls.get("app") {
+        let his = his::apps(then, now, seconds, whole);
+        stalls.insert(his::APPS.to_owned(), his);
     }
     let (waits, call) = turns_waited(then, now);
     let work: f64 = WORK
@@ -434,6 +453,7 @@ pub fn between(then: &Snapshot, now: &Snapshot, niri: Answers, ended: u64, syste
         lowered: now.lowered.clone(),
         unwatched: now.unwatched.clone(),
         available_mib: now.available_mib,
+        drive: drive(then, now, seconds),
         niri,
         trouble: Vec::new(),
         worst: String::new(),

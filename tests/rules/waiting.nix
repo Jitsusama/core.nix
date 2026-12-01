@@ -12,8 +12,12 @@
 # many times it waits, above 0, and `points` one whose files each hold a set
 # of one name and the points it waits on, each as one set of them all. Each
 # refuses a file named for another entry, or holding another kind, saying
-# which, as it does anything in the folder but its note and its entries. A
-# refusal is a throw, which changed-checks reads as that one check broken.
+# which, as it does anything in the folder but its note and its entries, and
+# the list's old file come back beside the folder, as a rebase keeping a
+# change's edit to it would bring it: nothing reads it, so that edit would be
+# lost without a sound; it looks beside the folder it's given, so the folder
+# has to be a path in the tree, as checks.nix gives each. A refusal is a
+# throw, which changed-checks reads as that one check broken.
 { lib }:
 let
   # The file the entry `key` lives in.
@@ -23,24 +27,30 @@ let
   # or says it can't, and that value.
   entries =
     folder: keyOf:
-    lib.mapAttrsToList (
-      name: type:
-      let
-        where = "${baseNameOf folder}/${name}";
-        refuse = why: throw "${where} ${why}";
-        value = import (folder + "/${name}");
-        key = keyOf value refuse;
-        named = fileFor key;
-      in
-      if type != "regular" || !lib.hasSuffix ".nix" name then
-        refuse "isn't an entry: a waiting folder holds its README.md and a .nix file for each"
-      else if lib.hasInfix "+" key || lib.hasInfix "@" key then
-        refuse "holds ${key}, whose + or @ a file's name can't tell from a / or a space"
-      else if named != name then
-        refuse "holds ${key}, so it's named ${named}, where a change adding it again meets it"
-      else
-        { inherit key value; }
-    ) (lib.filterAttrs (name: _: name != "README.md") (builtins.readDir folder));
+    if builtins.pathExists (folder + ".nix") then
+      throw (
+        "${baseNameOf folder}.nix is back beside ${baseNameOf folder}/, and read by nothing: "
+        + "put each entry it changes in a file of ${baseNameOf folder}/ and delete it"
+      )
+    else
+      lib.mapAttrsToList (
+        name: type:
+        let
+          where = "${baseNameOf folder}/${name}";
+          refuse = why: throw "${where} ${why}";
+          value = import (folder + "/${name}");
+          key = keyOf value refuse;
+          named = fileFor key;
+        in
+        if type != "regular" || !lib.hasSuffix ".nix" name then
+          refuse "isn't an entry: a waiting folder holds its README.md and a .nix file for each"
+        else if lib.hasInfix "+" key || lib.hasInfix "@" key then
+          refuse "holds ${key}, whose + or @ a file's name can't tell from a / or a space"
+        else if named != name then
+          refuse "holds ${key}, so it's named ${named}, where a change adding it again meets it"
+        else
+          { inherit key value; }
+      ) (lib.filterAttrs (name: _: name != "README.md") (builtins.readDir folder));
 
   # A folder whose files each hold a set of one entry, whose value `fits`
   # says is the `kind` its list holds, as one set of them all.

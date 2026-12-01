@@ -5653,6 +5653,7 @@ Scope {
     // it teaches the find nothing and starts no act's trace, as d from
     // the rows doesn't; Return's acts from the line still do both.
     function commandActs(acts) {
+        actsBegun += 1;
         for (const act of acts) {
             if (typeof act.undo === "function")
                 Operators.doing(act)();
@@ -6666,12 +6667,17 @@ Scope {
         refreshed(from, "a row becoming");
     }
 
-    // Its source wouldn't do what the row was to become, saying why in its
-    // own words, or "" for no word yet.
-    function becameNot(key, why) {
-        const one = becoming[key];
-        if (one)
-            takenBack(one, why);
+    // Its source wouldn't do what was asked of its row `key`, saying why in
+    // its own words, or "" for no word yet. A row held becoming is taken
+    // back; one held nowhere is said by `asked`, { name, act }, as its source
+    // gives them, rather than dropped: a timer's Pause refused was never
+    // said (Becoming.js's refusal).
+    function becameNot(key, why, asked) {
+        const refusal = Becoming.refusal(becoming, key, asked);
+        if (refusal?.held)
+            takenBack(refusal.held, why);
+        else if (refusal?.told)
+            toldNot(refusal.told.name, refusal.told.act, why);
     }
 
     function takenBack(one, why) {
@@ -6686,11 +6692,8 @@ Scope {
     // open, else as it next opens, as an act that shut it is told.
     function toldNot(name, act, why) {
         walkRefused(why);
-        const words = Words.field.becoming ?? {};
-        const what = (why === "" ? words.late : words.refused) ?? "";
-        toldThat(what.replace("{object}", name)
-            .replace("{did}", Becoming.did(words.did, act, words.done ?? "")),
-            why === "" ? words.noAnswer ?? "" : why);
+        const said = Becoming.notDone(Words.field.becoming, name, act, why);
+        toldThat(said.what, said.why);
     }
 
     // That `what` wasn't done, and `why`, said as toldNot says it: the failed
@@ -6703,7 +6706,14 @@ Scope {
     function toldBeside(what, why) {
         tellBeside(failedTold(what, why), true, what);
     }
+    // A failure outranks an operator's word, which the foot says ahead of
+    // what's said (foot.toldNow): a d, u or line whose act is refused, as
+    // it runs or later, shows the refusal rather than its done word: one
+    // said as it runs leaves operatorTells silent for that act (failedFor),
+    // and one said later clears the word.
     function failedTold(what, why) {
+        operatorSaid = null;
+        failedFor = actsBegun;
         return Becoming.told({ mark: Theme.glyph.failed, what, why },
             { what: Theme.alert, why: Theme.muted });
     }
@@ -8257,6 +8267,11 @@ Scope {
     // copy.
     property var operatorSaid: null
     property int operatorSaidFor: -1
+    // The d, u, Ctrl+R or line's acts under way, counted as each begins,
+    // and the one a failure was last said during, whose done word goes
+    // unsaid; a failure said between acts holds back none.
+    property int actsBegun: 0
+    property int failedFor: -1
     // The rows y just copied, by their place, flashed for the key timing's
     // yank-flash as his Neovim's on_yank flashes a yank.
     property var flashing: ({})
@@ -8281,7 +8296,16 @@ Scope {
 
     // What's done, and how to take it back, in the success colour until the
     // next key, as the spec's "3 done \u00b7 u brings them back".
+    // An act begun outside d, u, Ctrl+R and a line, whose done word comes
+    // later, as Sound's send says where a program went once it's there:
+    // a failure said before it holds back none of its word.
+    function actBegins() {
+        actsBegun += 1;
+    }
+
     function operatorTells(word) {
+        if (failedFor === actsBegun)
+            return;
         operatorSaid = [Theme.glyph.done, word, Theme.success];
         operatorSaidFor = prompt.keysTaken;
     }
@@ -8344,6 +8368,7 @@ Scope {
         }
         rowChanges = back.history;
         const entries = [].concat(...back.moved);
+        actsBegun += 1;
         for (const entry of entries)
             entry.undo();
         changedRow();
@@ -8361,6 +8386,7 @@ Scope {
         }
         rowChanges = again.history;
         const entries = [].concat(...again.moved);
+        actsBegun += 1;
         for (const entry of entries)
             entry.redo();
         changedRow();
@@ -8637,6 +8663,7 @@ Scope {
         // What can be put back is kept for u; where all of it can, the
         // foot says so until the next key.
         const doing = () => {
+            actsBegun += 1;
             for (const action of actions)
                 Operators.doing(action)();
             if (changedBy(actions) === actions.length)

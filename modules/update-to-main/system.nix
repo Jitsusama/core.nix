@@ -538,9 +538,13 @@ in
       default = null;
       description = ''
         The command the follower runs, as its account, to tell its person
-        the machine can't update: once for heads that fail, and for a
-        refusal only a person's ask gets past, never for being busy. Why
-        is given after its own arguments. None to only log it.
+        the machine can't update: once for heads that fail, for a refusal
+        only a person's ask gets past, never for being busy, and for a
+        pause once it's a day old, or at once when the file keeping what's
+        held can't be read, then again each week it stands and afresh
+        after an update goes through. Why is given after its own
+        arguments. NixOS sends a desktop notice, a Mac its own; none to
+        only log it.
       '';
     };
     health = mkOption {

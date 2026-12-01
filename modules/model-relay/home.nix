@@ -86,6 +86,8 @@ let
     config.systemd.user.systemctlPath
     "--unit"
     "model-relay-agents.service"
+    "--coding"
+    (if cfg.codesBodies then "on" else "off")
     "--connections"
     (toString connections)
     "--drain-within"
@@ -107,6 +109,26 @@ in
     description = ''
       The https origin pi's model requests go to, which the relay forwards
       to and nothing else: a request naming any other host is refused.
+    '';
+  };
+
+  options.jitsusama.model-relay.codesBodies = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether the relay codes a plain JSON body with zstd before it goes
+      up, as pi codes its own; the node's lend sends its bodies plain. Set
+      false, every body goes as it came. While it serves, it can be told
+      either way with no restart, for a test's on and off hours:
+      `systemctl --user kill --kill-whom=main -s SIGUSR1
+      model-relay-agents.service` sends every body as it came, SIGUSR2
+      codes them again, and its journal says each change. A build from
+      before either signal was heard has no word for them and is ended by
+      one, cutting every answer in hand, so flip only a relay whose journal
+      said at its start that it "starts coding" or "starts sending". A
+      switch's hand-over keeps what it was told while this setting stays as
+      it was; a changed setting, a restart, or a start after it left idle
+      begins as this says, and says which.
     '';
   };
 

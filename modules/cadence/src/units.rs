@@ -468,7 +468,7 @@ pub fn read_from(journal: &str, at: i64, now: bool, runtime: Option<&Path>) -> R
         if let Some(name) = name.and_then(|n| n.strip_suffix(".sock")) {
             read.daemons.push(Daemon {
                 name: name.to_owned(),
-                answer: ask(&path),
+                answer: ask(&path, WAIT),
             });
         }
     }
@@ -497,28 +497,46 @@ pub fn last_error(unit: &str) -> Option<String> {
     Some(line.chars().take(200).collect())
 }
 
+/// How long a daemon's socket is waited on for each try.
+const WAIT: Duration = Duration::from_secs(3);
+
 /// Asks a daemon's socket how it stands, as daemon-serve answers any
-/// client, waiting three seconds at most.
-fn ask(socket: &Path) -> Answer {
-    let asked = (|| -> io::Result<String> {
+/// client, waiting `wait` at most, and once more when that try gets no
+/// answer in time: a daemon its socket starts on the first ask, as
+/// pi-verbs is after five idle minutes, took 4 s to first answer under
+/// memory pressure on 1 December and read as silent (85PKB2 e5f1c0ef).
+fn ask(socket: &Path, wait: Duration) -> Answer {
+    match ask_once(socket, wait) {
+        Err(err) if timed_out(&err) => said(ask_once(socket, wait)),
+        first => said(first),
+    }
+}
+
+fn timed_out(err: &io::Error) -> bool {
+    matches!(
+        err.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+    )
+}
+
+fn ask_once(socket: &Path, wait: Duration) -> io::Result<String> {
+    (|| -> io::Result<String> {
         let mut stream = UnixStream::connect(socket)?;
-        stream.set_read_timeout(Some(Duration::from_secs(3)))?;
-        stream.set_write_timeout(Some(Duration::from_secs(3)))?;
+        stream.set_read_timeout(Some(wait))?;
+        stream.set_write_timeout(Some(wait))?;
         stream.write_all(b"{\"id\":1,\"ask\":\"health\"}\n")?;
         let mut line = String::new();
         BufReader::new(stream).read_line(&mut line)?;
         Ok(line)
-    })();
+    })()
+}
+
+fn said(asked: io::Result<String>) -> Answer {
     match asked {
         Ok(line) if !line.trim().is_empty() => answer(&line),
         Ok(_) => Answer::Silent("it hung up without answering".to_owned()),
-        Err(err)
-            if matches!(
-                err.kind(),
-                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-            ) =>
-        {
-            Answer::Silent("no answer within three seconds".to_owned())
+        Err(err) if timed_out(&err) => {
+            Answer::Silent("no answer within three seconds, twice".to_owned())
         }
         Err(err) => Answer::Silent(err.to_string()),
     }
@@ -1409,6 +1427,43 @@ mod tests {
             spans.map(seconds),
             [Some(1), Some(2), Some(90), Some(0), None, None, None],
             "a restart delay as systemctl show writes it was misread"
+        );
+    }
+
+    /// A socket whose first `silent` connections are held open unanswered,
+    /// as a daemon still starting holds them, and whose next is answered.
+    fn socket_answering_after(silent: usize) -> (tempfile::TempDir, std::path::PathBuf) {
+        let folder = tempfile::tempdir().expect("no folder for the socket");
+        let path = folder.path().join("d.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&path).expect("no socket");
+        std::thread::spawn(move || {
+            let mut held = Vec::new();
+            for stream in listener.incoming().flatten() {
+                if held.len() < silent {
+                    held.push(stream);
+                    continue;
+                }
+                let mut stream = stream;
+                let _ = stream.write_all(b"{\"state\":\"answering\"}\n");
+            }
+        });
+        (folder, path)
+    }
+
+    #[test]
+    fn a_daemon_its_socket_is_starting_is_asked_once_more() {
+        let wait = Duration::from_secs(1);
+        let (_kept, path) = socket_answering_after(1);
+        assert_eq!(
+            ask(&path, wait),
+            Answer::Answered(Vec::new()),
+            "a daemon slow to its first answer read as silent"
+        );
+        let (_kept, path) = socket_answering_after(2);
+        assert_eq!(
+            ask(&path, wait),
+            Answer::Silent("no answer within three seconds, twice".to_owned()),
+            "a daemon silent on both tries wasn't read silent"
         );
     }
 }

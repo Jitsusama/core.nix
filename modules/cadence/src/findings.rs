@@ -296,7 +296,7 @@ pub fn owner_of(key: &str, owners: &BTreeMap<String, String>) -> Option<String> 
 /// restarted with no ready line, whoever holds the unit as the unit
 /// watch asks (holders.rs), so one unit has one holder wherever it's
 /// found.
-fn holder(
+pub(crate) fn holder(
     key: &str,
     owners: &BTreeMap<String, String>,
     known: &BTreeSet<String>,

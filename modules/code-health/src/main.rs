@@ -48,9 +48,18 @@
 //! line and once for each mention, and each line listed more often than
 //! it's found, so the list only shrinks (tree.rs). The same rule then
 //! counts each hour and holds each change.
+//!
+//!     code-health held TREE MEASURE=FIGURE...
+//!
+//! holds each measure named at its figure at a change, for a count ruled
+//! a ratchet: it fails naming each counted above its figure in the folder
+//! TREE, so the change raising it is asked of its author at review, and
+//! says each under its figure, so the figure is lowered to keep it
+//! (held.rs).
 
 mod attributes;
 mod git;
+mod held;
 mod hour;
 mod lints;
 mod measure;
@@ -79,6 +88,24 @@ use terminal_kit::{Context, Exit, Failure, Help, Pen, Room, layout};
 /// The merges timed: those of the last day, so an hour's few merges don't
 /// swing their medians.
 const DAY: i64 = 24 * 60 * 60;
+/// How far back a day of a few merges reads its newest
+/// `merges::FEWEST_READ`, so one doesn't stand for the day and none long
+/// gone still speaks.
+const WEEK: i64 = 7 * DAY;
+
+/// The merges `repo` is timed by: the last day's, or a day of few's newest
+/// `merges::FEWEST_READ` of the last week.
+fn merged(repo: &options::Repo) -> Result<Vec<merges::Merged>, String> {
+    let now = Timestamp::now().as_second();
+    let (since, back) = (now - DAY, now - WEEK);
+    git::merged(
+        &repo.checkout,
+        &repo.reference,
+        since,
+        back,
+        merges::FEWEST_READ,
+    )
+}
 
 /// How a figure is said to a person, by its measure: those of the day's
 /// merges are medians, and one of them is minutes.
@@ -107,6 +134,10 @@ fn help() -> Help {
         "code-health stale ~/src/core.nix waiting.txt",
         "fails on a comment naming a path that's gone, but those waiting",
     )
+    .example(
+        "code-health held tracked/ duplicated-lines=10761",
+        "fails on a count above its figure, over a copy of the tracked files",
+    )
     .option(
         "--repo NAME=CHECKOUT",
         "a repository to read, by the name cadence says",
@@ -132,7 +163,42 @@ fn help() -> Help {
     .exit(Exit::NotFound, "no repository could be read")
     .exit(
         Exit::Refused,
-        "stale: a comment names what's gone, or the list what's back",
+        "stale: a comment names what's gone, or the list what's back; \
+         held: a count is above its figure",
+    )
+}
+
+/// `code-health held TREE MEASURE=FIGURE...`: each measure counted in
+/// `tree` above the figure it's held at said and failed on, and each
+/// under it said, so its figure is lowered.
+fn held_counts(context: &Context, tree: &str, given: &[String]) -> Result<(), Failure> {
+    let given = held::given(given)
+        .map_err(|what| Failure::new(Exit::Usage, what).try_this("code-health --help"))?;
+    let (paths, files) = tree::files(Path::new(tree))
+        .map_err(|what| Failure::new(Exit::NotFound, "the tree couldn't be read").because(what))?;
+    let health = measure::measure(&paths, &files, &git::roots(&[]));
+    let judged = held::judge(&health.figures, &given)
+        .map_err(|what| Failure::new(Exit::Usage, what).try_this("code-health --help"))?;
+    let said: Vec<&str> = judged
+        .raised
+        .iter()
+        .chain(&judged.fallen)
+        .map(String::as_str)
+        .collect();
+    if !said.is_empty() {
+        // Said as lines, each ended, so a refusal after them starts its own.
+        let mut said = said.join("\n");
+        said.push('\n');
+        context.say(&said).map_err(|error| {
+            Failure::new(Exit::Failed, "the answer couldn't be said").because(error.to_string())
+        })?;
+    }
+    if judged.raised.is_empty() {
+        return Ok(());
+    }
+    Err(
+        Failure::new(Exit::Refused, "a count is above the figure it's held at")
+            .because("each is named above"),
     )
 }
 
@@ -213,11 +279,19 @@ fn stray_owners(
     stray.into_iter().map(str::to_owned).collect()
 }
 
+/// What a mode run over one change's tree says, `stale` or `held`, or
+/// `None` when the words given name neither, so they're the hourly read's.
+fn change_mode(context: &Context) -> Option<Result<(), Failure>> {
+    match context.args.as_slice() {
+        [mode, tree, waiting] if mode == "stale" => Some(stale_held(context, tree, waiting)),
+        [mode, tree, given @ ..] if mode == "held" => Some(held_counts(context, tree, given)),
+        _ => None,
+    }
+}
+
 fn run(context: &Context) -> Result<(), Failure> {
-    if let [mode, tree, waiting] = context.args.as_slice()
-        && mode == "stale"
-    {
-        return stale_held(context, tree, waiting);
+    if let Some(said) = change_mode(context) {
+        return said;
     }
     let (repos, into) = options::parse(&context.args)
         .map_err(|what| Failure::new(Exit::Usage, what).try_this("code-health --help"))?;
@@ -238,8 +312,7 @@ fn run(context: &Context) -> Result<(), Failure> {
                     let _ = context.tell("caution", "warning", &said);
                 });
                 if repo.under.is_empty() {
-                    let since = Timestamp::now().as_second() - DAY;
-                    match git::merged(&repo.checkout, &repo.reference, since) {
+                    match merged(repo) {
                         Ok(merged) => {
                             if let Some((figure, named)) = merges::edit_to_merge(&merged) {
                                 health.figures.insert("edit-to-merge", figure);
@@ -504,23 +577,28 @@ fn earlier_counts(into: &Path, date: &str) -> Option<serde_json::Value> {
 }
 
 /// The newest `hour::DAYS` records of the day's figures, today's among
-/// them, oldest first; one that can't be read is left out.
-fn newest_days(into: &Path) -> Vec<serde_json::Value> {
+/// them, oldest first, each with its day; one that can't be read is left
+/// out.
+fn newest_days(into: &Path) -> Vec<(jiff::civil::Date, serde_json::Value)> {
     let Ok(entries) = fs::read_dir(into) else {
         return Vec::new();
     };
-    let mut dated: Vec<String> = entries
+    let mut dated: Vec<(jiff::civil::Date, String)> = entries
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|file| {
-            file.strip_suffix(".json")
-                .is_some_and(|day| jiff::civil::Date::strptime("%Y-%m-%d", day).is_ok())
+        .filter_map(|file| {
+            let day = file.strip_suffix(".json")?;
+            let day = jiff::civil::Date::strptime("%Y-%m-%d", day).ok()?;
+            Some((day, file))
         })
         .collect();
     dated.sort();
     let newest = &dated[dated.len().saturating_sub(hour::DAYS)..];
     newest
         .iter()
-        .filter_map(|file| serde_json::from_str(&fs::read_to_string(into.join(file)).ok()?).ok())
+        .filter_map(|(day, file)| {
+            let record = serde_json::from_str(&fs::read_to_string(into.join(file)).ok()?).ok()?;
+            Some((*day, record))
+        })
         .collect()
 }
 
@@ -666,12 +744,13 @@ mod tests {
         fs::write(into.join("hour.json"), "{}").expect("the hour wasn't written");
         let days: Vec<_> = newest_days(into)
             .iter()
-            .map(|day| day["d"].clone())
+            .map(|(day, record)| (day.day(), record["d"].clone()))
             .collect();
         assert_eq!(
             days,
-            [3, 4, 5, 6, 7, 9].map(|day| json!(day)),
-            "the newest week of figures wasn't read, oldest first, without what's unreadable"
+            [3, 4, 5, 6, 7, 9].map(|day| (day, json!(day))),
+            "the newest week of figures wasn't read, oldest first, each with its own day, \
+             without what's unreadable"
         );
     }
 }

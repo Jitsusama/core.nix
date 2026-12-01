@@ -396,17 +396,63 @@ impl Follower {
             || (self.busy && (behind || since >= BUSY_AT_MOST) && since >= BUSY_AGAIN)
     }
 
+    /// Counts `why`, which `to_tell` gave at `wall`, as not told, since
+    /// its notice couldn't be given, so it's tried again (`crate::tell`).
+    pub fn not_told(&mut self, why: &str, wall: u64) {
+        self.telling.not_told(why, wall);
+    }
+
+    /// Counts what `to_tell` gave as told.
+    pub fn told(&mut self) {
+        self.telling.told();
+    }
+
     /// Why the machine can't update, once each time it stops being able
-    /// to (`crate::tell`).
-    pub fn to_tell(&mut self) -> Option<String> {
-        self.telling.take()
+    /// to, at `wall`, in seconds since 1970 (`crate::tell`).
+    pub fn to_tell(&mut self, wall: u64) -> Option<String> {
+        self.telling.take(wall)
+    }
+
+    /// Gives anything there is to tell at `wall` to `told`, which says
+    /// whether its notice could be given, and counts it so: the follower's
+    /// loop calls this each look, so a notice that failed is tried again
+    /// though nothing asks.
+    pub fn tell(&mut self, wall: u64, told: impl FnOnce(&str) -> bool) {
+        if let Some(why) = self.to_tell(wall) {
+            if told(&why) {
+                self.told();
+            } else {
+                self.not_told(&why, wall);
+            }
+        }
+    }
+
+    /// Keeps how an ask ended, as `asked` does, and counts it at `wall`, in
+    /// seconds since 1970, for what is told by its age: a refusal for a
+    /// pause a day old (`crate::tell`). The follower's loop calls this
+    /// rather than `asked`, so the two are never paired by hand.
+    pub fn answered(
+        &mut self,
+        heads: Followed,
+        ending: &Line,
+        ended: &str,
+        system: Option<PathBuf>,
+        now: Instant,
+        wall: u64,
+    ) -> Option<String> {
+        let waits = self.asked(heads, ending, ended, system, now);
+        if let Line::Refused { why, .. } = ending {
+            self.telling.refused(why, wall);
+        }
+        waits
     }
 
     /// Keeps how an ask made at `heads` ended, with the machine's last
     /// ending as its file holds it afterwards and the `system` it runs
     /// then, which a switch the ask made has changed. Says why it now
-    /// waits for a person, when it does.
-    pub fn asked(
+    /// waits for a person, when it does. Only `answered` and the tests
+    /// call it, so nothing outside can keep an ending without its age.
+    pub(crate) fn asked(
         &mut self,
         heads: Followed,
         ending: &Line,
@@ -421,6 +467,9 @@ impl Follower {
         self.last = Some(heads.clone());
         if matches!(ending, Line::Done { .. }) {
             self.switched = Some(now);
+        }
+        if let Line::Failed { why, .. } | Line::Refused { why, .. } = ending {
+            self.telling.ended(why);
         }
         match ending {
             Line::Done {

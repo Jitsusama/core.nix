@@ -48,23 +48,30 @@ use crate::measure::Measured;
 /// drew a card back to one 81 s after it was moved off. So the hours are
 /// learned again in a file of their own. A wifid from before knows nothing
 /// of this one, so going back to it leaves this file on the disk, kept to
-/// the networks saved again only once a wifid from after starts.
-pub const FILE: &str = "carried-weighing-video";
+/// the networks saved again only once a wifid from after starts. It was
+/// `carried-weighing-video` until video was weighed during a call alone
+/// (measure.rs): what that holds weighs video at every hour, so a radio
+/// whose video was held outside a call would be known by it for hours
+/// and never tried. The hours now learn best effort alone, as the span
+/// and the minute judge by it, call or none.
+pub const FILE: &str = "carried-best-effort";
 
-/// The file the hours were kept in before, let go of as wifid starts:
-/// nothing keeps it to the networks still saved, and which access points
+/// The files the hours were kept in before, let go of as wifid starts:
+/// nothing keeps them to the networks still saved, and which access points
 /// a machine was near, and when, would say where it has been. A wifid
 /// from before begins its hours again.
-const BEFORE: &str = "carried";
+const BEFORE: [&str; 2] = ["carried", "carried-weighing-video"];
 
 /// Lets go of the hours kept before in wifid's state folder, and of any
 /// write of them cut short, which holds the same; each is tried whatever
-/// the other does, and the first error said.
+/// the others do, and the first error said.
 pub fn let_go_of_before(state: &Path) -> io::Result<()> {
-    let before = state.join(BEFORE);
-    let removed = [before.with_extension("partial"), before].map(fs::remove_file);
+    let removed = BEFORE
+        .map(|before| state.join(before))
+        .map(|before| [before.with_extension("partial"), before].map(fs::remove_file));
     removed
         .into_iter()
+        .flatten()
         .find(|removed| {
             removed
                 .as_ref()
@@ -514,15 +521,23 @@ mod tests {
     #[test]
     fn the_hours_kept_before_are_let_go_of_with_any_write_cut_short() {
         let dir = tempfile::tempdir().unwrap();
-        for file in [BEFORE, "carried.partial", FILE] {
+        let cut_short = ["carried.partial", "carried-weighing-video.partial"];
+        for file in BEFORE.iter().chain(&cut_short).chain(&[FILE]) {
             fs::write(dir.path().join(file), "{}").unwrap();
         }
         let_go_of_before(dir.path()).unwrap();
-        assert!(!dir.path().join(BEFORE).exists(), "the old hours are gone");
-        assert!(
-            !dir.path().join("carried.partial").exists(),
-            "and their write cut short"
-        );
+        for file in BEFORE {
+            assert!(
+                !dir.path().join(file).exists(),
+                "the old hours {file} are gone"
+            );
+        }
+        for file in cut_short {
+            assert!(
+                !dir.path().join(file).exists(),
+                "and their write {file} cut short"
+            );
+        }
         assert!(dir.path().join(FILE).exists(), "the new hours stay");
         let_go_of_before(dir.path()).expect("nothing left to let go of is no error");
     }

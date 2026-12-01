@@ -47,6 +47,7 @@ import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
 import "CarryBack.js" as CarryBack
 import "Cloud.js" as Cloud
+import "KeysServed.js" as KeysServed
 import "Landed.js" as Landed
 import "Moment.js" as Moment
 import "Numbers.js" as Numbers
@@ -201,12 +202,12 @@ Provider {
         const act = TalkAnswers.topTalkAct(provider.isVoid(one.ask.address),
             !!asking && provider.answerable(asking));
         if (act === "line")
-            return provider.lineOpened(one.key);
+            return provider.lineOpened(KeysServed.keyServed(one.key, top.servedBy));
         if (act === "answer")
             return provider.sessionAct(asking, "talk");
         const talk = provider.talking(one.ask.address, row.name ?? "");
         return thing({
-            key: one.key,
+            key: KeysServed.keyServed(one.key, top.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
@@ -249,7 +250,7 @@ Provider {
         if (!StartsStopped.lifts(one))
             return null;
         return thing({
-            key: one.key,
+            key: KeysServed.keyServed(one.key, top.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
@@ -277,23 +278,28 @@ Provider {
     // carrying back until the node says the carry has ended, and a refusal
     // is said in place in the node's own words, both on the row keyed as
     // ReadyRows keyed it from its record's key. Null for any other act.
+    // Every Carry Back is taken here, its ask as served, and CarryBack.carry
+    // sends only the carry it rebuilds from it, refusing one that isn't:
+    // left null for an ask that isn't a carry, the act fell through to
+    // ReadyRows' own row, whose Return asked the daemon it whole
+    // (council-20261130T163541066-000002, F1).
     function topCarryBack(key, one, row) {
-        const ask = one.key === "verb:carry:back" ? CarryBack.asked(one.ask) : null;
-        if (ask === null)
+        if (one.key !== "verb:carry:back")
             return null;
         return thing({
-            key: one.key,
+            key: KeysServed.keyServed(one.key, top.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
             hue: "action",
             stays: true,
-            run: () => provider.carryBack(key, row, ask)
+            run: () => provider.carryBack(key, row, one.ask)
         });
     }
 
     function carryBack(key, row, ask) {
-        CarryBack.carry({ row, key, ask }, Words.of("verb:carry:back").said ?? {}, {
+        CarryBack.carry({ row, key, ask, daemon: top.servedBy },
+            Words.of("verb:carry:back").said ?? {}, {
             becomes: (shown, side, name, doing, until) =>
                 provider.becomes(shown, side, name, doing, until),
             refused: (shown, why) => provider.refused(shown, why),

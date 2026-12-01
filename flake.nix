@@ -462,6 +462,7 @@
         switch-system = ./modules/switch-system/nixos.nix;
         systemd = ./modules/systemd/nixos.nix;
         systemd-networkd = ./modules/systemd-networkd/nixos.nix;
+        tally = ./modules/tally/nixos.nix;
         tcp = ./modules/tcp/nixos.nix;
         touchpad = ./modules/touchpad/nixos.nix;
         tpm = ./modules/tpm/nixos.nix;
@@ -602,6 +603,13 @@
       # a path from one of its top folders that names nothing, but those it
       # waits with, each `file path`, and on a line listed more often than found.
       lib.commentsNameWhatExists = pkgs: pkgs.callPackage ./tests/rules/comments-name-what-exists.nix { };
+
+      # How a repository built on core holds a count ruled a ratchet, as core
+      # does: `core.lib.noChangeRaisesAHeldCount pkgs { src = ./.; held = {
+      # duplicated-lines = 2075; }; }` is a check that fails on a code-health
+      # count above the figure it's held at, and says one fallen under it.
+      lib.noChangeRaisesAHeldCount =
+        pkgs: pkgs.callPackage ./tests/rules/no-change-raises-a-held-count.nix { };
 
       # How a repository built on core holds every folder to saying what it
       # holds, as core does: `core.lib.everyFolderSaysWhatItHolds pkgs { src =

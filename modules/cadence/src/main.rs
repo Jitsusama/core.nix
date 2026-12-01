@@ -67,6 +67,7 @@ mod machine;
 mod mesh;
 mod net;
 mod owe;
+mod prebuild;
 mod records;
 mod reverted;
 mod revive;
@@ -104,13 +105,12 @@ use watch::{Landing, Snapshot, down};
 /// claims of his rule reads its own asks back by.
 const FROM: &str = "CADENCE";
 /// Where a question of cadence's says its answer goes. No peer goes by
-/// CADENCE, so the mesh tells whoever answers that it reaches no one, and
-/// on 19 November 5FWIUS sent its answer to a wake to the cell that owns
-/// cadence instead. The answer is still written, and cadence reads each
-/// by its re from what the session sends, whoever it goes to: an alarm's
-/// ends its watch, and a wake's counts as answered in collaboration.
-const ANSWERS_GO: &str = "Send it to CADENCE: the mesh says that reaches no peer, but \
-                          cadence reads it from what you send.";
+/// CADENCE, and since 30 November the mesh refuses a send to it, so the
+/// answer goes to cadence's keeper, `KEEPER`. Cadence reads each by its
+/// re from what the session sends, whoever it goes to: an alarm's ends
+/// its watch, and a wake's counts as answered in collaboration.
+const ANSWERS_GO: &str = "Send it to CGFUHT, cadence's keeper, with re set: cadence reads \
+                          it by its re, whoever it goes to.";
 /// Who keeps cadence: answers for its own measures and those no owner
 /// takes, hears the cells' cause lines, and is asked when the loop's red
 /// lines don't fall. 1JQPPC kept it until its session ended; WCJQSG gave it
@@ -335,6 +335,18 @@ fn run(args: &Args) -> io::Result<()> {
     {
         eprintln!("cadence: telling of reverts: {err}");
     }
+    if let Some(watcher) = &args.watcher
+        && let Err(err) = tell_prebuild(
+            &mesh,
+            &state_home,
+            &folder,
+            switcher(args).as_deref(),
+            watcher,
+            now,
+        )
+    {
+        eprintln!("cadence: telling of the prebuild: {err}");
+    }
     let mut snapshot = gather(&folder, &state_home, &mesh, args, &machines, &journals, now)?;
     let card = card::card(&snapshot, clock);
     write_whole(&folder.join("card.txt"), &card)?;
@@ -411,6 +423,145 @@ fn tell_reverted(
     failed.map_or(Ok(()), Err)
 }
 
+/// Tells whoever switches the machine, as a finding, of a spell of
+/// prebuilds failing, or asks the watcher to pass it on when no one is
+/// named, remembering in [`prebuild::TOLD`] which spells were told. No record
+/// written is no prebuild loop, so nothing to tell.
+fn tell_prebuild(
+    mesh: &Mesh,
+    state_home: &Path,
+    folder: &Path,
+    switcher: Option<&str>,
+    watcher: &str,
+    now: i64,
+) -> io::Result<()> {
+    let written = match fs::read_to_string(state_home.join(prebuild::FILE)) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+        read => read.map_err(|err| err.to_string()),
+    };
+    let path = folder.join(prebuild::TOLD);
+    // A torn record would silence every spell for good, the failure this
+    // tells of, so it's set aside under the tick's time, a copy for each
+    // tear, and read as none told: at worst the spell under way is told
+    // again.
+    let mut told = match prebuild::Told::read(&path) {
+        Err(err) if err.kind() == io::ErrorKind::InvalidData => {
+            let aside = folder.join(format!("{}.torn-{now}", prebuild::TOLD));
+            eprintln!(
+                "cadence: {} isn't JSON of its shape, so it's set aside as {} and read as none told",
+                path.display(),
+                aside.display()
+            );
+            fs::rename(&path, aside)?;
+            prebuild::Told::default()
+        }
+        read => read?,
+    };
+    let written = written.as_deref().map_err(String::as_str);
+    let main = written
+        .ok()
+        .and_then(prebuild::built)
+        .and_then(|built| core_main(folder, &built));
+    let Some(tell) = prebuild::due(written, main.as_ref(), &mut told, now) else {
+        return Ok(());
+    };
+    let sent = match switcher {
+        Some(owner) => mesh.send(&message(owner, "finding", tell.text)),
+        None => mesh.send(&message(
+            watcher,
+            "question",
+            format!(
+                "{} No one switches this machine by --owner switch.=, so pass it on.",
+                tell.text
+            ),
+        )),
+    };
+    if sent.is_err() {
+        // Not told, so the next tick tells it again.
+        told.spells.remove(&tell.key);
+    }
+    write_whole(&path, &serde_json::to_string_pretty(&told)?)?;
+    sent
+}
+
+/// Core's main as cadence's own clone in `folder` last fetched it, a
+/// tick ago at most, once it stands past `built`, the tip the newest
+/// build was of: none while main is that tip, or the clone doesn't hold
+/// it as main's ancestor, as when it lags the loop, can't fetch, or is
+/// given a tip it doesn't know. Its time is when main first moved past
+/// the build, the oldest commit on main's first-parent line the build
+/// lacks, so merges landing after it don't put the clock back.
+fn core_main(folder: &Path, built: &str) -> Option<prebuild::Main> {
+    let dir = folder.join("core.git");
+    let dir = dir.to_string_lossy();
+    // Before the first tick has cloned core, with a clone git can't read,
+    // or a tip the clone doesn't hold, main isn't known to stand past the
+    // build, and the prebuild's staleness waits for it.
+    let commit = format!("{built}^{{commit}}");
+    let built = command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &commit,
+        ],
+    )
+    .ok()?;
+    let built = built.trim();
+    let out = command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "refs/heads/main",
+        ],
+    )
+    .ok()?;
+    let tip = out.trim();
+    if tip == built {
+        return None;
+    }
+    // Exit 1 says the build's tip isn't main's ancestor, as on a branch
+    // main never took; either way main isn't past it.
+    command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "merge-base",
+            "--is-ancestor",
+            built,
+            "refs/heads/main",
+        ],
+    )
+    .ok()?;
+    let lacked = format!("{built}..refs/heads/main");
+    let times = command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "log",
+            "--first-parent",
+            "--reverse",
+            "--format=%ct",
+            &lacked,
+        ],
+    )
+    .ok()?;
+    Some(prebuild::Main {
+        tip: tip.to_owned(),
+        at: times.lines().next()?.parse().ok()?,
+    })
+}
+
 /// Tells the orchestrator, and each unit's owner or else the watcher, of
 /// the units broken, remembering in `units.json` which spells were told.
 fn tell_units(
@@ -428,11 +579,11 @@ fn tell_units(
     let mut failed = None;
     let known = mesh.known();
     units::leave_runs(&mut read.failed, |unit| {
-        holders::owner(unit, &args.owners, &known).is_some()
+        holders::holds_failed(unit, &args.owners, &known)
     });
     for tell in units::due(&read, &mut told, now, units::last_error, clock) {
-        let owner =
-            holders::owner(&tell.unit, &args.owners, &known).or_else(|| args.watcher.clone());
+        let owner = holders::told(&tell.key, &tell.unit, &args.owners, &known)
+            .or_else(|| args.watcher.clone());
         let mut to = vec![orchestrator.to_owned()];
         to.extend(owner.filter(|o| !o.eq_ignore_ascii_case(orchestrator)));
         // A finding: each acts on it in its next turn, and nothing waits
@@ -774,7 +925,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_alarm_says_its_answer_goes_to_cadence_though_no_peer_is_reached() {
+    fn an_alarm_says_its_answer_goes_to_cadence_s_keeper() {
         let asked = asked_to_answer("Cadence alarm: hot.");
         assert!(
             asked.starts_with("Cadence alarm: hot. Answer with re"),
@@ -782,10 +933,14 @@ mod tests {
         );
         assert!(
             asked.ends_with(
-                "Send it to CADENCE: the mesh says that reaches no peer, but cadence reads it \
-                 from what you send."
+                "Send it to CGFUHT, cadence's keeper, with re set: cadence reads it by its re, \
+                 whoever it goes to."
             ),
             "{asked}"
+        );
+        assert!(
+            ANSWERS_GO.contains(KEEPER) && !ANSWERS_GO.contains(FROM),
+            "answers aren't sent to the keeper, or still to cadence: {ANSWERS_GO}"
         );
     }
 
@@ -809,6 +964,98 @@ mod tests {
             fs::read_to_string(&path).expect("the record is still there"),
             torn,
             "the tick wrote over a record it couldn't read"
+        );
+    }
+
+    #[test]
+    fn a_torn_record_of_prebuilds_told_still_tells_the_spell_and_keeps_each_torn_copy() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (state, folder) = (root.path().join("state"), root.path().join("cadence"));
+        fs::create_dir_all(state.join("integration")).expect("the loop's folder");
+        fs::create_dir_all(&folder).expect("cadence's folder");
+        let failing = serde_json::json!({
+            "tip": "3cea3295cac3d5bb", "rc": 1, "at": "1970-01-01T00:30:00Z",
+            "failingSince": "1970-01-01T00:00:00Z", "error": "error: gone"
+        });
+        fs::write(state.join(prebuild::FILE), failing.to_string()).expect("a build");
+        let (torn, torn_again) = ("{\"spells\": {\"1970-01-01T", "{\"spells\":");
+        fs::write(folder.join(prebuild::TOLD), torn).expect("a torn record");
+        let mesh = Mesh {
+            root: root.path().join("pi"),
+        };
+        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 1_900).expect("told");
+        assert_eq!(
+            mesh.sent_by(FROM).len(),
+            1,
+            "the tick that set a torn record aside didn't tell the spell"
+        );
+        fs::write(folder.join(prebuild::TOLD), torn_again).expect("torn again");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_000).expect("told");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_100)
+            .expect("not told a third time");
+        assert_eq!(
+            mesh.sent_by(FROM).len(),
+            2,
+            "a second tear silenced the spell, or a whole record didn't hold it"
+        );
+        for (at, copy) in [(1_900, torn), (2_000, torn_again)] {
+            assert_eq!(
+                fs::read_to_string(folder.join(format!("{}.torn-{at}", prebuild::TOLD)))
+                    .expect("each torn copy"),
+                copy,
+                "a torn record was written over without a copy of its own"
+            );
+        }
+    }
+
+    #[test]
+    fn a_prebuild_failing_goes_to_who_switches_else_the_watcher_and_unsent_is_told_again() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (state, folder) = (root.path().join("state"), root.path().join("cadence"));
+        fs::create_dir_all(state.join("integration")).expect("the loop's folder");
+        fs::create_dir_all(&folder).expect("cadence's folder");
+        let failing = serde_json::json!({
+            "tip": "3cea3295cac3d5bb", "rc": 1, "at": "1970-01-01T00:30:00Z",
+            "failingSince": "1970-01-01T00:00:00Z", "error": "error: gone"
+        });
+        fs::write(state.join(prebuild::FILE), failing.to_string()).expect("a build");
+        let mesh = Mesh {
+            root: root.path().join("pi"),
+        };
+        // The messages folder isn't there, so the send fails.
+        let unsent = tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 1_800);
+        assert!(unsent.is_err(), "a send that failed was taken as sent");
+        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 1_900).expect("told");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_000)
+            .expect("not told twice");
+        let sent = mesh.sent_by(FROM);
+        assert_eq!(
+            sent.iter()
+                .map(|m| (m.to.join(","), m.intent.as_str()))
+                .collect::<Vec<_>>(),
+            [("@SWITCHER".to_owned(), "finding")],
+            "the spell unsent wasn't told again once, to who switches: {sent:?}"
+        );
+        fs::remove_file(folder.join(prebuild::TOLD)).expect("forget it");
+        tell_prebuild(&mesh, &state, &folder, None, "W", 2_100).expect("told");
+        let to_watcher = mesh
+            .sent_by(FROM)
+            .into_iter()
+            .find(|m| m.to == ["@W"])
+            .expect("a second tell, to the watcher");
+        assert!(
+            to_watcher.intent == "question" && to_watcher.text.ends_with("so pass it on."),
+            "with no one switching, the watcher wasn't asked: {to_watcher:?}"
+        );
+        fs::remove_file(state.join(prebuild::FILE)).expect("no loop");
+        fs::remove_file(folder.join(prebuild::TOLD)).expect("forget it");
+        tell_prebuild(&mesh, &state, &folder, None, "W", 2_200).expect("no record");
+        assert_eq!(
+            mesh.sent_by(FROM).len(),
+            2,
+            "no record was told as a failure"
         );
     }
 
@@ -908,6 +1155,98 @@ mod tests {
             Some(1_700_000_600),
             "a merge's time wasn't read from the commit alone, so on a large repository each \
              read works out the merge's whole diff first"
+        );
+    }
+
+    #[test]
+    fn core_s_main_is_known_from_cadence_s_clone_only_once_it_stands_past_the_build() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let folder = root.path().join("cadence");
+        let unknown = "ffffffffffffffffffffffffffffffffffffffff";
+        assert_eq!(
+            core_main(&folder, unknown),
+            None,
+            "a main was made up with no clone"
+        );
+        let dir = folder.join("core.git");
+        fs::create_dir_all(&dir).expect("the clone's folder");
+        git_at(&dir, "@1700000000 +0000", &["init", "-q", "-b", "main"]);
+        let commit = ["commit", "-q", "--allow-empty", "-m", "merge"];
+        git_at(&dir, "@1700000000 +0000", &commit);
+        let built = git_at(&dir, "@1700000000 +0000", &["rev-parse", "HEAD"]);
+        git_at(&dir, "@1700000300 +0000", &["checkout", "-q", "-b", "side"]);
+        git_at(&dir, "@1700000300 +0000", &commit);
+        let side = git_at(&dir, "@1700000300 +0000", &["rev-parse", "HEAD"]);
+        git_at(&dir, "@1700000300 +0000", &["checkout", "-q", "main"]);
+        // A change made at 100 and merged to main at 600: main moved past
+        // the build at its merge, never at the change's own time.
+        git_at(
+            &dir,
+            "@1700000100 +0000",
+            &["checkout", "-q", "-b", "change"],
+        );
+        git_at(&dir, "@1700000100 +0000", &commit);
+        git_at(&dir, "@1700000100 +0000", &["checkout", "-q", "main"]);
+        git_at(
+            &dir,
+            "@1700000600 +0000",
+            &["merge", "-q", "--no-ff", "-m", "merge", "change"],
+        );
+        git_at(&dir, "@1700001200 +0000", &commit);
+        let tip = git_at(&dir, "@1700001200 +0000", &["rev-parse", "HEAD"]);
+        let past = Some(prebuild::Main {
+            tip: tip.clone(),
+            at: 1_700_000_600,
+        });
+        assert_eq!(
+            core_main(&folder, &built),
+            past,
+            "main's tip, and when it first moved past the build, weren't read from the clone"
+        );
+        assert_eq!(
+            core_main(&folder, &built[..12]),
+            past,
+            "a short tip of an older build wasn't known"
+        );
+        for (given, why) in [
+            (tip.as_str(), "main built"),
+            (&tip[..12], "main built, its tip short"),
+            (unknown, "a build newer than the clone has fetched"),
+            (side.as_str(), "a build of a branch main never took"),
+        ] {
+            assert_eq!(
+                core_main(&folder, given),
+                None,
+                "{why} read as main past it"
+            );
+        }
+
+        // Through the tick: a build the clone lags is no news, and one main
+        // has stood past for 90 minutes is told to who switches, though a
+        // merge landed since.
+        let state = root.path().join("state");
+        fs::create_dir_all(state.join("integration")).expect("the loop's folder");
+        let mesh = Mesh {
+            root: root.path().join("pi"),
+        };
+        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+        let now = 1_700_000_600 + 90 * 60;
+        for (at, of) in [
+            ("2023-11-14T22:00:00Z", unknown),
+            ("2023-11-14T22:13:20Z", &built),
+        ] {
+            let record = serde_json::json!({"tip": of, "rc": 0, "at": at, "failingSince": null});
+            fs::write(state.join(prebuild::FILE), record.to_string()).expect("a build");
+            tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", now).expect("read");
+        }
+        let sent = mesh.sent_by(FROM);
+        assert!(
+            sent.len() == 1
+                && sent[0].text.contains("its loop looks stopped")
+                && sent[0]
+                    .text
+                    .contains(&format!("is of core {}", &built[..12])),
+            "the build main stood past wasn't told alone: {sent:?}"
         );
     }
 

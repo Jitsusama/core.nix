@@ -30,6 +30,9 @@ tokio = { version = "1.53", features = [
   "sync",
   "time",
 ] }
+# A telling heard while a new build started, passed on to it once it's
+# the main process, which std can't signal but to kill.
+libc = "0.2"
 # The socket options tokio doesn't reach: how much the kernel may hold
 # unsent, so a ping isn't kept behind a whole body on a slow uplink.
 socket2 = { version = "0.6", features = ["all"] }

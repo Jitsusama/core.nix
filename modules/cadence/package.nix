@@ -16,6 +16,8 @@ rustPlatform.buildRustPackage rec {
       ./good.md
       ./src
       ./tests
+      ../quarantine-list/Cargo.toml
+      ../quarantine-list/src
       ../subject-hubs/Cargo.toml
       ../subject-hubs/src
       ../terminal-kit/Cargo.toml

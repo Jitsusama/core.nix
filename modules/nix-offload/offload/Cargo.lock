@@ -17,6 +17,9 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "crate-reach"
 version = "0.1.0"
+dependencies = [
+ "quarantine-list",
+]
 
 [[package]]
 name = "errno"
@@ -75,6 +78,7 @@ version = "0.1.0"
 dependencies = [
  "crate-reach",
  "libc",
+ "quarantine-list",
  "serde_json",
  "tempfile",
  "terminal-kit",
@@ -94,6 +98,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "quarantine-list"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

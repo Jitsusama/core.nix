@@ -15,6 +15,10 @@ mod real_journal;
 // The followers health ends as it ends.
 mod followers;
 
+// What health says of a history, a follower or a replay that can't start.
+mod unstartable;
+use unstartable::unstartable;
+
 /// Every saying of health's own and its mark, from every test at once.
 static HEARD: Mutex<Vec<(u8, String)>> = Mutex::new(Vec::new());
 
@@ -214,28 +218,6 @@ fn the_replay_starts_no_follower_once_nothing_hears_it() {
 }
 
 #[test]
-fn a_follower_that_cant_follow_on_is_an_error_naming_it() {
-    let (send, _heard) = mpsc::channel();
-    let replayed = replay(
-        vec![(history(&[numbered(1, "a1")]), ())],
-        None,
-        |(), _| {
-            let mut follower = Command::new("/nonexistent/journalctl");
-            follower.args(["--follow", "-k"]);
-            follower
-        },
-        &send,
-        &Children::default(),
-    );
-    assert!(
-        replayed.is_err_and(|error| error
-            .to_string()
-            .starts_with("/nonexistent/journalctl -k: ")),
-        "a follower that couldn't start was let pass, or wasn't named"
-    );
-}
-
-#[test]
 fn a_history_and_its_follower_are_named_by_what_they_ask() {
     // One asked only shares a shared argument's start, and is kept.
     let asked = [
@@ -304,7 +286,7 @@ fn a_replay_whose_follower_cant_follow_on_sends_every_followers_end() {
         if *at == 0 {
             writing(&[])
         } else {
-            Command::new("/nonexistent/follow-on-journalctl")
+            unstartable("/nonexistent/follow-on-journalctl")
         }
     });
     assert_eq!(
@@ -388,18 +370,6 @@ fn a_history_ending_in_failure_is_whole_only_as_a_grep_that_found_nothing() {
 }
 
 #[test]
-fn a_history_that_cant_start_is_an_error_naming_it() {
-    let mut history = Command::new("/nonexistent/journalctl");
-    history.args(["--since=@1", "-k"]);
-    assert!(
-        History::of(history).is_err_and(|error| error
-            .to_string()
-            .starts_with("/nonexistent/journalctl -k: ")),
-        "a history that couldn't start wasn't named"
-    );
-}
-
-#[test]
 fn every_history_and_follower_has_a_name_of_its_own() {
     let followed = journal::followed();
     let forms: [fn(&[String]) -> Command; 3] = [
@@ -472,7 +442,7 @@ fn the_journals_last_line_is_where_journald_numbered_its_last() {
         "a journalctl that couldn't be read gave an end, or wasn't said: {notices:?}"
     );
     assert!(
-        last_written(Command::new("/nonexistent/journalctl"))
+        last_written(unstartable("/nonexistent/journalctl"))
             .is_err_and(|error| error.to_string().starts_with("/nonexistent/journalctl: ")),
         "a journalctl that couldn't start wasn't an error naming it"
     );
@@ -537,45 +507,6 @@ fn the_replay_asks_the_journals_last_line_first_off_healths_own_thread() {
         started.iter().all(|answered| *answered),
         "a history started before the journal's last line was answered, so could end before it"
     );
-}
-
-#[test]
-fn a_replay_that_cant_start_sends_every_followers_end() {
-    // Said as a failure, which health ends on, each way it can't, each
-    // named for its way so the marks read are its own.
-    let unstartable = || Command::new("/nonexistent/reading-journalctl");
-    for (newest, history) in [
-        (Command::new("/nonexistent/newest-journalctl"), None),
-        (writing(&[]), Some(unstartable as fn() -> Command)),
-    ] {
-        let (send, heard) = mpsc::channel();
-        let count = replayed_by(
-            newest,
-            move |_| history.map_or_else(|| writing(&[]), |start| start()),
-            |_, _| writing(&[]),
-            &send,
-            &Children::default(),
-        );
-        drop(send);
-        let heard = all_of(&heard);
-        assert!(count > 0, "the replay said it starts no followers");
-        assert_eq!(
-            heard,
-            vec![None; count],
-            "a replay that couldn't start didn't send every follower's end, so health would rest \
-             on its every sender being gone"
-        );
-    }
-    for way in ["newest", "reading"] {
-        assert_marked(
-            &format!("a replay that couldn't start its {way}"),
-            &[&format!(
-                "the day's replay couldn't start: /nonexistent/{way}-journalctl"
-            )],
-            1,
-            ERROR,
-        );
-    }
 }
 
 #[test]

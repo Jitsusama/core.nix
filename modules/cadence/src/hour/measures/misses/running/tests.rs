@@ -121,7 +121,7 @@ fn a_change_reaching_the_hosts_waits_on_them() {
     let patch = |_: &str| {
         Some(
             [
-                "check-descriptions.nix",
+                "check-descriptions/a-check.nix",
                 "modules/pi/host-patches/x.patch",
                 "modules/pi/host-patches/README.md",
             ]

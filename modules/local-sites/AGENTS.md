@@ -136,7 +136,7 @@ What holds it together:
    the test; the system page's test still writes its own and isn't the
    one to copy for this. It holds the web-design skill's page checks and
    a `Budget` set a little above what the page costs now. Name each check
-   in `check-descriptions.nix`. Every top-level `.html` a site serves is
+   in `check-descriptions/`. Every top-level `.html` a site serves is
    a live page Joel opens, wearing the family head; a page that isn't one
    stays out of the site's folder. Add its `index.html` to `pages` in
    [`heads.nix`][heads], which `heads-are-the-kits` holds to the kit's

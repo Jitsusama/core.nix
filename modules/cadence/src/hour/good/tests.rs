@@ -69,7 +69,9 @@ const AT_MOST: &[(&str, f64)] = &[
     (measures::locked::KEY, measures::locked::AT_MOST_MIN),
     (measures::wifi::KEY, measures::wifi::TARGET),
     (measures::apps::UNREAD, measures::apps::LOST),
-    (measures::load::KEY, measures::load::TARGET),
+    (measures::load::SLOWED, measures::load::SLOWED_TARGET),
+    (measures::load::HELD, measures::load::HELD_TARGET),
+    (measures::load::DRIVE, measures::load::DRIVE_TARGET),
     ("reports-unasked", 0.0),
     ("map-cells", 0.0),
     ("cells-idle", 0.0),
@@ -96,7 +98,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::told_late("", NOW, Tracking::Derived),
         measures::to_first_slice("", NOW, Tracking::His),
         measures::to_first_slice("", NOW, Tracking::Derived),
-        measures::undated("", "2026-11-24", "OWNER"),
+        measures::undated(Some("[]"), "2026-11-24", "OWNER"),
         measures::reverts("", NOW, "OWNER"),
         measures::crowded(&[], "OWNER"),
         measures::pains(None, NOW, "OWNER"),
@@ -126,7 +128,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         at_risk(Tracking::Derived),
     ];
     shown.extend(measures::apps::apps(None, NOW));
-    shown.push(measures::load::load("", NOW));
+    shown.extend(measures::load::load("", NOW));
     // Each of the relay's four judged, the share between two tallies.
     shown.extend(measures::way_out::relay::relay(Some(
         "model-relay: 10 asked, 0 refused, 0 failed\nmodel-relay: 19 asked, 0 refused, 0 failed",
@@ -157,6 +159,8 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     shown.push(measures::site::site(&site_lines, NOW));
     let said = serde_json::json!({"none": "no pain", "none_at_ms": NOW * 1000});
     shown.extend(measures::said_none(&said.to_string(), NOW));
+    let fixed = serde_json::json!({"fixed": "mended", "fixed_at_ms": NOW * 1000});
+    shown.extend(measures::said_fixed(&fixed.to_string(), NOW));
     shown.extend(AT_MOST.iter().map(|&(key, most)| held(key, Some(most))));
     for queue in measures::queues::ALL {
         let key = format!("{}{}", measures::queues::QUEUE, queue.key);

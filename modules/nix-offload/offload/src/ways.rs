@@ -396,6 +396,17 @@ mod tests {
                 "a pipe held locked stood as a way"
             );
         }
+        // A folder opens and locks on a Mac and on Linux alike, so held
+        // locked, only its not being a plain file keeps it from standing,
+        // wherever this runs.
+        fs::create_dir(root.join("folder")).expect("a folder among the ways");
+        let held_folder = fs::File::open(root.join("folder")).expect("the folder, opened");
+        held_folder.lock().expect("the folder, locked");
+        assert!(
+            standing_in(&folder, OsStr::new("folder")).is_none(),
+            "a folder held locked stood as a way"
+        );
+        drop(held_folder);
         drop(file);
         let _ = fs::remove_dir_all(root);
     }

@@ -267,6 +267,7 @@ fn read_on(
             .map(|merges| merges.get(&u64::from(number)).cloned())
     };
     let judged: RefCell<BTreeMap<Judging, Option<bool>>> = RefCell::default();
+    let locks = RefCell::default();
     let carried = |line: &Value, repo: Repo, number: u32| {
         let name = repo_name(repo);
         let key = (line["revs"].to_string(), name, number);
@@ -287,7 +288,7 @@ fn read_on(
             }
             merge => merge.flatten(),
         };
-        let held = merge.and_then(|merge| misses::holds(line, name, &merge, &repos));
+        let held = merge.and_then(|merge| misses::holds(line, name, &merge, &repos, &locks));
         judged.borrow_mut().insert(key, held);
         held
     };

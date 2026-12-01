@@ -185,6 +185,22 @@ def test_what_passed_is_kept_where_the_account_can_remove_none_of_it(
 
 
 DOOR = "/run/nix-offload-standing.sock"
+# The agents' door, naming the list for any work, which root's copier keeps standing builders
+# out of.
+AGENTS_DOOR = "/run/nix-offload-agents.sock"
+
+
+def built(machine: BaseMachine, name: str, store: str) -> str:
+    """Build a derivation nothing has built, as the account, and give what Nix said."""
+    expression = (
+        f'derivation {{ name = "{name}-" + builtins.toString builtins.currentTime; '
+        'system = builtins.currentSystem; builder = "/bin/sh"; args = [ "-c" "echo > $out" ]; }'
+    )
+    command = (
+        f"nix --extra-experimental-features nix-command build --no-link --impure {store} "
+        f"--expr {shlex.quote(expression)} 2>&1"
+    )
+    return machine.succeed(f"runuser -u someone -- sh -c {shlex.quote(command)}")
 
 
 def test_the_lenders_account_reaches_the_standing_builders_untrusted(
@@ -200,23 +216,41 @@ def test_the_lenders_account_reaches_the_standing_builders_untrusted(
     info = lending.succeed(f"runuser -u someone -- sh -c {shlex.quote(asked)}")
     assert "Trusted: 0" in info.splitlines(), info
 
-    def built(name: str, store: str) -> str:
-        """Build a derivation nothing has built, as the account, and give what Nix said."""
-        expression = (
-            f'derivation {{ name = "{name}-" + builtins.toString builtins.currentTime; '
-            'system = builtins.currentSystem; builder = "/bin/sh"; args = [ "-c" "echo > $out" ]; }'
-        )
-        command = (
-            f"nix --extra-experimental-features nix-command build --no-link --impure {store} "
-            f"--expr {shlex.quote(expression)} 2>&1"
-        )
-        return lending.succeed(f"runuser -u someone -- sh -c {shlex.quote(command)}")
-
     # Unreachable here, the standing builder is tried and the build falls back to the machine.
-    through = built("through", f"--store unix://{DOOR}")
+    through = built(lending, "through", f"--store unix://{DOOR}")
     assert "nearby" in through, through
-    around = built("around", "")
+    around = built(lending, "around", "")
     assert "nearby" not in around, around
+
+
+def test_the_agents_door_offers_the_lent_builder_and_never_a_standing_one(
+    lending: BaseMachine, lent: str, standing: str, values: dict[str, Any]
+) -> None:
+    """A build through the agents' door is offered the lent builder, never the standing one.
+
+    The door's and root's lists name the standing one first, so a leak or a fall back tries it.
+    """
+    own = lending.succeed(f"cat {LENDER}/machines")
+    try:
+        write(lending, f"{LENDER}/machines", f"{standing}\n{own}")
+        write(lending, f"{LENDER}/machines-for-anything", f"{standing}\n{lent}\n")
+        lending.wait_until_succeeds(
+            f"grep -qxF {shlex.quote(lent)} {ROOTS}/machines-for-anything"
+            f" && grep -qxF {shlex.quote(standing)} {ROOTS}/machines",
+            timeout=COPYING,
+        )
+        assert lending.succeed(f"cat {ROOTS}/machines-for-anything") == f"{lent}\n"
+        lending.wait_for_unit("nix-offload-agents.socket")
+        # Neither builder answers here, so each tried is said and the build falls back.
+        through = built(lending, "agents", f"--store unix://{AGENTS_DOOR}")
+    finally:
+        write(lending, f"{LENDER}/machines", own)
+        as_lender(lending, f"rm -f {LENDER}/machines-for-anything")
+        lending.wait_until_succeeds(
+            f'test "$(cat {ROOTS}/machines)" = {shlex.quote(lent)}', timeout=COPYING
+        )
+    assert values["lentUri"].split("?")[0] in through, f"the lent builder wasn't tried: {through}"
+    assert "nearby" not in through, f"the standing builder was tried: {through}"
 
 
 def test_no_other_account_opens_the_standing_door(

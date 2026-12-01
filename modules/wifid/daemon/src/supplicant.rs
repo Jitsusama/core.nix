@@ -373,6 +373,16 @@ pub trait Interface {
     #[zbus(property)]
     fn scanning(&self) -> zbus::Result<bool>;
 
+    /// How long, in seconds, the card keeps an access point it no longer
+    /// hears.
+    #[zbus(property, name = "BSSExpireAge")]
+    fn forget_after(&self) -> zbus::Result<u32>;
+
+    /// Sets how long the card keeps an access point it no longer hears,
+    /// as wifid writes its pair (`scans.rs`).
+    #[zbus(property, name = "BSSExpireAge")]
+    fn set_forget_after(&self, seconds: u32) -> zbus::Result<()>;
+
     /// Has the card look for networks from an address made up for each
     /// look, keeping only the bits of its own each mask has.
     #[zbus(property, name = "MACAddressRandomizationMask")]

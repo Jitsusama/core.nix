@@ -25,6 +25,7 @@
 //! starts afresh, as a chooser always did.
 
 use std::collections::{BTreeMap, HashSet};
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -37,7 +38,36 @@ use crate::moves;
 use crate::warned::{self, Unkept};
 
 /// The file in wifid's runtime folder the points found worse are kept in.
-pub const FILE: &str = "found-worse";
+/// It was `found-worse` until video was weighed during a call alone
+/// (measure.rs): on 30 Nov 2026 a 5 GHz radio and a 2.4 GHz one were
+/// found worse by their video alone, no call on, and kept off for two
+/// hours and one, which that file would carry past the restart bringing
+/// the change in, and double on the next try. It was
+/// `found-worse-video-in-calls` until video went unweighed, call or none
+/// (measure.rs), as a point found worse by a call's video alone would be
+/// kept off as long past the restart bringing that in.
+pub const FILE: &str = "found-worse-best-effort";
+
+/// The files the points found worse were kept in before, let go of as
+/// wifid starts, with any write of them cut short, as the next boot would.
+const BEFORE: [&str; 2] = ["found-worse", "found-worse-video-in-calls"];
+
+/// Lets go of the points found worse kept before in wifid's runtime
+/// folder, and of any write of them cut short; each is tried whatever the
+/// others do, and the first error said.
+pub fn let_go_of_before(folder: &Path) -> io::Result<()> {
+    BEFORE
+        .map(|before| folder.join(before))
+        .map(|before| [before.with_extension("partial"), before].map(fs::remove_file))
+        .into_iter()
+        .flatten()
+        .find(|removed| {
+            removed
+                .as_ref()
+                .is_err_and(|error| error.kind() != io::ErrorKind::NotFound)
+        })
+        .unwrap_or(Ok(()))
+}
 
 /// A point found worse, as kept: how many times running, until when its
 /// last keep-off lasts, and until when that holds against a failing link,
@@ -246,6 +276,29 @@ mod tests {
         let ended = chooser.kept_for(DESK, first).unwrap_or_default();
         let second = tried_ch52_and_back(&mut chooser, first + ended);
         (chooser, second)
+    }
+
+    #[test]
+    fn the_points_found_worse_before_are_let_go_of_with_any_write_cut_short() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let before = [
+            "found-worse",
+            "found-worse.partial",
+            "found-worse-video-in-calls",
+            "found-worse-video-in-calls.partial",
+        ];
+        for file in before.into_iter().chain([FILE]) {
+            std::fs::write(folder.path().join(file), "{}").expect("written");
+        }
+        let_go_of_before(folder.path()).expect("let go of");
+        for file in before {
+            assert!(!folder.path().join(file).exists(), "{file} is gone");
+        }
+        assert!(
+            folder.path().join(FILE).exists(),
+            "the points kept now stay"
+        );
+        let_go_of_before(folder.path()).expect("nothing left to let go of is no error");
     }
 
     #[test]

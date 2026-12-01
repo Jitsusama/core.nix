@@ -363,6 +363,18 @@ impl Asked {
         }
     }
 
+    /// The same, held to what a machine nearby lends it: on 1 December
+    /// velocity's terms for the Mac, which someone works at, were 4 cores
+    /// and 2 jobs at most whatever its own Nix says, as every machine
+    /// nearby builds as the person.
+    fn bounded_nearby(&self) -> Self {
+        let mut bounded = self.with(&self.flake, self.attributes.clone());
+        bounded
+            .flags
+            .extend(NEARBY_BOUNDS.iter().map(|word| (*word).to_owned()));
+        bounded
+    }
+
     /// The same, its git tree's flake pinned at the commit it's at now,
     /// which is then all that's built of it and all its pass is kept at.
     /// A flake that isn't a git tree here, or that git can't commit, stays
@@ -3657,6 +3669,23 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
 /// still build there one after the other.
 pub const NEARBY_AT_ONCE: u32 = 1;
 
+/// What `nix build` is held to on a machine nearby, by velocity's terms
+/// of 1 December for the Mac: 4 cores in all, as 2 jobs of 2 cores, and
+/// no builder of its own, since a Linux VM it names would take a build's
+/// Linux parts at that VM's own jobs, past the terms, which count the VM
+/// inside the 4. A Mac is sent only what's for a Mac ([`Nearby::takes`]),
+/// and a Linux part one of those needs that no cache holds fails there in
+/// Nix's words, which [`watched`] reads: it's then left unbuilt, not
+/// failed.
+const NEARBY_BOUNDS: [&str; 6] = ["--cores", "2", "--max-jobs", "2", "--builders", ""];
+
+/// Put before a build's command on a machine nearby, so the shell and the
+/// Nix client it starts ask for little. The daemon's builders aren't the
+/// client's children and run at their usual priority, so what holds the
+/// load is the bounds and the room check; a shell without `renice` builds
+/// anyway.
+const NEARBY_NICE: &str = "renice -n 19 -p $$ >/dev/null 2>&1; ";
+
 /// How many turns a machine nearby's builds are counted in: the two a run
 /// took before 26 November, when [`NEARBY_AT_ONCE`] was 2.
 const TURNS_COUNTED: u32 = 2;
@@ -4388,6 +4417,12 @@ fn copied_back(
             );
             let way = host.as_deref().map(|host| (port, host));
             if copy_back(paths, store, nix, signatures, way)?.success() {
+                // Said path by path, since a builder root vouches for over
+                // a switch only brings back through its way (`carry.rs`).
+                eprintln!(
+                    "nix-offload: brought back through the builder's own way, on port {port}: {}",
+                    paths.join(" ")
+                );
                 came = true;
                 break;
             }
@@ -4889,6 +4924,9 @@ pub fn wanted(dir: &Path) -> bool {
 /// system, as patterns where `*` stands for any run of characters. A Mac's
 /// Linux builder runs under emulation, so it may take the checks that are
 /// only evaluation, which it does itself, without taking every Linux build.
+/// A Mac takes neither since velocity's terms of 1 December, which count
+/// its Linux builder inside its 4 cores: only what's for its own Mac
+/// systems goes to it, and its Linux part goes to a lent builder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Nearby {
     pub address: String,
@@ -4899,12 +4937,31 @@ pub struct Nearby {
 
 impl Nearby {
     fn takes(&self, attribute: &str) -> bool {
-        system_of(attribute).is_some_and(|system| self.systems.iter().any(|s| s == system))
-            || self
-                .attributes
-                .iter()
-                .any(|pattern| matches(pattern, attribute))
+        system_of(attribute).is_some_and(|system| self.builds_for(system))
+            || (!self.is_mac()
+                && self
+                    .attributes
+                    .iter()
+                    .any(|pattern| matches(pattern, attribute)))
     }
+
+    /// Whether it's sent builds for `system`: one of its systems, and for a
+    /// Mac only a Mac's, by velocity's terms.
+    #[must_use]
+    pub fn builds_for(&self, system: &str) -> bool {
+        self.systems.iter().any(|s| s == system) && (!self.is_mac() || is_mac_system(system))
+    }
+
+    /// Whether it builds for a Mac's system, any `-darwin`, and so is held
+    /// to velocity's terms.
+    #[must_use]
+    pub fn is_mac(&self) -> bool {
+        self.systems.iter().any(|system| is_mac_system(system))
+    }
+}
+
+fn is_mac_system(system: &str) -> bool {
+    system.ends_with("-darwin")
 }
 
 /// Whether `text` is what `pattern` describes, where each `*` stands for
@@ -5031,10 +5088,7 @@ pub fn owed(left: Option<Asked>, nearby: &[Nearby], system: &str) -> (Option<Ask
     };
     let only_nearby = |attribute: &String| {
         system_of(attribute).is_some_and(|built_for| {
-            built_for != system
-                && nearby
-                    .iter()
-                    .any(|machine| machine.systems.iter().any(|s| s == built_for))
+            built_for != system && nearby.iter().any(|machine| machine.builds_for(built_for))
         })
     };
     let (owed, rest): (Vec<String>, Vec<String>) =
@@ -5894,8 +5948,11 @@ pub struct Memory {
 
 /// The share of a Mac's memory free below which it has no room, by
 /// velocity's line for a start there: 35 until its ruling of 26
-/// November raised it to 40, read twice (`changed::mac::room_held`).
-const FREE_AT_LEAST: u32 = 40;
+/// November raised it to 40, read twice (`changed::mac::room_held`), and
+/// 75 by its terms of 1 December, after four runs from peers' trees
+/// reached the Mac while it was held, and 80 by its ruling on them the
+/// same morning.
+const FREE_AT_LEAST: u32 = 80;
 
 impl Memory {
     /// Whether the Mac is short of memory: under [`FREE_AT_LEAST`] free,
@@ -5932,8 +5989,16 @@ impl Memory {
 /// Runnable work for each processor past which a Mac has no room. On 16
 /// November seven gates' comparisons went to a Mac at load 110 to 130 on
 /// 12 processors, and its person's own build, which needs it under 40,
-/// missed twice; its builder sessions are kept under 36, three a core.
-const ROOM_PER_CORE: f64 = 3.0;
+/// missed twice; its builder sessions were kept under 36, three a core,
+/// until velocity's terms of 1 December held a lent build to a Mac at
+/// one a core, so the Mac's own work always has the rest.
+const ROOM_PER_CORE: f64 = 1.0;
+
+/// Runnable work for each processor past which a Mac is too busy for its
+/// own system's rebuild (`nix-offload busy`): three a core, as its
+/// builder sessions are kept to, since velocity's terms of 1 December
+/// hold only what's lent to it.
+const OWN_ROOM_PER_CORE: f64 = 3.0;
 
 /// The longest a Mac takes to say its load. One too busy to answer in
 /// this has no room either.
@@ -5987,9 +6052,20 @@ impl Load {
     }
 
     /// Whether the Mac has no room for a comparison: either load past
-    /// three a processor.
+    /// one a processor ([`ROOM_PER_CORE`]).
     pub fn over(self) -> bool {
-        self.minute.max(self.five) > f64::from(self.cores) * ROOM_PER_CORE
+        self.past(ROOM_PER_CORE)
+    }
+
+    /// Whether the Mac is too busy for its own work: either load past
+    /// three a processor ([`OWN_ROOM_PER_CORE`]).
+    pub fn over_its_own_room(self) -> bool {
+        self.past(OWN_ROOM_PER_CORE)
+    }
+
+    /// Whether either load is past `per_core` a processor.
+    fn past(self, per_core: f64) -> bool {
+        self.minute.max(self.five) > f64::from(self.cores) * per_core
     }
 
     /// The load as a person reads it, as `load 121.0 over a minute and
@@ -6183,6 +6259,14 @@ fn sent_nearby(
     fs::create_dir_all(scratch).map_err(|error| format!("{}: {error}", scratch.display()))?;
     let said = mine(scratch, "ssh.log");
     let mut sent: Option<u64> = None;
+    // Velocity's terms are the Mac's; a Linux machine nearby builds as its
+    // own Nix lets it.
+    let bounded = if machine.is_mac() {
+        asked.bounded_nearby()
+    } else {
+        asked.with(&asked.flake, asked.attributes.clone())
+    };
+    let asked = &bounded;
     let command = match folder_of(&asked.flake) {
         None => asked.command(),
         // A nearby machine is sent the tree's files as they stand, so once
@@ -6232,8 +6316,32 @@ fn sent_nearby(
     let mut reached = reaching(ssh, &said);
     reached
         .arg(&machine.host)
-        .arg(far_saying_where(&in_turn_nearby(&command)));
+        .arg(far_saying_where(&in_turn_nearby(&format!(
+            "{NEARBY_NICE}{command}"
+        ))));
     let unrun = |error: std::io::Error| format!("couldn't run {ssh}: {error}");
+    let (built, paths, failures) = watched(&mut reached, asked.print).map_err(unrun)?;
+    // ssh's own 255 is a Mac gone, however much of a Linux part Nix said
+    // before it went, so it's sent the other way rather than left unbuilt;
+    // so is an ssh killed by a signal, which says no status, as everywhere
+    // else here.
+    let failed = built
+        .code()
+        .is_some_and(|code| code != 0 && code != UNREACHED);
+    if failed && machine.is_mac() && failures.linux_alone() {
+        counted(&mut sent, &said);
+        eprintln!(
+            "nix-offload: {} builds none of a Mac's Linux part by velocity's terms, and no \
+             cache holds the one {} needs, so it's left unbuilt rather than failed",
+            machine.host,
+            asked.attributes.join(" ")
+        );
+        return Ok(Ran {
+            on: Some(machine.host.clone()),
+            status: UNSENT,
+            sent,
+        });
+    }
     let status = if asked.print {
         // What a machine nearby built comes here only signed by a key Nix
         // here trusts, never unchecked, so an account Nix doesn't trust
@@ -6241,7 +6349,6 @@ fn sent_nearby(
         // with no such key is left there, and what it took goes the
         // other way, to be built where it's signed or here.
         let store = format!("ssh-ng://{}", machine.host);
-        let (built, paths) = built_paths(&mut reached).map_err(unrun)?;
         if built.success() && !signed_for_here(nix, &store, &paths) {
             counted(&mut sent, &said);
             return Err(format!(
@@ -6256,7 +6363,7 @@ fn sent_nearby(
             built
         }
     } else {
-        reached.status().map_err(unrun)?
+        built
     };
     counted(&mut sent, &said);
     Ok(Ran {
@@ -6264,6 +6371,155 @@ fn sent_nearby(
         status: status.code().unwrap_or(UNREACHED),
         sent,
     })
+}
+
+/// Runs `command` to a machine nearby, the paths it prints kept when
+/// `printed`, and what it says passed on as it comes, read for how its
+/// builds failed ([`Failures`]): with no builder of its own by velocity's
+/// terms, a Mac builds no Linux part, and one no cache holds fails there in
+/// Nix's words.
+fn watched(
+    command: &mut Command,
+    printed: bool,
+) -> std::io::Result<(std::process::ExitStatus, Vec<String>, Failures)> {
+    use std::io::{BufRead, Read};
+    // Only what's printed is read here, as when its output was taken
+    // whole, so nothing it runs waits on this one's input.
+    if printed {
+        command.stdin(Stdio::null());
+    }
+    let mut child = command
+        .stdout(if printed {
+            Stdio::piped()
+        } else {
+            Stdio::inherit()
+        })
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let errors = child.stderr.take();
+    // Read apart from what's printed, so neither fills while the other
+    // waits; each line is passed on whole, whatever its bytes.
+    let reading = thread::spawn(move || {
+        let mut failures = Failures::default();
+        let Some(errors) = errors else {
+            return failures;
+        };
+        let mut errors = std::io::BufReader::new(errors);
+        let mut line = Vec::new();
+        while errors
+            .read_until(b'\n', &mut line)
+            .is_ok_and(|read| read > 0)
+        {
+            failures.read(&String::from_utf8_lossy(&line));
+            // Passing on what it says is only for the caller to see; this
+            // run's status is the build's, whether or not that's seen.
+            let _ = std::io::stderr().write_all(&line);
+            line.clear();
+        }
+        failures
+    });
+    let mut out = Vec::new();
+    if let Some(mut stdout) = child.stdout.take() {
+        // Paths it couldn't print whole are missing from what's copied
+        // back, so the build is then taken as not having come back.
+        let _ = stdout.read_to_end(&mut out);
+    }
+    let status = child.wait()?;
+    let failures = reading.join().unwrap_or_default();
+    let paths = String::from_utf8_lossy(&out)
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect();
+    Ok((status, paths, failures))
+}
+
+/// How a run's builds failed, read from Nix's own lines as they come. A
+/// run under `--keep-going` builds every part it can, so one part needing
+/// Linux mustn't hide another's failing: only a run whose every failure
+/// was a Linux part is left unbuilt.
+#[derive(Debug, Default)]
+struct Failures {
+    /// Parts Nix said need Linux, in its words since 2.19 or before.
+    linux: usize,
+    /// Parts Nix said it can't build, since 2.19, each followed by the
+    /// system it needed.
+    unbuildable: usize,
+    /// Parts of those whose system needed was Linux.
+    unbuildable_linux: usize,
+    /// Parts of those Nix couldn't build only as a part they need failed,
+    /// in its words since 2.24, whose failure is that part's.
+    dependents: usize,
+    /// Whether Nix said anything else failed.
+    other: bool,
+}
+
+impl Failures {
+    /// Reads one of Nix's lines. A build's own log, under `-L`, comes
+    /// prefixed with its name, so only Nix's own lines start with what's
+    /// read here.
+    fn read(&mut self, line: &str) {
+        let line = line.trim();
+        if let Some(reason) = line.strip_prefix("Reason: ") {
+            if is_dependent(reason) {
+                self.dependents += 1;
+            }
+            return;
+        }
+        if let Some(system) = line.strip_prefix("Required system: '") {
+            if is_linux_named(system) {
+                self.unbuildable_linux += 1;
+                self.linux += 1;
+            }
+            return;
+        }
+        let Some(error) = line.strip_prefix("error: ") else {
+            return;
+        };
+        if let Some(system) = error.strip_prefix("a '")
+            && error.contains(" is required to build '")
+        {
+            if is_linux_named(system) {
+                self.linux += 1;
+            } else {
+                self.other = true;
+            }
+        } else if error.starts_with("Cannot build '") {
+            self.unbuildable += 1;
+        } else if !(error.starts_with("build of '") || is_dependencies_failing(error)) {
+            self.other = true;
+        }
+    }
+
+    /// Whether something failed, and every part that did needed Linux.
+    fn linux_alone(&self) -> bool {
+        self.linux > 0
+            && !self.other
+            && self.unbuildable <= self.unbuildable_linux + self.dependents
+    }
+}
+
+/// Whether `reason`, what follows Nix's "Reason: " under a part it can't
+/// build, says only that parts it needs failed: "1 dependency failed."
+fn is_dependent(reason: &str) -> bool {
+    reason.starts_with(|first: char| first.is_ascii_digit())
+        && (reason.contains(" dependency failed") || reason.contains(" dependencies failed"))
+}
+
+/// Whether `quoted`, what follows a quote Nix opened, names a Linux system.
+fn is_linux_named(quoted: &str) -> bool {
+    quoted
+        .split('\'')
+        .next()
+        .is_some_and(|system| system.ends_with("-linux"))
+}
+
+/// Whether `error` is Nix saying a derivation failed only as what it needs
+/// did, which is said of the part that failed already.
+fn is_dependencies_failing(error: &str) -> bool {
+    error.starts_with(|first: char| first.is_ascii_digit())
+        && (error.contains(" dependencies of derivation '")
+            || error.contains(" dependency of derivation '"))
+        && error.contains("' failed to build")
 }
 
 /// Adds what ssh's log at `said` says it sent to `sent`, and drops the log.
@@ -6492,9 +6748,11 @@ fn sent(log: &str) -> Option<u64> {
 
 /// A word the builder's shell reads as itself.
 pub fn quoted(word: &str) -> String {
-    if word
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || b"-_./:".contains(&byte))
+    // An empty word unquoted would be no word at all.
+    if !word.is_empty()
+        && word
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_./:".contains(&byte))
     {
         return word.to_owned();
     }
@@ -6952,7 +7210,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mac_has_no_room_once_either_load_is_past_three_a_processor() {
+    fn a_mac_has_no_room_once_either_load_is_past_one_a_processor() {
         let at = |minute: f64, five: f64| Load {
             minute,
             five,
@@ -6961,16 +7219,20 @@ mod tests {
             memory: None,
         };
         assert!(
-            at(20.0, 60.0).over(),
+            at(6.0, 13.0).over(),
             "a Mac busy over five minutes had room in a lull"
         );
         assert!(
-            at(60.0, 20.0).over(),
+            at(13.0, 6.0).over(),
             "a Mac whose build has just begun had room"
         );
         assert!(
-            !at(36.0, 36.0).over(),
-            "a Mac at three a processor had no room"
+            at(12.1, 12.0).over(),
+            "a Mac just past one a processor had room"
+        );
+        assert!(
+            !at(12.0, 12.0).over(),
+            "a Mac at one a processor had no room"
         );
     }
 
@@ -9714,9 +9976,157 @@ mod tests {
         assert_eq!(ran.map(|ran| ran.status), Some(0));
         assert_eq!(
             fs::read_to_string(&sent).unwrap(),
-            far_saying_where(&super::in_turn_nearby(&asked.command())),
-            "a build sent nearby waits for a turn and says which machine it runs on"
+            far_saying_where(&super::in_turn_nearby(&format!(
+                "{}{}",
+                super::NEARBY_NICE,
+                asked.bounded_nearby().command()
+            ))),
+            "a build sent nearby waits for a turn, its client reniced and within the \
+             Mac's bounds, and says which machine it runs on"
         );
+    }
+
+    /// Whether Nix saying `lines` is a run whose every failure was a
+    /// Linux part.
+    fn linux_alone(lines: &[&str]) -> bool {
+        let mut failures = super::Failures::default();
+        for line in lines {
+            failures.read(line);
+        }
+        failures.linux_alone()
+    }
+
+    /// Nix since 2.19 saying it can't build `drv` for want of `system`.
+    fn unbuildable(drv: &str, system: &str) -> [String; 3] {
+        [
+            format!("error: Cannot build '/nix/store/{drv}.drv'.\n"),
+            "       Reason: required system or feature not available\n".to_owned(),
+            format!("       Required system: '{system}' with features {{}}\n"),
+        ]
+    }
+
+    const BEFORE_2_19: &str = "error: a 'x86_64-linux' with features {} is required to build \
+                               '/nix/store/abc-a.drv', but I am a 'aarch64-darwin' with \
+                               features {}\n";
+
+    #[test]
+    fn nix_needing_a_linux_part_is_read_in_its_words_before_and_since_2_19() {
+        let since = unbuildable("abc-a", "aarch64-linux");
+        let since: Vec<&str> = since.iter().map(String::as_str).collect();
+        assert!(
+            linux_alone(&[
+                BEFORE_2_19,
+                "error: build of '/nix/store/abc-a.drv' failed\n"
+            ]),
+            "Nix's words before 2.19 weren't read as needing a Linux part"
+        );
+        assert!(
+            linux_alone(&since),
+            "Nix's words since 2.19 weren't read as needing a Linux part"
+        );
+        let darwin = unbuildable("abc-a", "aarch64-darwin");
+        let darwin: Vec<&str> = darwin.iter().map(String::as_str).collect();
+        assert!(
+            !linux_alone(&darwin),
+            "a Mac's own system needing a feature was read as a Linux part"
+        );
+        assert!(
+            !linux_alone(&["building '/nix/store/abc-x86_64-linux'...\n"]),
+            "a build whose name says Linux was read as needing a Linux part"
+        );
+    }
+
+    // Under --keep-going one part needing Linux and another failing are
+    // said in one run, and the other's failure is the run's.
+    #[test]
+    fn a_part_failing_beside_a_linux_part_fails_the_run() {
+        let since = unbuildable("abc-a", "aarch64-linux");
+        let mut lines: Vec<&str> = since.iter().map(String::as_str).collect();
+        lines.extend([
+            "error: builder for '/nix/store/abc-b.drv' failed with exit code 1;\n",
+            "error: 1 dependencies of derivation '/nix/store/abc-c.drv' failed to build\n",
+            "error: build of '/nix/store/abc-c.drv', '/nix/store/abc-b.drv' failed\n",
+        ]);
+        assert!(
+            !linux_alone(&lines),
+            "a part's own failure beside a Linux part was left unbuilt"
+        );
+        let darwin = unbuildable("abc-b", "aarch64-darwin");
+        let mut lines: Vec<&str> = since.iter().map(String::as_str).collect();
+        lines.extend(darwin.iter().map(String::as_str));
+        assert!(
+            !linux_alone(&lines),
+            "a Mac part Nix couldn't build beside a Linux part was left unbuilt"
+        );
+        assert!(
+            linux_alone(&[
+                BEFORE_2_19,
+                "error: 1 dependencies of derivation '/nix/store/abc-c.drv' failed to build\n",
+            ]),
+            "a part failing only as its Linux part did was read as failing on its own"
+        );
+    }
+
+    // Nix since 2.24 says a part that needs a failed one can't be built,
+    // giving the failed part as its reason; its failure is that part's.
+    #[test]
+    fn a_part_needing_only_a_linux_part_is_read_as_that_part_since_2_24() {
+        let since = unbuildable("abc-a", "x86_64-linux");
+        let mut lines: Vec<&str> = since.iter().map(String::as_str).collect();
+        lines.extend([
+            "error: Cannot build '/nix/store/abc-c.drv'.\n",
+            "       Reason: 1 dependency failed.\n",
+        ]);
+        assert!(
+            linux_alone(&lines),
+            "a part needing only a Linux part was read as failing on its own"
+        );
+        lines.extend([
+            "error: Cannot build '/nix/store/abc-b.drv'.\n",
+            "       Reason: builder failed with exit code 1.\n",
+        ]);
+        assert!(
+            !linux_alone(&lines),
+            "a part whose builder failed beside a Linux part was left unbuilt"
+        );
+    }
+
+    // A build's own log, under -L, says what it likes, so none of it is
+    // read as Nix's words.
+    #[test]
+    fn a_builds_own_log_is_never_read_as_needing_linux() {
+        assert!(
+            !linux_alone(&[
+                "abc-b> error: a 'x86_64-linux' with features {} is required to build 'x'\n",
+                "abc-b>   Required system: 'x86_64-linux' with features {}\n",
+                "error: builder for '/nix/store/abc-b.drv' failed with exit code 1;\n",
+            ]),
+            "a build's own log made its failure unbuilt"
+        );
+    }
+
+    // Velocity's terms of 1 December, as words, so a bound dropped from
+    // what's sent fails here rather than passing by the same constant.
+
+    #[test]
+    fn a_build_nearby_takes_4_cores_in_all_no_builder_and_a_reniced_client() {
+        let asked = asked(&words("github:o/r checks.aarch64-darwin.b")).unwrap();
+        let command = asked.bounded_nearby().command();
+        assert!(
+            command.contains("--cores 2 --max-jobs 2 --builders ''"),
+            "a build nearby isn't held to 2 jobs of 2 cores with no builder: {command}"
+        );
+        assert!(
+            !asked.command().contains("--builders"),
+            "a build that isn't nearby was held to the Mac's terms: {}",
+            asked.command()
+        );
+        assert_eq!(
+            super::NEARBY_NICE,
+            "renice -n 19 -p $$ >/dev/null 2>&1; ",
+            "a build nearby's client isn't reniced first"
+        );
+        assert_eq!(quoted(""), "''", "an empty word was sent as no word at all");
     }
 
     /// What a run sent far says while it runs for `seconds`, and how long
@@ -10674,8 +11084,11 @@ mod tests {
 
     #[test]
     fn an_attribute_a_nearby_machine_names_goes_to_it_whatever_its_system() {
+        let named = words("checks.x86_64-linux.formatting checks.x86_64-linux.*-evaluates");
         let machines = [Nearby {
-            attributes: words("checks.x86_64-linux.formatting checks.x86_64-linux.*-evaluates"),
+            host: "box".to_owned(),
+            systems: words("aarch64-linux"),
+            attributes: named.clone(),
             ..mac()
         }];
         let asked = asked(&words(
@@ -10686,19 +11099,35 @@ mod tests {
         let (near, left) = shared(&asked, &machines, |_| true);
         assert_eq!(
             near[0].1.attributes,
-            words(
-                "checks.x86_64-linux.formatting checks.x86_64-linux.dev-evaluates \
-                 checks.aarch64-darwin.b"
-            )
+            words("checks.x86_64-linux.formatting checks.x86_64-linux.dev-evaluates")
         );
         assert_eq!(
             left.map(|left| left.attributes),
-            Some(words("checks.x86_64-linux.vm-boots"))
+            Some(words(
+                "checks.x86_64-linux.vm-boots checks.aarch64-darwin.b"
+            ))
         );
+
+        // Velocity's terms of 1 December count a Mac's Linux builder inside
+        // its 4 cores, so a Mac is sent only what's for a Mac, whatever it
+        // names.
+        let macs = [Nearby {
+            attributes: named,
+            ..mac()
+        }];
+        let (near, left) = shared(&asked, &macs, |_| true);
+        assert_eq!(
+            near[0].1.attributes,
+            words("checks.aarch64-darwin.b"),
+            "a Mac was sent a Linux attribute it names"
+        );
+        assert_eq!(left.map(|left| left.attributes.len()), Some(3));
     }
 
     #[test]
     fn each_attribute_goes_to_a_nearby_machine_taking_its_system_while_it_answers() {
+        // The Mac builds for Linux too, by a builder of its own, which
+        // velocity's terms count inside its 4 cores: it's sent none of it.
         let machines = [mac()];
         let asked = asked(&words(
             "-L path:/z checks.x86_64-linux.a checks.aarch64-darwin.b \
@@ -10710,12 +11139,13 @@ mod tests {
         assert_eq!(near[0].0, &machines[0]);
         assert_eq!(
             near[0].1.command(),
-            "nix build --no-link --max-silent-time 3600 -L 'path:/z#checks.aarch64-darwin.b' \
-             'path:/z#checks.aarch64-linux.c'"
+            "nix build --no-link --max-silent-time 3600 -L 'path:/z#checks.aarch64-darwin.b'"
         );
         assert_eq!(
             left.map(|left| left.attributes),
-            Some(words("checks.x86_64-linux.a equilibrium"))
+            Some(words(
+                "checks.x86_64-linux.a checks.aarch64-linux.c equilibrium"
+            ))
         );
 
         let (near, left) = shared(&asked, &machines, |_| false);
@@ -10738,13 +11168,14 @@ mod tests {
         let (left, unbuilt) = owed(left, &machines, "x86_64-linux");
         assert_eq!(
             unbuilt,
-            words("checks.aarch64-darwin.b checks.aarch64-linux.c"),
-            "only the away machine builds for its systems"
+            words("checks.aarch64-darwin.b"),
+            "only the away machine builds for a Mac, and it's sent no Linux"
         );
         assert_eq!(
             left.map(|left| left.attributes),
             Some(words(
-                "checks.x86_64-linux.a checks.riscv64-linux.d equilibrium"
+                "checks.x86_64-linux.a checks.aarch64-linux.c checks.riscv64-linux.d \
+                 equilibrium"
             )),
             "what no machine nearby names still goes the lent way"
         );

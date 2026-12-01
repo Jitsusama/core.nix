@@ -38,14 +38,32 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing watches his apps, so a call or a window going slow under load goes
   unseen until he finds it himself.
 
-## The Machine Loaded Past His Limits
+## Joel Slowed
 
-- Measures: `load-over`
+- Measures: `joel-slowed`
 - Target: 0 minutes in the hour.
 - Joel, 25 Nov: "i want this laptop to be less loaded overall. i would like to more heavily
   weight cloud VMs and the MacBook and keep this laptop lively but never heavily loaded."
-- Over costs him: a machine he works on that answers slowly, its apps and desktop waiting while
-  agents run there that could have run elsewhere.
+- Over costs him: his apps and desktop waiting on a CPU, memory or the disk for more than 2% of a
+  minute, which he feels as the laptop answering slowly.
+
+## The Agents Held With Room
+
+- Measures: `agents-held-with-room`
+- Target: 20 percent of the agents' waiting on the disk in the hour.
+- Joel, 14 Nov: "something constantly evaluating how we can ship more and faster while also
+  delivering insane quality"
+- Over costs him: the agents' work waits on the disk while the drive had room to spare, so it lands
+  later for nothing he gains; holding it back behind him is meant only when there's no room.
+
+## The Drive Slow
+
+- Measures: `drive-slow`
+- Target: 5 percent of the minutes busy enough to tell, 1,000 reads or more; a single slow minute
+  never trips it, and an hour it alone would trip is unread (16V6F4, 30 Nov).
+- Joel, 25 Nov: "keep this laptop lively but never heavily loaded."
+- Over costs him: the drive itself taking over 3 ms a read where it usually takes under one, which
+  slows every program that reads from it, his among them, and which no slice's weight can mend.
 
 ## Wi-Fi Holding a Call's Video
 
@@ -207,6 +225,16 @@ holding a space, as one broken across two lines does, is counted too.
   constant improvement loop. nothing can be out of spec for this."
 - Over costs him: nothing judged. A real miss closed on a word nobody reads would go quiet, so
   each reason stays on the card a day.
+
+## Misses Said Fixed With No Check
+
+- Measures: `misses-said-fixed`
+- Target: none, since a hurt mended by a change of conduct or of a page has no test to run, and
+  each shows a day with its owner's how so the word that closed it is read.
+- Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
+  constant improvement loop. nothing can be out of spec for this."
+- Over costs him: nothing judged. A hurt told as caught by a check it doesn't have would mislead
+  him, so each says how it was fixed instead, for a day.
 
 ## Pains Open
 

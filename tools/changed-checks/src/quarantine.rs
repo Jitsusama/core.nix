@@ -25,9 +25,6 @@ use std::process::{Command, ExitStatus, Stdio};
 
 use serde_json::Value;
 
-/// Where the net keeps its quarantine list in the repository.
-pub const LIST: &str = "tools/merge-net/quarantine.json";
-
 /// One entry for a test: why it's there, the PR that owns it, and the
 /// subtests it holds, none when it holds the whole test.
 #[derive(Debug, PartialEq, Eq)]
@@ -157,17 +154,32 @@ pub fn heard(command: &mut Command) -> io::Result<(ExitStatus, BTreeSet<String>)
 /// repository without one quarantines nothing; a list that doesn't read is
 /// said so, and quarantines nothing either, so every failure still blocks.
 pub fn on_main(root: &str, main: &str) -> Vec<Held> {
-    let shown = Command::new("git")
-        .args(["-C", root, "show", &format!("{main}:{LIST}")])
-        .stderr(Stdio::null())
-        .output();
-    let Some(shown) = shown.ok().filter(|shown| shown.status.success()) else {
-        return Vec::new();
+    let git = |arguments: &[&str]| {
+        let shown = Command::new("git")
+            .args(["-C", root])
+            .args(arguments)
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|error| format!("running git: {error}"))?;
+        if !shown.status.success() {
+            return Err(format!("git {} failed", arguments.join(" ")));
+        }
+        Ok(String::from_utf8_lossy(&shown.stdout).into_owned())
     };
-    parse(&String::from_utf8_lossy(&shown.stdout)).unwrap_or_else(|why| {
-        eprintln!("changed-checks: {LIST} on main doesn't read, so nothing is quarantined: {why}");
+    held_on(&git, main).unwrap_or_else(|why| {
+        eprintln!("changed-checks: main's quarantine list doesn't read, so none is held: {why}");
         Vec::new()
     })
+}
+
+/// The tests `main` holds, read with `git` from wherever it keeps the list,
+/// as every reader of it decides (quarantine-list), none where it keeps
+/// none.
+fn held_on(git: quarantine_list::Git, main: &str) -> Result<Vec<Held>, String> {
+    match quarantine_list::read(git, main)? {
+        Some(entries) => parse(&Value::Array(entries).to_string()),
+        None => Ok(Vec::new()),
+    }
 }
 
 /// Read a quarantine list: entries with a test, a reason and an owner PR,
@@ -223,6 +235,32 @@ mod tests {
 
     fn failed(names: &[&str]) -> BTreeSet<String> {
         names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    // Where the list is kept and which files are refused is
+    // quarantine-list's, tested there; what's changed-checks' is a list read
+    // as tests held, each test's entries as one, none where main keeps
+    // none, and a refused file as a list that doesn't read.
+    #[test]
+    fn mains_list_is_held_as_its_tests() {
+        use quarantine_list::stand_in::shown;
+        let b = (
+            "tools/merge-net/quarantine/vm-b.json",
+            r#"[{"test": "vm-b", "owner_pr": 1, "subtests": ["test_x"]},
+                {"test": "vm-b", "owner_pr": 2, "subtests": ["test_y"]}]"#,
+        );
+        let held = held_on(&shown(&[b]), "main").unwrap();
+        assert_eq!(held.len(), 1, "a test's entries weren't held as one");
+        assert_eq!(held[0].listings.len(), 2, "an owner's entry was dropped");
+        assert!(
+            held_on(&shown(&[]), "main").unwrap().is_empty(),
+            "a main keeping no list held something"
+        );
+        let refused = ("tools/merge-net/quarantine/vm-c.json", "[]");
+        assert!(
+            held_on(&shown(&[b, refused]), "main").is_err(),
+            "a refused file of the folder held the rest"
+        );
     }
 
     #[test]

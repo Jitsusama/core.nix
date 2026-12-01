@@ -199,6 +199,17 @@ fn what_mains_quarantine_holds_is_read_at_the_base() {
         held_at(&checkout, &broken).is_empty(),
         "a list that isn't JSON held a check"
     );
+    let folder = checkout.join(crate::quarantine::FOLDER);
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("vm-pa.json"), r#"[{"test": "vm-pa"}]"#).unwrap();
+    git(&checkout, &["add", crate::quarantine::FOLDER]).unwrap();
+    git(&checkout, &["commit", "-q", "-m", "a file a test"]).unwrap();
+    let filed = git(&checkout, &["rev-parse", "HEAD"]).unwrap();
+    assert_eq!(
+        held_at(&checkout, &filed),
+        BTreeSet::from(["vm-pa".to_owned()]),
+        "a base holding the folder wasn't read from it alone"
+    );
     fs::remove_dir_all(&checkout).unwrap();
 }
 

@@ -18,8 +18,10 @@
 //! (modules/crate-reach), since ready refuses a pass over one. A file the
 //! change touches itself is enough applied cleanly onto a newer main, and onto an older one when ready
 //! reads its lines apart: 49 of main's 200 merges before 18:30 on 12
-//! November moved check-descriptions.nix, which most changes touch too.
-//! It then runs on its own base, as it would have.
+//! November moved the checks' descriptions, then one table, which most
+//! changes touched too; each is a file of its own now, at the top's
+//! second level, so another check's description is never beside a
+//! change's. It then runs on its own base, as it would have.
 
 use std::collections::HashSet;
 use std::fs;
@@ -46,17 +48,20 @@ const EVERYWHERE: [&str; 3] = ["flake.nix", "flake.lock", "checks.nix"];
 
 /// Files `merge-net ready` reads line by line, besides each folder's
 /// `checks.nix`, so a change to one stands apart from main's.
-const APART: [&str; 3] = [
-    "check-descriptions.nix",
+const APART: [&str; 2] = [
     "examples/laptop.nix",
     "modules/quickshell/checks/imports.nix",
 ];
 
-/// Files no build reads, so their move on main reaches no check: the net's
-/// quarantine list, which the net, changed-checks and run-subtests read
-/// from main, and merge-net's package leaves out of its source. On 16
-/// November a move to it sent a gate back to evaluating every check.
-const READ_BY_NONE: [&str; 1] = ["tools/merge-net/quarantine.json"];
+/// Whether a move of `file` on main reaches no check of a change that
+/// leaves the list's rule as it is. The net's quarantine list, which the
+/// net, changed-checks and run-subtests read from main and merge-net's
+/// package leaves out of its source, is read by one build alone, the check
+/// holding each of its files to the rule, which main's own run passed: on
+/// 16 November a move to it sent a gate back to evaluating every check.
+fn reaches_none(file: &str) -> bool {
+    quarantine_list::holds_list(file)
+}
 
 /// Who wrote and committed a commit, and when, given again as they were,
 /// so the same change replayed onto the same main is the same commit, and
@@ -155,9 +160,15 @@ pub fn refusal(
     forward: bool,
     crates: &Crates,
 ) -> Option<String> {
+    if let Some(file) = quarantine_list::judged_anew(change, moved) {
+        return Some(format!(
+            "{file} holds the quarantine list, and how it's judged moved on the other side, \
+             so it's judged again rather than carried"
+        ));
+    }
     let moved: Vec<String> = moved
         .iter()
-        .filter(|file| !READ_BY_NONE.contains(&file.as_str()))
+        .filter(|file| !reaches_none(file))
         .cloned()
         .collect();
     if let Some(file) = moved
@@ -180,8 +191,8 @@ pub fn refusal(
 }
 
 /// Whether `merge-net ready` reads `file`'s lines apart, taking a pass of a
-/// change to it over main's own lines in it: the checks' descriptions, a
-/// folder's checks, and the lists every module or case is named in.
+/// change to it over main's own lines in it: a folder's checks, and the
+/// lists every module or case is named in.
 fn read_apart(file: &str) -> bool {
     APART.contains(&file) || file.ends_with("/checks.nix")
 }

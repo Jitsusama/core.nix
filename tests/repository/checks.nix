@@ -3,12 +3,81 @@
 # beside this says what each script here holds.
 {
   formatterExcludes,
+  holds,
   lib,
   pkgs,
   self,
   ...
 }:
 {
+  # What each check proves is a file of its own in check-descriptions/, named
+  # for the check, so two changes describing different checks touch different
+  # files and never conflict, as they did in one table of every check. Read
+  # that way, the folder has to say what the table said: a sentence wrapped
+  # over lines comes back as one, under its file's name, and the note isn't
+  # read. A file holding no sentence, or one that isn't a .nix file, is told
+  # to every-check-says-what-it-proves as wrong rather than thrown, since
+  # every check's meta.description reads the folder (descriptions.nix), and
+  # so is the table come back beside the folder, which descriptions-beside/
+  # plants: nothing reads it, so a sentence a rebase kept there is lost.
+  check-descriptions-hold-one-check-a-file =
+    let
+      planted =
+        names:
+        builtins.path {
+          name = "descriptions";
+          path = ./descriptions-planted;
+          filter = path: _: lib.elem (baseNameOf path) ([ "README.md" ] ++ names);
+        };
+      read = names: import ./descriptions.nix { inherit lib; } (planted names);
+      wrapped = {
+        wrapped = "a planted sentence, wrapped over two lines";
+      };
+      tells = names: file: lib.any (lib.hasInfix file) (read names).wrong;
+      wrongly = {
+        "a wrapped sentence came back as another" =
+          read [ "wrapped.nix" ] != {
+            descriptions = wrapped;
+            wrong = [ ];
+          };
+        "a number was read as a sentence" =
+          (read [
+            "wrapped.nix"
+            "counted.nix"
+          ]).descriptions != wrapped
+          || !tells [ "counted.nix" ] "counted.nix";
+        "a file that isn't a description was read" =
+          (read [
+            "wrapped.nix"
+            "stray.txt"
+          ]).descriptions != wrapped
+          || !tells [ "stray.txt" ] "stray.txt";
+        "the table back beside the folder went unsaid" =
+          let
+            reads = import ./descriptions.nix { inherit lib; };
+            beside = reads ./descriptions-beside/told;
+            # The same folder copied alone, with nothing beside it.
+            alone = reads (
+              builtins.path {
+                name = "told";
+                path = ./descriptions-beside/told;
+              }
+            );
+          in
+          beside.descriptions != wrapped
+          || !lib.any (lib.hasInfix "told.nix is back") beside.wrong
+          ||
+            alone != {
+              descriptions = wrapped;
+              wrong = [ ];
+            };
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: differs: differs) wrongly);
+    in
+    holds "check-descriptions-hold-one-check-a-file"
+      "Reading check-descriptions/, ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
+
   # Every surface takes its look from the theme, so no module but the theme's
   # names a colour or a face of its own: one that did would stay put when the
   # theme changes. Colours are caught as hex or CSS functions, faces by the
@@ -23,6 +92,7 @@
       faces = [
         "Monaspice"
         "Monaspace"
+        "Site Mono"
         "Mona Sans"
         "Hubot Sans"
         "Fira Code"

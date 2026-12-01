@@ -25,8 +25,10 @@
 # answer, once for each spell, with since when and its last error:
 # on 13 November slack-unreads restarted 44 times and Google read signed out
 # for two hours before anyone knew. A unit's owner is the one `owners` names
-# for `unit:<unit>`, else for `unstamped:<unit>`, else the session whose mesh
-# address its name carries, else the watcher. One-off runs, merge-net's
+# for `unit:<unit>`, else for `unstamped:<unit>`, else for `failed:<unit>`,
+# else the session whose mesh address its name carries, else the watcher; a
+# failure goes first to the owner of the day's key for it, as the day's does.
+# Any of those lines holds a run, as below. One-off runs, merge-net's
 # reruns and systemd-run's unnamed units, are never told: whoever ran each
 # reads its end. Nor is a service systemd-run started that still has its
 # default description, "[systemd-run] <command>", unless someone holds it
@@ -36,7 +38,10 @@
 # has read unreachable for ten minutes since, with a desktop notice to
 # Joel, once, and again once it's back: its owner is the one `owners`
 # names for `down:<machine>`. A machine with no work, or with a battery, or
-# whose power its node couldn't read, sleeps unsaid. With none ready, this machine may be the
+# whose power its node couldn't read, sleeps unsaid, as does one stopped on
+# purpose since it last read ready: whatever stops it writes the stop's
+# epoch seconds to ~/.local/state/cadence/stopped/<machine>, named as its
+# node lists it. With none ready, this machine may be the
 # one cut off, so nothing is told unless every network its node probes
 # for it reads reached and no two machines down were last heard within
 # minutes of each other; where it can't tell, as when a realm doesn't
@@ -215,15 +220,18 @@ in
         prefix of its key, the longest matching: `crashes:biome`,
         `failed:quickshell.service`, `pressure.cpu.jobs`, `oom.machine`,
         `switch.minutes.longest`. A unit's finding no prefix matches goes
-        to the owner of `unit:<unit>`, else of `unstamped:<unit>`, else to
-        the session whose mesh address is a dash-separated part of the
-        unit's name, as `garbage-bound-mon-2af2dh.service`; any other
-        goes to the watcher. A broken unit the tick finds goes the same
-        way, as `unit:google.service`. A machine gone down goes to the
+        to the owner of `unit:<unit>`, else of `unstamped:<unit>`, else of
+        `failed:<unit>`, else to the session whose mesh address is a
+        dash-separated part of the unit's name, as
+        `garbage-bound-mon-2af2dh.service`; any other goes to the watcher.
+        A broken unit the tick finds goes the same way, as
+        `unit:google.service`, and a failed one to the owner of the day's
+        key for it first, as `failed:serve-a-*.service`. A machine gone down goes to the
         orchestrator and the owner of `down:<machine>`, never the watcher.
         The owner of `switch.` is also
         asked the tick's alarms only a switch answers (a merge not on the
-        machine, updates failing, the follower held), in place of the
+        machine, updates failing, the follower held, another machine's
+        update failing), in place of the
         watcher, and only its replies settle them.
         The key `review` names the owner of Friday's `cadence review`,
         which since 29 November is kept in its folder and sent to no one.

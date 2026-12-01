@@ -28,6 +28,23 @@
 # needs no trust to keep root safe. A build reaches the standing builders then
 # through a door of root's, /run/nix-offload-standing.sock, since Nix
 # heeds builders named by a trusted account alone.
+#
+# An agent's build goes through a door of its own,
+# /run/nix-offload-agents.sock, which names the lent builders for any build,
+# so a compile an agent starts goes to a builder rather than onto the
+# machine Joel works at. Twice on 30 November an
+# agent's build ran here by mistake, at load 64 to 80. The door tells an
+# agent's build from his only by the socket it comes through. A session
+# comes through it with `NIX_REMOTE=unix:///run/nix-offload-agents.sock`
+# and `NIX_CONFIG='max-jobs = 0'`; with no builder lent, what no cache
+# holds is refused rather than built here. Without that max-jobs a build
+# runs here, as through Nix's own socket: a daemon takes each caller's
+# max-jobs over a door's, so no door can hold it. Every build it sends,
+# private work included, goes to the lent builders, as `nix-offload
+# there` already sends private checks to them; the standing builders get
+# only public work, so this door doesn't name them, root's copier keeps
+# them and those beside out of the list it names, and only this door
+# passes the credentials a private fetch needs.
 {
   config,
   pkgs,
@@ -43,11 +60,15 @@ let
   # (src/cloud.rs): one folder, there from boot, so a fence hides every
   # lender's token by one name, a lender made later included.
   tokensFolder = "/run/nix-offload-tokens";
+  # The list the agents' door names, which root's copier keeps every
+  # standing and beside builder out of: named once, so the door and the
+  # copier can't name different files.
+  forAnyWork = "machines-for-anything";
   lineFiles = [
     "machines"
     "machines-with-standing"
     "machines-beside"
-    "machines-for-anything"
+    forAnyWork
   ];
   offload = pkgs.callPackage ./offload/package.nix { };
   # The standing builders root proves, with no lines settings none.
@@ -57,19 +78,79 @@ let
   # as root and naming root's list of the standing builders, which the
   # daemon behind it heeds from root alone.
   standingDoor = "/run/nix-offload-standing.sock";
-  door = builtins.concatStringsSep " " [
-    "${config.nix.package}/bin/nix"
-    "--extra-experimental-features nix-command"
-    "--extra-experimental-features daemon-trust-override"
-    "--extra-experimental-features mounted-ssh-store"
-    "--option builders @${linesFolder}/machines-with-standing"
-    "daemon --stdio --force-untrusted --process-ops"
-  ];
+  doorNaming =
+    options:
+    builtins.concatStringsSep " " (
+      [
+        "${config.nix.package}/bin/nix"
+        "--extra-experimental-features nix-command"
+        "--extra-experimental-features daemon-trust-override"
+        "--extra-experimental-features mounted-ssh-store"
+      ]
+      ++ options
+      ++ [ "daemon --stdio --force-untrusted --process-ops" ]
+    );
+  door = doorNaming [ "--option builders @${linesFolder}/machines-with-standing" ];
+  # The agents' door: the same command, naming the lent builders that take
+  # any build, which an untrusted caller can't name itself. What builds
+  # here is the caller's to say: a daemon takes each caller's max-jobs over
+  # its own, trusted or not. On 30 November a door given `max-jobs 0`
+  # still built a caller's derivation here, and a caller's own
+  # `max-jobs = 0` refused it. So an agent comes through it with
+  # `max-jobs = 0`, and anything no lent builder takes is refused.
+  agentsDoor = "/run/nix-offload-agents.sock";
+  impureNames = config.jitsusama.nix-daemon.untrustedImpureEnvNames or [ ];
+  agentsDoorCommand = doorNaming [ "--option builders @${linesFolder}/${forAnyWork}" ];
+  # A door's unit, one a connection, running `command`, passing the
+  # credentials a private fetch needs where `credited` says so.
+  doorService = description: command: credited: {
+    inherit description;
+    after = [ "nix-daemon.socket" ];
+    # One unit a connection, gone once it ends, even failed, as the
+    # sandboxes' door's are (modules/nix-daemon/nixos.nix says why).
+    unitConfig.CollectMode = "inactive-or-failed";
+    # Through the daemon, said rather than left to Nix finding the store
+    # unwritable, since root could open the store itself and build here,
+    # outside the daemon's slice and settings.
+    environment = {
+      NIX_REMOTE = "daemon";
+      # A home it may read, since root's is hidden.
+      HOME = "/var/empty";
+    }
+    # The credentials a private download needs pass as through the
+    # sandboxes' door, by the names the machine gives the daemon
+    # (modules/nix-daemon/nixos.nix), or a private fetch through the
+    # agents' door would fail. A machine without that module names none.
+    # The standing door passes none: its builders get only public work,
+    # and a credential passed may ride a fetch to them.
+    // lib.optionalAttrs (credited && impureNames != [ ]) {
+      NIX_CONFIG = "untrusted-impure-env-names = ${builtins.concatStringsSep " " impureNames}";
+    };
+    serviceConfig = {
+      ExecStart = command;
+      StandardInput = "socket";
+      StandardOutput = "socket";
+      StandardError = "journal";
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      PrivateNetwork = true;
+      RestrictAddressFamilies = "AF_UNIX";
+      NoNewPrivileges = true;
+      # It needs only the daemon's socket, and stays root so the daemon
+      # heeds the builders it names.
+      CapabilityBoundingSet = "";
+      RestrictSUIDSGID = true;
+      LockPersonality = true;
+      SystemCallFilter = "@system-service";
+    };
+  };
   # What src/lines.rs reads, as JSON.
   linesSettings = {
     from = "/run/nix-offload";
     into = linesFolder;
     files = lineFiles;
+    inherit forAnyWork;
     key = "/etc/nix/offload_ed25519";
     inherit (lines)
       project
@@ -370,7 +451,8 @@ in
         Group = "nix-offload-lines";
         Restart = "always";
         RestartSec = 5;
-        # gcloud keeps its state here, never in a home.
+        # gcloud keeps its state here, never in a home, and lines notes
+        # what root trusts, so a switch can carry it over (offload/src/carry.rs).
         StateDirectory = "nix-offload-lines";
         StateDirectoryMode = "0700";
         ReadWritePaths = [ linesFolder ];
@@ -500,39 +582,27 @@ in
       };
     };
 
-    systemd.services."nix-offload-standing@" = lib.mkIf (lines != null) {
-      description = "The Nix daemon, for one untrusted connection to the standing builders";
-      after = [ "nix-daemon.socket" ];
-      # One unit a connection, gone once it ends, even failed, as the
-      # sandboxes' door's are (modules/nix-daemon/nixos.nix says why).
-      unitConfig.CollectMode = "inactive-or-failed";
-      # Through the daemon, said rather than left to Nix finding the store
-      # unwritable, since root could open the store itself and build here,
-      # outside the daemon's slice and settings.
-      environment = {
-        NIX_REMOTE = "daemon";
-        # A home it may read, since root's is hidden.
-        HOME = "/var/empty";
-      };
-      serviceConfig = {
-        ExecStart = door;
-        StandardInput = "socket";
-        StandardOutput = "socket";
-        StandardError = "journal";
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        PrivateTmp = true;
-        PrivateNetwork = true;
-        RestrictAddressFamilies = "AF_UNIX";
-        NoNewPrivileges = true;
-        # It needs only the daemon's socket, and stays root so the daemon
-        # heeds the builders it names.
-        CapabilityBoundingSet = "";
-        RestrictSUIDSGID = true;
-        LockPersonality = true;
-        SystemCallFilter = "@system-service";
+    systemd.services."nix-offload-standing@" = lib.mkIf (lines != null) (
+      doorService "The Nix daemon, for one untrusted connection to the standing builders" door false
+    );
+
+    # The agents' door, the standing door's twin but for the builders it
+    # names. Nothing comes through it unless a session's NIX_REMOTE names
+    # it, so it changes nothing until a session does.
+    systemd.sockets.nix-offload-agents = lib.mkIf (lines != null) {
+      description = "The account's agents' door to the lent builders, which trusts no one";
+      wantedBy = [ "sockets.target" ];
+      socketConfig = {
+        ListenStream = agentsDoor;
+        Accept = true;
+        SocketUser = config.jitsusama.nix-offload.account;
+        SocketMode = "0600";
       };
     };
+
+    systemd.services."nix-offload-agents@" = lib.mkIf (lines != null) (
+      doorService "The Nix daemon, for one agent's link to lent builders" agentsDoorCommand true
+    );
 
     # After /etc, which /etc/nix belongs to.
     system.activationScripts.nix-offload-key = {

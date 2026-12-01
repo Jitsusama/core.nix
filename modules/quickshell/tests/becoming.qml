@@ -175,6 +175,37 @@ QtObject {
         check(failures, "nor one an object holds of its own",
             Becoming.did(did, "toString", "done"), "done");
 
+        // A refusal takes back the row held becoming, and with none held is
+        // told by the name and act its source gave, so it's never dropped.
+        const refused = (key, asked) => JSON.stringify(Becoming.refusal(left, key, asked));
+        check(failures, "a refusal of a held row takes it back",
+            refused("lantern", { name: "Lantern", act: "off" }),
+            JSON.stringify({ held: left.lantern }));
+        check(failures, "one of a row nothing holds is told",
+            refused("row:place:x", { name: "Tea", act: "pause" }),
+            JSON.stringify({ told: { name: "Tea", act: "pause" } }));
+        check(failures, "and one its source gave no name is neither",
+            refused("row:place:x", { act: "pause" }), "null");
+        check(failures, "nor is a key an object holds of its own held",
+            refused("toString", { name: "Tea", act: "pause" }),
+            JSON.stringify({ told: { name: "Tea", act: "pause" } }));
+
+        // What's said of an act not done fills the vocabulary's words once,
+        // a name said as typed whatever it holds.
+        const words = { refused: "{object} not {did}", late: "{object} not {did} yet",
+            noAnswer: "no answer", done: "done", did: { off: "turned off" } };
+        const notDone = (name, act, why) =>
+            JSON.stringify(Becoming.notDone(words, name, act, why));
+        check(failures, "an act refused is said with its source's why",
+            notDone("Lantern", "off", "busy"),
+            JSON.stringify({ what: "Lantern not turned off", why: "busy" }));
+        check(failures, "one with no word yet is late, with no answer",
+            notDone("Lantern", "sqm", ""),
+            JSON.stringify({ what: "Lantern not done yet", why: "no answer" }));
+        check(failures, "a name holding patterns is said as typed",
+            notDone("a $& $' $` {did} b", "off", "busy"),
+            JSON.stringify({ what: "a $& $' $` {did} b not turned off", why: "busy" }));
+
         for (const failure of failures)
             console.warn(failure);
         Qt.exit(failures.length === 0 ? 0 : 1);

@@ -37,19 +37,19 @@ use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::{ExitCode, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use model_relay::{
-    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin, Relay,
-    Roots, Stay,
+    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin, Plain,
+    Relay, Roots, Stay,
 };
 use terminal_kit::{Exit, Failure, Help, flags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::signal::unix::SignalKind;
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 13] = [
+const FLAGS: [&str; 15] = [
     "--origin",
     "--socket",
     "--connections",
@@ -63,6 +63,8 @@ const FLAGS: [&str; 13] = [
     "--taken-over",
     "--systemctl",
     "--unit",
+    "--coding",
+    "--told-coding",
 ];
 
 /// Where `--hand-over` sits in `FLAGS`.
@@ -73,6 +75,10 @@ const TAKEN_OVER: usize = 10;
 const SYSTEMCTL: usize = 11;
 /// Where `--unit` sits in `FLAGS`.
 const UNIT: usize = 12;
+/// Where `--coding` sits in `FLAGS`.
+const CODING: usize = 13;
+/// Where `--told-coding` sits in `FLAGS`.
+const TOLD_CODING: usize = 14;
 
 /// The name systemd gives the lend's socket (`FileDescriptorName`).
 const LEND: &str = "lend";
@@ -166,6 +172,15 @@ fn help() -> Help {
     .option(
         "--unit NAME",
         "the unit whose reload alone may ask, with --systemctl",
+    )
+    .option(
+        "--coding on|off",
+        "code plain JSON bodies with zstd, or send each as it came; on if not told, and \
+         SIGUSR1 turns it off and SIGUSR2 on while it serves",
+    )
+    .option(
+        "--told-coding on|off",
+        "what the relay handing over was told to code as it served, over --coding",
     )
     .option(
         "--roots FILE",
@@ -644,7 +659,12 @@ impl Shared {
 /// Starts the build `ask` names to take over `shared`, and once it says
 /// it listens, makes it systemd's main process, giving back its pid; or
 /// stops it and says why.
-async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result<u32, String> {
+async fn take_over(
+    ask: &[u8],
+    shared: &Shared,
+    stopping: &AtomicBool,
+    coding: &Coding,
+) -> Result<u32, String> {
     let mut parts = ask.split(|&byte| byte == 0);
     let exe = std::ffi::OsStr::from_bytes(parts.next().unwrap_or_default());
     if !Path::new(exe).is_absolute() {
@@ -654,8 +674,10 @@ async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result
     shared
         .across_exec(true)
         .map_err(|why| format!("its sockets couldn't be left open for the new build: {why}"))?;
+    let told = coding.told_to(&args);
     let started = std::process::Command::new(exe)
         .args(&args)
+        .args(told.iter().flatten())
         .arg(FLAGS[TAKEN_OVER])
         .arg(shared.taken_over())
         .env_remove("LISTEN_PID")
@@ -713,6 +735,16 @@ async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result
         return Err(why);
     }
     child.made_main();
+    // systemd signals this build until it has read the new build's
+    // MAINPID, which it does in its own time, so from here each telling
+    // this build hears is passed on as it's heard, while it drains; and
+    // one heard while the new build started, which it may have missed,
+    // is passed on now. The store comes first, so a telling heard
+    // between the two is passed on by one or both, and twice is the same.
+    coding.handed_to(&args, pid);
+    if let Some(plain) = coding.behind(&args, told.is_some()) {
+        pass_on(pid, plain);
+    }
     Ok(pid)
 }
 
@@ -757,6 +789,7 @@ async fn answer_hand_overs(
     stay: Stay,
     handed_over: tokio::sync::oneshot::Sender<()>,
     its_reload: Option<ItsReload>,
+    coding: Coding,
 ) {
     loop {
         let mut stream = match control.accept().await {
@@ -804,7 +837,7 @@ async fn answer_hand_overs(
                 // Kept while the new build starts, so a quiet relay doesn't
                 // leave idle under it.
                 let _staying = stay.keep();
-                take_over(&ask, &shared, &stopping).await
+                take_over(&ask, &shared, &stopping, &coding).await
             }
             (Ok(Err(why)), _) => Err(format!("its ask couldn't be read: {why}")),
             (Err(_), _) => Err(format!(
@@ -827,6 +860,90 @@ async fn answer_hand_overs(
             }
             Err(why) => eprintln!("model-relay: a hand-over was refused: {why}"),
         }
+    }
+}
+
+/// What a relay codes: what its unit's flags said, and what it has been
+/// told since.
+struct Coding {
+    /// Whether its `--coding` said to send bodies as they came.
+    set_plain: bool,
+    now: Plain,
+    /// The new build it handed over to, once there is one that hears a
+    /// telling, to pass on each it hears; 0 till then.
+    successor: Arc<AtomicU32>,
+}
+
+/// Whether a build started with `args` would send bodies as they came by
+/// its last `--coding`, or `None` when its words hold none, as a build's
+/// from before either telling was heard.
+fn theirs(args: &[&std::ffi::OsStr]) -> Option<bool> {
+    args.windows(2)
+        .rfind(|pair| pair[0] == FLAGS[CODING])
+        .map(|pair| pair[1] == "off")
+}
+
+impl Coding {
+    /// Takes the build started with `args`, as `pid`, for the one each
+    /// telling heard from now is passed on to, unless its words hold no
+    /// `--coding`, as either telling ends a build from before them.
+    fn handed_to(&self, args: &[&std::ffi::OsStr], pid: u32) {
+        if theirs(args).is_some() {
+            self.successor.store(pid, Ordering::SeqCst);
+        }
+    }
+
+    /// What a new build started with `args` is told of a telling, so a
+    /// test's hour, on or off, holds across a switch: nothing while this
+    /// relay does as its flags say, nor once the new build's `--coding`
+    /// differs from this one's, as a machine's changed setting is meant
+    /// to win. A build whose words hold no `--coding` is told nothing,
+    /// as one from before it refuses `--told-coding`.
+    fn told_to(&self, args: &[&std::ffi::OsStr]) -> Option<[&'static str; 2]> {
+        let theirs = theirs(args)?;
+        let now = self.now.sends_plain();
+        (theirs == self.set_plain && now != self.set_plain)
+            .then_some([FLAGS[TOLD_CODING], if now { "off" } else { "on" }])
+    }
+
+    /// Whether a new build started with `args`, `told` or not, does other
+    /// than this relay was told while it started, and so what it must be
+    /// told to: plain or not. Nothing once its `--coding` differs from
+    /// this one's, as a changed setting wins, nor to a build whose words
+    /// hold no `--coding`, as either telling ends one from before them.
+    fn behind(&self, args: &[&std::ffi::OsStr], told: bool) -> Option<bool> {
+        let theirs = theirs(args)?;
+        if theirs != self.set_plain {
+            return None;
+        }
+        // Told, it starts as this relay was told, which was other than
+        // its setting; untold, as its setting says.
+        let starts = theirs != told;
+        let now = self.now.sends_plain();
+        (now != starts).then_some(now)
+    }
+}
+
+/// Tells the build at `pid` to send bodies as they came, or to code them,
+/// as a signal to it would, and says so on the journal.
+fn pass_on(pid: u32, plain: bool) {
+    let (signal, name) = if plain {
+        (libc::SIGUSR1, "send each body as it came")
+    } else {
+        (libc::SIGUSR2, "code plain bodies")
+    };
+    let sent = libc::pid_t::try_from(pid).is_ok_and(|pid| {
+        // SAFETY: kill reads its two integers and touches no memory of
+        // this process's.
+        unsafe { libc::kill(pid, signal) == 0 }
+    });
+    if sent {
+        eprintln!("model-relay: told to {name} as it handed over, so it tells the new build too");
+    } else {
+        eprintln!(
+            "model-relay: told to {name} as it handed over, but couldn't tell the new build: {}",
+            std::io::Error::last_os_error()
+        );
     }
 }
 
@@ -959,6 +1076,16 @@ fn ask_of<'a>(mut words: impl Iterator<Item = &'a [u8]>) -> Vec<u8> {
     ask
 }
 
+/// Whether `given`, as `flag`'s on or off, says to send bodies as they
+/// came; not given, it codes them.
+fn sends_plain(given: Option<&str>, flag: &str) -> Result<bool, Failure> {
+    match given {
+        None | Some("on") => Ok(false),
+        Some("off") => Ok(true),
+        Some(_) => Err(Failure::new(Exit::Usage, format!("{flag} takes on or off"))),
+    }
+}
+
 /// A number of seconds a flag was given, or `default` when it wasn't.
 fn seconds(given: Option<&str>, flag: &str, default: Duration) -> Result<Duration, Failure> {
     given.map_or(Ok(default), |text| {
@@ -1029,8 +1156,16 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         idle_exit: (!idle_exit.is_zero()).then_some(idle_exit),
         drains_within,
     };
+    let set_plain = sends_plain(given[CODING].as_deref(), "--coding")?;
+    let told_plain = given[TOLD_CODING]
+        .as_deref()
+        .map(|told| sends_plain(Some(told), "--told-coding"))
+        .transpose()?;
     let relay = Relay::new(origin, connections, roots, clocks)
         .map_err(|why| Failure::new(Exit::Failed, "its TLS couldn't be set up").because(why))?;
+    relay
+        .plain()
+        .start(told_plain.unwrap_or(set_plain), told_plain.is_some());
     answer(relay, &given)
 }
 
@@ -1051,6 +1186,12 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
         .transpose()
         .map_err(|why| unlistened(&why))?;
     let taking_over = given[TAKEN_OVER].is_some();
+    let successor = Arc::new(AtomicU32::new(0));
+    let coding = Coding {
+        set_plain: given[CODING].as_deref() == Some("off"),
+        now: relay.plain(),
+        successor: Arc::clone(&successor),
+    };
     let its_reload =
         given[SYSTEMCTL]
             .as_deref()
@@ -1089,6 +1230,7 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 relay.stay(),
                 handed_over,
                 its_reload,
+                coding,
             ));
         }
         // systemd stops it with SIGTERM, which it takes as its word to
@@ -1110,6 +1252,8 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 let _ = stop.try_send(());
             }
         });
+        // Heard before it says it listens, as their default would end it.
+        hear_tellings(&relay.plain(), &successor)?;
         // The relay handing over waits on this to make it the main process,
         // so it's said once every socket is answered and its stop heard.
         if taking_over {
@@ -1139,9 +1283,177 @@ fn main() -> ExitCode {
     })
 }
 
+/// Hears SIGUSR1, which tells it to send each body as it came, and SIGUSR2,
+/// to code plain ones again, so a test of what coding saves flips it with
+/// no restart; once it has handed over to `successor`, each is passed on.
+fn hear_tellings(switch: &Plain, successor: &Arc<AtomicU32>) -> Result<(), Failure> {
+    for (kind, plain) in [
+        (SignalKind::user_defined1(), true),
+        (SignalKind::user_defined2(), false),
+    ] {
+        let mut told = tokio::signal::unix::signal(kind).map_err(|why| {
+            Failure::new(Exit::Failed, "it couldn't hear what to code").because(why.to_string())
+        })?;
+        let (switch, successor) = (switch.clone(), Arc::clone(successor));
+        tokio::spawn(async move {
+            while told.recv().await.is_some() {
+                switch.set(plain);
+                // Handed over, it's passed on, as `take_over` says.
+                let pid = successor.load(Ordering::SeqCst);
+                if pid != 0 {
+                    pass_on(pid, plain);
+                }
+            }
+        });
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::places;
+    use super::{Coding, places};
+    use model_relay::{Clocks, Origin, Relay, Roots};
+    use std::ffi::OsStr;
+    use std::sync::Arc;
+
+    /// What a relay codes whose `--coding` said `set_plain`, sending plain
+    /// now as `now_plain` says.
+    fn coding(set_plain: bool, now_plain: bool) -> Coding {
+        let relay = Relay::new(
+            Origin::parse("https://models.example").expect("an origin"),
+            1,
+            Roots::public(),
+            Clocks::default(),
+        )
+        .expect("a relay");
+        relay.plain().set(now_plain);
+        Coding {
+            set_plain,
+            now: relay.plain(),
+            successor: Arc::default(),
+        }
+    }
+
+    /// What such a relay tells a build its hand-over starts with `theirs`
+    /// as the new build's `--coding`, or with none.
+    fn told(set_plain: bool, now_plain: bool, theirs: Option<&str>) -> Option<[&'static str; 2]> {
+        coding(set_plain, now_plain).told_to(&words(theirs))
+    }
+
+    /// A new build's words, with `theirs` as its `--coding`, or with none.
+    fn words(theirs: Option<&str>) -> Vec<&OsStr> {
+        let mut words = vec![OsStr::new("--origin"), OsStr::new("https://models.example")];
+        if let Some(theirs) = theirs {
+            words.extend([OsStr::new("--coding"), OsStr::new(theirs)]);
+        }
+        words
+    }
+
+    #[test]
+    fn a_hand_over_tells_only_a_telling_off_an_unchanged_setting() {
+        const TOLD_ON: Option<[&str; 2]> = Some(["--told-coding", "on"]);
+        const TOLD_OFF: Option<[&str; 2]> = Some(["--told-coding", "off"]);
+        // (its setting is plain, it sends plain now, the new build's
+        // --coding, what the new build is told)
+        for (set_plain, now_plain, theirs, expected) in [
+            // Doing as its setting says, it tells nothing.
+            (false, false, Some("on"), None),
+            (true, true, Some("off"), None),
+            // Told otherwise, it tells a new build of the same setting.
+            (false, true, Some("on"), TOLD_OFF),
+            (true, false, Some("off"), TOLD_ON),
+            // A changed setting wins, whatever it was told.
+            (false, true, Some("off"), None),
+            (true, false, Some("on"), None),
+            (false, false, Some("off"), None),
+            (true, true, Some("on"), None),
+            // A build with no word for coding is told nothing.
+            (false, true, None, None),
+            (true, false, None, None),
+            (false, false, None, None),
+            (true, true, None, None),
+        ] {
+            assert_eq!(
+                told(set_plain, now_plain, theirs),
+                expected,
+                "a relay set plain {set_plain} and plain now {now_plain} told a build whose \
+                 --coding is {theirs:?} the wrong thing"
+            );
+        }
+    }
+
+    #[test]
+    fn the_last_coding_of_the_new_builds_words_is_the_one_read() {
+        let coding = coding(false, true);
+        let words = ["--coding", "off", "--coding", "on"].map(OsStr::new);
+
+        assert_eq!(
+            coding.told_to(&words),
+            Some(["--told-coding", "off"]),
+            "a build given --coding twice wasn't read by its last"
+        );
+    }
+
+    /// A switch back to a generation from before the tellings starts a
+    /// build either telling would end, so none heard while it drains goes
+    /// to it, whatever this build's setting.
+    #[test]
+    fn only_a_new_build_with_a_word_for_coding_is_passed_tellings_on() {
+        const PID: u32 = 4242;
+        for (set_plain, theirs, expected) in [
+            (false, Some("on"), PID),
+            (false, Some("off"), PID),
+            (true, Some("off"), PID),
+            (false, None, 0),
+            (true, None, 0),
+        ] {
+            let coding = coding(set_plain, set_plain);
+            coding.handed_to(&words(theirs), PID);
+
+            assert_eq!(
+                coding.successor.load(std::sync::atomic::Ordering::SeqCst),
+                expected,
+                "a relay set plain {set_plain}, handing to a build whose --coding is \
+                 {theirs:?}, took the wrong build to pass tellings on to"
+            );
+        }
+    }
+
+    #[test]
+    fn a_telling_heard_while_the_new_build_started_is_passed_on_unless_its_setting_won() {
+        // (its setting is plain, it sends plain once the new build is
+        // main, the new build's --coding, what it was told, what it's
+        // told now)
+        for (set_plain, now_plain, theirs, told_at_start, expected) in [
+            // Untold, the new build does as its setting says.
+            (false, true, Some("on"), false, Some(true)),
+            (false, false, Some("on"), false, None),
+            (true, false, Some("off"), false, Some(false)),
+            (true, true, Some("off"), false, None),
+            // Told, it does other than its setting.
+            (false, false, Some("on"), true, Some(false)),
+            (false, true, Some("on"), true, None),
+            (true, true, Some("off"), true, Some(true)),
+            (true, false, Some("off"), true, None),
+            // A changed setting wins, whatever it was told.
+            (false, true, Some("off"), false, None),
+            (false, false, Some("off"), false, None),
+            (true, false, Some("on"), false, None),
+            (true, true, Some("on"), false, None),
+            // A build with no word for coding is ended by either telling.
+            (false, true, None, false, None),
+            (true, false, None, false, None),
+        ] {
+            let coding = coding(set_plain, now_plain);
+
+            assert_eq!(
+                coding.behind(&words(theirs), told_at_start),
+                expected,
+                "a relay set plain {set_plain}, plain now {now_plain}, handing to a build \
+                 whose --coding is {theirs:?}, told {told_at_start}, passed on the wrong thing"
+            );
+        }
+    }
 
     #[test]
     fn one_socket_unnamed_or_named_by_its_unit_is_pis() {

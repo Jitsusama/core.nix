@@ -310,13 +310,10 @@ pub fn to_build(printed: &str, vm: bool) -> Vec<String> {
         .collect()
 }
 
-/// Where the net keeps the tests it holds in quarantine, as changed-checks'
-/// own `quarantine.rs` reads it: a test that failed and then passed on the
-/// same input, whose failure says nothing about a change.
-pub const QUARANTINE: &str = "tools/merge-net/quarantine.json";
-
-/// A test main holds in quarantine, why its failure blocks nothing, and
-/// the subtests it holds, none when it holds the whole test.
+/// A test main holds in quarantine, one that failed and then passed on the
+/// same input, whose failure says nothing about a change: why its failure
+/// blocks nothing, and the subtests it holds, none when it holds the whole
+/// test.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Held {
     pub test: String,
@@ -329,21 +326,33 @@ pub struct Held {
 /// own failure. A tree without one quarantines nothing, and so does a list
 /// that doesn't read, said so, so every failure still blocks.
 pub fn held_on_main(folder: &Path) -> Vec<Held> {
-    let shown = Command::new("git")
-        .arg("-C")
-        .arg(folder)
-        .args(["show", &format!("origin/main:{QUARANTINE}")])
-        .stderr(Stdio::null())
-        .output();
-    let Some(shown) = shown.ok().filter(|shown| shown.status.success()) else {
-        return Vec::new();
+    let git = |arguments: &[&str]| {
+        let shown = Command::new("git")
+            .arg("-C")
+            .arg(folder)
+            .args(arguments)
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|error| format!("running git: {error}"))?;
+        if !shown.status.success() {
+            return Err(format!("git {} failed", arguments.join(" ")));
+        }
+        Ok(String::from_utf8_lossy(&shown.stdout).into_owned())
     };
-    held(&String::from_utf8_lossy(&shown.stdout)).unwrap_or_else(|why| {
-        eprintln!(
-            "nix-offload: {QUARANTINE} on main doesn't read, so nothing is quarantined: {why}"
-        );
+    held_at(&git, "origin/main").unwrap_or_else(|why| {
+        eprintln!("nix-offload: main's quarantine list doesn't read, so none is held: {why}");
         Vec::new()
     })
+}
+
+/// The tests `main` holds in quarantine, read with `git` from wherever it
+/// keeps the list, as every reader of it decides (quarantine-list), none
+/// where it keeps none.
+fn held_at(git: quarantine_list::Git, main: &str) -> Result<Vec<Held>, String> {
+    match quarantine_list::read(git, main)? {
+        Some(entries) => held(&serde_json::Value::Array(entries).to_string()),
+        None => Ok(Vec::new()),
+    }
 }
 
 /// One entry of a test: why it is held, said with its owner, and the
@@ -352,7 +361,7 @@ type Listing = (String, BTreeSet<String>);
 
 /// Read a quarantine list, each test with why it blocks nothing, said as
 /// changed-checks says it. A test may have an entry for each owner, each
-/// holding its own subtests (merge-net's quarantine.rs), so a test's
+/// holding its own subtests (as merge-net writes them), so a test's
 /// entries are held as one, naming each owner with its subtests, and an
 /// entry holding the whole test holds it whole.
 pub fn held(listed: &str) -> Result<Vec<Held>, String> {

@@ -12,7 +12,17 @@
 //! {"id": 8, "ask": "act", "act": "join", "network": "Lantern", "password": "..."}
 //! {"id": 8, "stage": "joining", "said": "connecting to Lantern\u{2026}", "done": false}
 //! {"id": 8, "stage": "online", "said": "connected to Lantern", "done": true}
+//! {"id": 5, "ask": "act", "act": "scanning", "every": 120, "forget": 660}
+//! {"id": 5, "done": true}
 //! ```
+//!
+//! A `scanning` act sets how often every card looks for its network's
+//! other access points below -70 dBm, and how long it keeps one it no
+//! longer hears, both in seconds, on the running cards, so a test's on-off
+//! pairs need no switch (`modules/wpa_supplicant`). It holds, for every
+//! card and network wifid gives wpa_supplicant after it too, until
+//! wpa_supplicant or wifid starts again, and then the machine's pair does
+//! (`scans.rs`).
 //!
 //! A roam readies the access point first, looking over its channel so the
 //! move needn't, and one wifid no longer hears, or that wpa_supplicant
@@ -35,12 +45,17 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::cost;
 use crate::face::error;
-use crate::service::{Account, Ask, Refused, Stage, stopping};
+use crate::service::{Account, Ask, Refused, Scanning, Stage, stopping};
 use crate::state::State;
 use crate::words::Words;
 
 /// How far ahead of the shell reading them a join's steps may get.
 const STEPS: usize = 8;
+
+/// The seconds a `scanning` act may say: wpa_supplicant keeps an access
+/// point for 10 s at the least, and a look less often than hourly would be
+/// rarer than the one it takes on a strong link.
+const SCANNING: std::ops::RangeInclusive<u64> = 10..=3600;
 
 /// An act's ask of the main loop, and where its answer comes.
 enum Asking {
@@ -109,9 +124,34 @@ fn asking(said: &Value) -> Result<Asking, (&'static str, String)> {
             trusted: flag("trusted")?,
             done,
         },
+        "scanning" => Ask::Scanning {
+            scanning: scanning(said)?,
+            done,
+        },
         other => return Err(("unknown-act", format!("no act {other:?} here"))),
     };
     Ok(Asking::Once(ask, answer))
+}
+
+/// How often and how long a `scanning` act says, each whole seconds within
+/// `SCANNING`, forgetting later than it looks: a card forgetting sooner
+/// would hold no other access point to choose between its looks.
+fn scanning(said: &Value) -> Result<Scanning, (&'static str, String)> {
+    let seconds = |name: &str| {
+        said.get(name)
+            .and_then(Value::as_u64)
+            .filter(|seconds| SCANNING.contains(seconds))
+            .and_then(|seconds| u32::try_from(seconds).ok())
+    };
+    let why = "say every and forget as whole seconds from 10 to 3600";
+    let (Some(every), Some(forget)) = (seconds("every"), seconds("forget")) else {
+        return Err(("bad-ask", why.to_owned()));
+    };
+    if forget <= every {
+        let why = "say forget longer than every, or a card forgets before it looks";
+        return Err(("bad-ask", why.to_owned()));
+    }
+    Ok(Scanning { every, forget })
 }
 
 /// What an `act` ask wants, as the journal says it beside who asked, and
@@ -148,6 +188,16 @@ pub fn wanted(said: &Value) -> String {
             None => "to turn the radio saying neither way".to_owned(),
         },
         "scan" => "a look".to_owned(),
+        // Numbers alone are said, which hold no new line.
+        "scanning" => match (
+            said.get("every").and_then(Value::as_u64),
+            said.get("forget").and_then(Value::as_u64),
+        ) {
+            (Some(every), Some(forget)) => {
+                format!("to look every {every} s on a weak link and forget after {forget} s")
+            }
+            _ => "to change how cards look, saying no whole seconds".to_owned(),
+        },
         other => format!("an act {}", quoted(other)),
     }
 }
@@ -581,6 +631,61 @@ mod tests {
         )
         .await;
         assert_eq!(heard, vec![json!({"id": 7, "done": true})]);
+    }
+
+    #[tokio::test]
+    async fn how_cards_look_is_asked_in_whole_seconds_within_reach() {
+        let heard = acted(
+            json!({"act": "scanning", "every": 120, "forget": 660}),
+            |ask| {
+                let Ask::Scanning { scanning, done } = ask else {
+                    panic!("asked {ask:?}, not how to look");
+                };
+                let asked = Scanning {
+                    every: 120,
+                    forget: 660,
+                };
+                assert_eq!(scanning, asked, "the seconds said");
+                assert_eq!(scanning.background(), "simple:120:-70:3600");
+                done.send(Ok(())).expect("answered");
+            },
+        )
+        .await;
+        assert_eq!(heard, vec![json!({"id": 7, "done": true})]);
+        for wrong in [
+            json!({"act": "scanning", "every": 120}),
+            json!({"act": "scanning", "every": 9, "forget": 660}),
+            json!({"act": "scanning", "every": 120, "forget": 3601}),
+            json!({"act": "scanning", "every": 120.5, "forget": 660}),
+            json!({"act": "scanning", "every": "120", "forget": 660}),
+            json!({"act": "scanning", "every": 120, "forget": 120}),
+            json!({"act": "scanning", "every": 660, "forget": 120}),
+        ] {
+            let heard = acted(wrong.clone(), drop).await;
+            assert_eq!(heard[0]["error"]["code"], "bad-ask", "{wrong} is refused");
+        }
+        let widest = json!({"act": "scanning", "every": 10, "forget": 3600});
+        let heard = acted(widest, |ask| {
+            let Ask::Scanning { scanning, done } = ask else {
+                panic!("asked {ask:?}, not how to look");
+            };
+            let asked = Scanning {
+                every: 10,
+                forget: 3600,
+            };
+            assert_eq!(scanning, asked, "the reach's ends are taken");
+            done.send(Ok(())).expect("answered");
+        })
+        .await;
+        assert_eq!(heard, vec![json!({"id": 7, "done": true})]);
+        assert_eq!(
+            wanted(&json!({"act": "scanning", "every": 120, "forget": 660})),
+            "to look every 120 s on a weak link and forget after 660 s"
+        );
+        assert_eq!(
+            wanted(&json!({"act": "scanning", "every": "\n<0>x"})),
+            "to change how cards look, saying no whole seconds"
+        );
     }
 
     /// Roams to an access point the main loop hears only once it's looked

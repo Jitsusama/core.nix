@@ -44,9 +44,14 @@ pub const UNREAD: &str = " (its record unread)";
 
 const DAY: i64 = 86_400;
 
-/// The net's keeper keeps all four queues' code: the harness's priority
-/// workflow, nix-offload and merge-net's train.
+/// The net's keeper keeps the sends and the train, whose records
+/// nix-offload and merge-net's train write.
 const KEEPER: &str = crate::hour::NET_RULES;
+
+/// The harness's owner keeps its priority workflow, whose record gives
+/// each World git run and each build its turn, as it said on 1 December,
+/// when the net's keeper was asked of a wait it has no hand in.
+const WORKFLOW_KEEPER: &str = "85PKB2";
 
 /// The fewest waits whose p90 stands apart from their worst two, by
 /// `stats::quantile`'s rank, round(0.9 * (n - 1)): from 7 to 16 it is the
@@ -59,6 +64,8 @@ pub struct Queue {
     pub key: &'static str,
     name: &'static str,
     pub target: f64,
+    /// Who keeps the code its record comes from, and so is asked of it.
+    owner: &'static str,
 }
 
 /// Every queue the card reads, so its targets can be checked against the
@@ -73,6 +80,7 @@ const WALKS: Queue = Queue {
     key: "world-walks",
     name: "a World git turn",
     target: 60.0,
+    owner: WORKFLOW_KEEPER,
 };
 
 /// A build waits for the machine's cores and memory; two minutes is the
@@ -81,6 +89,7 @@ const BUILDS: Queue = Queue {
     key: "builds",
     name: "a build on this machine",
     target: 120.0,
+    owner: WORKFLOW_KEEPER,
 };
 
 /// A VM run sent away waits for a lent builder's slot: docs/delivery.md
@@ -91,6 +100,7 @@ const SENDS: Queue = Queue {
     key: "sends",
     name: "a VM run's builder",
     target: 120.0,
+    owner: KEEPER,
 };
 
 /// A train's rider waits from boarding to landed; docs/delivery.md wants a
@@ -99,6 +109,7 @@ const TRAINS: Queue = Queue {
     key: "trains",
     name: "core's merge train, aboard",
     target: 1200.0,
+    owner: KEEPER,
 };
 
 /// A queue's waits over the day, how many passed through it, whether or
@@ -217,7 +228,7 @@ fn measure(queue: &Queue, waits: Option<Passed>) -> Measure {
         says,
         now: 0.0,
         target: None,
-        owner: KEEPER.to_owned(),
+        owner: queue.owner.to_owned(),
         behind: Vec::new(),
     };
     let Some(Passed {

@@ -9,7 +9,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// How `there` asks Nix for a build, wherever it runs: with the hour of
 /// silence after which Nix fails it (`there::SILENT_LONGEST`).
@@ -330,7 +330,10 @@ fn there_command(bin: &Path, offload: &Path, state: &Path) -> Command {
         .envs(no_vm_builders(state))
         .env("XDG_RUNTIME_DIR", state)
         .env("XDG_STATE_HOME", state)
-        .env("XDG_CONFIG_HOME", state);
+        .env("XDG_CONFIG_HOME", state)
+        // Round -000016's B: a grant's key from the shell running the
+        // tests never reaches one; a test that wants one gives its own.
+        .env_remove("NIX_OFFLOAD_MAC_GRANT");
     command
 }
 
@@ -2300,7 +2303,12 @@ case "$2" in
     exit ;;
   *"sysctl -n vm.loadavg hw.ncpu"*)
     echo "$1" >> "$here/load-was-asked"
-    cat "$here/load" 2>/dev/null || printf '{ 1.00 1.00 1.00 }\n12\n0\n50 0 60\n'
+    # A hold written while the Mac's room is read, when the test says one.
+    if [ -e "$here/held-as-asked" ]; then
+      mkdir -p "$here/../nix-offload"
+      cp "$here/held-as-asked" "$here/../nix-offload/nearby-held"
+    fi
+    cat "$here/load" 2>/dev/null || printf '{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n'
     exit 0 ;;
 esac
 printf '%s\n%s\n' "$1" "$2" >> "$here/ssh-was-given"
@@ -2309,14 +2317,28 @@ echo "Transferred: sent 3812, received 9 bytes, in 1.0 seconds" > "$log"
 case "$2" in
   *"nix build"*)
     cat "$here/prints" 2>/dev/null
-    if [ -e "$here/build-fails" ]; then exit 3; fi ;;
+    if [ -e "$here/says" ]; then cat "$here/says" >&2; fi
+    # A build failing ends 3, or as `build-fails` says: a status, or
+    # killed by a signal.
+    if [ -e "$here/build-fails" ]; then
+      case "$(cat "$here/build-fails")" in
+        '') exit 3 ;;
+        killed) kill -KILL $$ ;;
+        *) exit "$(cat "$here/build-fails")" ;;
+      esac
+    fi ;;
 esac
 exit "$(cat "$here/status")"
 "#;
 
-/// nix as it runs here: it adds its arguments to a record.
+/// nix as it runs here: it adds its arguments to a record, and a build
+/// ends as `here-ends` says when the test writes one.
 const NEARBY_NIX: &str = r#"#!/bin/sh
 echo "$@" >> "$(dirname "$0")/nix-was-given"
+case " $* " in
+  *" build "*)
+    if [ -e "$(dirname "$0")/here-ends" ]; then exit "$(cat "$(dirname "$0")/here-ends")"; fi ;;
+esac
 "#;
 
 #[test]
@@ -2365,7 +2387,7 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         said.contains(
-            "mac has room, at 50% free and 0 swap-outs over 60 s and load 1.0 over a minute \
+            "mac has room, at 80% free and 0 swap-outs over 60 s and load 1.0 over a minute \
              and 1.0 over five on 12 processors"
         ),
         "a Mac sent its part didn't say the load it went at: {said}"
@@ -2383,11 +2405,15 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
         given[1].contains("tar -xzf - -C .cache/nix-offload/there/"),
         "{given:?}"
     );
+    // Held to velocity's terms of 1 December for the Mac: 4 cores in all,
+    // as 2 jobs of 2, no builder of its own, and its Nix client reniced.
+    let far = within_far(given[3]);
+    let bounded =
+        format!("{BUILD} -L --cores 2 --max-jobs 2 --builders '' 'path:.#checks.aarch64-darwin.a'");
     assert!(
-        within_far(given[3]).contains(&format!(
-            "{BUILD} -L 'path:.#checks.aarch64-darwin.a'; ended=$?"
-        )),
-        "{given:?}"
+        far.contains("renice -n 19 -p $$ >/dev/null 2>&1; cd .cache/nix-offload/there/")
+            && far.contains(&format!("{bounded}; ended=$?")),
+        "the Mac's build ran unbounded or its client wasn't reniced: {given:?}"
     );
     let sent = Command::new("tar")
         .arg("-tzf")
@@ -2428,20 +2454,36 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
 /// nearby, as its `nearby` line names it, whose ssh is `NEARBY_SSH`
 /// answering `load`; its builds failing when `fails`; built here when
 /// `here`, else beside a lent builder; and a caller that asked the Mac's
-/// room already when `asked_already`.
+/// room already when `asked_already`; with its machines nearby held, as
+/// `held` says why, when it says one.
 struct Asking {
     nearby: &'static str,
     load: &'static str,
     fails: bool,
     here: bool,
     asked_already: bool,
+    held: Option<&'static str>,
+    /// What the Mac's Nix says as it builds.
+    says: Option<&'static str>,
+    /// How a build here ends, when it fails.
+    here_ends: Option<&'static str>,
+    /// The Mac's system its check is named for.
+    system: &'static str,
+    /// Why its machines nearby are held, written as the Mac's room is read.
+    held_as_asked: Option<&'static str>,
+    /// How ssh ends a build that fails, as `build-fails` says, when not 3.
+    fails_as: Option<&'static str>,
+    /// The key the grant beside the hold names, ending ten minutes on, and
+    /// the key the run carries, if any.
+    grant: Option<(&'static str, Option<&'static str>)>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
 const BUSY: &str = "{ 20.00 60.00 80.00 }\n12\n";
 
-/// A quiet Mac's load, with half its memory free and nothing swapped.
-const QUIET: &str = "{ 1.00 1.00 1.00 }\n12\n0\n50 0 60\n";
+/// A quiet Mac's load, with four fifths of its memory free and nothing
+/// swapped.
+const QUIET: &str = "{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n";
 
 impl Default for Asking {
     fn default() -> Self {
@@ -2451,6 +2493,13 @@ impl Default for Asking {
             fails: false,
             here: false,
             asked_already: false,
+            held: None,
+            says: None,
+            here_ends: None,
+            system: "aarch64-darwin",
+            held_as_asked: None,
+            fails_as: None,
+            grant: None,
         }
     }
 }
@@ -2488,7 +2537,16 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     fs::write(bin.join("status"), "0").unwrap();
     fs::write(bin.join("load"), asking.load).unwrap();
     if asking.fails {
-        fs::write(bin.join("build-fails"), "").unwrap();
+        fs::write(bin.join("build-fails"), asking.fails_as.unwrap_or_default()).unwrap();
+    }
+    if let Some(says) = asking.says {
+        fs::write(bin.join("says"), says).unwrap();
+    }
+    if let Some(ends) = asking.here_ends {
+        fs::write(bin.join("here-ends"), ends).unwrap();
+    }
+    if let Some(why) = asking.held_as_asked {
+        fs::write(bin.join("held-as-asked"), why).unwrap();
     }
     let zone = folder.path().join("zone");
     fs::create_dir(&zone).unwrap();
@@ -2496,11 +2554,10 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let config = folder.path().join("config/nix-offload");
     fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} {}\n", listening.local_addr().unwrap(), asking.nearby),
-    )
-    .unwrap();
+    // Each machine nearby, one a line, answers at the one address.
+    let address = listening.local_addr().unwrap();
+    let listed = asking.nearby.replace('\n', &format!("\n{address} "));
+    fs::write(config.join("nearby"), format!("{address} {listed}\n")).unwrap();
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
     if !asking.here {
@@ -2514,8 +2571,31 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     if asking.asked_already {
         command.env("NIX_OFFLOAD_MAC_ROOM_ASKED", "1");
     }
+    if let Some(why) = asking.held {
+        fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
+        fs::write(folder.path().join("nix-offload/nearby-held"), why).unwrap();
+    }
+    // A key from whatever runs the tests never reaches the run.
+    command.env_remove("NIX_OFFLOAD_MAC_GRANT");
+    if let Some((named, key)) = asking.grant {
+        let until = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 600;
+        fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
+        fs::write(
+            folder.path().join("nix-offload/nearby-granted"),
+            format!("{named} {until}\n"),
+        )
+        .unwrap();
+        if let Some(key) = key {
+            command.env("NIX_OFFLOAD_MAC_GRANT", key);
+        }
+    }
+    let mac = format!("checks.{}.a", asking.system);
     let ran = command
-        .args([&flake, "checks.aarch64-darwin.a", "checks.x86_64-linux.b"])
+        .args([&flake, &mac, "checks.x86_64-linux.b"])
         .env("XDG_CONFIG_HOME", folder.path().join("config"))
         .output()
         .unwrap();
@@ -2567,6 +2647,200 @@ fn a_mac_nearby_busy_for_minutes_is_sent_none_of_what_was_named_for_it() {
     );
 }
 
+// Round -000001 of 1 December: only an aarch64-darwin machine was asked
+// its room, though every Mac is held to velocity's terms.
+#[test]
+fn a_mac_nearby_building_for_intel_alone_is_asked_its_room_too() {
+    let named = named_for_a_mac(&Asking {
+        nearby: "mac x86_64-darwin",
+        system: "x86_64-darwin",
+        load: BUSY,
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert_eq!(
+        named.asked, "mac\n",
+        "an Intel Mac's room wasn't asked once: {said}"
+    );
+    assert_eq!(
+        named.ran.status.code(),
+        Some(75),
+        "what waits for the busy Intel Mac wasn't said to: {said}"
+    );
+    assert!(
+        named.to("mac").is_empty(),
+        "the busy Intel Mac was sent something: {:?}",
+        named.to("mac")
+    );
+}
+
+// Round -000001 of 1 December: the hold was read only before the
+// minute's reading of a Mac's room, so one written over it let the run
+// build there.
+#[test]
+fn a_hold_written_as_a_macs_room_is_read_sends_it_nothing() {
+    let named = named_for_a_mac(&Asking {
+        held_as_asked: Some("velocity holds the Mac's builds\n"),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    // A Mac with room is read twice, a minute apart, before the hold is
+    // read again.
+    assert_eq!(
+        named.asked, "mac\nmac\n",
+        "the Mac's room wasn't read twice: {said}"
+    );
+    assert!(
+        said.contains("but machines nearby are held now (velocity holds the Mac's builds)"),
+        "it didn't say the Mac was held as its part was sent: {said}"
+    );
+    assert!(
+        named.to("mac").is_empty(),
+        "a Mac held as its room was read was sent something: {:?}",
+        named.to("mac")
+    );
+    assert_eq!(
+        named.ran.status.code(),
+        Some(75),
+        "what waits for the held Mac wasn't said to: {said}"
+    );
+}
+
+#[test]
+fn a_held_mac_nearby_is_sent_nothing_nor_asked_its_room() {
+    // From 21:54 on 30 November, under velocity's hold on a Mac's builds,
+    // four changed-checks runs from peers' trees each sent a Mac 29
+    // checks, since only the merge net's own runs kept to the hold.
+    let named = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert_eq!(
+        named.ran.status.code(),
+        Some(69),
+        "a run that left the held Mac's check unbuilt didn't say so: {said}"
+    );
+    let owed = "which is held, so it's left unbuilt, owed for when it isn't";
+    assert!(
+        said.lines()
+            .any(|line| line.contains("checks.aarch64-darwin.a") && line.contains(owed)),
+        "the held Mac's check wasn't said to be owed: {said}"
+    );
+    assert!(
+        named.given.lines().all(|line| line != "mac"),
+        "the held Mac was reached: {}",
+        named.given
+    );
+    assert_eq!(named.asked, "", "the held Mac was asked its room: {said}");
+    assert!(
+        said.contains(
+            "machines nearby are held (velocity holds the Mac's builds), so none is sent \
+             anything"
+        ),
+        "it didn't say the machines nearby were held, and why: {said}"
+    );
+    assert!(
+        named.given.contains("checks.x86_64-linux.b")
+            && !named.given.contains("checks.aarch64-darwin.a"),
+        "Linux's check didn't go to the lent builder, or the Mac's did: {}",
+        named.given
+    );
+}
+
+/// A grant's key, as long as a grant's key must be.
+const KEY: &str = "0123456789abcdef0123456789abcdef";
+
+// Velocity's ruling of 1 December: a grant names one run. That morning a
+// hold lifted for one run let another session's run past it too, which
+// sent a Mac 30 checks no grant covered.
+#[test]
+fn a_held_mac_nearby_takes_the_run_its_grant_names_alone() {
+    let named = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some((KEY, Some(KEY))),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert!(
+        said.contains("but this run's grant lets it past the hold until "),
+        "it didn't say the grant let it past the hold: {said}"
+    );
+    assert_eq!(
+        named.asked, "mac\nmac\n",
+        "the granted run didn't read the Mac's room as any run does: {said}"
+    );
+    assert!(
+        named
+            .to("mac")
+            .iter()
+            .any(|sent| sent.contains("nix build") && sent.contains("checks.aarch64-darwin.a")),
+        "the granted run's Mac part wasn't sent the Mac: {said}"
+    );
+    assert_eq!(
+        named.ran.status.code(),
+        Some(0),
+        "the granted run failed: {said}"
+    );
+
+    let another = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some(("fedcba9876543210fedcba9876543210", Some(KEY))),
+        ..Asking::default()
+    });
+    let said = &another.said;
+    assert!(
+        another.asked.is_empty() && another.given.lines().all(|line| line != "mac"),
+        "a run another's grant names reached the held Mac: {said}"
+    );
+    assert!(
+        said.contains("velocity holds the Mac's builds, and the grant names another run"),
+        "it didn't say why its key wasn't let past the hold: {said}"
+    );
+
+    // Round -000006's C, the 07:29 case: a run carrying no key, while a
+    // grant for another run stands, is held, the Mac neither asked its
+    // room nor sent anything.
+    let keyless = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some((KEY, None)),
+        ..Asking::default()
+    });
+    let said = &keyless.said;
+    assert!(
+        keyless.asked.is_empty() && keyless.given.lines().all(|line| line != "mac"),
+        "a run carrying no key reached the held Mac beside another's grant: {said}"
+    );
+    assert!(
+        !said.contains("grant lets it past"),
+        "a run carrying no key was said to be let past the hold: {said}"
+    );
+
+    // Round -000006's A: a grant lets its run past the hold to a Mac
+    // alone; any other machine nearby stays held. Round -000011's C: with
+    // a Mac beside it, so the grant is shown taken.
+    let other = named_for_a_mac(&Asking {
+        nearby: "mac aarch64-darwin\nbox x86_64-linux",
+        here: true,
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some((KEY, Some(KEY))),
+        ..Asking::default()
+    });
+    assert!(
+        other.to("box").is_empty(),
+        "a grant let its run past the hold to a machine nearby that isn't a Mac: {}",
+        other.said
+    );
+    assert!(
+        other
+            .to("mac")
+            .iter()
+            .any(|sent| sent.contains("nix build") && sent.contains("checks.aarch64-darwin.a")),
+        "the granted run's Mac part wasn't sent the Mac beside the box: {}",
+        other.said
+    );
+}
+
 #[test]
 fn a_busy_mac_nearby_told_to_build_here_leaves_all_of_it_here() {
     // Asked to build here, what the Mac was to take builds here with the
@@ -2591,8 +2865,9 @@ fn a_busy_mac_nearby_told_to_build_here_leaves_all_of_it_here() {
 }
 
 #[test]
-fn a_mac_nearby_whose_room_was_asked_already_isnt_asked_again() {
-    // A gate's own comparison asked the Mac before it began.
+fn a_mac_nearby_asked_before_its_gate_evaluated_is_asked_again_as_its_part_is_sent() {
+    // A gate's own comparison asked the Mac before it began, minutes
+    // before its part is sent, and the Mac has grown busy since.
     let named = named_for_a_mac(&Asking {
         load: BUSY,
         here: true,
@@ -2600,18 +2875,114 @@ fn a_mac_nearby_whose_room_was_asked_already_isnt_asked_again() {
         ..Asking::default()
     });
     assert_eq!(
-        named.asked, "",
-        "the Mac was asked its room twice: {}",
+        named.asked, "mac\n",
+        "the Mac wasn't asked its room once as its part was sent: {}",
         named.said
     );
     assert!(
         named
+            .said
+            .contains("so it's sent none of what it was to take"),
+        "the Mac wasn't held as its part was sent: {}",
+        named.said
+    );
+    assert!(
+        !named
             .to("mac")
             .iter()
             .any(|said| said.contains("nix build")),
-        "the Mac asked already wasn't sent its part: {}",
+        "a Mac busy as its part was sent was sent it: {}",
         named.said
     );
+    // With a lent builder, which can't build a Mac's, it waits for the Mac
+    // unbuilt rather than failed, so a gate doesn't count it as the change
+    // breaking the Mac.
+    let lent = named_for_a_mac(&Asking {
+        load: BUSY,
+        asked_already: true,
+        ..Asking::default()
+    });
+    assert_eq!(
+        lent.ran.status.code(),
+        Some(75),
+        "a Mac busy as its part was sent failed the run: {}",
+        lent.said
+    );
+}
+
+#[test]
+fn a_linux_part_a_mac_has_no_builder_for_is_left_unbuilt_rather_than_failed() {
+    // Velocity's terms of 1 December give the Mac no Linux builder, so a
+    // Mac check whose Linux part no cache holds fails there in Nix's words.
+    let named = named_for_a_mac(&Asking {
+        fails: true,
+        here: true,
+        says: Some(
+            "error: Cannot build '/nix/store/abc-part.drv'.\n       Reason: required system \
+             or feature not available\n       Required system: 'aarch64-linux' with \
+             features {}\n",
+        ),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert_eq!(named.ran.status.code(), Some(75), "{said}");
+    assert!(
+        said.contains("Required system: 'aarch64-linux'")
+            && said.contains(
+                "mac builds none of a Mac's Linux part by velocity's terms, and no cache holds \
+                 the one checks.aarch64-darwin.a needs, so it's left unbuilt rather than failed"
+            ),
+        "Nix's words weren't passed on, or the part wasn't said to be left unbuilt: {said}"
+    );
+
+    // Any other failure is the build's own.
+    let named = named_for_a_mac(&Asking {
+        fails: true,
+        here: true,
+        says: Some("error: builder for '/nix/store/abc-part.drv' failed with exit code 1\n"),
+        ..Asking::default()
+    });
+    assert_eq!(named.ran.status.code(), Some(3), "{}", named.said);
+
+    // What's built here failing is the run's failure, the Mac's part left
+    // unbuilt or not.
+    let named = named_for_a_mac(&Asking {
+        fails: true,
+        here: true,
+        says: Some("       Required system: 'aarch64-linux' with features {}\n"),
+        here_ends: Some("4"),
+        ..Asking::default()
+    });
+    assert_eq!(
+        named.ran.status.code(),
+        Some(4),
+        "a part built here that failed was hidden by the Mac's left unbuilt: {}",
+        named.said
+    );
+}
+
+// Round -000001's F28, pinned by -000018's A: ssh's own 255, or an ssh
+// killed by a signal, is a Mac gone, however much of a Linux part its Nix
+// said before it went, so it's never read as that part left unbuilt.
+#[test]
+fn a_mac_gone_after_saying_a_linux_part_is_unreached_not_left_unbuilt() {
+    for ends in ["255", "killed"] {
+        let named = named_for_a_mac(&Asking {
+            fails: true,
+            fails_as: Some(ends),
+            says: Some("       Required system: 'aarch64-linux' with features {}\n"),
+            ..Asking::default()
+        });
+        let said = &named.said;
+        assert!(
+            said.contains("ssh couldn't reach mac, so what it takes goes the other way"),
+            "a Mac whose ssh ended {ends} wasn't read as unreached: {said}"
+        );
+        assert!(
+            !said.contains("left unbuilt rather than failed"),
+            "a Mac whose ssh ended {ends} was read as its Linux part left unbuilt: {said}"
+        );
+    }
 }
 
 #[test]
@@ -2633,6 +3004,29 @@ fn a_machine_nearby_that_builds_for_no_mac_isnt_asked_its_room() {
             .iter()
             .any(|said| said.contains("nix build")),
         "the machine nearby wasn't sent its part: {}",
+        named.said
+    );
+    // Velocity's terms are the Mac's, so a Linux machine nearby isn't held
+    // to them, and its failing isn't read as a Mac's Linux part.
+    assert!(
+        !named
+            .to("box")
+            .iter()
+            .any(|said| said.contains("--builders ''") || said.contains("--cores 2")),
+        "a Linux machine nearby was held to the Mac's terms: {}",
+        named.said
+    );
+    let named = named_for_a_mac(&Asking {
+        nearby: "box x86_64-linux",
+        fails: true,
+        here: true,
+        says: Some("       Required system: 'aarch64-linux' with features {}\n"),
+        ..Asking::default()
+    });
+    assert_eq!(
+        named.ran.status.code(),
+        Some(3),
+        "a Linux machine nearby failing was left unbuilt as a Mac's Linux part: {}",
         named.said
     );
 }
@@ -2716,7 +3110,7 @@ case "$2" in
   true) exit 255 ;;
   *"sysctl -n vm.loadavg hw.ncpu"*)
     echo "$1" >> "$here/load-was-asked"
-    printf '{ 1.00 1.00 1.00 }\n12\n0\n50 0 60\n'
+    printf '{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n'
     exit 0 ;;
 esac
 printf '%s\n%s\n' "$1" "$2" >> "$here/ssh-was-given"
@@ -2834,6 +3228,8 @@ fn what_only_a_nearby_machine_builds_waits_for_it_rather_than_go_to_the_lent_bui
 const REFUSING_SSH: &str = r#"#!/bin/sh
 while [ "$#" -gt 2 ]; do shift; done
 case "$2" in
+  *"sysctl -n vm.loadavg hw.ncpu"*)
+    printf '{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n' ;;
   *"tar -xzf"*)
     echo "joel@mac: Permission denied (publickey)." >&2
     exit 255 ;;
@@ -2845,7 +3241,7 @@ exit 0
 fn a_folder_ssh_is_refused_names_ssh_rather_than_tar() {
     // On 15 November a Mac refused a gate's key, and what was said was
     // that tar couldn't pack the tree, since its pipe had closed. The
-    // gate had asked its room already, so the send is the first ssh.
+    // Mac says it has room, so the send is the first ssh refused.
     let folder = tempfile::tempdir().unwrap();
     let bin = folder.path().join("bin");
     fs::create_dir(&bin).unwrap();
@@ -3707,16 +4103,18 @@ fn changed_checks_run_on_the_lent_builder_else_an_evaluator_else_nowhere() {
     git(&["update-ref", "refs/remotes/origin/main", &head]);
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
-    let run = || {
+    let run_as = |grant: &[(&str, &str)]| {
         there_command(&bin, &offload, folder.path())
             .args(["--changed", "--build", "--no-vm"])
             .args(["--system", "x86_64-linux"])
             .current_dir(&tree)
             .env("GIT_CONFIG_GLOBAL", &config)
             .env("GIT_CONFIG_NOSYSTEM", "1")
+            .envs(grant.iter().copied())
             .output()
             .unwrap()
     };
+    let run = || run_as(&[]);
     let given = || fs::read_to_string(bin.join("ssh-was-given")).unwrap();
 
     // The lent builder evaluates and builds, in one place.
@@ -3749,6 +4147,7 @@ fn changed_checks_run_on_the_lent_builder_else_an_evaluator_else_nowhere() {
     fs::write(&evaluators, format!("{address} far others\n")).unwrap();
     assert_eq!(run().status.code(), Some(75), "it isn't sent there");
     fs::write(&evaluators, format!("{address} far others,o\n")).unwrap();
+    held_evaluator_is_asked_nothing(&run_as, &bin, folder.path(), &answering);
     let ran = run();
     assert_eq!(ran.status.code(), Some(69), "{ran:?}");
     assert!(
@@ -3946,7 +4345,7 @@ impl Changed {
         .unwrap();
         let load = self.bin.join("load-mac");
         if !load.exists() {
-            fs::write(load, "{ 1.00 1.00 1.00 }\n12\n0\n50 0 60\n").unwrap();
+            fs::write(load, "{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n").unwrap();
         }
     }
 
@@ -4551,7 +4950,7 @@ fn a_change_a_macs_checks_read_is_compared_on_the_mac_too() {
     // Busy, but within its room.
     fs::write(
         changed.bin.join("load-mac"),
-        "{ 30.10 28.00 25.00 }\n12\n0\n50 0 60\n",
+        "{ 11.90 10.00 9.00 }\n12\n0\n80 0 60\n",
     )
     .unwrap();
 
@@ -4572,8 +4971,8 @@ fn a_change_a_macs_checks_read_is_compared_on_the_mac_too() {
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains(
             "modules/zsh/home.nix is read by a Mac's checks, so they're compared there too: mac \
-             has room, at 50% free and 0 swap-outs over 60 s and load 30.1 over a minute and \
-             28.0 over five on 12 processors"
+             has room, at 80% free and 0 swap-outs over 60 s and load 11.9 over a minute and \
+             10.0 over five on 12 processors"
         ),
         "{ran:?}"
     );
@@ -4625,11 +5024,7 @@ fn a_gates_mac_comparison_waits_while_the_mac_builds_another_kept_as_skipped() {
     changed.mac_at(answering.local_addr().unwrap());
     let head = changed.touching("modules/zsh/home.nix");
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
-    fs::write(
-        changed.bin.join("load-mac"),
-        "{ 20.00 35.00 30.00 }\n12\n1\n",
-    )
-    .unwrap();
+    fs::write(changed.bin.join("load-mac"), "{ 6.00 8.00 7.00 }\n12\n1\n").unwrap();
 
     let (ran, _) = changed.run(&GATE);
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
@@ -4638,8 +5033,8 @@ fn a_gates_mac_comparison_waits_while_the_mac_builds_another_kept_as_skipped() {
         !sent.contains("aarch64-darwin"),
         "a comparison went beside another's build: {sent}"
     );
-    let because = "mac has no room, building 1 run sent to it already, at load 20.0 over a \
-                   minute and 35.0 over five on 12 processors";
+    let because = "mac has no room, building 1 run sent to it already, at load 6.0 over a \
+                   minute and 8.0 over five on 12 processors";
     let kept = changed.kept_at(&head);
     assert!(
         kept.iter().any(|line| line["because"] == because),
@@ -4689,6 +5084,224 @@ fn a_build_for_a_busy_macs_system_waits_as_one_nothing_built() {
     );
 }
 
+/// That while machines nearby are held, an evaluator, which is one, is
+/// neither asked whether it answers at `answering` nor sent anything by
+/// `run`, given its settings, with its stand-ins in `bin` and its state in
+/// `state`, and the run says why it evaluated nowhere. Round -000011's A:
+/// a grant lets its run past the hold to a Mac alone, so that holds for
+/// the run a grant names too.
+fn held_evaluator_is_asked_nothing(
+    run: &RunGiven<'_>,
+    bin: &Path,
+    state: &Path,
+    answering: &std::net::TcpListener,
+) {
+    held_evaluator_is_asked_nothing_by(&|| run(&[]), bin, state, answering);
+    granted(state, KEY);
+    let keyed = || run(&[("NIX_OFFLOAD_MAC_GRANT", KEY)]);
+    held_evaluator_is_asked_nothing_by(&keyed, bin, state, answering);
+    fs::remove_file(state.join("nix-offload/nearby-granted")).unwrap();
+}
+
+/// A run, given settings for its environment.
+type RunGiven<'a> = dyn Fn(&[(&str, &str)]) -> std::process::Output + 'a;
+
+/// [`held_evaluator_is_asked_nothing`], for one `run`.
+fn held_evaluator_is_asked_nothing_by(
+    run: &dyn Fn() -> std::process::Output,
+    bin: &Path,
+    state: &Path,
+    answering: &std::net::TcpListener,
+) {
+    let hold = state.join("nix-offload/nearby-held");
+    fs::write(&hold, "velocity holds the Mac's builds\n").unwrap();
+    let _ = fs::remove_file(bin.join("ssh-was-given"));
+    let ran = run();
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains(
+            "machines nearby are held (velocity holds the Mac's builds), so no evaluator \
+             evaluates this"
+        ),
+        "it didn't say the hold kept it from the evaluator: {ran:?}"
+    );
+    assert!(
+        !bin.join("ssh-was-given").exists(),
+        "the held evaluator was sent something"
+    );
+    assert!(
+        !knocked(answering),
+        "the held evaluator was asked whether it answers"
+    );
+    fs::remove_file(&hold).unwrap();
+}
+
+/// Grants the run carrying `key` past the hold of the machines nearby in
+/// `state`, for the next ten minutes.
+fn granted(state: &Path, key: &str) {
+    let until = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        + 600;
+    fs::create_dir_all(state.join("nix-offload")).unwrap();
+    fs::write(
+        state.join("nix-offload/nearby-granted"),
+        format!("{key} {until}\n"),
+    )
+    .unwrap();
+}
+
+/// Whether anything connected to `mac` since it began listening, as
+/// asking whether a Mac answers does, though nothing it sent came: the
+/// kernel takes a connection into its queue unasked.
+fn knocked(mac: &std::net::TcpListener) -> bool {
+    mac.set_nonblocking(true).unwrap();
+    mac.accept().is_ok()
+}
+
+/// Holds the machines nearby of `changed`, saying `why`.
+fn held(changed: &Changed, why: &str) {
+    fs::write(changed.folder.path().join("nix-offload/nearby-held"), why).unwrap();
+}
+
+#[test]
+fn a_build_for_a_held_macs_system_waits_and_asks_the_mac_nothing() {
+    // From 21:54 on 30 November, under velocity's hold on a Mac's builds,
+    // runs from peers' trees went to it. A held Mac is asked nothing, not
+    // even whether it answers, so one asleep holds the run just the same.
+    let changed = Changed::new();
+    let mac = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    changed.mac_at(mac.local_addr().unwrap());
+    held(&changed, "velocity holds the Mac's builds\n");
+    changed.touching("modules/zsh/home.nix");
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+
+    let (ran, _) = changed.run(&FOR_A_MAC);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(69), "{ran:?}");
+    assert_eq!(
+        said.matches(
+            "machines nearby are held (velocity holds the Mac's builds), so a run for a Mac's \
+             system waits, ended as one nothing built"
+        )
+        .count(),
+        1,
+        "the hold wasn't said once: {said}"
+    );
+    assert!(
+        changed.sent_to("mac").is_empty(),
+        "the held Mac was asked something: {:?}",
+        changed.sent_to("mac")
+    );
+    assert!(!knocked(&mac), "the held Mac was asked whether it answers");
+}
+
+#[test]
+fn a_gates_mac_comparison_under_a_hold_is_kept_as_skipped_and_asks_the_mac_nothing() {
+    let changed = Changed::new();
+    let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    changed.mac_at(answering.local_addr().unwrap());
+    held(&changed, "velocity holds the Mac's builds\n");
+    let head = changed.touching("modules/zsh/home.nix");
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+
+    let (ran, _) = changed.run(&GATE);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        changed.sent_to("mac").is_empty(),
+        "the held Mac was asked something: {:?}",
+        changed.sent_to("mac")
+    );
+    assert!(
+        !knocked(&answering),
+        "the held Mac was asked whether it answers"
+    );
+    let because = "machines nearby are held (velocity holds the Mac's builds)";
+    let kept = changed.kept_at(&head);
+    assert!(
+        kept.iter().any(|line| line["because"] == because),
+        "the comparison wasn't kept as skipped and owed: {kept:?}"
+    );
+}
+
+// Round -000011's A: the grant exists for a run for a Mac's system and a
+// gate's Mac comparison, so each goes past the hold with the key its grant
+// names, and is held still without it.
+#[test]
+fn a_granted_run_for_a_mac_and_its_comparison_go_past_the_hold_with_its_key_alone() {
+    let changed = Changed::new();
+    let mac = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    changed.mac_at(mac.local_addr().unwrap());
+    held(&changed, "velocity holds the Mac's builds\n");
+    granted(changed.folder.path(), KEY);
+    let head = changed.touching("modules/zsh/home.nix");
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+    fs::write(
+        changed.bin.join("load-mac"),
+        "{ 8.00 11.00 4.00 }\n12\n0\n80 0 60\n",
+    )
+    .unwrap();
+    let keyed = [("NIX_OFFLOAD_MAC_GRANT", KEY)];
+    let nowhere = Path::new(NO_SECOND);
+
+    let (ran, _) = changed.run(&FOR_A_MAC);
+    assert_eq!(
+        ran.status.code(),
+        Some(69),
+        "a run with no key went: {ran:?}"
+    );
+    assert!(!knocked(&mac), "a run with no key asked the held Mac");
+    let (ran, _) = changed.ran(&[], &FOR_A_MAC, nowhere, &keyed);
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "the granted run was held: {ran:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains("mac has room"),
+        "the granted run didn't read the Mac's room: {ran:?}"
+    );
+
+    let (ran, _) = changed.run(&GATE);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let because = "machines nearby are held (velocity holds the Mac's builds)";
+    assert!(
+        changed
+            .kept_at(&head)
+            .iter()
+            .any(|line| line["because"] == because),
+        "a comparison with no key wasn't kept as skipped: {ran:?}"
+    );
+    // That run passed, and is kept, so it's forgotten to be asked anew.
+    // Round -000004's A: the granted run above sent the Mac the same
+    // build, so what was sent is forgotten too.
+    fs::remove_dir_all(changed.folder.path().join("nix-offload/passed")).unwrap();
+    fs::remove_file(changed.bin.join("ssh-sent")).unwrap();
+    let (ran, _) = changed.ran(&[], &GATE, nowhere, &keyed);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains("so they're compared there too"),
+        "the granted comparison wasn't sent the Mac: {ran:?}"
+    );
+    // Round -000016's A: that line comes before the comparison's own run,
+    // which reads the hold and the grant again, so the Mac's build and
+    // what's kept show the comparison itself went past the hold.
+    let mac = changed.sent_to("mac");
+    assert!(
+        mac.iter()
+            .any(|line| line.contains("nix build") && line.contains("checks.aarch64-darwin.a")),
+        "the granted comparison's own run didn't build on the Mac: {mac:?}"
+    );
+    // Round -000004's B: a comparison held for any reason is kept as
+    // skipped, so none may be.
+    let kept = changed.kept_at(&head);
+    assert!(
+        !kept.is_empty() && kept.iter().all(|line| line.get("skipped").is_none()),
+        "the granted comparison was kept as skipped: {kept:?}"
+    );
+}
+
 #[test]
 fn a_build_for_a_mac_busy_for_five_minutes_waits_though_its_last_minute_was_quiet() {
     // At 08:58 on 17 November two runs for a Mac went at a five-minute
@@ -4721,18 +5334,14 @@ fn a_build_for_a_mac_already_building_another_waits_though_its_load_has_room() {
     changed.mac_at(answering.local_addr().unwrap());
     changed.touching("modules/zsh/home.nix");
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
-    fs::write(
-        changed.bin.join("load-mac"),
-        "{ 20.00 35.00 30.00 }\n12\n1\n",
-    )
-    .unwrap();
+    fs::write(changed.bin.join("load-mac"), "{ 6.00 8.00 7.00 }\n12\n1\n").unwrap();
 
     let (ran, _) = changed.run(&FOR_A_MAC);
     assert_eq!(ran.status.code(), Some(69), "{ran:?}");
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains(
-            "mac has no room, building 1 run sent to it already, at load 20.0 over a minute \
-             and 35.0 over five on 12 processors, so a run for its system waits"
+            "mac has no room, building 1 run sent to it already, at load 6.0 over a minute \
+             and 8.0 over five on 12 processors, so a run for its system waits"
         ),
         "it never said the build it waited on: {ran:?}"
     );
@@ -4754,7 +5363,7 @@ fn a_build_for_a_mac_with_room_says_the_load_it_went_at() {
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
     fs::write(
         changed.bin.join("load-mac"),
-        "{ 20.00 30.00 10.00 }\n12\n0\n50 0 60\n",
+        "{ 8.00 11.00 4.00 }\n12\n0\n80 0 60\n",
     )
     .unwrap();
 
@@ -4766,8 +5375,8 @@ fn a_build_for_a_mac_with_room_says_the_load_it_went_at() {
     );
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains(
-            "mac has room, at 50% free and 0 swap-outs over 60 s and load 20.0 over a minute \
-             and 30.0 over five on 12 processors, held over 0 seconds, so a run for its \
+            "mac has room, at 80% free and 0 swap-outs over 60 s and load 8.0 over a minute \
+             and 11.0 over five on 12 processors, held over 0 seconds, so a run for its \
              system goes"
         ),
         "it never said the load it went at: {ran:?}"
@@ -4802,7 +5411,12 @@ fn a_gates_mac_comparison_waits_on_a_mac_that_says_no_load_kept_as_skipped() {
 }
 
 #[test]
-fn a_gates_own_mac_comparison_isnt_asked_for_room_again() {
+fn a_gates_own_mac_comparison_goes_to_nix_offload_to_be_held_as_it_is_sent() {
+    // Its gate asked the Mac's room before it began, so the comparison
+    // evaluates without asking again, and goes to nix-offload, which asks
+    // the Mac as its part is sent: that hold is pinned where nix-offload
+    // runs, in a_mac_nearby_asked_before_its_gate_evaluated_is_asked_again_
+    // as_its_part_is_sent.
     let changed = Changed::new();
     let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     changed.mac_at(answering.local_addr().unwrap());
@@ -4816,15 +5430,18 @@ fn a_gates_own_mac_comparison_isnt_asked_for_room_again() {
         Path::new(NO_SECOND),
         &[("NIX_OFFLOAD_MAC_ROOM_ASKED", "1")],
     );
-    assert!(
-        !String::from_utf8_lossy(&ran.stderr).contains("has no room"),
-        "a comparison whose gate asked for room was held again: {ran:?}"
-    );
     let lent = changed.sent_to("nix-offload");
     assert!(
         lent.iter()
             .any(|line| line.contains("--system aarch64-darwin")),
-        "the lent builder wasn't asked about the Mac's checks: {lent:?}"
+        "a comparison whose gate asked for room was held before evaluating: {lent:?}"
+    );
+    assert!(
+        !changed
+            .sent_to("mac")
+            .iter()
+            .any(|line| line.contains("nix build")),
+        "changed-checks sent the Mac a build itself, rather than through nix-offload: {ran:?}"
     );
 }
 

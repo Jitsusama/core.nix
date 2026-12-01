@@ -277,7 +277,18 @@ label put all three on most of them.
   it wherever its world says so (its own scale, its own masthead, its own
   rows), and keeps its focus ring, skip link and reduced-motion rules.
 - `fonts/` holds Fraunces upright and italic and the theme's Monaspace, cut to
-  what a page in English uses: about 125, 150 and 60 KB.
+  what a page in English uses: about 125, 150 and 60 KB. The cut is named
+  Site Mono, since Monaspace's licence reserves its name for the faces as
+  released; `--mono` names it, so a site never spells either. A site that
+  recopies a kit from before the rename searches its own sheets for
+  `Monaspace` first: a face it names there no longer loads. Its publish
+  names in `looksMeant` (checks.md's "A deploy keeps its looks") each look
+  that spelled the old name, with the licence's rename as the reason: the
+  faces, the stand-in, and the body's or title's `type` where the mono sets
+  it. Otherwise the looks probe counts them lost and the site is rolled
+  back. A stand-in the gate's browser can't load is newly `broken` under
+  its new name, which `looksMeant` can't excuse, so that browser needs
+  one of its local faces first: Courier New, Liberation Mono or Cousine.
 
 A site names properties, never a value. Where it needs one the kit lacks,
 derive it from the colours (`color-mix()` of two) and say why in a

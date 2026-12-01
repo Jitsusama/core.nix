@@ -65,6 +65,13 @@ in
   config = {
     environment.etc."wifid/wifid.conf".source = ./wifid.conf;
     environment.etc."wifid/avoid.json".text = builtins.toJSON config.jitsusama.wifid.avoid;
+    # The pair wpa_supplicant's settings give every card, which wifid
+    # writes back to each card and network it gives wpa_supplicant, so an
+    # act's pair never outlasts either daemon (daemon/src/scans.rs).
+    environment.etc."wifid/scanning.json".text = builtins.toJSON {
+      every = config.jitsusama.wpaSupplicant.weakLinkLookEvery;
+      forget = config.jitsusama.wpaSupplicant.forgetUnheardAfter;
+    };
 
     users.groups.wifi = { };
     users.users = lib.mapAttrs (_: _: {
@@ -106,10 +113,11 @@ in
 
     systemd.services.wifid = {
       description = "Wi-Fi networks, joined and checked for a sign-in";
-      # It reads wifid.conf and avoid.json once, as it starts.
+      # It reads wifid.conf, avoid.json and scanning.json once, as it starts.
       restartTriggers = [
         config.environment.etc."wifid/wifid.conf".source
         config.environment.etc."wifid/avoid.json".text
+        config.environment.etc."wifid/scanning.json".text
       ];
       wants = [ "wpa_supplicant.service" ];
       requires = [
@@ -166,7 +174,7 @@ in
         # boot, until wifid answers Settled. Deleted while wifid runs, the file
         # comes back whole with the next warning, which writes every
         # keep-off wifid holds, so one heard before a restart undoes it.
-        # Beside it, /run/wifid/kept/found-worse keeps each trusted
+        # Beside it, /run/wifid/kept/found-worse-best-effort keeps each trusted
         # network's access points the chooser found worse, and how often,
         # so a switch's restart doesn't cut a point's next keep-off back to
         # an hour; it's deleted the same way.

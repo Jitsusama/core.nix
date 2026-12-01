@@ -395,6 +395,7 @@ mod tests {
                 branch: format!("rider-{rider}"),
                 at: 100,
                 shares: false,
+                tell: None,
             };
             super::super::board(root, &rider).unwrap();
         }

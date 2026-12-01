@@ -46,6 +46,85 @@ fn account() -> tempfile::TempDir {
     account
 }
 
+/// The timer's hour over the account in `folder`, its standard output a
+/// file standing in for the journal, with `JOURNAL_STREAM` naming that
+/// file as systemd names its stream, or else another file; with what
+/// it wrote there.
+fn timer_hour(folder: &Path, named_out: bool) -> (Output, String) {
+    use std::os::unix::fs::MetadataExt;
+    let journal = folder.join("journal");
+    let stream = fs::File::create(&journal).expect("a stand-in journal");
+    let other = folder.join("another stream");
+    fs::write(&other, "").expect("another stream");
+    let named = fs::metadata(if named_out { &journal } else { &other }).expect("its inode");
+    let ran = Command::new(env!("CARGO_BIN_EXE_cadence"))
+        .args(["hour", "--to", "WCJQSG"])
+        .env("HOME", folder)
+        .env("XDG_STATE_HOME", folder.join("state"))
+        .env("XDG_DATA_HOME", folder.join("data"))
+        .env("XDG_CONFIG_HOME", folder.join("config"))
+        .env("PATH", "")
+        .env("JOURNAL_STREAM", format!("{}:{}", named.dev(), named.ino()))
+        .stdout(stream)
+        .output()
+        .expect("cadence runs");
+    let written = fs::read_to_string(&journal).expect("the stand-in journal");
+    (ran, written)
+}
+
+/// The timer's hour, its output the journal, says where the card is kept
+/// rather than writing about 100 kB into the journal each hour, and keeps
+/// it there first, so a run failing before the card is sent, here on a
+/// ledger it can't lock, still leaves it. A stream named for another
+/// file isn't the journal, and gets the card whole.
+#[test]
+fn the_timer_s_hour_writes_where_its_card_is_not_the_card_to_the_journal() {
+    let pointer = "cadence: the hour's card, ";
+    let sound = account();
+    let (ran, written) = timer_hour(sound.path(), true);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let kept = fs::read_to_string(sound.path().join("state/cadence/hour.txt"))
+        .expect("the card wasn't kept");
+    assert!(
+        written.starts_with(pointer) && written.trim_end().ends_with("hour.txt"),
+        "the journal wasn't told where the card is kept: {written}"
+    );
+    assert!(
+        kept.starts_with("cadence hour at ") && !written.contains("cadence hour at "),
+        "the whole card went into the journal, or wasn't kept: {written}"
+    );
+
+    let unlocked = account();
+    let folder = unlocked.path().join("state/cadence");
+    fs::create_dir_all(folder.join("findings.jsonl.lock")).expect("a lock that won't open");
+    let (ran, written) = timer_hour(unlocked.path(), true);
+    assert!(!ran.status.success(), "a ledger it couldn't lock was taken");
+    let kept = fs::read_to_string(folder.join("hour.txt")).unwrap_or_default();
+    assert!(
+        written.starts_with(pointer) && kept.starts_with("cadence hour at "),
+        "a run failing before the card was sent left it nowhere: {written:?} {kept:?}"
+    );
+
+    // A folder where the card goes, which no file can be written over.
+    let unwritable = account();
+    let card = unwritable.path().join("state/cadence/hour.txt");
+    fs::create_dir_all(card.join("in the way")).expect("a folder in the card's place");
+    let (_, written) = timer_hour(unwritable.path(), true);
+    assert!(
+        written.starts_with("cadence hour at "),
+        "a card that couldn't be kept wasn't written to the journal whole: {written}"
+    );
+
+    let elsewhere = account();
+    let (ran, written) = timer_hour(elsewhere.path(), false);
+    assert!(ran.status.success(), "cadence failed");
+    assert!(
+        written.starts_with("cadence hour at "),
+        "a stream named for another file was taken for the journal: {written}"
+    );
+}
+
 /// Every file under `folder`, by its path inside it.
 fn files(folder: &Path) -> Vec<String> {
     let mut found = Vec::new();
@@ -263,8 +342,10 @@ fn a_miss_gone_from_the_ledger_leaves_one_hour_unjudged() {
 /// A miss open last hour that its owner has since said was none leaves the
 /// open misses with its reason shown, and Joel is never told it's fixed:
 /// it wasn't, and nothing catches it if it comes back.
-#[test]
-fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
+/// An account whose last hour carried the backup notice's miss open,
+/// cadence's folder in it, and the time now in milliseconds, for its
+/// owner's word on that miss since.
+fn a_miss_open_last_hour() -> (tempfile::TempDir, std::path::PathBuf, u128) {
     let account = account();
     let kept = account.path().join("state/cadence");
     fs::create_dir_all(&kept).expect("cadence's folder");
@@ -277,6 +358,12 @@ fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
         .duration_since(std::time::UNIX_EPOCH)
         .expect("a clock past 1970")
         .as_millis();
+    (account, kept, now)
+}
+
+#[test]
+fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
+    let (account, kept, now) = a_miss_open_last_hour();
     let said = MISS.replace(
         r#""owner""#,
         &format!(r#""none": "a notice it meant to keep", "none_at_ms": {now}, "owner""#),
@@ -308,6 +395,52 @@ fn a_miss_said_none_closes_with_why_and_is_never_told_fixed() {
     assert!(
         !carried.contains("after later runs succeeded"),
         "a miss said none was carried open: {carried}"
+    );
+}
+
+/// A miss open last hour that its owner has since said was mended with
+/// nothing to test leaves the open misses with how it was mended shown,
+/// and Joel is never told a check now catches it: none does.
+#[test]
+fn a_miss_said_fixed_closes_with_how_and_is_never_told_caught() {
+    let (account, kept, now) = a_miss_open_last_hour();
+    let how = "the notice goes once a run succeeds";
+    // Mended with nothing to test, it names no check: one beside the how
+    // would still owe its fix's run.
+    let said = MISS.replace(r#", "check": "world #2450001""#, "").replace(
+        r#""owner""#,
+        &format!(r#""fixed": "{how}", "fixed_at_ms": {now}, "owner""#),
+    );
+    assert!(
+        !said.contains("check"),
+        "the miss still names a check: {said}"
+    );
+    fs::write(
+        account.path().join("state/mission/misses.jsonl"),
+        format!("{said}\n"),
+    )
+    .expect("the miss said fixed");
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {stderr}");
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains("the notice goes once a run succeeds")
+            && !card.contains("a check now catches it"),
+        "a miss said fixed was told caught by a check, or how wasn't shown: {card}"
+    );
+    assert!(
+        card.contains(
+            "✓ misses Joel found himself, with no check yet running here to catch the \
+             next: 0, at most 0"
+        ),
+        "a miss said fixed was still listed open, or the misses went unjudged: {card}"
+    );
+    let carried = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
+    assert!(
+        !carried.contains("after later runs succeeded"),
+        "a miss said fixed was carried open: {carried}"
     );
 }
 

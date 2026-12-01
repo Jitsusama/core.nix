@@ -22,6 +22,11 @@
               "name": "show",
               "runs": ["launcher", "show", "--drawers", "now", "for-you"],
               "about": "one ask, with its choices and what each does"
+            },
+            {
+              "name": "answer",
+              "runs": ["mycelium", "send", "--intent", "fyi", "--proposes"],
+              "about": "proposes an answer, which Joel's Return confirms"
             }
           ]
         },
@@ -97,7 +102,11 @@
           "plural": "messages",
           "about": "what the cells say on the mesh",
           "actions": [
-            { "name": "list", "runs": ["mycelium", "messages"], "about": "the latest messages" },
+            {
+              "name": "list",
+              "runs": ["mycelium", "messages"],
+              "about": "the latest messages; flumen watch goes on past them"
+            },
             {
               "name": "new",
               "runs": ["mycelium", "send"],
@@ -492,8 +501,13 @@
       "nouns": [
         {
           "name": "flumen",
-          "about": "the spans and traces collected",
+          "about": "the spans and traces collected, and what the node says",
           "actions": [
+            {
+              "name": "watch",
+              "runs": ["mycelium", "watch"],
+              "about": "the latest messages, then what the node says as it says it"
+            },
             { "name": "span", "runs": ["collector", "spans"], "about": "the spans collected" },
             { "name": "trace", "runs": ["collector", "traces"], "about": "the traces collected" }
           ]

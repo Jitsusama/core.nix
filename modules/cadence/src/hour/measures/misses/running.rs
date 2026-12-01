@@ -17,6 +17,7 @@ mod services;
 use conversations::conversations;
 use hosts::hosts;
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -153,6 +154,9 @@ pub fn unrun(
     let mut hosts: Option<Option<Vec<Host>>> = None;
     let mut talks: Option<Option<Vec<Host>>> = None;
     let running_services = std::cell::OnceCell::new();
+    let serve = |repo: &str, path: &str, merge: Option<&str>| {
+        served(repo, path, merge, &running_services, folder)
+    };
     let mut unrun = BTreeMap::new();
     for change in merged.iter().filter(|change| !ran.contains(*change)) {
         let Some(path) = repos.get(&change.repo) else {
@@ -211,7 +215,7 @@ pub fn unrun(
         );
         // A change its revision carries runs only once each service it
         // reaches runs the build its unit names, read once an hour.
-        let why = why.or_else(|| served(&change.repo, &path, merge.as_deref(), &running_services));
+        let why = why.or_else(|| serve(&change.repo, &path, merge.as_deref()));
         // A walk left at its time says so, since its owner can't find a
         // merge that is there, only wait for a quieter hour.
         let why = said_of_walk(why, left);
@@ -244,12 +248,14 @@ fn first_key(change: &Named) -> String {
 /// Why a change of `repo`, merged as `merge` in the checkout at `path`,
 /// doesn't run yet though its revision carries it, if it doesn't: a
 /// service it reaches runs another build than its unit names, as
-/// `services::lack` says, with what runs read into `read` once an hour.
+/// `services::lack` says, with what runs read into `read` once an hour,
+/// the takes it tells of kept in `folder`.
 fn served(
     repo: &str,
     path: &str,
     merge: Option<&str>,
     read: &std::cell::OnceCell<Option<Vec<services::Service>>>,
+    folder: &Path,
 ) -> Option<&'static str> {
     let files = match (repo, merge) {
         ("core", Some(sha)) => changed(path, sha),
@@ -259,7 +265,7 @@ fn served(
     if reached.is_empty() {
         return None;
     }
-    let read = read.get_or_init(services::read);
+    let read = read.get_or_init(|| services::read(folder));
     services::lack(&reached, read.as_deref())
 }
 
@@ -560,18 +566,28 @@ pub(super) fn running(switches: &str, repos: &Checkouts) -> BTreeMap<String, Str
 /// their revisions, and each core pins as that switch's core locks it, so
 /// a pin is what carries a change, never the switch alone. `None` where
 /// cadence can't say: no checkout, no revision named or pinned, or one the
-/// checkout lacks.
+/// checkout lacks. Each core revision's lock is read once into `locks`, as
+/// every ask on one switch names the same: on 1 December the hour read it
+/// again for each ask and timed out waiting on the disk (WCJQSG bda8056b).
+/// A read git fails isn't kept, so the next ask tries again.
 pub(in crate::hour::measures) fn holds(
     line: &Value,
     repo: &str,
     merge: &str,
     repos: &Checkouts,
+    locks: &RefCell<BTreeMap<String, String>>,
 ) -> Option<bool> {
     let revs = switched(line);
     let rev = if PINNED_BY_CORE.contains(&repo) {
         let core = repos.get("core")?.to_string_lossy();
-        let at = format!("{}:flake.lock", revs.get("core")?);
-        input_pin(&command("git", &["-C", &core, "show", &at]).ok()?, repo)?
+        let at = revs.get("core")?;
+        let mut locks = locks.borrow_mut();
+        if !locks.contains_key(at) {
+            // A lock git can't show leaves this ask unjudged.
+            let lock = command("git", &["-C", &core, "show", &format!("{at}:flake.lock")]).ok()?;
+            locks.insert(at.clone(), lock);
+        }
+        input_pin(&locks[at], repo)?
     } else {
         revs.get(repo)?.clone()
     };

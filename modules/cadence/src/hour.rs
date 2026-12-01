@@ -37,6 +37,7 @@ mod net;
 mod owing;
 mod parted;
 mod put;
+mod quarantine;
 mod records;
 mod reviews;
 mod stuck;
@@ -123,6 +124,37 @@ pub(crate) const KEPT: &str = "hour.json";
 /// the wish list's keeper are sent theirs.
 pub(crate) const CARD: &str = "hour.txt";
 
+/// Whether standard output is the journal, where the timer's hour would
+/// write its whole card, about 100 kB, each hour, kept already as
+/// [`CARD`]. systemd says which stream it connected in `JOURNAL_STREAM`,
+/// which a program it starts passes on to its own, so the stream is held
+/// to standard output's own.
+fn writes_to_the_journal() -> bool {
+    use std::os::fd::AsFd;
+    use std::os::unix::fs::MetadataExt;
+    let Some(stream) = std::env::var_os("JOURNAL_STREAM") else {
+        return false;
+    };
+    // Standard output that can't be looked at is taken as no journal, so
+    // the card is printed as before.
+    let Ok(out) = std::io::stdout()
+        .as_fd()
+        .try_clone_to_owned()
+        .and_then(|fd| fs::File::from(fd).metadata())
+    else {
+        return false;
+    };
+    is_stream(&stream.to_string_lossy(), out.dev(), out.ino())
+}
+
+/// Whether `stream`, as systemd writes `JOURNAL_STREAM`, "device:inode",
+/// names the stream at `dev` and `ino`.
+fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
+    stream
+        .split_once(':')
+        .is_some_and(|(d, i)| d.parse() == Ok(dev) && i.parse() == Ok(ino))
+}
+
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
@@ -138,7 +170,9 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         .retain(|open| !gone.as_ref().is_some_and(|gone| gone.contains(open)));
     // A miss its owner said was none isn't fixed, nor one carried into the
     // asks, so each leaves without Joel being told it is; the card shows a
-    // none's why for a day, and the asks track a carried one's fix.
+    // none's why for a day, and the asks track a carried one's fix. One
+    // said fixed with no check isn't told as a check catching it either:
+    // the card shows how for a day.
     measures::forget_unfixed(&misses, &mut kept.open);
     let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
     if !whole {
@@ -177,7 +211,18 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     );
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
-    print!("{card}");
+    // The card is written before the journal is told where it is kept,
+    // so a run failing later, before the card is sent, still leaves it
+    // somewhere; one that can't be written goes to the journal whole.
+    if to.is_some() && writes_to_the_journal() && write_whole(&folder.join(CARD), &card).is_ok() {
+        println!(
+            "cadence: the hour's card, {} lines, is kept in {}",
+            card.lines().count(),
+            folder.join(CARD).display()
+        );
+    } else {
+        print!("{card}");
+    }
     // A look by hand lacks the timer's checkouts, so it can read a closed
     // miss as open: only the run sending the card keeps the hour and owes.
     let Some(to) = to else { return Ok(()) };
@@ -665,18 +710,16 @@ fn unread_misses(measures: &mut [Measure]) {
     }
 }
 
-/// The net's quarantine on core's main, or nothing when it can't be read.
-fn quarantine(core: &Path) -> String {
-    command(
-        "git",
-        &[
-            "-C",
-            &core.to_string_lossy(),
-            "show",
-            "main:tools/merge-net/quarantine.json",
-        ],
-    )
-    .unwrap_or_default()
+/// The net's quarantine on core's main, as one list, or none when it
+/// can't be read, as quarantine.rs reads it.
+fn quarantine(core: &Path) -> Option<String> {
+    let core = core.to_string_lossy();
+    let git = |asked: &[&str]| {
+        let mut arguments = vec!["-C", &*core];
+        arguments.extend_from_slice(asked);
+        command("git", &arguments).map_err(|error| error.to_string())
+    };
+    quarantine::on(&git, "main")
 }
 
 /// Reads every measure from the machine: the orchestrator's misses and
@@ -723,11 +766,14 @@ fn gather(
         measures::parked(&asks, Tracking::Derived),
         measures::told_late(&asks, now, Tracking::Derived),
         measures::to_first_slice(&asks, now, Tracking::Derived),
-        measures::undated(&quarantine, &today(now), NET_RULES),
+        measures::undated(quarantine.as_deref(), &today(now), NET_RULES),
         landed(&core_log, &harness_log, &machine_log, now),
     ];
-    all.extend(net::read_both(folder, state_home, &core, &quarantine, now));
+    // An unread list excuses no failure, so each still counts as broken.
+    let held = quarantine.as_deref().unwrap_or_default();
+    all.extend(net::read_both(folder, state_home, &core, held, now));
     all.extend(measures::said_none(misses, now));
+    all.extend(measures::said_fixed(misses, now));
     all.extend(measures::cited::read(
         state_home,
         now,
@@ -757,7 +803,7 @@ fn gather(
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
     all.extend(measures::clean(&text(&state_home.join(CODE_HEALTH))));
     all.extend(measures::apps::read(state_home));
-    all.push(measures::load::hour(state_home, now));
+    all.extend(measures::load::hour(state_home, now));
     all.extend(met::met(state_home, now));
     all.extend(measures::site::hour(state_home, now));
     // The balance service names a day's file by the date here, so read yesterday's too.
@@ -1213,6 +1259,23 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_journal_is_known_by_its_own_stream_alone() {
+        assert!(
+            is_stream("27:1043", 27, 1043),
+            "the journal's stream wasn't known"
+        );
+        assert!(
+            !is_stream("27:1043", 27, 1044),
+            "a stream passed on from another took a terminal for the journal"
+        );
+        assert!(!is_stream("27", 27, 1043), "a stream of no inode was read");
+        assert!(
+            !is_stream("", 0, 0),
+            "an empty stream was read as the journal"
+        );
+    }
 
     #[test]
     fn a_merges_rounds_go_to_the_session_that_merged_it_not_its_quest() {

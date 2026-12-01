@@ -1,5 +1,5 @@
 .pragma library
-.import "Presented.js" as Presented
+.import "KeysServed.js" as KeysServed
 
 // Carry Back on a carry Agents lists under Carried, which an orchestrator
 // made in Joel's stead: one act, asked of the realm's node by the shell
@@ -17,27 +17,35 @@ const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
 // The key a carried row reads as carrying back under, and has its refusal
 // said on: the one ReadyRows.qml made it with from its record's key
-// (Presented.js's keyMade), so what it becomes is that row, and a thing
-// claiming a kind of the launcher's own stays under `row:`.
-function keyed(row, key) {
-    return Presented.keyMade(row, key);
+// (KeysServed.js's keyMade), by the agents daemon's socket, `daemon`, as
+// servedBy names it, so what it becomes is that row, and a thing claiming a
+// kind of the launcher's own, or a program, stays under `row:`.
+function keyed(row, key, daemon) {
+    return KeysServed.keyMade(row, key, daemon);
 }
 
-// Carry Back as `served` holds it, its `row` served under `key` with the
-// node's `ask`: the row, keyed as keyed says, reads as carrying back in
-// `said`'s words until the
-// node says the carry has ended, and a refusal is said on it in the node's
-// own words. All of it is here, where carry-back.qml reaches it, so Agents.qml
+// Carry Back as `served` holds it, its `row` served under `key` by
+// `daemon` with the node's `ask`: the row, keyed as keyed says, reads as carrying back in
+// `said`'s words until the node says the carry has ended, and a refusal is
+// said on it in the node's own words. Only the ask asked rebuilds is sent;
+// one that isn't a carry is never sent, and is refused on the row in
+// `said`'s words, since only a row carrying back has a refusal said on it.
+// All of it is here, where carry-back.qml reaches it, so Agents.qml
 // only hands over the provider's becomes and refused and the node's find;
 // left in Agents.qml, the key it chose went unchecked (core.nix#7099's round).
 function carry(served, said, shell) {
-    const { row, key, ask } = served;
-    const shown = keyed(row, key);
+    const { row, key, daemon } = served;
+    const shown = keyed(row, key, daemon);
+    const ask = asked(served.ask);
     let answered = false;
     shell.becomes(shown, {
         side: said.carrying ?? "",
         sideItems: [{ said: said.carrying ?? "", keep: 4 }]
     }, row.name ?? "", "carry back", { done: () => answered });
+    if (ask === null) {
+        shell.refused(shown, said.unasked ?? "");
+        return;
+    }
     shell.find(ask, answer => {
         const end = ended(answer, said);
         if (end.done) {

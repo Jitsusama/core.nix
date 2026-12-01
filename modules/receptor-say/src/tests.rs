@@ -4,6 +4,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 
+/// What `plain` keeps of mycelium's words, apart from how they're read.
+mod plain;
+
 const MYCELIUM: &str = "/nix/store/x-mycelium/bin/mycelium";
 
 /// How many times a stand-in another test's fork holds busy is run again
@@ -482,6 +485,302 @@ fn a_mycelium_that_refuses_is_said_as_failing_and_stops_there() {
     assert!(
         !given.contains("calendar"),
         "the receptor after a refusal was said anyway: {given}"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// A stand-in for mycelium in `folder` that runs `body` under sh.
+fn stand_in_running(folder: &Path, body: &str) -> PathBuf {
+    let program = folder.join("mycelium");
+    std::fs::write(&program, format!("#!/bin/sh\n{body}\n")).expect("the stand-in is written");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700))
+        .expect("the stand-in runs");
+    program
+}
+
+#[test]
+fn a_refusal_is_said_by_mycelium_s_exit_alone_whatever_it_wrote() {
+    let folder = folder("worded");
+    // Each round words its refusal afresh, as a count or a time would.
+    let program = stand_in_running(&folder, "echo \"refused at $$\" >&2\nexit 3");
+    let speaker = Speaker::named(Some(program.clone().into()), Some("work".into())).expect("sound");
+    let told = [Told::off(Source::Mail)];
+    let first = said_through(&speaker, &told);
+    let second = said_through(&speaker, &told);
+    let exit = Err(format!("{} exit status: 3", program.display()));
+    assert_eq!(
+        (&first, &second),
+        (&exit, &exit),
+        "a refusal wasn't said by mycelium's exit alone, the same each round"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_mycelium_writing_more_than_a_pipe_holds_is_still_heard_refusing() {
+    let folder = folder("wordy");
+    // About 200 KB, past the 64 KiB a pipe holds before its writer waits.
+    let program = stand_in_running(
+        &folder,
+        "i=0\nwhile [ $i -lt 4000 ]; do\n  \
+         echo 0123456789012345678901234567890123456789012345678 >&2\n  i=$((i + 1))\ndone\nexit 1",
+    );
+    let speaker = Speaker::named(Some(program.into()), Some("work".into()))
+        .expect("sound")
+        .within(Duration::from_secs(5));
+    let (said, logged) = heard_through(&speaker, Source::Mail);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a mycelium writing more than a pipe holds wasn't heard refusing: {said:?}"
+    );
+    // 2 KiB is 40 of its 50-byte lines, their breaks one space each, and
+    // the first 48 bytes of the next.
+    let line = "0123456789012345678901234567890123456789012345678";
+    let first = format!("{} {}", [line; 40].join(" "), &line[..48]);
+    assert_eq!(
+        logged.as_deref(),
+        Some(first.as_str()),
+        "a mycelium's words past a pipe's size weren't kept to their first 2 KiB exactly"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_program_holding_mycelium_s_error_output_delays_a_refusal_a_moment_its_words_heard() {
+    let folder = folder("held");
+    let pid = folder.join("pid");
+    // The sleep keeps the error output open after mycelium has exited.
+    let program = stand_in_running(
+        &folder,
+        &format!(
+            "echo no node >&2\nsleep 30 &\necho $! > {}\nexit 1",
+            pid.display()
+        ),
+    );
+    let speaker = Speaker::named(Some(program.into()), Some("work".into()))
+        .expect("sound")
+        .within(Duration::from_secs(5));
+    let began = Instant::now();
+    let (refused, logged) = heard_through(&speaker, Source::Mail);
+    let waited = began.elapsed();
+    if let Ok(pid) = std::fs::read_to_string(&pid) {
+        let _ = std::process::Command::new("/bin/sh")
+            .args(["-c", &format!("kill {}", pid.trim())])
+            .status();
+    }
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a refusal whose output stayed open wasn't said by its exit: {refused:?}"
+    );
+    assert!(
+        waited < Duration::from_secs(2),
+        "a program holding mycelium's output held a quick refusal {waited:?}, waiting out its time"
+    );
+    assert!(
+        waited >= Duration::from_millis(250),
+        "a refusal whose output stayed open didn't wait its moment for the end: {waited:?}"
+    );
+    assert_eq!(
+        logged.as_deref(),
+        Some("no node"),
+        "words written before another program held mycelium's output weren't heard"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// Says `source` off through `speaker` as `said_through` does, giving how
+/// it went and the words that would be logged.
+fn heard_through(speaker: &Speaker, source: Source) -> (Result<(), String>, Option<String>) {
+    let arguments = || speaker.arguments(Told::off(source), Duration::from_secs(60), 4242);
+    let mut heard = speaker.heard_run(source, arguments());
+    for _ in 0..BUSY_TRIES {
+        match &heard.0 {
+            Err(why) if why.contains("os error 26") => {
+                std::thread::yield_now();
+                heard = speaker.heard_run(source, arguments());
+            }
+            _ => break,
+        }
+    }
+    heard
+}
+
+#[test]
+fn mycelium_s_words_are_read_and_logged_once_until_they_change() {
+    let folder = folder("heard");
+    let words = folder.join("words");
+    // With no words to write, the stand-in answers.
+    let program = stand_in_running(
+        &folder,
+        &format!(
+            "test -s {words} || exit 0\ncat {words} >&2\nexit 1",
+            words = words.display()
+        ),
+    );
+    let speaker = Speaker::named(Some(program.into()), Some("work".into())).expect("sound");
+    let mut logged = Vec::new();
+    for said in [
+        "no node\n",
+        "no node\n",
+        "",
+        "no node\n",
+        "refused, past the day\n",
+    ] {
+        std::fs::write(&words, said).expect("the stand-in's words are written");
+        logged.push(heard_through(&speaker, Source::Mail).1);
+    }
+    std::fs::write(&words, "a".repeat(3000)).expect("the stand-in's words are written");
+    logged.push(heard_through(&speaker, Source::Mail).1);
+    assert_eq!(
+        logged,
+        [
+            Some("no node".to_owned()),
+            None,
+            None,
+            Some("no node".to_owned()),
+            Some("refused, past the day".to_owned()),
+            Some("a".repeat(2048)),
+        ],
+        "mycelium's words weren't read, kept to 2 KiB, and logged once until they or an answer \
+         changed"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_hung_mycelium_s_words_are_logged_as_it_is_stopped() {
+    let folder = folder("stuck");
+    let program = stand_in_running(&folder, "echo stuck on the socket >&2\nexec sleep 30");
+    let speaker = Speaker::named(Some(program.into()), Some("work".into()))
+        .expect("sound")
+        .within(Duration::from_secs(1));
+    let (said, logged) = heard_through(&speaker, Source::Mail);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("didn't answer within 1000 ms")),
+        "a hung mycelium wasn't said as failing to answer: {said:?}"
+    );
+    assert_eq!(
+        logged.as_deref(),
+        Some("stuck on the socket"),
+        "a hung mycelium's words weren't logged as it was stopped"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn each_source_s_failure_is_logged_once_until_its_words_exit_or_answer_change() {
+    let speaker = speaker();
+    let failure = |exit: &str, words: &str| Some((exit.to_owned(), words.to_owned()));
+    let logged = [
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        // Another source answering leaves the mail's failure as it was.
+        speaker.answered(Source::Calendar, None),
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        // Words unheard log nothing, and hide no reason heard after them.
+        speaker.answered(Source::Mail, failure("exit status: 2", "")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        speaker.answered(Source::Mail, None),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        speaker.answered(Source::Calendar, failure("exit status: 2", "refused")),
+    ];
+    assert_eq!(
+        logged,
+        [
+            Some("no node".to_owned()),
+            None,
+            None,
+            None,
+            Some("no node".to_owned()),
+            Some("refused".to_owned()),
+            None,
+            Some("refused".to_owned()),
+            None,
+            Some("refused".to_owned()),
+            Some("refused".to_owned()),
+        ],
+        "a source's failure wasn't logged once until its words, its exit or an answer changed"
+    );
+}
+
+#[test]
+fn mycelium_s_words_are_logged_as_a_warning_naming_its_program_and_the_source() {
+    assert_eq!(
+        speaker().logged(Source::Calendar, "no node"),
+        format!("<4>{MYCELIUM} said, saying the calendar receptor: no node"),
+        "mycelium's words weren't logged at the journal's warning, with its program and source"
+    );
+}
+
+/// Says `source` off through `speaker` as `heard_through` does, logging
+/// to `log`. A try the busy stand-in refuses never ran, so logs nothing.
+fn logged_through(speaker: &Speaker, source: Source, log: &mut dyn Write) -> Result<(), String> {
+    let arguments = || speaker.arguments(Told::off(source), Duration::from_secs(60), 4242);
+    let mut said = speaker.run_logging(source, arguments(), log);
+    for _ in 0..BUSY_TRIES {
+        match &said {
+            Err(why) if why.contains("os error 26") => {
+                std::thread::yield_now();
+                said = speaker.run_logging(source, arguments(), log);
+            }
+            _ => break,
+        }
+    }
+    said
+}
+
+#[test]
+fn a_say_logs_mycelium_s_words_as_its_warning_line() {
+    let folder = folder("logged");
+    let program = stand_in_running(&folder, "echo no node >&2\nexit 1");
+    let speaker = Speaker::named(Some(program.clone().into()), Some("work".into())).expect("sound");
+    let mut log = Vec::new();
+    let said = logged_through(&speaker, Source::Mail, &mut log);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a refusal logged wasn't said by its exit: {said:?}"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&log),
+        format!(
+            "<4>{} said, saying the mail receptor: no node\n",
+            program.display()
+        ),
+        "a say didn't log mycelium's words as its one warning line"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// A log every write to fails, as a closed journal stream does.
+struct Gone;
+
+impl Write for Gone {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::from(ErrorKind::BrokenPipe))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Err(std::io::Error::from(ErrorKind::BrokenPipe))
+    }
+}
+
+#[test]
+fn a_log_gone_loses_its_line_and_the_say_is_said_as_it_went() {
+    let folder = folder("unlogged");
+    let program = stand_in_running(&folder, "echo no node >&2\nexit 1");
+    let speaker = Speaker::named(Some(program.into()), Some("work".into())).expect("sound");
+    let said = logged_through(&speaker, Source::Mail, &mut Gone);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a say whose log was gone wasn't said as it went: {said:?}"
     );
     let _ = std::fs::remove_dir_all(folder);
 }

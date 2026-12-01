@@ -229,17 +229,23 @@ or launchd, and [`home.nix`][2] the account's.
   while filling, five when nearly full and one when critically full. One
   on a filling disk that finds nothing left to clear, after one before it
   that found nothing too and whose rest ended at most fifteen minutes
-  before, rests it an hour, since each pass reads the metadata of all it
-  judges: one 17 minutes after such a pass read 15 GB of it on 25
-  November. The first rests a minute, as expiring generations or a build
+  before, rests it until what frees a gigabyte of what its survey offered
+  there, by each kind's learned share of its size, has idled into the
+  band's windows, at least a minute and at most six hours
+  (six too when less ever will, and offers of no size count for nothing),
+  since what the band takes ripens by idle time alone and each survey
+  reads the metadata of all it walks: on 1 December seven an hour apart
+  read 9.3 to 13.5 GB apiece and freed 0.2 to 1.75 GB. Builds an owner
+  left spent end that rest too, once a survey's spacing allows. The first
+  rests a minute, as expiring generations or a build
   ending leaves garbage only the next pass can take, and one that couldn't
   ask the system daemon never counts, having lacked only its word. Its status
-  says it has cleared all it may for that hour. A worse band ends any
-  rest. A restart forgets every rest but that hour, which the guard saves
+  says it has cleared all it may for that rest. A worse band ends any
+  rest. A restart forgets every rest but that one, which the guard saves
   by where the disk is mounted, so a guard started within it rests the
   disk for what's left: one restarted by a switch on 27 November walked
   every source again, reading 40 GB to find the same nothing. A disk
-  that reads healthy ends the hour, saved too, so a restart never brings
+  that reads healthy ends that rest, saved too, so a restart never brings
   back a rest the guard had ended. One that kept things only for want of
   the system guard's word ends its rest as soon as the system guard
   answers again, once in a row, which any disk's upkeep in a step keeping

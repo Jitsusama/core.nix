@@ -1,8 +1,9 @@
 # changed-checks, for the dev shell, built from this directory's crate. Its
 # tests run as it builds. On Linux it traces a base's VM tests' evaluation
 # with strace, to see what they read; without it they evaluate every time.
-# It takes its shape from the terminal kit (../../modules/terminal-kit), so
-# the source is cut from the folder holding both.
+# It takes its shape from the terminal kit (../../modules/terminal-kit) and
+# reads merge-net's quarantine list by ../../modules/quarantine-list, so the
+# source is cut from the folder holding them all.
 {
   lib,
   rustPlatform,
@@ -19,6 +20,8 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.lock
       ./src
       ./tests
+      ../../modules/quarantine-list/Cargo.toml
+      ../../modules/quarantine-list/src
       ../../modules/terminal-kit/Cargo.toml
       ../../modules/terminal-kit/src
     ];

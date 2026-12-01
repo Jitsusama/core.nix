@@ -152,6 +152,31 @@ pub fn date(at: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+// Where the list lives, a file for each test or the one file it was, and
+// how a commit's reads, is one rule every reader shares, so it's kept in
+// their one crate (modules/quarantine-list).
+pub use quarantine_list::{FOLDER, Kept, holds_list, kept_at, test_of};
+
+/// The list as `commit` holds it, read with `git`, from wherever it's kept
+/// there ([`quarantine_list::read`]). A reader built before the folder reads
+/// the one file alone, which is why it stays on main until every reader
+/// is this one.
+///
+/// # Errors
+///
+/// Where the list doesn't read there, the commit holds neither place among
+/// them.
+pub fn at(git: quarantine_list::Git, commit: &str) -> Result<Value, String> {
+    quarantine_list::read(git, commit)?
+        .map(Value::Array)
+        .ok_or_else(|| {
+            format!(
+                "{commit} holds neither {} nor {FOLDER}/",
+                quarantine_list::FILE
+            )
+        })
+}
+
 fn entries(list: &Value) -> impl Iterator<Item = &Value> {
     list.as_array().into_iter().flatten()
 }
@@ -376,6 +401,30 @@ mod tests {
             date(951_782_400),
             "2000-02-29",
             "a leap day was dated wrong"
+        );
+    }
+
+    // Where the list is kept and which files are refused is the crate's,
+    // tested there; what's merge-net's is a list as one value, and holding
+    // neither place as an error, since the net always runs where one is.
+    #[test]
+    fn a_commits_list_reads_as_one_value_and_neither_place_as_wrong() {
+        use quarantine_list::stand_in::shown;
+        let old = (crate::world::QUARANTINE, r#"[{"test": "vm-old"}]"#);
+        let a = (
+            "tools/merge-net/quarantine/vm-a.json",
+            r#"[{"test": "vm-a", "subtests": ["test_x"]}, {"test": "vm-a"}]"#,
+        );
+        let both = at(&shown(&[old, a]), "main").unwrap();
+        assert_eq!(tests(&both), set("vm-a"), "the folder wasn't read alone");
+        assert_eq!(entries(&both).count(), 2, "a file's entries were dropped");
+        assert_eq!(
+            at(&shown(&[]), "main"),
+            Err(format!(
+                "main holds neither {} nor {FOLDER}/",
+                crate::world::QUARANTINE
+            )),
+            "a commit holding neither read as a list holding nothing"
         );
     }
 }

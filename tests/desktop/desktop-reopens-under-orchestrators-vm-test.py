@@ -37,6 +37,7 @@ from desktop_session import (
     kept,
     listed_quest,
     quests_listed,
+    retry,
 )
 
 if TYPE_CHECKING:
@@ -956,13 +957,22 @@ def test_new_work_that_starts_nothing_is_told_once_the_launcher_is_shut(
         asked_from_a_link(desktop, link)
         # The daemon gives up on a silent node within 50 s, the shell on the daemon within 60.
         noticed(desktop, UNANSWERED, before, dt.timedelta(seconds=90))
-        said = desktop.as_account(
-            "journalctl --user --unit=quickshell --no-pager --output=cat"
-            f" --after-cursor={shlex.quote(since)}"
-        )
-        assert "launcher: new work's start went unanswered; it may still start" in said, (
-            f"its end wasn't journalled: {said}"
-        )
+        line = "launcher: new work's start went unanswered; it may still start"
+        read: list[str] = [""]
+
+        def journalled(last: bool) -> bool:
+            # Read until it's there: the shell writes the line before its notice, but journald
+            # stores it on its own time, so the notice can be seen first on a loaded builder.
+            read[0] = desktop.as_account(
+                "journalctl --user --unit=quickshell --no-pager --output=cat"
+                f" --after-cursor={shlex.quote(since)}"
+            )
+            if last:
+                assert line in read[0], f"its end wasn't journalled: {read[0]}"
+            return line in read[0]
+
+        retry(journalled, timeout=dt.timedelta(seconds=10))
+        said = read[0]
         # The test's own reports (report[...]), off on his machine, show the line as typed.
         kept = [line for line in said.splitlines() if "report[" not in line]
         assert not [line for line in kept if link in line], "the journal kept his words"
