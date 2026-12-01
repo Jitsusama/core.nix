@@ -820,11 +820,12 @@ mod tests {
             worker: true,
         };
 
+        let freeing = release_said("freeing");
         tokio::select! {
             released = way.release_within(Duration::ZERO) => {
                 panic!("a release still asleep ended: {released:?}");
             }
-            () = until_said(&release_said("freeing")) => {}
+            () = until_said(&freeing) => {}
         }
 
         // Given up on, the release is dropped, and its program with it.
