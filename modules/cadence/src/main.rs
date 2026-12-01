@@ -579,11 +579,11 @@ fn tell_units(
     let mut failed = None;
     let known = mesh.known();
     units::leave_runs(&mut read.failed, |unit| {
-        holders::owner(unit, &args.owners, &known).is_some()
+        holders::holds_failed(unit, &args.owners, &known)
     });
     for tell in units::due(&read, &mut told, now, units::last_error, clock) {
-        let owner =
-            holders::owner(&tell.unit, &args.owners, &known).or_else(|| args.watcher.clone());
+        let owner = holders::told(&tell.key, &tell.unit, &args.owners, &known)
+            .or_else(|| args.watcher.clone());
         let mut to = vec![orchestrator.to_owned()];
         to.extend(owner.filter(|o| !o.eq_ignore_ascii_case(orchestrator)));
         // A finding: each acts on it in its next turn, and nothing waits

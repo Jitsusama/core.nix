@@ -1634,6 +1634,57 @@ fn a_mycelium_change_counts_once_the_core_switched_to_pins_it() {
 }
 
 #[test]
+fn a_switchs_lock_is_read_once_for_every_ask_on_it() {
+    let home = state();
+    let core = home.path().join("core.git");
+    let mycelium = home.path().join("mycelium");
+    let (before, merge) = scratch(&mycelium, 5);
+    std::fs::create_dir_all(&core).expect("a scratch core");
+    git(&core, &["init", "-q", "-b", "main"], NOW);
+    let pin = |rev: &str, when| {
+        let lock = json!({"nodes": {
+            "root": {"inputs": {"mycelium": "mycelium"}},
+            "mycelium": {"locked": {"rev": rev}},
+        }});
+        std::fs::write(core.join("flake.lock"), lock.to_string()).expect("a lock");
+        git(&core, &["add", "flake.lock"], when);
+        let pins = commit(&core, "chore: pin", when);
+        serde_json::from_str::<Value>(&switch(1800, 7, &pins)).expect("a switch")
+    };
+    let older = pin(&before, NOW - 7200);
+    let line = pin(&merge, NOW - 3600);
+    let checkouts = [format!("mycelium={}", mycelium.display())];
+    let repos = misses::checkouts_of(home.path(), &checkouts);
+    let locks = RefCell::default();
+    let holds = |line, locks| misses::holds(line, "mycelium", &merge, &repos, locks);
+    let away = home.path().join("core-away");
+    std::fs::rename(&core, &away).expect("the core wasn't moved away");
+    assert_eq!(holds(&line, &locks), None, "a lock read with no core");
+    std::fs::rename(&away, &core).expect("the core wasn't moved back");
+    assert_eq!(
+        holds(&line, &locks),
+        Some(true),
+        "a lock git couldn't show was kept for the run"
+    );
+    assert_eq!(
+        holds(&older, &locks),
+        Some(false),
+        "another core revision read the first one's lock"
+    );
+    std::fs::remove_dir_all(&core).expect("the core wasn't taken away");
+    assert_eq!(
+        holds(&line, &locks),
+        Some(true),
+        "a second ask on the same switch read its lock again"
+    );
+    assert_eq!(
+        holds(&line, &RefCell::default()),
+        None,
+        "a lock read with no core to read it from"
+    );
+}
+
+#[test]
 fn a_harness_part_beside_a_core_part_counts_at_once() {
     let pr = json!({"pr": "agentic-harness.pi#2326, core.nix#6835"});
     let asks = list(&[landed("mixed", 3 * 3600, "A", &pr)]);

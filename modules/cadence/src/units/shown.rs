@@ -101,8 +101,9 @@ fn once<'a>(said: &'a str, key: &str) -> Option<&'a str> {
 
 /// Leaves out of `failed` each run systemd-run started that nobody
 /// `held`: whoever started it reads its end, and a session that named it
-/// for itself, or holds it by an owner line, is told as for any unit,
-/// but for a red run, which has to fail.
+/// for itself, or holds it by an owner line (a `failed:` line as much
+/// as a `unit:` one, since its owner asked to hear its failures), is
+/// told as for any unit, but for a red run, which has to fail.
 pub fn leave_runs(failed: &mut Vec<Failed>, held: impl Fn(&str) -> bool) {
     failed.retain(|f| !f.run || (held(&f.unit) && !red(&f.unit)));
 }

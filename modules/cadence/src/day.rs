@@ -450,7 +450,7 @@ pub fn failed_units(
     named
 }
 
-fn without_pids(unit: &str) -> String {
+pub(crate) fn without_pids(unit: &str) -> String {
     let mut name = String::new();
     let mut part = String::new();
     for c in unit.chars().chain(std::iter::once('\0')) {

@@ -1,7 +1,8 @@
 //! Who holds a unit, from its owner lines and its own name: the unit
 //! watch, the day's failed units and health's units with no ready line
 //! all ask `owner`, so a unit is held the same way wherever it's found,
-//! except that the day reads a line for the finding's own key first. On
+//! except that a failure is held by a line for the day's key for it
+//! first, by the tick as by the day (`told`). On
 //! 17 November 66 open findings had no holder, among them units a
 //! session had named for itself and runs whose starter reads their end.
 
@@ -12,9 +13,11 @@ use serde::Deserialize;
 use crate::findings::owner_of;
 
 /// The owner of `unit`: whoever `owners` names for `unit:<unit>`, or,
-/// failing that, for `unstamped:<unit>`, since the session that owns a
-/// unit's readiness owns the unit; or else the session its name carries,
-/// one of `known`.
+/// failing that, for `unstamped:<unit>` or `failed:<unit>`, since the
+/// session that owns a unit's readiness or its failures owns the unit; or
+/// else the session its name carries, one of `known`. On 1 December the
+/// unit watch sent a failed unit named only by a `failed:` line to the
+/// watcher (80ECO2 393fd352).
 #[must_use]
 pub fn owner(
     unit: &str,
@@ -23,7 +26,48 @@ pub fn owner(
 ) -> Option<String> {
     owner_of(&format!("unit:{unit}"), owners)
         .or_else(|| owner_of(&format!("unstamped:{unit}"), owners))
+        .or_else(|| owner_of(&format!("failed:{unit}"), owners))
         .or_else(|| address(unit, known))
+}
+
+/// Who is told of the tick's broken unit `unit`, whose spell is `key`: a
+/// failure goes first to whoever a `failed:` line names for the key the
+/// day files it under, its digit parts starred, as the day's finding
+/// does, so a line copied from that finding reaches the tick too; then,
+/// as anything else, to `owner` of its own name, so a line for the name
+/// as it runs (`unit:user@1000.service`) still holds it, as it did before.
+/// The day sees only the starred name and holds a run by the name as it
+/// runs, so such a line holds the tick's alarm alone, and a run held by a
+/// starred line alone is the tick's to tell, the day's to leave. Before,
+/// a broad `unstamped:` line outranked a failure's own `failed:` line in
+/// the tick alone (1OGSE7's rounds of 1 December).
+#[must_use]
+pub fn told(
+    key: &str,
+    unit: &str,
+    owners: &BTreeMap<String, String>,
+    known: &BTreeSet<String>,
+) -> Option<String> {
+    key.strip_prefix("failed:")
+        .and_then(|failed| {
+            owner_of(
+                &format!("failed:{}", crate::day::without_pids(failed)),
+                owners,
+            )
+        })
+        .or_else(|| owner(unit, owners, known))
+}
+
+/// Whether the tick tells of `unit` failing to anyone but the watcher,
+/// as `told` routes it: the tick keeps a run by it, so a run is kept by
+/// the line that routes it.
+#[must_use]
+pub fn holds_failed(
+    unit: &str,
+    owners: &BTreeMap<String, String>,
+    known: &BTreeSet<String>,
+) -> bool {
+    told(&format!("failed:{unit}"), unit, owners, known).is_some()
 }
 
 /// The session address a unit's name carries, as a session names the
@@ -347,6 +391,7 @@ pub(crate) mod tests {
             ("unit:google.service", "RTOIMQ"),
             ("unstamped:google.service", "OTHER1"),
             ("unstamped:slack-unreads.service", "RCTRF8"),
+            ("failed:world-git-maintenance-", "2AF2DH"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -362,9 +407,68 @@ pub(crate) mod tests {
             "its readiness owner"
         );
         assert_eq!(
+            owner("world-git-maintenance-health.service", &owners, &known()).as_deref(),
+            Some("2AF2DH"),
+            "its failures' owner"
+        );
+        assert_eq!(
             owner("people.service", &owners, &known()),
             None,
             "none named"
+        );
+    }
+
+    #[test]
+    fn the_tick_tells_a_failure_by_the_days_key_then_its_own_name() {
+        let owners: BTreeMap<String, String> = [
+            ("unstamped:world-", "OTHER1"),
+            ("failed:world-git-maintenance-", "2AF2DH"),
+            ("failed:serve-a-*.service", "RTOIMQ"),
+            ("unit:google.service", "RCTRF8"),
+            ("unit:user@1000.service", "B8RBNW"),
+            ("failed:postgresql-16.service", "S99IA2"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect();
+        let known = known();
+        for (unit, day_key, held_by) in [
+            (
+                "world-git-maintenance-health.service",
+                "failed:world-git-maintenance-health.service",
+                "2AF2DH",
+            ),
+            ("serve-a-1234.service", "failed:serve-a-*.service", "RTOIMQ"),
+            ("google.service", "failed:google.service", "RCTRF8"),
+        ] {
+            let tick = told(&format!("failed:{unit}"), unit, &owners, &known);
+            assert_eq!(tick.as_deref(), Some(held_by), "{unit}: the tick");
+            let day = crate::findings::holder(day_key, &owners, &known);
+            assert_eq!(day, tick, "{unit}: the day and the tick");
+        }
+        for (unit, held_by) in [
+            ("user@1000.service", "B8RBNW"),
+            ("postgresql-16.service", "S99IA2"),
+        ] {
+            let tick = told(&format!("failed:{unit}"), unit, &owners, &known);
+            assert_eq!(
+                tick.as_deref(),
+                Some(held_by),
+                "{unit}: a line for its name"
+            );
+        }
+        assert!(
+            holds_failed("serve-a-1234.service", &owners, &known),
+            "a run a line from the day's key routes is kept"
+        );
+        assert!(
+            !holds_failed("serve-b-1234.service", &owners, &known),
+            "a run nobody holds is left to whoever ran it"
+        );
+        assert_eq!(
+            told("daemon:world-sync", "world-sync.service", &owners, &known).as_deref(),
+            Some("OTHER1"),
+            "a daemon, held as any unit"
         );
     }
 }
