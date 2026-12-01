@@ -424,8 +424,11 @@ mod tests {
     #[test]
     fn what_git_says_last_is_kept() {
         // Much said before git's reason, as a banner or a remote's lines
-        // are, cut through a character two bytes wide.
-        let said = format!("{}fatal: the reason\n", "\u{e9}".repeat(3000));
+        // are, cut through a character two bytes wide: one byte first puts
+        // each after it at an odd place, so the cut falls inside one.
+        let said = format!("x{}fatal: the reason\n", "\u{e9}".repeat(3000));
+        let from = said.len() - usize::try_from(WORDS_KEPT).expect("small");
+        assert!(!said.is_char_boundary(from), "the cut falls in a character");
         let kept = heard(io::Cursor::new(said.into_bytes()))
             .expect("a thread")
             .join()
@@ -435,9 +438,40 @@ mod tests {
             "the reason, last: {kept}"
         );
         assert!(
+            kept.starts_with('\u{fffd}'),
+            "the half character cut is said as one unknown: {kept}"
+        );
+        assert!(
             kept.len() <= usize::try_from(WORDS_KEPT).expect("small") + 2,
             "and no more than is kept: {}",
             kept.len()
+        );
+    }
+
+    #[test]
+    fn a_clone_let_go_unended_is_stopped() {
+        // A git still running, as one left when no thread could wait on
+        // it, here a cat reading what this test holds open.
+        let mut git = Command::new("cat")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("cat runs");
+        let mut input = git.stdin.take().expect("its input");
+        drop(Making {
+            folder: PathBuf::from("ttc"),
+            git,
+            words: None,
+            ended: None,
+        });
+        // Stopped and waited on, it reads nothing more, so writing to it
+        // finds no reader; still running, it would take the line.
+        let written = io::Write::write_all(&mut input, b"more\n");
+        assert_eq!(
+            written.map_err(|error| error.kind()),
+            Err(io::ErrorKind::BrokenPipe),
+            "a clone let go unended is stopped, not left running"
         );
     }
 
