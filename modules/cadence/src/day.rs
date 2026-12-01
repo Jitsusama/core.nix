@@ -712,6 +712,29 @@ mod tests {
     }
 
     #[test]
+    fn a_run_a_line_from_the_days_key_holds_is_kept_as_the_tick_keeps_it() {
+        let owners = BTreeMap::from([("failed:serve-a-*.service".to_owned(), "RTOIMQ".to_owned())]);
+        let known = holders::tests::known();
+        let held = |unit: &str| holders::holds_failed(unit, &owners, &known);
+        let runs = holders::Runs::from([
+            ("a1".to_owned(), "serve-a-1234.service".to_owned()),
+            ("b2".to_owned(), "serve-b-1234.service".to_owned()),
+        ]);
+        let failed = concat!(
+            r#"{"USER_UNIT":"serve-a-1234.service","USER_INVOCATION_ID":"a1"}"#,
+            "\n",
+            r#"{"USER_UNIT":"serve-b-1234.service","USER_INVOCATION_ID":"b2"}"#,
+        );
+        assert_eq!(
+            failed_units(failed, &runs, &held)
+                .into_iter()
+                .collect::<Vec<_>>(),
+            [("serve-a-*.service".to_owned(), 1)],
+            "the day dropped a run the tick keeps, or kept one nobody holds"
+        );
+    }
+
+    #[test]
     fn a_kill_inside_a_cgroups_limit_isnt_machine_wide() {
         let kernel = "1.0 laptop kernel: oom-kill:constraint=CONSTRAINT_NONE,task=pi\n\
                       2.0 laptop kernel: oom-kill:constraint=CONSTRAINT_MEMCG,task=cc\n\

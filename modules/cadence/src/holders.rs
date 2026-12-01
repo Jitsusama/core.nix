@@ -35,9 +35,10 @@ pub fn owner(
 /// day files it under, its digit parts starred, as the day's finding
 /// does, so a line copied from that finding reaches the tick too; then,
 /// as anything else, to `owner` of its own name, so a line for the name
-/// as it runs (`unit:user@1000.service`) still holds it. Before, a broad
-/// `unstamped:` line outranked a failure's own `failed:` line in the tick
-/// alone (1OGSE7's rounds of 1 December).
+/// as it runs (`unit:user@1000.service`) still holds it, as it did before.
+/// The day sees only the starred name, so such a line holds the tick's
+/// alarm alone. Before, a broad `unstamped:` line outranked a failure's
+/// own `failed:` line in the tick alone (1OGSE7's rounds of 1 December).
 #[must_use]
 pub fn told(
     key: &str,
@@ -56,7 +57,8 @@ pub fn told(
 }
 
 /// Whether the tick tells of `unit` failing to anyone but the watcher,
-/// as `told` routes it, so a run is kept by the line that routes it.
+/// as `told` routes it: the tick and the day keep a run by it, so a run
+/// is kept by the line that routes it.
 #[must_use]
 pub fn holds_failed(
     unit: &str,
@@ -415,7 +417,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_tick_tells_a_failure_to_whoever_the_day_does() {
+    fn the_tick_tells_a_failure_by_the_days_key_then_its_own_name() {
         let owners: BTreeMap<String, String> = [
             ("unstamped:world-", "OTHER1"),
             ("failed:world-git-maintenance-", "2AF2DH"),
@@ -455,7 +457,7 @@ pub(crate) mod tests {
         }
         assert!(
             holds_failed("serve-a-1234.service", &owners, &known),
-            "a run the day's line routes is kept"
+            "a run a line from the day's key routes is kept"
         );
         assert!(
             !holds_failed("serve-b-1234.service", &owners, &known),
