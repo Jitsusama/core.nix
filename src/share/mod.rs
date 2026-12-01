@@ -10,19 +10,6 @@
 //! own shape lets the two be merged, as a quest's journey's ([`journey`])
 //! and its harness log's ([`log`]) do.
 
-/// Says a line in the log as `eprintln!` would, with each control and
-/// format character escaped as [`crate::declared::controls_escaped`] does.
-/// Nearly every line of the exchange quotes what the other end sent (a
-/// quest id, a file's key, a clone's remote or a path made of them), so
-/// those words can't start a line that reads as this node's own or turn
-/// the rest. Text already escaped is said as it is. Defined before the
-/// modules below, it reaches each of them without a `use`.
-macro_rules! said {
-    ($($line:tt)*) => {
-        eprintln!("{}", $crate::declared::controls_escaped(&format!($($line)*)))
-    };
-}
-
 pub mod aside;
 pub mod clones;
 pub mod disk;
