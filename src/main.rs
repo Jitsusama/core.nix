@@ -924,9 +924,11 @@ struct Node {
     /// so work that doesn't `--tolerate` KEY never goes to MACHINE. It
     /// only narrows where work goes. It is refused as `--vias-file` is
     /// where another user owns it or its group or anyone may write it,
-    /// and then, as when it can't be read, what it said last stands;
-    /// taking it away lifts every taint. A machine it names that said
-    /// nothing of itself takes no work at all.
+    /// and then, as when it can't be read, the taints held stand, or
+    /// before any read was taken no work goes to another machine. What
+    /// a read lifts, as taking it away lifts every taint, holds once a
+    /// second read finds it unchanged, so write it whole by renaming. A
+    /// machine it names that said nothing of itself takes no work.
     #[arg(long)]
     vias_taints: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its

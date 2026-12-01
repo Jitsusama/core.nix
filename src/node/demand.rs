@@ -81,8 +81,11 @@ struct Kept {
     runs: BTreeMap<String, usize>,
     /// Why the taints file couldn't be read last, if it couldn't.
     taints_unread: Option<String>,
-    /// What the taints file said at its last read that could be taken.
+    /// The taints held now, from the file's reads that could be taken.
     taints_last: Tainted,
+    /// The text of the taints file's last read that could be taken, or
+    /// none before one was.
+    taints_text: Option<String>,
 }
 
 /// A run this node handed on to a machine, counted as running there till
@@ -121,8 +124,17 @@ pub struct Given {
 }
 
 /// Each machine the taints file names, by the name it says hello with,
-/// and the taints the file gives it.
+/// and the taints the file gives it; under [`EVERY_MACHINE`], those
+/// given every machine.
 pub type Tainted = BTreeMap<String, Vec<Taint>>;
+
+/// What [`Tainted`] names every machine by: no name, which no line of
+/// the file can give a machine.
+const EVERY_MACHINE: &str = "";
+
+/// The taint every machine is given while the taints file has never been
+/// read, so a node can't tell which machines it keeps work off.
+const UNREAD: &str = "taints-unread";
 
 /// What the taints file says, `said`, as each machine it names and its
 /// taints: a line `MACHINE KEY WHY` each, WHY optional, which keeps work
@@ -156,6 +168,19 @@ pub fn taints_said(said: &str) -> Tainted {
     tainted
 }
 
+/// Adds to `held` each taint `said` gives that it doesn't hold already,
+/// so a read caught part-way lifts nothing held.
+fn joined(held: &mut Tainted, said: Tainted) {
+    for (machine, taints) in said {
+        let holding = held.entry(machine).or_default();
+        for taint in taints {
+            if !holding.iter().any(|one| one.key == taint.key) {
+                holding.push(taint);
+            }
+        }
+    }
+}
+
 /// Gives `machine` each taint `tainted` names it with, beside its own,
 /// but for one it already refuses outright by the same key. One that
 /// said nothing of itself is held out of reach instead, kept from all
@@ -163,14 +188,15 @@ pub fn taints_said(said: &str) -> Tainted {
 /// something as the person's own, so a word given it would widen where
 /// sessions go.
 pub fn taint(machine: &mut facts::Machine, tainted: &Tainted) {
-    let Some(taints) = tainted.get(&machine.name) else {
+    let (named, every) = (tainted.get(&machine.name), tainted.get(EVERY_MACHINE));
+    if named.is_none() && every.is_none() {
         return;
-    };
+    }
     let Some(declared) = machine.declared.as_mut() else {
         machine.state = facts::Readiness::Unreachable;
         return;
     };
-    for taint in taints {
+    for taint in named.into_iter().chain(every).flatten() {
         let refused = |one: &Taint| one.key == taint.key && one.effect == Effect::Never;
         if !declared.taints.iter().any(refused) {
             declared.taints.push(taint.clone());
@@ -215,14 +241,17 @@ impl Demand {
     }
 
     /// What the taints file says now ([`taints_said`]), read at each ask,
-    /// as the agent rooms are; nothing where none is given or the file
-    /// isn't there, since taking it away is how its taints are lifted.
-    /// One that can't be read, or is refused as the links file is, gives
-    /// what it said at its last read that could be taken, so a slip of
-    /// its mode sends no work where it said not to; each change in that
-    /// is said in the node's journal once. A file only narrows where work
-    /// goes, but one others may write could keep work off every machine,
-    /// so it is held to the same owners.
+    /// as the agent rooms are; nothing where none is given, and a file
+    /// not there says nothing, since taking it away is how its taints
+    /// are lifted. What a read adds holds at once, but what it lifts only
+    /// once a read finds the text unchanged, as the links file's lines
+    /// go, since a read may catch a write part-way. One that can't be
+    /// read, or is refused as the links file is, keeps what was held, so
+    /// a slip of its mode sends no work where it said not to; before any
+    /// read could be taken, it keeps work off every other machine. Each
+    /// change in that is said in the node's journal once. A file only
+    /// narrows where work goes, but one others may write could keep work
+    /// off every machine, so it is held to the same owners.
     #[must_use]
     pub fn tainted(&self) -> Tainted {
         let Some(file) = &self.taints else {
@@ -240,17 +269,37 @@ impl Demand {
         let unread = read.as_ref().err().cloned();
         let mut kept = self.lock();
         if kept.taints_unread != unread {
+            let stands = if kept.taints_text.is_some() {
+                "what it said last stands"
+            } else {
+                "no work goes to another machine till it can"
+            };
             match &unread {
                 Some(why) => eprintln!(
-                    "the taints file {} can't be read, so what it said last stands: {why}",
+                    "the taints file {} can't be read, so {stands}: {why}",
                     file.display()
                 ),
                 None => eprintln!("the taints file {} can be read again", file.display()),
             }
             kept.taints_unread.clone_from(&unread);
         }
-        if let Ok(said) = read {
-            kept.taints_last = taints_said(&said);
+        match read {
+            Ok(said) if kept.taints_text.as_deref() == Some(said.as_str()) => {
+                kept.taints_last = taints_said(&said);
+            }
+            Ok(said) => {
+                joined(&mut kept.taints_last, taints_said(&said));
+                kept.taints_text = Some(said);
+            }
+            Err(why) if kept.taints_text.is_none() => {
+                let unread = Taint {
+                    key: UNREAD.to_owned(),
+                    effect: Effect::Never,
+                    why: format!("the taints file can't be read: {why}"),
+                };
+                kept.taints_last = Tainted::from([(EVERY_MACHINE.to_owned(), vec![unread])]);
+            }
+            Err(_) => {}
         }
         kept.taints_last.clone()
     }

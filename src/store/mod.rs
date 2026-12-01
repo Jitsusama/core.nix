@@ -468,10 +468,19 @@ pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<
 /// Marks `machine`'s link ended and its sessions out of reach as of `at`,
 /// as this running node sees it, for a link the node ended before it
 /// could mark itself left, so long as no other link holds `machine`'s
-/// claim, whose link it is to mark.
+/// claim, whose link it is to mark, and `machine` still stands ready:
+/// one out of reach, as a link ended between its dials leaves it, had
+/// its ending marked as it dropped.
 pub fn ended_unmarked(store: &impl Store, machine: &str, at: i64) {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
+            let stood = store
+                .machines()
+                .iter()
+                .any(|one| one.name == machine && one.state != Readiness::Unreachable);
+            if !stood {
+                return;
+            }
             if let Err(error) = store.mark_ended(machine, at) {
                 eprintln!("couldn't mark {machine}'s link ended: {error}");
             }

@@ -2148,7 +2148,7 @@ async fn linking(
                  so it is kept till it stands empty a while",
                 dial.describe()
             ),
-            Ok(link::Ending::HandedOver) => match released_whole(&dial).await {
+            Ok(link::Ending::HandedOver) => match released_whole(&dial, whose).await {
                 Some(Ok(())) => {
                     eprintln!(
                         "the machine over {} handed over and was released",
@@ -2510,10 +2510,16 @@ async fn heeded(
     }
 }
 
-/// What `dial` says of releasing its machine as its work hands over, asked
-/// on a task of its own, so a link ended meanwhile, as its line is taken
-/// out of the links file, can't cut the release off part-way.
-async fn released_whole(dial: &Arc<impl Dial>) -> Option<io::Result<()>> {
+/// What `dial` says of releasing its machine as its work hands over. For
+/// one the node was given, it is asked on a task of its own, so a link
+/// ended meanwhile, as its line is taken out of the links file, can't
+/// cut the release off part-way. One the node made is asked here, since
+/// what ends its link, as its time coming, releases it itself, and a
+/// release left running would be asked twice at once.
+async fn released_whole(dial: &Arc<impl Dial>, whose: &Whose) -> Option<io::Result<()>> {
+    if matches!(whose, Whose::Made) {
+        return dial.release().await;
+    }
     let releasing = Arc::clone(dial);
     tokio::spawn(async move { releasing.release().await })
         .await

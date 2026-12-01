@@ -305,8 +305,20 @@ impl Filing {
 /// What the links file at `file` says, refused where a user other than
 /// this one or root owns it, or its group or anyone may write it. The
 /// taints file is held to the same ([`crate::node::demand::Demand::tainted`]).
+/// What is judged is what was opened, so a file put in its place between
+/// the two is never read.
 pub(crate) fn read(file: &Path) -> Result<String, String> {
-    let about = std::fs::metadata(file).map_err(|error| error.to_string())?;
+    use rustix::fs::{Mode, OFlags};
+    use std::io::Read as _;
+    // Opened without waiting, as a pipe opened to read waits for a writer.
+    let opened = rustix::fs::open(
+        file,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|error| std::io::Error::from(error).to_string())?;
+    let mut opened = std::fs::File::from(opened);
+    let about = opened.metadata().map_err(|error| error.to_string())?;
     // A pipe or a device would hold the read up until something wrote.
     if !about.is_file() {
         return Err("it isn't a plain file".to_owned());
@@ -317,7 +329,11 @@ pub(crate) fn read(file: &Path) -> Result<String, String> {
     if about.mode() & 0o022 != 0 {
         return Err("its group or anyone may write it".to_owned());
     }
-    std::fs::read_to_string(file).map_err(|error| error.to_string())
+    let mut said = String::new();
+    opened
+        .read_to_string(&mut said)
+        .map_err(|error| error.to_string())?;
+    Ok(said)
 }
 
 /// The lines a links file says, read after read: each whole line, and a
