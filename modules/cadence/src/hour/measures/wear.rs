@@ -10,6 +10,8 @@
 //! reading in cadence's folder and judges against the one 23 to 25 hours
 //! old. With none, as on the first day or after a missed read, or with a
 //! drive the old reading doesn't have, the day is unread, never nought.
+//! A reading is dated when UDisks2 last read the drive's log, which it
+//! keeps between reads, and one whose log is an hour old is unread too.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -58,13 +60,20 @@ const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 const WORN_SAYS: &str = "% of its rated life the most worn drive says it has used";
 const WRITTEN_SAYS: &str = "TB written to the drives in the last day";
 
+/// How old a drive's health log may be, in seconds, before the drives
+/// read as unread: UDisks2 hands back the log it last read, which its
+/// reference says it reads again on a uevent or the drive's own notice,
+/// and says when in `SmartUpdated`, 0 where it never has.
+const FRESH_WITHIN: i64 = 3600;
+
 /// One drive's health, as its log says it: its serial, the share of its
-/// life used and the bytes ever written to it.
+/// life used, the bytes ever written to it and when UDisks2 read the log.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Drive {
     pub serial: String,
     pub worn: f64,
     pub written: u64,
+    pub updated: i64,
 }
 
 /// The hour's two measures, keeping this hour's reading beside the last
@@ -102,9 +111,9 @@ fn read() -> Option<Vec<Drive>> {
     ])?;
     controllers(&objects)
         .into_iter()
-        .map(|(path, serial)| {
+        .map(|(path, serial, updated)| {
             let said = busctl(&[&path, CONTROLLER, "SmartGetAttributes", "a{sv}", "0"])?;
-            health(&said, serial)
+            health(&said, serial, updated)
         })
         .collect()
 }
@@ -120,9 +129,10 @@ fn busctl(call: &[&str]) -> Option<String> {
 }
 
 /// Each object with an NVMe controller in UDisks2's managed objects, by
-/// its path, with its drive's serial.
+/// its path, with its drive's serial and when its log was last read, 0
+/// where it doesn't say.
 #[must_use]
-pub fn controllers(objects: &str) -> Vec<(String, String)> {
+pub fn controllers(objects: &str) -> Vec<(String, String, i64)> {
     let Ok(said) = serde_json::from_str::<Value>(objects) else {
         return Vec::new();
     };
@@ -134,60 +144,74 @@ pub fn controllers(objects: &str) -> Vec<(String, String)> {
         .filter(|(_, faces)| faces.get(CONTROLLER).is_some())
         .map(|(path, faces)| {
             let serial = faces[DRIVE]["Serial"]["data"].as_str().unwrap_or(path);
-            (path.clone(), serial.to_owned())
+            let updated = faces[CONTROLLER]["SmartUpdated"]["data"].as_i64();
+            // Unsaid reads as never updated, so the drives read as unread.
+            (path.clone(), serial.to_owned(), updated.unwrap_or(0))
         })
         .collect()
 }
 
 /// One drive's health from its log's attributes as busctl prints them,
-/// or none when either figure is missing.
+/// read at `updated`, or none when either figure is missing.
 #[must_use]
-pub fn health(said: &str, serial: String) -> Option<Drive> {
+pub fn health(said: &str, serial: String, updated: i64) -> Option<Drive> {
     let said: Value = serde_json::from_str(said).ok()?;
     let log = &said["data"][0];
     Some(Drive {
         serial,
         worn: log["percent_used"]["data"].as_f64()?,
         written: log["total_data_written"]["data"].as_u64()?,
+        updated,
     })
 }
 
-/// The two measures from `drives`, none where they couldn't be read, and
-/// what to keep: the readings in `kept` a later hour may still judge a
-/// day against, under 25 hours old now, with this hour's after them.
+/// The two measures from `drives`, none where they couldn't be read or a
+/// log is an hour old, and what to keep: the readings in `kept` a later
+/// hour may still judge a day against, at most 25 hours old now, with
+/// this hour's after them, dated when its oldest log was read.
 #[must_use]
 pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], String) {
+    let within = |r: &Reading| r.at >= now - DAY_TO;
     let mut readings: Vec<Reading> = kept
         .lines()
         .filter_map(Reading::from_line)
-        .filter(|r| r.at >= now - DAY_TO && r.at < now)
+        .filter(|r| within(r) && r.at < now)
         .collect();
     let drives = drives.filter(|d| !d.is_empty());
-    let measures = match drives {
-        None => {
-            let why = "no NVMe drive's health read from UDisks2";
-            [
-                measure(WORN, WORN_SAYS, why),
-                measure(WRITTEN, WRITTEN_SAYS, why),
-            ]
+    let stale = drives.and_then(|d| d.iter().find(|d| d.updated <= now - FRESH_WITHIN));
+    let measures = match (drives, stale) {
+        (None, _) => unread_both("no NVMe drive's health read from UDisks2"),
+        (Some(_), Some(d)) => unread_both(&format!(
+            "{}'s health log not read again in the last hour",
+            d.serial
+        )),
+        (Some(drives), None) => {
+            let at = drives.iter().map(|d| d.updated).min().unwrap_or(now);
+            let measures = [worn(drives), written(drives, &readings, at)];
+            readings.push(Reading {
+                at,
+                written: drives
+                    .iter()
+                    .map(|d| (d.serial.clone(), d.written))
+                    .collect(),
+            });
+            measures
         }
-        Some(drives) => [worn(drives), written(drives, &readings, now)],
     };
-    if let Some(drives) = drives {
-        readings.push(Reading {
-            at: now,
-            written: drives
-                .iter()
-                .map(|d| (d.serial.clone(), d.written))
-                .collect(),
-        });
-    }
     let keep: String = readings
         .iter()
-        .filter(|r| r.at > now - DAY_TO)
+        .filter(|r| within(r))
         .map(|r| r.line() + "\n")
         .collect();
     (measures, keep)
+}
+
+/// Both measures unread for `why`.
+fn unread_both(why: &str) -> [Measure; 2] {
+    [
+        measure(WORN, WORN_SAYS, why),
+        measure(WRITTEN, WRITTEN_SAYS, why),
+    ]
 }
 
 /// The most worn drive's share used, each drive behind it.

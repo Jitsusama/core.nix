@@ -8,11 +8,13 @@ const DAY: i64 = 24 * 3600;
 /// A made-up drive, so no real one is named here.
 const SERIAL: &str = "SERIAL-ONE";
 
+/// A made-up drive whose log UDisks2 read this hour.
 fn drive(serial: &str, worn: f64, written: u64) -> Drive {
     Drive {
         serial: serial.to_owned(),
         worn,
         written,
+        updated: NOW,
     }
 }
 
@@ -27,8 +29,15 @@ fn kept(at: i64, written: &[(&str, u64)]) -> String {
 fn the_controllers_are_the_objects_with_an_nvme_controller_each_with_its_drives_serial() {
     let objects = json!({"type": "a{oa{sa{sv}}}", "data": [{
         "/org/freedesktop/UDisks2/drives/one": {
-            CONTROLLER: {"State": {"type": "s", "data": "live"}},
+            CONTROLLER: {
+                "State": {"type": "s", "data": "live"},
+                "SmartUpdated": {"type": "t", "data": NOW},
+            },
             DRIVE: {"Serial": {"type": "s", "data": SERIAL}},
+        },
+        "/org/freedesktop/UDisks2/drives/two": {
+            CONTROLLER: {"State": {"type": "s", "data": "live"}},
+            DRIVE: {"Serial": {"type": "s", "data": "SERIAL-TWO"}},
         },
         "/org/freedesktop/UDisks2/drives/usb": {
             DRIVE: {"Serial": {"type": "s", "data": "SERIAL-USB"}},
@@ -39,11 +48,20 @@ fn the_controllers_are_the_objects_with_an_nvme_controller_each_with_its_drives_
     }]});
     assert_eq!(
         controllers(&objects.to_string()),
-        [(
-            "/org/freedesktop/UDisks2/drives/one".to_owned(),
-            SERIAL.to_owned()
-        )],
-        "a drive with no NVMe controller, or no drive at all, was read as one"
+        [
+            (
+                "/org/freedesktop/UDisks2/drives/one".to_owned(),
+                SERIAL.to_owned(),
+                NOW
+            ),
+            (
+                "/org/freedesktop/UDisks2/drives/two".to_owned(),
+                "SERIAL-TWO".to_owned(),
+                0
+            )
+        ],
+        "a drive with no NVMe controller, or no drive at all, was read as one, \
+         or a log's time unsaid wasn't read as never"
     );
     assert!(
         controllers("not json").is_empty(),
@@ -58,13 +76,13 @@ fn a_drives_health_is_its_share_used_and_its_bytes_written_or_none_without_both(
         "total_data_written": {"type": "t", "data": 164_358_565_888_000_u64},
     }]});
     assert_eq!(
-        health(&said.to_string(), SERIAL.to_owned()),
+        health(&said.to_string(), SERIAL.to_owned(), NOW),
         Some(drive(SERIAL, 10.0, 164_358_565_888_000)),
         "the log's two figures weren't read"
     );
     let short = json!({"type": "a{sv}", "data": [{"percent_used": {"type": "y", "data": 10}}]});
     assert_eq!(
-        health(&short.to_string(), SERIAL.to_owned()),
+        health(&short.to_string(), SERIAL.to_owned(), NOW),
         None,
         "a log with no bytes written read as a drive"
     );
@@ -84,6 +102,57 @@ fn drives_unread_leave_both_unread_and_keep_no_reading_of_this_hour() {
             "an hour with no drive read changed what's kept"
         );
     }
+}
+
+#[test]
+fn a_log_unread_for_an_hour_or_never_leaves_both_unread_and_keeps_no_reading() {
+    let before = kept(NOW - DAY, &[(SERIAL, 1)]);
+    for updated in [NOW - FRESH_WITHIN, 0] {
+        let drives = [
+            drive("SERIAL-TWO", 1.0, 9),
+            Drive {
+                updated,
+                ..drive(SERIAL, 10.0, 9)
+            },
+        ];
+        let ([worn, written], keep) = judged(Some(&drives), &before, NOW);
+        for m in [&worn, &written] {
+            assert_eq!(m.target, None, "{} was judged from a stale log", m.key);
+            assert!(
+                m.says
+                    .contains("unread: SERIAL-ONE's health log not read again"),
+                "{}",
+                m.says
+            );
+        }
+        assert_eq!(keep, before, "a stale log's reading was kept");
+    }
+}
+
+#[test]
+fn a_reading_is_dated_when_its_oldest_log_was_read_and_its_day_scaled_from_then() {
+    let read = NOW - 1800;
+    let drives = [
+        drive("SERIAL-TWO", 1.0, 0),
+        Drive {
+            updated: read,
+            ..drive(SERIAL, 10.0, 1_150_000_000_000)
+        },
+    ];
+    let before = kept(read - 23 * 3600, &[(SERIAL, 0), ("SERIAL-TWO", 0)]);
+    let ([_, written], keep) = judged(Some(&drives), &before, NOW);
+    assert!(
+        (written.now - 1.15 * 24.0 / 23.0).abs() < 1e-9,
+        "the day wasn't scaled from when the log was read: {}",
+        written.now
+    );
+    assert!(
+        keep.ends_with(&kept(
+            read,
+            &[(SERIAL, 1_150_000_000_000), ("SERIAL-TWO", 0)]
+        )),
+        "the reading wasn't dated when its log was read: {keep}"
+    );
 }
 
 #[test]
@@ -196,7 +265,7 @@ fn a_drive_new_since_a_day_ago_or_one_saying_less_written_leaves_the_day_unread(
 fn what_is_kept_is_the_last_days_readings_and_this_hours_and_no_torn_line() {
     let drives = [drive(SERIAL, 10.0, 9)];
     let before = [
-        kept(NOW - DAY_TO, &[(SERIAL, 1)]),
+        kept(NOW - DAY_TO - 1, &[(SERIAL, 1)]),
         "{\"at\": torn\n".to_owned(),
         kept(NOW - DAY, &[(SERIAL, 2)]),
     ]
