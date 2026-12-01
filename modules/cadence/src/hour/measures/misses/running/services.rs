@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::command;
+use crate::{command, write_whole};
 
 /// Why a change doesn't run yet while a service it reaches runs a build
 /// other than the one its unit names, as `UNRUN` follows a merge with.
@@ -22,6 +22,21 @@ pub(super) const UNLISTED: &str = "cadence can't list the services running";
 /// Why a change is held open when a service it reaches runs a build cadence
 /// couldn't find in the closure its unit names, since `nix-store` failed.
 pub(super) const UNREAD: &str = "cadence can't read the build a service it reaches runs";
+
+/// Why a change doesn't run yet while a service it reaches runs the build
+/// its node took in place of its unit's: the take may not hold the change.
+/// A restart wouldn't mend it, since the node runs the take on purpose, so
+/// the miss stays open and counted, as the change isn't live, until the
+/// take ends.
+pub(super) const TAKEN: &str = "a build the node took runs in its place";
+
+/// The file, in cadence's folder, naming each take the journal was told
+/// of, a unit and its build a line, so a take is named once, in the first
+/// hour that reads what runs after it starts, rather than every hour it
+/// stands. What runs is read only in an hour a change reaches a service,
+/// so a take that ends and starts again between two such hours is told
+/// once.
+const TAKES: &str = "takes";
 
 /// The programs that only run another, a unit's or a process's: the
 /// program it's for is the first in the store after them.
@@ -55,13 +70,28 @@ pub(super) enum Runs {
     /// A build cadence couldn't find in the named build's closure, since
     /// reading the closure failed.
     Unread,
+    /// Exactly the build a build starter's link names, or the one its
+    /// program leads on to, which its node took in place of the one its
+    /// unit names.
+    Taken,
 }
 
-/// A running service, by its unit's name, and what its process runs.
+/// A take a build starter's link names: the build, and the build its
+/// program ends in, which the starter runs, the same build where it
+/// leads nowhere else.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Take {
+    pub(super) build: String,
+    pub(super) runs: String,
+}
+
+/// A running service, by its unit's name, what its process runs, and the
+/// build it took where it runs one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Service {
     pub(super) unit: String,
     pub(super) runs: Runs,
+    pub(super) taken: Option<String>,
 }
 
 /// Every running service, of the system's and the account's, whose build
@@ -71,11 +101,12 @@ pub(super) struct Service {
 /// build in the store, as a script run by `bash -c` does, or started by a
 /// path outside the store whose executable is only an interpreter, is left
 /// to its revision's verdict: either is so every hour, so holding on it
-/// would hold every change to its folder for good.
-pub(super) fn read() -> Option<Vec<Service>> {
+/// would hold every change to its folder for good. A take is said once, as
+/// it starts, by `TAKES` in `folder`.
+pub(super) fn read(folder: &Path) -> Option<Vec<Service>> {
     let mut services = Vec::new();
     let mut closures = BTreeMap::new();
-    for scope in ["--system", "--user"] {
+    for (scope, state) in state_folders(|name| std::env::var(name).ok()) {
         let listed = command(
             "systemctl",
             &[
@@ -117,9 +148,112 @@ pub(super) fn read() -> Option<Vec<Service>> {
             |path| std::fs::read_to_string(path).ok(),
             running,
             read_closure,
+            |folder| take(folder, state.as_deref()),
         ));
     }
+    tell_takes(&folder.join(TAKES), &services);
     Some(services)
+}
+
+/// The scopes `read` reads, each beside its state folder in `state_folders`.
+pub(super) const SCOPES: [&str; 2] = ["--system", "--user"];
+
+/// Each of `SCOPES` with what `%S` stands for in a unit of it, by `var`, the
+/// environment: `/var/lib`, and the account's state folder as the user
+/// manager reads it, `XDG_STATE_HOME` or else `~/.local/state`. cadence
+/// runs under that manager, which gives it its own environment, so it
+/// reads the same where nothing sets either for cadence alone.
+pub(super) fn state_folders(
+    var: impl Fn(&str) -> Option<String>,
+) -> [(&'static str, Option<String>); 2] {
+    let account =
+        var("XDG_STATE_HOME").or_else(|| var("HOME").map(|home| format!("{home}/.local/state")));
+    let [system, user] = SCOPES;
+    [(system, Some("/var/lib".to_owned())), (user, account)]
+}
+
+/// The take a build starter's state folder's link names, as `Take`: the
+/// build `taken_link` reads, and where its program ends, since the
+/// starter runs the end and a process shows only that.
+fn take(folder: &str, state: Option<&str>) -> Option<Take> {
+    let build = taken_link(folder, state)?;
+    let runs = program_ends(&build).unwrap_or_else(|| build.clone());
+    Some(Take { build, runs })
+}
+
+/// The build a build's `bin/mycelium` ends in, followed through every
+/// link as the starter follows it before it runs it; `None` where it
+/// ends nowhere or outside the store, which the starter runs not at all.
+fn program_ends(build: &str) -> Option<String> {
+    let real = std::fs::canonicalize(Path::new(build).join("bin/mycelium")).ok()?;
+    store_root(real.to_str()?)
+}
+
+/// The build a build starter's state folder's `links/mycelium` names, as
+/// its unit gives the folder, `%S` standing for `state`: a store build's
+/// root alone, as a take writes it, or `None`.
+fn taken_link(folder: &str, state: Option<&str>) -> Option<String> {
+    let folder = match folder.strip_prefix("%S") {
+        Some(rest) => format!("{}{rest}", state?),
+        None => folder.to_owned(),
+    };
+    let link = std::fs::read_link(Path::new(&folder).join("links/mycelium")).ok()?;
+    let link = link.to_str()?;
+    (store_root(link).as_deref() == Some(link)).then(|| link.to_owned())
+}
+
+/// Says on stderr, for the hour's journal, each take in `services` that
+/// `at` doesn't name, then writes `at` to name those standing now, and
+/// answers how many it told, none where `at` can't be read.
+fn tell_takes(at: &Path, services: &[Service]) -> usize {
+    let was = match std::fs::read_to_string(at) {
+        Ok(was) => was,
+        // No file yet is no take told yet, as before the first take.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            eprintln!(
+                "cadence: can't read the takes told in {}: {error}, so none is told this hour",
+                at.display()
+            );
+            return 0;
+        }
+    };
+    let (told, text) = takes_told(&was, services);
+    for line in &told {
+        eprintln!("{line}");
+    }
+    if text != was
+        && let Err(error) = write_whole(at, &text)
+    {
+        eprintln!(
+            "cadence: can't keep the takes told in {}: {error}",
+            at.display()
+        );
+    }
+    told.len()
+}
+
+/// What to tell of the takes in `services`, each one `was`, the takes told
+/// before, doesn't name, and the text naming every take standing now.
+pub(super) fn takes_told(was: &str, services: &[Service]) -> (Vec<String>, String) {
+    let now: Vec<String> = services
+        .iter()
+        .filter_map(|service| Some(format!("{} {}", service.unit, service.taken.as_ref()?)))
+        .collect();
+    let told = now
+        .iter()
+        .filter(|take| !was.lines().any(|line| line == take.as_str()))
+        .map(|take| {
+            let (unit, build) = take.split_once(' ').unwrap_or((take, ""));
+            format!("cadence: {unit}'s node took {build} in place of its unit's build")
+        })
+        .collect();
+    let text = now.iter().fold(String::new(), |mut text, take| {
+        text.push_str(take);
+        text.push('\n');
+        text
+    });
+    (told, text)
 }
 
 /// The services `list-units --plain --no-legend` lists, by their names.
@@ -134,13 +268,15 @@ fn listed_units(listed: &str) -> Vec<&str> {
 /// Each service `shown`, the blocks of `systemctl show`, holds, with what
 /// it runs: its unit's program read from its unit file, by `fragment`, so
 /// a drop-in that copies a whole `ExecStart` can't hide what the switch
-/// wrote; what its process runs, by `process`; and the closure of its
-/// unit's build, by `closure`, where neither matches directly.
+/// wrote; what its process runs, by `process`; the closure of its
+/// unit's build, by `closure`, where neither matches directly; and, for a
+/// build starter, the build its state folder's link names, by `link`.
 pub(super) fn judged(
     shown: &str,
     fragment: impl Fn(&str) -> Option<String>,
     process: impl Fn(u32) -> Vec<String>,
     mut closure: impl FnMut(&str) -> Option<BTreeSet<String>>,
+    link: impl Fn(&str) -> Option<Take>,
 ) -> Vec<Service> {
     let mut services = Vec::new();
     for block in shown.split("\n\n") {
@@ -150,22 +286,35 @@ pub(super) fn judged(
         if RUN_ANOTHER.iter().any(|(another, _)| *another == unit) {
             continue;
         }
-        let named = field(block, "FragmentPath")
-            .and_then(&fragment)
-            .and_then(|text| fragment_named(&text))
+        let text = field(block, "FragmentPath").and_then(&fragment);
+        let named = text
+            .as_deref()
+            .and_then(fragment_named)
             .or_else(|| field(block, "ExecStart").and_then(named))
             .and_then(|path| resolved(&path));
+        let state = text
+            .as_deref()
+            .and_then(fragment_state)
+            .or_else(|| field(block, "ExecStart").and_then(named_state));
         let pid = field(block, "MainPID")
             .and_then(|pid| pid.parse::<u32>().ok())
             .filter(|&pid| pid != 0);
         let (Some(named), Some(programs)) = (named, pid.map(&process)) else {
             continue;
         };
-        let Some(runs) = runs(&programs, &named, &mut closure) else {
+        let Some(mut runs) = runs(&programs, &named, &mut closure) else {
             continue;
         };
+        let taken = state
+            .filter(|_| runs == Runs::Another)
+            .and_then(|state| link(&state))
+            .filter(|take| programs.contains(&take.build) || programs.contains(&take.runs))
+            .map(|take| take.build);
+        if taken.is_some() {
+            runs = Runs::Taken;
+        }
         match runs {
-            Runs::Named => {}
+            Runs::Named | Runs::Taken => {}
             Runs::Another => eprintln!(
                 "cadence: {unit} runs {}, not {named}, which its unit names",
                 programs.join(" or "),
@@ -179,6 +328,7 @@ pub(super) fn judged(
         services.push(Service {
             unit: unit.to_owned(),
             runs,
+            taken,
         });
     }
     services
@@ -198,16 +348,51 @@ fn field<'a>(block: &'a str, name: &str) -> Option<&'a str> {
 /// its words, past the prefixes systemd allows before the path, such as
 /// `-` and `@`, and any quotes around each word.
 pub(super) fn fragment_named(text: &str) -> Option<String> {
+    let words = fragment_words(text)?;
+    let (path, rest) = words.split_first()?;
+    program(path, rest.iter().copied())
+}
+
+/// The words of a unit file's first `ExecStart`, as `fragment_named` reads
+/// them.
+fn fragment_words(text: &str) -> Option<Vec<&str>> {
     let exec = text
         .lines()
         .find_map(|line| line.trim().strip_prefix("ExecStart="))
         .map(|exec| exec.trim_start_matches(['@', '-', ':', '+', '!']))
         .filter(|exec| !exec.trim().is_empty())?;
-    let mut words = exec
-        .split_whitespace()
-        .map(|word| word.trim_matches(['"', '\'']));
-    let path = words.next()?;
-    program(path, words)
+    Some(
+        exec.split_whitespace()
+            .map(|word| word.trim_matches(['"', '\'']))
+            .collect(),
+    )
+}
+
+/// The state folder a unit file's build starter is given, its first
+/// argument, as `%S/mycelium`; `None` for any other program.
+fn fragment_state(text: &str) -> Option<String> {
+    let words = fragment_words(text)?;
+    starter_state(words.first()?, words.into_iter().skip(1))
+}
+
+/// The state folder an `ExecStart` as `systemctl show` gives it hands a
+/// build starter, as `fragment_state` reads a unit file's.
+fn named_state(exec: &str) -> Option<String> {
+    let part = |name: &str| {
+        exec.split(" ; ")
+            .find_map(|part| part.trim_start_matches(['{', ' ']).strip_prefix(name))
+    };
+    let path = part("path=")?.trim();
+    let args = part("argv[]=").unwrap_or_default();
+    starter_state(path, args.split_whitespace().skip(1))
+}
+
+/// Where `path` is a build starter, the state folder it's given first.
+fn starter_state<'a>(path: &str, mut args: impl Iterator<Item = &'a str>) -> Option<String> {
+    BUILD_STARTERS
+        .contains(&path.rsplit('/').next().unwrap_or(path))
+        .then(|| args.next().map(str::to_owned))
+        .flatten()
 }
 
 /// The program an `ExecStart` as `systemctl show` gives it names, as
@@ -384,6 +569,8 @@ pub(super) fn lack(
         Some(STALE)
     } else if reached_runs(Runs::Unread) {
         Some(UNREAD)
+    } else if reached_runs(Runs::Taken) {
+        Some(TAKEN)
     } else {
         None
     }

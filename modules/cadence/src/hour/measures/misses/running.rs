@@ -154,6 +154,9 @@ pub fn unrun(
     let mut hosts: Option<Option<Vec<Host>>> = None;
     let mut talks: Option<Option<Vec<Host>>> = None;
     let running_services = std::cell::OnceCell::new();
+    let serve = |repo: &str, path: &str, merge: Option<&str>| {
+        served(repo, path, merge, &running_services, folder)
+    };
     let mut unrun = BTreeMap::new();
     for change in merged.iter().filter(|change| !ran.contains(*change)) {
         let Some(path) = repos.get(&change.repo) else {
@@ -212,7 +215,7 @@ pub fn unrun(
         );
         // A change its revision carries runs only once each service it
         // reaches runs the build its unit names, read once an hour.
-        let why = why.or_else(|| served(&change.repo, &path, merge.as_deref(), &running_services));
+        let why = why.or_else(|| serve(&change.repo, &path, merge.as_deref()));
         // A walk left at its time says so, since its owner can't find a
         // merge that is there, only wait for a quieter hour.
         let why = said_of_walk(why, left);
@@ -245,12 +248,14 @@ fn first_key(change: &Named) -> String {
 /// Why a change of `repo`, merged as `merge` in the checkout at `path`,
 /// doesn't run yet though its revision carries it, if it doesn't: a
 /// service it reaches runs another build than its unit names, as
-/// `services::lack` says, with what runs read into `read` once an hour.
+/// `services::lack` says, with what runs read into `read` once an hour,
+/// the takes it tells of kept in `folder`.
 fn served(
     repo: &str,
     path: &str,
     merge: Option<&str>,
     read: &std::cell::OnceCell<Option<Vec<services::Service>>>,
+    folder: &Path,
 ) -> Option<&'static str> {
     let files = match (repo, merge) {
         ("core", Some(sha)) => changed(path, sha),
@@ -260,7 +265,7 @@ fn served(
     if reached.is_empty() {
         return None;
     }
-    let read = read.get_or_init(services::read);
+    let read = read.get_or_init(|| services::read(folder));
     services::lack(&reached, read.as_deref())
 }
 

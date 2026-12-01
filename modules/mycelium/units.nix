@@ -72,7 +72,13 @@
         ExecStartPre = "-${timeout} -k 5 30 ${store} --add-root ${root} --realise ${holds}";
         ExecStopPost = "-${lib.getExe' pkgs.coreutils "rm"} -f ${root}";
         ExecStart = start;
-        Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
+        # The store a take's build must be an entry of is set here, so one
+        # the service manager's environment names can't loosen the rule;
+        # only starts-its-link's tests name another.
+        Environment = [
+          "STARTS_ITS_LINK_STORE=${builtins.storeDir}"
+        ]
+        ++ lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
         # The node lets go of the sessions it carried when told to stop,
         # and redials a dropped link itself. It is started again however
         # it ends, unless systemd stopped it: a terminate signal from

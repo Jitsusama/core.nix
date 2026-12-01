@@ -61,7 +61,9 @@ let
   ];
   # home-manager keeps ExecStart as a list of its lines.
   linuxNode = toString (linux links).systemd.user.services.mycelium.Service.ExecStart;
-  linuxAgent = (linux links).systemd.user.services.mycelium.Service.Environment;
+  # The agent a unit's environment names, apart from the rest of it.
+  agentOf = lib.filter (lib.hasPrefix "SSH_AUTH_SOCK=");
+  linuxAgent = agentOf (linux links).systemd.user.services.mycelium.Service.Environment;
   # What sends a Linux node's ssh to its realm's key's agent, rather than
   # one the account's SSH config names.
   ownAgent = lib.escapeShellArgs [
@@ -634,8 +636,9 @@ in
         )
         && linuxAgent == [ "SSH_AUTH_SOCK=%t/agent-signing.sock" ]
         &&
-          (linux (links // { signsInWith = "personal-link"; }))
-          .systemd.user.services.mycelium.Service.Environment == [ "SSH_AUTH_SOCK=%t/personal-link.sock" ]
+          agentOf
+            (linux (links // { signsInWith = "personal-link"; }))
+            .systemd.user.services.mycelium.Service.Environment == [ "SSH_AUTH_SOCK=%t/personal-link.sock" ]
         && lib.hasInfix "${ownAgent} --kit " linuxNode
         && lib.hasInfix "${ownAgent} --kit " otherNode
         && !(lib.hasInfix "--ssh-option" (
@@ -1273,12 +1276,12 @@ in
             "two"
           ]
         )) otherNode
-        && bothLinux.mycelium-other.Service.Environment == [ "SSH_AUTH_SOCK=%t/other-link.sock" ]
+        && agentOf bothLinux.mycelium-other.Service.Environment == [ "SSH_AUTH_SOCK=%t/other-link.sock" ]
         && bothLinux.mycelium-other.Unit.Wants == [ "other-link.socket" ]
         && lib.hasInfix "--realm home node --ssh one --waiting /home/someone/.local/state/mission/waiting --serves /home/someone/.config/mycelium/serves-home.json --health-socket %t/daemons/system.sock" (
           toString bothLinux.mycelium.Service.ExecStart
         )
-        && bothLinux.mycelium.Service.Environment == [ "SSH_AUTH_SOCK=%t/agent-signing.sock" ]
+        && agentOf bothLinux.mycelium.Service.Environment == [ "SSH_AUTH_SOCK=%t/agent-signing.sock" ]
         && lib.hasInfix "/.local/state/pi/agentic-harness.pi/realms/other/steer --ssh-option " (
           toString (mac both).launchd.agents.mycelium-other.config.ProgramArguments
         )
@@ -1384,8 +1387,9 @@ in
   '';
 
   # Each Linux node's unit tells its start script the node's own state
-  # folder, a further realm's its own, the build it holds, and the take
-  # key the account sets, or none.
+  # folder, a further realm's its own, the build it holds, the take key
+  # the account sets, or none, and the store a build it starts must be
+  # an entry of, so the service manager's environment can't name another.
   mycelium-unit-gives-its-node-its-link-and-key =
     let
       wordsOf = node: lib.splitString " " node;
@@ -1410,11 +1414,43 @@ in
         && builtins.getContext node ? ${builtins.unsafeDiscardStringContext locked.drvPath};
     in
     holds "mycelium-unit-gives-its-node-its-link-and-key"
-      "A Linux node's unit gave its start script another state folder, build or take key than its own, or no longer roots its own build."
+      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, or no longer roots its own build."
       (
-        opens linuxNode "%S/mycelium" "''"
+        lib.elem "STARTS_ITS_LINK_STORE=${builtins.storeDir}" (linux links)
+        .systemd.user.services.mycelium.Service.Environment
+        && opens linuxNode "%S/mycelium" "''"
         && opens otherNode "${home}/.local/state/mycelium/other" "''"
         && opens keyed "%S/mycelium" "'cache-1:key='"
+      );
+
+  # A take key is one key as nix writes it, NAME:KEY, so a key with a
+  # space, a second key beside it, or a word systemd's ExecStart would
+  # rewrite (% and $) is refused before any unit is written, and the
+  # key it takes is taken, so the refusals aren't of every key.
+  mycelium-takes-one-key-as-nix-writes-it =
+    let
+      starts =
+        key:
+        (builtins.tryEval (
+          builtins.deepSeq (toString
+            (linux (links // { takeKey = key; })).systemd.user.services.mycelium.Service.ExecStart
+          ) true
+        )).success;
+      letIn = lib.filter starts [
+        "cache-1:key= "
+        "cache-1:key= cache-2:key="
+        "cache-1:key=,cache-2:key="
+        "cache%1:key="
+        "cache-1:$key="
+        "cache-1"
+      ];
+    in
+    holds "mycelium-takes-one-key-as-nix-writes-it"
+      "A take key not one key as nix writes it was let into the node's unit, or the one it takes was refused: ${lib.concatStringsSep ", " letIn}"
+      (
+        letIn == [ ]
+        && starts "cache-1:key="
+        && starts "cache.example.org-1:6NCHdD59X431o0gWypbM+rAU/bJ16ZPMQFGspcDShjY="
       );
 
   # Every act Joel takes on his cells is on all four of his surfaces, the

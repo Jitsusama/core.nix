@@ -13,31 +13,47 @@ set -euo pipefail
 starts=$1
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+# The builds are entries of a store of the test's own, named as nix
+# names them, a 32-letter hash and a dash before the name, and the
+# script is told it is the store.
+store=$work/store
+export STARTS_ITS_LINK_STORE=$store
+hash=$(printf '%032d' 0)
+own=$store/${hash//0/a}-own
+taken=$store/${hash//0/b}-taken
+before=$store/${hash//0/c}-before
+older=$store/${hash//0/d}-older
+gone=$store/${hash//0/f}-gone
 
 fail() {
 	echo "starts-its-link: $*" >&2
 	exit 1
 }
 
-# A stand-in build named $1, whose program records how it was started.
+# A stand-in build at $1, whose program records how it was started,
+# opening with the name after the hash of the build it was run as, so a
+# case sees which path ran, not only which file.
 build() {
-	mkdir -p "$work/$1/bin"
-	cat >"$work/$1/bin/mycelium" <<EOF
+	mkdir -p "$1/bin"
+	cat >"$1/bin/mycelium" <<EOF
 #!$BASH
-printf '%s\n' "$1 \$* counted=\${MYCELIUM_START_COUNTED-unset} own=\${MYCELIUM_OWN_BUILD-unset} key=\${MYCELIUM_TAKE_KEY-unset}" >"$work/ran"
+as=\${0%/bin/mycelium}
+printf '%s\n' "\${as##*-} \$* counted=\${MYCELIUM_START_COUNTED-unset} own=\${MYCELIUM_OWN_BUILD-unset} key=\${MYCELIUM_TAKE_KEY-unset}" >"$work/ran"
 EOF
-	chmod +x "$work/$1/bin/mycelium"
+	chmod +x "$1/bin/mycelium"
 }
 
-build own
-build taken
-build before
+build "$own"
+build "$taken"
+build "$before"
+# A folder outside the store that holds a program as a build would.
+build "$work/elsewhere-elsewhere"
 
 # Starts a node of the state folder as the case left it, with the key
 # given, and says what ran.
 start() {
 	local key=$1
-	"$starts" "$work/state" "$work/own" "$key" -- --realm here node
+	"$starts" "$work/state" "$own" "$key" -- --realm here node
 	cat "$work/ran"
 }
 
@@ -51,31 +67,144 @@ links=$work/state/links
 # No link: the unit's own build, told its own build and the key.
 fresh
 ran=$(start "cache-1:key=")
-[ "$ran" = "own --realm here node counted=1 own=$work/own key=cache-1:key=" ] ||
+[ "$ran" = "own --realm here node counted=1 own=$own key=cache-1:key=" ] ||
 	fail "with no link it ran: $ran"
 
 # No key: told none, as a variable set to nothing.
 fresh
 ran=$(start "")
-[ "$ran" = "own --realm here node counted=1 own=$work/own key=" ] ||
+[ "$ran" = "own --realm here node counted=1 own=$own key=" ] ||
 	fail "with no key it ran: $ran"
 
 # A link to a build: that build.
 fresh
-ln -s "$work/taken" "$links/mycelium"
+ln -s "$taken" "$links/mycelium"
 ran=$(start "")
 [[ $ran == "taken "* ]] || fail "with a link to a build it ran: $ran"
 
-# A link to a build that's gone: its own, rather than nothing.
+# A link to a build that's gone: its own, rather than nothing, and the
+# journal told so and which build started.
 fresh
-ln -s "$work/gone" "$links/mycelium"
+ln -s "$gone" "$links/mycelium"
 ran=$(start "")
 [[ $ran == "own "* ]] || fail "with a link to a build that's gone it ran: $ran"
+said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null)
+[[ $said == *"names $gone, which is no build"* ]] ||
+	fail "a link to a build that's gone went unsaid: $said"
+[[ $said == *"starts $own/bin/mycelium"* ]] ||
+	fail "the journal wasn't told which build started: $said"
+
+# A link named from where it stands rather than the root: no build, even
+# where the unit's working folder holds one of that name.
+fresh
+ln -s "${taken##*/}" "$links/mycelium"
+ran=$(cd "$store" && start "")
+[[ $ran == "own "* ]] || fail "with a relative link it ran: $ran"
+
+# A link to a folder outside the store: no build, however it looks, since
+# no take signed what it holds.
+fresh
+ln -s "$work/elsewhere-elsewhere" "$links/mycelium"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "own "* ]] || fail "with a link outside the store it ran: $ran"
+
+# A link to a folder in the store that isn't one of its entries, below
+# one or named with no hash: no build, since only an entry is what nix
+# built and a take signed.
+build "$taken/inner"
+build "$store/no-hash"
+for not_an_entry in "$taken/inner" "$store/no-hash"; do
+	fresh
+	ln -s "$not_an_entry" "$links/mycelium"
+	ran=$(start "" 2>/dev/null)
+	[[ $ran == "own "* ]] || fail "with a link to $not_an_entry it ran: $ran"
+done
+
+# An entry of the store that is itself a link leading out of it: no
+# build, since any account can build one, and what it leads to could be
+# anything.
+escape=$store/${hash//0/e}-escape
+ln -s "$work/elsewhere-elsewhere" "$escape"
+fresh
+ln -s "$escape" "$links/mycelium"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "own "* ]] || fail "with a link to a store entry leading out of the store it ran: $ran"
+
+# An entry of the store whose program is a link leading out of it: no
+# build, since the program is followed to where it ends.
+leads_out=$store/$hash-leads-out
+mkdir -p "$leads_out/bin"
+ln -s "$work/elsewhere-elsewhere/bin/mycelium" "$leads_out/bin/mycelium"
+fresh
+ln -s "$leads_out" "$links/mycelium"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "own "* ]] || fail "with a store entry whose program leads out of the store it ran: $ran"
+
+# An entry of the store whose program leads to another entry's: that
+# program, run where it ends, so the start names the entry it ends in.
+leads_on=$store/${hash//0/a}-leads-on
+mkdir -p "$leads_on/bin"
+ln -s "$taken/bin/mycelium" "$leads_on/bin/mycelium"
+fresh
+ln -s "$leads_on" "$links/mycelium"
+said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null)
+ran=$(cat "$work/ran")
+[[ $ran == "taken "* ]] || fail "with a store entry whose program leads to another entry's it ran: $ran"
+taken_real=$(realpath "$taken")
+[[ $said == *"starts $taken_real/bin/mycelium"* ]] ||
+	fail "a program leading to another entry's didn't start where it ends: $said"
+
+# An entry of the store whose program leads out of it and back in: what
+# runs is where it ended when judged, so a hop outside the store that
+# changes after the check can't swap the program.
+out_and_back=$store/${hash//0/b}-out-and-back
+mkdir -p "$out_and_back/bin" "$work/hop"
+ln -s "$taken/bin/mycelium" "$work/hop/mycelium"
+ln -s "$work/hop/mycelium" "$out_and_back/bin/mycelium"
+fresh
+ln -s "$out_and_back" "$links/mycelium"
+said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null)
+[[ $said == *"starts $taken_real/bin/mycelium"* ]] ||
+	fail "a program going out of the store and back started by its hops: $said"
+
+# An entry of the store whose program is a folder: no build, so the
+# node starts as its own rather than not at all.
+folder=$store/${hash//0/c}-folder
+mkdir -p "$folder/bin/mycelium"
+fresh
+ln -s "$folder" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node 2>/dev/null ||
+	fail "with a store entry whose program is a folder, no node started"
+ran=$(cat "$work/ran")
+[[ $ran == "own "* ]] || fail "with a store entry whose program is a folder it ran: $ran"
+
+# An entry of the store whose program can't be run: no build, so the
+# node starts as its own rather than not at all.
+unrun=$store/$hash-unrun
+build "$unrun"
+chmod a-x "$unrun/bin/mycelium"
+fresh
+ln -s "$unrun" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node 2>/dev/null ||
+	fail "with a store entry whose program can't be run, no node started"
+ran=$(cat "$work/ran")
+[[ $ran == "own "* ]] || fail "with a store entry whose program can't be run it ran: $ran"
+
+# A second start on trial whose build before is outside the store: the
+# store rule holds for the point-back too, so its own build runs and
+# the link goes, rather than what mycelium.was names.
+fresh
+ln -s "$taken" "$links/mycelium"
+ln -s "$work/elsewhere-elsewhere" "$links/mycelium.was"
+: >"$links/mycelium.started"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "own "* ]] || fail "pointing back to a build outside the store ran: $ran"
+[ ! -L "$links/mycelium" ] || fail "pointing back to a build outside the store left the link"
 
 # The first start on trial: counted, and the build on trial runs.
 fresh
-ln -s "$work/taken" "$links/mycelium"
-ln -s "$work/before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
 ran=$(start "")
 [[ $ran == "taken "*" counted=1 "* ]] || fail "the first start on trial ran: $ran"
 [ -e "$links/mycelium.started" ] || fail "the first start on trial wasn't counted"
@@ -83,93 +212,159 @@ ran=$(start "")
 
 # The second start on trial: pointed back before anything starts, with
 # the root of the build gone back to kept, so nothing collects it.
-ln -s "$work/before" "$links/mycelium.before"
+ln -s "$before" "$links/mycelium.before"
 ran=$(start "")
 [[ $ran == "before "* ]] || fail "the second start on trial ran: $ran"
 now=$(readlink "$links/mycelium" || true)
-[ "$now" = "$work/before" ] ||
+[ "$now" = "$before" ] ||
 	fail "the second start on trial left the link at $now"
 back=$(readlink "$links/mycelium.pointed-back" || true)
-[ "$back" = "$work/taken" ] ||
+[ "$back" = "$taken" ] ||
 	fail "the second start on trial left no word of the build it pointed back from"
-for gone in mycelium.was mycelium.started; do
-	[ ! -e "$links/$gone" ] && [ ! -L "$links/$gone" ] ||
-		fail "the second start on trial left $gone"
+for left in mycelium.was mycelium.started; do
+	[ ! -e "$links/$left" ] && [ ! -L "$links/$left" ] ||
+		fail "the second start on trial left $left"
 done
 kept=$(readlink "$links/mycelium.before" || true)
-[ "$kept" = "$work/before" ] ||
+[ "$kept" = "$before" ] ||
 	fail "the second start on trial let go of the root of the build it went back to"
 
 # A second start on trial over no build to go back to: the link goes,
 # and so does the root before, which names no build to go back to.
 fresh
-ln -s "$work/taken" "$links/mycelium"
+ln -s "$taken" "$links/mycelium"
 ln -s none "$links/mycelium.was"
-ln -s "$work/older" "$links/mycelium.before"
+ln -s "$older" "$links/mycelium.before"
 : >"$links/mycelium.started"
 ran=$(start "")
 [[ $ran == "own "* ]] || fail "pointing back to none ran: $ran"
 [ ! -L "$links/mycelium" ] || fail "pointing back to none left the link"
 back=$(readlink "$links/mycelium.pointed-back" || true)
-[ "$back" = "$work/taken" ] ||
+[ "$back" = "$taken" ] ||
 	fail "pointing back to none left no word of the build it pointed back from"
 [ ! -L "$links/mycelium.before" ] || fail "pointing back to none left the root before"
 
-# A second start on trial whose build before is gone: the link goes.
+# A second start on trial whose build before is gone: the link goes, the
+# word of the build it pointed back from stays, and the root before goes.
 fresh
-ln -s "$work/taken" "$links/mycelium"
-ln -s "$work/gone" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium"
+ln -s "$gone" "$links/mycelium.was"
+ln -s "$older" "$links/mycelium.before"
 : >"$links/mycelium.started"
 ran=$(start "")
 [[ $ran == "own "* ]] || fail "pointing back to a gone build ran: $ran"
 [ ! -L "$links/mycelium" ] || fail "pointing back to a gone build left the link"
+back=$(readlink "$links/mycelium.pointed-back" || true)
+[ "$back" = "$taken" ] ||
+	fail "pointing back to a gone build left no word of the build it pointed back from"
+[ ! -L "$links/mycelium.before" ] || fail "pointing back to a gone build left the root before"
 
 # A point-back cut short after the link moved: ended, keeping the word
 # it gave of the build it came from before the link moved, and never
 # naming the build it went back to as that one.
 fresh
-ln -s "$work/before" "$links/mycelium"
-ln -s "$work/before" "$links/mycelium.was"
-ln -s "$work/taken" "$links/mycelium.pointed-back"
+ln -s "$before" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium.pointed-back"
 : >"$links/mycelium.started"
 ran=$(start "")
 [[ $ran == "before "* ]] || fail "ending a point-back cut short ran: $ran"
 back=$(readlink "$links/mycelium.pointed-back" || true)
-[ "$back" = "$work/taken" ] ||
+[ "$back" = "$taken" ] ||
 	fail "ending a point-back cut short left pointed-back naming $back"
 [ ! -L "$links/mycelium.was" ] || fail "ending a point-back cut short left its trial"
 
 # A second start on trial with no link: the link is made to name the
 # build before, and no build is said to be pointed back from.
 fresh
-ln -s "$work/before" "$links/mycelium.was"
+ln -s "$before" "$links/mycelium.was"
 : >"$links/mycelium.started"
 ran=$(start "")
 [[ $ran == "before "* ]] || fail "pointing back with no link ran: $ran"
 now=$(readlink "$links/mycelium" || true)
-[ "$now" = "$work/before" ] || fail "pointing back with no link left the link at $now"
+[ "$now" = "$before" ] || fail "pointing back with no link left the link at $now"
 [ ! -L "$links/mycelium.pointed-back" ] ||
 	fail "pointing back with no link named a build it pointed back from"
 
 # A point-back that can't move the link: the build before runs all the
-# same, and the trial stands so the next start points back again.
+# same, told no count, and the trial stands with the link as it was, so
+# the next start points back again.
 fresh
-ln -s "$work/taken" "$links/mycelium"
-ln -s "$work/before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
 : >"$links/mycelium.started"
 chmod a-w "$links"
-ran=$(start "" 2>/dev/null)
+# The node still starts here, so the script's journal is read from its
+# error output, and a failure to start is this case's own fail line.
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a point-back that couldn't move the link started no node"
+ran=$(cat "$work/ran")
 chmod u+w "$links"
-[[ $ran == "before "* ]] || fail "a point-back that couldn't move the link ran: $ran"
+[[ $ran == "before "*" counted=unset "* ]] ||
+	fail "a point-back that couldn't move the link ran: $ran"
 for kept in mycelium.was mycelium.started; do
 	[ -e "$links/$kept" ] || [ -L "$links/$kept" ] ||
 		fail "a point-back that couldn't move the link ended its trial: $kept is gone"
 done
+now=$(readlink "$links/mycelium" || true)
+[ "$now" = "$taken" ] || fail "a point-back that couldn't move the link moved it to $now"
+[[ $said == *"its trial stands"* ]] ||
+	fail "a point-back that couldn't move the link went unsaid: $said"
+
+# A point-back that says so but then can't move the link, as where the
+# sibling it moves over the link is a folder: the word that it pointed
+# back goes again, since a node reading it lets go of the root of the
+# build the link still names.
+fresh
+ln -s "$taken" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
+: >"$links/mycelium.started"
+mkdir -p "$links/.mycelium.new/full"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "before "*" counted=unset "* ]] ||
+	fail "a point-back whose link wouldn't move ran: $ran"
+now=$(readlink "$links/mycelium" || true)
+[ "$now" = "$taken" ] || fail "a point-back whose link wouldn't move left it at $now"
+[ ! -L "$links/mycelium.pointed-back" ] ||
+	fail "a point-back whose link wouldn't move still said it pointed back"
+[ -L "$links/mycelium.was" ] || fail "a point-back whose link wouldn't move ended its trial"
+
+# A point-back cut short after the link moved, whose retry can't move the
+# link again: the word it gave of the build it came from stays, as the
+# only word of it, since the link no longer names that build.
+fresh
+ln -s "$before" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium.pointed-back"
+: >"$links/mycelium.started"
+mkdir -p "$links/.mycelium.new/full"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "before "*" counted=unset "* ]] ||
+	fail "a retried point-back cut short whose link wouldn't move ran: $ran"
+back=$(readlink "$links/mycelium.pointed-back" || true)
+[ "$back" = "$taken" ] ||
+	fail "a retried point-back cut short whose link wouldn't move lost the word of the build it came from"
+
+# A point-back over no build to go back to whose link won't go, here a
+# folder in its place that names no build: the root before stays, since
+# the trial isn't over, and so does the trial.
+fresh
+mkdir "$links/mycelium"
+ln -s none "$links/mycelium.was"
+ln -s "$older" "$links/mycelium.before"
+: >"$links/mycelium.started"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "own "*" counted=unset "* ]] ||
+	fail "a point-back to none that couldn't remove the link ran: $ran"
+[ -L "$links/mycelium.before" ] ||
+	fail "a point-back to none that couldn't remove the link let go of the root before"
+[ -L "$links/mycelium.was" ] ||
+	fail "a point-back to none that couldn't remove the link ended its trial"
 
 # A count left with no trial: taken away, so the next take's first
 # start isn't pointed back.
 fresh
-ln -s "$work/taken" "$links/mycelium"
+ln -s "$taken" "$links/mycelium"
 : >"$links/mycelium.started"
 ran=$(start "")
 [[ $ran == "taken "* ]] || fail "with a count left over it ran: $ran"
@@ -178,14 +373,14 @@ ran=$(start "")
 # A first start: no state folder at all, so its own build, told so.
 rm -rf "$work/state" "$work/ran"
 ran=$(start "")
-[ "$ran" = "own --realm here node counted=1 own=$work/own key=" ] ||
+[ "$ran" = "own --realm here node counted=1 own=$own key=" ] ||
 	fail "with no state folder it ran: $ran"
 
 # A start on trial it can't count: the node starts all the same, not
 # told the start was counted, so it counts it itself.
 fresh
-ln -s "$work/taken" "$links/mycelium"
-ln -s "$work/before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
 chmod a-w "$links"
 ran=$(start "" 2>/dev/null)
 chmod u+w "$links"
@@ -194,7 +389,7 @@ chmod u+w "$links"
 # Words not split by a separator: refused, rather than read as words.
 fresh
 code=0
-"$starts" "$work/state" "$work/own" "" --realm here 2>/dev/null || code=$?
+"$starts" "$work/state" "$own" "" --realm here 2>/dev/null || code=$?
 [ "$code" = 64 ] || fail "words without -- ended $code, not 64 for asked wrongly"
 
 # Its help: its name first, and nothing started.
