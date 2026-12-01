@@ -42,7 +42,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
 use update_to_main::follow::{self, Follower};
@@ -372,13 +372,13 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     };
                     let ended = fs::read_to_string(&config.ended).unwrap_or_default();
                     let system = follow::system(&config.profile);
+                    let wall = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map_or(0, |since| since.as_secs());
                     if let Some(why) =
-                        follower.asked(heads, &ending, &ended, system, Instant::now())
+                        follower.answered(heads, &ending, &ended, system, Instant::now(), wall)
                     {
                         println!("stopped until someone asks by hand: {why}");
-                    }
-                    if let Some(why) = follower.to_tell() {
-                        told(&config, &why);
                     }
                 }
                 // Kept after any look, since someone else's update changes
@@ -392,6 +392,10 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
             }
             Err(_) => {}
         }
+        // Each look, whether or not main's heads could be read or
+        // anything asked, since a notice that couldn't be given is tried
+        // again though nothing asks, and giving it needs no network.
+        tell_any(&config, &mut follower);
         thread::sleep(follow::LOOK_EVERY);
     }
 }
@@ -458,11 +462,24 @@ fn heard(config: &Config, heads: &Followed) -> std::io::Result<Line> {
         .unwrap_or_else(|_| Err(std::io::Error::other("the ask's thread panicked")))
 }
 
+/// Tells the person anything the follower has to tell, counting whether
+/// it could be.
+fn tell_any(config: &Config, follower: &mut Follower) {
+    let wall = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    follower.tell(wall, |why| told(config, why));
+}
+
 /// Tells the person why the machine can't update, with the command the
-/// module gives, and says in the log when that couldn't be done.
-fn told(config: &Config, why: &str) {
+/// module gives, and says in the log when that couldn't be done. False
+/// when the command failed, so it's tried again (`tell::Telling`); with
+/// no command, the log is all there is, so it counts as told.
+fn told(config: &Config, why: &str) -> bool {
     let Some([program, args @ ..]) = config.follower_tells.as_deref() else {
-        return;
+        // Kept in the log, since there's nobody to tell it to.
+        println!("{}", update_to_main::stamped(&format!("untold: {why}")));
+        return true;
     };
     match Command::new(program)
         .args(args)
@@ -470,9 +487,20 @@ fn told(config: &Config, why: &str) {
         .stdin(Stdio::null())
         .status()
     {
-        Ok(status) if status.success() => println!("told: {why}"),
-        Ok(status) => eprintln!("update-to-main: telling that it can't update ended {status}"),
-        Err(e) => eprintln!("update-to-main: telling that it can't update: {e}"),
+        Ok(status) if status.success() => {
+            println!("told: {why}");
+            true
+        }
+        Ok(status) => {
+            eprintln!(
+                "update-to-main: telling that it can't update ended {status}, so untold: {why}"
+            );
+            false
+        }
+        Err(e) => {
+            eprintln!("update-to-main: telling that it can't update: {e}, so untold: {why}");
+            false
+        }
     }
 }
 
