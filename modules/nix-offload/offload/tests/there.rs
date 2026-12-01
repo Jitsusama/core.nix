@@ -2470,6 +2470,8 @@ struct Asking {
     held_as_asked: Option<&'static str>,
     /// How ssh ends a build that fails, as `build-fails` says, when not 3.
     fails_as: Option<&'static str>,
+    /// The grant beside the hold, as it says, and the key the run carries.
+    grant: Option<(&'static str, &'static str)>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2493,6 +2495,7 @@ impl Default for Asking {
             system: "aarch64-darwin",
             held_as_asked: None,
             fails_as: None,
+            grant: None,
         }
     }
 }
@@ -2568,6 +2571,11 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     if let Some(why) = asking.held {
         fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
         fs::write(folder.path().join("nix-offload/nearby-held"), why).unwrap();
+    }
+    if let Some((said, key)) = asking.grant {
+        fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
+        fs::write(folder.path().join("nix-offload/nearby-granted"), said).unwrap();
+        command.env("NIX_OFFLOAD_MAC_GRANT", key);
     }
     let mac = format!("checks.{}.a", asking.system);
     let ran = command
@@ -2721,6 +2729,57 @@ fn a_held_mac_nearby_is_sent_nothing_nor_asked_its_room() {
             && !named.given.contains("checks.aarch64-darwin.a"),
         "Linux's check didn't go to the lent builder, or the Mac's did: {}",
         named.given
+    );
+}
+
+/// A grant's key, as long as a grant's key must be.
+const KEY: &str = "0123456789abcdef0123456789abcdef";
+
+// Velocity's ruling of 1 December: a grant names one run. That morning a
+// hold lifted for one run let another session's run past it too, which
+// sent a Mac 30 checks no grant covered.
+#[test]
+fn a_held_mac_nearby_takes_the_run_its_grant_names_alone() {
+    let named = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some(("0123456789abcdef0123456789abcdef 99999999999\n", KEY)),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert!(
+        said.contains("but this run's grant lets it past the hold until "),
+        "it didn't say the grant let it past the hold: {said}"
+    );
+    assert_eq!(
+        named.asked, "mac\nmac\n",
+        "the granted run didn't read the Mac's room as any run does: {said}"
+    );
+    assert!(
+        named
+            .to("mac")
+            .iter()
+            .any(|sent| sent.contains("nix build") && sent.contains("checks.aarch64-darwin.a")),
+        "the granted run's Mac part wasn't sent the Mac: {said}"
+    );
+    assert_eq!(
+        named.ran.status.code(),
+        Some(0),
+        "the granted run failed: {said}"
+    );
+
+    let another = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        grant: Some(("fedcba9876543210fedcba9876543210 99999999999\n", KEY)),
+        ..Asking::default()
+    });
+    let said = &another.said;
+    assert!(
+        another.given.lines().all(|line| line != "mac"),
+        "a run another's grant names reached the held Mac: {said}"
+    );
+    assert!(
+        said.contains("velocity holds the Mac's builds, and the grant names another run"),
+        "it didn't say why its key wasn't let past the hold: {said}"
     );
 }
 
