@@ -128,11 +128,14 @@ let
   # measured: 5.8 GB/s of reads, but 403 MB/s of writes once its cache was
   # full. A machine names its measured disks, the one behind /home among
   # them, in jitsusama.slices.disks, and then sets no targets. The
-  # weights follow the CPU's but for jobs: Joel's session and programs ten
-  # times agents' sessions, jobs even with them and the work others wait on
-  # twice jobs, timed and awaited work ahead of agents' within jobs, and the
-  # account ten times the system's other slices. Without io.cost they do
-  # nothing, so a machine that names no disk keeps targets.
+  # weights follow the CPU's but for jobs, shared work and the account's
+  # daemons: Joel's session and programs ten times agents' sessions, jobs
+  # even with them and the work others wait on twice jobs, timed and
+  # awaited work ahead of agents' within jobs, and the account ten times
+  # the system's other slices. They were measured under io.cost, which a
+  # machine that names no disk doesn't run, so it keeps targets; a disk
+  # the BFQ scheduler shares reads them too, squeezed toward 100 as
+  # systemd maps them, so twice jobs there is barely above it.
   #
   # Name a disk with a model measured on it, never the kernel's guess: in
   # VM runs a model three times faster than the disk was the worst of
@@ -679,10 +682,11 @@ in
     # the time against 0.44% at 100, while jobs stalled on it fully 12.22%
     # of the time against 5.32%. The account's daemons stayed at 1, under
     # jobs, as they ran then, and so do the lenders' uploads in
-    # offload.slice and the account's containers and machines. If cadence's
-    # app or session io_some reads worse over a working day at 100 than the
-    # 0.67% at 1, jobs goes back to 1 and shared work back to 10, with the
-    # checks and the VM test that pin them.
+    # offload.slice and the account's containers and machines. If, while
+    # Joel is at the machine, app.slice's or session.slice's io.pressure
+    # some avg60 reads over 1% three minutes running, jobs goes back to 1
+    # and shared work back to 10, with the checks and the VM test that pin
+    # them.
     systemd.user.slices.jobs.sliceConfig = {
       CPUWeight = "idle";
       MemoryHigh = jobsHigh;
@@ -708,7 +712,7 @@ in
 
     # Work other sessions wait on, beside jobs rather than in it, so it runs
     # ahead of jobs, which is idle on the processor, and has twice jobs'
-    # weight on the disk. On 5 November, while the
+    # weight on a disk io.cost shares. On 5 November, while the
     # account's slices held disk targets, pushes holding one of a
     # repository's few walk slots sat about an hour in jobs waiting in the
     # kernel's latency throttle, while twelve walks queued behind them

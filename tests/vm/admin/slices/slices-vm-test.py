@@ -737,7 +737,7 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
 
 
 def test_on_the_disk_slices_weigh_as_set(jobs: Account) -> None:
-    """On the disk, slices weigh as on the CPU, but jobs keeps systemd's 100 and shared has 200."""
+    """On the disk, slices weigh as on the CPU, but jobs keeps 100, shared has 200, daemons 1."""
     for path, weight in [
         (f"{ACCOUNT}/session.slice", 1000),
         (f"{ACCOUNT}/app.slice", 1000),
