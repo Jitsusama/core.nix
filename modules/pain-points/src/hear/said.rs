@@ -54,7 +54,9 @@ pub struct Said {
     pub tools: Vec<String>,
     /// Those of them whose results were errors.
     pub failed: Vec<String>,
-    /// His last few messages in the session before it, oldest first.
+    /// His last few messages in the session before it, oldest first, to
+    /// hear it as said again; none when it reports doing what the turn
+    /// before handed him ([`Carried::handed`]).
     pub before: Vec<(i64, String)>,
 }
 
@@ -64,12 +66,16 @@ pub struct Said {
 pub struct Carried {
     pub tools: Vec<String>,
     pub failed: Vec<String>,
-    /// His last few messages, forgotten once a turn of his ends handing
-    /// him a new question or a command to run, since what he says next
-    /// answers that, not what he said before: on 30 November three
-    /// captures he ran at WCJQSG's asking, each reported as started in
-    /// the same words, were heard as said again (WCJQSG, 2f5a44b4).
     pub earlier: Vec<(i64, String)>,
+    /// When the last turn, one he opened, ended handing him a question or
+    /// a command to run, so his next message, when it reports doing it,
+    /// answers that and is no repeat, though worded as his last report
+    /// was: on 30 November three captures he ran at WCJQSG's asking, each
+    /// reported as started in the same words, were heard as said again
+    /// (WCJQSG, 2f5a44b4). A message that asks again is still heard, as
+    /// is any after it, since an offer ends most turns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handed: Option<i64>,
     /// Whether the agent ran a tool since his last message with nobody
     /// else's between, and no turn of it errored or was cut short: a turn
     /// answering a peer or the harness, or one after a failed turn, isn't
@@ -218,18 +224,40 @@ fn text_of(content: &Value) -> String {
 }
 
 /// Whether the agent's words hand him something new to answer: a
-/// question, by a sentence ending in a question mark, or a command to
-/// run, in a fenced block. A question mark inside a link or a path isn't
-/// one.
+/// question, by a question mark not followed by a letter, a digit or a
+/// link's `=`, `&` or `/`, or a command to run, in a fenced block.
 fn hands_him(content: &Value) -> bool {
     let text = text_of(content);
     let asks = text.match_indices('?').any(|(at, _)| {
         text[at + 1..]
             .chars()
             .next()
-            .is_none_or(|next| next.is_whitespace() || "\"')*_".contains(next))
+            .is_none_or(|next| !next.is_alphanumeric() && !"=&/".contains(next))
     });
     asks || text.contains("```")
+}
+
+/// The words by which he reports doing what he was handed.
+const REPORTS: [&str; 9] = [
+    "ran", "running", "started", "done", "did", "finished", "launched", "pasted", "sent",
+];
+
+/// His messages a message of `words` is heard against as said again:
+/// none when it reports doing what the turn before handed him.
+fn heard_against(carried: &mut Carried, words: &str) -> Vec<(i64, String)> {
+    if carried.handed.take().is_some() && reports(words) {
+        Vec::new()
+    } else {
+        carried.earlier.clone()
+    }
+}
+
+/// Whether his words report doing something, by a word of [`REPORTS`].
+fn reports(words: &str) -> bool {
+    words
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| REPORTS.contains(&word))
 }
 
 fn keep_last<T>(list: &mut Vec<T>, most: usize) {
@@ -298,9 +326,9 @@ pub fn line(text: &str, carried: &mut Carried) -> Option<Said> {
             carried.errored = stopped == Some("error");
             carried.error = (carried.errored && !head.id.is_empty()).then(|| head.id.clone());
             if stopped.is_some_and(|stop| !matches!(stop, "toolUse" | "error")) {
-                if stopped == Some("stop") && carried.from.is_some() && hands_him(content) {
-                    carried.earlier.clear();
-                }
+                let asks = stopped == Some("stop") && carried.from.is_some() && hands_him(content);
+                carried.handed = if asks { iso_ms(&head.timestamp) } else { None };
+
                 carried.from = None;
             }
             None
@@ -329,6 +357,7 @@ pub fn line(text: &str, carried: &mut Carried) -> Option<Said> {
                 // his with no words, such as a screenshot alone, opens his.
                 if others(content.trim()) {
                     carried.from = None;
+                    carried.handed = None;
                 } else if let Some(at) = at {
                     opened(carried, at);
                 }
@@ -345,7 +374,7 @@ pub fn line(text: &str, carried: &mut Carried) -> Option<Said> {
                 looking_at,
                 tools: std::mem::take(&mut carried.tools),
                 failed: std::mem::take(&mut carried.failed),
-                before: carried.earlier.clone(),
+                before: heard_against(carried, &words),
             };
             carried.earlier.push((at, words));
             keep_last(&mut carried.earlier, EARLIER_KEPT);
@@ -524,29 +553,33 @@ mod tests {
     }
 
     #[test]
-    fn words_said_after_a_new_ask_of_him_are_no_repeat_and_after_none_are() {
+    fn a_report_of_doing_a_new_ask_of_his_is_no_repeat_and_all_else_is() {
         // On 30 November he said each capture he ran had started, three
         // captures at WCJQSG's asking, and each was heard as said again.
         let started = "ok, ran it, the capture has started";
-        let heard = |answer: &[String]| {
+        let ask = "open the notices from the bar, please";
+        let said_over = |said: &str, answer: &[String]| {
             let mut carried = Carried::default();
-            line(
-                &user("e1", "2026-11-16T18:00:05.000Z", started),
-                &mut carried,
-            );
+            line(&user("e1", "2026-11-16T18:00:05.000Z", said), &mut carried);
             for text in answer {
                 line(text, &mut carried);
             }
-            let said = line(
-                &user("e2", "2026-11-16T18:00:20.000Z", started),
-                &mut carried,
-            )
-            .expect("his message is said");
+            let said = line(&user("e2", "2026-11-16T18:00:20.000Z", said), &mut carried)
+                .expect("his message is said");
             crate::hear::sore::kinds(&said.words, said.at, &said.before)
         };
+        let heard = |answer: &[String]| said_over(started, answer);
         let ran = called(&["bash"]);
         let none: Vec<&str> = Vec::new();
         for (asked, why) in [
+            (
+                "Thanks. (Did the second one start?)",
+                "a question in brackets",
+            ),
+            (
+                "\u{201c}Did the second one start?\u{201d}",
+                "a question in curly quotes",
+            ),
             (
                 "Thanks. Now the second one:\n```\nsudo capture --net\n```",
                 "a command handed him",
@@ -594,6 +627,39 @@ mod tests {
                 "his words said again after {why} weren't heard"
             );
         }
+        // An ask said again after an offer, or after a command shown, is
+        // a repeat: it reports nothing done.
+        for offer in [
+            "Done. Want me to also tidy the bar?",
+            "Here's the diff:\n```\n- a\n+ b\n```\nCan you try it now?",
+        ] {
+            assert_eq!(
+                said_over(ask, &[ran.clone(), ended("stop", offer)]),
+                ["said again"],
+                "his ask said again after {offer:?} wasn't heard"
+            );
+        }
+        // A report answering a question asked him forgets nothing he said
+        // before it: his ask said again two turns on is still heard.
+        let mut carried = Carried::default();
+        let his = |id: &str, stamp: &str, words: &str, carried: &mut Carried| {
+            let said = line(&user(id, stamp, words), carried).expect("his message");
+            crate::hear::sore::kinds(&said.words, said.at, &said.before)
+        };
+        his("e1", "2026-11-16T18:00:05.000Z", ask, &mut carried);
+        line(&ran, &mut carried);
+        line(&ended("stop", "Did the capture start?"), &mut carried);
+        assert_eq!(
+            his("e2", "2026-11-16T18:00:20.000Z", started, &mut carried),
+            none
+        );
+        line(&ran, &mut carried);
+        line(&ended("stop", "Thanks, I'll read it."), &mut carried);
+        assert_eq!(
+            his("e3", "2026-11-16T18:00:40.000Z", ask, &mut carried),
+            ["said again"],
+            "his ask said again after a report answering a question wasn't heard"
+        );
     }
 
     #[test]
