@@ -204,12 +204,11 @@ pub(super) fn put_back(links: &Path, name: &str, was: Option<&Path>) -> io::Resu
 ///
 /// When the link can't be moved or the rest can't be removed.
 pub fn back(links: &Path, was: &Was) -> io::Result<()> {
-    match &was.was {
-        Some(before) => link(links, LINK, before)?,
-        None => {
-            gone(&links.join(LINK))?;
-            gone(&links.join(BEFORE))?;
-        }
+    if let Some(before) = &was.was {
+        link(links, LINK, before)?;
+    } else {
+        gone(&links.join(LINK))?;
+        gone(&links.join(BEFORE))?;
     }
     proven(links)
 }
