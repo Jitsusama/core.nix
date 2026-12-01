@@ -42,7 +42,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
 use update_to_main::follow::{self, Follower};
@@ -377,6 +377,10 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     {
                         println!("stopped until someone asks by hand: {why}");
                     }
+                    let wall = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map_or(0, |since| since.as_secs());
+                    follower.refused(&ending, wall);
                     if let Some(why) = follower.to_tell() {
                         told(&config, &why);
                     }

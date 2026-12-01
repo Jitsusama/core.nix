@@ -402,6 +402,15 @@ impl Follower {
         self.telling.take()
     }
 
+    /// Counts how an ask ended at `now`, in seconds since 1970, for what
+    /// is told by its age: a refusal for a pause a day old
+    /// (`crate::tell`).
+    pub fn refused(&mut self, ending: &Line, now: u64) {
+        if let Line::Refused { why, .. } = ending {
+            self.telling.refused(why, now);
+        }
+    }
+
     /// Keeps how an ask made at `heads` ended, with the machine's last
     /// ending as its file holds it afterwards and the `system` it runs
     /// then, which a switch the ask made has changed. Says why it now

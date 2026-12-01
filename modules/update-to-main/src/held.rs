@@ -190,6 +190,22 @@ pub fn said_of(held: &Held) -> String {
     )
 }
 
+/// Who paused updates and when, read back from a refusal's words, which
+/// `said_of` wrote: the follower runs as the account, and the state the
+/// pause is kept in is root's alone, so a refusal is all it hears of one.
+#[must_use]
+pub fn paused_by(why: &str) -> Option<By> {
+    let since = why
+        .split_once(&format!("{PAUSED} for the follower, since uid "))?
+        .1;
+    let (uid, rest) = since.split_once(" asked at ")?;
+    let at = rest.split(|c: char| !c.is_ascii_digit()).next()?;
+    Some(By {
+        uid: uid.parse().ok()?,
+        at: at.parse().ok()?,
+    })
+}
+
 /// Why no update the follower alone asked for may run now, if updates
 /// are paused.
 #[must_use]
@@ -456,6 +472,31 @@ mod tests {
         );
         changed(&mut held, "resume", 1001, 30);
         assert_eq!(held.paused, None, "resume left updates paused");
+    }
+
+    #[test]
+    fn a_refusal_for_a_pause_says_who_paused_and_when() {
+        let mut held = Held::default();
+        changed(&mut held, "pause", 1000, 1_795_456_620);
+        let why = format!("the follower's ask is refused: {}", said_of(&held));
+        assert_eq!(
+            paused_by(&why),
+            Some(By {
+                uid: 1000,
+                at: 1_795_456_620
+            }),
+            "a pause's refusal didn't say who paused it and when"
+        );
+        assert_eq!(
+            paused_by(&said_of(&Held::default())),
+            None,
+            "updates that run read as paused"
+        );
+        assert_eq!(
+            paused_by("a call is on"),
+            None,
+            "a busy refusal read as a pause"
+        );
     }
 
     #[test]
