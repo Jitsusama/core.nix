@@ -180,6 +180,7 @@ mod tests {
             "a key the other machine doesn't take turns this one away"
         );
         for out_of_reach in [
+            "mycelium: the store can't be read: Permission denied (os error 13)\n",
             "ssh: connect to host kestrel.local port 22: Connection refused\n",
             "ssh: Could not resolve hostname kestrel.local: Name or service not known\n",
             "ssh: connect to host kestrel.local port 22: Operation timed out\n",
