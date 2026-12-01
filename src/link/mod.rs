@@ -3597,7 +3597,7 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (reading, living) = self.read_living().await?;
+        let (reading, living, holdings) = self.read_living().await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
@@ -3619,7 +3619,6 @@ impl<S: Store> End<S> {
             send(writing, &Frame::Ended { session }).await?;
         }
         self.ask_starters(&living);
-        let holdings = self.store.holdings();
         let now = tokio::time::Instant::now();
         for (session, (body, held)) in living {
             let body = match &interest {
@@ -3738,23 +3737,30 @@ impl<S: Store> End<S> {
     }
 
     /// This machine's living sessions, as [`Self::living`] says, with the
-    /// reading they were read from, for what else is judged by it.
-    async fn read_living(&mut self) -> io::Result<(Arc<Reading>, Living)> {
+    /// reading they were read from, for what else is judged by it, and
+    /// every holding of leases, read before it.
+    async fn read_living(&mut self) -> io::Result<(Arc<Reading>, Living, Vec<Value>)> {
         // One reading of presence, and of holds, shared by every link told
-        // of the same change, read away from the node's one thread.
+        // of the same change, read away from the node's one thread, as are
+        // the holdings, a folder of their own. Those are read first: a
+        // lease moved between the two reads is then left for the next
+        // pass, its own change's, which sends it at once with a body as
+        // new as it. Read after, a lease could go with a body older than
+        // it, and the newer body would wait on its pace.
         let (store, holder) = (self.store.clone(), self.held.clone());
-        let (reading, held) = tokio::task::spawn_blocking(move || {
+        let (reading, held, holdings) = tokio::task::spawn_blocking(move || {
+            let holdings = store.holdings();
             let reading = store.reading_away();
             let held = holder
                 .as_deref()
                 .map(|dir| held_once::held(dir, &reading))
                 .unwrap_or_default();
-            (reading, held)
+            (reading, held, holdings)
         })
         .await
         .map_err(io::Error::other)?;
         let living = self.living_in(&reading, &held);
-        Ok((reading, living))
+        Ok((reading, living, holdings))
     }
 
     /// Every presence held, read away from the node's one thread, which
