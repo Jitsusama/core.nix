@@ -27,6 +27,11 @@ pub(super) const UNREAD: &str = "cadence can't read the build a service it reach
 /// program it's for is the first in the store after them.
 const STARTERS: &[&str] = &["env", "bash", "sh", "dash", "python", "node", "perl"];
 
+/// The programs that start a build they're given, as its store path rather
+/// than a program in it: mycelium's `starts-its-link` is given the unit's
+/// own build and starts that one or the one its link names.
+const BUILD_STARTERS: &[&str] = &["starts-its-link"];
+
 /// The services whose process runs another program than the one their
 /// unit names, by design, each with why, so they aren't read as stale.
 const RUN_ANOTHER: &[(&str, &str)] = &[
@@ -220,8 +225,13 @@ pub(super) fn named(exec: &str) -> Option<String> {
 /// The program a command of `path` and `args` runs: `path`, or where that
 /// only starts another, as `env` does, the first program in a store path's
 /// `bin` its arguments name, which a setting such as `FOO=/nix/store/...`
-/// isn't.
+/// isn't; or where it starts a build it's given, that build's store path.
 fn program<'a>(path: &str, mut args: impl Iterator<Item = &'a str>) -> Option<String> {
+    if BUILD_STARTERS.contains(&path.rsplit('/').next().unwrap_or(path)) {
+        return args
+            .find(|arg| store_root(arg).as_deref() == Some(*arg))
+            .map(str::to_owned);
+    }
     if !starts_another(path) {
         return Some(path.to_owned());
     }

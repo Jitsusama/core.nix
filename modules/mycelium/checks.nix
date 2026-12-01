@@ -1335,7 +1335,9 @@ in
         lib.concatLists (
           lib.imap0 (
             at: word:
-            lib.optional (lib.hasPrefix "--" word) {
+            # A Linux line opens with its start script's words, which `--`
+            # ends, so that is no flag of the node's.
+            lib.optional (lib.hasPrefix "--" word && word != "--") {
               flag = word;
               valued = at + 1 < lib.length words && !(lib.hasPrefix "--" (lib.elemAt words (at + 1)));
             }
@@ -1370,6 +1372,50 @@ in
       done
       touch $out
     '';
+
+  # A Linux node starts as the build its own link names, where a take
+  # pointed it at one, counting a start on trial and pointing a second
+  # back before anything starts, as mycelium's PROTOCOL.md asks of a unit
+  # (starts-its-link.sh). The script the home realm's unit runs is held to
+  # each case in tests/starts-its-link.sh, with stand-in builds.
+  mycelium-node-starts-its-link = pkgs.runCommandLocal "mycelium-node-starts-its-link" { } ''
+    bash ${./tests/starts-its-link.sh} ${lib.head (lib.splitString " " linuxNode)}
+    touch "$out"
+  '';
+
+  # Each Linux node's unit tells its start script the node's own state
+  # folder, a further realm's its own, the build it holds, and the take
+  # key the account sets, or none.
+  mycelium-unit-gives-its-node-its-link-and-key =
+    let
+      wordsOf = node: lib.splitString " " node;
+      home = (linux links).home.homeDirectory;
+      keyed =
+        toString
+          (linux (links // { takeKey = "cache-1:key="; })).systemd.user.services.mycelium.Service.ExecStart;
+      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # Each start opens with the script, then the node's state folder,
+      # its own build and its key, and roots that build: its string
+      # context still names the locked build's derivation.
+      opens =
+        node: state: key:
+        lib.hasSuffix "/bin/starts-its-link" (lib.head (wordsOf node))
+        &&
+          lib.drop 1 (lib.take 5 (wordsOf node)) == [
+            state
+            "${locked}"
+            key
+            "--"
+          ]
+        && builtins.getContext node ? ${builtins.unsafeDiscardStringContext locked.drvPath};
+    in
+    holds "mycelium-unit-gives-its-node-its-link-and-key"
+      "A Linux node's unit gave its start script another state folder, build or take key than its own, or no longer roots its own build."
+      (
+        opens linuxNode "%S/mycelium" "''"
+        && opens otherNode "${home}/.local/state/mycelium/other" "''"
+        && opens keyed "%S/mycelium" "'cache-1:key='"
+      );
 
   # Every act Joel takes on his cells is on all four of his surfaces, the
   # mycelium command, a pi session, the map and the launcher, or owed by a

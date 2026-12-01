@@ -14,7 +14,33 @@
   linuxNode =
     name: description: words: key: held:
     let
-      start = lib.escapeShellArgs words;
+      # The node starts as the build its own link names, where a take
+      # pointed it at one, and as this build otherwise, with the key a
+      # take must be signed by (starts-its-link.sh says how). `own`
+      # keeps the build's string context, so `holds` still roots it; a
+      # build taken is rooted by the node, as `links/mycelium.taken`.
+      # With no --state the node finds its folder from the service
+      # manager's XDG_STATE_HOME, or ~/.local/state, which is what %S
+      # says.
+      own = lib.removeSuffix "/bin/mycelium" (lib.head words);
+      at = lib.lists.findFirstIndex (word: word == "--state") null words;
+      state = if at == null then "%S/mycelium" else lib.elemAt words (at + 1);
+      takeKey = config.jitsusama.mycelium.takeKey;
+      startsItsLink = pkgs.writeShellApplication {
+        name = "starts-its-link";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = builtins.readFile ./starts-its-link.sh;
+      };
+      start = lib.escapeShellArgs (
+        [
+          (lib.getExe startsItsLink)
+          state
+          own
+          (if takeKey == null then "" else takeKey)
+          "--"
+        ]
+        ++ lib.tail words
+      );
       # The node's start written whole into one file, which refers to
       # every store path it names, its build, lend and kit among them, so
       # rooting it keeps them all. What it serves is read through the

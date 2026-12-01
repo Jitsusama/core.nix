@@ -4,6 +4,7 @@ const NODE: &str = "/nix/store/p1m6i9bhgngwvizf0nsxn5gmb7qmcg1i-mycelium-0.1.0";
 const PINNED: &str = "/nix/store/20lhvy6h000000000000000000000000-mycelium-0.1.0";
 const COREUTILS: &str = "/nix/store/a50ml7za6h61m4mv4cdbvkl33c6sx5yn-coreutils-9.12";
 const BASH: &str = "/nix/store/22222222222222222222222222222222-bash-5.3";
+const STARTS: &str = "/nix/store/33333333333333333333333333333333-starts-its-link";
 
 fn service(unit: &str, runs: Runs) -> Service {
     Service {
@@ -54,6 +55,16 @@ fn a_unit_names_its_path_or_what_a_starter_runs() {
         Some(format!("{NODE}/bin/mycelium")),
         "a setting naming a file in the store was read as the program env starts"
     );
+    let linked = format!(
+        "{{ path={STARTS}/bin/starts-its-link ; argv[]={STARTS}/bin/starts-its-link \
+         /home/a/.local/state/mycelium {NODE} cache-1:key= -- --realm work node ; \
+         ignore_errors=no }}"
+    );
+    assert_eq!(
+        named(&linked),
+        Some(NODE.to_owned()),
+        "the build starts-its-link is given wasn't read as what the unit names"
+    );
     assert_eq!(
         named("{ argv[]=x ; ignore_errors=no }"),
         None,
@@ -77,6 +88,14 @@ fn a_unit_file_names_its_first_exec_start_s_program() {
         fragment_named(&started),
         Some(format!("{NODE}/bin/mycelium")),
         "env in a unit file was read as what it names"
+    );
+    let linked = format!(
+        "[Service]\nExecStart={STARTS}/bin/starts-its-link %S/mycelium {NODE} '' -- node\n"
+    );
+    assert_eq!(
+        fragment_named(&linked),
+        Some(NODE.to_owned()),
+        "starts-its-link in a unit file wasn't read as naming the build it's given"
     );
     assert_eq!(
         fragment_named("[Service]\nType=oneshot\n"),
