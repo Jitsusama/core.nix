@@ -4567,7 +4567,7 @@ impl Wifid<'_> {
     /// again: wpa_supplicant takes a network's background look afresh as
     /// it's changed on the network a card is on, and keeps the age for the
     /// card. Both hold till it starts again, which takes up the machine's
-    /// own from modules/wpa_supplicant. A network given a card afterwards
+    /// own from `modules/wpa_supplicant`. A network given a card afterwards
     /// looks as the machine's does, so a test sets it again after a join.
     async fn look_as(&self, scanning: Scanning) -> Result<(), Refused> {
         let failed = |error: zbus::Error| Refused::Failed {
