@@ -454,7 +454,11 @@ mod tests {
         let mut endless = vec![b'a'; LINE_MOST * 2 + 1];
         endless.extend_from_slice(b"\nnext\n");
 
-        assert_eq!(turned_away(&endless[..], from()).await, None, "nothing refused");
+        assert_eq!(
+            turned_away(&endless[..], from()).await,
+            None,
+            "nothing refused"
+        );
 
         assert_eq!(
             crate::lines::said(),
@@ -501,11 +505,18 @@ mod tests {
         most.extend_from_slice(&[b'a'; LINE_MOST]);
         most.push(b'\n');
 
-        assert_eq!(turned_away(&most[..], from()).await, None, "nothing refused");
+        assert_eq!(
+            turned_away(&most[..], from()).await,
+            None,
+            "nothing refused"
+        );
 
         assert_eq!(
             crate::lines::said(),
-            [relayed(&"a".repeat(LINE_MOST)), relayed(&"a".repeat(LINE_MOST))],
+            [
+                relayed(&"a".repeat(LINE_MOST)),
+                relayed(&"a".repeat(LINE_MOST))
+            ],
             "a line of the most is said whole, with no ending kept"
         );
     }
