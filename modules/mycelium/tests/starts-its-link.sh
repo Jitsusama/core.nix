@@ -128,6 +128,39 @@ ln -s "$escape" "$links/mycelium"
 ran=$(start "" 2>/dev/null)
 [[ $ran == "own "* ]] || fail "with a link to a store entry leading out of the store it ran: $ran"
 
+# An entry of the store whose program is a link leading out of it: no
+# build, since the program is followed to where it ends.
+leads_out=$store/$hash-leads-out
+mkdir -p "$leads_out/bin"
+ln -s "$work/elsewhere-elsewhere/bin/mycelium" "$leads_out/bin/mycelium"
+fresh
+ln -s "$leads_out" "$links/mycelium"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "own "* ]] || fail "with a store entry whose program leads out of the store it ran: $ran"
+
+# An entry of the store whose program can't be run: no build, so the
+# node starts as its own rather than not at all.
+unrun=$store/$hash-unrun
+build "$unrun"
+chmod a-x "$unrun/bin/mycelium"
+fresh
+ln -s "$unrun" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node 2>/dev/null ||
+	fail "with a store entry whose program can't be run, no node started"
+ran=$(cat "$work/ran")
+[[ $ran == "own "* ]] || fail "with a store entry whose program can't be run it ran: $ran"
+
+# A second start on trial whose build before is outside the store: the
+# store rule holds for the point-back too, so its own build runs and
+# the link goes, rather than what mycelium.was names.
+fresh
+ln -s "$taken" "$links/mycelium"
+ln -s "$work/elsewhere-elsewhere" "$links/mycelium.was"
+: >"$links/mycelium.started"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "own "* ]] || fail "pointing back to a build outside the store ran: $ran"
+[ ! -L "$links/mycelium" ] || fail "pointing back to a build outside the store left the link"
+
 # The first start on trial: counted, and the build on trial runs.
 fresh
 ln -s "$taken" "$links/mycelium"
@@ -221,12 +254,10 @@ ln -s "$taken" "$links/mycelium"
 ln -s "$before" "$links/mycelium.was"
 : >"$links/mycelium.started"
 chmod a-w "$links"
-# start failing is a result this case reads, not one to stop at.
-said=$(
-	set +e
-	start "" 2>&1 >/dev/null
-	true
-)
+# The node still starts here, so the script's journal is read from its
+# error output, and a failure to start is this case's own fail line.
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a point-back that couldn't move the link started no node"
 ran=$(cat "$work/ran")
 chmod u+w "$links"
 [[ $ran == "before "*" counted=unset "* ]] ||

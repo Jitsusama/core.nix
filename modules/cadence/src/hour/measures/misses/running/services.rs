@@ -168,8 +168,9 @@ fn taken_link(folder: &str, state: Option<&str>) -> Option<String> {
 }
 
 /// Says on stderr, for the hour's journal, each take in `services` that
-/// `at` doesn't name, then writes `at` to name those standing now.
-fn tell_takes(at: &Path, services: &[Service]) {
+/// `at` doesn't name, then writes `at` to name those standing now, and
+/// answers how many it told, none where `at` can't be read.
+fn tell_takes(at: &Path, services: &[Service]) -> usize {
     let was = match std::fs::read_to_string(at) {
         Ok(was) => was,
         // No file yet is no take told yet, as before the first take.
@@ -179,11 +180,11 @@ fn tell_takes(at: &Path, services: &[Service]) {
                 "cadence: can't read the takes told in {}: {error}, so none is told this hour",
                 at.display()
             );
-            return;
+            return 0;
         }
     };
     let (told, text) = takes_told(&was, services);
-    for line in told {
+    for line in &told {
         eprintln!("{line}");
     }
     if text != was
@@ -194,6 +195,7 @@ fn tell_takes(at: &Path, services: &[Service]) {
             at.display()
         );
     }
+    told.len()
 }
 
 /// What to tell of the takes in `services`, each one `was`, the takes told

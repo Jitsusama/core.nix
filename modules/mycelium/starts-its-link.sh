@@ -46,7 +46,8 @@ starts-its-link  start a node as the build its link names
   names, or as OWN where it names none. A build on
   trial that starts twice is pointed back first. The
   node's unit runs it. To go back from a take by hand,
-  remove links/mycelium and restart the node.
+  remove links/mycelium and links/mycelium.was, so no
+  trial points it back again, and restart the node.
 
 USAGE
   starts-its-link STATE OWN KEY -- WORDS...
@@ -96,12 +97,12 @@ store_real=$(realpath -e -- "$store" 2>/dev/null || echo "$store")
 # It answers in built, 1 or 0, rather than by its status, so no caller
 # runs it as a condition, where set -e would stop for nothing inside it.
 judge_build() {
-	local entry=${1#"$store"/} program
+	local entry=${1#"$store"/} ends
 	built=0
 	[ "$entry" != "$1" ] || return 0
 	[[ $entry =~ ^[0-9a-z]{32}-[^/]+$ ]] || return 0
-	program=$(realpath -e -- "$1/bin/mycelium" 2>/dev/null) || return 0
-	if [[ $program == "$store_real"/* ]] && [ -x "$program" ]; then
+	ends=$(realpath -e -- "$1/bin/mycelium" 2>/dev/null) || return 0
+	if [[ $ends == "$store_real"/* ]] && [ -x "$ends" ]; then
 		built=1
 	fi
 }

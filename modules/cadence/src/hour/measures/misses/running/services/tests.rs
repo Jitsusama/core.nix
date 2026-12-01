@@ -336,7 +336,11 @@ fn a_take_is_told_once_as_it_starts_and_again_once_it_ended() {
 fn the_takes_told_are_kept_in_their_file_and_one_that_cant_be_read_tells_none() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let at = root.path().join(TAKES);
-    tell_takes(&at, &[took("mycelium.service")]);
+    assert_eq!(
+        tell_takes(&at, &[took("mycelium.service")]),
+        1,
+        "a take not told before wasn't told"
+    );
     assert_eq!(
         std::fs::read_to_string(&at).expect("the takes told"),
         format!("mycelium.service {TOOK}\n"),
@@ -346,7 +350,11 @@ fn the_takes_told_are_kept_in_their_file_and_one_that_cant_be_read_tells_none() 
     // hour tells nothing and leaves it, rather than telling every take.
     let folder = root.path().join("a folder");
     std::fs::create_dir(&folder).expect("a folder in the file's place");
-    tell_takes(&folder, &[took("mycelium.service")]);
+    assert_eq!(
+        tell_takes(&folder, &[took("mycelium.service")]),
+        0,
+        "a takes file that couldn't be read still told a take"
+    );
     assert!(
         folder.is_dir(),
         "a takes file that couldn't be read was written over"
