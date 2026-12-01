@@ -424,15 +424,22 @@ mod tests {
     #[test]
     fn what_git_says_last_is_kept() {
         // Much said before git's reason, as a banner or a remote's lines
-        // are, cut through a character two bytes wide.
-        let said = format!("{}fatal: the reason\n", "\u{e9}".repeat(3000));
+        // are, cut through a character two bytes wide: the reason's odd
+        // length puts the cut inside one.
+        let said = format!("{}fatal: the reason.\n", "\u{e9}".repeat(3000));
+        let from = said.len() - usize::try_from(WORDS_KEPT).expect("small");
+        assert!(!said.is_char_boundary(from), "the cut falls in a character");
         let kept = heard(io::Cursor::new(said.into_bytes()))
             .expect("a thread")
             .join()
             .expect("read");
         assert!(
-            kept.ends_with("fatal: the reason"),
+            kept.ends_with("fatal: the reason."),
             "the reason, last: {kept}"
+        );
+        assert!(
+            kept.starts_with('\u{fffd}'),
+            "the half character cut is said as one unknown: {kept}"
         );
         assert!(
             kept.len() <= usize::try_from(WORDS_KEPT).expect("small") + 2,
