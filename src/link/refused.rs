@@ -716,6 +716,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_pipe_broken_past_a_cut_says_so() {
+        let past = AsyncReadExt::chain(&[b'a'; LINE_MOST * 2][..], Broken);
+        assert_eq!(turned_away(past, from()).await, None, "nothing refused");
+        assert_eq!(
+            crate::lines::said(),
+            [
+                relayed(&format!("{} (cut)", "a".repeat(LINE_MOST))),
+                relayed("no more could be read: the pipe broke"),
+            ],
+            "a pipe breaking while a cut line is read past says why nothing more is"
+        );
+    }
+
+    #[tokio::test]
     async fn a_provider_says_its_machine_is_gone_apart_from_out_of_reach() {
         assert_eq!(
             turned_away(
