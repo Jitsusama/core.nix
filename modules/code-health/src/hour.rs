@@ -658,8 +658,7 @@ mod tests {
             jiff::civil::date(2026, 11, 27),
         );
         let judged = BTreeMap::from([("core".to_owned(), core)]);
-        // 24 to 28 November: lower before the 27th, the day it was set, and
-        // lower again on the 28th and after, which a ratchet keeps.
+        // 24 to 27 November, lower before the 27th, the day it was set.
         let day = |lines: f64| json!({"core": {"duplicated-lines": lines, "suppressions": 539.0}});
         let days = dated(vec![day(10598.0), day(10598.0), day(10650.0), day(10761.0)]);
         let target = |days: &[(jiff::civil::Date, Value)], measure: &str| {
@@ -676,13 +675,16 @@ mod tests {
             json!(539.0),
             "a target with no day set wasn't ratcheted by every record"
         );
-        let mut lower = days.clone();
+        // Then lower on the set day itself and the day after, which a
+        // ratchet keeps, the set day's record among those it reads.
+        let mut lower = days[..3].to_vec();
+        lower.push((jiff::civil::date(2026, 11, 27), day(10700.0)));
         lower.push((jiff::civil::date(2026, 11, 28), day(10700.0)));
-        lower.push((jiff::civil::date(2026, 11, 29), day(10700.0)));
         assert_eq!(
             target(&lower, "duplicated-lines"),
             json!(10700.0),
-            "a figure held lower from the day it was set didn't lower its target"
+            "a figure held lower from the day it was set, that day's own record \
+             among them, didn't lower its target"
         );
     }
 
