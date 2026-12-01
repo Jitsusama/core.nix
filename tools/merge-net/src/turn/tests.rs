@@ -1,5 +1,6 @@
 //! What turn decides, case by case.
 
+use super::again::{ASK_AGAIN, in_turn};
 use super::*;
 
 const NOW: u64 = 10_000;
@@ -492,13 +493,9 @@ fn a_hold_that_never_ends_is_waited_on_no_longer_than_the_longest() {
     );
 }
 
-/// The only test that marks a hold, since the mark is the process's own:
-/// held through `hold` for two asks, as `waiting` and `waits_to_run` mark
-/// one, `ready_in_turn` asks a third time and then goes, which fails if a
-/// hold marks nothing (one ask) or the mark outlives its ask (every ask
-/// to the longest).
-/// Keeps the tests that mark a hold apart, since the mark and what was
-/// last said are the process's own.
+/// Keeps the tests that mark a hold apart, since the mark is the
+/// process's own. What was last said is the process's own too, and
+/// outlives each test, so each says a hold no other test says.
 static MARKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn alone() -> std::sync::MutexGuard<'static, ()> {
@@ -507,6 +504,10 @@ fn alone() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Held through `hold` for two asks, as `waiting` and `waits_to_run` mark
+/// one, `ready_in_turn` asks a third time and then goes, which fails if a
+/// hold marks nothing (one ask) or the mark outlives its ask (every ask
+/// to the longest).
 #[test]
 fn a_change_held_as_a_hold_marks_it_asks_again_until_no_hold_is_marked() {
     let _alone = alone();
