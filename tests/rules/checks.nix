@@ -238,6 +238,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pineapple = pkgs.callPackage ../../modules/pineapple/package.nix { };
         recentFiles = pkgs.callPackage ../../modules/open-with/recent-files.nix { };
         clipboardDoor = pkgs.callPackage ../../modules/pi/clipboard-door/package.nix { };
+        quarantineList = pkgs.callPackage ../../modules/quarantine-list/programs/package.nix { };
         # A script whose help is in our shape, run as its module's wrapper
         # runs it: `before` sets what the wrapper sets, and `words` go ahead
         # of a person's, as the wrapper's own do. Only its help is asked.
@@ -468,6 +469,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         plymouth-waits = pkgs.callPackage ../../modules/plymouth/waits/package.nix { };
         processor-telemetry = pkgs.callPackage ../../modules/processor-telemetry/package.nix { };
         programs = pkgs.callPackage ../../modules/programs/package.nix { };
+        quarantine-at = quarantineList;
+        quarantine-holds = quarantineList;
         quests = pkgs.callPackage ../../modules/quests/package.nix { };
         quickshell-hands-over = import ../../modules/quickshell/hands-over.nix { inherit pkgs; };
         reader = pkgs.callPackage ../../modules/reader/package.nix { };

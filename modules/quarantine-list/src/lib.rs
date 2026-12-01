@@ -17,10 +17,12 @@
 //!
 //! merge-net, changed-checks, nix-offload and cadence's hour read it
 //! through here, and the check `the-quarantine-holds-one-test-a-file` holds
-//! commits to it with this crate's own program, `quarantine-holds`, so the
+//! commits to it with a program built on it, `quarantine-holds`, so the
 //! check and the readers parse with one parser. run-subtests, written in
 //! Python, reads it with another, `quarantine-at`, so no copy of the rule
-//! or the parser is kept anywhere else.
+//! or the parser is kept anywhere else. Both are commands on the terminal
+//! kit, so they're a crate of their own (programs/), and the readers take
+//! serde_json alone from here.
 
 use serde_json::Value;
 
@@ -32,8 +34,8 @@ pub const FILE: &str = "tools/merge-net/quarantine.json";
 /// The folder holding a file for each test.
 pub const FOLDER: &str = "tools/merge-net/quarantine";
 
-/// What judges the list: this crate, which holds its rule and the check's
-/// program, and the file defining `the-quarantine-holds-one-test-a-file`,
+/// What judges the list: this folder, which holds its rule and, under
+/// programs/, the check's program, and the file defining `the-quarantine-holds-one-test-a-file`,
 /// which hands the program the list. A folder ends with a slash.
 pub const JUDGES: [&str; 2] = ["modules/quarantine-list/", "tools/merge-net/checks.nix"];
 

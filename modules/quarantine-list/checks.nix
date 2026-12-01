@@ -12,12 +12,17 @@
   # does; a stray file never makes the folder win; and a file that won't
   # show, isn't a list, or is misnamed, empty or holding another test's
   # entry leaves the whole list unread, naming the file and why; and the
-  # check's program, quarantine-holds, names each such file, and the one
-  # file beside a test's, with the readers' own parser.
+  # rule the check's program, quarantine-holds, runs names each such file,
+  # and the one file beside a test's, with the readers' own parser.
   quarantine-list-reads-one-rule-for-every-reader = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in quarantine-list, its tests and stand-in git
   # included.
   quarantine-list-passes-clippy = passesClippy "quarantine-list-passes-clippy" (
     pkgs.callPackage ./package.nix { }
+  );
+  # clippy finds nothing in the commands built on it, quarantine-holds and
+  # quarantine-at.
+  quarantine-list-programs-passes-clippy = passesClippy "quarantine-list-programs-passes-clippy" (
+    pkgs.callPackage ./programs/package.nix { }
   );
 }
