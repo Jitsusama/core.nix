@@ -98,6 +98,10 @@ struct Cell<'a> {
     state: &'a str,
     /// Its presence's state: busy, listening or parked.
     presence: Option<&'a str>,
+    /// When its presence was last written, for a cell a host keeps whose
+    /// presence doesn't say it ended: one quit for good stamps when, and
+    /// one in a pi of its own isn't started again by a host.
+    said: Option<i64>,
     at: Option<i64>,
     next: Option<&'a str>,
     wanting: bool,
@@ -119,9 +123,31 @@ impl Cell<'_> {
         self.presence == Some("parked") && self.state != "busy"
     }
 
-    /// Whether it runs: neither ended nor parked.
-    fn runs(&self) -> bool {
-        self.state != "ended" && !self.parked()
+    /// Whether it runs at `now`: neither ended nor parked, or starting or
+    /// stopping.
+    fn runs(&self, now: i64) -> bool {
+        (self.state != "ended" && !self.parked()) || self.coming_or_going(now)
+    }
+
+    /// Whether the node calls it ended while its presence, written within
+    /// `CHANGING` before `now`, says it works, listens or waits: a hosted
+    /// cell passes through this as its host starts it again for a message,
+    /// and as it parks. At 14:10 on 1 December the hour read ISXEG8 and
+    /// 722ILC so, each waking or parking about every ten minutes, and named
+    /// both quests' cells ended to their orchestrators. A cell whose process
+    /// truly went writes no presence after, so it counts once its last is
+    /// that old. One whose every start fails may write it fresh at each,
+    /// and is excused at each read: its host resumes it in a new process
+    /// rather than its unit failing. A presence saying anything else, or
+    /// stamped more than `AHEAD` ahead, reads as it did.
+    fn coming_or_going(&self, now: i64) -> bool {
+        self.state == "ended"
+            && self
+                .presence
+                .is_some_and(|p| matches!(p, "busy" | "listening" | "waiting"))
+            && self
+                .said
+                .is_some_and(|said| (-AHEAD..CHANGING).contains(&(now - said)))
     }
 }
 
@@ -134,6 +160,9 @@ fn read(session: &Value) -> Option<Cell<'_>> {
         quest: session["quest"].as_str(),
         state,
         presence: presence["state"].as_str(),
+        said: (!session["host"].is_null() && presence["ended"].is_null())
+            .then(|| seconds(&presence["at"]))
+            .flatten(),
         at: seconds(&session["at"]),
         next: session["doing"]["next"]
             .as_str()
@@ -401,7 +430,7 @@ fn unrun(
                     || c.id.is_some_and(|id| q.attached.iter().any(|a| a == id))
             })
             .collect();
-        if of_quest.iter().any(|c| c.runs()) {
+        if of_quest.iter().any(|c| c.runs(now)) {
             continue;
         }
         let named = short_id(&q.id);
@@ -435,6 +464,15 @@ fn unrun(
 /// while by 08:25 the node had 133 of its 143 cells carrying their quest,
 /// the 10 left near the 8 of the hour before.
 const RESUMING: i64 = 15 * 60;
+
+/// How long a cell the node calls ended may say it runs before it counts
+/// as gone: its host takes about a minute to start it again (722ILC's took
+/// 75 seconds at 14:08 on 1 December), and the hour reads once an hour.
+const CHANGING: i64 = 15 * 60;
+
+/// How far ahead of the hour's clock a presence may be stamped and still
+/// be read as written now, for a machine's clock a little ahead.
+const AHEAD: i64 = 60;
 
 /// The measures `cells` reads from the node's list of cells, each of which
 /// a cell it hasn't listed again misreads: a quest it ran counts as unrun,
@@ -802,6 +840,95 @@ pub(super) mod tests {
             measure(&all, "quests-cells-ended").behind,
             ["BBBBBB active, every cell ended · ORCH"],
             "a quest whose cells all ended was missed, or not given its orchestrator"
+        );
+    }
+
+    #[test]
+    fn a_cell_the_node_calls_ended_runs_while_a_fresh_presence_says_it_runs() {
+        // At 14:10 on 1 December ISXEG8 and 722ILC were read ended, each
+        // waking or parking under its host, and both orchestrators were
+        // asked of quests whose cells ran.
+        let ended = |address: &str, presence: &str, minutes_ago: i64| {
+            let mut c = cell(address, "ended", address);
+            c["presence"]["state"] = json!(presence);
+            c["presence"]["at"] = json!(at(minutes_ago));
+            c["orchestrated_by"] = json!("ORCH");
+            c["host"] = json!("work-background");
+            c
+        };
+        let mut quit = ended("NNNNNN", "listening", 1);
+        quit["presence"]["ended"] = json!(at(1));
+        let mut own_pi = ended("PPPPPP", "listening", 1);
+        own_pi["host"] = Value::Null;
+        // ISXEG8's record as the node gave it at 19:24 on 1 December, cut
+        // to what the hour reads, its times moved to a minute before NOW
+        // and written as the node writes them, to the millisecond.
+        let real: Value = serde_json::from_str(&format!(
+            r#"{{"id": "01a1ecbf", "address": "RRRRRR", "machine": "here",
+                "state": "ended", "orchestrated_by": "ORCH",
+                "quest": "QEST-20261116-RRRRRR", "host": "work-background",
+                "conversation": "01a1ecbf", "at": "{at}",
+                "presence": {{"addresses": ["RRRRRR"], "at": "{at}", "busy": false,
+                               "state": "listening",
+                               "questInfo": {{"status": "active"}}}}}}"#,
+            at = at(1).replace('Z', ".153Z")
+        ))
+        .expect("a record");
+        let mut parked_now = ended("FFFFFF", "parked", 1);
+        parked_now["doing"] = json!({"next": "Judge it at Fri 15 02:30"});
+        let mut unsaid = ended("MMMMMM", "busy", 1);
+        unsaid["presence"]["state"] = Value::Null;
+        let answers = [answer(&[
+            ended("AAAAAA", "listening", 1),
+            ended("BBBBBB", "busy", 14),
+            ended("CCCCCC", "busy", 15),
+            ended("DDDDDD", "listening", 60),
+            ended("EEEEEE", "busy", -1),
+            parked_now,
+            ended("GGGGGG", "waiting", 5),
+            ended("HHHHHH", "paused", 1),
+            ended("JJJJJJ", "ended", 1),
+            ended("KKKKKK", "busy", -20),
+            unsaid,
+            quit,
+            own_pi,
+            ended("QQQQQQ", "busy", -2),
+            real,
+        ])];
+        let quests: Vec<Quest> = [
+            "AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF", "GGGGGG", "HHHHHH",
+            "JJJJJJ", "KKKKKK", "MMMMMM", "NNNNNN", "PPPPPP", "QQQQQQ", "RRRRRR",
+        ]
+        .into_iter()
+        .map(|q| quest_of(q, "active", "driving", None))
+        .collect();
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
+        assert!(
+            measure(&all, "quests-without-cells").behind.is_empty(),
+            "a record went unread, the node's own shape among them"
+        );
+        assert_eq!(
+            measure(&all, "quests-parked-past-start").behind,
+            ["FFFFFF driving, parked past its start: Judge it at Fri 15 02:30 · ORCH"],
+            "a cell parked a minute ago past its step's start was taken as waking"
+        );
+        assert_eq!(
+            measure(&all, "quests-cells-ended").behind,
+            [
+                "CCCCCC driving, every cell ended · ORCH",
+                "DDDDDD driving, every cell ended · ORCH",
+                "HHHHHH driving, every cell ended · ORCH",
+                "JJJJJJ driving, every cell ended · ORCH",
+                "KKKKKK driving, every cell ended · ORCH",
+                "MMMMMM driving, every cell ended · ORCH",
+                "NNNNNN driving, every cell ended · ORCH",
+                "PPPPPP driving, every cell ended · ORCH",
+                "QQQQQQ driving, every cell ended · ORCH",
+            ],
+            "a hosted cell waking or parking, its presence saying it runs and written \
+             in the last quarter hour, was said ended, the node's own shape included; \
+             or one whose presence is that old, says it paused, ended or nothing, \
+             stamps its end, is stamped over a minute ahead, or has no host, was missed"
         );
     }
 
