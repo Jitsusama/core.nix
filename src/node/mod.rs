@@ -2057,9 +2057,13 @@ async fn keep_linked(
             // The link was dropped mid-run, so it never marked itself
             // left, and its machine would stand ready with nothing
             // carrying it; the claim it held went with it.
+            // Nothing names it to come back, so it leaves the realm, as
+            // one the node made does, and the sessions it carried go
+            // with it rather than reading out of reach.
             if let Some(machine) = ending.machine() {
-                let at = jiff::Timestamp::now().as_millisecond();
-                store::ended_unmarked(&marking, &machine, at);
+                let at = jiff::Timestamp::now();
+                store::ended_unmarked(&marking, &machine, at.as_millisecond());
+                store::left(&marking, &machine, at);
             }
             Linked::Unnamed
         }
@@ -2137,6 +2141,7 @@ async fn linking(
         match heeded(&dial.describe(), said, unheard, whose, write).await {
             Heeded::Ends(linked) => return linked,
             Heeded::Afresh => {
+                stood_aside(&*dial, &store, whose, write).await;
                 wait = REDIAL_FIRST;
                 continue;
             }
@@ -2450,8 +2455,8 @@ const RELEASED_WITHIN: Duration = if cfg!(test) {
 enum Heeded {
     /// The link ends, as this says.
     Ends(Linked),
-    /// What names the machine has named it afresh, so it is dialled again
-    /// at once.
+    /// Its machine is stopped, so it is dialled again at once once what
+    /// names it names it afresh ([`stood_aside`]).
     Afresh,
     /// It is dialled again after the wait a dropped link waits.
     Redials,
@@ -2463,7 +2468,7 @@ enum Heeded {
 /// before it dials, so only a way in that brought no link up says it:
 /// once one did, what is said may be the machine's own, which can't let
 /// itself go. One the node was given and said to be stopped waits until
-/// what names it names it afresh.
+/// what names it names it afresh, as [`stood_aside`] says.
 async fn heeded(
     described: &str,
     said: Option<refused::Said>,
@@ -2483,7 +2488,6 @@ async fn heeded(
                      until {}",
                     named.afresh_by()
                 );
-                named.afresh(write).await;
                 Heeded::Afresh
             }
         },
@@ -2507,6 +2511,28 @@ async fn heeded(
             Heeded::Redials
         }
         Some(refused::Said::TurnedAway(_)) | None => Heeded::Redials,
+    }
+}
+
+/// Waits, for a machine `whose` says the node was given and whose way in
+/// `dial` says is stopped, until what names it names it afresh since
+/// `write`. Meanwhile it is out of the realm, as a stopped machine the
+/// node made is ([`unlinked`]), and the sessions it carried here are let
+/// go, so nothing reads a machine stopped on purpose as one out of reach;
+/// named afresh, the node's word that it left is let go, so its next
+/// link's word of it stands. One whose name no link has said since the
+/// node started can't be said by name, so it reads as it last did.
+async fn stood_aside(dial: &impl Dial, store: &impl Store, whose: &Whose, write: u64) {
+    let Whose::Given(named) = whose else {
+        return;
+    };
+    let machine = dial.machine();
+    if let Some(machine) = &machine {
+        store::left(store, machine, jiff::Timestamp::now());
+    }
+    named.afresh(write).await;
+    if let Some(machine) = &machine {
+        store.forget_left(machine);
     }
 }
 
