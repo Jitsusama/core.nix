@@ -414,11 +414,15 @@ let
       ;
   };
 
-  # What each check proves (check-descriptions.nix), each a sentence however
-  # its lines are wrapped.
-  descriptions = lib.mapAttrs (
-    _: text: lib.concatStringsSep " " (lib.splitString "\n" (lib.trim text))
-  ) (import ./check-descriptions.nix);
+  # What each check proves, a file of its own in check-descriptions/, each a
+  # sentence however its lines are wrapped, and what in the folder isn't one
+  # (tests/repository/descriptions.nix).
+  described = import ./tests/repository/descriptions.nix { inherit lib; } ./check-descriptions;
+  inherit (described) descriptions;
+  # The old table, held until the next change deletes it (tests/repository/table-held.nix).
+  tableMoved = import ./tests/repository/table-held.nix {
+    inherit lib;
+  } ./check-descriptions.nix "ec9656c523ba490556c30d777276c5309fe9ad36025ac0b8ea39ec314da55ac0";
 
   # Every jitsusama.* option a Linux machine can set, NixOS's and
   # home-manager's, read from the two Linux examples, which between them
@@ -465,10 +469,12 @@ let
       unchecked = lib.subtractLists named (lib.attrNames descriptions);
       wrong =
         lib.optional (undescribed != [ ])
-          "these checks say nothing in check-descriptions.nix of what they prove: ${lib.concatStringsSep ", " undescribed}"
-        ++
-          lib.optional (unchecked != [ ])
-            "these descriptions in check-descriptions.nix name no check: ${lib.concatStringsSep ", " unchecked}";
+          "these checks say nothing in check-descriptions/ of what they prove: ${lib.concatStringsSep ", " undescribed}"
+        ++ lib.optional (
+          unchecked != [ ]
+        ) "these descriptions in check-descriptions/ name no check: ${lib.concatStringsSep ", " unchecked}"
+        ++ tableMoved
+        ++ described.wrong;
       all =
         entries
         // lib.mapAttrs (_: here) (onLinux {

@@ -1,0 +1,10 @@
+''
+  a receptor is said by running mycelium's absolute path with fixed words, a realm of
+  mycelium's letters and counts held to the most it takes, with any words its caller adds
+  put after its own and given as built; said off, each count is none; a mycelium that
+  hangs is stopped within its time and said as failing; only the account or login
+  declared, ASCII case aside, is taken as the source's own; a realm's owners are those it
+  alone lists, none if declared with whitespace or empty; and the declared owners
+  mycelium takes, and those the given items spell, are each named once in byte order
+  before the items as given
+''

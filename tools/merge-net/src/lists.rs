@@ -10,7 +10,10 @@ use crate::state::short;
 /// A list each change adds a line to, which on a busy day main moves in
 /// the minutes a run at a rebased head takes: on 9 November #2576 was
 /// refused five times after a green run, each time because main had moved
-/// check-descriptions.nix or quarantine.json meanwhile.
+/// the checks' descriptions, then one table, or quarantine.json meanwhile.
+/// Each description is a file of its own now,
+/// `check-descriptions/<check>.nix`, so changes to different checks' never
+/// share one.
 #[derive(Debug, PartialEq, Eq)]
 pub enum List {
     /// Read by the one check named, which says whether the list holds.
@@ -26,13 +29,18 @@ pub enum List {
 /// waiting list is a folder of a file an entry, `tests/rules/<rule>-waiting/`
 /// (tests/rules/waiting.nix), so an entry's file is its list; the folder's
 /// README.md is read by every-long-file-says-why rather than the rule, so
-/// it isn't.
+/// it isn't. A check's description, `check-descriptions/<check>.nix`, is
+/// read by every-check-says-what-it-proves, as its folder's note isn't.
 pub fn list(path: &str) -> Option<List> {
     if path == crate::world::QUARANTINE {
         return Some(List::Quarantine);
     }
-    if path == "check-descriptions.nix" {
-        return Some(List::Judged("every-check-says-what-it-proves".to_owned()));
+    if let Some(entry) = path.strip_prefix("check-descriptions/") {
+        let nix = std::path::Path::new(entry)
+            .extension()
+            .is_some_and(|extension| extension == "nix");
+        return (nix && !entry.contains('/'))
+            .then(|| List::Judged("every-check-says-what-it-proves".to_owned()));
     }
     let (folder, entry) = path.strip_prefix("tests/rules/")?.split_once('/')?;
     let check = folder.strip_suffix("-waiting")?;
@@ -189,7 +197,8 @@ mod tests {
         let quarantine = r#"[{"test":"vm-a","owner_session":"S"},
                              {"test":"vm-b","owner_session":"S"}]"#;
         let shared = owned(&[
-            "check-descriptions.nix",
+            "check-descriptions/a-check.nix",
+            "check-descriptions/another-check.nix",
             "tests/rules/every-fixed-wait-says-why-waiting/modules+guide+tests+stick.rs.nix",
             "tools/merge-net/quarantine.json",
         ]);
@@ -216,7 +225,7 @@ mod tests {
             Lists::Need(owned(&["every-fixed-wait-says-why"]))
         );
         // One shared file that's no list, and changed-checks runs again.
-        let mixed = owned(&["check-descriptions.nix", "checks.nix"]);
+        let mixed = owned(&["check-descriptions/a-check.nix", "checks.nix"]);
         assert_eq!(lists(&mixed, record, quarantine), Lists::NotAll);
         for (file, why) in [
             (
@@ -246,6 +255,22 @@ mod tests {
             (
                 "tests/rules/waiting.nix",
                 "the reader of every list isn't any one list",
+            ),
+            (
+                "check-descriptions/README.md",
+                "the descriptions' note isn't a description",
+            ),
+            (
+                "check-descriptions/deeper/a-check.nix",
+                "a file in a folder under the descriptions isn't one",
+            ),
+            (
+                "check-descriptions.nix",
+                "the descriptions in the old single-file shape aren't a list",
+            ),
+            (
+                "tests/repository/descriptions.nix",
+                "the descriptions' reader isn't a description",
             ),
         ] {
             assert_eq!(

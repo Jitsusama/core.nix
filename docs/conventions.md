@@ -106,8 +106,9 @@ what changes for one reason, or says why it stays whole: a file in its
 opening comment, in a sentence beginning "Long because", and a folder in its
 README.md or AGENTS.md, in one beginning "Many entries because". One that
 grew past them is usually several things that grew together, which a reader
-has to tell apart before they find the one they came for. A table, such as
-`check-descriptions.nix`, is a reason; a file that only grew isn't.
+has to tell apart before they find the one they came for. A table, or a folder
+of one list's entries such as `check-descriptions/`, is a reason; a file that
+only grew isn't.
 `every-long-file-says-why` holds it, and those over before the rule wait in
 `tests/rules/every-long-file-says-why-waiting/` while they're split, a
 list that only shrinks.

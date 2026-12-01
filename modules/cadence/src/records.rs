@@ -46,7 +46,7 @@ fn tests_or_docs(path: &str) -> bool {
         || std::path::Path::new(path)
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("md"))
-        || path == "check-descriptions.nix"
+        || path.starts_with("check-descriptions/")
         || path == "checks.nix"
         || path.ends_with("/checks.nix")
         || path.contains("/tests/")

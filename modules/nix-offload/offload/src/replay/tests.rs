@@ -192,15 +192,26 @@ fn a_change_isnt_checked_where_main_moved_beside_it() {
 
 #[test]
 fn a_change_is_checked_where_main_moved_its_own_files_as_ready_takes() {
-    // 49 of main's 200 merges before 18:30 on 12 November moved
-    // check-descriptions.nix, which most changes touch too.
+    // 49 of main's 200 merges before 18:30 on 12 November moved the
+    // checks' descriptions, then one table, which most changes touched too.
     let change = [
-        "check-descriptions.nix".to_owned(),
+        "check-descriptions/a-check.nix".to_owned(),
+        "examples/laptop.nix".to_owned(),
         "modules/one/a".to_owned(),
         "modules/one/checks.nix".to_owned(),
     ];
     let none = Crates::default();
-    for file in ["check-descriptions.nix", "modules/one/checks.nix"] {
+    assert_eq!(
+        refusal(
+            &["check-descriptions/another-check.nix".to_owned()],
+            &change,
+            false,
+            &none
+        ),
+        None,
+        "refused over another check's description, which no check of the change reads"
+    );
+    for file in ["examples/laptop.nix", "modules/one/checks.nix"] {
         assert_eq!(
             refusal(&[file.to_owned()], &change, false, &none),
             None,
