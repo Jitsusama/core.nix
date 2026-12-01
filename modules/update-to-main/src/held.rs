@@ -68,7 +68,7 @@ pub fn read(config: &Config) -> Held {
     parsed(fs::read_to_string(file(config)).ok().as_deref())
 }
 
-fn parsed(text: Option<&str>) -> Held {
+pub(crate) fn parsed(text: Option<&str>) -> Held {
     match text {
         Some(text) => serde_json::from_str(text).unwrap_or_else(|_| Held {
             paused: Some(By { uid: 0, at: 0 }),

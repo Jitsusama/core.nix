@@ -5,18 +5,23 @@
 //! for being busy isn't, since it passes by itself, nor a build that lost
 //! its builders while it's still asked for again soon.
 //!
-//! A pause is told once it's a day old, once for each pause. On 18
-//! November a laptop's follower was paused and its asks were refused once
-//! a minute for twelve days, untold, while the machine sat on a generation
-//! sixteen days old: a pause is a person's ask, so its refusal never
-//! passes by itself, but one kept a minute or an hour on purpose shouldn't
-//! be told either.
+//! A pause is told once it's a day old, and again each week it stands. On
+//! 18 November a laptop's follower was paused and its asks were refused
+//! once a minute for twelve days, untold, while the machine sat on a
+//! generation sixteen days old: a pause is a person's ask, so its refusal
+//! never passes by itself, but one kept a minute or an hour on purpose
+//! shouldn't be told either. A held file that couldn't be parsed pauses
+//! too, as by uid 0 at 0 (`crate::held`), and is told at once, since
+//! nobody asked for it.
 
 use crate::follows::Followed;
 use crate::held::{self, By, RESUME};
 
 /// How old a pause is before it's told, in seconds.
 pub const PAUSE_TOLD_AFTER: u64 = 24 * 60 * 60;
+
+/// How often a pause that stands is told again, in seconds.
+pub const PAUSE_TOLD_AGAIN: u64 = 7 * PAUSE_TOLD_AFTER;
 
 /// The failures already told and the one still to tell.
 #[derive(Debug, Default)]
@@ -26,8 +31,9 @@ pub struct Telling {
     told: Option<Followed>,
     /// Why the machine can't update, until it's been said.
     untold: Option<String>,
-    /// The pause last told, so each is told once.
-    pause_told: Option<By>,
+    /// The pause last told, with the weeks it had stood then, so each is
+    /// told once a week.
+    pause_told: Option<(By, u64)>,
 }
 
 impl Telling {
@@ -50,23 +56,39 @@ impl Telling {
     }
 
     /// Counts an ask refused for `why` at `now`, in seconds since 1970,
-    /// telling a pause once it's a day old, once.
+    /// telling a pause once it's a day old and again each week.
     pub fn refused(&mut self, why: &str, now: u64) {
         let Some(by) = held::paused_by(why) else {
             return;
         };
+        let unparsed = by.at == 0;
         let old = now.saturating_sub(by.at);
-        if old < PAUSE_TOLD_AFTER || self.pause_told.as_ref() == Some(&by) {
+        if !unparsed && old < PAUSE_TOLD_AFTER {
+            return;
+        }
+        let weeks = if unparsed { 0 } else { old / PAUSE_TOLD_AGAIN };
+        if self
+            .pause_told
+            .as_ref()
+            .is_some_and(|(told, at)| *told == by && *at >= weeks)
+        {
             return;
         }
         let days = old / PAUSE_TOLD_AFTER;
-        self.untold = Some(format!(
-            "updates have been paused for {days} day{}, since uid {} asked, so this machine \
-             hasn't updated itself since; `update-to-main {RESUME}` lets it",
-            if days == 1 { "" } else { "s" },
-            by.uid
-        ));
-        self.pause_told = Some(by);
+        self.untold = Some(if unparsed {
+            format!(
+                "updates are paused, since the file keeping what's held couldn't be read; \
+                 `update-to-main {RESUME}` lets this machine update itself again"
+            )
+        } else {
+            format!(
+                "updates have been paused for {days} day{}, since uid {} asked, so this \
+                 machine hasn't updated itself since; `update-to-main {RESUME}` lets it",
+                if days == 1 { "" } else { "s" },
+                by.uid
+            )
+        });
+        self.pause_told = Some((by, weeks));
     }
 
     /// Why the machine can't update, once.
@@ -77,7 +99,7 @@ impl Telling {
 
 #[cfg(test)]
 mod tests {
-    use super::PAUSE_TOLD_AFTER;
+    use super::{PAUSE_TOLD_AFTER, PAUSE_TOLD_AGAIN};
     use crate::follow::tests::{at, refused};
     use crate::follow::{DROPPED_AGAIN, DROPPED_TRIES, FAILED_AGAIN, Follower};
     use crate::follows::Followed;
@@ -94,42 +116,99 @@ mod tests {
         refused(&held::said_of(&held))
     }
 
+    /// Asks at heads `a`, ending as `line`, `wall` seconds since 1970.
+    fn answered(f: &mut Follower, line: &Line, wall: u64) -> Option<String> {
+        f.answered(at("a"), line, "", None, Instant::now(), wall);
+        f.to_tell()
+    }
+
     #[test]
-    fn a_pause_is_told_once_a_day_old_and_once() {
+    fn a_pause_is_told_once_it_is_a_day_old() {
         let mut f = Follower::default();
-        let t = Instant::now();
         let paused = paused_at(1_000);
-        f.asked(at("a"), &paused, "", None, t);
-        assert_eq!(f.to_tell(), None, "a pause was told as it was refused");
-        f.refused(&paused, 1_000 + PAUSE_TOLD_AFTER - 1);
-        assert_eq!(f.to_tell(), None, "a pause under a day old was told");
-        f.refused(&paused, 1_000 + PAUSE_TOLD_AFTER * 12);
-        let told = f.to_tell().expect("a pause twelve days old went untold");
+        assert_eq!(
+            answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AFTER - 1),
+            None,
+            "a pause under a day old was told"
+        );
+        let told = answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AFTER)
+            .expect("a pause a day old went untold");
         assert!(
-            told.contains("12 days") && told.contains("uid 1000"),
+            told.contains("for 1 day,") && told.contains("uid 1000"),
             "a pause was told without how long or who: {told}"
         );
         assert!(
             told.contains("`update-to-main resume`"),
             "a pause was told without the way out: {told}"
         );
-        f.refused(&paused, 1_000 + PAUSE_TOLD_AFTER * 13);
-        assert_eq!(f.to_tell(), None, "the same pause was told again");
+    }
+
+    #[test]
+    fn a_pause_that_stands_is_told_again_each_week() {
+        let mut f = Follower::default();
+        let paused = paused_at(1_000);
+        let told = answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AFTER * 2)
+            .expect("a pause two days old went untold");
+        assert!(
+            told.contains("2 days"),
+            "a pause's days were miscounted: {told}"
+        );
+        assert_eq!(
+            answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AGAIN - 1),
+            None,
+            "the same pause was told again within the week"
+        );
+        let told = answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AGAIN)
+            .expect("a pause a week old wasn't told again");
+        assert!(
+            told.contains("7 days"),
+            "a pause's days were miscounted: {told}"
+        );
+        assert_eq!(
+            answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AGAIN + 60),
+            None,
+            "the same pause was told again a minute on"
+        );
+    }
+
+    #[test]
+    fn a_held_file_that_wont_parse_is_told_at_once_without_an_age() {
+        let mut f = Follower::default();
+        let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
+        let told = answered(&mut f, &unparsed, 1_800_000_000)
+            .expect("a pause from a held file that won't parse went untold");
+        assert!(
+            told.contains("couldn't be read") && !told.contains("day") && !told.contains("uid"),
+            "a held file that won't parse was told as an old pause: {told}"
+        );
+        assert!(
+            told.contains("`update-to-main resume`"),
+            "no way out: {told}"
+        );
+        assert_eq!(
+            answered(&mut f, &unparsed, 1_800_000_000 + PAUSE_TOLD_AGAIN * 3),
+            None,
+            "a held file that won't parse was told again"
+        );
     }
 
     #[test]
     fn a_new_pause_is_told_again_and_a_busy_refusal_never() {
         let mut f = Follower::default();
         let day = PAUSE_TOLD_AFTER;
-        f.refused(&paused_at(0), day * 2);
-        assert!(f.to_tell().is_some(), "a pause two days old went untold");
-        f.refused(&paused_at(day * 3), day * 5);
         assert!(
-            f.to_tell().is_some(),
+            answered(&mut f, &paused_at(1), day * 2).is_some(),
+            "a pause two days old went untold"
+        );
+        assert!(
+            answered(&mut f, &paused_at(day * 3), day * 5).is_some(),
             "a pause asked after the first was resumed went untold"
         );
-        f.refused(&refused("a call is on"), day * 9);
-        assert_eq!(f.to_tell(), None, "a busy refusal was told as a pause");
+        assert_eq!(
+            answered(&mut f, &refused("a call is on"), day * 9),
+            None,
+            "a busy refusal was told as a pause"
+        );
     }
 
     fn failed(why: &str, line: &str) -> Line {

@@ -402,13 +402,24 @@ impl Follower {
         self.telling.take()
     }
 
-    /// Counts how an ask ended at `now`, in seconds since 1970, for what
-    /// is told by its age: a refusal for a pause a day old
-    /// (`crate::tell`).
-    pub fn refused(&mut self, ending: &Line, now: u64) {
+    /// Keeps how an ask ended, as `asked` does, and counts it at `wall`, in
+    /// seconds since 1970, for what is told by its age: a refusal for a
+    /// pause a day old (`crate::tell`). The follower's loop calls this
+    /// rather than `asked`, so the two are never paired by hand.
+    pub fn answered(
+        &mut self,
+        heads: Followed,
+        ending: &Line,
+        ended: &str,
+        system: Option<PathBuf>,
+        now: Instant,
+        wall: u64,
+    ) -> Option<String> {
+        let waits = self.asked(heads, ending, ended, system, now);
         if let Line::Refused { why, .. } = ending {
-            self.telling.refused(why, now);
+            self.telling.refused(why, wall);
         }
+        waits
     }
 
     /// Keeps how an ask made at `heads` ended, with the machine's last

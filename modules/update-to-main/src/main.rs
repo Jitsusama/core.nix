@@ -372,15 +372,14 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     };
                     let ended = fs::read_to_string(&config.ended).unwrap_or_default();
                     let system = follow::system(&config.profile);
-                    if let Some(why) =
-                        follower.asked(heads, &ending, &ended, system, Instant::now())
-                    {
-                        println!("stopped until someone asks by hand: {why}");
-                    }
                     let wall = SystemTime::now()
                         .duration_since(UNIX_EPOCH)
                         .map_or(0, |since| since.as_secs());
-                    follower.refused(&ending, wall);
+                    if let Some(why) =
+                        follower.answered(heads, &ending, &ended, system, Instant::now(), wall)
+                    {
+                        println!("stopped until someone asks by hand: {why}");
+                    }
                     if let Some(why) = follower.to_tell() {
                         told(&config, &why);
                     }
@@ -466,6 +465,8 @@ fn heard(config: &Config, heads: &Followed) -> std::io::Result<Line> {
 /// module gives, and says in the log when that couldn't be done.
 fn told(config: &Config, why: &str) {
     let Some([program, args @ ..]) = config.follower_tells.as_deref() else {
+        // Kept in the log, since there's nobody to tell it to.
+        println!("{}", update_to_main::stamped(&format!("untold: {why}")));
         return;
     };
     match Command::new(program)
