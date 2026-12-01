@@ -42,7 +42,7 @@
 
 use crate::carry::{self, Carried, Kept, Trusting};
 use crate::vet::{self, Pinned};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::env;
 use std::fs;
@@ -167,6 +167,25 @@ fn pinned(settings: &Settings) -> Result<Option<Pinned>, String> {
         hook_key: read(&settings.hook_key)?,
         images: settings.images.clone(),
     }))
+}
+
+/// The terms `settings` hold a lent builder to beside its startup script,
+/// as one text: a switch changing any revokes what was trusted before it
+/// (`carry.rs`), since a builder carried over one is never vetted
+/// against them again.
+fn terms(settings: &Settings) -> String {
+    // A hook key that can't be read is noted as none, which differs from
+    // any key read, so a switch from or to one unread carries nothing;
+    // and with none read, no builder is vetted (`pinned`).
+    let hook_key = fs::read_to_string(&settings.hook_key).unwrap_or_default();
+    json!({
+        "images": settings.images,
+        "zones": settings.zones,
+        "prefix": settings.prefix,
+        "project": settings.project,
+        "hook_key": hook_key.trim(),
+    })
+    .to_string()
 }
 
 /// The settings in `text`, a JSON object, or what's wrong with them.
@@ -695,15 +714,23 @@ impl HostKeys {
         let Ok(text) = fs::read_to_string(script) else {
             return;
         };
-        let (carried, said) = carry::at_start(state, script, &text, now);
+        let terms = terms(settings);
+        let (carried, said) = carry::at_start(state, (script, &text, &terms), now);
         if let Some(said) = said {
             eprintln!("nix-offload: {said}");
         }
         let Some(carried) = carried else {
             return;
         };
-        let trusted_at = Instant::now();
+        let started = Instant::now();
         for kept in &carried.from.builders {
+            // One whose audit log is still to be read again is due for it
+            // at once, since when it was first trusted isn't known here.
+            let trusted_at = if kept.reread {
+                started
+            } else {
+                started.checked_sub(REREAD).unwrap_or(started)
+            };
             let asked = Asked {
                 started: Some(kept.started.clone()),
                 marks: Some(kept.marks.clone()),
@@ -726,9 +753,10 @@ impl HostKeys {
     /// when they differ from what was noted last; none carried over is
     /// noted, so a second switch never carries the first's.
     fn note(&mut self, settings: &Settings) {
-        let (Some(state), Some(script)) = (&self.state, &settings.startup_script) else {
+        let (Some(state), Some(script)) = (self.state.clone(), &settings.startup_script) else {
             return;
         };
+        self.keep_carried(&state);
         let mut kept: Vec<Kept> = self
             .asked
             .iter()
@@ -773,14 +801,44 @@ impl HostKeys {
         let trusting = Trusting {
             script: script.clone(),
             text,
+            terms: terms(settings),
             builders: kept.clone(),
         };
-        match carry::note(state, &trusting) {
+        match carry::note(&state, &trusting) {
             Ok(()) => self.noted = Some(kept),
             Err(error) => eprintln!(
                 "nix-offload: couldn't note what root trusts, so a switch carries none of it: \
                  {error}"
             ),
+        }
+    }
+
+    /// Drops from what the last switch carried each builder since refused
+    /// for good, noting it in `state`, so a start again on the same script
+    /// doesn't bring it back unspoiled.
+    fn keep_carried(&mut self, state: &Path) {
+        let Some(carried) = &mut self.carried else {
+            return;
+        };
+        let asked = &self.asked;
+        let before = carried.from.builders.len();
+        carried.from.builders.retain(|kept| {
+            asked
+                .get(&(kept.name.clone(), kept.zone.clone()))
+                .is_none_or(|asked| !asked.spoiled)
+        });
+        if carried.from.builders.len() == before {
+            return;
+        }
+        if let Err(error) = carry::keep(state, carried) {
+            // Unnoted, a start again could bring a refused one back, so
+            // none is carried from here on: it fails closed.
+            let _ = fs::remove_file(state.join(carry::CARRIED));
+            self.carried = None;
+            eprintln!(
+                "nix-offload: couldn't note which builders are still carried over the switch, \
+                 so none is: {error}"
+            );
         }
     }
 
@@ -912,23 +970,32 @@ impl HostKeys {
         &mut self,
         lent: &Lent,
         settings: &Settings,
-        named: &str,
+        (named, carried_only): (&str, bool),
     ) -> Vec<(String, String)> {
         let Some(folder) = lent.instance.parent() else {
             return Vec::new();
         };
+        let carry_stands = self.carried.as_ref().is_some_and(Carried::stands);
         // A lender whose instance file can't be read names no builder now,
         // so each it named before has been handed over from, and is kept
         // only while its way stands and the cloud still vouches for it.
         let now = named.split_whitespace().next().unwrap_or_default();
         let mut handed = Vec::new();
         for builder in crate::ways::standing_builders(folder) {
+            // One carried over a switch is named here even while its
+            // lender names it still, as a lender adopting the builder its
+            // last run left does, since it's lent nothing new
+            // ([`HostKeys::of`]); and only while the carry stands, from
+            // its last second on rather than at its next ask.
             let then = self
                 .asked
                 .iter()
                 .find(|((name, _), asked)| {
+                    let carried = asked.on == Script::Before;
                     *name == builder
-                        && builder != now
+                        && (builder != now || carried)
+                        && (carry_stands || !carried)
+                        && (!carried_only || carried)
                         && asked.lender == lent.instance
                         && asked.trusted_at.is_some()
                         && !asked.spoiled
@@ -1335,15 +1402,19 @@ fn trusted(
         let root_wants = wanted.get(&lent.uri);
         let mut keys_wanted = root_wants.cloned().unwrap_or_default();
         keys_wanted.extend(own.get(&lent.uri).into_iter().flatten().cloned());
-        if keys_wanted.is_empty() {
-            continue;
-        }
         // Read once a pass, without waiting or following a link, for both
         // what's handed over and what's lent now: a pipe planted there
         // would hold a plain read, and every line with it, for good.
         let named = lenders_word(&lent.instance);
-        for (instance, host_key) in keys.handed_over(lent, settings, &named) {
+        // One carried over a switch is named for bringing back what it
+        // built even when no line names its lender, as once the lender
+        // has nothing more to lend.
+        let unwanted = keys_wanted.is_empty();
+        for (instance, host_key) in keys.handed_over(lent, settings, (&named, unwanted)) {
             lent_text.extend(lent_line(&lent.uri, &instance, &host_key));
+        }
+        if unwanted {
+            continue;
         }
         let Some((instance, host_key)) =
             keys.of(lent, settings, named, (&keys_wanted, root_wants.is_none()))
@@ -2948,14 +3019,99 @@ mod tests {
         );
     }
 
+    // Both halves, so the revoking one can't pass by naming nothing after
+    // any hand-over.
     #[test]
     fn a_builder_trusted_before_a_revoking_switch_is_never_named() {
+        let (dir, ..) = handed_over_after_a_switch_to(SWITCHED);
+        assert_eq!(
+            lent_file(&dir),
+            named("nix-offload", "offload-1a2b"),
+            "a switch moving only comments didn't carry the builder over"
+        );
         let moved = "#!/bin/bash\n# The builder.\necho the new builder\n";
         let (dir, ..) = handed_over_after_a_switch_to(moved);
         assert_eq!(
             lent_file(&dir),
             "",
             "a switch changing a line that runs carried a builder over"
+        );
+    }
+
+    // Round -000015's A: a lender adopting the builder its last run left
+    // names it still, and it's carried as one handed over from.
+    #[test]
+    fn a_carried_builder_its_lender_names_still_is_in_the_lent_file_alone() {
+        let (dir, mut settings, _) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        let mut keys = noting(&dir);
+        copy_once(&settings, &mut keys);
+        let mut keys = switched_to(&dir, &mut settings, SWITCHED);
+        let _held = way_held(&dir, "offload-1a2b");
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            named("nix-offload", "offload-1a2b"),
+            "a carried builder its lender names still wasn't named for its way"
+        );
+        assert_eq!(
+            lent_to_root(&dir),
+            "",
+            "root's machines name a carried builder"
+        );
+    }
+
+    // Round -000015's B: a carry that lapses is dropped from its last
+    // second, not at the builder's next ask.
+    #[test]
+    fn a_lapsed_carry_is_named_nowhere_before_its_builder_is_asked_again() {
+        let (dir, settings, mut keys, _held) = handed_over_after_a_switch_to(SWITCHED);
+        let carried = keys.carried.as_mut().expect("what's carried");
+        carried.switched -= carry::CARRIED_FOR.as_secs();
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            "",
+            "a carried builder was named past its hours until its next ask"
+        );
+    }
+
+    // Round -000015's F7: the lender's lines going leaves the builder it
+    // handed over from to bring back what it built.
+    #[test]
+    fn a_carried_builder_is_named_when_no_line_names_its_lender() {
+        let (dir, settings, mut keys, _held) = handed_over_after_a_switch_to(SWITCHED);
+        fs::write(dir.path().join("from/machines"), "").expect("no line");
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            named("nix-offload", "offload-1a2b"),
+            "a carried builder wasn't named once no line named its lender"
+        );
+    }
+
+    // Round -000015's F: one refused since the switch stays refused when
+    // lines starts again on the same script, though the cloud says it
+    // runs the script it was trusted on once more.
+    #[test]
+    fn a_carried_builder_refused_since_isnt_brought_back_by_a_start_again() {
+        let (dir, settings, mut keys, _held) = handed_over_after_a_switch_to(SWITCHED);
+        let described = dir.path().join("instance.json");
+        let trusted = fs::read_to_string(&described).expect("the instance");
+        running_in(
+            dir.path(),
+            "#!/bin/bash\n# An older builder.\necho the builder\n",
+        );
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert_eq!(lent_file(&dir), "", "the refused builder was named");
+        fs::write(&described, trusted).expect("the script it was trusted on");
+        let mut keys = noting(&dir);
+        keys.after_start(&settings, carry::now());
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            "",
+            "a start again brought back a carried builder refused since the switch"
         );
     }
 
