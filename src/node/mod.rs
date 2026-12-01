@@ -29385,9 +29385,8 @@ esac
         asks_below(&socket, 7001);
         works(&socket, "s-asker", "QEST-20261201-HARBOR");
         let says = "echo \"it writes in ${TMPDIR-nowhere}\"";
-        let in_scratch = |out: &[u8]| {
-            String::from_utf8_lossy(out).contains(&scratch.display().to_string())
-        };
+        let in_scratch =
+            |out: &[u8]| String::from_utf8_lossy(out).contains(&scratch.display().to_string());
         let mut unproved = run_of("skiff", says);
         unproved.quest = Some("QEST-20261201-OTHERS".to_owned());
         let unproved = run_through(socket.clone(), unproved)
@@ -29449,8 +29448,7 @@ esac
         let beyond = dir.path().join("beyond");
         fs::create_dir_all(&outside).expect("made");
         fs::create_dir_all(&beyond).expect("made");
-        std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED"))
-            .expect("linked");
+        std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED")).expect("linked");
         let linked_tmp = scratch.join("QEST-20261201-LNKTMP");
         fs::create_dir_all(&linked_tmp).expect("made");
         std::os::unix::fs::symlink(&beyond, linked_tmp.join("tmp")).expect("linked");
