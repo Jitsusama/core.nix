@@ -579,7 +579,7 @@ fn tell_units(
     let mut failed = None;
     let known = mesh.known();
     units::leave_runs(&mut read.failed, |unit| {
-        holders::owner(unit, &args.owners, &known).is_some()
+        holders::holds_failed(unit, &args.owners, &known)
     });
     for tell in units::due(&read, &mut told, now, units::last_error, clock) {
         let owner = holders::told(&tell.key, &tell.unit, &args.owners, &known)

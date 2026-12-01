@@ -1638,30 +1638,47 @@ fn a_switchs_lock_is_read_once_for_every_ask_on_it() {
     let home = state();
     let core = home.path().join("core.git");
     let mycelium = home.path().join("mycelium");
-    let (_, merge) = scratch(&mycelium, 5);
+    let (before, merge) = scratch(&mycelium, 5);
     std::fs::create_dir_all(&core).expect("a scratch core");
     git(&core, &["init", "-q", "-b", "main"], NOW);
-    let lock = json!({"nodes": {
-        "root": {"inputs": {"mycelium": "mycelium"}},
-        "mycelium": {"locked": {"rev": merge}},
-    }});
-    std::fs::write(core.join("flake.lock"), lock.to_string()).expect("a lock");
-    git(&core, &["add", "flake.lock"], NOW - 3600);
-    let pins = commit(&core, "chore: pin", NOW - 3600);
-    let line: Value = serde_json::from_str(&switch(1800, 7, &pins)).expect("a switch");
+    let pin = |rev: &str, when| {
+        let lock = json!({"nodes": {
+            "root": {"inputs": {"mycelium": "mycelium"}},
+            "mycelium": {"locked": {"rev": rev}},
+        }});
+        std::fs::write(core.join("flake.lock"), lock.to_string()).expect("a lock");
+        git(&core, &["add", "flake.lock"], when);
+        let pins = commit(&core, "chore: pin", when);
+        serde_json::from_str::<Value>(&switch(1800, 7, &pins)).expect("a switch")
+    };
+    let older = pin(&before, NOW - 7200);
+    let line = pin(&merge, NOW - 3600);
     let checkouts = [format!("mycelium={}", mycelium.display())];
     let repos = misses::checkouts_of(home.path(), &checkouts);
     let locks = RefCell::default();
-    let holds = |locks| misses::holds(&line, "mycelium", &merge, &repos, locks);
-    assert_eq!(holds(&locks), Some(true), "the pinned merge wasn't carried");
+    let holds = |line, locks| misses::holds(line, "mycelium", &merge, &repos, locks);
+    let away = home.path().join("core-away");
+    std::fs::rename(&core, &away).expect("the core wasn't moved away");
+    assert_eq!(holds(&line, &locks), None, "a lock read with no core");
+    std::fs::rename(&away, &core).expect("the core wasn't moved back");
+    assert_eq!(
+        holds(&line, &locks),
+        Some(true),
+        "a lock git couldn't show was kept for the run"
+    );
+    assert_eq!(
+        holds(&older, &locks),
+        Some(false),
+        "another core revision read the first one's lock"
+    );
     std::fs::remove_dir_all(&core).expect("the core wasn't taken away");
     assert_eq!(
-        holds(&locks),
+        holds(&line, &locks),
         Some(true),
         "a second ask on the same switch read its lock again"
     );
     assert_eq!(
-        holds(&RefCell::default()),
+        holds(&line, &RefCell::default()),
         None,
         "a lock read with no core to read it from"
     );

@@ -564,23 +564,25 @@ pub(super) fn running(switches: &str, repos: &Checkouts) -> BTreeMap<String, Str
 /// checkout lacks. Each core revision's lock is read once into `locks`, as
 /// every ask on one switch names the same: on 1 December the hour read it
 /// again for each ask and timed out waiting on the disk (WCJQSG bda8056b).
+/// A read git fails isn't kept, so the next ask tries again.
 pub(in crate::hour::measures) fn holds(
     line: &Value,
     repo: &str,
     merge: &str,
     repos: &Checkouts,
-    locks: &RefCell<BTreeMap<String, Option<String>>>,
+    locks: &RefCell<BTreeMap<String, String>>,
 ) -> Option<bool> {
     let revs = switched(line);
     let rev = if PINNED_BY_CORE.contains(&repo) {
         let core = repos.get("core")?.to_string_lossy();
         let at = revs.get("core")?;
         let mut locks = locks.borrow_mut();
-        let lock = locks.entry(at.clone()).or_insert_with(|| {
-            // A lock git can't show leaves every ask on that switch unjudged.
-            command("git", &["-C", &core, "show", &format!("{at}:flake.lock")]).ok()
-        });
-        input_pin(lock.as_deref()?, repo)?
+        if !locks.contains_key(at) {
+            // A lock git can't show leaves this ask unjudged.
+            let lock = command("git", &["-C", &core, "show", &format!("{at}:flake.lock")]).ok()?;
+            locks.insert(at.clone(), lock);
+        }
+        input_pin(&locks[at], repo)?
     } else {
         revs.get(repo)?.clone()
     };
