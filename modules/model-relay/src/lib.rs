@@ -2421,21 +2421,7 @@ impl Relay {
                 },
             ) = match taken {
                 Ok(taken) => taken,
-                Err(why) => {
-                    let Some(was) = reset_on else {
-                        self.counts.failed.fetch_add(1, Ordering::Relaxed);
-                        let said = if lends {
-                            why.said_to_the_lend()
-                        } else {
-                            why.said()
-                        };
-                        return Err(NotCarried::Answered(Box::new(said)));
-                    };
-                    if lends && matches!(why, Unreachable::Unfit) {
-                        return Err(self.unfit_again());
-                    }
-                    return Err(self.not_sent_again(was, left_out, direct, lends));
-                }
+                Err(why) => return Err(self.none_to_take(why, reset_on, left_out, direct, lends)),
             };
             // Dropped while it waits for the answer, as when pi hangs up, it's
             // counted as cancelled here.
@@ -2451,14 +2437,10 @@ impl Relay {
                 }
             };
             // Gone to the origin, it's said as sent again, answered or not.
-            if let Some((was_at, was)) = reset_on
+            if let Some(was) = reset_on
                 && unread.is_none()
             {
-                let how = if left_out { "left out" } else { "reset" };
-                eprintln!(
-                    "model-relay: a request {how} on connection {was_at}.{was} is sent again on \
-                     connection {at}.{number}"
-                );
+                Relay::said_sent_again(was, left_out, (at, number));
             }
             match failed {
                 Ok(answer) => {
@@ -2524,6 +2506,32 @@ impl Relay {
             }
         };
         answered.map_err(|why| self.not_carried(&why, &down, reset_on, direct, lends))
+    }
+
+    /// What pi, or the lend's when it `lends`, is answered for a request
+    /// no connection would take for `why`: what that says, or, when it was
+    /// first reset or `left_out` on `reset_on`, what one not sent again is.
+    fn none_to_take(
+        &self,
+        why: Unreachable,
+        reset_on: Option<(usize, u64)>,
+        left_out: bool,
+        direct: &str,
+        lends: bool,
+    ) -> NotCarried {
+        let Some(was) = reset_on else {
+            self.counts.failed.fetch_add(1, Ordering::Relaxed);
+            let said = if lends {
+                why.said_to_the_lend()
+            } else {
+                why.said()
+            };
+            return NotCarried::Answered(Box::new(said));
+        };
+        if lends && matches!(why, Unreachable::Unfit) {
+            return self.unfit_again();
+        }
+        self.not_sent_again(was, left_out, direct, lends)
     }
 
     /// What the lend is answered for a request reset that met an origin it
@@ -2605,6 +2613,16 @@ impl Relay {
         };
         waiting.over();
         reopened
+    }
+
+    /// Says a request reset, or `left_out` of a goodbye, on slot `was_at`'s
+    /// connection `was` has gone again on slot `at`'s `number`.
+    fn said_sent_again((was_at, was): (usize, u64), left_out: bool, (at, number): (usize, u64)) {
+        let how = if left_out { "left out" } else { "reset" };
+        eprintln!(
+            "model-relay: a request {how} on connection {was_at}.{was} is sent again on \
+             connection {at}.{number}"
+        );
     }
 
     /// Says connection `at`'s `number` was reset beneath a request, in
