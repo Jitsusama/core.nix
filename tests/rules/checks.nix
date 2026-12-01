@@ -352,6 +352,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           run0 = "run0";
           sudo = "sudo";
         };
+        starts-its-link = script "starts-its-link" ../../modules/mycelium/starts-its-link.sh { };
         swap-file-grows = script "swap-file-grows" ../../modules/disko/swap-file-grows.sh { };
         swayidle-away = script "swayidle-away" ../../modules/swayidle/away.sh { };
         swayimg-command = script "swayimg-command" ../../modules/swayimg/command.sh { };

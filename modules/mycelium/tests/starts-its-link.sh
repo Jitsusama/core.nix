@@ -84,9 +84,11 @@ ran=$(start "")
 # The second start on trial: pointed back before anything starts.
 ran=$(start "")
 [[ $ran == "before "* ]] || fail "the second start on trial ran: $ran"
-[ "$(readlink "$links/mycelium")" = "$work/before" ] ||
-	fail "the second start on trial left the link at $(readlink "$links/mycelium")"
-[ "$(readlink "$links/mycelium.pointed-back")" = "$work/taken" ] ||
+now=$(readlink "$links/mycelium")
+[ "$now" = "$work/before" ] ||
+	fail "the second start on trial left the link at $now"
+back=$(readlink "$links/mycelium.pointed-back")
+[ "$back" = "$work/taken" ] ||
 	fail "the second start on trial left no word of the build it pointed back from"
 for gone in mycelium.was mycelium.started mycelium.before; do
 	[ ! -e "$links/$gone" ] && [ ! -L "$links/$gone" ] ||
@@ -102,13 +104,20 @@ ln -s none "$links/mycelium.was"
 ran=$(start "")
 [[ $ran == "own "* ]] || fail "pointing back to none ran: $ran"
 [ ! -L "$links/mycelium" ] || fail "pointing back to none left the link"
-[ "$(readlink "$links/mycelium.pointed-back")" = "$work/taken" ] ||
+back=$(readlink "$links/mycelium.pointed-back")
+[ "$back" = "$work/taken" ] ||
 	fail "pointing back to none left no word of the build it pointed back from"
 
 # Words not split by a separator: refused, rather than read as words.
 fresh
-if "$starts" "$work/state" "$work/own" "" --realm here 2>/dev/null; then
-	fail "words without -- were taken"
-fi
+code=0
+"$starts" "$work/state" "$work/own" "" --realm here 2>/dev/null || code=$?
+[ "$code" = 64 ] || fail "words without -- ended $code, not 64 for asked wrongly"
+
+# Its help: its name first, and nothing started.
+fresh
+help=$("$starts" --help)
+[[ $help == "starts-its-link "* ]] || fail "its help opened: ${help%%$'\n'*}"
+[ ! -e "$work/ran" ] || fail "asking for its help started a node"
 
 echo "starts-its-link: every case held"

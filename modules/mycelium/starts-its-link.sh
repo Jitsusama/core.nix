@@ -21,14 +21,43 @@
 # MYCELIUM_START_COUNTED, gives it its own build as MYCELIUM_OWN_BUILD
 # and the key as MYCELIUM_TAKE_KEY; a build from before takes ignores all
 # three, and a newer one starts itself again with each as its flag.
+#
+# Its help takes the shape every command of ours does (docs/commands.md),
+# by hand.
 set -euo pipefail
 
-state=$1
-own=$2
-key=$3
-[ "$4" = -- ] || {
-	echo "starts-its-link: usage: STATE OWN KEY -- WORDS..." >&2
-	exit 2
+case "${1:-}" in
+-h | --help)
+	cat <<'EOF'
+starts-its-link  start a node as the build its link names
+
+  Starts mycelium as the build links/mycelium in STATE
+  names, or as OWN where it names none. A build on
+  trial that starts twice is pointed back first. The
+  node's unit runs it.
+
+USAGE
+  starts-its-link STATE OWN KEY -- WORDS...
+
+EXAMPLES
+  starts-its-link ~/.local/state/mycelium OWN '' -- --realm work
+
+EXIT
+  64    asked wrongly: no -- after KEY
+  else  the node's own code
+EOF
+	exit 0
+	;;
+*) ;;
+esac
+
+state=${1-}
+own=${2-}
+key=${3-}
+[ "${4-}" = -- ] || {
+	echo "starts-its-link: asked wrongly: words go after STATE OWN KEY and --" >&2
+	echo "  usage: starts-its-link STATE OWN KEY -- WORDS..." >&2
+	exit 64
 }
 shift 4
 
@@ -38,11 +67,6 @@ link=$links/mycelium
 # What a link names, or nothing where it isn't one.
 names() {
 	readlink -- "$1" 2>/dev/null || true
-}
-
-# A build is a folder with an executable bin/mycelium in it.
-builds() {
-	[ -n "$1" ] && [ -x "$1/bin/mycelium" ]
 }
 
 # Points the link at $1 by a sibling moved over it, so nothing reads a
@@ -56,7 +80,8 @@ if [ -L "$links/mycelium.was" ]; then
 	if [ -e "$links/mycelium.started" ]; then
 		from=$(names "$link")
 		was=$(names "$links/mycelium.was")
-		if [ "$was" != none ] && builds "$was"; then
+		# A build is a folder with an executable bin/mycelium in it.
+		if [ "$was" != none ] && [ -n "$was" ] && [ -x "$was/bin/mycelium" ]; then
 			point "$was"
 		else
 			rm -f -- "$link"
@@ -73,7 +98,7 @@ fi
 
 program=$own/bin/mycelium
 named=$(names "$link")
-if builds "$named"; then
+if [ -n "$named" ] && [ -x "$named/bin/mycelium" ]; then
 	program=$named/bin/mycelium
 fi
 
