@@ -144,13 +144,14 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     let (mut refused, mut gone) = (None, None);
     while let Ok(Some(line)) = lines.next_line().await {
         // The far end's words, its node's last line among them, are said
-        // escaped, so they can't turn into lines of this node's own; the
-        // line is matched as it came.
-        eprintln!("{}", crate::declared::controls_escaped(&line));
+        // and kept escaped, so they can't turn into lines of this node's
+        // own; the line is matched as it came.
+        let escaped = crate::declared::controls_escaped(&line);
+        eprintln!("{escaped}");
         if refused.is_none() && TURNED_AWAY.iter().any(|away| line.contains(away)) {
-            refused = Some(line);
+            refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
-            gone = Some(line);
+            gone = Some(escaped);
         }
     }
     refused.map(Said::TurnedAway).or(gone.map(Said::Gone))
