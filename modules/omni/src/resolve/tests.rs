@@ -96,6 +96,17 @@ fn an_answer_to_an_ask_runs_send_as_a_proposal_before_any_word_typed() {
 }
 
 #[test]
+fn watching_the_flumen_runs_myceliums_watch() {
+    // The help test reads the table back, so only this pins the command
+    // itself: a misspelt word in the route would fail here.
+    assert_eq!(
+        planned("flumen watch"),
+        runs("mycelium watch", "watch"),
+        "watching the flumen ran something other than mycelium's watch"
+    );
+}
+
+#[test]
 fn the_shared_flags_before_the_action_are_passed_on() {
     assert_eq!(
         planned("--json cell --color never list ABC"),

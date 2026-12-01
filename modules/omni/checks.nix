@@ -12,8 +12,9 @@
   # omni's tests run as it builds: core's table reads, a table whose words
   # would name two things is refused, every action routes to its command
   # with every word after it, an answer to an ask runs mycelium's send
-  # with --proposes ahead of any word typed, help after an action alone is
-  # omni's, a flag before the action that would seem to hold is refused,
-  # and each action answers help under its part saying what it runs.
+  # with --proposes ahead of any word typed, watching the flumen runs
+  # mycelium's watch, help after an action alone is omni's, a flag before
+  # the action that would seem to hold is refused, and each action answers
+  # help under its part saying what it runs.
   omni-routes-every-word = pkgs.callPackage ./package.nix { };
 }
