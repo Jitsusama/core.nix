@@ -354,28 +354,32 @@ pub fn held_on_main(folder: &Path) -> Vec<Held> {
     })
 }
 
-/// The list as `main` holds it, read with `git`, which gives what git
-/// printed: the folder's files where it holds a test's file, and the one
-/// file only where it holds none, so a main holding both is read once; a
-/// folder holding its note alone and no one file holds nothing. None where
-/// git shows neither; why it doesn't read where one of the folder's files
-/// is refused ([`held_in`]).
+/// The list as `main` holds it, read with `git`, kept where merge-net's
+/// `kept_at` decides: the folder's files where it holds a test's file, and
+/// the one file only where it holds none; a folder with neither holds
+/// nothing. None where main has neither; why it doesn't read where the one
+/// file doesn't show or a file of the folder's is refused ([`held_in`]).
 fn listed(git: &dyn Fn(&[&str]) -> Option<String>, main: &str) -> Option<Result<String, String>> {
     let folder = format!("{FOLDER}/");
-    let paths = git(&["ls-tree", "--name-only", main, &folder])?;
-    let files: Vec<(&str, &str)> = paths
+    // One listing of both places, asked of the whole tree so a run from a
+    // subfolder still finds them. Only a .json is a test's file: a stray
+    // one, an editor's swap file or a .gitkeep, mustn't make the folder win.
+    let asked = ["ls-tree", "--name-only", "--full-tree", main];
+    let listed = git(&[&asked[..], &[QUARANTINE, &folder]].concat())?;
+    let files: Vec<(&str, &str)> = listed
         .lines()
-        .map(|path| (path, path.strip_prefix(&folder).unwrap_or(path)))
-        // Only a .json is a test's file: a stray one, an editor's swap file
-        // or a .gitkeep, mustn't make an empty folder win over the one file.
+        .filter_map(|path| Some((path, path.strip_prefix(&folder)?)))
         .filter(|(_, name)| name.ends_with(".json"))
         .collect();
     if files.is_empty() {
-        let shown = git(&["show", &format!("{main}:{QUARANTINE}")]);
-        // The folder, its note alone, stands before its first test's file
-        // and after its last, so once the one file is gone it holds none.
-        let empty = (!paths.trim().is_empty()).then(|| "[]".to_owned());
-        return shown.or(empty).map(Ok);
+        if listed.lines().any(|path| path == QUARANTINE) {
+            let shown = git(&["show", &format!("{main}:{QUARANTINE}")]);
+            return Some(shown.ok_or_else(|| format!("{QUARANTINE} doesn't show")));
+        }
+        // The folder with no test's file stands before its first and after
+        // its last, so once the one file is gone it holds none.
+        let folder_stands = listed.lines().any(|path| path.starts_with(&folder));
+        return folder_stands.then(|| Ok("[]".to_owned()));
     }
     let mut list = Vec::new();
     for (path, name) in files {

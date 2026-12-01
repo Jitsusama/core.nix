@@ -60,6 +60,8 @@ case "$1" in
           *) exit 1 ;;
         esac ;;
       ls-files) ;;
+      ls-tree)
+        if [ -e "$STAND_IN/quarantine.json" ]; then echo tools/merge-net/quarantine.json; fi ;;
       rev-parse)
         if [ "$4" = --verify ]; then
           commit="${5%%^*}"

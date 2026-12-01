@@ -41,7 +41,9 @@ let
     # was, and the file for each test it's in now.
     "tools/merge-net/quarantine.json"
     "tools/merge-net/quarantine/*.json"
-    "tools/merge-net/quarantine-planted/*.json"
+    # Planted wrong for the check that holds the list to its shape.
+    "tools/merge-net/quarantine-planted/quarantine.json"
+    "tools/merge-net/quarantine-planted/quarantine/*.json"
   ];
 in
 {

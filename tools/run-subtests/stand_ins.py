@@ -88,15 +88,19 @@ sys.exit(int(os.environ.get("STAND_IN_OFFLOAD_STATUS", "0")))
 
 # A stand-in for git: origin main's quarantine list is the one file
 # STAND_IN_QUARANTINE names, and its folder, a file for each test, the one
-# STAND_IN_QUARANTINE_FOLDER names; without them main has neither.
+# STAND_IN_QUARANTINE_FOLDER names; without them main has neither. It lists
+# both only asked of the whole tree, as a run from a subfolder must ask.
 GIT = """
 import os, sys
 listed = os.environ.get("STAND_IN_QUARANTINE")
 folder = os.environ.get("STAND_IN_QUARANTINE_FOLDER")
 main = "refs/remotes/origin/main"
+file = "tools/merge-net/quarantine.json"
 kept = "tools/merge-net/quarantine/"
 asked = sys.argv[3:]
-if asked == ["ls-tree", "--name-only", main, kept]:
+if asked == ["ls-tree", "--name-only", "--full-tree", main, file, kept]:
+    if listed:
+        print(file)
     for name in sorted(os.listdir(folder)) if folder else []:
         print(kept + name)
     sys.exit(0)

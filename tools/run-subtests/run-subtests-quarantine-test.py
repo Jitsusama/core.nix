@@ -67,18 +67,26 @@ def test_mains_folder_is_read_alone_and_holds_a_test_only_in_its_own_file(
     (folder / "vm-desktop-x.json").write_text(
         json.dumps([{"test": "vm-desktop-x", "reason": "failed then passed", "owner_pr": 7}])
     )
-    # An entry hidden in another test's file, and a test's file naming another.
-    (folder / "vm-desktop-z.json").write_text(json.dumps([{"test": "vm-desktop-w"}]))
-    (folder / "vm-desktop-v.json").write_text(json.dumps([{"test": "vm-desktop-u"}]))
-
     assert tool.main(["--there", "vm-desktop-x", "launcher"]) == 0
     assert tool.main(["--there", "vm-desktop-y", "launcher"]) == 1, "the one file was read too"
-    assert tool.main(["--there", "vm-desktop-w", "launcher"]) == 1, "a hidden entry excused"
-    assert tool.main(["--there", "vm-desktop-v", "launcher"]) == 1, "a misnamed file excused"
-
     said = capsys.readouterr().err
     assert "main quarantines it (failed then passed; #7 owns it)" in said
-    assert "quarantine/vm-desktop-v.json on main holds another test's entry or none" in said
+
+    # Each file the net refuses leaves the list unread, as the net then holds
+    # none: an entry hidden in another test's file, a file holding none, a
+    # name no test can have, and one that isn't JSON.
+    for name, text in [
+        ("vm-desktop-z.json", json.dumps([{"test": "vm-desktop-x"}])),
+        ("vm-desktop-z.json", "[]"),
+        (".vm-desktop-z.json", json.dumps([{"test": ".vm-desktop-z"}])),
+        ("vm-desktop-z.json", "{"),
+    ]:
+        refused = folder / name
+        refused.write_text(text)
+        assert tool.main(["--there", "vm-desktop-x", "launcher"]) == 1, f"{name} {text} read"
+        said = capsys.readouterr().err
+        assert f"quarantine/{name} on main" in said, said
+        refused.unlink()
 
 
 @pytest.mark.usefixtures("stand_in")

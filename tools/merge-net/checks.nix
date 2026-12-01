@@ -1,15 +1,11 @@
 # The checks of merge-net, which checks.nix gathers with every other folder's.
 {
-  holds,
   lib,
   onLinux,
   passesClippy,
   pkgs,
   ...
 }:
-let
-  quarantine = import ./quarantine.nix { inherit lib; };
-in
 {
   # clippy finds nothing in merge-net, its tests included.
   merge-net-passes-clippy = passesClippy "merge-net-passes-clippy" (
@@ -18,59 +14,38 @@ in
 
   # Each file of the net's quarantine list is named for its test and holds
   # that test's entries alone, and at least one, since every reader refuses
-  # the whole list over one that doesn't (quarantine.nix). Each wrong shape
-  # is planted and must be named, and the planted folder's note passed over.
+  # the whole list over one that doesn't, and the one file holds none beside
+  # them (quarantine-holds.py). It reads the files as it builds, so one that
+  # isn't JSON is named rather than stopping the evaluation of every check.
+  # Each wrong shape is planted and must be named, and the planted folder's
+  # note and its one good file passed over.
   the-quarantine-holds-one-test-a-file =
     let
-      wrong = quarantine.folder ./quarantine;
+      held = "${pkgs.python3.interpreter} ${./quarantine-holds.py}";
+      # The one file is gone once every entry is in the folder.
+      kept = if builtins.pathExists ./quarantine.json then ./quarantine.json else "/none";
+      planted = ./quarantine-planted;
       named = "isn't named for a test, <test>.json";
-      cases = [
-        {
-          said = quarantine.file "vm-a.json" [
-            { test = "vm-a"; }
-            {
-              test = "vm-a";
-              subtests = [ "test_x" ];
-            }
-          ];
-          want = [ ];
-        }
-        {
-          said = quarantine.file "vm-b.json" [ { test = "vm-c"; } ];
-          want = [ "vm-b.json holds an entry for \"vm-c\", not vm-b" ];
-        }
-        {
-          said = quarantine.file "vm-b.json" [
-            { test = "vm-b"; }
-            { reason = "r"; }
-          ];
-          want = [ "vm-b.json holds an entry for null, not vm-b" ];
-        }
-        {
-          said = quarantine.file "vm-b.json" [ ];
-          want = [ "vm-b.json holds no entry: a test taken off has no file" ];
-        }
-        {
-          said = quarantine.file ".vm-b.json" [ { test = ".vm-b"; } ];
-          want = [ ".vm-b.json ${named}" ];
-        }
-        {
-          said = quarantine.file "vm-b" [ { test = "vm-b"; } ];
-          want = [ "vm-b ${named}" ];
-        }
-        {
-          said = quarantine.folder ./quarantine-planted;
-          want = [ "vm-c.json holds an entry for \"vm-a\", not vm-c" ];
-        }
-      ];
-      missed = lib.filter (case: case.said != case.want) cases;
-      said = map (
-        case: "a planted case read ${builtins.toJSON case.said}, not ${builtins.toJSON case.want}"
-      ) missed;
+      want = pkgs.writeText "planted-said" (
+        lib.concatLines [
+          ".vm-h.json ${named}"
+          "vm+j.json ${named}"
+          "vm-b.json holds an entry for \"vm-c\", not vm-b"
+          "vm-d.json holds no entry: a test taken off has no file"
+          "vm-e.json doesn't parse as JSON, at line 2 column 1"
+          "vm-f.json isn't a list"
+          "vm-g.json holds an entry for null, not vm-g"
+          "vm-i ${named}"
+          "quarantine.json still holds entries beside the folder's, so no reader holds them"
+        ]
+      );
     in
-    holds "the-quarantine-holds-one-test-a-file" (lib.concatStringsSep "\n" (wrong ++ said)) (
-      wrong == [ ] && missed == [ ]
-    );
+    pkgs.runCommandLocal "the-quarantine-holds-one-test-a-file" { } ''
+      ${held} ${./quarantine} ${kept}
+      if ${held} ${planted}/quarantine ${planted}/quarantine.json > said; then exit 1; fi
+      diff ${want} said
+      touch $out
+    '';
 }
 # merge-net reads a process's start from /proc, which only Linux has.
 // onLinux {

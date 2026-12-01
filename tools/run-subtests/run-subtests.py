@@ -493,43 +493,66 @@ def say_pictures(out: Path, check: str) -> None:
 def quarantined(flake: str, check: str) -> list[dict[str, object]]:
     """Give origin main's quarantine entries for the check, none when it holds none.
 
-    A gallery, `vm-a.gallery`, is held with its test. Where the list's
-    folder on main holds a test's file, only this test's own file there is
-    read, and the one file it was only where it holds none, so a main
-    holding both is read once. A
-    repository without the list, or without git, quarantines nothing, and a
-    list that doesn't read, or a test's file holding another test's entry or
-    none, is said so and quarantines nothing either.
+    A gallery, `vm-a.gallery`, is held with its test. The list is read where
+    merge-net's quarantine.rs reads it: where the list's folder on main
+    holds a test's file, every file there, and the one file it was only
+    where it holds none, so a main holding both is read once. A repository
+    without the list, or without git, quarantines nothing, and a list that
+    doesn't read, or any test's file the net would refuse, is said so and
+    quarantines nothing either, as the net then holds none.
     """
     folder = "." if ":" in flake else flake
     test = check.split(".", maxsplit=1)[0]
-    kept = main_says(folder, "ls-tree", "--name-only", MAIN, f"{FOLDER}/")
-    if kept is None:
+    # One listing of both places, asked of the whole tree so a run from a
+    # subfolder still finds them.
+    listed = main_says(
+        folder, "ls-tree", "--name-only", "--full-tree", MAIN, QUARANTINE, f"{FOLDER}/"
+    )
+    if listed is None:
         return []
     # Only a .json is a test's file, so a stray file can't make the folder win.
-    files = [line for line in kept.splitlines() if line.endswith(".json")]
-    path = f"{FOLDER}/{test}.json" if files else QUARANTINE
-    if files and path not in files:
+    lines = listed.splitlines()
+    files = [line for line in lines if line.startswith(f"{FOLDER}/") and line.endswith(".json")]
+    paths = files or [QUARANTINE]
+    if not files and QUARANTINE not in lines:
         return []
-    shown = main_says(folder, "show", f"{MAIN}:{path}")
-    if shown is None:
-        return []
-    try:
-        entries: object = json.loads(shown)
-    except json.JSONDecodeError as error:
-        print(f"run-subtests: {path} on main doesn't read: {error}", file=sys.stderr)
-        return []
-    if path != QUARANTINE and not own(entries, test):
-        print(
-            f"run-subtests: {path} on main holds another test's entry or none, so holds nothing",
-            file=sys.stderr,
-        )
-        return []
+    entries: list[object] = []
+    for path in paths:
+        shown = main_says(folder, "show", f"{MAIN}:{path}")
+        if shown is None:
+            print(f"run-subtests: {path} on main doesn't show", file=sys.stderr)
+            return []
+        try:
+            held: object = json.loads(shown)
+        except json.JSONDecodeError as error:
+            print(f"run-subtests: {path} on main doesn't read: {error}", file=sys.stderr)
+            return []
+        if path != QUARANTINE and not own(held, test_of(path)):
+            print(
+                f"run-subtests: {path} on main isn't named for its own entries, "
+                "or holds none, so the list holds nothing",
+                file=sys.stderr,
+            )
+            return []
+        entries.extend(held if isinstance(held, list) else [])
     return [
         cast("dict[str, object]", entry)
-        for entry in (entries if isinstance(entries, list) else [])
+        for entry in entries
         if isinstance(entry, dict) and entry.get("test") == test
     ]
+
+
+def test_of(path: str) -> str | None:
+    """Give the test a folder's file is for, or none where its name can't be one.
+
+    As merge-net's quarantine.rs names them: `<test>.json`, for a test whose
+    name is neither empty, starts with `.` nor holds `/`.
+    """
+    name = path.removeprefix(f"{FOLDER}/")
+    test = name.removesuffix(".json")
+    if test == name or not test or test.startswith(".") or "/" in test:
+        return None
+    return test
 
 
 def main_says(folder: str, *asked: str) -> str | None:
@@ -548,10 +571,11 @@ def main_says(folder: str, *asked: str) -> str | None:
     return said.stdout if said.returncode == 0 else None
 
 
-def own(entries: object, test: str) -> bool:
+def own(entries: object, test: str | None) -> bool:
     """Say whether a test's file holds its entries alone, and at least one."""
     return (
-        isinstance(entries, list)
+        test is not None
+        and isinstance(entries, list)
         and bool(entries)
         and all(isinstance(entry, dict) and entry.get("test") == test for entry in entries)
     )

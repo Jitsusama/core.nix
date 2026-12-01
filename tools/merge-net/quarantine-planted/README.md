@@ -1,7 +1,7 @@
 # Planted Quarantine Files
 
-A folder laid out as the net's quarantine list is, a file for each test, which
-the-quarantine-holds-one-test-a-file reads in place of the real one
-(`../quarantine.nix`). `vm-a.json` holds its own test's entry and is passed
-over; `vm-c.json` holds vm-a's, and must be named. This note, as the real
-folder's is, is read as no test's file.
+The net's quarantine list laid out wrong in every way it can be, which
+the-quarantine-holds-one-test-a-file reads with `../quarantine-holds.py` beside
+the real one. `quarantine/` holds a test's files, a file for each wrong shape
+and one good one, and `quarantine.json` is the one file the list was, still
+holding an entry beside them, which must be named too.

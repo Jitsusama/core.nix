@@ -57,9 +57,9 @@ before adding a test.
   exceptions are a rule's waiting folder, read whole by
   `tests/rules/waiting.nix`, `check-descriptions/`, read whole by
   `tests/repository/descriptions.nix`, and the net's quarantine list in
-  `tools/merge-net/quarantine/`, read whole by `tools/merge-net/quarantine.nix`
-  and the tools that hold tests to it, for the reason `docs/architecture.md`
-  gives.
+  `tools/merge-net/quarantine/`, read whole by
+  `tools/merge-net/quarantine-holds.py` and the tools that hold tests to it,
+  for the reason `docs/architecture.md` gives.
 - A file that needs a flake input, or core's own modules, takes them by name
   as an outer function, `{ wallpapers }: { pkgs, ... }: { ... }`, and
   `flake.nix` gives them through `moduleFrom`, so the result can be imported

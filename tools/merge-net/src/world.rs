@@ -389,26 +389,30 @@ impl Real {
             .args(arguments))
     }
 
-    /// The quarantine list at `commit`, empty where it doesn't read.
+    /// The quarantine list at `commit`, empty where it doesn't read, which
+    /// it says, so a list read as holding nothing is never silent.
     fn listed_at(&self, commit: &str) -> Value {
-        crate::quarantine::at(&|arguments| self.git(arguments), commit)
-            .unwrap_or_else(|_| json!([]))
+        crate::quarantine::at(&|arguments| self.git(arguments), commit).unwrap_or_else(|why| {
+            eprintln!(
+                "merge-net: the quarantine list at {commit} doesn't read, so none is held: {why}"
+            );
+            json!([])
+        })
     }
 
     /// Where `test`'s entries are written, in the checkout and as git names
-    /// it: its own file where the folder is read (quarantine.rs), and the
-    /// one file while it stands and the folder holds no test's file, or
-    /// there's no folder. A test whose name can't be a file of the
-    /// folder's, one starting with `.` or holding `/`, is refused rather
-    /// than written where no reader looks.
+    /// it: where the checkout's commit keeps the list, as every reader
+    /// decides it from git's tree (quarantine.rs `kept_at`), never from the
+    /// disk, where an untracked leftover would send it elsewhere. That's
+    /// its own file once the folder holds a test's file or the one file is
+    /// gone, and the one file while it stands and the folder holds none. A
+    /// test whose name can't be a file of the folder's, one starting with
+    /// `.` or holding `/`, is refused rather than written where no reader
+    /// looks.
     fn listing_file(&self, test: &str) -> Result<(PathBuf, String), String> {
+        use crate::quarantine::{Kept, kept_at};
         let folder = self.checkout().join(crate::quarantine::FOLDER);
-        let tested = std::fs::read_dir(&folder).is_ok_and(|mut files| {
-            let json =
-                |file: std::fs::DirEntry| file.file_name().to_string_lossy().ends_with(".json");
-            files.any(|file| file.is_ok_and(json))
-        });
-        if !folder.is_dir() || (!tested && self.checkout().join(QUARANTINE).exists()) {
+        if let Kept::File | Kept::Neither = kept_at(&|arguments| self.git(arguments), "HEAD")? {
             return Ok((self.checkout().join(QUARANTINE), QUARANTINE.to_owned()));
         }
         let name = format!("{test}.json");
@@ -2562,11 +2566,18 @@ mod tests {
             "a folder holding its note alone hid the one file"
         );
         net.git(&["reset", "-q", "--hard", "origin/main"]).unwrap();
+        // A leftover no commit holds, which the writer mustn't go by.
+        let leftover = net
+            .checkout()
+            .join(crate::quarantine::FOLDER)
+            .join("vm-z.json");
+        fs::write(&leftover, r#"[{"test": "vm-z"}]"#).unwrap();
         assert_eq!(
             net.listing_file("vm-b").unwrap().1,
             QUARANTINE,
             "a listing went to a folder holding no test's file while the one file stood"
         );
+        fs::remove_file(&leftover).unwrap();
         let a = folder.join("vm-a.json");
         let held = r#"[{"test": "vm-a", "owner_pr": 1, "subtests": ["test_x"]}]"#;
         let head = merged(&|| fs::write(&a, held).unwrap(), 21);
@@ -2597,6 +2608,22 @@ mod tests {
             net.unlisted_by("vm-a", &failing, &head),
             Some(22),
             "the merge that took a test's file off wasn't found"
+        );
+        assert_eq!(
+            tests_in(&net.listed_at(&head)),
+            ["old"],
+            "the folder's last test's file gone, the one file beside it wasn't read"
+        );
+        let head = merged(&|| fs::remove_file(main.join(QUARANTINE)).unwrap(), 23);
+        assert!(
+            tests_in(&net.listed_at(&head)).is_empty(),
+            "a folder holding its note alone, the one file gone, didn't read as empty"
+        );
+        net.git(&["reset", "-q", "--hard", "origin/main"]).unwrap();
+        assert_eq!(
+            net.listing_file("vm-b").unwrap().1,
+            "tools/merge-net/quarantine/vm-b.json",
+            "with the one file gone, a listing wasn't written to its test's own file"
         );
         fs::remove_dir_all(&root).unwrap();
     }

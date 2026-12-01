@@ -522,10 +522,14 @@ fn a_tree_without_main_holds_nothing() {
 /// under a folder asked for.
 fn shown<'a>(files: &'a [(&'a str, &'a str)]) -> impl Fn(&[&str]) -> Option<String> + 'a {
     move |arguments: &[&str]| match arguments {
-        ["ls-tree", "--name-only", _, folder] => Some(
+        ["ls-tree", "--name-only", "--full-tree", _, asked @ ..] => Some(
             files
                 .iter()
-                .filter(|(path, _)| path.starts_with(folder))
+                .filter(|(path, _)| {
+                    asked
+                        .iter()
+                        .any(|one| path == one || (one.ends_with('/') && path.starts_with(one)))
+                })
                 .map(|(path, _)| *path)
                 .collect::<Vec<_>>()
                 .join("\n"),
@@ -592,6 +596,10 @@ fn the_folder_is_read_alone_wherever_main_has_it() {
             ("tools/merge-net/quarantine/.b.json", r#"[{"test": ".b"}]"#),
             "isn't named",
         ),
+        (
+            ("tools/merge-net/quarantine/vm-b.json", "{"),
+            "isn't a list",
+        ),
     ] {
         let files = [a, refused];
         let said = listed(&shown(&files), "main")
@@ -599,6 +607,28 @@ fn the_folder_is_read_alone_wherever_main_has_it() {
             .unwrap_err();
         assert!(said.contains(why), "{}: {said}", refused.0);
     }
+    // A stray file, not a .json, is no test's, so it neither wins nor is read.
+    let stray = ("tools/merge-net/quarantine/vm-b", r#"[{"test": "vm-c"}]"#);
+    assert_eq!(tests(&[a, stray]), ["vm-a"], "a stray file was read");
+    assert_eq!(
+        tests(&[old, note, stray]),
+        ["vm-old"],
+        "a stray file hid the file"
+    );
+    assert!(
+        listed(&shown(&[]), "main").is_none(),
+        "a main holding neither read as a list"
+    );
+    let kept = [old, note];
+    let listing = shown(&kept);
+    let unshown = |arguments: &[&str]| match arguments {
+        ["show", _] => None,
+        _ => listing(arguments),
+    };
+    assert!(
+        listed(&unshown, "main").expect("nothing listed").is_err(),
+        "the one file listed but not shown read as a list holding nothing"
+    );
 }
 
 #[test]
