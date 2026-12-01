@@ -37,7 +37,11 @@ fn the_controllers_are_the_objects_with_an_nvme_controller_each_with_its_drives_
         },
         "/org/freedesktop/UDisks2/drives/two": {
             CONTROLLER: {"State": {"type": "s", "data": "live"}},
-            DRIVE: {"Serial": {"type": "s", "data": "SERIAL-TWO"}},
+            DRIVE: {"Serial": {"type": "s", "data": "SERIAL\nTWO"}},
+        },
+        "/org/freedesktop/UDisks2/drives/three": {
+            CONTROLLER: {"SmartUpdated": {"type": "t", "data": NOW}},
+            DRIVE: {"Serial": {"type": "s", "data": " "}},
         },
         "/org/freedesktop/UDisks2/drives/usb": {
             DRIVE: {"Serial": {"type": "s", "data": "SERIAL-USB"}},
@@ -55,12 +59,18 @@ fn the_controllers_are_the_objects_with_an_nvme_controller_each_with_its_drives_
                 NOW
             ),
             (
+                "/org/freedesktop/UDisks2/drives/three".to_owned(),
+                "/org/freedesktop/UDisks2/drives/three".to_owned(),
+                NOW
+            ),
+            (
                 "/org/freedesktop/UDisks2/drives/two".to_owned(),
-                "SERIAL-TWO".to_owned(),
+                "SERIAL TWO".to_owned(),
                 0
             )
         ],
         "a drive with no NVMe controller, or no drive at all, was read as one, \
+         a blank serial wasn't its path, a serial's line break was kept, \
          or a log's time unsaid wasn't read as never"
     );
     assert!(
@@ -277,7 +287,7 @@ fn a_drive_new_since_a_day_ago_or_one_saying_less_written_leaves_the_day_unread(
 fn what_is_kept_is_the_last_days_readings_and_this_hours_and_no_torn_line() {
     let drives = [drive(SERIAL, 10.0, 9)];
     let before = [
-        kept(NOW - DAY_TO - 1, &[(SERIAL, 1)]),
+        kept(NOW - KEPT_FOR - 1, &[(SERIAL, 1)]),
         "{\"at\": torn\n".to_owned(),
         kept(NOW - DAY, &[(SERIAL, 2)]),
     ]
@@ -286,6 +296,40 @@ fn what_is_kept_is_the_last_days_readings_and_this_hours_and_no_torn_line() {
     assert_eq!(
         keep,
         [kept(NOW - DAY, &[(SERIAL, 2)]), kept(NOW, &[(SERIAL, 9)])].concat(),
-        "a reading past 25 hours or a torn line was kept"
+        "a reading past 26 hours or a torn line was kept"
+    );
+}
+
+#[test]
+fn a_reading_a_day_before_a_log_read_late_is_kept_until_it_is_judged() {
+    let read = NOW - 1800;
+    let drives = [Drive {
+        updated: read,
+        ..drive(SERIAL, 10.0, 1_200_000_000_000)
+    }];
+    let before = kept(read - DAY_TO, &[(SERIAL, 0)]);
+    let ([_, written], keep) = judged(Some(&drives), &before, NOW);
+    assert!(
+        written.target.is_some(),
+        "a reading 25 hours before the log was read wasn't judged: {}",
+        written.says
+    );
+    assert!(
+        keep.starts_with(&before),
+        "a reading still to be judged against was dropped: {keep}"
+    );
+}
+
+#[test]
+fn a_kept_file_that_cant_be_read_is_left_as_it_is() {
+    let folder = tempfile::tempdir().expect("a scratch folder");
+    let file = folder.path().join(KEPT);
+    let torn = b"{\"at\": 1, \"written\": {\xff}}\n";
+    fs::write(&file, torn).expect("a kept file that isn't text");
+    let _ = hour(folder.path(), NOW, true);
+    assert_eq!(
+        fs::read(&file).expect("the kept file"),
+        torn,
+        "a kept file that couldn't be read was written over"
     );
 }

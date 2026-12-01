@@ -13,6 +13,8 @@
 //! A reading is dated when UDisks2 last read the drive's log, which it
 //! keeps between reads, and one whose log is an hour old is unread too.
 
+use crate::card::one_line;
+use crate::whole::write_whole;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
@@ -61,10 +63,16 @@ const WORN_SAYS: &str = "% of its rated life the most worn drive says it has use
 const WRITTEN_SAYS: &str = "TB written to the drives in the last day";
 
 /// How old a drive's health log may be, in seconds, before the drives
-/// read as unread: UDisks2 hands back the log it last read, which its
-/// reference says it reads again on a uevent or the drive's own notice,
-/// and says when in `SmartUpdated`, 0 where it never has.
+/// read as unread: UDisks2 hands back the log it last read and says when
+/// in `SmartUpdated`, 0 where it never has. One laptop's read it again
+/// every 600 s through 1 December's afternoon, so an hour is six reads
+/// missed.
 const FRESH_WITHIN: i64 = 3600;
+
+/// How old a kept reading may be and still be judged: a day's writes are
+/// judged from when the oldest log was read, up to `FRESH_WITHIN` before
+/// the hour, against a reading up to `DAY_TO` before that.
+const KEPT_FOR: i64 = DAY_TO + FRESH_WITHIN;
 
 /// One drive's health, as its log says it: its serial, the share of its
 /// life used, the bytes ever written to it and when UDisks2 read the log.
@@ -82,20 +90,22 @@ pub struct Drive {
 #[must_use]
 pub fn hour(folder: &Path, now: i64, keeps: bool) -> [Measure; 2] {
     let file = folder.join(KEPT);
-    let kept = match fs::read_to_string(&file) {
-        Ok(kept) => kept,
+    let (kept, keeps) = match fs::read_to_string(&file) {
+        Ok(kept) => (kept, keeps),
         // None kept yet, as in the first hour: the day reads unread.
-        Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
+        Err(e) if e.kind() == ErrorKind::NotFound => (String::new(), keeps),
+        // Kept but unreadable: judged as a first hour is, and left as it
+        // is, so the day's readings aren't written over with this one's.
         Err(e) => {
-            eprintln!("cadence: reading the drives' kept reading: {e}");
-            String::new()
+            eprintln!("cadence: reading the drives' kept reading, so keeping none: {e}");
+            (String::new(), false)
         }
     };
     let (measures, keep) = judged(read().as_deref(), &kept, now);
     if !keeps {
         return measures;
     }
-    if let Err(e) = fs::write(&file, keep) {
+    if let Err(e) = write_whole(&file, &keep) {
         eprintln!("cadence: keeping the drives' reading: {e}");
     }
     measures
@@ -129,8 +139,9 @@ fn busctl(call: &[&str]) -> Option<String> {
 }
 
 /// Each object with an NVMe controller in UDisks2's managed objects, by
-/// its path, with its drive's serial and when its log was last read, 0
-/// where it doesn't say.
+/// its path, with its drive's serial on one line, or its path where the
+/// serial is unsaid or blank so two drives aren't kept as one, and when
+/// its log was last read, 0 where it doesn't say.
 #[must_use]
 pub fn controllers(objects: &str) -> Vec<(String, String, i64)> {
     let Ok(said) = serde_json::from_str::<Value>(objects) else {
@@ -143,10 +154,13 @@ pub fn controllers(objects: &str) -> Vec<(String, String, i64)> {
         .iter()
         .filter(|(_, faces)| faces.get(CONTROLLER).is_some())
         .map(|(path, faces)| {
-            let serial = faces[DRIVE]["Serial"]["data"].as_str().unwrap_or(path);
+            let serial = faces[DRIVE]["Serial"]["data"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(path);
             let updated = faces[CONTROLLER]["SmartUpdated"]["data"].as_i64();
             // Unsaid reads as never updated, so the drives read as unread.
-            (path.clone(), serial.to_owned(), updated.unwrap_or(0))
+            (path.clone(), one_line(serial), updated.unwrap_or(0))
         })
         .collect()
 }
@@ -167,11 +181,11 @@ pub fn health(said: &str, serial: String, updated: i64) -> Option<Drive> {
 
 /// The two measures from `drives`, none where they couldn't be read or a
 /// log is an hour old, and what to keep: the readings in `kept` a later
-/// hour may still judge a day against, at most 25 hours old now, with
+/// hour may still judge a day against, at most `KEPT_FOR` old now, with
 /// this hour's after them, dated when its oldest log was read.
 #[must_use]
 pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], String) {
-    let within = |r: &Reading| r.at >= now - DAY_TO;
+    let within = |r: &Reading| r.at >= now - KEPT_FOR;
     let mut readings: Vec<Reading> = kept
         .lines()
         .filter_map(Reading::from_line)
