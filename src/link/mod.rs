@@ -5560,6 +5560,45 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_word_said_after_a_moved_lease_goes_within_the_pace() {
+        // Proves the first word a session says once its moved leases went
+        // goes at once, and the word after that on the pace. A lease taken
+        // before its word is written, or read before a kept reading has
+        // seen the word, goes with the word before; the new word must not
+        // then wait ten seconds while the lease stands beside the old.
+        let skiff = Memory::default();
+        let step = |step: &str| json!({"session": "16V6F4", "step": step});
+        skiff.start_here("16V6F4", step("reading"), true);
+        let (_skiff_end, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        skiff.hold_here(
+            "16V6F4",
+            json!({"session": "16V6F4", "leases": [{"kind": "change", "subject": "a"}]}),
+        );
+        heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let leased_at = tokio::time::Instant::now();
+
+        skiff.start_here("16V6F4", step("editing"), true);
+        let said = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let said_at = tokio::time::Instant::now();
+        skiff.start_here("16V6F4", step("testing"), true);
+        heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let next_at = tokio::time::Instant::now();
+
+        assert!(
+            said_at < leased_at + paced::PACE,
+            "the word after the lease waited on the pace"
+        );
+        assert!(
+            matches!(said.last(), Some(Frame::Presence { body, .. }) if body["step"] == "editing"),
+            "the word said after the lease went: {said:?}"
+        );
+        assert!(
+            next_at >= said_at + paced::PACE,
+            "the word after that went before its pace"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_moved_group_goes_within_the_pace() {
         // Proves a session that joined a group goes again at once, within
         // the pace of its last send, since far ends route messages by its
