@@ -14,8 +14,10 @@
 //!   speaks of the drive alone: the commands and builds are kept to the
 //!   efficient cores, so idle CPUs elsewhere are no room of theirs, and
 //!   pi itself, held to no cores, slowing Joel shows in the first line.
-//! - The drive slow: minutes the drive itself, never a layer over it, took
-//!   over 3 ms a read on average, among minutes busy enough to tell.
+//! - The drive slow: of the minutes busy enough to tell, the share in
+//!   which the drive itself, never a layer over it, took over 3 ms a read
+//!   on average. One slow minute never trips it (16V6F4's ruling, 30
+//!   November): where it alone would, the hour is unread.
 //!
 //! The memory left is no longer judged: it forecasts a hurt rather than
 //! being one. Joel's slices stalling on memory are in the first line, and
@@ -50,8 +52,18 @@ pub const SLOWED_TARGET: f64 = 0.0;
 /// in percent: under a fifth, from 61% on 30 November.
 pub const HELD_TARGET: f64 = 20.0;
 
-/// Slow minutes the drive may have in an hour: fewer than one in twenty.
-pub const DRIVE_TARGET: f64 = 2.0;
+/// The share of busy minutes the drive may be slow in, in percent: past
+/// when over one in twenty, so exactly one in twenty is within (16V6F4's
+/// ruling, 30 November, on J3CCRG's "slow in fewer than one minute in
+/// twenty"), judged among the minutes busy enough to tell rather than
+/// the whole hour, so a quiet hour can't hide slow minutes behind idle
+/// ones.
+pub const DRIVE_TARGET: f64 = 5.0;
+
+/// The fewest slow minutes that may pass the line: a single one never
+/// trips it, however few minutes were busy, while two of two do (16V6F4's
+/// ruling, 30 November).
+const DRIVE_FEWEST: usize = 2;
 
 /// Who watches Joel slowed and the drive: 16V6F4, which said yes on 30
 /// November.
@@ -391,10 +403,11 @@ fn held(watched: &[&Minute]) -> Measure {
     }
 }
 
-/// Busy minutes whose mean read on the drive itself passed `SLOW_MS`,
-/// with how many were busy and the slowest.
+/// The share of busy minutes whose mean read on the drive itself passed
+/// `SLOW_MS`, with how many were busy and slow and the slowest; unread
+/// when fewer than `DRIVE_FEWEST` slow minutes alone would pass it.
 fn drive(watched: &[&Minute]) -> Measure {
-    const SAYS: &str = "minutes the drive took over 3 ms a read, this hour";
+    const SAYS: &str = "% of busy minutes the drive took over 3 ms a read, this hour";
     let read = watched
         .iter()
         .filter(|m| m.drive_read >= m.seconds / 2.0)
@@ -414,12 +427,31 @@ fn drive(watched: &[&Minute]) -> Measure {
         let why = format!("no minute busy enough to tell, {BUSY_READS} reads or more");
         return unread(DRIVE, Class::Apps, SAYS, MACHINE_OWNER, &why);
     };
-    behind.push(format!("slowest {} ms a read", figure(slowest)));
+    behind.push(format!(
+        "{slow} slow, slowest {} ms a read",
+        figure(slowest)
+    ));
+    let minutes = |n: usize| f64::from(u32::try_from(n).unwrap_or(u32::MAX));
+    let now = percent(minutes(slow), minutes(busy.len()));
+    if slow < DRIVE_FEWEST && now > DRIVE_TARGET {
+        // A lone slow minute among few busy ones would pass the share by
+        // itself, which the ruling forbids, yet it witnesses the drive
+        // slow, so it can't close an ask as back within either.
+        let why = format!(
+            "{slow} slow of {} busy minutes, and one alone neither trips the line \
+             nor shows it back",
+            busy.len()
+        );
+        return Measure {
+            behind,
+            ..unread(DRIVE, Class::Apps, SAYS, MACHINE_OWNER, &why)
+        };
+    }
     Measure {
         key: DRIVE.to_owned(),
         class: Class::Apps,
         says: SAYS.to_owned(),
-        now: f64::from(u32::try_from(slow).unwrap_or(u32::MAX)),
+        now,
         target: Some(DRIVE_TARGET),
         owner: MACHINE_OWNER.to_owned(),
         behind,
