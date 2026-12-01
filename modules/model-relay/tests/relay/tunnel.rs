@@ -63,16 +63,18 @@ async fn a_request_whose_connection_was_reset_never_goes_on_one_opened_before() 
     let origin = resetting().await;
     let host = origin.address.to_string();
     let relay = Relay::start(&format!("https://{host}"), &origin.roots, 2);
-    // Both slots' connections open, the second behind the first's.
-    for _ in 0..2 {
+    // Both slots' connections kept, the second opened behind the first's,
+    // as one answered on the second says.
+    let opening = test_pace::Timed::start();
+    loop {
         let got = ask(&relay.socket, request(&host, "/echo", b"warm")).await;
         assert_eq!(got.status, StatusCode::CREATED, "a warming request");
-    }
-    let opening = test_pace::Timed::start();
-    while origin.connections.load(Ordering::SeqCst) < 2 {
+        if got.headers["x-origin-connection"] == "1" {
+            break;
+        }
         assert!(
             opening.within(LISTENS_WITHIN),
-            "the second slot's connection never opened: it {}",
+            "the second slot's connection never carried a request: it {}",
             opening.said(LISTENS_WITHIN)
         );
         tokio::time::sleep(LOOK_EVERY).await;
@@ -92,6 +94,9 @@ async fn a_request_whose_connection_was_reset_never_goes_on_one_opened_before() 
     drop(relay.said());
 }
 
+/// A pin, not a proof of this change: an answer's body streams outside
+/// the loop that sends again, so this fails only once the resend reaches
+/// an answer begun, which would send the origin a request it answered.
 #[tokio::test(flavor = "current_thread")]
 async fn an_answer_begun_when_its_connection_was_reset_is_not_sent_again() {
     let origin = resetting().await;

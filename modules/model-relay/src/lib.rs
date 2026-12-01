@@ -1352,12 +1352,19 @@ impl<S: Sender> Slot<S> {
     }
 
     /// Keeps `sender` as this connection's, counted by `tally`.
+    #[cfg(test)]
     fn keep(&self, number: u64, sender: S, tally: Arc<Tally>) -> Kept<S> {
+        self.keep_from(Instant::now(), number, sender, tally)
+    }
+
+    /// Keeps `sender` as `keep` does, as opened when its dial began, at
+    /// `opened`.
+    fn keep_from(&self, opened: Instant, number: u64, sender: S, tally: Arc<Tally>) -> Kept<S> {
         let kept = Kept {
             number,
             sender,
             tally,
-            opened: Instant::now(),
+            opened,
         };
         *self.open.lock().unwrap_or_else(PoisonError::into_inner) = Some(kept.clone());
         kept
@@ -2935,11 +2942,14 @@ impl Relay {
         let number = self.slots[at].next_number();
         let tally = Arc::new(Tally::of(at, number));
         let named = Named { at, number };
+        // Its dial's start, not its handshake's end, says when it opened,
+        // so one a reset lost a request beside is never taken as since.
+        let dialled = Instant::now();
         match self.connect(named).await {
             Ok((sender, tcp)) => {
-                let kept = self
-                    .probes
-                    .keep(named, &tcp, || self.slots[at].keep(number, sender, tally));
+                let kept = self.probes.keep(named, &tcp, || {
+                    self.slots[at].keep_from(dialled, number, sender, tally)
+                });
                 // The origin is back, so others may be opened behind.
                 *self.failed.lock().unwrap_or_else(PoisonError::into_inner) = None;
                 Ok(kept)
