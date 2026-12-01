@@ -267,26 +267,32 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
     // A lock bump past the take: the unit names BUMPED, whose closure holds
     // no TOOK, while the node runs TOOK, which its state folder's link
     // names. That's a take, not a stale unit, and not the bump running.
-    // TOOK's program leads on to NODE, which the starter runs in its place,
-    // so a node running NODE is that take too.
-    let starter = |pid: u32, unit: &str| {
+    // A third node's link names TOOK too, but its program there leads on to
+    // NODE, which the starter runs in its place, so a node running NODE is
+    // that take.
+    let starter = |pid: u32, unit: &str, folder: &str| {
         format!(
             "Id={unit}\nMainPID={pid}\nExecStart={{ path={STARTS}/bin/starts-its-link ; \
-             argv[]={STARTS}/bin/starts-its-link %S/mycelium {BUMPED} '' -- node ; \
+             argv[]={STARTS}/bin/starts-its-link {folder} {BUMPED} '' -- node ; \
              ignore_errors=no }}\nFragmentPath=/u/{unit}"
         )
     };
     let blocks = [
-        starter(41, "mycelium.service"),
-        starter(42, "mycelium-other.service"),
-        starter(44, "mycelium-leads.service"),
+        starter(41, "mycelium.service", "%S/mycelium"),
+        starter(42, "mycelium-other.service", "%S/mycelium"),
+        starter(44, "mycelium-leads.service", "%S/mycelium-leads"),
         shown("x.service", 43, &format!("{PINNED}/bin/x"), ""),
     ]
     .join("\n\n");
     let fragment = |path: &str| {
+        let folder = if path == "/u/mycelium-leads.service" {
+            "%S/mycelium-leads"
+        } else {
+            "%S/mycelium"
+        };
         path.starts_with("/u/mycelium").then(|| {
             format!(
-                "[Service]\nExecStart={STARTS}/bin/starts-its-link %S/mycelium {BUMPED} '' -- node\n"
+                "[Service]\nExecStart={STARTS}/bin/starts-its-link {folder} {BUMPED} '' -- node\n"
             )
         })
     };
@@ -303,9 +309,14 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
     let asked = std::cell::RefCell::new(Vec::new());
     let link = |state: &str| {
         asked.borrow_mut().push(state.to_owned());
+        let runs = if state == "%S/mycelium-leads" {
+            NODE
+        } else {
+            TOOK
+        };
         Some(Take {
             build: TOOK.to_owned(),
-            runs: NODE.to_owned(),
+            runs: runs.to_owned(),
         })
     };
     let read = judged(&blocks, fragment, process, closure, link);
@@ -330,7 +341,11 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
     );
     assert_eq!(
         *asked.borrow(),
-        vec!["%S/mycelium".to_owned(); 3],
+        vec![
+            "%S/mycelium".to_owned(),
+            "%S/mycelium".to_owned(),
+            "%S/mycelium-leads".to_owned()
+        ],
         "the link was read of another folder than the starter's, or of a unit with no starter"
     );
 }
@@ -419,7 +434,10 @@ fn a_starter_running_its_units_own_build_stays_named_though_its_link_names_it() 
             |_| None,
             |_| owned(&[BUMPED]),
             closure,
-            |_| Some(BUMPED.to_owned())
+            |_| Some(Take {
+                build: BUMPED.to_owned(),
+                runs: BUMPED.to_owned(),
+            })
         ),
         vec![service("mycelium.service", Runs::Named)],
         "a node running its unit's own build was read as a take"
@@ -445,6 +463,23 @@ fn a_take_is_read_from_the_state_folder_its_unit_gives_as_a_store_root_alone() {
         taken_link("%S/mycelium", Some(state)),
         Some(TOOK.to_owned()),
         "%S wasn't read as the state folder, or a store root wasn't taken"
+    );
+    // TOOK is made up, so its program leads nowhere: the take runs TOOK
+    // itself, as the starter would judge it no build at all.
+    assert_eq!(
+        take("%S/mycelium", Some(state)),
+        Some(Take {
+            build: TOOK.to_owned(),
+            runs: TOOK.to_owned(),
+        }),
+        "a take whose program leads nowhere wasn't read as running its own build"
+    );
+    std::fs::create_dir_all(root.path().join("bin")).expect("a bin folder");
+    std::fs::write(root.path().join("bin/mycelium"), "").expect("a program");
+    assert_eq!(
+        program_ends(state),
+        None,
+        "a program outside the store was read as ending in it"
     );
     assert_eq!(
         taken_link(&format!("{state}/mycelium"), None),

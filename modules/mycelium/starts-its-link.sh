@@ -47,13 +47,13 @@ starts-its-link  start a node as the build its link names
   Starts mycelium as the build links/mycelium in STATE
   names, or as OWN where it names none. A build on
   trial that starts twice is pointed back first. The
-  node's unit runs it. To go back from a take by hand,
-  stop the node, remove links/mycelium,
-  links/mycelium.was, links/mycelium.started and
-  links/mycelium.pointed-back, start it, and only then
-  remove links/mycelium.taken and links/mycelium.before,
-  the roots of the taken build and the one before it.
-  While a take key is set the node may take again.
+  node's unit runs it. To go back from a take by hand
+  and stay back, unset the take key and switch, stop
+  the node, remove links/mycelium, links/mycelium.was,
+  links/mycelium.started and links/mycelium.pointed-back,
+  start it, and only then remove links/mycelium.taken
+  and links/mycelium.before, the roots of the taken
+  build and the one before it.
 
 USAGE
   starts-its-link STATE OWN KEY -- WORDS...
