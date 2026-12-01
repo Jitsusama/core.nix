@@ -47,9 +47,8 @@ What the theme module gives a website, on every machine:
   `pixels-probe-holds-every-pixel` does, and `orphans-test.py` holds
   `orphans.js` to its, as `orphans-probe-finds-a-word-alone` does; every
   probe's test reads its pages in the one Chromium `probe_browser.py`
-  opens, and `gate-test.py`,
-  `layout-test.py` and `svgtext-test.py` read theirs in the tab it gives
-  at a desk's width.
+  opens, and `gate-test.py`, `layout-test.py` and `svgtext-test.py` read
+  theirs in the tab it gives at a desk's width.
   `checks.nix` holds their checks, apart from the theme's own, since they
   change with the probes.
 
