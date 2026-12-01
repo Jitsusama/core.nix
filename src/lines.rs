@@ -3,20 +3,53 @@
 //! said them, so the test reads each line as it was printed rather than
 //! the helper that made it.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 /// Writes `line` to stderr, keeping it for a test on this thread to read.
+/// Under test it goes where libtest captures what a test prints, shown
+/// only beside a failure.
 pub fn say(line: &str) {
     #[cfg(test)]
     SAID.with_borrow_mut(|said| said.push(line.to_owned()));
-    said_to(&mut io::stderr().lock(), line);
+    said_to(&mut log(), line);
 }
 
-/// Writes `line` and its newline to `log`. A log that can't be written
-/// loses the line rather than stopping what said it, since nowhere is left
-/// to say so and a node goes on while its journal is away.
+/// The node's log: stderr, which the journal keeps.
+#[cfg(not(test))]
+fn log() -> impl Write {
+    std::io::stderr().lock()
+}
+
+/// Under test, the log is what libtest captures, which `eprint!` reaches
+/// and a write to stderr's own handle gets past.
+#[cfg(test)]
+fn log() -> impl Write {
+    Captured
+}
+
+/// What libtest captures of a test's stderr.
+#[cfg(test)]
+struct Captured;
+
+#[cfg(test)]
+impl Write for Captured {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        eprint!("{}", String::from_utf8_lossy(bytes));
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Writes `line` and its newline to `log` together, so no other writer
+/// sharing it lands between them; a pipe keeps one write whole up to its
+/// own limit, 512 bytes on some systems. A log that can't be written loses
+/// the line rather than stopping what said it, since nowhere is left to
+/// say so and a node goes on while its journal is away.
 fn said_to(log: &mut impl Write, line: &str) {
-    let _ = writeln!(log, "{line}");
+    let _ = log.write_all(format!("{line}\n").as_bytes());
 }
 
 #[cfg(test)]
@@ -66,5 +99,32 @@ mod tests {
     #[test]
     fn a_line_said_to_a_log_gone_away_goes_on() {
         super::said_to(&mut Gone, "from tern");
+    }
+
+    /// A log that keeps each write apart, as the journal reads what
+    /// processes sharing a stderr wrote between them.
+    #[derive(Default)]
+    struct Writes(Vec<Vec<u8>>);
+
+    impl io::Write for Writes {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.push(bytes.to_vec());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_line_said_reaches_the_log_in_one_write() {
+        let mut log = Writes::default();
+        super::said_to(&mut log, "from tern");
+        assert_eq!(
+            log.0,
+            [b"from tern\n"],
+            "another's words can't land mid-line"
+        );
     }
 }
