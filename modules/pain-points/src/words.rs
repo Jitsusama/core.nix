@@ -175,26 +175,37 @@ fn meaning(text: &str) -> std::collections::BTreeSet<String> {
 /// sprouted session's brief, which quotes the ask it was sprouted from.
 /// Such a message opens no turn, so what answers it isn't timed as his
 /// wait either. The sprout openings are the harness's two fixed briefs,
-/// whole, so his own words opening the same way are still heard.
+/// whole, so his own words opening the same way are still heard. The
+/// node's own sprout opens a session with first words of its own, unheaded,
+/// quoting the words or link it was sprouted from; they are known by their
+/// opening and the ask that follows it, both fixed.
 pub fn automated(text: &str) -> bool {
     let text = text.trim_start();
-    [
-        "[",
-        "<",
-        "Mesh message",
-        "Reloaded",
-        "At a glance",
-        "The conversation history",
-        "Carry on",
-        "Continue",
-        "You are ",
-        "Your ",
-        "Woken by ",
-        "This session was sprouted, and quest ",
-        "This session was sprouted for quest ",
-    ]
-    .iter()
-    .any(|opening| text.starts_with(opening))
+    let node_sprout = text.starts_with("The person sprouted this session from ")
+        && [
+            "Make them a quest of its own now",
+            "Make it a quest of its own now",
+        ]
+        .iter()
+        .any(|ask| text.contains(ask));
+    node_sprout
+        || [
+            "[",
+            "<",
+            "Mesh message",
+            "Reloaded",
+            "At a glance",
+            "The conversation history",
+            "Carry on",
+            "Continue",
+            "You are ",
+            "Your ",
+            "Woken by ",
+            "This session was sprouted, and quest ",
+            "This session was sprouted for quest ",
+        ]
+        .iter()
+        .any(|opening| text.starts_with(opening))
 }
 
 fn lowered(text: &str) -> String {
@@ -319,6 +330,28 @@ mod tests {
         for text in [
             "This session was sprouted wrong, fix it",
             "this session was sprouted, and quest names are wrong",
+        ] {
+            assert!(!automated(text), "his own words about a sprout: {text}");
+        }
+    }
+
+    #[test]
+    fn the_nodes_sprout_words_are_automated() {
+        // As mycelium's first_words writes them, cut after the ask.
+        let words = "The person sprouted this session from their words: \"Your quest \
+                     already exists: look at what damn broke\". Make them a quest of \
+                     its own now: call quest create with kind quest, priority driving";
+        let link = "The person sprouted this session from https://example.com/pull/1. \
+                     Make it a quest of its own now: call quest create with kind quest";
+        for (case, text) in [("words", words), ("a link", link)] {
+            assert!(
+                automated(text),
+                "the node's sprout from {case} was heard as his"
+            );
+        }
+        for text in [
+            "The person sprouted this session from my words, and it's wrong",
+            "the person sprouted this session from nothing. Make them a quest of its own now",
         ] {
             assert!(!automated(text), "his own words about a sprout: {text}");
         }
