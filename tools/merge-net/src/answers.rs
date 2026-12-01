@@ -36,8 +36,8 @@ pub enum Verdict {
 }
 
 /// Why a change that passed earlier runs again: main moved files it
-/// shares since. On 17 November most of these turned on
-/// check-descriptions.nix alone, a minute's check, where a file
+/// shares since. On 17 November most of these turned on the checks'
+/// descriptions alone, then one table, a minute's check, where a file
 /// changed-checks reads costs a whole run; a day's count of them can't
 /// tell the two apart without it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

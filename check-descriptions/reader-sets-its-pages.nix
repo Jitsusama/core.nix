@@ -1,0 +1,19 @@
+''
+  the reader's tests pass as it builds: tables from their words and on the text's pitch, pictures
+  by their first bytes, places kept and read back with the heading each sits under, how far down
+  it is and when it was left, an old place without them still read, the places listed newest
+  first without a file gone, a mark opened by its letter, saves heard and the watch moved to
+  another file,
+  the file shown said, the theme read, search across a hyphen, an equation shown as written
+  without MiTeX, links to markdown set in place, labels on their links' baselines, Neovim's
+  counts and keys, visual mode's motions, text objects and copies of the file's markdown, where
+  vi's paragraph, heading, view, bracket and file moves land, whole-word search, the command line
+  read as Neovim reads it, gO's outline, the window's title from the document's title or else
+  its file's name, code in a table's column counted by the stretches Typst breaks it into, math
+  in a cell measured as its words, a place or a mark landing as far through its block at another
+  width and on a line of its own block, kept marks waiting on the first screen for their block's
+  height and written back as read, landed again from what was kept unless the file was edited,
+  one kept without a height taking its block's, a set saying the file was edited only when its
+  words changed, the first width from the window kept, and the first screen setting the block
+  after a long one
+''

@@ -1,0 +1,19 @@
+''
+  on niri, an opening draws home as the closed launcher left it, each row saying what it said and
+  no row made before its frame; a viewer's command line opens with no source's rows made at
+  all; left with a word typed, home is kept all the same, and its rows
+  stand where they stood once it settles; moved down as it opens, the cursor stays on that row;
+  no frame from the first to the settled one empties a row and fills it again or puts a shown
+  value back as being read; keys typed the moment it holds them are all found; and chords said
+  as the shell restarts open it once the new one listens, a second never shutting it; a
+  program's next ask what to open a file with is drawn from what the last kept, asking
+  about its own file, and refused or shut if shut or withdrawn before it's filled in;
+  and chords said all through a handover are each presented within 2 s, software-rendered,
+  with niri never holding both shells' surfaces, the new shell told to systemd as the unit's
+  main process and the old one ended; while niri is yet to say its casts, a chord into On and
+  home each open afresh, the journal saying why, and a share begun as home, On or the
+  clipboard is drawn from what was kept fills it in at once, the kept copy's text gone from
+  the card; and with a clipboard showing a copy left on the way forward, as the last place
+  and on the tags' way back before a share began, each of Ctrl+I, Space Tab and Ctrl+T during
+  the share stays where it is, the key forgetting that place and saying so
+''

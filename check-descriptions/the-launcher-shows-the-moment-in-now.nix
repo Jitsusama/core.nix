@@ -1,0 +1,22 @@
+''
+  Now's rows after For You and before Lately's are the time and the date as the launcher
+  places each anywhere, never a version Now draws, the location, saying its town and when the
+  place keeps another zone than the clock, the weather, placed the same way, read as the
+  launcher opens and kept while it's asked again, then the calendar's own row for the next
+  meeting, and Now counts nothing while only they are there; the location and the clock's zone
+  are whereabouts' own, over its socket;
+  and For You, asked again, makes none of its rows again, its looks, its to-dos, the sessions
+  wanting Joel and To Look At's own, only one whose file or what it says changed, a session
+  wanting Joel making only the look it left again and to-dos said anew as they were none; and a
+  link to a look walks through the rows For You makes to its own, through To Look At while it
+  waits and History once it's done with, and nowhere for a look For You doesn't hold; and a
+  piece of what's on that moved is the only one whose row and acts are made again, a kept one
+  running its piece's act as it is now; and Now's Desktop holds the notices unread as the
+  notices' own rows, and its History those read, stepping in again after one is read making
+  only that one's row again; and Now, stepped into For You since it last said what it shows,
+  says it changed only where For You's rows differ from those the launcher shows; and the
+  notices moving, by their rows or their history, each heard outright with nothing held, aren't
+  said outright as they move with For You held, in that turn, though whether one is said in the
+  next turn is left unproven, while with Desktop, Slack's notices or what's on screen held right
+  under Now, Now's own noticesMoved says them outright, though not with Mail there
+''

@@ -19,6 +19,8 @@ repositories built on core, through `core.lib` in `flake.nix`.
 | `nothing-names-its-own-look.sh`             | nothing but the theme names a colour or face |
 | `nothing-spells-a-mark.sh`                  | nothing but the theme spells a mark          |
 | `the-desktop-speaks-its-javascript.sh`      | the shell calls no method its engine lacks   |
+| `descriptions.nix`                          | reads what each check proves from its file   |
+| `descriptions-planted/`                     | a folder that reader's check reads           |
 | `checks.nix`                                | each of these, run on core itself            |
 
 The checks that hold every file to a rule, with a shrinking list of the files

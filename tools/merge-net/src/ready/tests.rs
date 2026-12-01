@@ -408,47 +408,6 @@ fn a_file_naming_what_main_took_away_is_named_whatever_ran() {
 }
 
 #[test]
-fn check_descriptions_changed_at_different_checks_stand_apart() {
-    // #2763's case: each side described a check of its own.
-    let entry = |name: &str| format!("  {name} = ''\n    proves\n  '';\n");
-    let file = "check-descriptions.nix";
-    let base = format!("{{\n{}}}\n", entry("b"));
-    let ours = format!("{{\n{}{}}}\n", entry("b"), entry("c"));
-    let theirs = format!("{{\n{}{}}}\n", entry("a"), entry("b"));
-    let head = format!("{{\n{}{}{}}}\n", entry("a"), entry("b"), entry("c"));
-    let files = owned(&[file]);
-    let (at_head, at_main) = (|_: &str| head.clone(), |_: &str| theirs.clone());
-    let branch = Side {
-        changed: &files,
-        gone: &[],
-        text: &at_head,
-    };
-    let main = Side {
-        changed: &files,
-        gone: &[],
-        text: &at_main,
-    };
-    let (at_base, checked) = (|_: &str| base.clone(), |_: &str| ours.clone());
-    assert!(
-        stands_apart(file, &branch, &main, &at_base, &checked),
-        "two checks described apart were counted as one file"
-    );
-    assert!(
-        !stands_apart("other.nix", &branch, &main, &at_base, &checked),
-        "another Nix file was read as check descriptions"
-    );
-    let main = Side {
-        changed: &files,
-        gone: &[],
-        text: &|_: &str| ours.replace("proves", "holds"),
-    };
-    assert!(
-        !stands_apart(file, &branch, &main, &at_base, &checked),
-        "both sides' changes to one check stood apart"
-    );
-}
-
-#[test]
 fn a_folders_checks_changed_at_different_checks_stand_apart() {
     // #2807's case: the branch added a check while main changed another.
     let entry = |name: &str, does: &str| format!("\n  {name} = {does};\n");

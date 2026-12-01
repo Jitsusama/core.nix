@@ -1,0 +1,5 @@
+''
+  a theme with text under WCAG's 4.5:1, or text roles under APCA's Lc 75 for text and strong or
+  60 for muted, or a mark's hue under Lc 45, on the grounds they're read on and a selected row,
+  doesn't build, and APCA gives its own reference values
+''

@@ -248,7 +248,7 @@ read a file shows only in their derivations; Nix builds only what the
 rebase moved and takes the rest from the builders. The one exception is a
 list every change adds to, which main moves faster than a run takes: when
 each shared file is one, the run at the head is that list's own check
-(`every-check-says-what-it-proves` for `check-descriptions.nix`, the check
+(`every-check-says-what-it-proves` for a file of `check-descriptions/`, the check
 a file of `tests/rules/<check>-waiting/` is named for) with
 `nix-offload there . checks.x86_64-linux.<check>`, and the quarantine list
 needs only to read as a list of tests, each held whole once or each of its
@@ -372,8 +372,8 @@ is.
 From the bottom up, each tier costs more than the one below and has to show
 something it can't.
 
-What each check proves is written in [`check-descriptions.nix`][8], by its
-name, and carried in its `meta.description`, so the list is one query away:
+What each check proves is written in [`check-descriptions/`][8], a file named
+for it, and carried in its `meta.description`, so the list is one query away:
 
 ```sh
 nix eval --json .#checks.x86_64-linux --apply 'builtins.mapAttrs (_: check: check.meta.description)'
@@ -917,8 +917,8 @@ picture caught before its state was drawn is a fault in the test instead.
   takes the helpers it uses by name. A folder's first check makes the file,
   which the root `checks.nix` then lists, alphabetically; a name two files
   give stops the evaluation.
-- What it proves goes in `check-descriptions.nix`, under its name, in its
-  place alphabetically; `every-check-says-what-it-proves` fails without it.
+- What it proves goes in `check-descriptions/<name>.nix`, a file of its own;
+  `every-check-says-what-it-proves` fails without it.
 - A check above the promises says what the tiers below it miss.
 - What a running system shows goes in an existing virtual machine where it
   fits. A new one has to cover something none of them can; its name starts
@@ -972,4 +972,4 @@ isn't restored by accident.
 [5]: ../tools/shots-changed/shots-that-move.txt
 [6]: ../AGENTS.md#commands
 [7]: decisions/0012-no-ci.md
-[8]: ../check-descriptions.nix
+[8]: ../check-descriptions/README.md

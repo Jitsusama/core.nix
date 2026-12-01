@@ -1,5 +1,5 @@
 //! Whether two changes to a file read as JSON, or as an object any reader
-//! makes of one (check-descriptions.nix's entries, a checks.nix's checks),
+//! makes of one (a checks.nix's checks, a pytest file's cases),
 //! touch different keys, so the gate can count them as two files.
 
 use serde_json::Value;

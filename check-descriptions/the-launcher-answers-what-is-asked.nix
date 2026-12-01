@@ -1,0 +1,10 @@
+''
+  sums, bases and bits, addresses, subnets, characters, measures, zones, colours, the machine's
+  figures and its parts' heat answer, and WARP says how its link stands from the record warp
+  prints, connected, degraded, down, not answering or unreadable, and nothing with no warp-cli,
+  every figure of the record a part in its own unit and in words.json's words, its settings
+  saying who set each, its TLS and DNS a step in; what it read while shown sparks Round Trip,
+  Loss and Traffic, each with a drawer over the tunnel, one read sparking nothing; and its
+  switch says who holds it, when WARP always on comes back, and a switch held or refused; and
+  each command's worked example with a fixed answer says the headline it gives
+''

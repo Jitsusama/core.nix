@@ -18,8 +18,10 @@
 //! (modules/crate-reach), since ready refuses a pass over one. A file the
 //! change touches itself is enough applied cleanly onto a newer main, and onto an older one when ready
 //! reads its lines apart: 49 of main's 200 merges before 18:30 on 12
-//! November moved check-descriptions.nix, which most changes touch too.
-//! It then runs on its own base, as it would have.
+//! November moved the checks' descriptions, then one table, which most
+//! changes touched too; each is a file of its own now, at the top's
+//! second level, so another check's description is never beside a
+//! change's. It then runs on its own base, as it would have.
 
 use std::collections::HashSet;
 use std::fs;
@@ -46,8 +48,7 @@ const EVERYWHERE: [&str; 3] = ["flake.nix", "flake.lock", "checks.nix"];
 
 /// Files `merge-net ready` reads line by line, besides each folder's
 /// `checks.nix`, so a change to one stands apart from main's.
-const APART: [&str; 3] = [
-    "check-descriptions.nix",
+const APART: [&str; 2] = [
     "examples/laptop.nix",
     "modules/quickshell/checks/imports.nix",
 ];
@@ -180,8 +181,8 @@ pub fn refusal(
 }
 
 /// Whether `merge-net ready` reads `file`'s lines apart, taking a pass of a
-/// change to it over main's own lines in it: the checks' descriptions, a
-/// folder's checks, and the lists every module or case is named in.
+/// change to it over main's own lines in it: a folder's checks, and the
+/// lists every module or case is named in.
 fn read_apart(file: &str) -> bool {
     APART.contains(&file) || file.ends_with("/checks.nix")
 }

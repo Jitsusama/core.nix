@@ -215,7 +215,7 @@ in
       touch $out
     '';
 }
-# macOS's own tools are on a Mac alone. check-descriptions.nix holds only
+# macOS's own tools are on a Mac alone. check-descriptions/ holds only
 # Linux's checks, so this one says what it proves here alone.
 // onMacos {
   # macosTools runs a script with /usr/bin's tr, sed and find, and tr there
