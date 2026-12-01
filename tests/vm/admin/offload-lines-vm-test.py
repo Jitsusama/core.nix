@@ -228,19 +228,32 @@ def test_the_agents_door_offers_the_lent_builder_and_never_a_standing_one(
 ) -> None:
     """A build through the agents' door is offered the lent builder, never the standing one.
 
-    The lender names both in the list for any work. Whatever setting reached the door, from its
-    unit, its environment or a file Nix reads, a build through it trying the standing builder
-    would say so, which the door check in modules/nix-offload/checks.nix can't see whole.
+    The lender names both in the list for any work, and the standing one in root's own list too,
+    so every list but the door's names it: a door naming no list, or one the daemon passed over,
+    would fall back to root's and try it. Whatever setting reached the door, from its unit, its
+    environment or a file Nix reads, a build through it trying the standing builder would say
+    so, which the door check in modules/nix-offload/checks.nix can't see whole.
     """
+    own = lending.succeed(f"cat {LENDER}/machines")
+    write(lending, f"{LENDER}/machines", f"{own}{standing}\n")
     write(lending, f"{LENDER}/machines-for-anything", f"{lent}\n{standing}\n")
     lending.wait_until_succeeds(
         f"grep -qxF {shlex.quote(lent)} {ROOTS}/machines-for-anything", timeout=COPYING
     )
+    lending.wait_until_succeeds(
+        f"grep -qxF {shlex.quote(standing)} {ROOTS}/machines", timeout=COPYING
+    )
     assert lending.succeed(f"cat {ROOTS}/machines-for-anything") == f"{lent}\n"
     lending.wait_for_unit("nix-offload-agents.socket")
-    # Neither builder answers here, so each one tried is said, and the build falls back to the
-    # machine.
-    through = built(lending, "agents", f"--store unix://{AGENTS_DOOR}")
+    try:
+        # Neither builder answers here, so each one tried is said, and the build falls back to
+        # the machine.
+        through = built(lending, "agents", f"--store unix://{AGENTS_DOOR}")
+    finally:
+        write(lending, f"{LENDER}/machines", own)
+        lending.wait_until_succeeds(
+            f'test "$(cat {ROOTS}/machines)" = {shlex.quote(lent)}', timeout=COPYING
+        )
     assert values["lentUri"].split("?")[0] in through, f"the lent builder wasn't tried: {through}"
     assert "nearby" not in through, f"the standing builder was tried: {through}"
 

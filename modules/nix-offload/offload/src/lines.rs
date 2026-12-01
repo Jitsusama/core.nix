@@ -539,11 +539,22 @@ const TOKEN_BYTES: u64 = 4096;
 /// with room to spare.
 const INSTANCE_BYTES: u64 = 1024;
 
-/// What the lender's account wrote at `path`, read without waiting, without
-/// following a link and only so far; empty when it isn't a plain file of
-/// text. A pipe there would hold lines up for good, and with it every
-/// builder the cloud stopped vouching for.
+/// The most of a lender's list of builders read: thousands of lines, far
+/// past any lender's handful.
+const LIST_BYTES: u64 = 1 << 20;
+
+/// What the lender's account wrote in its instance file at `path`, as
+/// [`lenders_text`] reads it.
 fn lenders_word(path: &Path) -> String {
+    lenders_text(path, INSTANCE_BYTES)
+}
+
+/// What the lender's account wrote at `path`, read without waiting, without
+/// following a link and only as far as `at_most`; empty when it isn't a
+/// plain file of text. A pipe there would hold lines up for good, and with
+/// it every builder the cloud stopped vouching for, and a link would have
+/// root read a file the lender's account can't.
+fn lenders_text(path: &Path, at_most: u64) -> String {
     use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
     let Ok(file) = fs::OpenOptions::new()
@@ -558,7 +569,7 @@ fn lenders_word(path: &Path) -> String {
     }
     let mut said = String::new();
     // One that isn't text names no builder, as one that can't be opened.
-    if file.take(INSTANCE_BYTES).read_to_string(&mut said).is_err() {
+    if file.take(at_most).read_to_string(&mut said).is_err() {
         return String::new();
     }
     said
@@ -1168,7 +1179,7 @@ fn own_wanted(settings: &Settings) -> HashMap<String, Vec<String>> {
         let texts: Vec<String> = settings
             .files
             .iter()
-            .map(|file| fs::read_to_string(folder.join(file)).unwrap_or_default())
+            .map(|file| lenders_text(&folder.join(file), LIST_BYTES))
             .collect();
         if let Some(keys) = wanted(&texts).remove(&lent.uri) {
             own.insert(lent.uri.clone(), keys);
@@ -1209,7 +1220,7 @@ pub fn copy_once(settings: &Settings, keys: &mut HostKeys) {
     let texts: Vec<String> = settings
         .files
         .iter()
-        .map(|file| fs::read_to_string(settings.from.join(file)).unwrap_or_default())
+        .map(|file| lenders_text(&settings.from.join(file), LIST_BYTES))
         .collect();
     let (every, lent_text) = trusted(settings, keys, &wanted(&texts), &own_wanted(settings));
     if let Err(error) = put(&settings.into.join(LENT), &lent_text) {
@@ -2115,6 +2126,31 @@ mod tests {
             lent_to_root(&dir),
             "",
             "a disk from another image was trusted"
+        );
+    }
+
+    #[test]
+    fn a_lenders_list_that_is_a_link_names_no_builder() {
+        let (dir, settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        copy_once(&settings, &mut keys);
+        let trusted = format!("{}\n", line(URI, KEY, HOST));
+        assert_eq!(
+            lent_to_root(&dir),
+            trusted,
+            "the lender's own list didn't pass"
+        );
+
+        // The same lines, through a link to a file elsewhere.
+        let list = dir.path().join("from/machines");
+        let elsewhere = dir.path().join("elsewhere");
+        fs::rename(&list, &elsewhere).expect("the list moved");
+        std::os::unix::fs::symlink(&elsewhere, &list).expect("a link");
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_to_root(&dir),
+            "",
+            "a list the lender linked to was read through its link"
         );
     }
 
