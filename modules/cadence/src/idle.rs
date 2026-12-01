@@ -50,19 +50,27 @@ const WAITING: [&str; 3] = ["queued", "bench", "someday"];
 /// is never woken and no orchestrator hears of it, as for one that routes.
 /// By 04:32 on 1 December V48DDA had been woken five times since parking
 /// its quest on the bench at 20:32, answering the same each time, a turn
-/// each. Its status alone never rests it, so a cell on a quest ended or
-/// blocked is still woken to park saying so, and its orchestrator told.
+/// each. Its status alone never rests it, so a cell on a quest blocked is
+/// still woken to park saying so, and its orchestrator told; and an ended
+/// quest keeps the priority it had, so one concluded or retired never
+/// rests, its cell woken to park as it ended. A cell whose next step is
+/// dated is not left alone, so it is woken once its start comes.
 #[must_use]
 pub fn rests(readme: &str) -> bool {
     let front = crate::axes::plans::front(readme);
-    resting(crate::axes::plans::field(front, "priority").unwrap_or_default())
+    let field = |key| crate::axes::plans::field(front, key).unwrap_or_default();
+    resting(field("priority"), field("status"))
 }
 
-/// Whether a quest of this `priority`, as its README writes it, rests (see
-/// `rests`).
+/// The statuses of a quest ended for good.
+const ENDED: [&str; 2] = ["concluded", "retired"];
+
+/// Whether a quest of this `priority` and `status`, as its README writes
+/// them, rests (see `rests`).
 #[must_use]
-pub fn resting(priority: &str) -> bool {
-    WAITING.contains(&priority.trim_matches(['"', '\'']))
+pub fn resting(priority: &str, status: &str) -> bool {
+    let bare = |word: &str| word.trim().trim_matches(['"', '\'']).to_owned();
+    WAITING.contains(&bare(priority).as_str()) && !ENDED.contains(&bare(status).as_str())
 }
 
 /// How long a session with a next step may sit idle before it is woken:

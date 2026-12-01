@@ -1,6 +1,6 @@
 //! Reading the sessions for idle.rs and sending what it decides.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -53,16 +53,17 @@ fn working(root: &Path, p: &Presence) -> bool {
 }
 
 /// The quests in the harness's store `quests` whose READMEs say they
-/// route or rest, by id, whose cells are left alone. Only a README in the
+/// route or rest, by id, with whether each routes, whose cells are left
+/// alone (see `left_alone_on`). Only a README in the
 /// folder its id names counts, so a copy elsewhere in the store can't mark
 /// another quest. A store that can't be read gives none, and says so,
 /// since every one is then woken again.
-fn left_alone(quests: &Path) -> BTreeSet<String> {
+fn left_alone(quests: &Path) -> BTreeMap<String, bool> {
     let folders = match fs::read_dir(quests) {
         Ok(folders) => folders,
         Err(err) => {
             eprintln!("cadence: reading the quests that route or rest: {err}");
-            return BTreeSet::new();
+            return BTreeMap::new();
         }
     };
     folders
@@ -71,10 +72,21 @@ fn left_alone(quests: &Path) -> BTreeSet<String> {
             let readme = fs::read_to_string(entry.path().join("README.md")).ok()?;
             let front = crate::axes::plans::front(&readme);
             let id = crate::axes::plans::field(front, "id")?;
-            let alone = routes(&readme) || rests(&readme);
-            (alone && entry.file_name().to_str() == Some(id)).then(|| id.to_owned())
+            let routes = routes(&readme);
+            let alone = routes || rests(&readme);
+            (alone && entry.file_name().to_str() == Some(id)).then(|| (id.to_owned(), routes))
         })
         .collect()
+}
+
+/// Whether a cell on `quest` is left alone, given `alone` from
+/// `left_alone` and the start its next step names, if any: always for a
+/// quest that routes, and for one that rests only while its step names no
+/// start, so a dated step wakes it once it starts.
+fn left_alone_on(alone: &BTreeMap<String, bool>, quest: Option<&str>, starts: Option<i64>) -> bool {
+    quest
+        .and_then(|id| alone.get(id))
+        .is_some_and(|routes| *routes || starts.is_none())
 }
 
 /// Wakes each session idle with a next step, or naming none on a quest,
@@ -111,10 +123,13 @@ pub fn tell_idle(
                 (mesh.is_parked(&p.session), working(&mesh.root, p)),
                 |p| p.runs(start::is_pi, start::is_host),
             )
-            .map(|q| Quiet {
-                alone: q.quest.as_ref().is_some_and(|id| alone.contains(id)),
-                starts: q.next.as_deref().and_then(|n| dated::starts(n, now, &zone)),
-                ..q
+            .map(|q| {
+                let starts = q.next.as_deref().and_then(|n| dated::starts(n, now, &zone));
+                Quiet {
+                    alone: left_alone_on(&alone, q.quest.as_deref(), starts),
+                    starts,
+                    ..q
+                }
             })
         })
         .collect();
@@ -180,15 +195,40 @@ mod tests {
         readme("copy-2", "id: QEST-1\npriority: bench\n");
         assert_eq!(
             left_alone(store.path()),
-            BTreeSet::from([
-                "QEST-20261112-8GYNJ6".to_owned(),
-                "QEST-20261130-V48DDA".to_owned()
+            BTreeMap::from([
+                ("QEST-20261112-8GYNJ6".to_owned(), true),
+                ("QEST-20261130-V48DDA".to_owned(), false)
             ]),
             "the void or a parked quest unmarked, or a copy marked another quest"
         );
         assert!(
             left_alone(&store.path().join("gone")).is_empty(),
             "a store that can't be read named a quest left alone"
+        );
+    }
+
+    #[test]
+    fn a_resting_cell_with_a_dated_step_is_woken_at_its_start_and_a_router_never() {
+        let alone = BTreeMap::from([("R".to_owned(), true), ("B".to_owned(), false)]);
+        assert!(
+            left_alone_on(&alone, Some("R"), Some(1)),
+            "a router woken at its step's start"
+        );
+        assert!(
+            left_alone_on(&alone, Some("B"), None),
+            "a resting cell with no start woken"
+        );
+        assert!(
+            !left_alone_on(&alone, Some("B"), Some(1)),
+            "a resting cell left alone past the start its step named"
+        );
+        assert!(
+            !left_alone_on(&alone, Some("M"), None),
+            "a moving quest's cell left alone"
+        );
+        assert!(
+            !left_alone_on(&alone, None, None),
+            "a cell with no quest left alone"
         );
     }
 

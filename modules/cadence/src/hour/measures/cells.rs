@@ -297,8 +297,8 @@ pub fn cells(
 /// at `now` in its zone, each with its owner and, off `here`, its machine.
 /// A step that names Joel waits on him, which no orchestrator can move; a
 /// quest that routes is idle by design, and one that rests was parked there
-/// by its cell; and a step dated ahead counts its idle time from its start,
-/// as idle.rs wakes it.
+/// by its cell unless its step names a start; and a step dated ahead counts
+/// its idle time from its start, as idle.rs wakes it.
 fn idle(
     all: &[Cell],
     readme: &BTreeMap<&str, &Quest>,
@@ -308,15 +308,16 @@ fn idle(
 ) -> Vec<String> {
     all.iter()
         .filter(|c| c.state == "idle" && !c.parked() && !c.wanting)
-        .filter(|c| {
-            !c.quest
-                .and_then(|q| readme.get(q))
-                .is_some_and(|q| q.routes || resting(&q.priority))
-        })
         .filter_map(|c| {
             let next = c.next.filter(|next| !next.contains("Joel"))?;
             let at = c.at?;
-            let since = dated::starts(next, now, zone).map_or(at, |s| s.max(at));
+            let starts = dated::starts(next, now, zone);
+            let quest = c.quest.and_then(|q| readme.get(q));
+            let rests = |q: &Quest| resting(&q.priority, &q.status) && starts.is_none();
+            if quest.is_some_and(|q| q.routes || rests(q)) {
+                return None;
+            }
+            let since = starts.map_or(at, |s| s.max(at));
             if now - since < IDLE_AT_MOST {
                 return None;
             }
@@ -709,25 +710,33 @@ pub(super) mod tests {
             idle("PPPPPP", "Judge it at Thu 14 09:00, over the spell"),
             idle("SSSSSS", "Judge it at Fri 15 02:30, over the spell"),
             idle("TTTTTT", "Judge it at Fri 15 02:50, over the spell"),
+            idle("QQQQQQ", "Judge it at Fri 15 02:30, its quest parked"),
             idle("DDDDDD", "Land the hubs by Fri 15 23:00"),
             far,
             near,
+            idle("EEEEEE", "merge it, its quest ended"),
         ])];
         let mut router = quest_of("RRRRRR", "active", "driving", None);
         router.routes = true;
         let parked = quest_of("BBBBBB", "active", "bench", None);
-        let all = cells(&answers, Some(&[router, parked]), HERE, &zone(), NOW, "F");
+        let dated = quest_of("QQQQQQ", "active", "bench", None);
+        let ended = quest_of("EEEEEE", "concluded", "bench", None);
+        let quests = [router, parked, dated, ended];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
         assert_eq!(
             measure(&all, "cells-idle").behind,
             [
                 "PPPPPP idle 90 min: Judge it at Thu 14 09:00, over the spell · ORCH",
                 "SSSSSS idle 30 min: Judge it at Fri 15 02:30, over the spell · ORCH",
+                "QQQQQQ idle 30 min: Judge it at Fri 15 02:30, its quest parked · ORCH",
                 "DDDDDD idle 90 min: Land the hubs by Fri 15 23:00 · ORCH",
                 "FFFFFF on yonder idle 90 min: spawn the streams · ORCH",
                 "NNNNNN idle 90 min: merge it · ORCH",
+                "EEEEEE idle 90 min: merge it, its quest ended · ORCH",
             ],
             "a router or a parked quest's cell counted, a step dated ahead counted, a due \
-             date or a start passed left out, or a cell's machine misnamed"
+             date or a start passed left out, a parked quest's start or an ended one's \
+             cell left out, or a cell's machine misnamed"
         );
     }
 

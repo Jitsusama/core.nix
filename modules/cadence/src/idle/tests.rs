@@ -260,6 +260,9 @@ fn a_quest_parked_or_put_off_rests_and_one_moving_or_ended_does_not() {
         "status: active\npriority: queued\n",
         "status: active\npriority: \"bench\"\n",
         "status: active\npriority: 'someday'\n",
+        "status: paused\npriority: bench\n",
+        "status: blocked\npriority: queued\n",
+        "priority: someday\n",
     ] {
         assert!(rests(&readme(front)), "{front:?} read as moving");
     }
@@ -269,6 +272,9 @@ fn a_quest_parked_or_put_off_rests_and_one_moving_or_ended_does_not() {
         "status: paused\npriority: active\n",
         "status: blocked\npriority: driving\n",
         "status: concluded\npriority: active\n",
+        "status: concluded\npriority: queued\n",
+        "status: retired\npriority: someday\n",
+        "status: \"concluded\"\npriority: bench\n",
         "status: retired\n",
         "",
     ] {
