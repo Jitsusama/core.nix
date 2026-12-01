@@ -1178,7 +1178,20 @@ mod tests {
         git_at(&dir, "@1700000300 +0000", &commit);
         let side = git_at(&dir, "@1700000300 +0000", &["rev-parse", "HEAD"]);
         git_at(&dir, "@1700000300 +0000", &["checkout", "-q", "main"]);
-        git_at(&dir, "@1700000600 +0000", &commit);
+        // A change made at 100 and merged to main at 600: main moved past
+        // the build at its merge, never at the change's own time.
+        git_at(
+            &dir,
+            "@1700000100 +0000",
+            &["checkout", "-q", "-b", "change"],
+        );
+        git_at(&dir, "@1700000100 +0000", &commit);
+        git_at(&dir, "@1700000100 +0000", &["checkout", "-q", "main"]);
+        git_at(
+            &dir,
+            "@1700000600 +0000",
+            &["merge", "-q", "--no-ff", "-m", "merge", "change"],
+        );
         git_at(&dir, "@1700001200 +0000", &commit);
         let tip = git_at(&dir, "@1700001200 +0000", &["rev-parse", "HEAD"]);
         let past = Some(prebuild::Main {
