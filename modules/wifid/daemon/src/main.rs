@@ -346,7 +346,10 @@ async fn serve(
     let mut networks = Networks::new(state.clone());
     let (asks, taken) = mpsc::channel(1);
     if let Err(error) = learn::let_go_of_before(Path::new(STATE)) {
-        eprintln!("<4>can't let go of the hours learned before video was weighed: {error}");
+        eprintln!("<4>can't let go of the hours learned before: {error}");
+    }
+    if let Err(error) = worse::let_go_of_before(Path::new(KEPT)) {
+        eprintln!("<4>can't let go of the points found worse before: {error}");
     }
     // How well each access point carries, measured from where the machine
     // is, and the card moved to one carrying better (moves.rs), with what
