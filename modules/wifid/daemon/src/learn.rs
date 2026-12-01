@@ -52,8 +52,9 @@ use crate::measure::Measured;
 /// `carried-weighing-video` until video was weighed during a call alone
 /// (measure.rs): what that holds weighs video at every hour, so a radio
 /// whose video was held outside a call would be known by it for hours
-/// and never tried.
-pub const FILE: &str = "carried-video-in-calls";
+/// and never tried. The hours now learn best effort alone, and a call on
+/// a radio holding video is caught by the call's own minutes.
+pub const FILE: &str = "carried-best-effort";
 
 /// The files the hours were kept in before, let go of as wifid starts:
 /// nothing keeps them to the networks still saved, and which access points

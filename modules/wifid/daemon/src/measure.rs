@@ -16,12 +16,12 @@
 //! card's link is fading, and moves.rs has it give way at once.
 //!
 //! Each second's echo goes twice, once unmarked and once in Wi-Fi's video
-//! queue (echo.rs), and during a call the chooser and the hours are handed
-//! the worse of the two classes' p50, of their p95s and of their losses,
-//! each taken apart, so a point holding a call's queue is passed over
-//! however fast its best effort. Outside a call they're handed best
-//! effort's alone, and video is said but not weighed, as the queue stands
-//! for a call's traffic: on 30 Nov 2026 both of a mesh node's 5 GHz
+//! queue (echo.rs), and during a call the chooser is handed the worse of
+//! the two classes' p50, of their p95s and of their losses, each taken
+//! apart, so a point holding a call's queue is passed over however fast
+//! its best effort. Outside a call it's handed best effort's alone, as the
+//! hours always are (`learn_from`), and video is said but not weighed, as
+//! the queue stands for a call's traffic: on 30 Nov 2026 both of a mesh node's 5 GHz
 //! radios, heard at -36 and -44 dBm, held video echoes 1.8 to 4.1 s at p95
 //! while best effort came back in 4 to 25 ms, no call on, and video alone
 //! sent the card off each, keeping it at -74 to -81 dBm on a radio that
@@ -514,7 +514,7 @@ pub async fn follow(
                     let video = measures.video_of(&on.point, now);
                     println!("<6>{}", said(&on, (&best, &carried), video, call));
                     let around = state.borrow().around(&on.card);
-                    learn_from(&mut learned, &on, &carried, &around, (booted.since_boot(), hour));
+                    learn_from(&mut learned, &on, &best, &around, (booted.since_boot(), hour));
                     let chooser = chooser_of(&mut choosers, &mut worse, &on, booted);
                     if let Some(minute) = measures.minute_of(&on.point, now) {
                         chooser.took_minute(booted, &on.point, &minute);
@@ -891,7 +891,10 @@ fn counted(station: &Station) -> Option<Counts> {
 
 /// Folds what the access point a card is on carried into what it's learned
 /// to carry at this hour, heard as loud as it's heard now, as of `booted`
-/// on the boot clock (`learn::booted`).
+/// on the boot clock (`learn::booted`). It's handed best effort's figures
+/// alone, call or none: the hours are read outside calls too, and a call's
+/// minutes, weighing video, would bar a radio there long after the call.
+/// A call begun on a radio holding video is caught by its own minutes.
 fn learn_from(
     learned: &mut Learned,
     on: &Joined,
@@ -1837,13 +1840,22 @@ pub(crate) mod tests {
             assert!(judged.lost.abs() < 1e-9, "{by} lost none: {}", judged.lost);
         }
         kept.judge_for(true);
-        let judged = kept.of(DESK, now).expect("measured during the call");
-        assert_eq!(judged.p95, Some(ms(4126)), "a call weighs the held video");
-        assert!(
-            (judged.lost - 75.0).abs() < 1e-9,
-            "its late answers count lost: {}",
-            judged.lost
-        );
+        for (judged, by) in [
+            (kept.of(DESK, now), "the span"),
+            (kept.minute_of(DESK, now), "the minute"),
+        ] {
+            let judged = judged.expect("measured during the call");
+            assert_eq!(
+                judged.p95,
+                Some(ms(4126)),
+                "{by} in a call weighs held video"
+            );
+            assert!(
+                (judged.lost - 75.0).abs() < 1e-9,
+                "{by}'s late answers count lost: {}",
+                judged.lost
+            );
+        }
     }
 
     #[test]
