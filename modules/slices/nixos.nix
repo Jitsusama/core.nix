@@ -132,10 +132,11 @@ let
   # daemons: Joel's session and programs ten times agents' sessions, jobs
   # even with them and the work others wait on twice jobs, timed and
   # awaited work ahead of agents' within jobs, and the account ten times
-  # the system's other slices. They were measured under io.cost, which a
-  # machine that names no disk doesn't run, so it keeps targets; a disk
-  # the BFQ scheduler shares reads them too, squeezed toward 100 as
-  # systemd maps them, so twice jobs there is barely above it.
+  # the system's other slices. Jobs' weight was measured under io.cost,
+  # which a machine that names no disk doesn't run, so it keeps targets.
+  # A disk the BFQ scheduler shares reads them too, but systemd squeezes
+  # each above 100 toward it there, so the apps barely outweigh jobs and
+  # twice jobs is barely above it, while those under 100 pass as they are.
   #
   # Name a disk with a model measured on it, never the kernel's guess: in
   # VM runs a model three times faster than the disk was the worst of
