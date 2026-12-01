@@ -626,6 +626,11 @@ mod tests {
             "a program says a refusal as SSH does"
         );
         assert_eq!(
+            crate::lines::said(),
+            ["link to sandbox-1: the gateway turned this machine away: no login"],
+            "and its words are said behind the link they came over"
+        );
+        assert_eq!(
             fs::read_to_string(&asked).expect("the provider was asked"),
             "link\n--realm\nwork\nsandbox-1\n",
             "the program is asked to link in the realm, to its place"
@@ -685,7 +690,7 @@ mod tests {
         assert!(released.is_err(), "a release ending 3 failed");
         assert_eq!(
             crate::lines::said(),
-            ["no such sandbox"],
+            [released("no such sandbox")],
             "and its reason is said"
         );
     }
@@ -712,12 +717,12 @@ mod tests {
             released.is_ok(),
             "it ended as its program did: {released:?}"
         );
-        until_said("freeing").await;
+        until_said(&released("freeing")).await;
 
         // What its child says once the release has returned is still said,
         // since its words are read for as long as it holds the pipes.
         fs::write(&go, "").expect("the child is let go");
-        until_said("after").await;
+        until_said(&released("after")).await;
     }
 
     #[tokio::test(start_paused = true)]
@@ -738,9 +743,9 @@ mod tests {
         let waited = started.elapsed();
         // Waited on with no bound, the release would end only once its
         // child had, saying its line.
-        let unbounded = crate::lines::said().iter().any(|said| said == "after");
+        let unbounded = crate::lines::said().contains(&released("after"));
         fs::write(&go, "").expect("the child is let go");
-        until_said("after").await;
+        until_said(&released("after")).await;
 
         assert!(
             released.is_ok(),
@@ -770,6 +775,11 @@ mod tests {
             go.display(),
             folder.display()
         )
+    }
+
+    /// `line` as the node says it, relayed from the release of sandbox-1.
+    fn released(line: &str) -> String {
+        format!("release of sandbox-1: {line}")
     }
 
     /// Yields until `line` is said, as a reader in a task of its own says
@@ -810,13 +820,13 @@ mod tests {
             released = way.release_within(Duration::ZERO) => {
                 panic!("a release still asleep ended: {released:?}");
             }
-            () = until_said("freeing") => {}
+            () = until_said(&released("freeing")) => {}
         }
 
         // Given up on, the release is dropped, and its program with it.
         assert_eq!(
             crate::lines::said(),
-            ["freeing"],
+            [released("freeing")],
             "what it said before it was given up on is said once"
         );
         let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
@@ -864,7 +874,7 @@ mod tests {
         said.sort();
         assert_eq!(
             said,
-            ["gone", "wren\\u{202e} freed"],
+            [released("gone"), released("wren\\u{202e} freed")],
             "the provider's words reach the log as lines of their own, escaped"
         );
     }
