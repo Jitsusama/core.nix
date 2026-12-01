@@ -230,7 +230,8 @@ or launchd, and [`home.nix`][2] the account's.
   on a filling disk that finds nothing left to clear, after one before it
   that found nothing too and whose rest ended at most fifteen minutes
   before, rests it until a gigabyte of what its survey offered there has
-  idled into the band's windows, at least a minute and at most six hours,
+  idled into the band's windows, at least a minute and at most six hours
+  (six too when less ever will, and offers of no size count for nothing),
   since what the band takes ripens by idle time alone and each survey
   reads the metadata of all it walks: on 1 December seven an hour apart
   read 9.3 to 13.5 GB apiece and freed 0.2 to 1.75 GB. Builds an owner

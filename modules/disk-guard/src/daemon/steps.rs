@@ -403,9 +403,11 @@ impl Guard {
 impl Guard {
     /// Whether a survey's spacing since the last has passed at `wall`.
     fn surveys_spaced(&self, wall: f64) -> bool {
-        self.memory
-            .surveyed
-            .is_none_or(|(ended, seconds)| wall - ended >= survey_spacing(seconds))
+        // As `space_surveys` reads it: a survey dated ahead of a clock set
+        // back spaces nothing.
+        self.memory.surveyed.is_none_or(|(ended, seconds)| {
+            !(0.0..survey_spacing(seconds)).contains(&(wall - ended))
+        })
     }
 }
 

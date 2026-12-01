@@ -731,15 +731,31 @@ fn what_ripens_answers_when_enough_the_band_waits_on_will_have_idled() {
 }
 
 #[test]
-fn what_ripens_waits_on_all_of_it_when_it_holds_less_than_asked() {
+fn nothing_ripens_when_all_that_would_holds_less_than_asked() {
+    // A survey reads gigabytes, so two kilobytes ripening is no reason
+    // for one, nor are offers of no size, whose bytes no survey knows.
     let candidates = [
         sized(scratch("ripens-1h", 23.0 * HOUR), 1024),
         sized(scratch("ripens-2h", 22.0 * HOUR), 1024),
+        sized(scratch("producer-1h", 23.0 * HOUR), 0),
     ];
+    let ripening = ripens(&candidates, Band::Filling, GIB);
+    assert_eq!(ripening, None, "two kilobytes ripened a gigabyte");
+}
+
+#[test]
+fn a_dump_under_a_day_ripens_at_a_day() {
+    // Under a day no band but the worst takes a dump, and from a day a
+    // filling disk takes it at once: on 9 November two of Nix's held
+    // 3.7 GB of a disk filling for days.
+    let candidates = [sized(
+        candidate("nix.zst", Class::Coredump, 23.0 * HOUR),
+        2 * GIB,
+    )];
     let seconds = ripens(&candidates, Band::Filling, GIB).unwrap();
     assert!(
-        (seconds - 2.0 * HOUR).abs() < 1.0,
-        "all of it ripened other than in two hours: {seconds} s"
+        (seconds - HOUR).abs() < 1.0,
+        "a dump 23 hours old ripened other than in an hour: {seconds} s"
     );
 }
 
