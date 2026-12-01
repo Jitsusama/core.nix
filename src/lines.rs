@@ -11,6 +11,13 @@ use std::io::Write;
 pub fn say(line: &str) {
     #[cfg(test)]
     SAID.with_borrow_mut(|said| said.push(line.to_owned()));
+    tell(line);
+}
+
+/// Writes `line` to stderr as it stands, as a command tells whoever ran
+/// it, and as the node's log takes each line: whole, in one write, and
+/// never panicking where nobody reads stderr any more.
+pub fn tell(line: &str) {
     said_to(&mut log(), line);
 }
 

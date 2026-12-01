@@ -1471,16 +1471,7 @@ fn starting_line_went(id: &str, stood: Duration, why: &str, shown: Option<&[u8]>
 /// `tell!` does: in one write, so another holder's line can't split it,
 /// and never panicking, as a hold outlives whatever read the log.
 fn logs(line: &str) {
-    logs_to(&mut io::stderr().lock(), line);
-}
-
-/// Says `line` to `out` as [`logs`] says it to the node's log: with its
-/// line end, in one write, and a failed write let go.
-fn logs_to(out: &mut impl io::Write, line: &str) {
-    let mut whole = String::with_capacity(line.len() + 1);
-    whole.push_str(line);
-    whole.push('\n');
-    let _ = out.write_all(whole.as_bytes());
+    crate::lines::tell(line);
 }
 
 impl Shown {
@@ -3717,51 +3708,6 @@ mod tests {
                 .starts_with("mycelium: H\\x1b\\n's starting line went"),
             "an id given with controls is escaped too"
         );
-    }
-
-    /// A log that takes nothing, as a stderr whose reader went.
-    struct Refusing;
-
-    impl io::Write for Refusing {
-        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-            Err(io::ErrorKind::BrokenPipe.into())
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    /// A log that counts the writes it takes.
-    #[derive(Default)]
-    struct Counting {
-        writes: usize,
-        said: Vec<u8>,
-    }
-
-    impl io::Write for Counting {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.writes += 1;
-            self.said.extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn the_log_takes_a_line_in_one_write_and_lets_a_failed_one_go() {
-        let mut counting = Counting::default();
-        logs_to(&mut counting, "mycelium: HELD said");
-        assert_eq!(
-            (counting.writes, counting.said.as_slice()),
-            (1, b"mycelium: HELD said\n".as_slice()),
-            "its line end with it, in one write, so another holder's can't split it"
-        );
-        // A panic here would take the hold down with its log.
-        logs_to(&mut Refusing, "mycelium: HELD said");
     }
 
     #[test]
