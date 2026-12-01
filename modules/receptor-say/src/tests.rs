@@ -4,6 +4,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 
+/// What `plain` keeps of mycelium's words, apart from how they're read.
+mod plain;
+
 const MYCELIUM: &str = "/nix/store/x-mycelium/bin/mycelium";
 
 /// How many times a stand-in another test's fork holds busy is run again
@@ -707,51 +710,6 @@ fn each_source_s_failure_is_logged_once_until_its_words_exit_or_answer_change() 
 }
 
 #[test]
-fn every_ignorable_range_is_dropped_to_its_ends_and_no_further() {
-    let letter = |point: u32| char::from_u32(point).expect("a code point");
-    let dropped = [
-        (0xad, 0xad),
-        (0x34f, 0x34f),
-        (0x61c, 0x61c),
-        (0x17b4, 0x17b5),
-        (0x180b, 0x180f),
-        (0x200b, 0x200f),
-        (0x202a, 0x202e),
-        (0x2060, 0x206f),
-        (0xfe00, 0xfe0f),
-        (0xfeff, 0xfeff),
-        (0xfff0, 0xfffb),
-        (0x1bca0, 0x1bca3),
-        (0x1d173, 0x1d17a),
-        (0xe0000, 0xe0fff),
-    ];
-    let spaced = [(0x115f, 0x1160), (0x3164, 0x3164), (0xffa0, 0xffa0)];
-    let ranges = dropped.iter().map(|range| (range, "ab"));
-    for (&(first, last), becomes) in ranges.chain(spaced.iter().map(|range| (range, "a b"))) {
-        for end in [first, last] {
-            assert_eq!(
-                plain(format!("a{}b", letter(end)).as_bytes()),
-                becomes,
-                "U+{end:04X}, an end of U+{first:04X} to U+{last:04X}, wasn't taken out"
-            );
-        }
-        for beside in [first - 1, last + 1] {
-            let kept = letter(beside);
-            let spelled = if kept.is_whitespace() {
-                "a b".to_owned()
-            } else {
-                format!("a{kept}b")
-            };
-            assert_eq!(
-                plain(format!("a{kept}b").as_bytes()),
-                spelled,
-                "U+{beside:04X}, beside U+{first:04X} to U+{last:04X}, was taken out"
-            );
-        }
-    }
-}
-
-#[test]
 fn mycelium_s_words_are_logged_as_a_warning_naming_its_program_and_the_source() {
     assert_eq!(
         speaker().logged(Source::Calendar, "no node"),
@@ -760,39 +718,69 @@ fn mycelium_s_words_are_logged_as_a_warning_naming_its_program_and_the_source() 
     );
 }
 
+/// Says `source` off through `speaker` as `heard_through` does, logging
+/// to `log`. A try the busy stand-in refuses never ran, so logs nothing.
+fn logged_through(speaker: &Speaker, source: Source, log: &mut dyn Write) -> Result<(), String> {
+    let arguments = || speaker.arguments(Told::off(source), Duration::from_secs(60), 4242);
+    let mut said = speaker.run_logging(source, arguments(), log);
+    for _ in 0..BUSY_TRIES {
+        match &said {
+            Err(why) if why.contains("os error 26") => {
+                std::thread::yield_now();
+                said = speaker.run_logging(source, arguments(), log);
+            }
+            _ => break,
+        }
+    }
+    said
+}
+
 #[test]
-fn mycelium_s_words_are_logged_as_one_plain_line() {
+fn a_say_logs_mycelium_s_words_as_its_warning_line() {
+    let folder = folder("logged");
+    let program = stand_in_running(&folder, "echo no node >&2\nexit 1");
+    let speaker = Speaker::named(Some(program.clone().into()), Some("work".into())).expect("sound");
+    let mut log = Vec::new();
+    let said = logged_through(&speaker, Source::Mail, &mut log);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a refusal logged wasn't said by its exit: {said:?}"
+    );
     assert_eq!(
-        plain(
-            concat!(
-                "  refused:\n\x1b[31mno\tnode\x07\r\n<0>gone ",
-                "\u{9b}2J\u{202e}dahs\u{200b}\u{feff}\u{61c}\u{e0041} \n"
-            )
-            .as_bytes()
+        String::from_utf8_lossy(&log),
+        format!(
+            "<4>{} said, saying the mail receptor: no node\n",
+            program.display()
         ),
-        "refused: [31mno node <0>gone 2Jdahs",
-        "mycelium's words kept a control character, a hiding mark or a line break"
+        "a say didn't log mycelium's words as its one warning line"
     );
-    assert_eq!(
-        plain(
-            concat!(
-                "no\u{ad}de\u{34f} re\u{17b4}\u{17b5}\u{180b}fu\u{180e}\u{180f}sed",
-                " go\u{206a}\u{206f}ne\u{fe00}\u{fe0f} for\u{fff0}\u{fff9}\u{fffb}",
-                " go\u{1bca0}\u{1bca3}od\u{1d173}\u{1d17a} now\u{e0100}\u{e0fff}"
-            )
-            .as_bytes()
-        ),
-        "node refused gone for good now",
-        "mycelium's words kept a code point Unicode says to ignore"
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// A log every write to fails, as a closed journal stream does.
+struct Gone;
+
+impl Write for Gone {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::from(ErrorKind::BrokenPipe))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Err(std::io::Error::from(ErrorKind::BrokenPipe))
+    }
+}
+
+#[test]
+fn a_log_gone_loses_its_line_and_the_say_is_said_as_it_went() {
+    let folder = folder("unlogged");
+    let program = stand_in_running(&folder, "echo no node >&2\nexit 1");
+    let speaker = Speaker::named(Some(program.into()), Some("work".into())).expect("sound");
+    let said = logged_through(&speaker, Source::Mail, &mut Gone);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a say whose log was gone wasn't said as it went: {said:?}"
     );
-    assert_eq!(
-        plain("no\u{115f}node\u{1160}is\u{3164}up\u{ffa0}\u{ffa0}yet".as_bytes()),
-        "no node is up yet",
-        "Hangul's fillers weren't each run one space, as they draw"
-    );
-    assert_eq!(
-        plain(b"cut at \xe2\x80"),
-        "cut at \u{fffd}",
-        "bytes that aren't UTF-8 weren't replaced"
-    );
+    let _ = std::fs::remove_dir_all(folder);
 }
