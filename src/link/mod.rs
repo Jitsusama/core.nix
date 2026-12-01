@@ -2064,7 +2064,9 @@ impl<S: Store> End<S> {
                     Ok(reading) => reading,
                     Err(error) => return Some(unjudged(other, session, &error)),
                 };
-                match self.taken_name(&reading.presences, session, body) {
+                match self.taken_name(&reading.presences, session, body, |session| {
+                    self.carried_to_it(session)
+                }) {
                     Ok(taken) => taken.map(|name| {
                         Refused::Dropped(format!(
                             "{other} spoke for {session} as {name}, which a session living \
@@ -2195,12 +2197,14 @@ impl<S: Store> End<S> {
     /// dropping it would lose it. Any other worker saying that id would
     /// take the session's name the moment it ended here, so it is taken.
     /// It is judged by `standing`, the presences the store holds, and
-    /// can't be where the carries told can't be read.
+    /// `carried`, whether this node carried a session to it, and can't
+    /// be where `carried` can't say.
     fn taken_name(
         &self,
         standing: &[store::Presence],
         session: &str,
         body: &Value,
+        carried: impl Fn(&str) -> io::Result<bool>,
     ) -> io::Result<Option<String>> {
         let its = names(session, body);
         for presence in standing.iter().filter(|presence| {
@@ -2209,7 +2213,7 @@ impl<S: Store> End<S> {
             if presence.session == session
                 && presence.lives
                 && presence.elsewhere.is_none()
-                && self.carried_to_it(session)?
+                && carried(session)?
             {
                 continue;
             }
@@ -2252,10 +2256,11 @@ impl<S: Store> End<S> {
     /// start is asked, and stand through a link that drops, as an end's
     /// own word of the starts it asked wouldn't.
     fn carried_to_it(&self, session: &str) -> io::Result<bool> {
-        Ok(self.store.told_carries_of(&self.here)?.iter().any(|carry| {
-            carry.get("session").and_then(Value::as_str) == Some(session)
-                && carry.get("to").and_then(Value::as_str) == Some(self.other.as_str())
-        }))
+        carried_in(
+            &self.store.told_carries_of(&self.here),
+            &self.other,
+            session,
+        )
     }
 
     /// Whether `address` is a session of the other end's own that this
@@ -2608,6 +2613,18 @@ impl<S: Store> End<S> {
             self.unjudged = 0;
             return;
         }
+        // One read of the carries told judges every word, away from the
+        // node's thread, as the reading is; only a worker's needs it. It
+        // comes before the reading, so nothing waits between the reading
+        // and the judgment it settles, where a session could park unseen.
+        let told = if self.worker {
+            let (store, here) = (self.store.clone(), self.here.clone());
+            tokio::task::spawn_blocking(move || store.told_carries_of(&here))
+                .await
+                .unwrap_or_else(|error| Err(io::Error::other(error)))
+        } else {
+            Ok(Vec::new())
+        };
         let standing = if self.worker {
             let Some(standing) = self.settled_reading().await else {
                 // Its own back-off grows too, so a reading that gives up
@@ -2621,10 +2638,12 @@ impl<S: Store> End<S> {
         } else {
             None
         };
+        let other = self.other.clone();
+        let carried = |session: &str| carried_in(&told, &other, session);
         let mut unjudged = None;
         for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
             if self.unproven.contains(&session) {
-                match self.carried_to_it(&session) {
+                match carried(&session) {
                     Ok(true) => {
                         self.unproven.remove(&session);
                     }
@@ -2645,7 +2664,7 @@ impl<S: Store> End<S> {
                 }
             }
             let taken = match &standing {
-                Some(standing) => self.taken_name(&standing.presences, &session, &body),
+                Some(standing) => self.taken_name(&standing.presences, &session, &body, carried),
                 None => Ok(None),
             };
             let taken = match taken {
@@ -3850,6 +3869,19 @@ fn unjudged(other: &str, session: &str, error: &io::Error) -> Refused {
         "{other} spoke for {session}, which can't be judged while what says whose \
          name it takes goes unread: {error}"
     ))
+}
+
+/// Whether `told`, the carries this machine's node told of, carried
+/// `session` to `other`, or why they couldn't be read, said again for
+/// each word judged by the one read.
+fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::Result<bool> {
+    match told {
+        Ok(told) => Ok(told.iter().any(|carry| {
+            carry.get("session").and_then(Value::as_str) == Some(session)
+                && carry.get("to").and_then(Value::as_str) == Some(other)
+        })),
+        Err(error) => Err(io::Error::new(error.kind(), error.to_string())),
+    }
 }
 
 /// Whether `presence` stands for a session: one living, or one parked this
@@ -9542,6 +9574,173 @@ mod tests {
                 .any(|p| p.session == "moved" && p.elsewhere.as_deref() == Some("tern") && p.lives)
         })
         .await;
+    }
+
+    // #652's look (F20): each held word read the carries again on the
+    // node's thread, at every pass the back-off brought.
+    #[tokio::test]
+    async fn a_pass_over_held_words_reads_the_carries_once() {
+        let skiff = Memory::default();
+        let bodies: Vec<(&str, Value)> = ["moved", "also", "third"]
+            .into_iter()
+            .map(|id| (id, json!({"session": id, "addresses": [id.to_uppercase()]})))
+            .collect();
+        for (id, body) in &bodies {
+            skiff.start_here(id, body.clone(), true);
+        }
+        skiff
+            .put_told_carries(
+                "skiff",
+                &[
+                    json!({"session": "moved", "to": "tern"}),
+                    json!({"session": "also", "to": "tern"}),
+                    json!({"session": "third", "to": "tern"}),
+                ],
+            )
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let mut frames = vec![
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        frames.extend(bodies.into_iter().map(|(id, body)| Frame::Presence {
+            session: id.to_owned(),
+            body,
+            leases: None,
+            held: None,
+            started_by: None,
+        }));
+        says(&mut far_writing, &frames).await;
+        let held = tokio::time::timeout(PATIENCE, async {
+            while skiff.told_reads_failed() < 2 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(held.is_ok(), "the words were never held back");
+
+        // Each pass reads the carries once and makes one reading, then
+        // judges every word by them, so the two counts move together: at
+        // most one apart, as either may be caught mid-pass. One read per
+        // word would put three failed reads to each reading.
+        let (readings, failed) = (skiff.readings_away(), skiff.told_reads_failed());
+        let passes = tokio::time::timeout(PATIENCE, async {
+            while skiff.readings_away() < readings + 3 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(
+            passes.is_ok(),
+            "the held words weren't put again three times"
+        );
+        let (read, failed) = (
+            skiff.readings_away() - readings,
+            skiff.told_reads_failed() - failed,
+        );
+        assert!(
+            failed.abs_diff(read) <= 1,
+            "{failed} reads of the carries failed over {read} passes"
+        );
+    }
+
+    // #652's look (F18): a reading that gave up left the count where
+    // holding the word put it, so the word was put again every two looks
+    // however long presence kept moving. The test owns the clock: paused
+    // time moves only while the link waits, never while a read runs, so
+    // each wait is the one the link asked for, however busy the machine.
+    #[tokio::test(start_paused = true)]
+    async fn a_held_word_whose_readings_give_up_is_put_again_ever_less_often() {
+        let skiff = Memory::default();
+        let session = json!({"session": "moved", "addresses": ["MOVED1"]});
+        skiff.start_here("moved", session.clone(), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Presence {
+                    session: "moved".to_owned(),
+                    body: session,
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        let held = tokio::time::timeout(PATIENCE, async {
+            while skiff.told_reads_failed() < 1 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(held.is_ok(), "the word was never held back");
+
+        // From here presence moves through every reading, so each pass
+        // gives up, and only the back-off says when the next comes.
+        skiff.move_presence_as_read(true);
+        // A pass's readings all come at one instant of the paused clock, so
+        // the instant the count of readings moves is when a pass ran; one
+        // seen part way through is still that pass.
+        let mut passes: Vec<tokio::time::Instant> = Vec::new();
+        let mut seen = skiff.readings_away();
+        let watched = tokio::time::timeout(4 * PATIENCE, async {
+            while passes.len() < 5 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                let read = skiff.readings_away();
+                if read == seen {
+                    continue;
+                }
+                seen = read;
+                let at = tokio::time::Instant::now();
+                match passes.last() {
+                    Some(last) if at - *last <= LOOK_EVERY / 2 => {}
+                    _ => passes.push(at),
+                }
+            }
+        })
+        .await;
+        assert!(watched.is_ok(), "the held word stopped being put again");
+        let look = LOOK_EVERY.as_millis();
+        let waits: Vec<u128> = passes
+            .windows(2)
+            .map(|pair| ((pair[1] - pair[0]).as_millis() + look / 2) / look)
+            .collect();
+        // Each pass that gives up doubles the wait, in looks, from two up to
+        // the most; an unchanged wait would stay at two.
+        let most = u128::from(UNSETTLED_LOOKS_MOST);
+        assert_eq!(
+            waits,
+            [2, 4, most, most],
+            "the waits between passes that gave up, in looks"
+        );
     }
 
     // Our stack round on #559 (2026-11-28, F30): a session carried onto a
