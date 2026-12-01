@@ -3433,7 +3433,11 @@ impl<S: Store> End<S> {
                     send(writing, &Frame::Share(say)).await?;
                 }
             }
-            Err(error) => eprintln!("sharing quests with {}: {}", self.other, failure_said(&error)),
+            Err(error) => eprintln!(
+                "sharing quests with {}: {}",
+                self.other,
+                failure_said(&error)
+            ),
         }
         Ok(())
     }
