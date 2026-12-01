@@ -29,7 +29,8 @@ off entries next to each other conflicted in it, so the second waited on a
 rebase and a fresh review; one file an entry meets another change only on the
 same entry. `waiting-lists-hold-one-entry-a-file`, in `waiting-checks.nix`,
 sees a rule given a folder's entries, from `waiting-planted/`, pass and fail
-as it did given the list.
+as it did given the list, and a folder read with its list's old file back
+beside it, from `waiting-beside/`, refused.
 
 Many entries because each rule keeps its three files side by side, where a
 reader opening one finds the others, rather than in a folder of its own.

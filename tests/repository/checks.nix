@@ -17,9 +17,9 @@
   # over lines comes back as one, under its file's name, and the note isn't
   # read. A file holding no sentence, or one that isn't a .nix file, is told
   # to every-check-says-what-it-proves as wrong rather than thrown, since
-  # every check's meta.description reads the folder (descriptions.nix). The
-  # old table, held to its sha256 until it's deleted (table-held.nix), is
-  # told as changed only when it has.
+  # every check's meta.description reads the folder (descriptions.nix), and
+  # so is the table come back beside the folder, which descriptions-beside/
+  # plants: nothing reads it, so a sentence a rebase kept there is lost.
   check-descriptions-hold-one-check-a-file =
     let
       planted =
@@ -34,11 +34,6 @@
         wrapped = "a planted sentence, wrapped over two lines";
       };
       tells = names: file: lib.any (lib.hasInfix file) (read names).wrong;
-      # The old table is held to its sha256 until it's deleted, here a planted
-      # file's.
-      held = import ./table-held.nix { inherit lib; } ./descriptions-planted/wrapped.nix;
-      wrappedSha256 = "0386e80c7001cbfbe8bcb9053f891af482b77fb7a941bfe750c9f1725986bdf1";
-      otherSha256 = lib.replaceStrings [ "0" ] [ "1" ] wrappedSha256;
       wrongly = {
         "a wrapped sentence came back as another" =
           read [ "wrapped.nix" ] != {
@@ -57,8 +52,25 @@
             "stray.txt"
           ]).descriptions != wrapped
           || !tells [ "stray.txt" ] "stray.txt";
-        "a table as it stood was told it changed" = held wrappedSha256 != [ ];
-        "a changed table went unsaid" = held otherSha256 == [ ];
+        "the table back beside the folder went unsaid" =
+          let
+            reads = import ./descriptions.nix { inherit lib; };
+            beside = reads ./descriptions-beside/told;
+            # The same folder copied alone, with nothing beside it.
+            alone = reads (
+              builtins.path {
+                name = "told";
+                path = ./descriptions-beside/told;
+              }
+            );
+          in
+          beside.descriptions != wrapped
+          || !lib.any (lib.hasInfix "told.nix is back") beside.wrong
+          ||
+            alone != {
+              descriptions = wrapped;
+              wrong = [ ];
+            };
       };
       wrong = lib.attrNames (lib.filterAttrs (_: differs: differs) wrongly);
     in

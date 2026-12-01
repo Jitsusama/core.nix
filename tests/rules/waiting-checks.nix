@@ -16,8 +16,9 @@
   # isn't long, and each of a folder's entries comes back, its note aside.
   # An entry under a name that isn't its own is refused, so two changes
   # adding the same entry still meet in one file, and so is one that isn't
-  # the kind its list holds, a key its file's name can't hold, and a file
-  # that isn't an entry. The reader's only throws are its refusals, and
+  # the kind its list holds, a key its file's name can't hold, a file that
+  # isn't an entry, and the list's old file come back beside its folder,
+  # which waiting-beside/ plants. The reader's only throws are its refusals, and
   # tryEval catches nothing else, so each refused read below is refused for
   # what it plants, as its kept reads show a planted entry reads otherwise.
   waiting-lists-hold-one-entry-a-file =
@@ -73,6 +74,13 @@
           };
         "a daemon's points came back as others" =
           waitingLists.points (folder [ "agents.nix" ]) != { agents = [ "shown" ]; };
+        "a folder with no old file beside it came back as another" =
+          waitingLists.list (
+            builtins.path {
+              name = "back-waiting";
+              path = ./waiting-beside/back-waiting;
+            }
+          ) != [ "long.rs" ];
       };
       unrefused = {
         "an entry under a name that isn't its own was read" = waitingLists.list (folder [
@@ -88,6 +96,8 @@
           "long.rs.nix"
           "stray.txt"
         ]);
+        "a folder was read with its old file back beside it" =
+          waitingLists.list ./waiting-beside/back-waiting;
       };
       wrong =
         lib.attrNames (lib.filterAttrs (_: differs: differs) kept)
