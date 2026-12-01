@@ -29685,12 +29685,20 @@ esac
             fs::Permissions::from_mode(0o700),
         )
         .expect("private");
-        // A socket nothing serves, as a node of then leaves. It is bound for
-        // datagrams, which no stream connects to, rather than a listener
-        // dropped: a test on another thread that spawns a process while the
-        // listener is open hands its child a copy until the child execs, so
-        // the socket could still be listening when it is probed.
-        drop(std::os::unix::net::UnixDatagram::bind(&former).expect("a node of then"));
+        drop(std::os::unix::net::UnixListener::bind(&former).expect("a node of then"));
+        // A process another test forks carries every open file until it runs
+        // its program, so the listener dropped here can answer a moment
+        // longer, as `unanswered` in hold::end's tests waits out too. Once
+        // one connect is refused no copy is left, so the socket stands as a
+        // node of then that ended leaves it.
+        let until = std::time::Instant::now() + PATIENCE;
+        while std::os::unix::net::UnixStream::connect(&former).is_ok() {
+            assert!(
+                std::time::Instant::now() < until,
+                "the node of then still answers"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let mut bound = bind(&socket).expect("the socket binds");
         bound
             .also_at(&former)
