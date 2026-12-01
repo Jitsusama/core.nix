@@ -351,7 +351,7 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
         let mut heard = false;
         let mut already = false;
         let mut still = false;
-        let mut owes = false;
+        let mut beside: Option<bool> = None;
         let mut lines: Vec<String> = before
             .lines()
             .map(|line| {
@@ -369,7 +369,7 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
                         .is_some_and(|was| was.eq_ignore_ascii_case(owner))
                 });
                 already = said.on(&mut read);
-                owes = owes_and_mended(&read);
+                beside = mended_beside_a_check(&read);
                 read.to_string()
             })
             .collect();
@@ -383,8 +383,8 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
             let failed = Failure::new(Exit::Usage, what);
             return Err(failed.try_this("its test, as a heard miss closes on its landing"));
         }
-        if owes {
-            return Err(owes_its_fix(at));
+        if let Some(landed) = beside {
+            return Err(checked_already(at, landed));
         }
         if already {
             let said = format!("pain-points: the miss at {at} already {}", said.says(false));
@@ -397,18 +397,24 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
 }
 
 /// Whether a miss's `line` would say it was mended with nothing to test
-/// beside a fix its owner named, still to merge and run, so it would close
-/// before it mends anything. A check pain-points wrote on a landing, with
-/// the commit it closed on, has run, so a how beside it is no such thing.
-/// Both writers weigh the line once what is said is on it, so it is
-/// refused however the two arrive, in one call or two.
-pub(super) fn owes_and_mended(line: &Value) -> bool {
+/// beside a check, and if so whether that check landed, with the commit it
+/// closed on. A line naming a check is judged by it, whether it is still to
+/// run or ran, as cadence and the listener read it, so a how beside one
+/// would say what no reader takes. Both writers weigh the line once what
+/// is said is on it, so it is refused however the two arrive, in one call
+/// or two.
+pub(super) fn mended_beside_a_check(line: &Value) -> Option<bool> {
     let named = line.get("check").is_some_and(|check| !check.is_null());
-    line.get("fixed").is_some() && named && line.get("closed_by").is_none()
+    (line.get("fixed").is_some() && named).then(|| line.get("closed_by").is_some())
 }
 
-/// The refusal of a how beside a fix still to run, on the miss at `at`.
-pub(super) fn owes_its_fix(at: &str) -> Failure {
+/// The refusal of a how beside a check on the miss at `at`, one that
+/// `landed` or one still to run.
+pub(super) fn checked_already(at: &str, landed: bool) -> Failure {
+    if landed {
+        let what = format!("the miss at {at} is closed by the check its landing ran");
+        return Failure::new(Exit::Usage, what).try_this("nothing: its check catches it");
+    }
     let what = format!("the miss at {at} would name a fix still to run and how it was mended");
     Failure::new(Exit::Usage, what).try_this(
         "the one said first: a fix closes it once it runs, and --fixed only one naming none",
@@ -697,16 +703,27 @@ mod tests {
         }
     }
 
-    /// A heard miss pain-points closed on its landing holds the check it
-    /// ran, which is no fix still to run, so its owner may still say how
-    /// it was mended.
+    /// A heard miss pain-points closed on its landing is judged by the
+    /// check it ran, so a how beside it is refused, saying so rather than
+    /// blaming its owner for a fix still to run, and the line is kept.
     #[test]
-    fn a_heard_miss_closed_on_its_landing_may_be_said_fixed() {
+    fn a_heard_miss_closed_on_its_landing_takes_no_how() {
         let landed = json!({"at": AT, "heard_by": "pain-points", "check": "core #1",
-            "closed_by": "abc"});
-        let path = ledger("landed", &landed.to_string());
-        let said = named(&flags(&path, &[("--fixed", "x")])).expect("refused");
-        assert!(said.contains("fixed with nothing to test"), "{said}");
+            "closed_by": "abc"})
+        .to_string();
+        let path = ledger("landed", &landed);
+        let failed = named(&flags(&path, &[("--fixed", "x")])).expect_err("taken");
+        assert!(
+            matches!(failed.exit, Exit::Usage)
+                && failed.what.contains("closed by the check its landing ran"),
+            "a how beside a landed check wasn't refused for it: {}",
+            failed.what
+        );
+        assert_eq!(
+            fs::read_to_string(&path).expect("the ledger"),
+            landed,
+            "the refused how was written"
+        );
     }
 
     /// A how written by hand with no time stays open, as cadence reads

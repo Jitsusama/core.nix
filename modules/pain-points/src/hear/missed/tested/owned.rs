@@ -12,7 +12,7 @@
 //! given a miss wrongly says it was none, as of any miss, or moves it to
 //! the cell whose fix it waits on with `--owner` alone.
 
-use super::{Saying, changed_in, owes_and_mended, owes_its_fix};
+use super::{Saying, changed_in, checked_already, mended_beside_a_check};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -176,8 +176,8 @@ pub(super) fn own_in(
             }
             (Some((index, mut line)), true) if same(&line) => {
                 let already = saying.on(&mut line);
-                if owes_and_mended(&line) {
-                    return Err(owes_its_fix(at));
+                if let Some(landed) = mended_beside_a_check(&line) {
+                    return Err(checked_already(at, landed));
                 }
                 if already {
                     let said = format!("pain-points: {owner}'s miss at {at} is written already");

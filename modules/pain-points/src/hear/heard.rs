@@ -255,22 +255,26 @@ pub fn carrier<'a>(words: &str, ledgers: &'a [Line]) -> Option<&'a Line> {
 /// time they said it, as cadence reads a miss said none. A line giving
 /// why with no time stays open there, so it does here.
 pub fn said_none(text: &str) -> Vec<(String, String)> {
-    said_with(text, "none", "none_at_ms")
+    said_with(text, "none", "none_at_ms", false)
 }
 
 /// How each pain the misses ledger `text` holds was said mended with
 /// nothing to test, by its key, read as `said_none` reads why one was
-/// none, as cadence reads a miss said fixed.
+/// none, as cadence reads a miss said fixed: on a line naming no check,
+/// since one naming a check is judged by it, run or still to run.
 pub fn said_fixed(text: &str) -> Vec<(String, String)> {
-    said_with(text, "fixed", "fixed_at_ms")
+    said_with(text, "fixed", "fixed_at_ms", true)
 }
 
 /// What each line of `text` says in `field`, by its pain's key, where the
-/// line has the time it was said in `at`.
-fn said_with(text: &str, field: &str, at: &str) -> Vec<(String, String)> {
+/// line has the time it was said in `at`, and, when `unchecked`, names no
+/// check.
+fn said_with(text: &str, field: &str, at: &str, unchecked: bool) -> Vec<(String, String)> {
+    let checked = |line: &serde_json::Value| line.get("check").is_some_and(|c| !c.is_null());
     text.lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
         .filter(|line| line.get(at).is_some_and(serde_json::Value::is_i64))
+        .filter(|line| !(unchecked && checked(line)))
         .filter_map(|line| {
             let key = line.get(super::missed::PAIN)?.as_str()?;
             let said = line.get(field)?.as_str()?.trim();
@@ -354,13 +358,15 @@ mod tests {
             r#"{"pain": "blank", "fixed": "  ", "fixed_at_ms": 5}"#,
             r#"{"pain": "none", "none": "he was describing", "none_at_ms": 5}"#,
             r#"{"pain": "said", "fixed": " asks go through a look ", "fixed_at_ms": 5}"#,
+            r#"{"pain": "owes", "fixed": "x", "fixed_at_ms": 5, "check": "core #1"}"#,
+            r#"{"pain": "ran", "fixed": "x", "fixed_at_ms": 5, "check": "c", "closed_by": "a"}"#,
         ]
         .join("\n");
         assert_eq!(
             said_fixed(&text),
             [("said".to_owned(), "asks go through a look".to_owned())],
-            "a fix with no time, a blank one, or a none was read as fixed, or the one said \
-             wasn't, trimmed"
+            "a fix with no time, a blank one, a none, or one beside a check was read as fixed, \
+             or the one said wasn't, trimmed"
         );
     }
 

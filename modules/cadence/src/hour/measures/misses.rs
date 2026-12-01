@@ -602,12 +602,12 @@ pub const SAID_FIXED: &str = "misses-said-fixed";
 /// conduct or of a page, such as a session no longer asking him what isn't
 /// his, has no test to run, so the owner's word closes it, read on the
 /// card a day rather than told as a check now catching it. A word with no
-/// time it was said stays open, as a none's does, and so does one beside a
-/// check its owner named, not one pain-points closed it on: that fix still
-/// has to run, and pain-points refuses to write both.
+/// time it was said stays open, as a none's does. One beside a check is
+/// judged by that check, still to run or run, as pain-points' listener
+/// reads it, and its writer refuses to write both.
 fn fixed_unchecked(miss: &Value) -> bool {
-    let owes = miss.get("check").is_some_and(|check| !check.is_null()) && !closed(miss);
-    said_with_time(miss, Said::Fixed) && !owes
+    let checked = miss.get("check").is_some_and(|check| !check.is_null());
+    said_with_time(miss, Said::Fixed) && !checked
 }
 
 /// What an owner can say closes a miss with no check: that it was none,
@@ -1132,6 +1132,9 @@ mod tests {
                 "fixed": "  ", "fixed_at_ms": (now - 60) * 1000}),
             serde_json::json!({"at": AT, "words": "owes its fix", "owner": "ABC123",
                 "fixed": "x", "fixed_at_ms": (now - 60) * 1000, "check": "core #1"}),
+            serde_json::json!({"at": AT, "words": "its check ran", "owner": "ABC123",
+                "fixed": "x", "fixed_at_ms": (now - 60) * 1000, "check": "core #2",
+                "heard_by": PAIN_POINTS, "closed_by": "abc"}),
             serde_json::json!({"at": AT, "words": "still open", "owner": "ABC123"}),
         ]
         .iter()
@@ -1165,6 +1168,7 @@ mod tests {
             "said, no time · ABC123".to_owned(),
             "said blank · ABC123".to_owned(),
             "owes its fix · ABC123".to_owned(),
+            "its check ran · ABC123".to_owned(),
             "still open · ABC123".to_owned(),
         ];
         forget_unfixed(&text, &mut open);
@@ -1174,10 +1178,11 @@ mod tests {
                 "said, no time · ABC123",
                 "said blank · ABC123",
                 "owes its fix · ABC123",
+                "its check ran · ABC123",
                 "still open · ABC123"
             ],
             "a miss said fixed with no check was kept open, so the card would tell a check \
-             catches it, or one untimed, blank or owing its named fix left"
+             catches it, or one untimed, blank or judged by its check, run or not, left"
         );
         let open = misses(&text, &Checkouts::new(), &BTreeSet::new(), &BTreeSet::new());
         assert!(
