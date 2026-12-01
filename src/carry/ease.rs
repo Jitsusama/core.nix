@@ -2678,6 +2678,40 @@ pub(super) mod tests {
         );
     }
 
+    // #619's second Mac round, F38: each of the person's own machines that
+    // refuses is its own refusal, so one's words never cut another's.
+    #[test]
+    fn each_of_the_persons_own_machines_refusing_is_said_apart() {
+        use crate::declared::{Effect, Taint};
+        let serviced = |mut machine: Machine| {
+            let taints = &mut machine.declared.as_mut().expect("declared").taints;
+            taints.push(Taint {
+                key: "serviced".to_owned(),
+                effect: Effect::Never,
+                why: "it is being serviced".to_owned(),
+            });
+            machine
+        };
+        let mut worker = machine("osprey", 20.0);
+        worker.worker = true;
+        worker.declared.as_mut().expect("declared").takes_carries = true;
+        let realm = vec![
+            machine("skiff", 86.0),
+            serviced(machine("kestrel", 4.6)),
+            serviced(machine("wren", 4.6)),
+            worker,
+        ];
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "osprey", "with kestrel and wren refusing, the worker takes it");
+        assert!(
+            why.contains("; \"kestrel ") && why.contains("; \"wren "),
+            "each refusal is quoted apart: {why}"
+        );
+    }
+
     /// `machine` saying its processors are saturated.
     fn saturated(mut machine: Machine) -> Machine {
         machine.room.as_mut().expect("a room").saturated = Some(true);
