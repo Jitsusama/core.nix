@@ -14,11 +14,12 @@ the check held at each change are one rule, and its
 both ways, for a comment naming what isn't there and a waiting line nothing
 matches, each named. `no-change-raises-a-held-count` has neither a `.py` nor
 a list: it holds code-health's own counts of repeated lines, suppressions
-and VM tests' lines at the figures `checks.nix` gives it, ruled ratchets, so a change raising one
-fails at its own review rather than being asked of a folder's owner the hour
-after it merged. Its `no-change-raises-a-held-count.sh` first sees code-health
-count a planted tree as planted, refuse it counted above a figure and pass it
-at or under one.
+and VM tests' lines at the figures `checks.nix` gives it, ruled ratchets, so
+a change raising one fails at its own review rather than being asked of a
+folder's owner the hour after it merged. Its
+`no-change-raises-a-held-count.sh` first sees code-health count a planted
+tree as planted, refuse each of the three counted above a figure and pass it
+at or under one, and read a count the tree keeps none of as none.
 `checks.nix` runs all seventeen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.
