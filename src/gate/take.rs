@@ -1,5 +1,6 @@
-//! Writing a gate's file a worker sent into its quest's scratch: only as
-//! a new file, and only through folders that are what they seem.
+//! Writing a gate's file, or an outbox's, a worker sent into its quest's
+//! scratch: only as a new file, and only through folders that are what
+//! they seem.
 //!
 //! Every folder on the way below the quests' scratch is opened without
 //! following a link, and made where it is missing, so nothing planted
@@ -17,20 +18,19 @@ use std::path::{Path, PathBuf};
 use rustix::fs::{AtFlags, Mode, OFlags};
 use rustix::io::Errno;
 
-use super::{Refused, sent};
+use super::{Refused, outbox, sent};
 use crate::share::ledger::is_quest;
 
-/// The folders between a quest's scratch and its gates' folders.
-const ON_THE_WAY: [&str; 2] = ["handover", "gates"];
-
-/// Writes `body`, the gate's file `key` of quest `id`, into its folder in
-/// `scratch`, the quests' scratch folders, answering where it now is.
+/// Writes `body`, the gate's or outbox's file `key` of quest `id`, into
+/// its folder in `scratch`, the quests' scratch folders, answering where
+/// it now is.
 ///
 /// # Errors
 ///
 /// When `key` is no file a worker may send, `body` is larger than it may
 /// be, a link or a file stands where a folder goes, or a file stands
-/// where it goes, or it can't be written. The quests' scratch is this
+/// where it goes, the outbox holds as many as it takes, or it can't be
+/// written. The quests' scratch is this
 /// node's own, so it is made and followed where it is missing or a link;
 /// only the folders below it are held to what they seem.
 pub fn take(scratch: &Path, id: &str, key: &str, body: &[u8]) -> Result<PathBuf, Refused> {
@@ -51,10 +51,12 @@ pub fn take(scratch: &Path, id: &str, key: &str, body: &[u8]) -> Result<PathBuf,
     // A quest given to a worker may have had no scratch here yet.
     for name in [id]
         .into_iter()
-        .chain(ON_THE_WAY)
-        .chain([file.commit.as_str()])
+        .chain(file.folders.iter().map(String::as_str))
     {
         folder = into(&folder, name)?;
+    }
+    if file.outbox && held(&folder)? >= outbox::MOST {
+        return Err(Refused::Many);
     }
     let writing = format!(".{}.taking-{}", file.name, std::process::id());
     // One an earlier node of the same number left is this node's own.
@@ -79,7 +81,7 @@ pub fn take(scratch: &Path, id: &str, key: &str, body: &[u8]) -> Result<PathBuf,
                 &folder,
                 writing.as_str(),
                 &folder,
-                file.name,
+                file.name.as_str(),
                 AtFlags::empty(),
             )
             .map_err(|error| {
@@ -94,6 +96,19 @@ pub fn take(scratch: &Path, id: &str, key: &str, body: &[u8]) -> Result<PathBuf,
     let _ = rustix::fs::unlinkat(&folder, writing.as_str(), AtFlags::empty());
     placed?;
     Ok(scratch.join(id).join(file.within()))
+}
+
+/// How many files `folder` holds, but a writing's hidden ones, which go
+/// once their writing ends.
+fn held(folder: &impl AsFd) -> Result<usize, Refused> {
+    let mut held = 0;
+    for entry in rustix::fs::Dir::read_from(folder).map_err(|_| Refused::Write)? {
+        let entry = entry.map_err(|_| Refused::Write)?;
+        if !entry.file_name().to_bytes().starts_with(b".") {
+            held += 1;
+        }
+    }
+    Ok(held)
 }
 
 /// The folder `name` in `folder`, made where it's missing, opened without

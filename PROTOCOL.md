@@ -4797,9 +4797,24 @@ The gate's files are in the quest's scratch, in
 once the worker says it holds them and only where none is here. Each
 is written as a new file, 0600, by a hidden name then a link to its
 own, through no link on the way; one already there is never written
-over. Nothing else a worker sends is taken. The worker is served
-`result.json`, and no other file under `gates/`, even asked by name,
-so a run's log stays on the machine that ran it.
+over. Nothing else a worker sends is taken but its outbox. The worker
+is served `result.json`, and no other file under `gates/`, even asked
+by name, so a run's log stays on the machine that ran it.
+
+A worker's outbox is `handover/outbox/` in a quest's scratch: what a
+session there leaves for the machine that gave it the quest, such as
+a page or its findings. Of a worker named, one a line, in the node's
+`outbox-from`, in its state folder and read again at every ask, the
+node asks for each file in it, as it asks for a gate's, and needs no
+gate to. A file's name is at most 100 letters, digits, dots, dashes
+and underscores, beginning with a letter or a digit, so no folder
+and no hidden name; it holds at most 4 MiB, and a quest's outbox
+takes 64 files at most here, each written as a gate's is, never over
+one already there. With no `outbox-from`, a node takes no outbox and
+says nothing of each; a worker it doesn't name is refused, as
+`unnamed`, and a file past the outbox's count as `many`. A file taken
+stays beside the quest's record, never in it, for a session here to
+read and pass on.
 
 ### A Hosted Session's Spawner
 

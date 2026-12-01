@@ -750,8 +750,9 @@ impl Exchange {
     /// This end's talk with a worker whose gates this machine answers,
     /// with `gates`: of a quest given to the worker, it takes a gate's
     /// request and bundle the worker writes, each as a new file, while
-    /// `gates` names the worker, and nothing else it writes
-    /// ([`crate::gate`]).
+    /// `gates` names the worker, and nothing else it writes but its
+    /// outbox, taken where the node's own list names it
+    /// ([`crate::gate::outbox`]).
     #[must_use]
     pub fn gating(self, gates: Option<Arc<Gates>>) -> Self {
         Self { gates, ..self }
@@ -881,13 +882,11 @@ impl Exchange {
         false
     }
 
-    /// The gates' files a worker says it holds of quest `id`, given to it,
-    /// that this end asks for: each request or bundle not here yet, while
-    /// this machine's gates name the worker.
+    /// The gates' and outbox's files a worker says it holds of quest `id`,
+    /// given to it, that this end asks for: each request or bundle not
+    /// here yet, while this machine's gates name the worker, and each
+    /// outbox file not here yet, while the node's outbox list does.
     fn gates_wanted(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
-        let Some(gates) = self.gates.clone() else {
-            return Vec::new();
-        };
         let mut wants = Vec::new();
         for (key, state) in files {
             let Ok(file) = gate::sent(key) else {
@@ -902,9 +901,14 @@ impl Exchange {
             if fs::symlink_metadata(here).is_ok() {
                 continue;
             }
-            if !gates.lists(&self.other) {
-                self.gate_refused(id, key, Refused::Unlisted);
-                continue;
+            match self.sends(&file) {
+                Ok(()) => {}
+                // Taking none of the kind, this end says nothing of each.
+                Err(None) => continue,
+                Err(Some(why)) => {
+                    self.gate_refused(id, key, why);
+                    continue;
+                }
             }
             self.gate_wanted.insert(asked);
             wants.push(Say::Want {
@@ -919,17 +923,16 @@ impl Exchange {
     /// The gate's file `key` of quest `id`, of `len` bytes, if this end may
     /// take it from its worker now, or why not.
     fn gate_admits(&self, id: &str, key: &str, len: u64) -> Result<gate::GateFile, Refused> {
-        if !self
-            .gates
-            .as_ref()
-            .is_some_and(|gates| gates.lists(&self.other))
-        {
-            return Err(Refused::Unlisted);
-        }
+        let file = gate::sent(key)?;
+        let off = if file.outbox {
+            Refused::Unnamed
+        } else {
+            Refused::Unlisted
+        };
+        self.sends(&file).map_err(|why| why.unwrap_or(off))?;
         if !self.serves(id) {
             return Err(Refused::NotGiven);
         }
-        let file = gate::sent(key)?;
         if len > file.largest {
             return Err(Refused::Large);
         }
@@ -937,6 +940,29 @@ impl Exchange {
             return Err(Refused::Unasked);
         }
         Ok(file)
+    }
+
+    /// Whether this end takes `file` from its worker: a gate's while this
+    /// machine's gates name it, an outbox's while the node's outbox list
+    /// does. Refused, why, or nothing where this end takes none of its
+    /// kind from any worker.
+    fn sends(&self, file: &gate::GateFile) -> Result<(), Option<Refused>> {
+        let (listed, unlisted) = if file.outbox {
+            (
+                gate::outbox::lists(&self.places.state, &self.other),
+                Refused::Unnamed,
+            )
+        } else {
+            (
+                self.gates.as_ref().map(|gates| gates.lists(&self.other)),
+                Refused::Unlisted,
+            )
+        };
+        match listed {
+            Some(true) => Ok(()),
+            Some(false) => Err(Some(unlisted)),
+            None => Err(None),
+        }
     }
 
     /// Stages a piece of a gate's file the worker sent, asking for the
@@ -1005,7 +1031,11 @@ impl Exchange {
         match gate::take(&self.places.scratch, id, key, body) {
             Ok(_) => {
                 self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
-                said!("gate: took {key} of {id} from {}, a worker", self.other);
+                said!(
+                    "{}: took {key} of {id} from {}, a worker",
+                    gate::kind(key),
+                    self.other
+                );
             }
             Err(why) => self.gate_refused(id, key, why),
         }
@@ -1021,7 +1051,7 @@ impl Exchange {
     /// Keeps what this end's worker said it holds of `id`, a quest it was
     /// given, apart from what the ledger takes ([`Ledger::read`]), as word
     /// that the quest reached it: nothing of it is taken but the gates'
-    /// files asked for ([`Self::gates_wanted`]). A quest this machine no
+    /// and outbox's files asked for ([`Self::gates_wanted`]). A quest this machine no
     /// longer shares is left unshared: holding a ledger makes one, and
     /// keeping it would share the quest again.
     ///
@@ -2872,8 +2902,9 @@ fn untaken_quest(other: &str, id: &str, given: &str) -> String {
 /// worker, isn't taken, for `why`, which may quote them, all escaped as
 /// in [`untaken_quest`].
 fn gate_refusal(key: &str, id: &str, other: &str, why: &str) -> String {
+    let kind = gate::kind(key);
     crate::declared::controls_escaped(&format!(
-        "gate: refused {key} of {id} from {other}, a worker: {why}"
+        "{kind}: refused {key} of {id} from {other}, a worker: {why}"
     ))
 }
 

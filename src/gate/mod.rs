@@ -20,7 +20,9 @@
 //! - Of what the worker writes of a quest it was given, only a gate's
 //!   request and bundle are taken, each a new file ([`take`]), and of
 //!   what the gate writes, nothing is served back to it but the result:
-//!   its log stays here ([`withheld`]).
+//!   its log stays here ([`withheld`]). The files of its outbox are
+//!   taken the same way, but only where the node's own list names it
+//!   ([`outbox`]), so taking them needs no gate.
 //!
 //! Every answer, take and refusal is said in the node's journal, with a
 //! word for why ([`Refused::word`]).
@@ -34,7 +36,7 @@ mod tests;
 use std::collections::HashSet;
 use std::fmt;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -100,8 +102,14 @@ pub enum Refused {
     /// [`AT_ONCE`] answers run here.
     Full,
     /// A file that is neither a gate's request nor its bundle, in a
-    /// gate's folder named for its commit.
+    /// gate's folder named for its commit, nor a file of the outbox
+    /// named as [`outbox::sent`] takes.
     Name,
+    /// An outbox file from a worker the node's list doesn't name.
+    Unnamed,
+    /// An outbox file past the [`outbox::MOST`] its quest's outbox holds
+    /// here.
+    Many,
     /// A quest this machine didn't give the worker, or no quest's id.
     NotGiven,
     /// A file this machine never asked the worker for.
@@ -133,6 +141,8 @@ impl Refused {
             Self::Busy => "busy",
             Self::Full => "full",
             Self::Name => "name",
+            Self::Unnamed => "unnamed",
+            Self::Many => "many",
             Self::NotGiven => "not-given",
             Self::Unasked => "unasked",
             Self::Exists => "exists",
@@ -156,12 +166,16 @@ impl fmt::Display for Refused {
             Self::Carry => "a gate carries nothing",
             Self::Busy => "its last gate still runs",
             Self::Full => "this machine runs as many gates as it takes",
-            Self::Name => "only a gate's request and bundle are taken",
+            Self::Name => {
+                "only a gate's request and bundle, and an outbox's plainly named files, are taken"
+            }
+            Self::Unnamed => "this machine takes no outbox from it",
+            Self::Many => "its outbox here holds as many files as it takes",
             Self::NotGiven => "that quest wasn't given to it here",
             Self::Unasked => "the file wasn't asked for",
             Self::Exists => "the file is here already",
-            Self::Large => "the file is larger than a gate takes",
-            Self::Link => "a link or a file stands where a gate's folder goes",
+            Self::Large => "the file is larger than such a file may be",
+            Self::Link => "a link or a file stands where its folder goes",
             Self::Hash => "the file doesn't hold what its hash says",
             Self::Write => "the file couldn't be written",
         };
@@ -386,35 +400,42 @@ fn is_commit(commit: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-/// A gate's file a worker may send, by its key in a quest's ledger.
+/// A file a worker may send, a gate's or its outbox's, by its key in a
+/// quest's ledger.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GateFile {
-    /// The commit its gate is for, which names its folder.
-    pub commit: String,
-    /// Its name: the request or the bundle.
-    pub name: &'static str,
+    /// The folders it goes in, below its quest's scratch: a gate's,
+    /// named for its commit, or the outbox.
+    pub folders: Vec<String>,
+    /// Its name: a gate's request or bundle, or the outbox file's own.
+    pub name: String,
     /// The most it may hold.
     pub largest: u64,
+    /// Whether it is the outbox's, which the node's list lets a worker
+    /// send ([`outbox::lists`]), rather than a gate's, which the gates'
+    /// list does.
+    pub outbox: bool,
 }
 
 impl GateFile {
     /// Where it goes in its quest's scratch.
     #[must_use]
     pub fn within(&self) -> PathBuf {
-        Path::new(&GATES["scratch/".len()..])
-            .join(&self.commit)
-            .join(self.name)
+        self.folders.iter().collect::<PathBuf>().join(&self.name)
     }
 }
 
-/// The gate's file `key` names, as a quest's ledger keys it, if it is one
-/// a worker may send: `scratch/handover/gates/COMMIT/` and the request
-/// or the bundle.
+/// The file `key` names, as a quest's ledger keys it, if it is one a
+/// worker may send: `scratch/handover/gates/COMMIT/` and the request or
+/// the bundle, or a file of `scratch/handover/outbox/` ([`outbox::sent`]).
 ///
 /// # Errors
 ///
 /// When `key` names any other file.
 pub fn sent(key: &str) -> Result<GateFile, Refused> {
+    if let Some(name) = key.strip_prefix(outbox::KEYED) {
+        return outbox::sent(name);
+    }
     let (commit, name) = key
         .strip_prefix(GATES)
         .and_then(|rest| rest.split_once('/'))
@@ -428,10 +449,26 @@ pub fn sent(key: &str) -> Result<GateFile, Refused> {
         _ => return Err(Refused::Name),
     };
     Ok(GateFile {
-        commit: commit.to_owned(),
-        name,
+        folders: GATES["scratch/".len()..]
+            .split_terminator('/')
+            .chain([commit])
+            .map(str::to_owned)
+            .collect(),
+        name: name.to_owned(),
         largest,
+        outbox: false,
     })
+}
+
+/// The word a journal's line about the file `key` opens with: `outbox`
+/// for one of a worker's outbox, `gate` for any other.
+#[must_use]
+pub fn kind(key: &str) -> &'static str {
+    if key.starts_with(outbox::KEYED) {
+        "outbox"
+    } else {
+        "gate"
+    }
 }
 
 /// Whether `key` is one of the gates' files no worker is served: all of
