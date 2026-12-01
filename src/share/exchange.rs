@@ -2857,26 +2857,38 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
 }
 
 /// The line saying `other`, a worker, spoke of quest `id`, which this end
-/// doesn't take as `given` says.
+/// doesn't take as `given` says. Each line a worker's words reach is said
+/// with each control and format character escaped, as
+/// [`crate::declared::controls_escaped`] does: its words can't start a
+/// line of their own or turn the rest.
 fn untaken_quest(other: &str, id: &str, given: &str) -> String {
+    let id = crate::declared::controls_escaped(id);
     format!("{other}, a worker, spoke of {id}, {given}, so it isn't taken")
 }
 
 /// The line saying the gate's file `key` of quest `id` from `other`, a
-/// worker, isn't taken, for `why`.
+/// worker, isn't taken, for `why`, which may quote them, all escaped as
+/// in [`untaken_quest`].
 fn gate_refusal(key: &str, id: &str, other: &str, why: &str) -> String {
-    format!("gate: refused {key} of {id} from {other}, a worker: {why}")
+    crate::declared::controls_escaped(&format!(
+        "gate: refused {key} of {id} from {other}, a worker: {why}"
+    ))
 }
 
 /// The line saying `other` asked for a file of `quest`, which it wasn't
-/// given.
+/// given, escaped as in [`untaken_quest`].
 fn unserved_want(other: &str, quest: &str) -> String {
+    let quest = crate::declared::controls_escaped(quest);
     format!("{other} asked for a file of {quest}, a quest it wasn't given, so it isn't sent")
 }
 
 /// The line saying `other` asked for the gate's `file` of `quest`, which
-/// no worker is served.
+/// no worker is served, escaped as in [`untaken_quest`].
 fn withheld_want(other: &str, file: &str, quest: &str) -> String {
+    let (file, quest) = (
+        crate::declared::controls_escaped(file),
+        crate::declared::controls_escaped(quest),
+    );
     format!("gate: {other} asked for {file} of {quest}, which no worker is served (withheld)")
 }
 

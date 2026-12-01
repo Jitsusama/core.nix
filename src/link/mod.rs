@@ -4096,9 +4096,9 @@ fn refusal_said(why: &str, then: &str) -> String {
 /// The line saying `other` asked `here` to do what `asked` says, and what
 /// came of it, in `outcome`: a carry's quest and machine, a held session's
 /// id and who asked, and the refusal quoting them are all the other end's
-/// words.
+/// words, so the line is said escaped as in [`refusal_said`].
 fn asked_said(other: &str, here: &str, asked: &str, outcome: &str) -> String {
-    format!("{other} asked {here} to {asked}{outcome}")
+    crate::declared::controls_escaped(&format!("{other} asked {here} to {asked}{outcome}"))
 }
 
 /// The line saying the store refused `record` from `other` with `error`,
