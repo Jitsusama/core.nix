@@ -88,6 +88,24 @@ use terminal_kit::{Context, Exit, Failure, Help, Pen, Room, layout};
 /// The merges timed: those of the last day, so an hour's few merges don't
 /// swing their medians.
 const DAY: i64 = 24 * 60 * 60;
+/// How far back a day of a few merges reads its newest
+/// `merges::FEWEST_READ`, so one doesn't stand for the day and none long
+/// gone still speaks.
+const WEEK: i64 = 7 * DAY;
+
+/// The merges `repo` is timed by: the last day's, or a day of few's newest
+/// `merges::FEWEST_READ` of the last week.
+fn merged(repo: &options::Repo) -> Result<Vec<merges::Merged>, String> {
+    let now = Timestamp::now().as_second();
+    let (since, back) = (now - DAY, now - WEEK);
+    git::merged(
+        &repo.checkout,
+        &repo.reference,
+        since,
+        back,
+        merges::FEWEST_READ,
+    )
+}
 
 /// How a figure is said to a person, by its measure: those of the day's
 /// merges are medians, and one of them is minutes.
@@ -294,8 +312,7 @@ fn run(context: &Context) -> Result<(), Failure> {
                     let _ = context.tell("caution", "warning", &said);
                 });
                 if repo.under.is_empty() {
-                    let since = Timestamp::now().as_second() - DAY;
-                    match git::merged(&repo.checkout, &repo.reference, since) {
+                    match merged(repo) {
                         Ok(merged) => {
                             if let Some((figure, named)) = merges::edit_to_merge(&merged) {
                                 health.figures.insert("edit-to-merge", figure);

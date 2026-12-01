@@ -13,6 +13,11 @@
 //! stand alone lets a change touch few, so the median rising is drift the
 //! day it starts. Core's 451 merges to 12 November touched a median of 5,
 //! a tenth of them 14 or more.
+//!
+//! A day is its merges, or the newest `FEWEST_READ` of the week when it had
+//! some but fewer, and none when it had none: on 1 December a quiet
+//! repository's one slow merge stood for its day, read 154.2 minutes to
+//! merge against 2.8 (WCJQSG 2c00afee). So "the day's" below means those.
 
 use std::collections::BTreeMap;
 
@@ -27,6 +32,10 @@ pub struct Merged {
     pub landed: i64,
     pub files: Vec<String>,
 }
+
+/// The fewest merges a day is read as, so one merge on a quiet day is a
+/// tenth of its figure rather than all of it.
+pub const FEWEST_READ: usize = 10;
 
 /// A file is shared when at least this many of the day's changes touched
 /// it, one in ten,
