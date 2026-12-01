@@ -86,16 +86,29 @@ sys.exit(int(os.environ.get("STAND_IN_OFFLOAD_STATUS", "0")))
 """
 
 
-# A stand-in for git: origin main's quarantine list is the file
-# STAND_IN_QUARANTINE names, and without one main has no list.
+# A stand-in for git: origin main's quarantine list is the one file
+# STAND_IN_QUARANTINE names, and its folder, a file for each test, the one
+# STAND_IN_QUARANTINE_FOLDER names; without them main has neither.
 GIT = """
 import os, sys
 listed = os.environ.get("STAND_IN_QUARANTINE")
-if sys.argv[3:] != ["show", "refs/remotes/origin/main:tools/merge-net/quarantine.json"]:
+folder = os.environ.get("STAND_IN_QUARANTINE_FOLDER")
+main = "refs/remotes/origin/main"
+kept = "tools/merge-net/quarantine/"
+asked = sys.argv[3:]
+if asked == ["ls-tree", "--name-only", main, kept]:
+    for name in sorted(os.listdir(folder)) if folder else []:
+        print(kept + name)
+    sys.exit(0)
+if len(asked) != 2 or asked[0] != "show" or not asked[1].startswith(main + ":"):
     sys.exit(2)
-if not listed:
+path = asked[1].split(":", 1)[1]
+if path == "tools/merge-net/quarantine.json" and listed:
+    print(open(listed).read())
+elif path.startswith(kept) and folder and os.path.exists(folder + "/" + path[len(kept):]):
+    print(open(folder + "/" + path[len(kept):]).read())
+else:
     sys.exit(128)
-print(open(listed).read())
 """
 
 
@@ -150,6 +163,7 @@ class StandIn:
         monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
         monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
         monkeypatch.delenv("STAND_IN_QUARANTINE", raising=False)
+        monkeypatch.delenv("STAND_IN_QUARANTINE_FOLDER", raising=False)
         monkeypatch.delenv("DIRENV_DIR", raising=False)
 
     def ran(self) -> dict[str, object] | None:

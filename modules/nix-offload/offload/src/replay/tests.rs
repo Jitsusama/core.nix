@@ -235,14 +235,18 @@ fn a_change_is_checked_where_main_moved_only_what_no_build_reads() {
     // main had moved the net's quarantine list beside a merge-net change,
     // though the net reads that list from main and no build holds it.
     let change = ["tools/merge-net/src/main.rs".to_owned()];
-    let quarantine = ["tools/merge-net/quarantine.json".to_owned()];
     let none = Crates::default();
-    for forward in [false, true] {
-        assert_eq!(
-            refusal(&quarantine, &change, forward, &none),
-            None,
-            "refused over a list no build reads"
-        );
+    for list in [
+        "tools/merge-net/quarantine.json",
+        "tools/merge-net/quarantine/vm-a.json",
+    ] {
+        for forward in [false, true] {
+            assert_eq!(
+                refusal(&[list.to_owned()], &change, forward, &none),
+                None,
+                "refused over {list}, which no build reads"
+            );
+        }
     }
     assert!(
         refusal(

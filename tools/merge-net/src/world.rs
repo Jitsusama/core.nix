@@ -391,10 +391,37 @@ impl Real {
 
     /// The quarantine list at `commit`, empty where it doesn't read.
     fn listed_at(&self, commit: &str) -> Value {
-        self.git(&["show", &format!("{commit}:{QUARANTINE}")])
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .unwrap_or_else(|| json!([]))
+        crate::quarantine::at(&|arguments| self.git(arguments), commit)
+            .unwrap_or_else(|_| json!([]))
+    }
+
+    /// Where `test`'s entries are written, in the checkout and as git names
+    /// it: its own file where the folder is read (quarantine.rs), and the
+    /// one file while it stands and the folder holds no test's file, or
+    /// there's no folder. A test whose name can't be a file of the
+    /// folder's, one starting with `.` or holding `/`, is refused rather
+    /// than written where no reader looks.
+    fn listing_file(&self, test: &str) -> Result<(PathBuf, String), String> {
+        let folder = self.checkout().join(crate::quarantine::FOLDER);
+        let tested = std::fs::read_dir(&folder).is_ok_and(|mut files| {
+            let json =
+                |file: std::fs::DirEntry| file.file_name().to_string_lossy().ends_with(".json");
+            files.any(|file| file.is_ok_and(json))
+        });
+        if !folder.is_dir() || (!tested && self.checkout().join(QUARANTINE).exists()) {
+            return Ok((self.checkout().join(QUARANTINE), QUARANTINE.to_owned()));
+        }
+        let name = format!("{test}.json");
+        if crate::quarantine::test_of(&name) != Some(test) {
+            return Err(format!(
+                "{test} can't have a file of its own in {}",
+                crate::quarantine::FOLDER
+            ));
+        }
+        Ok((
+            folder.join(&name),
+            format!("{}/{name}", crate::quarantine::FOLDER),
+        ))
     }
 
     /// Make the checkout when there's none yet.
@@ -454,7 +481,7 @@ impl Real {
         if let Err(why) = self.git(&["merge", "--quiet", "--no-edit", "-m", &merging, &newest]) {
             let _ = self.git(&["merge", "--abort"]);
             let changed = self.git(&["diff", "--name-only", cut_from, &sha])?;
-            if !changed.lines().all(|file| file == QUARANTINE) {
+            if !changed.lines().all(crate::quarantine::holds_list) {
                 return Err(why);
             }
             let again = self.cut(branch, &newest, message, change)?;
@@ -1338,6 +1365,7 @@ impl World for Real {
                 head,
                 "--",
                 QUARANTINE,
+                crate::quarantine::FOLDER,
             ])
             .ok()?;
         let mut after = None;
@@ -1395,7 +1423,6 @@ impl World for Real {
         commit: &str,
         reason: &str,
     ) -> Result<Merged, String> {
-        let path = self.checkout().join(QUARANTINE);
         // An entry naming subtests excuses only them (quarantine.rs), so
         // the description says which.
         let what = if subtests.is_empty() {
@@ -1412,6 +1439,7 @@ impl World for Real {
             &body,
             &|_, _| Ok(true),
             &|| {
+                let (path, kept) = self.listing_file(test)?;
                 let mut list = fs::read_to_string(&path)
                     .ok()
                     .and_then(|text| serde_json::from_str::<Value>(&text).ok())
@@ -1421,7 +1449,7 @@ impl World for Real {
                 crate::quarantine::list(entries, test, subtests, fields);
                 let written = serde_json::to_string_pretty(&list).map_err(|error| error.to_string())?;
                 fs::write(&path, written + "\n").map_err(|error| format!("writing {}: {error}", path.display()))?;
-                self.git(&["add", QUARANTINE]).map(|_| ())
+                self.git(&["add", &kept]).map(|_| ())
             },
         )
     }
@@ -2505,6 +2533,70 @@ mod tests {
             net.unlisted_by("vm-a", &BTreeSet::new(), &head),
             Some(14),
             "a test failing whole wasn't owned by the merge that took it off"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_list_kept_a_file_a_test_is_read_walked_and_written_there() {
+        let (net, root) = a_net("folder", &json!([{"test": "old"}]));
+        let main = root.join("main");
+        let folder = main.join(crate::quarantine::FOLDER);
+        fs::create_dir_all(&folder).unwrap();
+        let merged = |write: &dyn Fn(), pr: u64| {
+            write();
+            git_in(&main, &["add", "-A"]);
+            let subject = format!("Merge pull request #{pr} from someone/fix");
+            git_in(&main, &["commit", "-qm", &subject]);
+            git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
+            net.git(&["fetch", "-q", "origin"]).unwrap();
+            git_in(&main, &["rev-parse", "HEAD"])
+        };
+        let head = merged(
+            &|| fs::write(folder.join("README.md"), "# The list\n").unwrap(),
+            20,
+        );
+        assert_eq!(
+            tests_in(&net.listed_at(&head)),
+            ["old"],
+            "a folder holding its note alone hid the one file"
+        );
+        net.git(&["reset", "-q", "--hard", "origin/main"]).unwrap();
+        assert_eq!(
+            net.listing_file("vm-b").unwrap().1,
+            QUARANTINE,
+            "a listing went to a folder holding no test's file while the one file stood"
+        );
+        let a = folder.join("vm-a.json");
+        let held = r#"[{"test": "vm-a", "owner_pr": 1, "subtests": ["test_x"]}]"#;
+        let head = merged(&|| fs::write(&a, held).unwrap(), 21);
+        assert_eq!(
+            tests_in(&net.listed_at(&head)),
+            ["vm-a"],
+            "main's folder wasn't read alone beside the one file"
+        );
+        net.git(&["reset", "-q", "--hard", "origin/main"]).unwrap();
+        let (path, named) = net.listing_file("vm-b").unwrap();
+        assert_eq!(
+            (path, named.as_str()),
+            (
+                net.checkout().join("tools/merge-net/quarantine/vm-b.json"),
+                "tools/merge-net/quarantine/vm-b.json"
+            ),
+            "a listing wasn't written to its test's own file"
+        );
+        for test in [".vm-b", "vm/b"] {
+            assert!(
+                net.listing_file(test).is_err(),
+                "{test} was given a file no reader looks for"
+            );
+        }
+        let head = merged(&|| fs::remove_file(&a).unwrap(), 22);
+        let failing = BTreeSet::from(["test_x".to_owned()]);
+        assert_eq!(
+            net.unlisted_by("vm-a", &failing, &head),
+            Some(22),
+            "the merge that took a test's file off wasn't found"
         );
         fs::remove_dir_all(&root).unwrap();
     }

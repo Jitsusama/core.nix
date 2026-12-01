@@ -18,10 +18,11 @@ use crate::state::short;
 pub enum List {
     /// Read by the one check named, which says whether the list holds.
     Judged(String),
-    /// The net's quarantine list, which no check builds from: the net,
-    /// changed-checks and run-subtests read it from main, so it holds
-    /// when it reads as a list of tests, each held whole once or each of
-    /// its subtests once, however many owners' entries hold them.
+    /// The net's quarantine list, a file for each test or the one file it
+    /// was, which no check builds from: the net, changed-checks and
+    /// run-subtests read it from main, so it holds when it reads as a list
+    /// of tests (quarantine.rs), each held whole once or each of its
+    /// subtests once, however many owners' entries hold them.
     Quarantine,
 }
 
@@ -32,7 +33,7 @@ pub enum List {
 /// it isn't. A check's description, `check-descriptions/<check>.nix`, is
 /// read by every-check-says-what-it-proves, as its folder's note isn't.
 pub fn list(path: &str) -> Option<List> {
-    if path == crate::world::QUARANTINE {
+    if crate::quarantine::holds_list(path) {
         return Some(List::Quarantine);
     }
     if let Some(entry) = path.strip_prefix("check-descriptions/") {
@@ -63,10 +64,14 @@ pub enum Lists {
 }
 
 /// Whether `shared` are all lists, and what they still need at a head
-/// whose `record` says what passed there and whose quarantine list holds
-/// `quarantine`. A list's own check is all that reads it, so it's all
-/// that runs again.
-pub fn lists(shared: &[String], record: &str, quarantine: &str) -> Lists {
+/// whose `record` says what passed there and whose quarantine list reads
+/// as `quarantine`, or why it doesn't. A list's own check is all that
+/// reads it, so it's all that runs again.
+pub fn lists(
+    shared: &[String],
+    record: &str,
+    quarantine: &Result<serde_json::Value, String>,
+) -> Lists {
     let passed: Vec<String> = record
         .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
@@ -103,7 +108,7 @@ pub fn lists(shared: &[String], record: &str, quarantine: &str) -> Lists {
 pub fn say(
     commit: &str,
     shared: &[String],
-    quarantine: &str,
+    quarantine: &Result<serde_json::Value, String>,
     passes: &dyn Fn(&str) -> ExitCode,
 ) -> Option<ExitCode> {
     match lists(shared, &crate::ready::record(commit), quarantine) {
@@ -129,8 +134,7 @@ pub fn say(
             keep(commit, Verdict::Regate(Rerun::Lists), shared);
         }
         Lists::Broken(why) => eprintln!(
-            "merge-net: {} at {} no longer reads as the net's list: {why}",
-            crate::world::QUARANTINE,
+            "merge-net: the quarantine list at {} no longer reads as the net's: {why}",
             short(commit)
         ),
         Lists::NotAll => return None,
@@ -144,11 +148,14 @@ pub fn say(
 /// subtest, or a whole test beside another, leave who owns it unsaid.
 /// Each entry names the session that fixes it forward, `owner_session`,
 /// or `orchestrator` until one takes it (quarantine.rs).
-fn holds_tests(quarantine: &str) -> Result<(), String> {
-    let entries: Vec<serde_json::Value> =
-        serde_json::from_str(quarantine).map_err(|error| format!("it isn't a list: {error}"))?;
+fn holds_tests(quarantine: &Result<serde_json::Value, String>) -> Result<(), String> {
+    let entries = quarantine
+        .as_ref()
+        .map_err(Clone::clone)?
+        .as_array()
+        .ok_or("it isn't a list")?;
     let mut held: Vec<(&str, Option<&str>)> = Vec::new();
-    for entry in &entries {
+    for entry in entries {
         let test = entry["test"]
             .as_str()
             .ok_or_else(|| format!("an entry names no test: {entry}"))?;
@@ -192,15 +199,23 @@ mod tests {
         names.iter().map(|name| (*name).to_owned()).collect()
     }
 
+    /// The list `text` says, or why it doesn't read, as quarantine.rs gives it.
+    fn read(text: &str) -> Result<serde_json::Value, String> {
+        serde_json::from_str(text).map_err(|error| format!("it isn't a list: {error}"))
+    }
+
     #[test]
     fn shared_lists_need_only_their_own_checks() {
-        let quarantine = r#"[{"test":"vm-a","owner_session":"S"},
-                             {"test":"vm-b","owner_session":"S"}]"#;
+        let quarantine = &read(
+            r#"[{"test":"vm-a","owner_session":"S"},
+                {"test":"vm-b","owner_session":"S"}]"#,
+        );
         let shared = owned(&[
             "check-descriptions/a-check.nix",
             "check-descriptions/another-check.nix",
             "tests/rules/every-fixed-wait-says-why-waiting/modules+guide+tests+stick.rs.nix",
             "tools/merge-net/quarantine.json",
+            "tools/merge-net/quarantine/vm-a.json",
         ]);
         assert_eq!(
             lists(&shared, "", quarantine),
@@ -220,7 +235,7 @@ mod tests {
             lists(
                 &owned(&["tests/rules/every-fixed-wait-says-why-waiting/a.rs.nix"]),
                 elsewhere,
-                ""
+                &read("")
             ),
             Lists::Need(owned(&["every-fixed-wait-says-why"]))
         );
@@ -272,6 +287,10 @@ mod tests {
                 "tests/repository/descriptions.nix",
                 "the descriptions' reader isn't a description",
             ),
+            (
+                "tools/merge-net/quarantine/README.md",
+                "the quarantine folder's note isn't the list",
+            ),
         ] {
             assert_eq!(
                 lists(&owned(&[file]), record, quarantine),
@@ -285,13 +304,17 @@ mod tests {
     fn a_quarantine_list_that_no_longer_reads_as_one_is_broken() {
         let shared = owned(&["tools/merge-net/quarantine.json"]);
         assert_eq!(
-            lists(&shared, "", r#"[{"test":"vm-a","owner_session":"S"}]"#),
+            lists(
+                &shared,
+                "",
+                &read(r#"[{"test":"vm-a","owner_session":"S"}]"#)
+            ),
             Lists::Need(Vec::new())
         );
         let owners = r#"[{"test":"vm-a","owner_pr":1,"owner_session":"S","subtests":["test_p"]},
                          {"test":"vm-a","owner_pr":2,"owner_session":"T","subtests":["test_q"]}]"#;
         assert_eq!(
-            lists(&shared, "", owners),
+            lists(&shared, "", &read(owners)),
             Lists::Need(Vec::new()),
             "a test listed by two owners, each for its own subtests, read as broken"
         );
@@ -318,10 +341,21 @@ mod tests {
                 "vm-a's entry names no session owning it",
             ),
         ] {
-            let Lists::Broken(said) = lists(&shared, "", merged) else {
+            let Lists::Broken(said) = lists(&shared, "", &read(merged)) else {
                 panic!("{merged} read as a list");
             };
             assert!(said.starts_with(why), "{merged}: {said}");
         }
+        // The folder's reader refuses a file, naming it (quarantine.rs).
+        let refused = Err("tools/merge-net/quarantine/vm-b.json holds no entry".to_owned());
+        assert_eq!(
+            lists(
+                &owned(&["tools/merge-net/quarantine/vm-b.json"]),
+                "",
+                &refused
+            ),
+            Lists::Broken("tools/merge-net/quarantine/vm-b.json holds no entry".to_owned()),
+            "a refused file of the folder didn't break the list"
+        );
     }
 }

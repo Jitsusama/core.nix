@@ -56,8 +56,20 @@ const APART: [&str; 2] = [
 /// Files no build reads, so their move on main reaches no check: the net's
 /// quarantine list, which the net, changed-checks and run-subtests read
 /// from main, and merge-net's package leaves out of its source. On 16
-/// November a move to it sent a gate back to evaluating every check.
+/// November a move to it sent a gate back to evaluating every check. It's
+/// the one file it was, and each test's file in its folder now
+/// (`changed.rs`).
 const READ_BY_NONE: [&str; 1] = ["tools/merge-net/quarantine.json"];
+
+/// Whether no build reads `file`: one `READ_BY_NONE` names, or a test's
+/// file of the quarantine list's folder.
+fn read_by_none(file: &str) -> bool {
+    READ_BY_NONE.contains(&file)
+        || file
+            .strip_prefix(crate::changed::FOLDER)
+            .and_then(|name| name.strip_prefix('/'))
+            .is_some_and(|name| name.ends_with(".json") && !name.contains('/'))
+}
 
 /// Who wrote and committed a commit, and when, given again as they were,
 /// so the same change replayed onto the same main is the same commit, and
@@ -158,7 +170,7 @@ pub fn refusal(
 ) -> Option<String> {
     let moved: Vec<String> = moved
         .iter()
-        .filter(|file| !READ_BY_NONE.contains(&file.as_str()))
+        .filter(|file| !read_by_none(file))
         .cloned()
         .collect();
     if let Some(file) = moved

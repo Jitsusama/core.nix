@@ -315,6 +315,11 @@ pub fn to_build(printed: &str, vm: bool) -> Vec<String> {
 /// same input, whose failure says nothing about a change.
 pub const QUARANTINE: &str = "tools/merge-net/quarantine.json";
 
+/// Where the net keeps that list as a file for each test, `<test>.json`,
+/// as merge-net's quarantine.rs does, so changes to different tests don't
+/// meet; [`QUARANTINE`] is read only where main hasn't the folder.
+pub const FOLDER: &str = "tools/merge-net/quarantine";
+
 /// A test main holds in quarantine, why its failure blocks nothing, and
 /// the subtests it holds, none when it holds the whole test.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -329,21 +334,85 @@ pub struct Held {
 /// own failure. A tree without one quarantines nothing, and so does a list
 /// that doesn't read, said so, so every failure still blocks.
 pub fn held_on_main(folder: &Path) -> Vec<Held> {
-    let shown = Command::new("git")
-        .arg("-C")
-        .arg(folder)
-        .args(["show", &format!("origin/main:{QUARANTINE}")])
-        .stderr(Stdio::null())
-        .output();
-    let Some(shown) = shown.ok().filter(|shown| shown.status.success()) else {
+    let git = |arguments: &[&str]| {
+        Command::new("git")
+            .arg("-C")
+            .arg(folder)
+            .args(arguments)
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .filter(|shown| shown.status.success())
+            .map(|shown| String::from_utf8_lossy(&shown.stdout).into_owned())
+    };
+    let Some(listed) = listed(&git, "origin/main") else {
         return Vec::new();
     };
-    held(&String::from_utf8_lossy(&shown.stdout)).unwrap_or_else(|why| {
-        eprintln!(
-            "nix-offload: {QUARANTINE} on main doesn't read, so nothing is quarantined: {why}"
-        );
+    listed.and_then(|list| held(&list)).unwrap_or_else(|why| {
+        eprintln!("nix-offload: main's quarantine list doesn't read, so none is held: {why}");
         Vec::new()
     })
+}
+
+/// The list as `main` holds it, read with `git`, which gives what git
+/// printed: the folder's files where it holds a test's file, and the one
+/// file only where it holds none, so a main holding both is read once; a
+/// folder holding its note alone and no one file holds nothing. None where
+/// git shows neither; why it doesn't read where one of the folder's files
+/// is refused ([`held_in`]).
+fn listed(git: &dyn Fn(&[&str]) -> Option<String>, main: &str) -> Option<Result<String, String>> {
+    let folder = format!("{FOLDER}/");
+    let paths = git(&["ls-tree", "--name-only", main, &folder])?;
+    let files: Vec<(&str, &str)> = paths
+        .lines()
+        .map(|path| (path, path.strip_prefix(&folder).unwrap_or(path)))
+        // Only a .json is a test's file: a stray one, an editor's swap file
+        // or a .gitkeep, mustn't make an empty folder win over the one file.
+        .filter(|(_, name)| name.ends_with(".json"))
+        .collect();
+    if files.is_empty() {
+        let shown = git(&["show", &format!("{main}:{QUARANTINE}")]);
+        // The folder, its note alone, stands before its first test's file
+        // and after its last, so once the one file is gone it holds none.
+        let empty = (!paths.trim().is_empty()).then(|| "[]".to_owned());
+        return shown.or(empty).map(Ok);
+    }
+    let mut list = Vec::new();
+    for (path, name) in files {
+        let held = git(&["show", &format!("{main}:{path}")])
+            .ok_or_else(|| format!("{path} doesn't show"))
+            .and_then(|text| held_in(name, &text));
+        match held {
+            Ok(entries) => list.extend(entries),
+            Err(why) => return Some(Err(why)),
+        }
+    }
+    Some(Ok(serde_json::Value::Array(list).to_string()))
+}
+
+/// The entries the folder's file `name` holds, as `text` says them, or why
+/// it's refused, as merge-net refuses it: a name other than `<test>.json`
+/// for a test whose name neither is empty, starts with `.` nor holds `/`,
+/// text that isn't a list, a list holding nothing, or an entry naming any
+/// test but its file's, so a hand edit can't hide an entry.
+fn held_in(name: &str, text: &str) -> Result<Vec<serde_json::Value>, String> {
+    let refused = |why: &str| format!("{FOLDER}/{name} {why}");
+    let test = name
+        .strip_suffix(".json")
+        .filter(|test| !test.is_empty() && !test.starts_with('.') && !test.contains('/'))
+        .ok_or_else(|| refused("isn't named for a test, <test>.json"))?;
+    let entries: Vec<serde_json::Value> =
+        serde_json::from_str(text).map_err(|error| refused(&format!("isn't a list: {error}")))?;
+    if entries.is_empty() {
+        return Err(refused("holds no entry: a test taken off has no file"));
+    }
+    if let Some(other) = entries.iter().find(|entry| entry["test"] != test) {
+        return Err(refused(&format!(
+            "holds an entry for {}, not {test}",
+            other["test"]
+        )));
+    }
+    Ok(entries)
 }
 
 /// One entry of a test: why it is held, said with its owner, and the

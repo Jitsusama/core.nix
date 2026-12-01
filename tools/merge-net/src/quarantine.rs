@@ -152,6 +152,105 @@ pub fn date(at: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+/// Where the list lives as a file for each test, `<test>.json`, holding
+/// that test's entries alone. In the 14 days to 30 November the one file
+/// moved in 121 of main's merges, the net's own quarantines among them, so
+/// a change taking its test off often met another's listing and went back
+/// for a rebase and a fresh round. Two changes to different tests' files
+/// now never meet.
+pub const FOLDER: &str = "tools/merge-net/quarantine";
+
+/// Whether `path` holds any of the list: the folder's .json files, the
+/// only ones read, or the one file it was before.
+#[must_use]
+pub fn holds_list(path: &str) -> bool {
+    path == crate::world::QUARANTINE
+        || path
+            .strip_prefix(FOLDER)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .is_some_and(|name| name.ends_with(".json"))
+}
+
+/// The list as `commit` holds it, read with `git`, which gives what git
+/// printed: the folder's files where the folder holds a test's file, any
+/// .json there, and the one file only where it holds none, so a commit holding both is read
+/// once; the folder with its note alone and no one file holds nothing. A
+/// reader built before the folder reads the one file alone, which is why
+/// it stays on main until every reader is this one. Gives why it doesn't
+/// read where one of the folder's files is refused ([`held_in`]), as a
+/// list that didn't parse did: a hand edit can't hide an entry under
+/// another test's name.
+///
+/// # Errors
+///
+/// Where git can't show the list, or a file of it is refused.
+pub fn at(git: &dyn Fn(&[&str]) -> Result<String, String>, commit: &str) -> Result<Value, String> {
+    let folder = format!("{FOLDER}/");
+    let paths = git(&["ls-tree", "--name-only", commit, &folder])?;
+    let files: Vec<(&str, &str)> = paths
+        .lines()
+        .map(|path| (path, path.strip_prefix(&folder).unwrap_or(path)))
+        // Only a .json is a test's file: a stray one, an editor's swap file
+        // or a .gitkeep, mustn't make an empty folder win over the one file.
+        .filter(|(_, name)| name.ends_with(".json"))
+        .collect();
+    if files.is_empty() {
+        let shown = git(&["show", &format!("{commit}:{}", crate::world::QUARANTINE)]);
+        // The folder, its note alone, stands before its first test's file
+        // and after its last, so once the one file is gone it holds none.
+        let text = match shown {
+            Err(_) if !paths.trim().is_empty() => return Ok(Value::Array(Vec::new())),
+            shown => shown?,
+        };
+        return serde_json::from_str(&text)
+            .map_err(|error| format!("{} isn't a list: {error}", crate::world::QUARANTINE));
+    }
+    let mut list = Vec::new();
+    for (path, name) in files {
+        let text = git(&["show", &format!("{commit}:{path}")])?;
+        list.extend(held_in(name, &text)?);
+    }
+    Ok(Value::Array(list))
+}
+
+/// The entries the folder's file `name` holds, as `text` says them, or why
+/// it's refused: a name other than `<test>.json`, text that isn't a list,
+/// a list holding nothing, which a test taken off leaves as no file, or an
+/// entry naming any test but its file's.
+///
+/// # Errors
+///
+/// Where the file is refused, naming it and why.
+pub fn held_in(name: &str, text: &str) -> Result<Vec<Value>, String> {
+    let refused = |why: String| format!("{FOLDER}/{name} {why}");
+    let test =
+        test_of(name).ok_or_else(|| refused("isn't named for a test, <test>.json".into()))?;
+    let entries: Vec<Value> =
+        serde_json::from_str(text).map_err(|error| refused(format!("isn't a list: {error}")))?;
+    if entries.is_empty() {
+        return Err(refused(
+            "holds no entry: a test taken off has no file".into(),
+        ));
+    }
+    if let Some(other) = entries.iter().find(|entry| entry["test"] != test) {
+        return Err(refused(format!(
+            "holds an entry for {}, not {test}",
+            other["test"]
+        )));
+    }
+    Ok(entries)
+}
+
+/// The test the folder's file `name` is for, or none when it isn't named
+/// `<test>.json` for a test that may have a file: one whose name is empty,
+/// starts with `.`, which git and `ls` hide, or holds `/`, which would put
+/// it in a folder of its own.
+#[must_use]
+pub fn test_of(name: &str) -> Option<&str> {
+    let test = name.strip_suffix(".json")?;
+    (!test.is_empty() && !test.starts_with('.') && !test.contains('/')).then_some(test)
+}
+
 fn entries(list: &Value) -> impl Iterator<Item = &Value> {
     list.as_array().into_iter().flatten()
 }
@@ -377,5 +476,152 @@ mod tests {
             "2000-02-29",
             "a leap day was dated wrong"
         );
+    }
+
+    /// A git that shows `files`, by their paths under the repository, at
+    /// any commit, and lists those under a folder asked for.
+    fn shown(files: &[(&str, &str)]) -> impl Fn(&[&str]) -> Result<String, String> {
+        let files: Vec<(String, String)> = files
+            .iter()
+            .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
+            .collect();
+        move |arguments: &[&str]| match arguments {
+            ["ls-tree", "--name-only", _, folder] => Ok(files
+                .iter()
+                .filter(|(path, _)| path.starts_with(folder))
+                .map(|(path, _)| path.as_str())
+                .collect::<Vec<_>>()
+                .join("\n")),
+            ["show", shown] => {
+                let (_, path) = shown.split_once(':').ok_or("no path")?;
+                files
+                    .iter()
+                    .find(|(kept, _)| kept == path)
+                    .map(|(_, text)| text.clone())
+                    .ok_or_else(|| format!("{path} isn't there"))
+            }
+            _ => Err(format!("git {} wasn't expected", arguments.join(" "))),
+        }
+    }
+
+    #[test]
+    fn the_folder_is_read_alone_wherever_it_is() {
+        let old = (crate::world::QUARANTINE, r#"[{"test": "vm-old"}]"#);
+        let note = ("tools/merge-net/quarantine/README.md", "# The list");
+        let a = (
+            "tools/merge-net/quarantine/vm-a.json",
+            r#"[{"test": "vm-a"}]"#,
+        );
+        let b = (
+            "tools/merge-net/quarantine/vm-b.json",
+            r#"[{"test": "vm-b", "subtests": ["test_x"]}, {"test": "vm-b"}]"#,
+        );
+        let both = at(&shown(&[old, note, a, b]), "main").unwrap();
+        assert_eq!(
+            tests(&both),
+            set("vm-a vm-b"),
+            "a commit holding the folder and the one file wasn't read from the folder alone"
+        );
+        assert_eq!(entries(&both).count(), 3, "a file's entries were dropped");
+        assert_eq!(
+            tests(&at(&shown(&[old]), "main").unwrap()),
+            set("vm-old"),
+            "a commit without the folder wasn't read from the one file"
+        );
+        assert_eq!(
+            tests(&at(&shown(&[old, note]), "main").unwrap()),
+            set("vm-old"),
+            "a folder holding its note alone hid the one file"
+        );
+        assert_eq!(
+            entries(&at(&shown(&[note]), "main").unwrap()).count(),
+            0,
+            "a folder holding its note alone, the one file gone, didn't read as empty"
+        );
+        let stray = ("tools/merge-net/quarantine/.gitkeep", "");
+        assert_eq!(
+            tests(&at(&shown(&[old, note, stray]), "main").unwrap()),
+            set("vm-old"),
+            "a stray file that isn't a test's made the folder win over the one file"
+        );
+        let broken = ("tools/merge-net/quarantine/vm-b.json", "{");
+        assert!(
+            at(&shown(&[old, broken]), "main").is_err(),
+            "a test's file that doesn't parse read as no entry"
+        );
+        assert!(
+            at(&shown(&[]), "main").is_err(),
+            "a commit holding neither read as a list holding nothing"
+        );
+    }
+
+    #[test]
+    fn a_file_named_for_one_test_and_holding_another_is_refused() {
+        let a = (
+            "tools/merge-net/quarantine/vm-a.json",
+            r#"[{"test": "vm-a"}]"#,
+        );
+        for (refused, why) in [
+            (
+                (
+                    "tools/merge-net/quarantine/vm-b.json",
+                    r#"[{"test": "vm-c"}]"#,
+                ),
+                "holds an entry for \"vm-c\", not vm-b",
+            ),
+            (
+                (
+                    "tools/merge-net/quarantine/vm-b.json",
+                    r#"[{"test": "vm-b"}, {"subtests": ["test_x"]}]"#,
+                ),
+                "holds an entry for null, not vm-b",
+            ),
+            (
+                ("tools/merge-net/quarantine/vm-b.json", "[]"),
+                "holds no entry",
+            ),
+            (
+                ("tools/merge-net/quarantine/vm-b.json", "{"),
+                "isn't a list",
+            ),
+            (
+                (
+                    "tools/merge-net/quarantine/.vm-b.json",
+                    r#"[{"test": ".vm-b"}]"#,
+                ),
+                "isn't named for a test",
+            ),
+        ] {
+            let said = at(&shown(&[a, refused]), "main").unwrap_err();
+            assert!(
+                said.starts_with(&format!("{} ", refused.0)) && said.contains(why),
+                "{}: {said}",
+                refused.0
+            );
+        }
+        assert_eq!(test_of("vm-a.json"), Some("vm-a"));
+        for name in ["a/b.json", ".json", "vm-a"] {
+            assert_eq!(test_of(name), None, "{name} was taken as a test's file");
+        }
+    }
+
+    #[test]
+    fn only_the_lists_own_files_hold_it() {
+        for path in [
+            "tools/merge-net/quarantine.json",
+            "tools/merge-net/quarantine/vm-a.json",
+        ] {
+            assert!(holds_list(path), "{path} wasn't taken as the list's");
+        }
+        for path in [
+            "tools/merge-net/quarantine/README.md",
+            "tools/merge-net/quarantine/.gitkeep",
+            "tools/merge-net/quarantine/vm-a.json.swp",
+            "tools/merge-net/quarantine",
+            "tools/merge-net/quarantined.json",
+            "tools/merge-net/src/quarantine.rs",
+        ] {
+            assert!(!holds_list(path), "{path} was taken as the list's");
+        }
     }
 }

@@ -1,11 +1,12 @@
 """Test that a failure main's quarantine lists blocks nothing, and no other does.
 
-run-subtests reads origin main's tools/merge-net/quarantine.json after a
-run fails: a failure every entry it matches excuses blocks nothing, saying
-whose it is, and a run that never ran, a refusal or a failure no entry names
-still fails. A listing and a refused word, which it never excuses either,
-keep their cases in run-subtests-test.py. The whole program runs against
-stand_ins.py's stand-ins, which conftest.py gives each test as its fixtures.
+run-subtests reads origin main's quarantine list after a run fails, the
+test's own file in tools/merge-net/quarantine/ or the one file it was: a
+failure every entry it matches excuses blocks nothing, saying whose it is,
+and a run that never ran, a refusal or a failure no entry names still fails.
+A listing and a refused word, which it never excuses either, keep their
+cases in run-subtests-test.py. The whole program runs against stand_ins.py's
+stand-ins, which conftest.py gives each test as its fixtures.
 """
 
 import json
@@ -43,6 +44,41 @@ def test_a_check_main_quarantines_fails_saying_so_and_blocking_nothing(
     ) in said
     assert "vm-desktop-y failed" not in said
     assert stand_in.ran() is None
+
+
+@pytest.mark.usefixtures("stand_in")
+def test_mains_folder_is_read_alone_and_holds_a_test_only_in_its_own_file(
+    tool: Tool,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    listed = tmp_path / "quarantine.json"
+    listed.write_text(json.dumps([{"test": "vm-desktop-y", "reason": "old", "owner_pr": 1}]))
+    folder = tmp_path / "quarantine"
+    folder.mkdir()
+    (folder / "README.md").write_text("# The list\n")
+    (folder / ".gitkeep").write_text("")
+    monkeypatch.setenv("STAND_IN_QUARANTINE", str(listed))
+    monkeypatch.setenv("STAND_IN_QUARANTINE_FOLDER", str(folder))
+    monkeypatch.setenv("STAND_IN_OFFLOAD_STATUS", "1")
+    assert tool.main(["--there", "vm-desktop-y", "launcher"]) == 0, "a lone note hid the file"
+
+    (folder / "vm-desktop-x.json").write_text(
+        json.dumps([{"test": "vm-desktop-x", "reason": "failed then passed", "owner_pr": 7}])
+    )
+    # An entry hidden in another test's file, and a test's file naming another.
+    (folder / "vm-desktop-z.json").write_text(json.dumps([{"test": "vm-desktop-w"}]))
+    (folder / "vm-desktop-v.json").write_text(json.dumps([{"test": "vm-desktop-u"}]))
+
+    assert tool.main(["--there", "vm-desktop-x", "launcher"]) == 0
+    assert tool.main(["--there", "vm-desktop-y", "launcher"]) == 1, "the one file was read too"
+    assert tool.main(["--there", "vm-desktop-w", "launcher"]) == 1, "a hidden entry excused"
+    assert tool.main(["--there", "vm-desktop-v", "launcher"]) == 1, "a misnamed file excused"
+
+    said = capsys.readouterr().err
+    assert "main quarantines it (failed then passed; #7 owns it)" in said
+    assert "quarantine/vm-desktop-v.json on main holds another test's entry or none" in said
 
 
 @pytest.mark.usefixtures("stand_in")

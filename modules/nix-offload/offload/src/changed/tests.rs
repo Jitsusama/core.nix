@@ -518,6 +518,89 @@ fn a_tree_without_main_holds_nothing() {
     assert_eq!(held_on_main(tree.path()), []);
 }
 
+/// A git that shows `files`, by their paths, at any commit, and lists those
+/// under a folder asked for.
+fn shown<'a>(files: &'a [(&'a str, &'a str)]) -> impl Fn(&[&str]) -> Option<String> + 'a {
+    move |arguments: &[&str]| match arguments {
+        ["ls-tree", "--name-only", _, folder] => Some(
+            files
+                .iter()
+                .filter(|(path, _)| path.starts_with(folder))
+                .map(|(path, _)| *path)
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
+        ["show", shown] => {
+            let (_, path) = shown.split_once(':')?;
+            files
+                .iter()
+                .find(|(kept, _)| kept == &path)
+                .map(|(_, text)| (*text).to_owned())
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn the_folder_is_read_alone_wherever_main_has_it() {
+    let tests = |files: &[(&str, &str)]| -> Vec<String> {
+        let list = listed(&shown(files), "main").expect("nothing showed");
+        held(&list.expect("it was refused"))
+            .unwrap()
+            .into_iter()
+            .map(|held| held.test)
+            .collect()
+    };
+    let old = (QUARANTINE, r#"[{"test": "vm-old"}]"#);
+    let note = ("tools/merge-net/quarantine/README.md", "# The list");
+    let a = (
+        "tools/merge-net/quarantine/vm-a.json",
+        r#"[{"test": "vm-a"}]"#,
+    );
+    assert_eq!(
+        tests(&[old, note, a]),
+        ["vm-a"],
+        "a main holding the folder and the one file wasn't read from the folder alone"
+    );
+    assert_eq!(
+        tests(&[old]),
+        ["vm-old"],
+        "a main without the folder wasn't read from the file"
+    );
+    assert_eq!(
+        tests(&[old, note]),
+        ["vm-old"],
+        "a folder holding its note alone hid the file"
+    );
+    assert!(
+        tests(&[note]).is_empty(),
+        "a folder holding its note alone didn't read as empty"
+    );
+    for (refused, why) in [
+        (
+            (
+                "tools/merge-net/quarantine/vm-b.json",
+                r#"[{"test": "vm-c"}]"#,
+            ),
+            "not vm-b",
+        ),
+        (
+            ("tools/merge-net/quarantine/vm-b.json", "[]"),
+            "holds no entry",
+        ),
+        (
+            ("tools/merge-net/quarantine/.b.json", r#"[{"test": ".b"}]"#),
+            "isn't named",
+        ),
+    ] {
+        let files = [a, refused];
+        let said = listed(&shown(&files), "main")
+            .expect("nothing showed")
+            .unwrap_err();
+        assert!(said.contains(why), "{}: {said}", refused.0);
+    }
+}
+
 #[test]
 fn held_tests_and_their_parts_are_parted_from_those_that_block() {
     let held = [whole("vm-a")];

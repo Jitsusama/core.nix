@@ -10,8 +10,8 @@
 //! merge broke it, holds switching on it (`hold.json`), reverts it through
 //! a PR merged on its own checks, and writes a finding for its owner. A
 //! held test runs first at each new head, and its pass lifts the hold. One
-//! that fails and then passes goes on the quarantine list
-//! (`quarantine.json`) instead, and nothing is reverted for it. It starts
+//! that fails and then passes goes on the quarantine list (a file for
+//! each test, `quarantine.rs`) instead, and nothing is reverted for it. It starts
 //! nothing while the machine is held or paused (`holds.rs`, `state.rs`).
 //! `watch.rs` says what a round does and what the quick look beside it runs
 //! every five minutes, `watch/settling.rs` how what they found settles
@@ -504,8 +504,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
         }
         ready::Before::Shares(checked, shared) => {
             let passes = |said: &str| may_merge(commit, main, &[commit, &checked], &files, said);
-            let quarantine = git(&["show", &format!("{commit}:{}", world::QUARANTINE)]);
-            let quarantine = quarantine.unwrap_or_default();
+            let quarantine = quarantine::at(&git, commit);
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }

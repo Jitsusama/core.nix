@@ -707,18 +707,40 @@ fn unread_misses(measures: &mut [Measure]) {
     }
 }
 
-/// The net's quarantine on core's main, or nothing when it can't be read.
+/// The net's quarantine on core's main, as one list, or nothing when it
+/// can't be read: the files of its folder, one for each test, where it
+/// holds one, and the one file it was only where it holds none, so a main
+/// holding both counts each entry once; the folder with its note alone and
+/// the one file gone holds none.
 fn quarantine(core: &Path) -> String {
-    command(
-        "git",
-        &[
-            "-C",
-            &core.to_string_lossy(),
-            "show",
-            "main:tools/merge-net/quarantine.json",
-        ],
-    )
-    .unwrap_or_default()
+    let core = core.to_string_lossy();
+    let git = |asked: &[&str]| {
+        let mut arguments = vec!["-C", &*core];
+        arguments.extend_from_slice(asked);
+        command("git", &arguments).ok()
+    };
+    let folder = "tools/merge-net/quarantine/";
+    let paths = git(&["ls-tree", "--name-only", "main", folder]).unwrap_or_default();
+    let files: Vec<&str> = paths
+        .lines()
+        .filter(|path| path.ends_with(".json"))
+        .collect();
+    if files.is_empty() {
+        let none = if paths.trim().is_empty() { "" } else { "[]" };
+        return git(&["show", "main:tools/merge-net/quarantine.json"])
+            .unwrap_or_else(|| none.to_owned());
+    }
+    // A file that doesn't show or parse leaves the list unread, as the one
+    // file broken did, rather than read short.
+    let read: Option<Vec<Vec<serde_json::Value>>> = files
+        .into_iter()
+        .map(|path| {
+            let text = git(&["show", &format!("main:{path}")])?;
+            serde_json::from_str(&text).ok()
+        })
+        .collect();
+    read.map(|lists| serde_json::Value::Array(lists.concat()).to_string())
+        .unwrap_or_default()
 }
 
 /// Reads every measure from the machine: the orchestrator's misses and

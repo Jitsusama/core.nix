@@ -33,6 +33,10 @@ pub struct Crates {
 /// checks again each time merge-net's code moved on main.
 const UNBUILT: [&str; 1] = ["tools/merge-net/quarantine.json"];
 
+/// The folder that list is now in, a file for each test, which no build
+/// reads either.
+const UNBUILT_FOLDER: &str = "tools/merge-net/quarantine/";
+
 /// What `git grep` is asked for in every manifest: the line every crate
 /// has, and each path it names.
 const ASKED: [&str; 4] = ["-e", r"^\[package\]", "-e", r#"path *= *""#];
@@ -110,13 +114,16 @@ impl Crates {
     }
 
     /// The crate `file` is in, its folder the longest that holds it.
-    /// What no build reads, its Markdown and the files `UNBUILT` names,
-    /// is in none.
+    /// What no build reads, its Markdown, the files `UNBUILT` names and
+    /// the lists in `UNBUILT_FOLDER`, is in none.
     fn crate_of(&self, file: &str) -> Option<&str> {
         let markdown = Path::new(file)
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
-        if markdown || UNBUILT.contains(&file) {
+        let listed = file
+            .strip_prefix(UNBUILT_FOLDER)
+            .is_some_and(|name| name.ends_with(".json") && !name.contains('/'));
+        if markdown || listed || UNBUILT.contains(&file) {
             return None;
         }
         self.reads
@@ -241,7 +248,10 @@ mod tests {
     #[test]
     fn the_quarantine_list_is_no_part_of_the_crate_it_sits_in() {
         let crates = Crates::of("c:tools/merge-net/Cargo.toml:1:[package]\n");
-        let list = files(&["tools/merge-net/quarantine.json"]);
+        let list = files(&[
+            "tools/merge-net/quarantine.json",
+            "tools/merge-net/quarantine/vm-a.json",
+        ]);
         let code = files(&["tools/merge-net/src/earlier.rs"]);
         assert!(
             crates.beside(&list, &code).is_empty(),

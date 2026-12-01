@@ -111,9 +111,16 @@ pub fn is_note(path: &str) -> bool {
 }
 
 /// Whether a path is a list of tests put aside for failing at random, as
-/// a merge net keeps in `quarantine.json`.
+/// a merge net keeps in `quarantine.json`, or in a file for each test in a
+/// `quarantine/` folder, so changes to different tests don't meet.
 pub fn is_quarantine(path: &str) -> bool {
-    path.rsplit('/').next() == Some("quarantine.json")
+    let mut parts = path.rsplit('/');
+    let name = parts.next().unwrap_or(path);
+    name == "quarantine.json"
+        || (parts.next() == Some("quarantine")
+            && name
+                .strip_suffix(".json")
+                .is_some_and(|test| !test.is_empty()))
 }
 
 /// Every measure `measure` counts, those it leaves out when a repository
@@ -648,6 +655,31 @@ mod tests {
             (health.figures["quarantined-tests"] - 2.0).abs() < f64::EPSILON,
             "the figure didn't match the tests named: {health:?}"
         );
+    }
+
+    #[test]
+    fn a_quarantine_kept_a_file_a_test_is_counted_across_its_files() {
+        let files = [
+            file("tools/net/quarantine/vm-a.json", r#"[{"test": "vm-a"}]"#),
+            file("tools/net/quarantine/b.json", r#"[{"test": "b"}]"#),
+            file("tools/net/quarantine/README.md", "# The list\n"),
+        ];
+        let health = measure(&paths(&files), &files);
+        assert_eq!(
+            health.named["quarantined-tests"],
+            ["vm-a", "b"],
+            "a test in a file of its own was missed, or the folder's note was read as one"
+        );
+        for path in [
+            "quarantine/.json",
+            "tools/quarantined/a.json",
+            "quarantine.yaml",
+        ] {
+            assert!(
+                !is_quarantine(path),
+                "{path} was taken as a quarantine list"
+            );
+        }
     }
 
     #[test]

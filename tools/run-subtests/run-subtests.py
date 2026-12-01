@@ -19,8 +19,8 @@ With --there, all of it is built elsewhere: nix-offload builds the flake's
 which runs this same program on the check's driver there, and copies the
 pictures back. An nix-offload that can't take that runs it here.
 
-A check the net holds in quarantine on origin's main
-(tools/merge-net/quarantine.json) still runs, but its failure is said and
+A check the net holds in quarantine on origin's main (its own file in
+tools/merge-net/quarantine/, or the one file it was) still runs, but its failure is said and
 blocks nothing: the run exits 0. An entry naming subtests excuses only a run
 built elsewhere whose every failed subtest it names, as the net judges one.
 A test may have several entries, each owned by the PR that broke what it
@@ -90,6 +90,9 @@ SERVED = re.compile(
 # Where the net keeps its quarantine list, and the main it's read from, so a
 # branch can't quarantine its own failure.
 QUARANTINE = "tools/merge-net/quarantine.json"
+# Where the net keeps that list as a file for each test, `<test>.json`, as
+# merge-net's quarantine.rs does, so changes to different tests don't meet.
+FOLDER = "tools/merge-net/quarantine"
 MAIN = "refs/remotes/origin/main"
 
 # A failed pytest test as a build's log says it, read as merge-net's
@@ -490,35 +493,68 @@ def say_pictures(out: Path, check: str) -> None:
 def quarantined(flake: str, check: str) -> list[dict[str, object]]:
     """Give origin main's quarantine entries for the check, none when it holds none.
 
-    A gallery, `vm-a.gallery`, is held with its test. A repository without
-    the list, or without git, quarantines nothing, and a list that doesn't
-    read is said so and quarantines nothing either.
+    A gallery, `vm-a.gallery`, is held with its test. Where the list's
+    folder on main holds a test's file, only this test's own file there is
+    read, and the one file it was only where it holds none, so a main
+    holding both is read once. A
+    repository without the list, or without git, quarantines nothing, and a
+    list that doesn't read, or a test's file holding another test's entry or
+    none, is said so and quarantines nothing either.
     """
     folder = "." if ":" in flake else flake
-    try:
-        # git is the person's own, found on the path, as nix is.
-        shown = subprocess.run(  # noqa: S603
-            # Reads main's quarantine list and nothing else.
-            ["git", "-C", folder, "show", f"{MAIN}:{QUARANTINE}"],  # noqa: S607
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-    except FileNotFoundError:
-        return []
-    if shown.returncode != 0:
-        return []
-    try:
-        entries: object = json.loads(shown.stdout)
-    except json.JSONDecodeError as error:
-        print(f"run-subtests: {QUARANTINE} on main doesn't read: {error}", file=sys.stderr)
-        return []
     test = check.split(".", maxsplit=1)[0]
+    kept = main_says(folder, "ls-tree", "--name-only", MAIN, f"{FOLDER}/")
+    if kept is None:
+        return []
+    # Only a .json is a test's file, so a stray file can't make the folder win.
+    files = [line for line in kept.splitlines() if line.endswith(".json")]
+    path = f"{FOLDER}/{test}.json" if files else QUARANTINE
+    if files and path not in files:
+        return []
+    shown = main_says(folder, "show", f"{MAIN}:{path}")
+    if shown is None:
+        return []
+    try:
+        entries: object = json.loads(shown)
+    except json.JSONDecodeError as error:
+        print(f"run-subtests: {path} on main doesn't read: {error}", file=sys.stderr)
+        return []
+    if path != QUARANTINE and not own(entries, test):
+        print(
+            f"run-subtests: {path} on main holds another test's entry or none, so holds nothing",
+            file=sys.stderr,
+        )
+        return []
     return [
         cast("dict[str, object]", entry)
         for entry in (entries if isinstance(entries, list) else [])
         if isinstance(entry, dict) and entry.get("test") == test
     ]
+
+
+def main_says(folder: str, *asked: str) -> str | None:
+    """Give what git prints asked about main's quarantine list, or none where it fails."""
+    try:
+        # git is the person's own, found on the path, as nix is.
+        said = subprocess.run(  # noqa: S603
+            # Reads main's quarantine list and nothing else.
+            ["git", "-C", folder, *asked],  # noqa: S607
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return None
+    return said.stdout if said.returncode == 0 else None
+
+
+def own(entries: object, test: str) -> bool:
+    """Say whether a test's file holds its entries alone, and at least one."""
+    return (
+        isinstance(entries, list)
+        and bool(entries)
+        and all(isinstance(entry, dict) and entry.get("test") == test for entry in entries)
+    )
 
 
 def excused(held: list[dict[str, object]], failed: frozenset[str]) -> bool:
