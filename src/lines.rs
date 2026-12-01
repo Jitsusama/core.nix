@@ -27,13 +27,15 @@ fn log() -> impl Write {
     Captured
 }
 
-/// What libtest captures of a test's stderr.
+/// What libtest captures of a test's stderr, each write kept for the
+/// test on this thread to read.
 #[cfg(test)]
 struct Captured;
 
 #[cfg(test)]
 impl Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        WRITTEN.with_borrow_mut(|written| written.push(bytes.to_vec()));
         eprint!("{}", String::from_utf8_lossy(bytes));
         Ok(bytes.len())
     }
@@ -58,6 +60,9 @@ thread_local! {
     /// its own, as does each runtime's task it spawns on the current
     /// thread, so no test reads another's lines.
     static SAID: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+
+    /// Each write the log took on this thread, in order.
+    static WRITTEN: std::cell::RefCell<Vec<Vec<u8>>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Each line said on this thread so far, in order.
@@ -77,10 +82,13 @@ mod tests {
     }
 
     #[test]
-    fn a_line_said_reaches_the_log_with_its_newline() {
-        let mut log = Vec::new();
-        super::said_to(&mut log, "from ter\\nn");
-        assert_eq!(log, b"from ter\\nn\n");
+    fn a_line_said_reaches_the_log_whole_in_one_write() {
+        said!("from {}", "ter\nn");
+        assert_eq!(
+            super::WRITTEN.with_borrow(Clone::clone),
+            [b"from ter\\nn\n"],
+            "escaped, with its newline, in one write"
+        );
     }
 
     /// A log that refuses every write, as a journal gone away does.
