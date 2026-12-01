@@ -95,6 +95,10 @@ mod tests {
     fn a_line_said_reaches_the_log_in_one_write() {
         let mut log = Writes::default();
         super::said_to(&mut log, "from tern");
-        assert_eq!(log.0, [b"from tern\n"], "another's words can't land mid-line");
+        assert_eq!(
+            log.0,
+            [b"from tern\n"],
+            "another's words can't land mid-line"
+        );
     }
 }
