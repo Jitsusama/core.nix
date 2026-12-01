@@ -11,8 +11,10 @@ onLinux {
   # fixed words, a realm of its letters and counts held to u32, each
   # receptor's arguments alone, with any words its caller adds put after
   # its own and given as built; said off, each count is none; a refusal
-  # stops there and is said by mycelium's exit alone, its words logged
-  # once per exit as one plain line; a hang is stopped within its time,
+  # stops there and is said by mycelium's exit alone, its words read,
+  # kept to 2 KiB and logged as one plain line once per source until
+  # they or the exit change; a hang is stopped within its time, its words
+  # logged,
   # and error output past a pipe's size, or held open by another
   # program, holds the say no longer; only a declared
   # address or login, ASCII case aside, is taken as the source's own; a

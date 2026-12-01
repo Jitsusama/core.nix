@@ -561,45 +561,127 @@ fn a_program_holding_mycelium_s_error_output_delays_the_say_no_longer_than_its_t
         "a refusal whose output stayed open wasn't said by its exit: {refused:?}"
     );
     assert!(
-        waited < Duration::from_secs(5),
+        waited < Duration::from_secs(2),
         "a program holding mycelium's output held the say {waited:?}, past its 300 ms"
     );
     let _ = std::fs::remove_dir_all(folder);
 }
 
+/// Says `source` off through `speaker` as `said_through` does, giving how
+/// it went and the words that would be logged.
+fn heard_through(speaker: &Speaker, source: Source) -> (Result<(), String>, Option<String>) {
+    let arguments = || speaker.arguments(Told::off(source), Duration::from_secs(60), 4242);
+    let mut heard = speaker.heard_run(source, arguments());
+    for _ in 0..BUSY_TRIES {
+        match &heard.0 {
+            Err(why) if why.contains("os error 26") => {
+                std::thread::yield_now();
+                heard = speaker.heard_run(source, arguments());
+            }
+            _ => break,
+        }
+    }
+    heard
+}
+
 #[test]
-fn a_node_refusing_every_round_logs_why_once_and_again_when_its_exit_changes() {
+fn mycelium_s_words_are_read_and_logged_once_until_they_change() {
+    let folder = folder("heard");
+    let words = folder.join("words");
+    let program = stand_in_running(&folder, &format!("cat {} >&2\nexit 1", words.display()));
+    let speaker = Speaker::named(Some(program.into()), Some("work".into())).expect("sound");
+    let mut logged = Vec::new();
+    for said in ["no node\n", "no node\n", "refused, past the day\n"] {
+        std::fs::write(&words, said).expect("the stand-in's words are written");
+        logged.push(heard_through(&speaker, Source::Mail).1);
+    }
+    std::fs::write(&words, "a".repeat(3000)).expect("the stand-in's words are written");
+    logged.push(heard_through(&speaker, Source::Mail).1);
+    assert_eq!(
+        logged,
+        [
+            Some("no node".to_owned()),
+            None,
+            Some("refused, past the day".to_owned()),
+            Some("a".repeat(2048)),
+        ],
+        "mycelium's words weren't read, kept to 2 KiB, and logged once until they changed"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_hung_mycelium_s_words_are_logged_as_it_is_stopped() {
+    let folder = folder("stuck");
+    let program = stand_in_running(&folder, "echo stuck on the socket >&2\nexec sleep 30");
+    let speaker = Speaker::named(Some(program.into()), Some("work".into()))
+        .expect("sound")
+        .within(Duration::from_millis(200));
+    let (said, logged) = heard_through(&speaker, Source::Mail);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("didn't answer within 200 ms")),
+        "a hung mycelium wasn't said as failing to answer: {said:?}"
+    );
+    assert_eq!(
+        logged.as_deref(),
+        Some("stuck on the socket"),
+        "a hung mycelium's words weren't logged as it was stopped"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn each_source_s_failure_is_logged_once_until_its_words_exit_or_answer_change() {
     let speaker = speaker();
-    let refusal = |status: &str, words: &str| Some((status.to_owned(), words.to_owned()));
+    let failure = |exit: &str, words: &str| Some((exit.to_owned(), words.to_owned()));
     let logged = [
-        speaker.answered(refusal("exit status: 1", "no node at 12")),
-        speaker.answered(refusal("exit status: 1", "no node at 13")),
-        speaker.answered(refusal("exit status: 2", "refused")),
-        speaker.answered(None),
-        speaker.answered(refusal("exit status: 2", "refused again")),
-        speaker.answered(None),
-        speaker.answered(refusal("exit status: 1", "")),
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        // Another source answering leaves the mail's failure as it was.
+        speaker.answered(Source::Calendar, None),
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        // Words unheard log nothing, and hide no reason heard after them.
+        speaker.answered(Source::Mail, failure("exit status: 2", "")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        speaker.answered(Source::Mail, None),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        speaker.answered(Source::Calendar, failure("exit status: 2", "refused")),
     ];
     assert_eq!(
         logged,
         [
-            Some("no node at 12".to_owned()),
+            Some("no node".to_owned()),
+            None,
+            None,
+            None,
+            Some("no node".to_owned()),
+            Some("refused".to_owned()),
             None,
             Some("refused".to_owned()),
             None,
-            Some("refused again".to_owned()),
-            None,
-            None,
+            Some("refused".to_owned()),
+            Some("refused".to_owned()),
         ],
-        "a refusal's words weren't logged once per exit, afresh after an answer"
+        "a source's failure wasn't logged once until its words, its exit or an answer changed"
     );
 }
 
 #[test]
 fn mycelium_s_words_are_logged_as_one_plain_line() {
     assert_eq!(
-        plain(b"  refused:\n\x1b[31mno\tnode\x07\r\n<0>gone \xff \n"),
-        "refused: [31mno node <0>gone \u{fffd}",
-        "mycelium's words kept a control character or a line break"
+        plain(
+            "  refused:\n\x1b[31mno\tnode\x07\r\n<0>gone \u{9b}2J\u{202e}dahs\u{200b}\u{feff} \n"
+                .as_bytes()
+        ),
+        "refused: [31mno node <0>gone 2Jdahs",
+        "mycelium's words kept a control character, a hiding mark or a line break"
+    );
+    assert_eq!(
+        plain(b"cut at \xe2\x80"),
+        "cut at \u{fffd}",
+        "bytes that aren't UTF-8 weren't replaced"
     );
 }

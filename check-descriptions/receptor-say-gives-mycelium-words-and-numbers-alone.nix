@@ -3,8 +3,9 @@
   mycelium's letters and counts held to the most it takes, with any words its caller adds
   put after its own and given as built; said off, each count is none; a mycelium that
   hangs is stopped within its time and said as failing; a refusal is said by mycelium's
-  exit alone, its words logged once per exit as one plain line, and error output past a
-  pipe's size or held open by another program holds the say no longer than its time; only
+  exit alone; mycelium's words are read, kept to 2 KiB and logged as one plain line once
+  per source until they or the exit change; and error output past a pipe's size or held
+  open by another program holds the say no longer than its time; only
   the account or login declared, ASCII case aside, is taken as the source's own; a realm's
   owners are those it alone lists, none if declared with whitespace or empty; and the
   declared owners mycelium takes, and those the given items spell, are each named once in

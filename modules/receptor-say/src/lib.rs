@@ -20,9 +20,9 @@
 //!   for longer than that.
 //! - What mycelium writes to its error output is read on a thread of its
 //!   own, so a full pipe never holds it, and waited for no later than the
-//!   say's time. A refusal's words are logged once, and again only when
-//!   mycelium's exit changes, so a node refusing every round doesn't fill
-//!   the daemon's log with the same reason worded afresh each round.
+//!   say's time. A source's failure is logged with mycelium's words once,
+//!   and again only when they or its exit change, so a node refusing
+//!   every round for one reason doesn't fill the daemon's log with it.
 //! - The realm is the service's, in `MYCELIUM_REALM`, of mycelium's own
 //!   letters, never anything a source holds. With it or `MYCELIUM` unset,
 //!   as on a machine in no realm, nothing is said.
@@ -54,6 +54,10 @@ const LOOKED_AT: Duration = Duration::from_millis(10);
 /// The most of mycelium's error output a refusal keeps to log, enough for
 /// any reason it gives; the rest is read and dropped.
 const MOST_SAID: u64 = 2048;
+
+/// How long mycelium's words are waited for once the say's time is gone,
+/// as when it was stopped: long enough for its output's end to be read.
+const LAST_WORDS: Duration = Duration::from_millis(250);
 
 /// The sources a receptor reads, as mycelium names them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,9 +144,9 @@ pub struct Speaker {
     program: PathBuf,
     realm: String,
     within: Duration,
-    /// The exit of the refusal whose words were last logged, none since
-    /// mycelium last answered, shared by this speaker's clones.
-    refused: Arc<Mutex<Option<String>>>,
+    /// Each source's last refusal, its exit and words, kept until it's
+    /// next said, shared by this speaker's clones.
+    refused: Arc<Mutex<Vec<(Source, String)>>>,
 }
 
 /// Two speakers are alike when they say the same way; what each last
@@ -224,7 +228,7 @@ impl Speaker {
     /// of them; those after it aren't said.
     pub fn say(&self, told: &[Told], every: Duration, pid: u32) -> Result<(), String> {
         for &one in told {
-            self.run(self.arguments(one, every, pid))?;
+            self.run(one.source, self.arguments(one, every, pid))?;
         }
         Ok(())
     }
@@ -257,60 +261,89 @@ impl Speaker {
         pid: u32,
         more: Vec<OsString>,
     ) -> Result<(), String> {
-        self.run(self.arguments_with(told, every, pid, more))
+        self.run(told.source, self.arguments_with(told, every, pid, more))
     }
 
-    /// Runs mycelium with `arguments`, given one by one, never through a
-    /// shell, and stops it if it hasn't answered within the speaker's
-    /// time. A refusal is said by mycelium's exit alone, which stays the
-    /// same round to round, so a daemon logging each new reason logs a
-    /// node refusing every round once; mycelium's own words go to the log
-    /// here, by `answered`.
-    fn run(&self, arguments: Vec<OsString>) -> Result<(), String> {
+    /// Runs mycelium for `source` with `arguments`, as `heard_run` does,
+    /// and logs mycelium's words where it gives any, as a warning.
+    fn run(&self, source: Source, arguments: Vec<OsString>) -> Result<(), String> {
+        let (said, words) = self.heard_run(source, arguments);
+        if let Some(words) = words {
+            eprintln!(
+                "<4>{} said, saying the {} receptor: {words}",
+                self.program.display(),
+                source.word()
+            );
+        }
+        said
+    }
+
+    /// Runs mycelium for `source` with `arguments`, given one by one,
+    /// never through a shell, and stops it if it hasn't answered within
+    /// the speaker's time: how it answered, and mycelium's words to log.
+    /// A refusal is said by mycelium's exit alone, which stays the same
+    /// round to round, so a daemon logging each new reason logs a node
+    /// refusing every round once. Its words are given by `answered`.
+    fn heard_run(
+        &self,
+        source: Source,
+        arguments: Vec<OsString>,
+    ) -> (Result<(), String>, Option<String>) {
         let program = self.program.display();
-        let mut child = Command::new(&self.program)
+        let spawned = Command::new(&self.program)
             .args(arguments)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|why| format!("running {program}: {why}"))?;
-        let said = child.stderr.take().map(drain);
-        let deadline = Instant::now() + self.within;
-        let answered = wait_until(&mut child, deadline)
-            .map_err(|why| format!("waiting on {program}: {why}"))?;
-        let Some(status) = answered else {
-            return Err(format!(
-                "{program} didn't answer within {} ms, so it was stopped",
-                self.within.as_millis()
-            ));
+            .spawn();
+        let mut child = match spawned {
+            Ok(child) => child,
+            Err(why) => return (Err(format!("running {program}: {why}")), None),
         };
-        if status.success() {
-            self.answered(None);
-            return Ok(());
-        }
+        let said = child.stderr.take().and_then(drain);
+        let deadline = Instant::now() + self.within;
+        let (exit, failed) = match wait_until(&mut child, deadline) {
+            Err(why) => return (Err(format!("waiting on {program}: {why}")), None),
+            Ok(Some(status)) if status.success() => {
+                self.answered(source, None);
+                return (Ok(()), None);
+            }
+            Ok(Some(status)) => (status.to_string(), format!("{program} {status}")),
+            Ok(None) => (
+                "stopped".to_owned(),
+                format!(
+                    "{program} didn't answer within {} ms, so it was stopped",
+                    self.within.as_millis()
+                ),
+            ),
+        };
         let words = said.map(|said| heard(&said, deadline)).unwrap_or_default();
-        if let Some(words) = self.answered(Some((status.to_string(), words))) {
-            eprintln!("{program} said, refusing: {words}");
-        }
-        Err(format!("{program} {status}"))
+        (Err(failed), self.answered(source, Some((exit, words))))
     }
 
-    /// Notes how mycelium answered, as none for a success or a refusal's
-    /// exit and words, and gives the words to log: a refusal's, when it's
-    /// the first since mycelium last answered or its exit differs from the
-    /// last logged, and they say anything.
-    fn answered(&self, refusal: Option<(String, String)>) -> Option<String> {
-        // A thread that panicked holding it left only a word, still sound.
-        let mut last = self.refused.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some((status, words)) = refusal else {
-            *last = None;
+    /// Notes how mycelium answered for `source`, as none for a success or
+    /// a failure's exit and words, and gives the words to log: a
+    /// failure's, when they say anything and they or the exit differ from
+    /// the source's last failure since it was last said. Words reworded
+    /// each round are logged each round, as mycelium wrote them before.
+    /// What's kept lasts as long as the speaker, so a daemon run afresh
+    /// each round, as repos is, logs each round.
+    fn answered(&self, source: Source, failure: Option<(String, String)>) -> Option<String> {
+        // A thread that panicked holding it left only words, still sound.
+        let mut refused = self.refused.lock().unwrap_or_else(PoisonError::into_inner);
+        let last = refused.iter().position(|(said, _)| *said == source);
+        let Some((exit, words)) = failure else {
+            if let Some(last) = last {
+                refused.swap_remove(last);
+            }
             return None;
         };
-        if last.as_deref() == Some(status.as_str()) {
-            return None;
+        let now = format!("{exit}: {words}");
+        match last {
+            Some(last) if refused[last].1 == now => return None,
+            Some(last) => refused[last].1 = now,
+            None => refused.push((source, now)),
         }
-        *last = Some(status);
         (!words.is_empty()).then_some(words)
     }
 
@@ -348,10 +381,14 @@ fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ex
 /// Reads `output` on a thread of its own, so mycelium never waits on a
 /// full pipe: the first [`MOST_SAID`] bytes are sent back once read or
 /// once the output ends, and the rest is read and dropped. Nothing waits
-/// on the thread, so a program holding the output open holds only it.
-fn drain(mut output: ChildStderr) -> Receiver<Vec<u8>> {
+/// on the thread, so a program holding the output open holds only it,
+/// a thread and the pipe for as long as it does. Where no thread can be
+/// made, the output is closed and its words go unheard, never stalling
+/// or stopping the daemon.
+fn drain(mut output: ChildStderr) -> Option<Receiver<Vec<u8>>> {
     let (send, said) = mpsc::channel();
-    std::thread::spawn(move || {
+    let reading = std::thread::Builder::new().name("mycelium's words".to_owned());
+    let read = reading.spawn(move || {
         let mut kept = Vec::new();
         // A failed read ends what's kept, and logging less is all it costs.
         let _ = output.by_ref().take(MOST_SAID).read_to_end(&mut kept);
@@ -359,29 +396,34 @@ fn drain(mut output: ChildStderr) -> Receiver<Vec<u8>> {
         let _ = send.send(kept);
         let _ = std::io::copy(&mut output, &mut std::io::sink());
     });
-    said
+    read.is_ok().then_some(said)
 }
 
 /// What mycelium wrote to its error output, waited for no later than the
-/// say's `deadline`, or a moment past it, as plain words: a program that
-/// still holds the output open delays the say no longer than its time.
+/// say's `deadline`, or [`LAST_WORDS`] once that's gone, as plain words:
+/// a program that still holds the output open delays the say no longer.
 fn heard(said: &Receiver<Vec<u8>>, deadline: Instant) -> String {
     let left = deadline
         .saturating_duration_since(Instant::now())
-        .max(LOOKED_AT);
+        .max(LAST_WORDS);
     said.recv_timeout(left)
         .map(|kept| plain(&kept))
         .unwrap_or_default()
 }
 
 /// `kept` as one line of words for a log, any bytes that aren't UTF-8
-/// replaced, each run of white space one space and every other control
-/// character dropped, so nothing mycelium writes can move a terminal
-/// reading the log or start a line the journal reads as a priority.
+/// replaced, each run of white space one space, and every other control
+/// character and mark that reorders or hides text dropped, so nothing
+/// mycelium writes can move a terminal reading the log, disguise what it
+/// says, or start a line the journal reads as a priority.
 fn plain(kept: &[u8]) -> String {
+    let hidden = |letter: char| {
+        matches!(letter, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}')
+            || matches!(letter, '\u{2060}'..='\u{2069}' | '\u{feff}')
+    };
     let words: String = String::from_utf8_lossy(kept)
         .chars()
-        .filter(|letter| !letter.is_control() || letter.is_whitespace())
+        .filter(|&letter| (!letter.is_control() || letter.is_whitespace()) && !hidden(letter))
         .collect();
     words.split_whitespace().collect::<Vec<_>>().join(" ")
 }
