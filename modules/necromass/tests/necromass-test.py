@@ -186,11 +186,17 @@ class Machine:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(held))
 
-    def process(self, pid: int, comm: bytes, script: str = "other.ts") -> None:
-        """Have a process run in this boot, under a name the kernel may have cut anywhere."""
+    def process(
+        self, pid: int, comm: bytes, script: str = "other.ts", line: bytes | None = None
+    ) -> None:
+        """Have a process run in this boot, under a name the kernel may have cut anywhere.
+
+        It runs node on `script`, unless `line` gives its whole command line.
+        """
         (self.root / f"proc/{pid}").mkdir(parents=True, exist_ok=True)
         (self.root / f"proc/{pid}/comm").write_bytes(comm + b"\n")
-        (self.root / f"proc/{pid}/cmdline").write_bytes(f"node\0/x/scripts/{script}\0".encode())
+        cmdline = line if line is not None else f"node\0/x/scripts/{script}\0".encode()
+        (self.root / f"proc/{pid}/cmdline").write_bytes(cmdline)
         boot = self.root / "proc/sys/kernel/random/boot_id"
         boot.parent.mkdir(parents=True, exist_ok=True)
         boot.write_text(BOOT + "\n")
@@ -736,9 +742,51 @@ def a_torn_roster_ends_nothing_a_host_on_the_mjs_owns(machine: Machine) -> None:
     torn_roster_ends_nothing(machine, "pi-host.mjs")
 
 
-def torn_roster_ends_nothing(machine: Machine, entry: str) -> None:
-    """While a roster is torn, a host started on `entry` keeps what it holds."""
-    machine.process(43, b"node", entry)
+def a_torn_roster_keeps_nothing_for_one_merely_naming_a_host(machine: Machine) -> None:
+    """Keep nothing for a process naming a host's entry other than as the program node runs."""
+    lines = (
+        b"vim\0/x/scripts/pi-host.mjs\0",
+        b"/nix/store/n-node/bin/node\0/x/other.ts\0/x/scripts/pi-host.mjs\0",
+    )
+    roster = machine.root / "state/host-rosters/work-background.json"
+    roster.parent.mkdir(parents=True)
+    roster.write_text('{"sessions": [{"sessionId": "he')
+    for pid, line in enumerate(lines, start=44):
+        machine.process(pid, line.split(b"\0")[0].rsplit(b"/")[-1], line=line)
+        session = f"named-{pid}"
+        machine.log(session, assistant("2026-11-29T20:00:00.000Z", 0.1))
+        machine.keep(
+            "mesh-workflow/presence",
+            session,
+            {"session": session, "owner": {"pid": pid, "bootId": BOOT}},
+        )
+    assert machine.sweep()["wrote"] == len(lines), "a process naming a host's entry kept"
+
+
+def a_torn_roster_ends_nothing_a_host_with_node_flags_owns(machine: Machine) -> None:
+    """Keep what a host holds whose unit put node's own flags, with values, before its entry."""
+    machine.process(
+        43,
+        b"node",
+        line=b"/nix/store/n-node/bin/node\0--max-old-space-size=4096\0--expose-gc\0"
+        b"/x/scripts/pi-host.mjs\0background\0",
+    )
+    torn_roster_ends_nothing(machine, None)
+
+
+def a_torn_roster_ends_nothing_a_host_on_a_versioned_node_owns(machine: Machine) -> None:
+    """Keep what a host holds whose node is named for its version, as node22."""
+    machine.process(43, b"node22", line=b"/opt/bin/node22\0/x/scripts/pi-host.mjs\0background\0")
+    torn_roster_ends_nothing(machine, None)
+
+
+def torn_roster_ends_nothing(machine: Machine, entry: str | None) -> None:
+    """While a roster is torn, a host started on `entry` keeps what it holds.
+
+    With no `entry`, the host the case already started holds it.
+    """
+    if entry is not None:
+        machine.process(43, b"node", entry)
     machine.log("held", assistant("2026-11-29T20:00:00.000Z", 0.1))
     machine.keep(
         "mesh-workflow/presence", "held", {"session": "held", "owner": {"pid": 43, "bootId": BOOT}}
@@ -1125,6 +1173,9 @@ def main() -> None:
         only_an_ended_cell_leaves_one,
         a_torn_roster_ends_nothing_a_host_owns,
         a_torn_roster_ends_nothing_a_host_on_the_mjs_owns,
+        a_torn_roster_ends_nothing_a_host_with_node_flags_owns,
+        a_torn_roster_ends_nothing_a_host_on_a_versioned_node_owns,
+        a_torn_roster_keeps_nothing_for_one_merely_naming_a_host,
         what_cant_be_read_costs_only_itself,
         a_cell_resumed_and_ended_again_leaves_a_newer_one,
         a_line_an_older_version_wrote_is_written_anew,

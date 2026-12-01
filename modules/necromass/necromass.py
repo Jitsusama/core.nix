@@ -287,6 +287,23 @@ def still_there(pid: int) -> bool:
     return True
 
 
+def runs_a_host(line: bytes) -> bool:
+    """Say whether a command line is a pi host's: a node, its own flags, then a host's entry.
+
+    A node may be named for its version, as node22 is, so any program whose name begins
+    with node counts.
+
+    A unit gives each of node's flags its value after `=`, so the first word past them is the
+    program node runs; one that names the entry anywhere else, an editor's or a later
+    argument, runs no host.
+    """
+    program, *words = line.split(b"\0")
+    if not program.rsplit(b"/", 1)[-1].startswith(b"node"):
+        return False
+    script = next((word for word in words if not word.startswith(b"-")), b"")
+    return script.endswith(HOST_ENTRIES)
+
+
 def change(named: object) -> str | None:
     """Name a change as a landing does, `repository#number`, without its owner or its host."""
     if not isinstance(named, str):
@@ -625,11 +642,9 @@ class Standing:
         try:
             pi = (process / "comm").read_bytes().strip() == b"pi"
             line = (process / "cmdline").read_bytes()
-            # A host runs the harness's .mjs entry, or its .ts one before it.
-            host = any(entry in line for entry in HOST_ENTRIES)
         except OSError:
             return False
-        return pi or (host and self.torn)
+        return pi or (self.torn and runs_a_host(line))
 
     def _lives(self, presence: object, record: object, last_write: float) -> bool:
         """Whether a session nothing says has ended may still be running."""
