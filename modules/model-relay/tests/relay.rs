@@ -1325,39 +1325,6 @@ async fn a_relay_told_not_to_code_sends_each_body_as_it_came() {
     );
 }
 
-#[tokio::test(flavor = "current_thread")]
-async fn a_relay_told_to_code_codes_as_every_machine_starts_it() {
-    let origin = origin().await;
-    let host = origin.address.to_string();
-    let (relay, lend) = Relay::start_lending(
-        &format!("https://{host}"),
-        &origin.roots,
-        1,
-        &["--coding", "on"],
-    );
-    let plain = a_plain_body(4 * 1024);
-
-    let got = ask(&lend, json(&host, "/echo", plain)).await;
-
-    // The echo answers with the body as it arrived, coded, so only its
-    // status is the relay's to get right here.
-    assert_eq!(
-        got.status,
-        StatusCode::CREATED,
-        "the lend wasn't answered as the origin answered it"
-    );
-    assert_eq!(
-        codings(&origin),
-        [true],
-        "a relay told to code sent a body plain"
-    );
-    let said = relay.said();
-    assert!(
-        said.contains("starts coding plain JSON bodies\n"),
-        "a relay told to code didn't say so at its start: {said}"
-    );
-}
-
 /// Asks `socket` until a body goes to `origin` coded as `coded` says,
 /// since a signal is heard a moment after it's sent.
 async fn asked_until(socket: &Path, host: &str, origin: &Origin, coded: bool) {
@@ -1476,6 +1443,28 @@ async fn a_hand_over_keeps_coding_turned_on_over_a_plain_setting() {
     assert!(
         said.contains("starts coding plain JSON bodies, as the build it took over from was told"),
         "the new build didn't say it codes as it was handed: {said}"
+    );
+}
+
+/// Every machine starts its relay with `--coding on`, so a relay reading
+/// that word wrongly at its start would take its setting for plain and
+/// tell its new build nothing, which would then code.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_from_a_relay_set_to_code_keeps_it_told_plain() {
+    let (coded, said) =
+        coded_after_a_hand_over(&["--coding", "on"], Some("-USR1"), &["--coding", "on"]).await;
+
+    assert!(
+        !coded,
+        "a relay set to code and told plain handed a coding build over: {said}"
+    );
+    assert!(
+        said.contains("starts coding plain JSON bodies\n")
+            && said.contains(
+                "starts sending each body as it came, so none is coded, as the build it \
+                 took over from was told"
+            ),
+        "the relay didn't say it started coding and its new build plain, as told: {said}"
     );
 }
 
