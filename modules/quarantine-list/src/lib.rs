@@ -1,9 +1,9 @@
 //! Where merge-net's quarantine list lives on a commit, and how it reads.
 //!
-//! The list was one file, `tools/merge-net/quarantine.json`, which moved in
-//! 121 of main's merges in the 14 days to 30 November, so a change taking
-//! its test off often met another's listing and went back for a rebase and
-//! a fresh round. It moves to a folder holding a file for each test,
+//! The list was one file, [`FILE`], which commits before the move still
+//! keep and which moved in 121 of main's merges in the 14 days to 30
+//! November, so a change taking its test off often met another's listing
+//! and went back for a rebase and a fresh round. It moves to a folder holding a file for each test,
 //! `<test>.json`, holding that test's entries alone, so two changes to
 //! different tests' files never meet.
 //!
