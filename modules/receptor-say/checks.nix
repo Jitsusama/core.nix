@@ -12,7 +12,7 @@ onLinux {
   # receptor's arguments alone, with any words its caller adds put after
   # its own and given as built; said off, each count is none; a refusal
   # stops there and is said by mycelium's exit alone, its words read,
-  # kept to 2 KiB and logged as one plain line, no mark hiding in it, as
+  # kept to 2 KiB and logged as one plain line, no ignorable mark in it, as
   # a warning naming the program and source, once per source until they
   # or the exit change; a hang is stopped within its time, its words
   # logged; and error output past a pipe's size, or held open by another

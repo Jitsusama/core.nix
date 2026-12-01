@@ -731,13 +731,24 @@ fn mycelium_s_words_are_logged_as_one_plain_line() {
     assert_eq!(
         plain(
             concat!(
-                "no\u{ad}de\u{34f} re\u{180e}fused\u{115f}\u{1160}\u{3164}\u{ffa0}",
-                " \u{fff9}gone\u{fffa}\u{fffb}"
+                "no\u{ad}de\u{34f} re\u{17b4}\u{17b5}\u{180b}fu\u{180e}\u{180f}sed",
+                " go\u{206a}\u{206f}ne\u{fe00}\u{fe0f} for\u{fff0}\u{fff9}\u{fffb}",
+                " go\u{1bca0}\u{1bca3}od\u{1d173}\u{1d17a} now\u{e0100}\u{e0fff}"
             )
             .as_bytes()
         ),
-        "node refused gone",
-        "mycelium's words kept a mark a terminal shows as nothing or a blank"
+        "node refused gone for good now",
+        "mycelium's words kept a code point Unicode says to ignore"
+    );
+    assert_eq!(
+        plain("no\u{115f}node\u{1160}is\u{3164}up\u{ffa0}\u{ffa0}yet".as_bytes()),
+        "no node is up yet",
+        "Hangul's fillers weren't each run one space, as they draw"
+    );
+    assert_eq!(
+        plain("\u{ac}\u{ae}\u{17b6}\u{180a}\u{2070}\u{fdff}\u{fe10}\u{fffc}\u{e1000}".as_bytes()),
+        "\u{ac}\u{ae}\u{17b6}\u{180a}\u{2070}\u{fdff}\u{fe10}\u{fffc}\u{e1000}",
+        "mycelium's words lost a letter beside a mark that's dropped"
     );
     assert_eq!(
         plain(b"cut at \xe2\x80"),

@@ -455,24 +455,31 @@ fn heard(said: &Said) -> String {
 }
 
 /// `kept` as one line of words for a log, any bytes that aren't UTF-8
-/// replaced, each run of white space one space, and every other control
-/// character and mark that reorders, hides or shows as nothing dropped,
-/// so nothing mycelium writes can move a terminal reading the log,
-/// disguise what it says, or start a line the journal reads as a priority.
+/// replaced, each run of white space, or of Hangul's fillers that draw
+/// as a blank, one space, and every other control character, mark that
+/// reorders text, interlinear annotation mark and code point Unicode
+/// says to ignore dropped, so nothing mycelium writes can move a
+/// terminal reading the log, disguise what it says, or start a line the
+/// journal reads as a priority.
 fn plain(kept: &[u8]) -> String {
+    let blank = |letter: char| matches!(letter, '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}');
+    // Unicode's Default_Ignorable_Code_Point set, which holds the marks
+    // that reorder text and every one a terminal may draw as nothing,
+    // with the interlinear annotation marks, which a terminal shows as
+    // nothing or as a stray box.
     let hidden = |letter: char| {
-        matches!(letter, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}')
-            || matches!(letter, '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{061c}')
-            || matches!(letter, '\u{e0000}'..='\u{e007f}')
-            // A soft hyphen, a grapheme joiner, the Mongolian vowel
-            // separator, Hangul's fillers and the interlinear annotation
-            // marks each show as nothing, or a blank, where a terminal
-            // draws them.
-            || matches!(letter, '\u{ad}' | '\u{34f}' | '\u{180e}' | '\u{115f}' | '\u{1160}')
-            || matches!(letter, '\u{3164}' | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}')
+        matches!(
+            letter,
+            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{17b4}' | '\u{17b5}'
+        ) || matches!(letter, '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}')
+            || matches!(letter, '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}')
+            || matches!(letter, '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{fff0}'..='\u{fffb}')
+            || matches!(letter, '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}')
+            || matches!(letter, '\u{e0000}'..='\u{e0fff}')
     };
     let words: String = String::from_utf8_lossy(kept)
         .chars()
+        .map(|letter| if blank(letter) { ' ' } else { letter })
         .filter(|&letter| (!letter.is_control() || letter.is_whitespace()) && !hidden(letter))
         .collect();
     words.split_whitespace().collect::<Vec<_>>().join(" ")
