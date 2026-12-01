@@ -2428,13 +2428,15 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
 /// nearby, as its `nearby` line names it, whose ssh is `NEARBY_SSH`
 /// answering `load`; its builds failing when `fails`; built here when
 /// `here`, else beside a lent builder; and a caller that asked the Mac's
-/// room already when `asked_already`.
+/// room already when `asked_already`; with its machines nearby held, as
+/// `held` says why, when it says one.
 struct Asking {
     nearby: &'static str,
     load: &'static str,
     fails: bool,
     here: bool,
     asked_already: bool,
+    held: Option<&'static str>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2451,6 +2453,7 @@ impl Default for Asking {
             fails: false,
             here: false,
             asked_already: false,
+            held: None,
         }
     }
 }
@@ -2514,6 +2517,10 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     if asking.asked_already {
         command.env("NIX_OFFLOAD_MAC_ROOM_ASKED", "1");
     }
+    if let Some(why) = asking.held {
+        fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
+        fs::write(folder.path().join("nix-offload/nearby-held"), why).unwrap();
+    }
     let ran = command
         .args([&flake, "checks.aarch64-darwin.a", "checks.x86_64-linux.b"])
         .env("XDG_CONFIG_HOME", folder.path().join("config"))
@@ -2558,6 +2565,48 @@ fn a_mac_nearby_busy_for_minutes_is_sent_none_of_what_was_named_for_it() {
         named.to("mac").is_empty(),
         "the busy Mac was sent something: {:?}",
         named.to("mac")
+    );
+    assert!(
+        named.given.contains("checks.x86_64-linux.b")
+            && !named.given.contains("checks.aarch64-darwin.a"),
+        "Linux's check didn't go to the lent builder, or the Mac's did: {}",
+        named.given
+    );
+}
+
+#[test]
+fn a_held_mac_nearby_is_sent_nothing_nor_asked_its_room() {
+    // From 21:54 on 30 November, under velocity's hold on a Mac's builds,
+    // four changed-checks runs from peers' trees each sent a Mac 29
+    // checks, since only the merge net's own runs kept to the hold.
+    let named = named_for_a_mac(&Asking {
+        held: Some("velocity holds the Mac's builds\n"),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert_eq!(
+        named.ran.status.code(),
+        Some(69),
+        "a run that left the held Mac's check unbuilt didn't say so: {said}"
+    );
+    let owed = "which is held, so it's left unbuilt, owed for when it isn't";
+    assert!(
+        said.lines()
+            .any(|line| line.contains("checks.aarch64-darwin.a") && line.contains(owed)),
+        "the held Mac's check wasn't said to be owed: {said}"
+    );
+    assert!(
+        named.given.lines().all(|line| line != "mac"),
+        "the held Mac was reached: {}",
+        named.given
+    );
+    assert_eq!(named.asked, "", "the held Mac was asked its room: {said}");
+    assert!(
+        said.contains(
+            "machines nearby are held (velocity holds the Mac's builds), so none is sent \
+             anything"
+        ),
+        "it didn't say the machines nearby were held, and why: {said}"
     );
     assert!(
         named.given.contains("checks.x86_64-linux.b")
@@ -3749,6 +3798,7 @@ fn changed_checks_run_on_the_lent_builder_else_an_evaluator_else_nowhere() {
     fs::write(&evaluators, format!("{address} far others\n")).unwrap();
     assert_eq!(run().status.code(), Some(75), "it isn't sent there");
     fs::write(&evaluators, format!("{address} far others,o\n")).unwrap();
+    held_evaluator_is_asked_nothing(&run, &bin, folder.path(), &answering);
     let ran = run();
     assert_eq!(ran.status.code(), Some(69), "{ran:?}");
     assert!(
@@ -4686,6 +4736,112 @@ fn a_build_for_a_busy_macs_system_waits_as_one_nothing_built() {
     assert!(
         !sent.contains("aarch64-darwin"),
         "something went for a busy Mac: {sent}"
+    );
+}
+
+/// That while machines nearby are held, an evaluator, which is one, is
+/// neither asked whether it answers at `answering` nor sent anything by
+/// `run`, with its stand-ins in `bin` and its state in `state`, and the run
+/// says why it evaluated nowhere.
+fn held_evaluator_is_asked_nothing(
+    run: &dyn Fn() -> std::process::Output,
+    bin: &Path,
+    state: &Path,
+    answering: &std::net::TcpListener,
+) {
+    let hold = state.join("nix-offload/nearby-held");
+    fs::write(&hold, "velocity holds the Mac's builds\n").unwrap();
+    fs::remove_file(bin.join("ssh-was-given")).unwrap();
+    let ran = run();
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains(
+            "machines nearby are held (velocity holds the Mac's builds), so no evaluator \
+             evaluates this"
+        ),
+        "it didn't say the hold kept it from the evaluator: {ran:?}"
+    );
+    assert!(
+        !bin.join("ssh-was-given").exists(),
+        "the held evaluator was sent something"
+    );
+    assert!(
+        !knocked(answering),
+        "the held evaluator was asked whether it answers"
+    );
+    fs::remove_file(&hold).unwrap();
+}
+
+/// Whether anything connected to `mac` since it began listening, as
+/// asking whether a Mac answers does, though nothing it sent came: the
+/// kernel takes a connection into its queue unasked.
+fn knocked(mac: &std::net::TcpListener) -> bool {
+    mac.set_nonblocking(true).unwrap();
+    mac.accept().is_ok()
+}
+
+/// Holds the machines nearby of `changed`, saying `why`.
+fn held(changed: &Changed, why: &str) {
+    fs::write(changed.folder.path().join("nix-offload/nearby-held"), why).unwrap();
+}
+
+#[test]
+fn a_build_for_a_held_macs_system_waits_and_asks_the_mac_nothing() {
+    // From 21:54 on 30 November, under velocity's hold on a Mac's builds,
+    // runs from peers' trees went to it. A held Mac is asked nothing, not
+    // even whether it answers, so one asleep holds the run just the same.
+    let changed = Changed::new();
+    let mac = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    changed.mac_at(mac.local_addr().unwrap());
+    held(&changed, "velocity holds the Mac's builds\n");
+    changed.touching("modules/zsh/home.nix");
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+
+    let (ran, _) = changed.run(&FOR_A_MAC);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(69), "{ran:?}");
+    assert_eq!(
+        said.matches(
+            "machines nearby are held (velocity holds the Mac's builds), so a run for a Mac's \
+             system waits, ended as one nothing built"
+        )
+        .count(),
+        1,
+        "the hold wasn't said once: {said}"
+    );
+    assert!(
+        changed.sent_to("mac").is_empty(),
+        "the held Mac was asked something: {:?}",
+        changed.sent_to("mac")
+    );
+    assert!(!knocked(&mac), "the held Mac was asked whether it answers");
+}
+
+#[test]
+fn a_gates_mac_comparison_under_a_hold_is_kept_as_skipped_and_asks_the_mac_nothing() {
+    let changed = Changed::new();
+    let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    changed.mac_at(answering.local_addr().unwrap());
+    held(&changed, "velocity holds the Mac's builds\n");
+    let head = changed.touching("modules/zsh/home.nix");
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+
+    let (ran, _) = changed.run(&GATE);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        changed.sent_to("mac").is_empty(),
+        "the held Mac was asked something: {:?}",
+        changed.sent_to("mac")
+    );
+    assert!(
+        !knocked(&answering),
+        "the held Mac was asked whether it answers"
+    );
+    let because = "machines nearby are held (velocity holds the Mac's builds)";
+    let kept = changed.kept_at(&head);
+    assert!(
+        kept.iter().any(|line| line["because"] == because),
+        "the comparison wasn't kept as skipped and owed: {kept:?}"
     );
 }
 

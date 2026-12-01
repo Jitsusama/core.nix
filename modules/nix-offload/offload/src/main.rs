@@ -193,6 +193,7 @@ mod vet;
 mod ways;
 
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -858,6 +859,108 @@ fn nearby() -> Vec<there::Nearby> {
     nearby_listed()
 }
 
+/// `asked` parted between the machines `nearby` that answer and the rest,
+/// beside what only a machine nearby builds and none can now, owed, which
+/// is said. Held machines are sent nothing ([`nearby_held`]), but what
+/// only they build is still theirs, owed, rather than sent to a lent
+/// builder that can't build it.
+fn parted_nearby<'a>(
+    asked: &there::Asked,
+    nearby: &'a [there::Nearby],
+) -> (
+    Vec<(&'a there::Nearby, there::Asked)>,
+    Option<there::Asked>,
+    Vec<String>,
+) {
+    let held = nearby_held().filter(|_| !nearby.is_empty());
+    if let Some(why) = &held {
+        eprintln!("nix-offload: machines nearby are held ({why}), so none is sent anything");
+    }
+    let sendable = if held.is_some() { &[][..] } else { nearby };
+    let (near, left) = there::shared(asked, sendable, |machine| {
+        machines::nearby_answers(&machine.address, &machine.host)
+    });
+    let (left, owed) = there::owed(left, nearby, &this_system());
+    if !owed.is_empty() && held.is_some() {
+        eprintln!(
+            "nix-offload: {} is built only by a machine nearby, which is held, so it's left \
+             unbuilt, owed for when it isn't",
+            owed.join(", ")
+        );
+    } else if !owed.is_empty() {
+        eprintln!(
+            "nix-offload: no machine nearby that builds for {} answers, and a lent builder \
+             can't, so it's left unbuilt, owed for when one does",
+            owed.join(", ")
+        );
+    }
+    (near, left, owed)
+}
+
+/// Why the person's machines nearby are held, when they are: what
+/// `nix-offload/nearby-held` in the state folder says, which whoever holds
+/// them writes, and removes to let them build again. While it stands none
+/// is sent anything, nor asked its room, and a Mac's comparison is kept as
+/// skipped, for the net to run once it's gone. It's read once, as a run
+/// parts its work, so it holds only runs that begin after it's written:
+/// one past that read, waiting a minute on a Mac's room, for a turn to
+/// send, or for its turn on the machine itself, still builds there.
+/// From 21:54 on 30 November,
+/// under velocity's hold on a Mac's builds, four changed-checks runs from
+/// peers' trees each sent a Mac 29 checks, since only the net's own runs
+/// kept to the hold, by a file of its own.
+fn nearby_held() -> Option<String> {
+    held_under(env::var_os("XDG_STATE_HOME"), env::var_os("HOME"))
+}
+
+/// Why machines nearby are held, given `XDG_STATE_HOME` and `HOME` as
+/// `state_home` and `home`. The state folder is found as XDG says, from an
+/// absolute `XDG_STATE_HOME`, else `.local/state` in an absolute `HOME`;
+/// a relative one would name a hold beside wherever this runs, where none
+/// would be found, so with neither it holds.
+fn held_under(state_home: Option<OsString>, home: Option<OsString>) -> Option<String> {
+    let absolute =
+        |path: Option<OsString>| path.map(PathBuf::from).filter(|path| path.is_absolute());
+    match absolute(state_home).or_else(|| absolute(home).map(|home| home.join(".local/state"))) {
+        Some(state) => held_by(&state.join("nix-offload/nearby-held")),
+        None => Some(
+            "the hold on machines nearby can't be found, since neither XDG_STATE_HOME nor HOME \
+             is an absolute path, so it holds"
+                .to_owned(),
+        ),
+    }
+}
+
+/// Why the hold at `hold` holds, or none when there's no file there. Only
+/// a hold that's plainly not there lets machines build: one that can't be
+/// looked at or read, or isn't a plain file, which a read could wait on
+/// for ever, holds still, saying why. What it says is read only so far.
+fn held_by(hold: &Path) -> Option<String> {
+    use std::io::Read;
+    const SAID_AT_MOST: u64 = 4096;
+    let shown = hold.display();
+    let file = match fs::symlink_metadata(hold) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(error) => return Some(format!("{shown} can't be looked at ({error}), so it holds")),
+        Ok(file) => file,
+    };
+    if !file.is_file() {
+        return Some(format!("{shown} isn't a plain file, so it holds"));
+    }
+    let mut said = String::new();
+    let read =
+        fs::File::open(hold).and_then(|opened| opened.take(SAID_AT_MOST).read_to_string(&mut said));
+    if let Err(error) = read {
+        return Some(format!("{shown} can't be read ({error}), so it holds"));
+    }
+    let why = said.trim();
+    Some(if why.is_empty() {
+        format!("{shown} says no why")
+    } else {
+        why.to_owned()
+    })
+}
+
 /// This same program, to run again (`program`).
 pub fn again() -> Command {
     Command::new(program(Path::new("/proc/self/exe")))
@@ -992,17 +1095,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     let vm_dir =
         env::var_os("NIX_OFFLOAD_VM_DIR").map_or_else(|| PathBuf::from(VM_DIR), PathBuf::from);
     let nearby = nearby();
-    let (near, left) = there::shared(&asked, &nearby, |machine| {
-        machines::nearby_answers(&machine.address, &machine.host)
-    });
-    let (left, owed) = there::owed(left, &nearby, &this_system());
-    if !owed.is_empty() {
-        eprintln!(
-            "nix-offload: no machine nearby that builds for {} answers, and a lent builder \
-             can't, so it's left unbuilt, owed for when one does",
-            owed.join(", ")
-        );
-    }
+    let (near, left, owed) = parted_nearby(&asked, &nearby);
     let (mut status, left) = built_nearby(&near, left, &dir, &scratch, &journal);
     let (vm_dirs, vm_parts, left) = vm_apart_from(left, &vm_dir);
     // The rest goes to a second builder while the first is full, when a
@@ -2198,9 +2291,26 @@ fn held_for_a_mac(arguments: &[String]) -> Option<Failure> {
     {
         return None;
     }
-    let mac = nearby_listed()
+    let macs: Vec<there::Nearby> = nearby_listed()
         .into_iter()
         .filter(|machine| machine.systems.iter().any(|system| system == mac::SYSTEM))
+        .collect();
+    if macs.is_empty() {
+        return None;
+    }
+    // Read before any Mac is asked whether it answers, since a held one
+    // is asked nothing.
+    if let Some(why) = nearby_held() {
+        return Some(ended::backs_off(
+            left_unbuilt(),
+            format!(
+                "machines nearby are held ({why}), so a run for a Mac's system waits, ended as \
+                 one nothing built"
+            ),
+        ));
+    }
+    let mac = macs
+        .into_iter()
         .find(|machine| machines::nearby_answers(&machine.address, &machine.host))?;
     // A run that goes says the load it went at, so a busy Mac that was
     // sent one can be told from the gate that let it through.
@@ -2318,6 +2428,9 @@ fn on_a_mac(arguments: &[String], folder: &Path, waiting: there::Waiting) -> OnA
     };
     if there::lent_only() {
         return skipped("--lent-only keeps the change off a Mac nearby".to_owned());
+    }
+    if let Some(why) = nearby_held() {
+        return skipped(format!("machines nearby are held ({why})"));
     }
     let answering =
         |machine: &&there::Nearby| machines::nearby_answers(&machine.address, &machine.host);
@@ -3059,6 +3172,17 @@ impl Sent<'_> {
         let evaluators = fs::read_to_string(config().join("nix-offload/evaluators"))
             .ok()
             .filter(|_| !there::lent_only())
+            // Held for the reason the person's machines nearby are, and
+            // said, so a run that evaluates nowhere says why.
+            .filter(|_| {
+                nearby_held().is_none_or(|why| {
+                    eprintln!(
+                        "nix-offload: machines nearby are held ({why}), so no evaluator \
+                         evaluates this"
+                    );
+                    false
+                })
+            })
             // A keep's evaluation on one reaches no builder, so it would
             // be sent again and evaluated whole again while no lent
             // builder answers: it ends as one nothing took instead.
@@ -4804,6 +4928,102 @@ mod tests {
     /// Held while a test hears a helper, so no stop is told meanwhile.
     fn unstopped() -> RwLockReadGuard<'static, ()> {
         STOPS.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    #[test]
+    fn only_a_hold_plainly_not_there_lets_machines_nearby_build() {
+        let folder = tempfile::tempdir().unwrap();
+        let hold = folder.path().join("nearby-held");
+        assert_eq!(held_by(&hold), None, "no hold file held");
+
+        fs::write(&hold, "velocity's hold\n").unwrap();
+        assert_eq!(held_by(&hold).as_deref(), Some("velocity's hold"));
+        fs::write(&hold, "\n").unwrap();
+        assert_eq!(
+            held_by(&hold),
+            Some(format!("{} says no why", hold.display())),
+            "an empty hold didn't hold"
+        );
+        fs::write(&hold, "x".repeat(10_000)).unwrap();
+        assert_eq!(
+            held_by(&hold).map(|why| why.len()),
+            Some(4096),
+            "a long hold was read past its limit"
+        );
+        // A hold that can't be read as text, even by root, holds still.
+        fs::write(&hold, [0xff, 0xfe, b'\n']).unwrap();
+        assert!(
+            held_by(&hold).is_some_and(|why| why.contains("can't be read")),
+            "a hold that can't be read let machines build"
+        );
+
+        // Below a file, the hold's path can't be looked at: it holds.
+        let under = hold.join("nearby-held");
+        assert!(
+            held_by(&under).is_some_and(|why| why.contains("can't be looked at")),
+            "a hold that can't be looked at let machines build"
+        );
+
+        fs::remove_file(&hold).unwrap();
+        fs::create_dir(&hold).unwrap();
+        let unplain = |path: &Path| format!("{} isn't a plain file, so it holds", path.display());
+        assert_eq!(
+            held_by(&hold),
+            Some(unplain(&hold)),
+            "a folder as the hold let machines build"
+        );
+
+        // A pipe, which a read would wait on for ever, holds unread.
+        let pipe = folder.path().join("piped");
+        let named = std::ffi::CString::new(pipe.as_os_str().as_encoded_bytes()).unwrap();
+        // SAFETY: the path is a C string this test owns.
+        let made = unsafe { libc::mkfifo(named.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "no pipe was made");
+        assert_eq!(
+            held_by(&pipe),
+            Some(unplain(&pipe)),
+            "a pipe as the hold let machines build"
+        );
+    }
+
+    #[test]
+    fn a_hold_is_found_only_from_an_absolute_folder_and_holds_without_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let home = folder.path().join("home");
+        let held = home.join(".local/state/nix-offload/nearby-held");
+        fs::create_dir_all(held.parent().unwrap()).unwrap();
+        fs::write(&held, "held in HOME\n").unwrap();
+        let given = |path: &str| Some(OsString::from(path));
+        let home = Some(home.into_os_string());
+
+        for (state_home, why) in [
+            (None, "unset"),
+            (given(""), "empty"),
+            (given("state"), "relative"),
+        ] {
+            assert_eq!(
+                held_under(state_home, home.clone()).as_deref(),
+                Some("held in HOME"),
+                "an {why} XDG_STATE_HOME didn't fall to HOME's hold"
+            );
+        }
+        let state = folder.path().join("state");
+        assert_eq!(
+            held_under(Some(state.into_os_string()), home),
+            None,
+            "an absolute XDG_STATE_HOME with no hold in it held"
+        );
+        for (state_home, home) in [
+            (None, None),
+            (given(""), given("")),
+            (given("s"), given("h")),
+        ] {
+            assert!(
+                held_under(state_home.clone(), home.clone())
+                    .is_some_and(|why| why.contains("can't be found")),
+                "XDG_STATE_HOME {state_home:?} and HOME {home:?} let machines build"
+            );
+        }
     }
 
     #[test]
