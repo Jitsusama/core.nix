@@ -17,7 +17,8 @@ a list: it holds code-health's own counts of repeated lines and suppressions
 at the figures `checks.nix` gives it, ruled ratchets, so a change raising one
 fails at its own review rather than being asked of a folder's owner the hour
 after it merged. Its `no-change-raises-a-held-count.sh` first sees code-health
-refuse a planted tree counted above its figure and pass it at its figure.
+count a planted tree as planted, refuse it counted above a figure and pass it
+at or under one.
 `checks.nix` runs all seventeen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.
@@ -62,9 +63,10 @@ given those commands built, and runs on Linux, where the first builds. It
 reads the scripts Nix wrappers build as well as the crates' programs.
 Every rule but `every-ruff-exception-hides-a-finding` is also given to other
 repositories built on core, through `core.lib` in `flake.nix`, each but
-`every-script-finds-what-it-imports` with a waiting list of their own; that
-one judges only what their treefmt hands mypy, so it phases in by their
-excludes, and nothing fails an exclude that's no longer needed. Those
+`every-script-finds-what-it-imports` and `no-change-raises-a-held-count`
+with a waiting list of their own. The first judges only what their treefmt
+hands mypy, so it phases in by their excludes, and nothing fails an exclude
+that's no longer needed; the second takes figures of their own. Those
 repositories lint with core's ruff.toml, which
 `every-ruff-exception-hides-a-finding` reads. That rule reads core's tree
 alone, so an exception it tells you to take off may still hide a finding in

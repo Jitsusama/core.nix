@@ -7,6 +7,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::measure::COUNTED;
+
 /// What a tree's counts say against the figures each measure is held at.
 #[derive(Debug, Default, PartialEq)]
 pub struct Held {
@@ -38,18 +40,23 @@ pub fn given(said: &[String]) -> Result<Vec<(String, f64)>, String> {
     Ok(held)
 }
 
-/// Each held measure's count in `figures` against its figure; refused,
-/// naming those it can, when one isn't counted in the tree read.
+/// Each held measure's count in `figures` against its figure, one
+/// `measure` counts but left out read as none, since a repository keeping
+/// none of what it counts has none; refused, naming those it can, when
+/// one isn't counted from a tree at all.
 pub fn judge(figures: &BTreeMap<&str, f64>, held: &[(String, f64)]) -> Result<Held, String> {
     let mut judged = Held::default();
     for (measure, figure) in held {
-        let count = *figures.get(measure.as_str()).ok_or_else(|| {
-            let counted: Vec<&str> = figures.keys().copied().collect();
-            format!(
-                "{measure} isn't counted in this tree; held takes one of {}",
-                counted.join(", ")
-            )
-        })?;
+        let count = match figures.get(measure.as_str()) {
+            Some(count) => *count,
+            None if COUNTED.contains(&measure.as_str()) => 0.0,
+            None => {
+                return Err(format!(
+                    "{measure} isn't counted from a tree; held takes one of {}",
+                    COUNTED.join(", ")
+                ));
+            }
+        };
         if count > *figure {
             judged.raised.push(format!(
                 "{measure}: {count} now, held at {figure}. Fold what this change adds to it, \
@@ -115,13 +122,38 @@ mod tests {
     }
 
     #[test]
-    fn a_measure_the_tree_doesnt_count_is_refused() {
+    fn a_measure_no_tree_counts_is_refused_and_one_left_out_reads_none() {
         let figures = BTreeMap::from([("duplicated-lines", 1.0)]);
         let refused = judge(&figures, &held(&[("edit-to-merge", 30.0)])).unwrap_err();
         assert!(
-            refused.starts_with("edit-to-merge isn't counted in this tree")
-                && refused.ends_with("one of duplicated-lines"),
+            refused.starts_with("edit-to-merge isn't counted from a tree")
+                && refused.contains("one of long-files, suppressions,"),
             "a measure not counted wasn't refused naming what is: {refused}"
+        );
+        let judged = judge(&figures, &held(&[("vm-test-lines", 40.0)])).unwrap();
+        assert_eq!(
+            judged.fallen,
+            ["vm-test-lines: 0 now, under its held 40. Lower the figure to 0 to keep it."],
+            "a measure left out where there's none of it didn't read as none"
+        );
+    }
+
+    #[test]
+    fn every_measure_a_tree_is_counted_for_is_one_held_takes() {
+        let files = [crate::measure::File {
+            path: "modules/a/lib.rs".to_owned(),
+            text: "fn main() {}\n".to_owned(),
+        }];
+        let paths = [files[0].path.clone()];
+        let health = crate::measure::measure(&paths, &files, &[]);
+        let stray: Vec<&&str> = health
+            .figures
+            .keys()
+            .filter(|measure| !COUNTED.contains(measure))
+            .collect();
+        assert!(
+            stray.is_empty(),
+            "measures counted that held refuses: {stray:?}"
         );
     }
 

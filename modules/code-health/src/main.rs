@@ -117,8 +117,8 @@ fn help() -> Help {
         "fails on a comment naming a path that's gone, but those waiting",
     )
     .example(
-        "code-health held ~/src/core.nix duplicated-lines=10761",
-        "fails on a count above the figure it's held at",
+        "code-health held tracked/ duplicated-lines=10761",
+        "fails on a count above its figure, over a copy of the tracked files",
     )
     .option(
         "--repo NAME=CHECKOUT",
@@ -261,9 +261,9 @@ fn stray_owners(
     stray.into_iter().map(str::to_owned).collect()
 }
 
-/// What a mode holding one change says, `stale` or `held`, or `None`
-/// when the words given name neither, so they're the hourly read's.
-fn held_mode(context: &Context) -> Option<Result<(), Failure>> {
+/// What a mode run over one change's tree says, `stale` or `held`, or
+/// `None` when the words given name neither, so they're the hourly read's.
+fn change_mode(context: &Context) -> Option<Result<(), Failure>> {
     match context.args.as_slice() {
         [mode, tree, waiting] if mode == "stale" => Some(stale_held(context, tree, waiting)),
         [mode, tree, given @ ..] if mode == "held" => Some(held_counts(context, tree, given)),
@@ -272,8 +272,8 @@ fn held_mode(context: &Context) -> Option<Result<(), Failure>> {
 }
 
 fn run(context: &Context) -> Result<(), Failure> {
-    if let Some(held) = held_mode(context) {
-        return held;
+    if let Some(said) = change_mode(context) {
+        return said;
     }
     let (repos, into) = options::parse(&context.args)
         .map_err(|what| Failure::new(Exit::Usage, what).try_this("code-health --help"))?;
