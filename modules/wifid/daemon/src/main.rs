@@ -69,7 +69,7 @@ mod warned;
 mod words;
 mod worse;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::error::Error;
 use std::fs::{self, OpenOptions};
@@ -307,6 +307,7 @@ async fn serve(
         alone: RefCell::default(),
         stopped: RefCell::default(),
         leaving: RefCell::default(),
+        looking: Cell::default(),
     };
     wifid.add_cards().await;
 
@@ -2346,6 +2347,12 @@ struct Wifid<'a> {
     /// wifid started again before that try forgets it, and the card
     /// rejoins.
     leaving: RefCell<HashMap<String, Instant>>,
+    /// How a `scanning` act last had the cards look, for each network
+    /// given a card after it. Without it a network given later would look
+    /// as the machine's does while the card forgets at the act's age,
+    /// which can be sooner than it looks. Held in memory alone, as
+    /// wpa_supplicant holds the act's age.
+    looking: Cell<Option<Scanning>>,
 }
 
 impl Wifid<'_> {
@@ -2621,7 +2628,12 @@ impl Wifid<'_> {
             .filter_map(|(network, mark)| Some((named(mark.as_deref()?)?, network.clone())))
             .collect();
         for i in new {
-            let (mark, fields) = std::mem::take(&mut wanted[i]);
+            let (mark, mut fields) = std::mem::take(&mut wanted[i]);
+            // Given after the mark is made, so an act leaves the networks
+            // held as they are, rather than taking each away to give again.
+            if let Some(scanning) = self.looking.get() {
+                fields.push(("bgscan", supplicant::Value::Text(scanning.background())));
+            }
             let network = interface
                 .add_network(supplicant::dictionary(fields))
                 .await?;
@@ -4568,8 +4580,9 @@ impl Wifid<'_> {
     /// it's changed on the network a card is on, and keeps the age for the
     /// card. Both hold till it starts again, which takes up the machine's
     /// own from `modules/wpa_supplicant`. A network given a card afterwards
-    /// looks as the machine's does, so a test sets it again after a join.
+    /// looks as the act says too (`Wifid::looking`).
     async fn look_as(&self, scanning: Scanning) -> Result<(), Refused> {
+        self.looking.set(Some(scanning));
         let failed = |error: zbus::Error| Refused::Failed {
             reason: format!("wpa_supplicant didn't take how to look: {error}"),
         };
