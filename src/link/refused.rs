@@ -689,6 +689,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_pipe_broken_between_lines_says_so() {
+        assert_eq!(
+            turned_away(AsyncReadExt::chain(&b"banner\n"[..], Broken), from()).await,
+            None,
+            "nothing refused"
+        );
+        assert_eq!(turned_away(Broken, from()).await, None, "nothing refused");
+        assert_eq!(
+            crate::lines::said(),
+            [
+                relayed("banner"),
+                relayed("no more could be read: the pipe broke"),
+                relayed("no more could be read: the pipe broke"),
+            ],
+            "a pipe breaking after a whole line, or before any, says why nothing more is"
+        );
+    }
+
+    #[tokio::test]
     async fn a_provider_says_its_machine_is_gone_apart_from_out_of_reach() {
         assert_eq!(
             turned_away(
