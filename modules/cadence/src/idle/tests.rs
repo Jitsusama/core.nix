@@ -287,6 +287,63 @@ fn a_quest_parked_or_put_off_rests_and_one_moving_or_ended_does_not() {
 }
 
 #[test]
+fn a_parked_cells_dated_step_wakes_it_once_and_its_orchestrator_never_hears() {
+    // A cell parked its quest on the bench with a step starting half an
+    // hour ago, three hours after its last turn.
+    let start = NOW - 1800;
+    let parked = std::collections::BTreeMap::from([("QEST-1".to_owned(), false)]);
+    let at = |now| Quiet {
+        alone: tell::left_alone_on(&parked, Some("QEST-1"), Some(start), now),
+        starts: Some(start),
+        ..with_next(3 * 3600)
+    };
+    let mut told = Told::default();
+    let tells = due(&[at(NOW)], &mut told, NOW, clock);
+    assert!(
+        tells.len() == 1 && tells[0].wakes,
+        "not woken to its step once it was due: {tells:?}"
+    );
+    for later in [NOW + 600, NOW + 3 * 3600, NOW + 2 * 86_400] {
+        assert_eq!(
+            due(&[at(later)], &mut told, later, clock),
+            Vec::<Tell>::new(),
+            "woken again, or its orchestrator told, {} s after its step started",
+            later - start
+        );
+    }
+}
+
+#[test]
+fn a_parked_cell_is_placed_by_the_start_its_step_names() {
+    // 03:00 UTC on Friday 15 January 2027.
+    let now = 1_799_982_000;
+    let parked = std::collections::BTreeMap::from([("QEST-1".to_owned(), false)]);
+    let place = |next: &str| {
+        let q = Quiet {
+            next: Some(next.to_owned()),
+            ..quiet(3 * 3600)
+        };
+        let q = tell::placed(q, &parked, now, &jiff::tz::TimeZone::UTC);
+        (q.starts, q.alone)
+    };
+    assert_eq!(
+        place("Judge it at Fri 15 02:30"),
+        (Some(now - 1800), false),
+        "a step due half an hour ago left a parked cell alone, or its start unread"
+    );
+    assert_eq!(
+        place("Judge it at Thu 14 09:00"),
+        (Some(now - 18 * 3600), true),
+        "a step past its two hours woke a parked cell, or its start unread"
+    );
+    assert_eq!(
+        place("Merge it"),
+        (None, true),
+        "a parked cell with an undated step not left alone"
+    );
+}
+
+#[test]
 fn a_wake_before_a_steps_start_still_leaves_it_woken_once_it_starts() {
     // As F8TT8O on 19 November: woken at 05:15 to a step starting 09:00,
     // before its start was read.

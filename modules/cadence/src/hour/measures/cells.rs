@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::{Class, Measure, count, seconds, short};
 use crate::axes::plans::{field, front};
-use crate::idle::{dated, resting, routes};
+use crate::idle::{dated, resting, routes, step_due};
 
 /// How long a cell may sit idle with a step it could take: a peer silent
 /// this long is one the orchestrator is told of, by its overnight rule of
@@ -297,7 +297,7 @@ pub fn cells(
 /// at `now` in its zone, each with its owner and, off `here`, its machine.
 /// A step that names Joel waits on him, which no orchestrator can move; a
 /// quest that routes is idle by design, and one that rests was parked there
-/// by its cell unless its step names a start; and a step dated ahead counts
+/// by its cell save while its dated step is due; and a step dated ahead counts
 /// its idle time from its start, as idle.rs wakes it.
 fn idle(
     all: &[Cell],
@@ -313,7 +313,7 @@ fn idle(
             let at = c.at?;
             let starts = dated::starts(next, now, zone);
             let quest = c.quest.and_then(|q| readme.get(q));
-            let rests = |q: &Quest| resting(&q.priority, &q.status) && starts.is_none();
+            let rests = |q: &Quest| resting(&q.priority, &q.status) && !step_due(starts, now);
             if quest.is_some_and(|q| q.routes || rests(q)) {
                 return None;
             }
@@ -711,6 +711,7 @@ pub(super) mod tests {
             idle("SSSSSS", "Judge it at Fri 15 02:30, over the spell"),
             idle("TTTTTT", "Judge it at Fri 15 02:50, over the spell"),
             idle("QQQQQQ", "Judge it at Fri 15 02:30, its quest parked"),
+            idle("VVVVVV", "Judge it at Thu 14 09:00, its quest parked"),
             idle("DDDDDD", "Land the hubs by Fri 15 23:00"),
             far,
             near,
@@ -720,8 +721,9 @@ pub(super) mod tests {
         router.routes = true;
         let parked = quest_of("BBBBBB", "active", "bench", None);
         let dated = quest_of("QQQQQQ", "active", "bench", None);
+        let passed = quest_of("VVVVVV", "active", "bench", None);
         let ended = quest_of("EEEEEE", "concluded", "bench", None);
-        let quests = [router, parked, dated, ended];
+        let quests = [router, parked, dated, passed, ended];
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "F");
         assert_eq!(
             measure(&all, "cells-idle").behind,
@@ -736,7 +738,8 @@ pub(super) mod tests {
             ],
             "a router or a parked quest's cell counted, a step dated ahead counted, a due \
              date or a start passed left out, a parked quest's start or an ended one's \
-             cell left out, or a cell's machine misnamed"
+             cell left out, one parked past its step's two hours counted, or a cell's \
+             machine misnamed"
         );
     }
 

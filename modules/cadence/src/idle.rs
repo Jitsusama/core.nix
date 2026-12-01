@@ -54,7 +54,8 @@ const WAITING: [&str; 3] = ["queued", "bench", "someday"];
 /// still woken to park saying so, and its orchestrator told; and an ended
 /// quest keeps the priority it had, so one concluded or retired never
 /// rests, its cell woken to park as it ended. A cell whose next step is
-/// dated is not left alone, so it is woken once its start comes.
+/// dated is not left alone in the two hours after its start (see
+/// `step_due`), so it is woken to it once, and left alone again after.
 #[must_use]
 pub fn rests(readme: &str) -> bool {
     let front = crate::axes::plans::front(readme);
@@ -80,6 +81,16 @@ pub const WAKE_AFTER: i64 = 20 * 60;
 
 /// How long a session may sit idle before its orchestrator hears of it.
 pub const IDLE_FOR: i64 = 2 * 3600;
+
+/// Whether a resting cell's next step, starting at `starts`, is due at
+/// `now`: in the `IDLE_FOR` after its start, which gives it a wake at
+/// `WAKE_AFTER` and ends before its orchestrator would hear of it. A start
+/// passed longer ago is read for days by `dated::starts`, so outside this
+/// a parked cell would be told of on every spell for nothing.
+#[must_use]
+pub fn step_due(starts: Option<i64>, now: i64) -> bool {
+    starts.is_some_and(|start| (0..IDLE_FOR).contains(&(now - start)))
+}
 
 /// How many are woken in one tick. A host's restart brings dozens back at
 /// once, and each woken starts a turn, so the longest idle go first and
