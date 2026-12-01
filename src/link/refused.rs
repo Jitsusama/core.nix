@@ -607,6 +607,56 @@ mod tests {
         }
     }
 
+    /// A pipe that gives one byte at each read, as a writer that writes
+    /// its lines in pieces leaves it.
+    struct Trickle(Vec<u8>);
+
+    impl AsyncRead for Trickle {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+            read: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<io::Result<()>> {
+            if !self.0.is_empty() {
+                let byte = self.0.remove(0);
+                read.put_slice(&[byte]);
+            }
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_line_written_in_pieces_is_read_as_one() {
+        assert_eq!(
+            turned_away(
+                Trickle(b"banner\ntern@kestrel: Permission denied (publickey).\n".to_vec()),
+                from(),
+            )
+            .await,
+            Some(Said::TurnedAway(
+                "tern@kestrel: Permission denied (publickey).".to_owned()
+            )),
+            "a refusal written a byte at a time is still told"
+        );
+        let mut long = vec![b'a'; LINE_MOST * 2 + 1];
+        long.extend_from_slice(b"\nnext\n");
+        assert_eq!(
+            turned_away(Trickle(long), from()).await,
+            None,
+            "nothing refused"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            [
+                relayed("banner"),
+                relayed("tern@kestrel: Permission denied (publickey)."),
+                relayed(&format!("{} (cut)", "a".repeat(LINE_MOST))),
+                relayed("next"),
+            ],
+            "each line is said once, whole or cut, however its pieces came"
+        );
+    }
+
     #[tokio::test]
     async fn a_line_a_broken_pipe_cuts_short_is_still_told() {
         let said = AsyncReadExt::chain(
@@ -625,8 +675,9 @@ mod tests {
             [
                 relayed("banner"),
                 relayed("tern@kestrel: Permission denied (publickey)."),
+                relayed("no more could be read: the pipe broke"),
             ],
-            "and said"
+            "and said, and then why nothing more is"
         );
     }
 
