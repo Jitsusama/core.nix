@@ -680,13 +680,16 @@ Three seams shape a link:
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node
-  starting again; a line taken out ends its link at that read, and is
-  dialled afresh if put back, while a file that can't be read takes
-  nothing out; blank
+  starting again; a line taken out ends its link at the first read
+  that finds the file as the read before did, since one may catch a
+  write part-way, and is dialled afresh if put back, while a file that
+  can't be read takes nothing out; a link so ended marks its machine
+  out of reach, as any link that drops does; blank
   lines and lines starting `#` are passed over, a last line with no
   newline is dialled once two reads find it the same, and a file
   owned by a user other than the node's or root, or that its group
-  or anyone may write, is refused, since each line names a program
+  or anyone may write, or that isn't a plain file, is refused, since
+  each line names a program
   the node runs; root may own it, as Nix's store does), for a machine
   SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
@@ -3221,11 +3224,16 @@ machine says for itself, WHY optional, blank lines and those starting
 tolerate KEY never goes to MACHINE, as `--tolerate KEY` on a start lets
 it; a taint only narrows where work goes, so the file can't widen it,
 and a line naming a machine alone gives nothing. It is given after the
-maker's marks, which it never changes. The file is refused, giving no
-taints, as `--vias-file` is: where a user other than the node's or
-root owns it, or its group or anyone may write it, said in the node's
-journal once each time that changes. A node older than the flag
-refuses to start with it.
+maker's marks, which it never changes. A machine the file names that
+said nothing of itself is held out of reach instead, taking no work
+while the file names it, since a carry takes a room that says something
+as the person's own. The file is refused as `--vias-file` is: where it
+isn't a plain file, a user other than the node's or root owns it, or
+its group or anyone may write it. A file refused, or one that can't be
+read, gives the taints it gave at its last read, so a slip keeps work
+where it was kept; a file taken away gives none, which is how its
+taints are lifted. Each change in that is said in the node's journal
+once. A node older than the flag refuses to start with it.
 
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may

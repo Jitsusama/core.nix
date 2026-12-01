@@ -2049,10 +2049,18 @@ async fn keep_linked(
         return linking(dial, store, membership, carries, &whose, kept).await;
     };
     let (named, described) = (named.clone(), dial.describe());
+    let (ending, marking) = (Arc::clone(&dial), store.clone());
     tokio::select! {
         linked = linking(dial, store, membership, carries, &whose, kept) => linked,
         () = named.unnamed() => {
             eprintln!("nothing names {described} now, so its link ends");
+            // The link was dropped mid-run, so it never marked itself
+            // left, and its machine would stand ready with nothing
+            // carrying it; the claim it held went with it.
+            if let Some(machine) = ending.machine() {
+                let at = jiff::Timestamp::now().as_millisecond();
+                store::ended_unmarked(&marking, &machine, at);
+            }
             Linked::Unnamed
         }
     }
@@ -2126,44 +2134,13 @@ async fn linking(
         if let Err(error) = refusals.forget(&words) {
             eprintln!("a refusal of {} wasn't forgotten: {error}", dial.describe());
         }
-        // A provider says its machine is gone before it dials, so only a
-        // way in that brought no link up says it: once one did, what is
-        // said may be the machine's own, which can't let itself go.
-        match said {
-            Some(refused::Said::Gone(why)) if unheard && matches!(whose, Whose::Made) => {
-                return Linked::Gone(why);
+        match heeded(&dial.describe(), said, unheard, whose, write).await {
+            Heeded::Ends(linked) => return linked,
+            Heeded::Afresh => {
+                wait = REDIAL_FIRST;
+                continue;
             }
-            Some(refused::Said::Stopped(why)) if unheard => match whose {
-                Whose::Made => return Linked::Stopped(why),
-                Whose::Given(named) => {
-                    eprintln!(
-                        "{} says its machine is stopped ({why}), so it isn't dialled again \
-                         until {}",
-                        dial.describe(),
-                        named.afresh_by()
-                    );
-                    named.afresh(write).await;
-                    wait = REDIAL_FIRST;
-                    continue;
-                }
-            },
-            Some(refused::Said::Gone(why)) => {
-                let because = if unheard {
-                    "the node was given it"
-                } else {
-                    "its link came up, so that was said there"
-                };
-                eprintln!(
-                    "{} says its machine is gone ({why}), but {because}, so it is dialled again",
-                    dial.describe()
-                );
-            }
-            Some(refused::Said::Stopped(why)) => eprintln!(
-                "{} says its machine is stopped ({why}), but its link came up, so that was \
-                 said there, and it is dialled again",
-                dial.describe()
-            ),
-            Some(refused::Said::TurnedAway(_)) | None => {}
+            Heeded::Redials => {}
         }
         match ended {
             Ok(link::Ending::HandedOver) if kept() => eprintln!(
@@ -2171,7 +2148,7 @@ async fn linking(
                  so it is kept till it stands empty a while",
                 dial.describe()
             ),
-            Ok(link::Ending::HandedOver) => match dial.release().await {
+            Ok(link::Ending::HandedOver) => match released_whole(&dial).await {
                 Some(Ok(())) => {
                     eprintln!(
                         "the machine over {} handed over and was released",
@@ -2467,6 +2444,81 @@ const RELEASED_WITHIN: Duration = if cfg!(test) {
 } else {
     Duration::from_secs(9 * 60)
 };
+
+/// What a link does on what its way in said of its machine, as
+/// [`linking`] heeds it.
+enum Heeded {
+    /// The link ends, as this says.
+    Ends(Linked),
+    /// What names the machine has named it afresh, so it is dialled again
+    /// at once.
+    Afresh,
+    /// It is dialled again after the wait a dropped link waits.
+    Redials,
+}
+
+/// What `said` means for a link over `described`, whose way in brought no
+/// link up where `unheard`, for a machine `whose` says, named by `write`
+/// as it was dialled. A provider says its machine is gone or stopped
+/// before it dials, so only a way in that brought no link up says it:
+/// once one did, what is said may be the machine's own, which can't let
+/// itself go. One the node was given and said to be stopped waits until
+/// what names it names it afresh.
+async fn heeded(
+    described: &str,
+    said: Option<refused::Said>,
+    unheard: bool,
+    whose: &Whose,
+    write: u64,
+) -> Heeded {
+    match said {
+        Some(refused::Said::Gone(why)) if unheard && matches!(whose, Whose::Made) => {
+            Heeded::Ends(Linked::Gone(why))
+        }
+        Some(refused::Said::Stopped(why)) if unheard => match whose {
+            Whose::Made => Heeded::Ends(Linked::Stopped(why)),
+            Whose::Given(named) => {
+                eprintln!(
+                    "{described} says its machine is stopped ({why}), so it isn't dialled again \
+                     until {}",
+                    named.afresh_by()
+                );
+                named.afresh(write).await;
+                Heeded::Afresh
+            }
+        },
+        Some(refused::Said::Gone(why)) => {
+            let because = if unheard {
+                "the node was given it"
+            } else {
+                "its link came up, so that was said there"
+            };
+            eprintln!(
+                "{described} says its machine is gone ({why}), but {because}, so it is dialled \
+                 again"
+            );
+            Heeded::Redials
+        }
+        Some(refused::Said::Stopped(why)) => {
+            eprintln!(
+                "{described} says its machine is stopped ({why}), but its link came up, so that \
+                 was said there, and it is dialled again"
+            );
+            Heeded::Redials
+        }
+        Some(refused::Said::TurnedAway(_)) | None => Heeded::Redials,
+    }
+}
+
+/// What `dial` says of releasing its machine as its work hands over, asked
+/// on a task of its own, so a link ended meanwhile, as its line is taken
+/// out of the links file, can't cut the release off part-way.
+async fn released_whole(dial: &Arc<impl Dial>) -> Option<io::Result<()>> {
+    let releasing = Arc::clone(dial);
+    tokio::spawn(async move { releasing.release().await })
+        .await
+        .unwrap_or_else(|error| Some(Err(io::Error::other(error))))
+}
 
 /// What `dial` says of releasing its machine, asked again after each
 /// wait of [`RELEASE_AGAIN_AFTER`] while it fails, and its last answer;
@@ -6355,8 +6407,9 @@ impl<S: Store> Shared<S> {
                     facts::HeldFor::AsBooked
                 };
                 self.demand.mark(&mut one, &doubt);
-                // After its marks, which take away what a machine says it
-                // reaches: a taint only narrows, so it is given apart.
+                // After its marks, so a `world` taint the file gives never
+                // joins those the marks keep till the machine is let go:
+                // the file's taints last only while it names them.
                 demand::taint(&mut one, &tainted);
                 one
             })

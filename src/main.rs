@@ -915,14 +915,18 @@ struct Node {
     /// A file of more machines to keep linked with, a `PROGRAM:PLACE`
     /// line each as `--via` takes it, read again every 30 seconds, so a
     /// machine added to it is linked without the node starting again,
-    /// and one taken out of it has its link ended.
+    /// and one taken out of it has its link ended once two reads running
+    /// find the file the same, since one may catch it half written.
     #[arg(long)]
     vias_file: Option<PathBuf>,
     /// A file of taints to give the machines this node links with, a
     /// `MACHINE KEY WHY` line each, WHY optional, read at each placement,
     /// so work that doesn't `--tolerate` KEY never goes to MACHINE. It
     /// only narrows where work goes. It is refused as `--vias-file` is
-    /// where another user owns it or its group or anyone may write it.
+    /// where another user owns it or its group or anyone may write it,
+    /// and then, as when it can't be read, what it said last stands;
+    /// taking it away lifts every taint. A machine it names that said
+    /// nothing of itself takes no work at all.
     #[arg(long)]
     vias_taints: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its

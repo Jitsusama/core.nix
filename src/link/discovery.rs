@@ -32,9 +32,8 @@ pub struct Found<D> {
 }
 
 /// How a found machine is named still: for good, as one named up front
-/// is, or by a file, which may take it out, ending its link, or be
-/// written afresh, which names again a machine its provider said is
-/// stopped.
+/// is, or by a file, which may take it out, ending its link, or change
+/// its text, which names again a machine its provider said is stopped.
 #[derive(Debug, Clone)]
 pub struct Named(Option<watch::Receiver<Option<u64>>>);
 
@@ -83,7 +82,7 @@ impl Named {
     #[must_use]
     pub fn afresh_by(&self) -> &'static str {
         if self.0.is_some() {
-            "the file that names it is written afresh"
+            "the text of the file that names it changes"
         } else {
             "the node starts again"
         }
@@ -140,9 +139,11 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 /// starting again. A line already dialled, by up front or by an earlier
 /// read, is dialled no second time; one taken out of the file is no
 /// longer named, so its link ends, and is dialled afresh if put back.
-/// A read that finds the file changed names each of its lines afresh,
-/// so one whose provider said its machine is stopped is dialled again.
-/// A file that can't be read takes nothing out. Blank lines and lines
+/// A line is taken out only once a read finds the file's text as the
+/// read before did, since a file written in place may be read half
+/// written. A read that finds the file's text changed names each of its
+/// lines afresh, so one whose provider said its machine is stopped is
+/// dialled again. A file that can't be read takes nothing out. Blank lines and lines
 /// starting with `#` are passed over, a last line with no newline is
 /// taken only once a second read finds it unchanged, since it may be a
 /// write still under way, though one already dialled stays named
@@ -264,10 +265,20 @@ struct Filing {
 }
 
 impl Filing {
-    /// Takes a read of the file, `said`, which names `still`: each line
-    /// no longer there is unnamed, and answered, and where the file
-    /// changed, each left is named afresh.
+    /// Takes a read of the file, `said`, which names `still`. Where the
+    /// file's text changed, each line is named afresh and none taken
+    /// out, since the read may have caught a write part-way; where it
+    /// reads as it did, each line no longer there is unnamed, and
+    /// answered.
     fn read(&mut self, said: &str, still: impl Iterator<Item = String>) -> Vec<String> {
+        if self.said.as_deref() != Some(said) {
+            self.said = Some(said.to_owned());
+            self.writes += 1;
+            for naming in self.naming.values() {
+                naming.afresh(self.writes);
+            }
+            return Vec::new();
+        }
         let still: HashSet<String> = still.collect();
         let gone: Vec<String> = self
             .naming
@@ -278,13 +289,6 @@ impl Filing {
         for line in &gone {
             if let Some(naming) = self.naming.remove(line) {
                 naming.unname();
-            }
-        }
-        if self.said.as_deref() != Some(said) {
-            self.said = Some(said.to_owned());
-            self.writes += 1;
-            for naming in self.naming.values() {
-                naming.afresh(self.writes);
             }
         }
         gone
@@ -303,6 +307,10 @@ impl Filing {
 /// taints file is held to the same ([`crate::node::demand::Demand::tainted`]).
 pub(crate) fn read(file: &Path) -> Result<String, String> {
     let about = std::fs::metadata(file).map_err(|error| error.to_string())?;
+    // A pipe or a device would hold the read up until something wrote.
+    if !about.is_file() {
+        return Err("it isn't a plain file".to_owned());
+    }
     if ![0, rustix::process::getuid().as_raw()].contains(&about.uid()) {
         return Err("another user owns it".to_owned());
     }

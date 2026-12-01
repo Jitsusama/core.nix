@@ -81,6 +81,8 @@ struct Kept {
     runs: BTreeMap<String, usize>,
     /// Why the taints file couldn't be read last, if it couldn't.
     taints_unread: Option<String>,
+    /// What the taints file said at its last read that could be taken.
+    taints_last: Tainted,
 }
 
 /// A run this node handed on to a machine, counted as running there till
@@ -155,12 +157,19 @@ pub fn taints_said(said: &str) -> Tainted {
 }
 
 /// Gives `machine` each taint `tainted` names it with, beside its own,
-/// but for one it already refuses outright by the same key.
+/// but for one it already refuses outright by the same key. One that
+/// said nothing of itself is held out of reach instead, kept from all
+/// work while the file names it: a carry reads a room that says
+/// something as the person's own, so a word given it would widen where
+/// sessions go.
 pub fn taint(machine: &mut facts::Machine, tainted: &Tainted) {
     let Some(taints) = tainted.get(&machine.name) else {
         return;
     };
-    let declared = machine.declared.get_or_insert_with(said_nothing);
+    let Some(declared) = machine.declared.as_mut() else {
+        machine.state = facts::Readiness::Unreachable;
+        return;
+    };
     for taint in taints {
         let refused = |one: &Taint| one.key == taint.key && one.effect == Effect::Never;
         if !declared.taints.iter().any(refused) {
@@ -206,31 +215,44 @@ impl Demand {
     }
 
     /// What the taints file says now ([`taints_said`]), read at each ask,
-    /// as the agent rooms are; nothing where none is given, or where it
-    /// can't be read or is refused as the links file is, said in the
-    /// node's journal once each time that changes. A file only narrows
-    /// where work goes, but one others may write could keep work off
-    /// every machine, so it is held to the same owners.
+    /// as the agent rooms are; nothing where none is given or the file
+    /// isn't there, since taking it away is how its taints are lifted.
+    /// One that can't be read, or is refused as the links file is, gives
+    /// what it said at its last read that could be taken, so a slip of
+    /// its mode sends no work where it said not to; each change in that
+    /// is said in the node's journal once. A file only narrows where work
+    /// goes, but one others may write could keep work off every machine,
+    /// so it is held to the same owners.
     #[must_use]
     pub fn tainted(&self) -> Tainted {
         let Some(file) = &self.taints else {
             return Tainted::new();
         };
-        let read = crate::link::discovery::read(file);
+        let missing = matches!(
+            std::fs::metadata(file),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound
+        );
+        let read = if missing {
+            Ok(String::new())
+        } else {
+            crate::link::discovery::read(file)
+        };
         let unread = read.as_ref().err().cloned();
         let mut kept = self.lock();
         if kept.taints_unread != unread {
             match &unread {
                 Some(why) => eprintln!(
-                    "the taints file {} gives no taints, as it can't be read: {why}",
+                    "the taints file {} can't be read, so what it said last stands: {why}",
                     file.display()
                 ),
                 None => eprintln!("the taints file {} can be read again", file.display()),
             }
             kept.taints_unread.clone_from(&unread);
         }
-        drop(kept);
-        read.map(|said| taints_said(&said)).unwrap_or_default()
+        if let Ok(said) = read {
+            kept.taints_last = taints_said(&said);
+        }
+        kept.taints_last.clone()
     }
 
     /// Keeps `made`'s marks, as its make's line says them, while it is
