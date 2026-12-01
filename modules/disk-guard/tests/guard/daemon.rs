@@ -1106,16 +1106,18 @@ fn owned_trees_filling(home: &Home) -> Config {
 #[test]
 fn builds_an_owner_left_end_an_emptied_disk_s_rest() {
     // An owner ending spends its builds at once, which no ripening tells.
-    // The clock is stepped four hours on, past the longest spacing a
-    // survey of any length asks yet within the six hours a disk offered
-    // nothing ripe rests, so how long this home's survey takes decides
-    // nothing.
+    // Each step lands past the longest spacing a survey of any length
+    // asks, so how long this home's survey takes decides nothing: the
+    // second pass empties the disk, and the wake comes four hours into
+    // the six it then rests for want of anything ripe.
     let home = Home::new();
     let built = held_tree(&home, 400);
     let begun = wall();
+    let emptied = 3600.0 + 10_900.0;
     let mut guard = home.guard(owned_trees_filling(&home));
     guard.step(&dated(begun, 3600.0), &CALM).unwrap();
-    guard.step(&dated(begun, 3670.0), &CALM).unwrap();
+    guard.step(&dated(begun, emptied), &CALM).unwrap();
+    assert_eq!(passes(&home), 2, "the disk wasn't passed over twice");
     assert!(built.exists(), "a held tree's build went");
     assert_eq!(
         home.status()["filesystems"][0]["exhausted"],
@@ -1123,7 +1125,9 @@ fn builds_an_owner_left_end_an_emptied_disk_s_rest() {
         "the disk wasn't left with nothing to clear"
     );
     fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    guard.step(&dated(begun, 3670.0 + 14_400.0), &CALM).unwrap();
+    guard
+        .step(&dated(begun, emptied + 14_400.0), &CALM)
+        .unwrap();
     assert!(
         !built.exists(),
         "a build whose holder ended waited out an emptied disk's rest"
