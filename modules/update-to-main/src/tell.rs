@@ -14,6 +14,8 @@
 //! too, as by uid 0 at 0 (`crate::held`), and is told at once, since
 //! nobody asked for it, and again each week. Each is told again a week
 //! after it was last told, and afresh once an update has gone through.
+//! A notice that couldn't be given is tried again a minute on, and twice
+//! as long each time after, up to a day, whether or not anything asks.
 
 use crate::follows::Followed;
 use crate::held::{self, By, HOLD, RESUME};
@@ -32,6 +34,24 @@ pub const PAUSE_TOLD_AFTER: u64 = 24 * 60 * 60;
 /// How often a pause that stands is told again, in seconds.
 pub const PAUSE_TOLD_AGAIN: u64 = 7 * PAUSE_TOLD_AFTER;
 
+/// How long after a notice that couldn't be given it's tried again, in
+/// seconds, doubling each time it fails again up to a day, so a desktop
+/// that wasn't up at login is told within a minute and one that never
+/// answers isn't asked each minute for as long as the machine waits.
+pub const RETELL_FIRST: u64 = 60;
+pub const RETELL_AT_MOST: u64 = PAUSE_TOLD_AFTER;
+
+/// A notice that couldn't be given, kept to try again.
+#[derive(Debug)]
+struct Retell {
+    why: String,
+    /// When it's tried again, in seconds since 1970; never while it's
+    /// being given.
+    due: u64,
+    /// How long it waited last, so the next wait is twice that.
+    wait: u64,
+}
+
 /// The failures already told and the one still to tell.
 #[derive(Debug, Default)]
 pub struct Telling {
@@ -43,6 +63,10 @@ pub struct Telling {
     /// The pause last told, and when, in seconds since 1970, so each is
     /// told once a week.
     pause_told: Option<(By, u64)>,
+    /// A notice that couldn't be given, to try again whether or not the
+    /// follower asks again: a refusal that waits for a hold stops it
+    /// asking, so no next refusal would bring it back.
+    retell: Option<Retell>,
 }
 
 impl Telling {
@@ -65,6 +89,7 @@ impl Telling {
     pub fn went_through(&mut self) {
         self.told = None;
         self.pause_told = None;
+        self.retell = None;
     }
 
     /// Counts an ask refused for `why` at `now`, in seconds since 1970,
@@ -89,9 +114,9 @@ impl Telling {
         let [paused_for, unreadable] = PAUSE_OPENINGS;
         self.untold = Some(if unparsed {
             format!(
-                "{unreadable}, so any commit it held is no longer held; `update-to-main \
-                 {RESUME}` lets this machine update itself again, and `update-to-main {HOLD} \
-                 COMMIT` holds one again"
+                "{unreadable}, so any commit it held is no longer held; hold any again with \
+                 `update-to-main {HOLD} COMMIT` before `update-to-main {RESUME}` lets this \
+                 machine update itself"
             )
         } else {
             format!(
@@ -104,23 +129,44 @@ impl Telling {
         self.pause_told = Some((by, now));
     }
 
-    /// Why the machine can't update, once.
-    pub fn take(&mut self) -> Option<String> {
-        self.untold.take()
+    /// Why the machine can't update, once, at `now`, in seconds since
+    /// 1970: a new why first, which stands in for one still to try again,
+    /// or else one that couldn't be given once its wait is over.
+    pub fn take(&mut self, now: u64) -> Option<String> {
+        if let Some(why) = self.untold.take() {
+            self.retell = None;
+            return Some(why);
+        }
+        let retell = self.retell.as_mut().filter(|retell| now >= retell.due)?;
+        retell.due = u64::MAX;
+        Some(retell.why.clone())
     }
 
-    /// Counts a notice that couldn't be given, so the next failure or
-    /// pause refusal tells it again rather than a week on: at login, a
-    /// desktop's notices may not have started yet.
-    pub fn not_told(&mut self) {
-        self.told = None;
-        self.pause_told = None;
+    /// Counts what `take` gave as told.
+    pub fn told(&mut self) {
+        self.retell = None;
+    }
+
+    /// Counts `why`, which `take` gave at `now`, as not told, since its
+    /// notice couldn't be given: at login, a desktop's notices may not
+    /// have started yet. It's tried again a minute on, then twice as long
+    /// each time it fails again, up to a day.
+    pub fn not_told(&mut self, why: &str, now: u64) {
+        let wait = match &self.retell {
+            Some(retell) if retell.why == why => retell.wait.saturating_mul(2).min(RETELL_AT_MOST),
+            _ => RETELL_FIRST,
+        };
+        self.retell = Some(Retell {
+            why: why.to_owned(),
+            due: now.saturating_add(wait),
+            wait,
+        });
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{PAUSE_OPENINGS, PAUSE_TOLD_AFTER, PAUSE_TOLD_AGAIN};
+    use super::{PAUSE_OPENINGS, PAUSE_TOLD_AFTER, PAUSE_TOLD_AGAIN, RETELL_AT_MOST, RETELL_FIRST};
     use crate::follow::tests::{at, refused};
     use crate::follow::{DROPPED_AGAIN, DROPPED_TRIES, FAILED_AGAIN, Follower};
     use crate::follows::Followed;
@@ -140,7 +186,7 @@ mod tests {
     /// Asks at heads `a`, ending as `line`, `wall` seconds since 1970.
     fn answered(f: &mut Follower, line: &Line, wall: u64) -> Option<String> {
         f.answered(at("a"), line, "", None, Instant::now(), wall);
-        f.to_tell()
+        f.to_tell(wall)
     }
 
     #[test]
@@ -211,14 +257,52 @@ mod tests {
     }
 
     #[test]
-    fn a_notice_that_couldnt_be_given_is_told_at_the_next_refusal() {
+    fn a_wait_for_a_hold_whose_notice_failed_is_told_again_with_no_ask() {
+        let mut f = Follower::default();
+        let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
+        f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
+        let told = f.to_tell(1_000).expect("a wait for a person went untold");
+        f.not_told(&told, 1_000);
+        assert_eq!(
+            f.to_tell(1_000 + RETELL_FIRST - 1),
+            None,
+            "a notice that couldn't be given was tried again within a minute"
+        );
+        assert_eq!(
+            f.to_tell(1_000 + RETELL_FIRST),
+            Some(why),
+            "a wait for a hold whose notice failed was never told, since nothing asks again"
+        );
+    }
+
+    #[test]
+    fn a_notice_that_keeps_failing_waits_twice_as_long_each_time_up_to_a_day() {
         let mut f = Follower::default();
         let paused = paused_at(1_000);
-        assert!(answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AFTER).is_some());
-        f.not_told();
-        assert!(
-            answered(&mut f, &paused, 1_000 + PAUSE_TOLD_AFTER + 60).is_some(),
-            "a pause whose notice couldn't be given waited a week to be told again"
+        let mut now = 1_000 + PAUSE_TOLD_AFTER;
+        let why = answered(&mut f, &paused, now).expect("a pause a day old went untold");
+        let mut wait = RETELL_FIRST;
+        for _ in 0..20 {
+            f.not_told(&why, now);
+            assert_eq!(
+                f.to_tell(now + wait - 1),
+                None,
+                "a failing notice was tried again before {wait} s"
+            );
+            assert_eq!(
+                f.to_tell(now + wait).as_ref(),
+                Some(&why),
+                "a failing notice wasn't tried again after {wait} s"
+            );
+            now += wait;
+            wait = (wait * 2).min(RETELL_AT_MOST);
+        }
+        assert_eq!(wait, RETELL_AT_MOST, "the wait never reached its day");
+        f.told();
+        assert_eq!(
+            f.to_tell(now + RETELL_AT_MOST * 9),
+            None,
+            "a notice given was tried again"
         );
     }
 
@@ -259,6 +343,14 @@ mod tests {
         assert!(
             told.contains("`update-to-main resume`") && told.contains("no longer held"),
             "no way out, or no word of the holds it lost: {told}"
+        );
+        let hold = told
+            .find("`update-to-main hold")
+            .expect("no way to hold again");
+        let resume = told.find("`update-to-main resume`").expect("no way out");
+        assert!(
+            hold < resume,
+            "resuming was told before holding again, dropping the last guard first: {told}"
         );
         assert_eq!(
             answered(&mut f, &unparsed, 1_800_000_000 + PAUSE_TOLD_AGAIN - 1),
@@ -305,19 +397,19 @@ mod tests {
         let broke = failed("it didn't evaluate", "error: undefined variable");
         f.asked(at("a"), &broke, "", None, t);
         assert_eq!(
-            f.to_tell(),
+            f.to_tell(0),
             Some("it didn't evaluate".to_owned()),
             "a failure went untold"
         );
-        assert_eq!(f.to_tell(), None, "what was told was told again");
+        assert_eq!(f.to_tell(0), None, "what was told was told again");
         f.asked(at("a"), &broke, "", None, t + FAILED_AGAIN);
         assert_eq!(
-            f.to_tell(),
+            f.to_tell(0),
             None,
             "the same heads failing again were told again"
         );
         f.asked(at("b"), &broke, "", None, t + FAILED_AGAIN);
-        assert!(f.to_tell().is_some(), "new heads failing went untold");
+        assert!(f.to_tell(0).is_some(), "new heads failing went untold");
     }
 
     #[test]
@@ -326,17 +418,17 @@ mod tests {
         let t = Instant::now();
         let broke = failed("it didn't evaluate", "error: undefined variable");
         f.asked(at("a"), &broke, "", None, t);
-        f.to_tell();
+        f.to_tell(0);
         let through = Line::Unchanged {
             commit: "c".to_owned(),
             followed: Followed::new(),
             boots: None,
         };
         f.asked(at("a"), &through, "", None, t + FAILED_AGAIN);
-        assert_eq!(f.to_tell(), None, "an update that went through was told");
+        assert_eq!(f.to_tell(0), None, "an update that went through was told");
         f.asked(at("a"), &broke, "", None, t + FAILED_AGAIN * 2);
         assert!(
-            f.to_tell().is_some(),
+            f.to_tell(0).is_some(),
             "a failure after one that went through went untold"
         );
     }
@@ -351,12 +443,12 @@ mod tests {
         );
         for _ in 0..DROPPED_TRIES {
             f.asked(at("a"), &lost, "", None, t);
-            assert_eq!(f.to_tell(), None, "a build asked for again soon was told");
+            assert_eq!(f.to_tell(0), None, "a build asked for again soon was told");
             t += DROPPED_AGAIN;
         }
         f.asked(at("a"), &lost, "", None, t);
         assert!(
-            f.to_tell().is_some(),
+            f.to_tell(0).is_some(),
             "builders lost past its tries went untold"
         );
     }
@@ -367,12 +459,12 @@ mod tests {
         let t = Instant::now();
         f.asked(at("a"), &refused("a call is on"), "", None, t);
         assert_eq!(
-            f.to_tell(),
+            f.to_tell(0),
             None,
             "a refusal that passes by itself was told"
         );
         let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
         f.asked(at("a"), &refused(&why), "refused", None, t);
-        assert_eq!(f.to_tell(), Some(why), "a wait for a person went untold");
+        assert_eq!(f.to_tell(0), Some(why), "a wait for a person went untold");
     }
 }

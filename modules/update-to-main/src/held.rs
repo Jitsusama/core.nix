@@ -61,6 +61,9 @@ fn file(config: &Config) -> PathBuf {
     config.state.join("held.json")
 }
 
+/// Who a held file that couldn't be parsed is paused by: nobody, at 1970.
+pub(crate) const UNPARSED: By = By { uid: 0, at: 0 };
+
 /// What holds updates back now. A file that can't be read holds nothing
 /// back, as when nothing was ever held, but one that can't be parsed
 /// pauses, since it was written to hold something.
@@ -71,7 +74,7 @@ pub fn read(config: &Config) -> Held {
 pub(crate) fn parsed(text: Option<&str>) -> Held {
     match text {
         Some(text) => serde_json::from_str(text).unwrap_or_else(|_| Held {
-            paused: Some(By { uid: 0, at: 0 }),
+            paused: Some(UNPARSED),
             commits: Vec::new(),
         }),
         None => Held::default(),
@@ -137,6 +140,12 @@ pub fn changed(held: &mut Held, ask: &str, uid: u32, at: u64) -> Option<Result<S
         [HOLD | LIFT, ..] => Err(format!("`{HOLD}` and `{LIFT}` take one commit's full id")),
         _ => return None,
     };
+    // A change written over a file that couldn't be parsed keeps its
+    // pause as the asker's, so the file reads again and isn't told as
+    // unreadable, with its holds lost, after they were held again.
+    if said.is_ok() && held.paused == Some(UNPARSED) {
+        held.paused = Some(By { uid, at });
+    }
     Some(said.map(|()| said_of(held)))
 }
 
@@ -454,6 +463,20 @@ fn judged(seen: Result<bool, Failure>, unknown: &mut Option<String>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hold_over_a_file_that_wont_parse_keeps_its_pause_as_the_askers() {
+        let mut held = parsed(Some("{"));
+        let commit = "a".repeat(40);
+        changed(&mut held, &format!("hold {commit}"), 1000, 50)
+            .expect("hold is an ask")
+            .expect("a hold is kept");
+        assert_eq!(
+            held.paused,
+            Some(By { uid: 1000, at: 50 }),
+            "a hold made after the file broke left it paused by nobody, still told as unreadable"
+        );
+    }
 
     #[test]
     fn a_pause_holds_until_resumed_and_keeps_who_asked_first() {

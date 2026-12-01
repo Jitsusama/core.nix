@@ -396,16 +396,21 @@ impl Follower {
             || (self.busy && (behind || since >= BUSY_AT_MOST) && since >= BUSY_AGAIN)
     }
 
-    /// Counts what `to_tell` gave as not told, since its notice couldn't
-    /// be given, so the next refusal or failure tells it again.
-    pub fn not_told(&mut self) {
-        self.telling.not_told();
+    /// Counts `why`, which `to_tell` gave at `wall`, as not told, since
+    /// its notice couldn't be given, so it's tried again (`crate::tell`).
+    pub fn not_told(&mut self, why: &str, wall: u64) {
+        self.telling.not_told(why, wall);
+    }
+
+    /// Counts what `to_tell` gave as told.
+    pub fn told(&mut self) {
+        self.telling.told();
     }
 
     /// Why the machine can't update, once each time it stops being able
-    /// to (`crate::tell`).
-    pub fn to_tell(&mut self) -> Option<String> {
-        self.telling.take()
+    /// to, at `wall`, in seconds since 1970 (`crate::tell`).
+    pub fn to_tell(&mut self, wall: u64) -> Option<String> {
+        self.telling.take(wall)
     }
 
     /// Keeps how an ask ended, as `asked` does, and counts it at `wall`, in

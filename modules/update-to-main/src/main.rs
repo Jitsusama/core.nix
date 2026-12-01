@@ -380,12 +380,10 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     {
                         println!("stopped until someone asks by hand: {why}");
                     }
-                    if let Some(why) = follower.to_tell()
-                        && !told(&config, &why)
-                    {
-                        follower.not_told();
-                    }
                 }
+                // Each look, not only after an ask, since a notice that
+                // couldn't be given is tried again though nothing asks.
+                tell_any(&config, &mut follower);
                 // Kept after any look, since someone else's update changes
                 // what the machine runs too.
                 keep_runs(runs_file.as_deref(), follower.runs(), &mut kept);
@@ -463,9 +461,24 @@ fn heard(config: &Config, heads: &Followed) -> std::io::Result<Line> {
         .unwrap_or_else(|_| Err(std::io::Error::other("the ask's thread panicked")))
 }
 
+/// Tells the person anything the follower has to tell, counting whether
+/// it could be.
+fn tell_any(config: &Config, follower: &mut Follower) {
+    let wall = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    if let Some(why) = follower.to_tell(wall) {
+        if told(config, &why) {
+            follower.told();
+        } else {
+            follower.not_told(&why, wall);
+        }
+    }
+}
+
 /// Tells the person why the machine can't update, with the command the
 /// module gives, and says in the log when that couldn't be done. False
-/// when the command failed, so it's told again at the next refusal; with
+/// when the command failed, so it's tried again (`tell::Telling`); with
 /// no command, the log is all there is, so it counts as told.
 fn told(config: &Config, why: &str) -> bool {
     let Some([program, args @ ..]) = config.follower_tells.as_deref() else {
