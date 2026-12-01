@@ -245,14 +245,21 @@ onLinux {
       # other list may hold a standing or beside builder, and root's copier
       # keeps them out of that one alone (src/lines.rs). A list is named by
       # `@` and any builders setting holds the word, so one of each, from any
-      # folder, is the one list for any work.
+      # folder, is the one list for any work: the one the copier's own
+      # settings say it keeps every standing and beside builder out of.
       agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
+      copiersSettings = lined.config.environment.etc."nix-offload/lines.json".text;
+      copied = builtins.fromJSON (builtins.unsafeDiscardStringContext copiersSettings);
       once = word: builtins.length (lib.splitString word agentsCommand) == 2;
       apart =
         holds "nix-offload-agents-door-names-no-standing-builder"
-          "the agents' door names a list other than the one for any work, or more than one."
           (
-            lib.hasInfix " builders @/run/nix-offload-lines/machines-for-anything " agentsCommand
+            "the agents' door names a list other than the one the copier keeps standing "
+            + "builders out of, or more than one."
+          )
+          (
+            lib.hasInfix " builders @${copied.into}/${copied.forAnyWork} " agentsCommand
+            && builtins.elem copied.forAnyWork copied.files
             && once "@"
             && once "builders"
           );

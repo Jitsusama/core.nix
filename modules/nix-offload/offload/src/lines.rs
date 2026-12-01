@@ -1781,9 +1781,8 @@ mod tests {
         );
     }
 
-    // A builder the machine names standing is kept out of the list for any
-    // work even when the cloud vouches for it as lent too, since what
-    // matches is the fields that name it, not the whole entry.
+    // The list standing builders are kept out of is the one the settings
+    // name, as the agents' door does, and no name the copier holds itself.
     #[test]
     fn the_list_kept_apart_is_the_one_the_settings_name() {
         let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
@@ -1811,6 +1810,9 @@ mod tests {
         );
     }
 
+    // A builder the machine names standing is kept out of the list for any
+    // work even when the cloud vouches for it as lent too, since what
+    // matches is the fields that name it, not the whole entry.
     #[test]
     fn a_builder_both_lent_and_standing_is_kept_from_the_list_for_any_work() {
         let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
@@ -2642,7 +2644,12 @@ mod tests {
         let elsewhere = text.replacen(r#""forAnyWork":"machines""#, r#""forAnyWork":"m""#, 1);
         assert!(
             settings(&elsewhere).is_err(),
-            "a list for any work outside the files was taken, and would pass unfiltered"
+            "a list for any work outside the files was taken, though it would go uncopied"
+        );
+        let unnamed = text.replacen(r#""forAnyWork":"machines","#, "", 1);
+        assert!(
+            settings(&unnamed).is_err(),
+            "settings naming no list for any work were taken"
         );
         assert_eq!(
             (read.startup_script, read.hook_key, read.images),
