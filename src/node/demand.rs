@@ -130,14 +130,43 @@ pub type Tainted = BTreeMap<String, Vec<Taint>>;
 /// machine alone.
 #[must_use]
 pub fn taints_said(said: &str) -> Tainted {
-    let _ = said;
-    Tainted::new()
+    let mut tainted = Tainted::new();
+    let lines = said.lines().map(str::trim);
+    for line in lines.filter(|line| !line.is_empty() && !line.starts_with('#')) {
+        let Some((machine, rest)) = line.split_once(char::is_whitespace) else {
+            continue;
+        };
+        let rest = rest.trim_start();
+        let (key, why) = rest
+            .split_once(char::is_whitespace)
+            .map_or((rest, ""), |(key, why)| (key, why.trim()));
+        let why = if why.is_empty() {
+            "the taints file names it"
+        } else {
+            why
+        };
+        tainted.entry(machine.to_owned()).or_default().push(Taint {
+            key: key.to_owned(),
+            effect: Effect::Never,
+            why: why.to_owned(),
+        });
+    }
+    tainted
 }
 
 /// Gives `machine` each taint `tainted` names it with, beside its own,
 /// but for one it already refuses outright by the same key.
 pub fn taint(machine: &mut facts::Machine, tainted: &Tainted) {
-    let _ = (machine, tainted);
+    let Some(taints) = tainted.get(&machine.name) else {
+        return;
+    };
+    let declared = machine.declared.get_or_insert_with(said_nothing);
+    for taint in taints {
+        let refused = |one: &Taint| one.key == taint.key && one.effect == Effect::Never;
+        if !declared.taints.iter().any(refused) {
+            declared.taints.push(taint.clone());
+        }
+    }
 }
 
 /// Each `--via-marks` given, by the name its `--via` machine's dial learns

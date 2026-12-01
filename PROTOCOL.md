@@ -3212,6 +3212,21 @@ a taint a machine said of itself, or one a doubt since cleared gave
 it, lasts only until a restart, which loses nothing, since such a
 machine never reaches `world`.
 
+A node started with `--vias-taints FILE` gives the machines it links
+with taints beside their own, read again at each placement, so a
+machine may be kept from work, or let back to it, without the node
+starting again: a `MACHINE KEY WHY` line each, MACHINE the name the
+machine says for itself, WHY optional, blank lines and those starting
+`#` passed over. Each line's taint is `never`, so work that doesn't
+tolerate KEY never goes to MACHINE, as `--tolerate KEY` on a start lets
+it; a taint only narrows where work goes, so the file can't widen it,
+and a line naming a machine alone gives nothing. It is given after the
+maker's marks, which it never changes. The file is refused, giving no
+taints, as `--vias-file` is: where a user other than the node's or
+root owns it, or its group or anyone may write it, said in the node's
+journal once each time that changes. A node older than the flag
+refuses to start with it.
+
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may
 change as the node runs,
