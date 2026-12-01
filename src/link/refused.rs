@@ -255,10 +255,16 @@ mod tests {
             "nor can a machine said gone"
         );
         assert_eq!(
+            turned_away("warning: tern\u{202e} was\tadded\n".as_bytes()).await,
+            None,
+            "nor can a line that is neither"
+        );
+        assert_eq!(
             crate::lines::said(),
             [
                 "joel@kes\\u{202e}trel\\r: Permission denied (publickey).",
                 "mycelium-gone: wren\\u{202e}",
+                "warning: tern\\u{202e} was\\tadded",
             ],
             "each is said in one line, escaped as it is kept"
         );
