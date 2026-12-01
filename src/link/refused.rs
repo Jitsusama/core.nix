@@ -622,6 +622,23 @@ mod tests {
         }
     }
 
+    /// A pipe that breaks once, then reads as ended, so an error the
+    /// reader swallows is never said again by a later read.
+    struct BrokenOnce(bool);
+
+    impl AsyncRead for BrokenOnce {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+            _: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<io::Result<()>> {
+            if std::mem::replace(&mut self.0, true) {
+                return std::task::Poll::Ready(Ok(()));
+            }
+            std::task::Poll::Ready(Err(io::Error::other("the pipe broke")))
+        }
+    }
+
     /// A pipe that gives one byte at each read, as a writer that writes
     /// its lines in pieces leaves it.
     struct Trickle(Vec<u8>);
@@ -717,7 +734,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_pipe_broken_past_a_cut_says_so() {
-        let past = AsyncReadExt::chain(&[b'a'; LINE_MOST * 2][..], Broken);
+        let past = AsyncReadExt::chain(&[b'a'; LINE_MOST * 2][..], BrokenOnce(false));
         assert_eq!(turned_away(past, from()).await, None, "nothing refused");
         assert_eq!(
             crate::lines::said(),
