@@ -249,6 +249,31 @@ impl Program {
             )),
         }
     }
+
+    /// Releases the machine it reaches, its words waited on for `within`
+    /// once its program ends.
+    async fn release_within(&self, within: Duration) -> io::Result<()> {
+        let mut release = tokio::process::Command::new(&self.program);
+        release
+            .args(["release", self.place.as_str()])
+            .stdin(Stdio::null())
+            // What it says is read here and said escaped, so a provider's
+            // words can't turn into lines of this node's own.
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            // A release given up on ends with its asker, rather than
+            // running on beside the one asked after it.
+            .kill_on_drop(true);
+        let status = ended(release, within).await?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other(format!(
+                "{} release {} ended {status}",
+                self.program, self.place
+            )))
+        }
+    }
 }
 
 impl Dial for Program {
@@ -280,28 +305,7 @@ impl Dial for Program {
     }
 
     async fn release(&self) -> Option<io::Result<()>> {
-        let mut release = tokio::process::Command::new(&self.program);
-        release
-            .args(["release", self.place.as_str()])
-            .stdin(Stdio::null())
-            // What it says is read here and said escaped, so a provider's
-            // words can't turn into lines of this node's own.
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            // A release given up on ends with its asker, rather than
-            // running on beside the one asked after it.
-            .kill_on_drop(true);
-        let ran = ended(release, RELEASE_SAID_WITHIN).await;
-        Some(ran.and_then(|status| {
-            if status.success() {
-                Ok(())
-            } else {
-                Err(io::Error::other(format!(
-                    "{} release {} ended {status}",
-                    self.program, self.place
-                )))
-            }
-        }))
+        Some(self.release_within(RELEASE_SAID_WITHIN).await)
     }
 }
 
@@ -312,7 +316,8 @@ const RELEASE_SAID_WITHIN: Duration = Duration::from_secs(5);
 /// How `command` ended, each line it says on its piped output and error
 /// output said escaped as it comes. Its words are waited on for `within`
 /// once it ends, and any after that are said as they come, while it
-/// returns.
+/// returns: each line is kept only up to `refused::LINE_MOST`, so words
+/// that never end can't grow the node.
 async fn ended(
     mut command: tokio::process::Command,
     within: Duration,
@@ -675,15 +680,25 @@ mod tests {
                 pid.display()
             ),
         );
-        let mut release = tokio::process::Command::new(program);
-        release
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+        let way = Program {
+            program,
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        };
 
         // Told to wait on its words not at all, it ends with its program,
-        // though its child holds the pipes open.
-        let ended = ended(release, Duration::ZERO).await;
+        // though its child holds the pipes open, and what it said is still
+        // said.
+        let released =
+            tokio::time::timeout(Duration::from_secs(60), way.release_within(Duration::ZERO))
+                .await
+                .expect("the release ended with its program, not its child");
+        assert!(
+            released.is_ok(),
+            "it ended as its program did: {released:?}"
+        );
+        until_said("freeing").await;
 
         let pid = fs::read_to_string(&pid).expect("the child's pid is kept");
         let stopped = std::process::Command::new("sh")
@@ -691,9 +706,47 @@ mod tests {
             .status()
             .expect("the child is stopped");
         assert!(stopped.success(), "the child was still there to stop");
-        assert!(
-            ended.expect("the release ran").success(),
-            "and it ended as its program did"
+    }
+
+    /// Yields until `line` is said, as a reader in a task of its own says
+    /// it, so a test waits on the line rather than on a clock. A line never
+    /// said fails the test after a minute, rather than spinning for good.
+    async fn until_said(line: &str) {
+        let said = async {
+            while !crate::lines::said().iter().any(|said| said == line) {
+                tokio::task::yield_now().await;
+            }
+        };
+        if tokio::time::timeout(Duration::from_secs(60), said)
+            .await
+            .is_err()
+        {
+            panic!("{line} was never said: {:?}", crate::lines::said());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_release_given_up_on_has_said_its_words() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let way = Program {
+            program: provider(dir.path(), "echo 'freeing'\nexec sleep 600\n"),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        };
+
+        tokio::select! {
+            released = way.release_within(Duration::ZERO) => {
+                panic!("a release still asleep ended: {released:?}");
+            }
+            () = until_said("freeing") => {}
+        }
+
+        // Given up on, the release is dropped, and its program with it.
+        assert_eq!(
+            crate::lines::said(),
+            ["freeing"],
+            "what it said before it was given up on is said once"
         );
     }
 

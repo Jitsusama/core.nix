@@ -17,7 +17,15 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
+
+/// The most of a line kept, so a pipe that never ends a line can't grow
+/// the node: a longer one is said once, cut there and marked, and the
+/// rest of it is read past unkept.
+pub const LINE_MOST: usize = 4096;
+
+/// The most read of a line at once: the most kept and its ending.
+const LINE_READ: usize = LINE_MOST + "\r\n".len();
 
 /// How often a node looks whether a refusal it keeps was withdrawn.
 pub const LOOK_EVERY: Duration = Duration::from_secs(60);
@@ -171,33 +179,77 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
     loop {
-        let read = said.read_until(b'\n', &mut bytes).await;
+        let read = (&mut said)
+            .take(LINE_READ as u64)
+            .read_until(b'\n', &mut bytes)
+            .await;
         // What was read before an error is still a line, since SSH may have
         // written a refusal whole just before its pipe broke.
         if bytes.is_empty() {
             break;
         }
-        let line = {
-            let text = String::from_utf8_lossy(&bytes);
-            let text = text.strip_suffix('\n').unwrap_or(&text);
-            text.strip_suffix('\r').unwrap_or(text).to_owned()
+        // A line longer than is read at once is read past to its end, so
+        // what follows its cut is never taken for a line of its own.
+        let unended = read.is_ok() && bytes.len() == LINE_READ && !bytes.ends_with(b"\n");
+        let passed = if unended {
+            read_past_line(&mut said).await
+        } else {
+            Ok(())
         };
+        let (line, cut) = kept(&bytes);
         bytes.clear();
         // The far end's words, its node's last line among them, are said
         // and kept escaped, so they can't turn into lines of this node's
         // own; the line is matched as it came.
-        said!("{line}");
+        if cut {
+            said!("{line} (cut)");
+        } else {
+            said!("{line}");
+        }
         let escaped = crate::declared::controls_escaped(&line);
         if refused.is_none() && refuses(&line) {
             refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
             gone = Some(escaped);
         }
-        if read.is_err() {
+        if read.is_err() || passed.is_err() {
             break;
         }
     }
     refused.map(Said::TurnedAway).or(gone.map(Said::Gone))
+}
+
+/// The line `bytes` holds without its ending, kept to `LINE_MOST` on a
+/// whole character, and whether it was cut.
+fn kept(bytes: &[u8]) -> (String, bool) {
+    let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
+    let cut = bytes.len() > LINE_MOST;
+    let mut bytes = &bytes[..bytes.len().min(LINE_MOST)];
+    if cut && let Err(split) = std::str::from_utf8(bytes) {
+        // Only a character the cut split is left out; any other bytes
+        // that aren't UTF-8 are replaced, as in a line kept whole.
+        if split.error_len().is_none() {
+            bytes = &bytes[..split.valid_up_to()];
+        }
+    }
+    (String::from_utf8_lossy(bytes).into_owned(), cut)
+}
+
+/// Reads past the rest of a line, to its newline or the pipe's end.
+async fn read_past_line(said: &mut BufReader<impl AsyncRead + Unpin>) -> io::Result<()> {
+    loop {
+        let unread = said.fill_buf().await?;
+        if unread.is_empty() {
+            return Ok(());
+        }
+        if let Some(end) = unread.iter().position(|&byte| byte == b'\n') {
+            said.consume(end + 1);
+            return Ok(());
+        }
+        let passed = unread.len();
+        said.consume(passed);
+    }
 }
 
 #[cfg(test)]
@@ -335,6 +387,94 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_line_past_the_most_is_said_once_cut() {
+        let mut endless = vec![b'a'; LINE_MOST * 2 + 1];
+        endless.extend_from_slice(b"\nnext\n");
+
+        assert_eq!(turned_away(&endless[..]).await, None, "nothing refused");
+
+        assert_eq!(
+            crate::lines::said(),
+            [
+                format!("{} (cut)", "a".repeat(LINE_MOST)),
+                "next".to_owned(),
+            ],
+            "a line past the most is said once, cut and marked, and the next whole"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_line_of_the_most_is_said_whole_however_it_ends() {
+        let mut most = vec![b'a'; LINE_MOST];
+        most.extend_from_slice(b"\r\n");
+        most.extend_from_slice(&[b'a'; LINE_MOST]);
+        most.push(b'\n');
+
+        assert_eq!(turned_away(&most[..]).await, None, "nothing refused");
+
+        assert_eq!(
+            crate::lines::said(),
+            ["a".repeat(LINE_MOST), "a".repeat(LINE_MOST)],
+            "a line of the most is said whole, with no ending kept"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cut_keeps_whole_characters() {
+        let mut cut = vec![b'a'; LINE_MOST - 1];
+        cut.extend_from_slice("\u{e9}\n".as_bytes());
+
+        assert_eq!(turned_away(&cut[..]).await, None, "nothing refused");
+
+        assert_eq!(
+            crate::lines::said(),
+            [format!("{} (cut)", "a".repeat(LINE_MOST - 1))],
+            "a character the cut would split is left out whole"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_gone_past_the_most_of_a_line_is_cut_away() {
+        // Padded to the most kept, and to the most read at once, so the
+        // words start where a piece of the line would.
+        let mut padded = Vec::new();
+        for pad in [LINE_MOST, LINE_READ] {
+            padded.extend_from_slice(&vec![b'x'; pad]);
+            padded.extend_from_slice(b"mycelium-gone: wren-1 no longer exists\n");
+        }
+
+        assert_eq!(
+            turned_away(&padded[..]).await,
+            None,
+            "words past the most of a line aren't the start of one"
+        );
+        let cut = format!("{} (cut)", "x".repeat(LINE_MOST));
+        assert_eq!(
+            crate::lines::said(),
+            [cut.clone(), cut],
+            "and each line is said once, cut"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cut_keeps_bytes_before_it_that_were_never_a_character() {
+        let mut cut = b"banner \xff".to_vec();
+        cut.extend_from_slice(&[b'a'; LINE_MOST]);
+        cut.push(b'\n');
+
+        assert_eq!(turned_away(&cut[..]).await, None, "nothing refused");
+
+        assert_eq!(
+            crate::lines::said(),
+            [format!(
+                "banner \u{fffd}{} (cut)",
+                "a".repeat(LINE_MOST - 8)
+            )],
+            "a byte that was never a character is replaced, not cut at"
+        );
+    }
+
     /// A pipe that breaks when read.
     struct Broken;
 
@@ -350,7 +490,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_line_a_broken_pipe_cuts_short_is_still_told() {
-        let said = tokio::io::AsyncReadExt::chain(
+        let said = AsyncReadExt::chain(
             &b"banner\ntern@kestrel: Permission denied (publickey)."[..],
             Broken,
         );
