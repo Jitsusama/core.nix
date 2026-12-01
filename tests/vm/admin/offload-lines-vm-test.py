@@ -228,8 +228,7 @@ def test_the_agents_door_offers_the_lent_builder_and_never_a_standing_one(
 ) -> None:
     """A build through the agents' door is offered the lent builder, never the standing one.
 
-    The lender's lists for the door and for root name the standing one first, so a door letting it
-    through or falling back to root's would try it; both end as they began, with none for any work.
+    The door's and root's lists name the standing one first, so a leak or a fall back tries it.
     """
     own = lending.succeed(f"cat {LENDER}/machines")
     try:

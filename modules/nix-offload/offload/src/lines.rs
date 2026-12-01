@@ -2230,6 +2230,13 @@ mod tests {
             Ok("a\n".to_owned()),
             "a character cut at the most read refused the whole list"
         );
+        // Round -000026's A: with no whole line in the most read, none is kept.
+        fs::write(&list, "aaaa\nbb\n").expect("a list");
+        assert_eq!(
+            lenders_text(&list, 3),
+            Ok(String::new()),
+            "a list with no whole line in the most read kept part of one"
+        );
     }
 
     #[test]
