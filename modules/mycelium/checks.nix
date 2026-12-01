@@ -4056,6 +4056,9 @@ in
         "frame Start"
         "frame Steer"
         "frame Update"
+        # Another machine asking this node to take a build. A node told no
+        # key by its unit refuses every take of mycelium before nix runs.
+        "frame Take"
         "frame Carry"
         "frame End"
         "frame Follow"
