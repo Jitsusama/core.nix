@@ -60,11 +60,15 @@ let
   # (src/cloud.rs): one folder, there from boot, so a fence hides every
   # lender's token by one name, a lender made later included.
   tokensFolder = "/run/nix-offload-tokens";
+  # The list the agents' door names, which root's copier keeps every
+  # standing and beside builder out of: named once, so the door and the
+  # copier can't name different files.
+  forAnyWork = "machines-for-anything";
   lineFiles = [
     "machines"
     "machines-with-standing"
     "machines-beside"
-    "machines-for-anything"
+    forAnyWork
   ];
   offload = pkgs.callPackage ./offload/package.nix { };
   # The standing builders root proves, with no lines settings none.
@@ -96,7 +100,7 @@ let
   # `max-jobs = 0`, and anything no lent builder takes is refused.
   agentsDoor = "/run/nix-offload-agents.sock";
   impureNames = config.jitsusama.nix-daemon.untrustedImpureEnvNames or [ ];
-  agentsDoorCommand = doorNaming [ "--option builders @${linesFolder}/machines-for-anything" ];
+  agentsDoorCommand = doorNaming [ "--option builders @${linesFolder}/${forAnyWork}" ];
   # A door's unit, one a connection, running `command`, passing the
   # credentials a private fetch needs where `credited` says so.
   doorService = description: command: credited: {
@@ -146,6 +150,7 @@ let
     from = "/run/nix-offload";
     into = linesFolder;
     files = lineFiles;
+    inherit forAnyWork;
     key = "/etc/nix/offload_ed25519";
     inherit (lines)
       project

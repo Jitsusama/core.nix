@@ -241,13 +241,111 @@ onLinux {
             && opens "nix-offload-agents" "/run/nix-offload-agents.sock" "machines-for-anything"
           );
       # The agents' door takes private work, which the standing builders
-      # mustn't get, so it names no list holding them; root's copier keeps
-      # them out of the list it names (src/lines.rs).
-      agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
+      # mustn't get, so it names the list for any work and no other: every
+      # other list may hold a standing or beside builder, and root's copier
+      # keeps them out of that one alone (src/lines.rs). A list is named by
+      # `@`, and any setting naming builders holds the word, `--builders`
+      # and `extra-builders` too, so one of each, from any folder, is the
+      # one list for any work: the one the copier's own settings say it
+      # keeps every standing and beside builder out of. A harmless setting
+      # holding the word, as builders-use-substitutes, fails it too, which
+      # fails closed. Its name is a plain file's, as the copier refuses any
+      # other: `../x` would point the door outside the copier's folder, a
+      # `;` or `#` would have Nix read a builder or a comment after it, and
+      # `lent` or a `.` would name a file the copier writes itself. A store
+      # named in it would build wherever that store is, so none is, but the
+      # store paths the command runs. Nix reads settings from the door's
+      # environment too, through NIX_CONFIG, NIX_USER_CONF_FILES,
+      # NIX_CONF_DIR or XDG_CONFIG_DIRS, so the unit's Environment lines
+      # set no name but those it must, its NIX_CONFIG, with credentials
+      # passed or not, names no builders, include or store, and it reads no
+      # file of names. A door breaking each is refused, so it's seen to
+      # catch what it's for. This reads what the module sets, and Nix has
+      # more ways in than a scan can follow (files, hooks, the manager's
+      # environment), so it is the early word: what proves the door never
+      # offers a standing builder is a build through it, in
+      # vm-root-builds-only-where-it-trusts.
+      apartIn =
+        config:
+        let
+          door = config.systemd.services."nix-offload-agents@";
+          command = door.serviceConfig.ExecStart;
+          setting = door.environment.NIX_CONFIG or "";
+          unit = config.systemd.units."nix-offload-agents@.service".text or "";
+          named = lib.concatMap (
+            line:
+            let
+              name = builtins.match "Environment=\"?([A-Za-z0-9_]+)=.*" line;
+            in
+            if name == null then [ ] else name
+          ) (lib.splitString "\n" unit);
+          needed = [
+            "HOME"
+            "LOCALE_ARCHIVE"
+            "NIX_CONFIG"
+            "NIX_REMOTE"
+            "PATH"
+            "TZDIR"
+          ];
+          copiersSettings = config.environment.etc."nix-offload/lines.json".text;
+          copied = builtins.fromJSON (builtins.unsafeDiscardStringContext copiersSettings);
+          once = word: builtins.length (lib.splitString word command) == 2;
+          # `--store x`, `--store=x` or `--option store x`, and the same
+          # of eval-store; mounted-ssh-store, a feature, names none.
+          storeNamed =
+            word:
+            builtins.elem (lib.removePrefix "--" (lib.head (lib.splitString "=" word))) [
+              "store"
+              "eval-store"
+            ];
+        in
+        lib.hasInfix " builders @${copied.into}/${copied.forAnyWork} " command
+        && builtins.elem copied.forAnyWork copied.files
+        && builtins.match "[A-Za-z0-9_-]+" copied.forAnyWork != null
+        && copied.forAnyWork != "lent"
+        && once "@"
+        && once "builders"
+        && !lib.any storeNamed (lib.splitString " " command)
+        && !lib.hasInfix "builders" setting
+        && !lib.hasInfix "include" setting
+        && !lib.hasInfix "store" setting
+        && lib.hasInfix "ExecStart=" unit
+        && lib.all (name: builtins.elem name needed) named
+        && !lib.hasInfix "EnvironmentFile=" unit;
+      leakedBy =
+        module:
+        (bareNixos [
+          self.nixosModules.nix-offload
+          lender
+          module
+        ]).config;
+      leaked = unit: leakedBy { systemd.services."nix-offload-agents@" = unit; };
+      started = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
+      startedWith = more: leaked { serviceConfig.ExecStart = lib.mkForce "${started} ${more}"; };
+      standingNamed =
+        lib.replaceStrings [ "/machines-for-anything " ] [ "/machines-with-standing " ]
+          started;
       apart =
         holds "nix-offload-agents-door-names-no-standing-builder"
-          "the agents' door names the standing builders, which get only public work."
-          (!lib.hasInfix "machines-with-standing" agentsCommand);
+          (
+            "the agents' door names a list other than the one the copier keeps standing "
+            + "builders out of, or more than one, or this check takes a door that does."
+          )
+          (
+            apartIn lined.config
+            && apartIn credited
+            && !lib.any apartIn [
+              (startedWith "--option substituters @/x")
+              (startedWith "--option extra-builders ssh-ng://x")
+              (startedWith "--store ssh-ng://x")
+              (leaked { serviceConfig.ExecStart = lib.mkForce standingNamed; })
+              (leaked { environment.NIX_CONFIG = lib.mkForce "builders = @/x"; })
+              (leaked { environment.NIX_CONFIG = lib.mkForce "include /x"; })
+              (leaked { environment.NIX_CONFIG = lib.mkForce "store = ssh-ng://x"; })
+              (leaked { environment.NIX_USER_CONF_FILES = "/x"; })
+              (leaked { serviceConfig.EnvironmentFile = "/x"; })
+            ]
+          );
       credits = holds "nix-offload-only-the-agents-door-passes-credentials" (
         "the agents' door doesn't pass the impure-env names the daemon takes from an "
         + "untrusted caller, or the standing door passes some."
