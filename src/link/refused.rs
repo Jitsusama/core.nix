@@ -221,7 +221,8 @@ mod tests {
     #[tokio::test]
     async fn what_was_said_comes_back_escaped() {
         assert_eq!(
-            turned_away("joel@kes\u{202e}trel\r: Permission denied (publickey).\n".as_bytes()).await,
+            turned_away("joel@kes\u{202e}trel\r: Permission denied (publickey).\n".as_bytes())
+                .await,
             Some(Said::TurnedAway(
                 "joel@kes\\u{202e}trel\\r: Permission denied (publickey).".to_owned()
             )),

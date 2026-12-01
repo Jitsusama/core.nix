@@ -1979,6 +1979,27 @@ enum Linked {
     Gone(String),
 }
 
+/// The refusal a way in described as `described` said, where it counts:
+/// only one that brought no link up, `unheard`, refuses. Once one came
+/// up, it was the far machine's to say, so it is only told.
+fn refusal<'a>(
+    described: &str,
+    said: Option<&'a refused::Said>,
+    unheard: bool,
+) -> Option<&'a str> {
+    let Some(refused::Said::TurnedAway(why)) = said else {
+        return None;
+    };
+    if unheard {
+        return Some(why);
+    }
+    eprintln!(
+        "{described} said it turned this machine away ({why}), but its link came up, \
+         so that was said there and it is dialled again"
+    );
+    None
+}
+
 /// Keeps a link up for as long as the node runs, dialling again after each
 /// drop, carrying the quests shared and starts. A link whose way in turned
 /// this machine away waits until its refusal is withdrawn instead, logging
@@ -2029,16 +2050,7 @@ async fn keep_linked(
         // only one that brought none up refuses: once one did, what is
         // said may be the far machine's own words, quoting anything.
         let unheard = matches!(&ended, Err(error) if link::closed_unheard(error));
-        if let Some(refused::Said::TurnedAway(why)) = &said
-            && !unheard
-        {
-            eprintln!(
-                "{} said it turned this machine away ({why}), but its link came up, \
-                 so that was said there and it is dialled again",
-                dial.describe()
-            );
-        }
-        if let Some(refused::Said::TurnedAway(why)) = said.as_ref().filter(|_| unheard) {
+        if let Some(why) = refusal(&dial.describe(), said.as_ref(), unheard) {
             eprintln!(
                 "{} turned this machine away ({why}), so it isn't dialled again {}",
                 dial.describe(),
