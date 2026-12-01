@@ -313,6 +313,7 @@ fn said_nothing() -> Declared {
         basin: None,
         kept_lively: None,
         needs_in: Vec::new(),
+        prefers_in: Vec::new(),
     }
 }
 

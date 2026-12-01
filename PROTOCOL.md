@@ -2358,6 +2358,49 @@ by a probe is met as the probe last answered, so while no machine's
 probe answers, such work is refused, saying why each machine missed,
 rather than started where it can't work. A `Start` gains nothing,
 since its asker says its work whole.
+Where given, `prefers_in` says what work sprouted here would rather a
+machine were, and where it then begins, as `[{"folders": ["repo"],
+"words": ["forge.example/repo"], "prefers": [{"machine": "tern"},
+"cloud"], "begins_in": "repo/trees", "told": "Cut a tree of your
+own and push each commit."}]`: a sprout `folders` or `words` name, as
+`needs_in` judges them, gains each of `prefers` after its own, so
+placement ranks a machine meeting more of them first and spreads alike
+work among those meeting as many. A machine `prefers` names by name
+is named as work needing it names it, so a worker lent or paid for
+takes it; yet it only ranks, so it opens no machine booked for
+another, and work asked on a worker stays there unless it needs
+another. Preferring
+what a worker is, as `cloud`, names none: where every cloud machine is
+lent or paid for, `cloud` alone sends work to none of them, and a rule
+names the one it means. Only the first rule naming it applies, and
+`prefers` names at least one thing. Where it names `begins_in`, going
+down from home or whole, the sprout begins there instead, still
+strict: a folder each machine it would rather go to has, as the
+folder a repository's trees are kept in, where `told` says how to
+cut one. It moves only where this machine has that folder too, so
+work kept here begins where it can, never where it leads to home or
+a folder holding home, however home is named, and it's named as the
+rule names it, not where a link here leads, so each machine begins it
+in its own. A
+sprout naming its own folder with `--in` moves only where that folder
+is one of the rule's, never for its words alone; one begun where its
+asker stands names none. Each is judged on the disk the sprout was,
+so an agent's never begins where it couldn't reach. Its session is
+told where it was asked to begin, then `told`, and the node's log
+says it moved. Moved, it needs what `needs_in` declares of the folder
+it begins in as well as the one it was asked to begin in.
+A sprout staying here only because its folder is a tree no other
+machine has is set free where its rule moves it and `needs_in`
+declares nothing of either folder, so a preference never sets a need
+aside; freed, it needs nothing and may still fall back here, beginning
+in the rule's folder wherever it lands. A worker keeps the work it
+takes, so `prefers_in` moves none there. A preference never narrows
+where work may go: where
+no machine it would rather takes it, it goes where placement
+chooses, or waits or is refused as it would have been anyway. A
+sprout naming a machine is started as asked; one asking needs of its
+own gains them too. A rule not in the shape this build reads is left
+out, as with `needs_in`.
 Where true, `takes_carries` says a worker takes carried sessions, as
 one made to take load off the person's machines does: a carry to a
 worker that doesn't say so is refused (Carrying a Quest), and one of

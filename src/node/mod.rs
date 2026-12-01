@@ -994,7 +994,10 @@ fn shown_since() -> jiff::Timestamp {
 /// read, the person's ask is judged on this disk from where it says it
 /// is, and an agent's is refused, since its view is the bound. What the
 /// judging refuses is answered `Refused` with its code, so a launcher
-/// tells each apart; anything else, `Err`.
+/// tells each apart; anything else, `Err`. As this machine has `declared`
+/// work like it should go ([`sprout::as_declared`]), judged on the same
+/// disk, so a rule never begins an agent's work where it couldn't reach;
+/// with the move a rule made, if one did, for the node's log.
 fn sprouted(
     asked: &Sprout,
     by: By,
@@ -1002,15 +1005,13 @@ fn sprouted(
     processes: &Processes,
     home: &Path,
     here: &str,
-) -> Result<sprout::Sprouted, Answer> {
+    declared: Option<&crate::declared::Declared>,
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
     #[cfg(target_os = "linux")]
     let unseen = match (connected, processes.kernel()) {
         (Some((pid, ticks)), Processes::Folder(procs)) => {
             match viewed::Viewed::of(procs, pid, ticks) {
-                Ok(view) => {
-                    return sprout::starting(asked, view.cwd(), home, here, &view)
-                        .map_err(Answer::Refused);
-                }
+                Ok(view) => return judged_on(asked, view.cwd(), (home, here), &view, declared),
                 Err(why) => why,
             }
         }
@@ -1024,13 +1025,31 @@ fn sprouted(
     match by {
         By::Person => {
             let cwd = asked.cwd.as_deref().unwrap_or(home);
-            sprout::starting(asked, cwd, home, here, &sprout::ThisDisk).map_err(Answer::Refused)
+            judged_on(asked, cwd, (home, here), &sprout::ThisDisk, declared)
         }
         By::Agent(_) => Err(Answer::Err(format!(
             "an agent's sprout is judged on the disk as it sees it, and {unseen}; \
              the person can start it"
         ))),
     }
+}
+
+/// The start `asked` makes on `here`, from `cwd`, judged on `disk`, then
+/// as `declared` says work like it should go, on that same disk, by the
+/// rules a sprout here is judged by (`Declared::sprouts_ruled_by`); with
+/// the move a rule made, if one did.
+fn judged_on(
+    asked: &Sprout,
+    cwd: &Path,
+    (home, here): (&Path, &str),
+    disk: &impl sprout::Disk,
+    declared: Option<&crate::declared::Declared>,
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
+    let mut judged = sprout::starting(asked, cwd, home, here, disk).map_err(Answer::Refused)?;
+    let moved = declared.and_then(|declared| {
+        sprout::as_declared(&mut judged, asked, home, declared.sprouts_ruled_by(), disk)
+    });
+    Ok((judged, moved))
 }
 
 /// `asked`, the person's start past room, as it is asked of the cloud:
@@ -1270,6 +1289,13 @@ fn passes_over(refused: Option<i64>, now: i64) -> bool {
 fn past_room_within(at: i64, now: i64) -> Option<Duration> {
     let within = relayed_within(at, now).saturating_sub(RELAYED_ANSWERED_LEAST);
     (!within.is_zero()).then_some(within)
+}
+
+/// Whether `work` names `machine` by a need, as a machine booked for
+/// another asker opens only to work needing it by name: a preference by
+/// name only ranks, so it opens no booking.
+fn named_by_need(work: &Work, machine: &str) -> bool {
+    work.needs.contains(&Need::Machine(machine.to_owned()))
 }
 
 /// What follows `reply`, the answer of `chosen`, the machine placement
@@ -6467,8 +6493,8 @@ impl<S: Store> Shared<S> {
         let mut at = 0;
         machines.retain(|one| {
             at += 1;
-            let named = work.needs.contains(&Need::Machine(one.name.clone()));
-            at == 1 || self.admitted_among(&one.name, admits, &rooms, named)
+            at == 1
+                || self.admitted_among(&one.name, admits, &rooms, named_by_need(work, &one.name))
         });
         let mut refused = fence
             .map(|kind| {
@@ -9305,30 +9331,44 @@ impl<S: Store> Shared<S> {
         // judging, off the node's serving thread, so a folder that hangs
         // holds up only this sprout.
         let judged = tokio::task::spawn_blocking(move || {
-            let mut judged = sprouted(&asked, by, client.zip(started), &processes, &home, &here)?;
             // Read as it starts, so a switch's new word counts from then.
-            if let Some(declared) = crate::declared::read(&declared_at) {
-                sprout::needs_as_declared(
-                    &mut judged.start,
-                    &asked.words,
-                    &home,
-                    &declared.needs_in,
-                    &sprout::ThisDisk,
-                );
-            }
-            Ok(judged)
+            let declared = crate::declared::read(&declared_at);
+            let connected = client.zip(started);
+            sprouted(
+                &asked,
+                by,
+                connected,
+                &processes,
+                &home,
+                &here,
+                declared.as_ref(),
+            )
         })
         .await;
-        let sprout::Sprouted { start, left_out } = match judged {
+        let (
+            sprout::Sprouted {
+                start, left_out, ..
+            },
+            moved,
+        ) = match judged {
             Ok(Ok(sprouted)) => sprouted,
             Ok(Err(refused)) => return refused,
             Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),
         };
-        let reply = self.start(start).await;
         // A log that can't be written takes nothing from the asker, whose
         // session started or didn't as the reply says.
         // A write that panicked leaves at most part of a line behind,
         // which takes nothing from the lines after it.
+        // The move is logged before the start, so a refusal naming the
+        // rule's folder, logged as it goes, follows what explains it.
+        if let Some(moved) = moved {
+            let mut log = self
+                .log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
+        }
+        let reply = self.start(start).await;
         let mut log = self
             .log
             .lock()
@@ -32696,6 +32736,7 @@ esac
                     basin: None,
                     sessions_at_most: None,
                     needs_in: Vec::new(),
+                    prefers_in: Vec::new(),
                 }),
                 ..facts::measure("kestrel", &facts::Sources::nowhere())
             })
@@ -36356,6 +36397,7 @@ esac
                     basin: None,
                     sessions_at_most: None,
                     needs_in: Vec::new(),
+                    prefers_in: Vec::new(),
                 }),
                 ..facts::measure("wren", &facts::Sources::nowhere())
             })
@@ -36687,6 +36729,7 @@ esac
             &Processes::Listed,
             place.path(),
             "osprey",
+            None,
         );
 
         assert_eq!(
@@ -36713,11 +36756,156 @@ esac
             &Processes::Listed,
             &home,
             "osprey",
+            None,
         )
         .expect("it starts")
+        .0
         .start;
 
         assert_eq!(start.folder, Some(PathBuf::from("src/rows")));
+    }
+
+    #[test]
+    fn a_sprout_begins_where_a_declared_rule_would_rather_and_says_it_moved() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real");
+        let tree = home.join("reef/trees/tidy/areas");
+        fs::create_dir_all(tree.join(".git")).expect("a tree only here");
+        let declared = crate::declared::Declared {
+            prefers_in: vec![crate::declared::PrefersIn {
+                folders: vec![PathBuf::from("reef")],
+                words: Vec::new(),
+                prefers: vec![Need::Cloud],
+                begins_in: Some(PathBuf::from("reef/trees")),
+                told: None,
+            }],
+            ..crate::declared::Declared::default()
+        };
+
+        let (sprouted, moved) = sprouted(
+            &sprout_here(Some(&tree)),
+            By::Person,
+            None,
+            &Processes::Listed,
+            &home,
+            "osprey",
+            Some(&declared),
+        )
+        .expect("it starts");
+
+        assert_eq!(sprouted.start.folder, Some(PathBuf::from("reef/trees")));
+        assert_eq!(sprouted.start.work.prefers, [Need::Cloud]);
+        assert!(
+            sprouted.start.work.needs.is_empty(),
+            "set free of here, where only its tree kept it"
+        );
+        let moved = moved.expect("the move is said, for the node's log");
+        assert!(
+            moved.contains("~/reef/trees rather than ~/reef/trees/tidy/areas"),
+            "{moved}"
+        );
+    }
+
+    // A worker keeps what it takes ([`placement::asked_on`]), so a rule of
+    // what work would rather, which would only take work out of its tree
+    // there, moves nothing.
+    #[test]
+    fn a_worker_moves_no_work_by_what_it_would_rather() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real");
+        let tree = home.join("reef/trees/tidy/areas");
+        fs::create_dir_all(tree.join(".git")).expect("a tree only here");
+        let declared = crate::declared::Declared {
+            costs_money: true,
+            prefers_in: vec![crate::declared::PrefersIn {
+                folders: vec![PathBuf::from("reef")],
+                words: Vec::new(),
+                prefers: vec![Need::Cloud],
+                begins_in: Some(PathBuf::from("reef/trees")),
+                told: None,
+            }],
+            ..crate::declared::Declared::default()
+        };
+
+        let (sprouted, moved) = sprouted(
+            &sprout_here(Some(&tree)),
+            By::Person,
+            None,
+            &Processes::Listed,
+            &home,
+            "osprey",
+            Some(&declared),
+        )
+        .expect("it starts");
+
+        assert_eq!(moved, None);
+        assert_eq!(
+            sprouted.start.folder,
+            Some(PathBuf::from("reef/trees/tidy/areas"))
+        );
+        assert_eq!(
+            (sprouted.start.work.needs, sprouted.start.work.prefers),
+            (vec![Need::Machine("osprey".to_owned())], Vec::new()),
+            "kept here in its tree, preferring nothing"
+        );
+    }
+
+    // The rule's folder is on the node's disk but not on the one the sprout
+    // was judged on, so only a rule judged on that same disk leaves the
+    // work where it was asked; no fence is needed to show it.
+    #[test]
+    fn a_rule_is_judged_on_the_disk_the_sprout_was_judged_on_not_the_nodes() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real");
+        let rows = home.join("src/rows");
+        fs::create_dir_all(rows.join(".git")).expect("a checkout");
+        fs::create_dir_all(home.join("src/trees")).expect("the rule's folder, on this disk");
+        let declared = crate::declared::Declared {
+            prefers_in: vec![crate::declared::PrefersIn {
+                folders: vec![PathBuf::from("src")],
+                words: Vec::new(),
+                prefers: vec![Need::Cloud],
+                begins_in: Some(PathBuf::from("src/trees")),
+                told: None,
+            }],
+            ..crate::declared::Declared::default()
+        };
+        let named = rows.to_str().expect("a folder named in UTF-8");
+        let seen = sprout::tests::Held::of(&[named], &[named]);
+
+        let (judged, moved) = judged_on(
+            &sprout_here(Some(&rows)),
+            &rows,
+            (&home, "osprey"),
+            &seen,
+            Some(&declared),
+        )
+        .expect("it starts");
+
+        assert_eq!(
+            moved, None,
+            "the disk it was judged on hasn't the rule's folder"
+        );
+        assert_eq!(judged.start.folder, Some(PathBuf::from("src/rows")));
+        assert_eq!(
+            (judged.start.work.needs, judged.start.work.prefers),
+            (vec![Need::Machine("osprey".to_owned())], Vec::new()),
+            "kept here in its tree, as a rule moving it nowhere leaves it"
+        );
+    }
+
+    #[test]
+    fn a_preference_by_name_opens_no_booking() {
+        let mut preferring = work(Vec::new());
+        preferring.prefers = vec![Need::Machine("tern".to_owned())];
+        assert!(
+            !named_by_need(&preferring, "tern"),
+            "a preference by name names no machine for its booking"
+        );
+        assert!(
+            named_by_need(&work(vec![Need::Machine("tern".to_owned())]), "tern"),
+            "while a need naming it does"
+        );
     }
 
     #[test]

@@ -1007,7 +1007,7 @@ fn decide_at(
             if one.declared.as_ref().is_some_and(Declared::is_worker)
                 && one.held_for != HeldFor::Agents
                 && !names_worker(work, &lasting)
-                && !work.needs.contains(&Need::Machine(one.name.clone()))
+                && !names_by_name(work, &one.name)
             {
                 judged.hard.push(worker_refuses());
             }
@@ -1470,7 +1470,7 @@ fn lasting_reach(machines: &[Machine]) -> BTreeSet<&str> {
 /// Whether `work` needs a network none of the person's `lasting` machines
 /// reach, as `aquifer` is, which names the workers that do, or needs a
 /// cloud machine ([`Need::Cloud`]). Work names a worker otherwise only by
-/// needing it by name: tolerating its refusal
+/// its name, needed or preferred ([`names_by_name`]): tolerating its refusal
 /// isn't naming it, nor is needing a system, an architecture or an
 /// accelerator, so work that says nothing of where it goes never goes to
 /// a machine that costs money, leaves, or holds what only it was lent.
@@ -1480,6 +1480,22 @@ fn names_worker(work: &Work, lasting: &BTreeSet<&str>) -> bool {
         Need::Cloud => true,
         _ => false,
     })
+}
+
+/// Whether `work` names the machine `name` outright, needed or only
+/// preferred: whoever may say it would rather a machine may say it needs
+/// it, so either names a worker as one that may take it, while a
+/// preference for what a worker is, as the cloud, names none. Only what
+/// a machine may take reads a preference so: a pin to where work was
+/// asked ([`asked_on`]) and a machine booked for another read its needs
+/// alone, since a preference only ranks and never narrows where work may
+/// go, nor may a start of the person's cost unasked, since a machine's
+/// rule of what work would rather is never his asking to pay.
+fn names_by_name(work: &Work, name: &str) -> bool {
+    work.needs
+        .iter()
+        .chain(&work.prefers)
+        .any(|need| matches!(need, Need::Machine(machine) if machine == name))
 }
 
 /// A worker's refusal of work that doesn't name it, saying how to.
@@ -1496,7 +1512,10 @@ fn worker_refuses() -> Because {
 /// `work` asked on `here`, as it is to be placed: where `here` is a worker
 /// and the work names no worker of `machines`, it stays on `here`, so an
 /// agent on a machine lent for its work runs that work where it was lent,
-/// never on the person's own machines, which it was never given.
+/// never on the person's own machines, which it was never given. Only a
+/// need names another worker here: a preference for one by name only
+/// ranks, so it lifts no pin, else work would rather a worker with no
+/// room could leave for the person's own machines.
 #[must_use]
 pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine]) -> Work {
     let mut work = work.clone();
@@ -3698,6 +3717,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn work_that_would_rather_a_worker_by_name_names_it() {
+        let mut cloud = machine("cloud", "linux", 60, &["internet"]);
+        cloud.declared.as_mut().expect("declared").costs_money = true;
+        let mut lent = machine("lent", "linux", 60, &["internet"]);
+        let later = now() + jiff::SignedDuration::from_hours(8);
+        lent.declared.as_mut().expect("declared").leaves_at = Some(later);
+        let workers = [cloud, lent];
+        // Whoever may say it would rather a machine may say it needs it.
+        let mut rather = needing(Vec::new());
+        rather.prefers = vec![Need::Machine("lent".to_owned()), Need::Cloud];
+        assert_eq!(
+            placed(&place(&rather, &workers)),
+            Some("lent"),
+            "work that would rather a worker by name names it"
+        );
+        rather.prefers = vec![Need::Cloud];
+        assert!(
+            matches!(place(&rather, &workers), Placement::Refused { .. }),
+            "while rather the cloud names none"
+        );
+        rather.prefers = vec![Need::Machine("tern".to_owned())];
+        assert!(
+            matches!(place(&rather, &workers), Placement::Refused { .. }),
+            "nor does rather another machine by name"
+        );
+    }
+
+    #[test]
     fn work_asked_on_a_worker_stays_there_unless_it_names_another() {
         let mut cloud = machine("cloud", "linux", 2, &["aquifer", "internet"]);
         cloud.declared.as_mut().expect("declared").costs_money = true;
@@ -3725,6 +3772,16 @@ pub(crate) mod tests {
             placed(&place(&elsewhere, &realm)),
             Some("lent"),
             "unless it names another worker"
+        );
+        let mut rather = needing(Vec::new());
+        rather.prefers = vec![Need::Machine("lent".to_owned())];
+        // A preference only ranks, so it never lifts the pin: else work an
+        // agent was lent a worker for could leave it for the person's own
+        // machines whenever the worker it would rather has no room.
+        assert_eq!(
+            placed(&place(&asked_on(&rather, &cloud, &realm), &realm)),
+            Some("cloud"),
+            "while would rather another by name stays"
         );
         let at_home = needing(Vec::new());
         assert_eq!(
