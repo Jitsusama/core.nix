@@ -1,6 +1,6 @@
 //! The idle checks' cases. Long because each way a spell is read wrong
-//! (a restart, midnight, a start dated ahead, a router) is a case of its
-//! own, replayed from the session it misled.
+//! (a restart, midnight, a start dated ahead, a router, a parked quest)
+//! is a case of its own, replayed from the session it misled.
 
 use super::*;
 
@@ -23,7 +23,7 @@ fn quiet(idle: i64) -> Quiet {
         next: None,
         stepless: false,
         working: false,
-        routes: false,
+        alone: false,
         starts: None,
     }
 }
@@ -218,7 +218,7 @@ fn a_cell_of_a_quest_that_routes_is_never_woken_or_told_of() {
     let mut told = Told::default();
     // As 8GYNJ6, the void, on 19 November: idle by design on its quest.
     let void = |idle| Quiet {
-        routes: true,
+        alone: true,
         stepless: true,
         ..quiet(idle)
     };
@@ -245,6 +245,187 @@ fn a_cell_of_a_quest_that_routes_is_never_woken_or_told_of() {
     assert!(
         !routes("# Q\n\nhears: addressed\n"),
         "a body's line read as its frontmatter"
+    );
+}
+
+/// A quest its cell parked or put off rests, by its priority alone; one
+/// moving, naming none, or only ended, paused or blocked by its status,
+/// doesn't, so its cell is still woken to park saying so.
+#[test]
+fn a_quest_parked_or_put_off_rests_and_one_moving_or_ended_does_not() {
+    let readme = |front: &str| format!("---\nid: QEST-1\n{front}---\n# Q\n");
+    for front in [
+        "status: active\npriority: bench\n",
+        "status: active\npriority: someday\n",
+        "status: active\npriority: queued\n",
+        "status: active\npriority: \"bench\"\n",
+        "status: active\npriority: 'someday'\n",
+        "status: paused\npriority: bench\n",
+        "status: blocked\npriority: queued\n",
+        "priority: someday\n",
+    ] {
+        assert!(rests(&readme(front)), "{front:?} read as moving");
+    }
+    for front in [
+        "status: active\npriority: driving\n",
+        "status: active\n",
+        "status: paused\npriority: active\n",
+        "status: blocked\npriority: driving\n",
+        "status: concluded\npriority: active\n",
+        "status: concluded\npriority: queued\n",
+        "status: retired\npriority: someday\n",
+        "status: \"concluded\"\npriority: bench\n",
+        "status: retired\n",
+        "",
+    ] {
+        assert!(!rests(&readme(front)), "{front:?} read as resting");
+    }
+    assert!(
+        !rests(&format!("{}priority: bench\n", readme("status: active\n"))),
+        "a body's line after its frontmatter read as part of it"
+    );
+}
+
+/// A cell on a quest parked on the bench, its last turn `idle` before
+/// `NOW`, its next step starting at `start`, as the wake reads it at `now`
+/// given what `told` holds (see `tell::placed`).
+fn parked_at(start: i64, idle: i64, told: &Told, now: i64) -> Quiet {
+    let parked = std::collections::BTreeMap::from([("QEST-1".to_owned(), false)]);
+    let q = Quiet {
+        starts: Some(start),
+        ..with_next(idle)
+    };
+    let next = q.next.clone().unwrap_or_default();
+    let asked = told
+        .woken
+        .get(&q.session)
+        .is_some_and(|w| w.asked_of(&next, Some(start)));
+    Quiet {
+        alone: tell::left_alone_on(&parked, Some("QEST-1"), Some(start), asked, now),
+        ..q
+    }
+}
+
+#[test]
+fn a_parked_cells_dated_step_wakes_it_once_and_its_orchestrator_never_hears() {
+    // Its step started half an hour ago, three hours after its last turn;
+    // or three hours ago, the machine asleep through all of it.
+    for start in [NOW - 1800, NOW - 3 * 3600] {
+        let mut told = Told::default();
+        let tells = due(
+            &[parked_at(start, 4 * 3600, &told, NOW)],
+            &mut told,
+            NOW,
+            clock,
+        );
+        assert!(
+            tells.len() == 1 && tells[0].wakes,
+            "not woken to its step {} s after it started: {tells:?}",
+            NOW - start
+        );
+        for later in [NOW + 600, NOW + 3 * 3600, NOW + 2 * 86_400] {
+            assert_eq!(
+                due(
+                    &[parked_at(start, 4 * 3600, &told, later)],
+                    &mut told,
+                    later,
+                    clock
+                ),
+                Vec::<Tell>::new(),
+                "woken again, or its orchestrator told, {} s after its step started",
+                later - start
+            );
+        }
+    }
+}
+
+#[test]
+fn a_parked_cell_working_late_into_its_step_or_whose_wake_failed_is_woken_still() {
+    // Its last turn ended 105 minutes after its step's start: its wake
+    // comes 20 minutes later, past two hours from the start.
+    let start = NOW - 125 * 60;
+    let mut told = Told::default();
+    let tells = due(
+        &[parked_at(start, WAKE_AFTER, &told, NOW)],
+        &mut told,
+        NOW,
+        clock,
+    );
+    assert!(
+        tells.len() == 1 && tells[0].wakes,
+        "not woken twenty minutes after a turn late in its step: {tells:?}"
+    );
+    // Its wake's send failed and was taken back: the next tick tries again.
+    unsay(&mut told, &tells[0]);
+    let later = NOW + 600;
+    let again = due(
+        &[parked_at(start, WAKE_AFTER, &told, later)],
+        &mut told,
+        later,
+        clock,
+    );
+    assert!(
+        again.len() == 1 && again[0].wakes,
+        "a wake whose send failed not tried again: {again:?}"
+    );
+}
+
+#[test]
+fn a_parked_cell_is_placed_by_the_start_its_step_names() {
+    // 03:00 UTC on Friday 15 January 2027.
+    let now = 1_799_982_000;
+    let parked = std::collections::BTreeMap::from([("QEST-1".to_owned(), false)]);
+    let place = |next: &str| {
+        let q = Quiet {
+            next: Some(next.to_owned()),
+            ..quiet(3 * 3600)
+        };
+        let q = tell::placed(q, &parked, &Told::default(), now, &jiff::tz::TimeZone::UTC);
+        (q.starts, q.alone)
+    };
+    assert_eq!(
+        place("Judge it at Fri 15 02:30"),
+        (Some(now - 1800), false),
+        "a step due half an hour ago left a parked cell alone, or its start unread"
+    );
+    assert_eq!(
+        place("Judge it at Thu 14 09:00"),
+        (Some(now - 18 * 3600), false),
+        "a step started yesterday, never woken to, left a parked cell alone"
+    );
+    assert_eq!(
+        place("Merge it"),
+        (None, true),
+        "a parked cell with an undated step not left alone"
+    );
+    // Woken to yesterday's step this morning, and to an older one before.
+    let woken = |next: &str, at: i64| Told {
+        woken: std::collections::BTreeMap::from([(
+            "s-1".to_owned(),
+            Woken {
+                since: at - WAKE_AFTER,
+                at,
+                next: next.to_owned(),
+                to_quest: None,
+            },
+        )]),
+        ..Told::default()
+    };
+    let step = "Judge it at Thu 14 09:00";
+    let place_told = |told: &Told| {
+        let q = Quiet {
+            next: Some(step.to_owned()),
+            ..quiet(3 * 3600)
+        };
+        tell::placed(q, &parked, told, now, &jiff::tz::TimeZone::UTC).alone
+    };
+    assert!(
+        place_told(&woken(step, now - 3600)),
+        "a parked cell woken to its step not left alone again"
+    );
+    assert!(
+        !place_told(&woken(step, now - 20 * 3600)) && !place_told(&woken("Merge it", now - 3600)),
+        "a wake before its step's start, or to another step, read as asking it of this one"
     );
 }
 
@@ -275,6 +456,55 @@ fn a_wake_before_a_steps_start_still_leaves_it_woken_once_it_starts() {
     assert!(
         tells.len() == 1 && tells[0].wakes,
         "not woken past its start for an earlier wake: {tells:?}"
+    );
+}
+
+#[test]
+fn a_wake_before_a_steps_start_tells_no_orchestrator_while_its_own_is_held_back() {
+    // Its step started two hours ago, and it was woken to it the day
+    // before; four idler are woken first, so its own wake waits a tick.
+    let start = NOW - IDLE_FOR;
+    let mut told = Told::default();
+    told.woken.insert(
+        "s-1".into(),
+        Woken {
+            since: start - 86_400,
+            at: start - 86_400 + WAKE_AFTER,
+            next: "Merge #12 once its gate passes".into(),
+            to_quest: None,
+        },
+    );
+    let mut sessions: Vec<Quiet> = (0..WAKE_AT_MOST)
+        .map(|n| Quiet {
+            session: format!("idler-{n}"),
+            address: format!("IDLER{n}"),
+            ..with_next(4 * 3600)
+        })
+        .collect();
+    sessions.push(Quiet {
+        starts: Some(start),
+        ..with_next(3 * 3600)
+    });
+    let tells = due(&sessions, &mut told, NOW, clock);
+    assert!(
+        tells.iter().all(|t| t.session != "s-1"),
+        "its orchestrator told of a step it was never woken to since its start: {tells:?}"
+    );
+}
+
+#[test]
+fn a_resting_step_counts_as_due_in_the_two_hours_from_its_start() {
+    assert!(
+        !step_due(None, NOW) && !step_due(Some(NOW + 1), NOW),
+        "an undated step, or one not yet started, counted due"
+    );
+    assert!(
+        step_due(Some(NOW), NOW) && step_due(Some(NOW - IDLE_FOR + 60), NOW),
+        "a step at its start or a minute short of two hours on not counted due"
+    );
+    assert!(
+        !step_due(Some(NOW - IDLE_FOR), NOW),
+        "a step two hours past its start still counted due"
     );
 }
 

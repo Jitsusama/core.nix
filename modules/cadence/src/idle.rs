@@ -39,6 +39,41 @@ pub fn routes(readme: &str) -> bool {
         .is_some_and(|hears| hears.trim_matches(['"', '\'']) == "addressed")
 }
 
+/// The priorities of a quest left to wait its turn by choice: queued,
+/// parked on the bench or put off to someday, as the hour's cells measure
+/// reads them.
+const WAITING: [&str; 3] = ["queued", "bench", "someday"];
+
+/// Whether a quest's README says it rests: its priority waits by choice,
+/// as `quest park` and `quest defer` set it. Its cell parked it there, as
+/// a wake tells it to when it waits on someone or has nothing left, so it
+/// is never woken and no orchestrator hears of it, as for one that routes.
+/// By 04:32 on 1 December V48DDA had been woken five times since parking
+/// its quest on the bench at 20:32, answering the same each time, a turn
+/// each. Its status alone never rests it, so a cell on a quest blocked is
+/// still woken to park saying so, and its orchestrator told; and an ended
+/// quest keeps the priority it had, so one concluded or retired never
+/// rests, its cell woken to park as it ended. A cell whose next step is
+/// dated is not left alone once its start comes until it is woken to it
+/// (see `step_waits`), and is left alone again after.
+#[must_use]
+pub fn rests(readme: &str) -> bool {
+    let front = crate::axes::plans::front(readme);
+    let field = |key| crate::axes::plans::field(front, key).unwrap_or_default();
+    resting(field("priority"), field("status"))
+}
+
+/// The statuses of a quest ended for good.
+const ENDED: [&str; 2] = ["concluded", "retired"];
+
+/// Whether a quest of this `priority` and `status`, as its README writes
+/// them, rests (see `rests`).
+#[must_use]
+pub fn resting(priority: &str, status: &str) -> bool {
+    let bare = |word: &str| word.trim().trim_matches(['"', '\'']).to_owned();
+    WAITING.contains(&bare(priority).as_str()) && !ENDED.contains(&bare(status).as_str())
+}
+
 /// How long a session with a next step may sit idle before it is woken:
 /// the hour's cells measure names one idle this long, by its
 /// orchestrator's overnight rule of 16 November.
@@ -46,6 +81,27 @@ pub const WAKE_AFTER: i64 = 20 * 60;
 
 /// How long a session may sit idle before its orchestrator hears of it.
 pub const IDLE_FOR: i64 = 2 * 3600;
+
+/// Whether a resting cell's next step, starting at `starts`, is due at
+/// `now` as the hour's idle-cells measure counts it: in the `IDLE_FOR`
+/// after its start. A start passed longer ago is read for days by
+/// `dated::starts`. The wake goes by `step_waits`, which knows whether
+/// the cell was woken to it.
+#[must_use]
+pub fn step_due(starts: Option<i64>, now: i64) -> bool {
+    starts.is_some_and(|start| (0..IDLE_FOR).contains(&(now - start)))
+}
+
+/// Whether a resting cell's next step, starting at `starts`, waits on a
+/// wake at `now`: from its start until the cell is woken to it (`asked`,
+/// see `Woken::asked_of`). So it is woken once its own spell has run
+/// `WAKE_AFTER`, however late that falls after the start or however long
+/// the machine slept; a wake whose send failed is taken back and tried
+/// again; and once woken it rests again, its orchestrator never told.
+#[must_use]
+pub fn step_waits(starts: Option<i64>, asked: bool, now: i64) -> bool {
+    !asked && starts.is_some_and(|start| now >= start)
+}
 
 /// How many are woken in one tick. A host's restart brings dozens back at
 /// once, and each woken starts a turn, so the longest idle go first and
@@ -100,8 +156,9 @@ pub struct Quiet {
     /// Whether background work of its own runs, whose end starts its turn
     /// without a word from anyone.
     pub working: bool,
-    /// Whether its quest routes (see `routes`), so it is left alone.
-    pub routes: bool,
+    /// Whether its quest routes or rests (see `routes` and `rests`), so it
+    /// is left alone.
+    pub alone: bool,
     /// When its next step says it starts (see `dated`), in seconds: its
     /// spell begins no earlier.
     pub starts: Option<i64>,
@@ -151,7 +208,7 @@ impl Quiet {
                 && p.quest.as_deref().is_some_and(|q| !q.is_empty())
                 && p.next_step().is_none(),
             working,
-            routes: false,
+            alone: false,
             starts: None,
         })
     }
@@ -172,7 +229,7 @@ impl Quiet {
     fn led(&self) -> Option<&str> {
         let by = self.orchestrated_by.as_deref()?;
         (!by.is_empty()
-            && !self.routes
+            && !self.alone
             && !by.eq_ignore_ascii_case(&self.address)
             && self.listening
             && self.running)
@@ -215,6 +272,16 @@ pub struct Woken {
     /// `IDLE_FOR`, and its orchestrator hears of it in time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_quest: Option<i64>,
+}
+
+impl Woken {
+    /// Whether it asked the session of `next`, a step starting at `starts`:
+    /// a wake before the step's start, as one before this read starts
+    /// gave, didn't ask it of the step.
+    #[must_use]
+    pub fn asked_of(&self, next: &str, starts: Option<i64>) -> bool {
+        self.next == next && starts.is_none_or(|starts| self.at >= starts)
+    }
 }
 
 /// The spells already told and steps already woken to, by session, so
@@ -310,10 +377,12 @@ pub fn due(
             continue;
         }
         let step = s.step(since, now);
+        // Asked of this step as `wakes` reads it: one woken before its
+        // start, its wake held back since, is still to be asked.
         let woken = told
             .woken
             .get(&s.session)
-            .filter(|w| step == Some(w.next.as_str()))
+            .filter(|w| step.is_some_and(|step| w.asked_of(step, s.starts)))
             .cloned();
         // One with a step to take up is asked first, and its orchestrator
         // hears only once the question has had time to take; one first seen
@@ -385,9 +454,7 @@ fn wakes(
                     (w.next.is_empty() && w.since == since)
                         || w.to_quest.is_some_and(|at| now - at < IDLE_FOR)
                 } else {
-                    // A wake before its step's start, as one before this
-                    // read starts gave, didn't ask it of the step.
-                    w.next == next && s.starts.is_none_or(|starts| w.at >= starts)
+                    w.asked_of(next, s.starts)
                 }
             });
             (!asked && now - since >= WAKE_AFTER).then_some((s, by, since, next))
