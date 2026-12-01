@@ -673,10 +673,15 @@ in
     # slows work past the ceiling and never ends it. It's where the ceiling
     # starts: jobs-sorter lifts it while nothing else waits on memory, and
     # brings it back once anything does (jobs-sorter/src/ceiling.rs).
+    # On the disk it keeps systemd's own weight, 100, rather than 1. At 1 it
+    # protected nothing measured: Joel's programs waited on the disk 0.67%
+    # of the time against 0.44% at 100, while jobs stalled on it fully
+    # 12.22% of the time against 5.32%. If his disk wait reads worse over a
+    # working day at 100, it goes back to 1.
     systemd.user.slices.jobs.sliceConfig = {
       CPUWeight = "idle";
       MemoryHigh = jobsHigh;
-      IOWeight = 1;
+      IOWeight = 100;
     };
     # The account's own daemons, 33 of them on 20 November (indexers, cadence,
     # transcripts, models reading the screen), share eight processors' time
