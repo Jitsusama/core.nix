@@ -826,9 +826,9 @@ fn declared_needs(
 /// go, by its rules of what work needs and would rather, all judged on
 /// `disk`, the one it was judged on. Work kept here only by its folder is
 /// set free of this machine where a rule of what it would rather begins
-/// it elsewhere ([`freed_as_declared`]), needing nothing declared, since
-/// where nothing it would rather takes it, it begins here as it would
-/// have stayed, and here may not meet what's declared. Other work needs
+/// it elsewhere and neither folder declares a need
+/// ([`freed_as_declared`]), so it needs nothing and may still fall back
+/// here, beginning in the rule's folder wherever it lands. Other work needs
 /// what's declared of the folder it was asked to begin in
 /// ([`needs_as_declared`]), so a need naming a machine keeps it where
 /// that says, then prefers what's declared ([`prefers_as_declared`]), and
@@ -852,7 +852,7 @@ pub fn as_declared(
     let start = &mut sprouted.start;
     let placed = start.work.needs.is_empty();
     if asking.kept_here {
-        freed_as_declared(start, asking, home, prefers, disk);
+        freed_as_declared(start, asking, home, (needs, prefers), disk);
     } else {
         needs_as_declared(start, &asked.words, home, needs, disk);
     }
@@ -894,22 +894,33 @@ pub struct Rather<'a> {
 }
 
 /// `start` no longer kept on this machine, where it was kept here only by
-/// its folder ([`Rather::kept_here`]) and the first of `rules` naming it
+/// its folder ([`Rather::kept_here`]) and the first of `prefers` naming it
 /// begins it in a folder of its own ([`moved_by`]), which each machine it
 /// would rather has, so the tree only this machine holds no longer
 /// holds it here. It's freed only where [`prefers_as_declared`] then
 /// moves it, judged the same way, since it gains no need naming a
-/// machine first ([`as_declared`]).
+/// machine first ([`as_declared`]); and only where `needs` declares
+/// nothing of the folder it was asked to begin in or the one it begins
+/// in, since a preference never sets a need aside, and work kept here
+/// was never judged by one.
 pub fn freed_as_declared(
     start: &mut Start,
     asking: Rather<'_>,
     home: &Path,
-    rules: &[PrefersIn],
+    (needs, prefers): (&[NeedsIn], &[PrefersIn]),
     disk: &impl Disk,
 ) {
-    if asking.kept_here
-        && moved_by(start, asking, home, rules, disk).is_some_and(|(_, to)| to.is_some())
-    {
+    if !asking.kept_here {
+        return;
+    }
+    let Some((_, Some(to))) = moved_by(start, asking, home, prefers, disk) else {
+        return;
+    };
+    let mut moved = start.clone();
+    moved.folder = Some(to);
+    let needless =
+        |begun: &Start| declared_needs(begun, asking.words, home, needs, disk).is_empty();
+    if needless(start) && needless(&moved) {
         start.work.needs.clear();
     }
 }
@@ -971,8 +982,10 @@ pub fn prefers_as_declared(
 
 /// The first of `rules` naming `start` as [`needs_as_declared`] judges
 /// one, and the folder within home it begins in instead, if any: the
-/// rule's `begins_in`, where that's a folder on this machine other than
-/// home itself and other than where it begins already, so a start kept
+/// rule's `begins_in`, named as the rule names it rather than where a
+/// link here leads, so each machine begins it in its own; where that's a
+/// folder on this machine, reached neither as home nor as a folder
+/// holding home, and other than where it begins already, so a start kept
 /// here or placed nowhere better begins where it can; and only where it
 /// was begun in one of the rule's folders or its asker named none, since
 /// words alone never move work out of a folder its asker chose.
@@ -995,9 +1008,18 @@ fn moved_by<'r>(
         .as_ref()
         .filter(|_| !asking.named_folder || judging.begun_in(&rule.folders))
         .filter(|folder| disk.is_folder(&home.join(folder)))
-        .map(|folder| judging.inside(disk.resolved(&home.join(folder))))
-        .filter(|folder| !folder.as_os_str().is_empty())
-        .filter(|folder| judging.begun.as_ref() != Some(folder));
+        .and_then(|folder| {
+            let named = judging.inside(home.join(folder));
+            let reached = judging.inside(disk.resolved(&home.join(folder)));
+            // Home, or a folder holding it, would begin work where no
+            // rule means, however a link leads there.
+            let holds_home = reached.as_os_str().is_empty()
+                || (reached.has_root() && judging.seen.starts_with(&reached));
+            let already = [&named, &reached]
+                .into_iter()
+                .any(|one| judging.begun.as_ref() == Some(one));
+            (!holds_home && !named.as_os_str().is_empty() && !already).then_some(named)
+        });
     Some((rule, moved))
 }
 

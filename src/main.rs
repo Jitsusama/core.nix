@@ -3643,9 +3643,7 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
         None => place::machine(None, &place::state())?,
         Some(_) => place::machine(None, &place::state()).unwrap_or_default(),
     };
-    let sprout::Sprouted {
-        start, left_out, ..
-    } = match sprout::starting(&sprouting, &cwd, &home, &here, &sprout::ThisDisk) {
+    let judged = match sprout::starting(&sprouting, &cwd, &home, &here, &sprout::ThisDisk) {
         Ok(sprouted) => sprouted,
         Err(refused) if asked.output.json() => {
             return print_line(&Answer::Refused(refused));
@@ -3654,6 +3652,10 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why));
         }
     };
+    let folders = judged_folders(&judged, &sprouting, &home);
+    let sprout::Sprouted {
+        start, left_out, ..
+    } = judged;
     let mut answer = Client::connect(socket)?.answer(&Request::Sprout(sprouting))?;
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
@@ -3684,10 +3686,9 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
         }
     };
     let joining = started.attach.join(" ");
-    if !start
-        .folder
-        .as_deref()
-        .is_some_and(|judged| started.folder.ends_with(judged))
+    if !folders
+        .iter()
+        .any(|judged| started.folder.ends_with(judged))
     {
         tell!(
             "mycelium sprout: {} began it in {}, not the folder asked; if that is its home, its guard ends it",
@@ -3706,6 +3707,31 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
     } else {
         Ok(())
     }
+}
+
+/// The folders the sprout `judged` here, as `asked` from `home`, may begin
+/// in: where it was judged to, and where a rule this machine declares
+/// moves it, as the node judges it, so a move the node makes isn't told
+/// as a folder the machine lacked.
+fn judged_folders(
+    judged: &mycelium::sprout::Sprouted,
+    asked: &Sprout,
+    home: &Path,
+) -> Vec<PathBuf> {
+    let mut ruled = judged.clone();
+    if let Some(declared) = mycelium::declared::read(&place::declared()) {
+        let _ = mycelium::sprout::as_declared(
+            &mut ruled,
+            asked,
+            home,
+            declared.sprouts_ruled_by(),
+            &mycelium::sprout::ThisDisk,
+        );
+    }
+    [judged.start.folder.clone(), ruled.start.folder]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 /// Prints the places work can begin in, as the node lists them for this

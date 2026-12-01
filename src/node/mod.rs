@@ -1035,7 +1035,8 @@ fn sprouted(
 }
 
 /// The start `asked` makes on `here`, from `cwd`, judged on `disk`, then
-/// as `declared` says work like it should go, on that same disk; with
+/// as `declared` says work like it should go, on that same disk, by the
+/// rules a sprout here is judged by (`Declared::sprouts_ruled_by`); with
 /// the move a rule made, if one did.
 fn judged_on(
     asked: &Sprout,
@@ -1046,13 +1047,7 @@ fn judged_on(
 ) -> Result<(sprout::Sprouted, Option<String>), Answer> {
     let mut judged = sprout::starting(asked, cwd, home, here, disk).map_err(Answer::Refused)?;
     let moved = declared.and_then(|declared| {
-        sprout::as_declared(
-            &mut judged,
-            asked,
-            home,
-            (&declared.needs_in, &declared.prefers_in),
-            disk,
-        )
+        sprout::as_declared(&mut judged, asked, home, declared.sprouts_ruled_by(), disk)
     });
     Ok((judged, moved))
 }
@@ -1294,6 +1289,13 @@ fn passes_over(refused: Option<i64>, now: i64) -> bool {
 fn past_room_within(at: i64, now: i64) -> Option<Duration> {
     let within = relayed_within(at, now).saturating_sub(RELAYED_ANSWERED_LEAST);
     (!within.is_zero()).then_some(within)
+}
+
+/// Whether `work` names `machine` by a need, as a machine booked for
+/// another asker opens only to work needing it by name: a preference by
+/// name only ranks, so it opens no booking.
+fn named_by_need(work: &Work, machine: &str) -> bool {
+    work.needs.contains(&Need::Machine(machine.to_owned()))
 }
 
 /// What follows `reply`, the answer of `chosen`, the machine placement
@@ -6472,8 +6474,8 @@ impl<S: Store> Shared<S> {
         let mut at = 0;
         machines.retain(|one| {
             at += 1;
-            let named = work.needs.contains(&Need::Machine(one.name.clone()));
-            at == 1 || self.admitted_among(&one.name, admits, &rooms, named)
+            at == 1
+                || self.admitted_among(&one.name, admits, &rooms, named_by_need(work, &one.name))
         });
         let mut refused = fence
             .map(|kind| {
@@ -9334,18 +9336,24 @@ impl<S: Store> Shared<S> {
             Ok(Err(refused)) => return refused,
             Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),
         };
-        let reply = self.start(start).await;
         // A log that can't be written takes nothing from the asker, whose
         // session started or didn't as the reply says.
         // A write that panicked leaves at most part of a line behind,
         // which takes nothing from the lines after it.
+        // The move is logged before the start, so a refusal naming the
+        // rule's folder, logged as it goes, follows what explains it.
+        if let Some(moved) = moved {
+            let mut log = self
+                .log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
+        }
+        let reply = self.start(start).await;
         let mut log = self
             .log
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(moved) = moved {
-            let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
-        }
         let _ = left_out.tell(&reply, &mut *log);
         drop(log);
         reply.into()
@@ -36675,9 +36683,16 @@ esac
         )
         .expect("it starts");
 
-        assert_eq!(moved, None, "the disk it was judged on hasn't the rule's folder");
+        assert_eq!(
+            moved, None,
+            "the disk it was judged on hasn't the rule's folder"
+        );
         assert_eq!(judged.start.folder, Some(PathBuf::from("src/rows")));
-        assert_eq!(judged.start.work.prefers, [Need::Cloud], "though it still would rather");
+        assert_eq!(
+            judged.start.work.prefers,
+            [Need::Cloud],
+            "though it still would rather"
+        );
     }
 
     #[test]

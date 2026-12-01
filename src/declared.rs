@@ -469,6 +469,20 @@ impl Declared {
             || self.reach.iter().any(|network| network == "aquifer")
     }
 
+    /// The rules a sprout begun here is judged by: what work like it
+    /// needs, and what it would rather, but none of the latter on a
+    /// worker, which keeps the work it takes as placement pins it there,
+    /// so a preference would only move that work out of its tree.
+    #[must_use]
+    pub fn sprouts_ruled_by(&self) -> (&[NeedsIn], &[PrefersIn]) {
+        let prefers: &[PrefersIn] = if self.is_worker() {
+            &[]
+        } else {
+            &self.prefers_in
+        };
+        (&self.needs_in, prefers)
+    }
+
     /// Whether it has left by `now`.
     #[must_use]
     pub fn has_left(&self, now: jiff::Timestamp) -> bool {

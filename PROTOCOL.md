@@ -2378,8 +2378,10 @@ down from home or whole, the sprout begins there instead, still
 strict: a folder each machine it would rather go to has, as the
 folder a repository's trees are kept in, where `told` says how to
 cut one. It moves only where this machine has that folder too, so
-work kept here begins where it can, never to home itself, however
-home is named, and a
+work kept here begins where it can, never where it leads to home or
+a folder holding home, however home is named, and it's named as the
+rule names it, not where a link here leads, so each machine begins it
+in its own. A
 sprout naming its own folder with `--in` moves only where that folder
 is one of the rule's, never for its words alone; one begun where its
 asker stands names none. Each is judged on the disk the sprout was,
@@ -2388,9 +2390,12 @@ told where it was asked to begin, then `told`, and the node's log
 says it moved. Moved, it needs what `needs_in` declares of the folder
 it begins in as well as the one it was asked to begin in.
 A sprout staying here only because its folder is a tree no other
-machine has is set free where its rule moves it, needing nothing
-declared, so where no machine it would rather takes it, it begins
-here as it would have stayed. A preference never narrows where work may go: where
+machine has is set free where its rule moves it and `needs_in`
+declares nothing of either folder, so a preference never sets a need
+aside; freed, it needs nothing and may still fall back here, beginning
+in the rule's folder wherever it lands. A worker keeps the work it
+takes, so `prefers_in` moves none there. A preference never narrows
+where work may go: where
 no machine it would rather takes it, it goes where placement
 chooses, or waits or is refused as it would have been anyway. A
 sprout naming a machine is started as asked; one asking needs of its
