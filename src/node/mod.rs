@@ -29467,8 +29467,20 @@ esac
             .expect("it stops cleanly");
     }
 
-    #[tokio::test]
-    async fn an_agents_run_writes_in_the_scratch_of_the_quest_its_asker_works_and_no_other() {
+    /// A node on skiff keeping quests' scratch, below which a run's
+    /// temporary folder is told.
+    struct Scratched {
+        dir: tempfile::TempDir,
+        socket: PathBuf,
+        scratch: PathBuf,
+        stop: tokio::sync::oneshot::Sender<()>,
+        node: tokio::task::JoinHandle<io::Result<()>>,
+    }
+
+    /// Starts a [`Scratched`] node whose launcher says whose run it is,
+    /// with s-asker's presence, below pid 7001, claiming the quest
+    /// CLAIMS.
+    fn scratched() -> Scratched {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let places = dir.path().join("places");
@@ -29512,6 +29524,53 @@ esac
         );
         declares_launcher(&socket, Some(SAYS_WHOSE));
         asks_below(&socket, 7001);
+        Scratched {
+            dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        }
+    }
+
+    /// Links LINKED's scratch, and LNKTMP's `tmp` below its own, to
+    /// empty folders in `dir` outside `scratch`, which it gives.
+    fn links_out(dir: &Path, scratch: &Path) -> [PathBuf; 2] {
+        let outside = dir.join("outside");
+        let beyond = dir.join("beyond");
+        fs::create_dir_all(&outside).expect("made");
+        fs::create_dir_all(&beyond).expect("made");
+        std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED")).expect("linked");
+        let linked_tmp = scratch.join("QEST-20261201-LNKTMP");
+        fs::create_dir_all(&linked_tmp).expect("made");
+        std::os::unix::fs::symlink(&beyond, linked_tmp.join("tmp")).expect("linked");
+        [outside, beyond]
+    }
+
+    /// The runs the node at `socket` kept as each started.
+    fn kept_runs(socket: &Path) -> Vec<Value> {
+        fs::read_to_string(socket.with_file_name("runs.jsonl"))
+            .expect("the runs are kept")
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).expect("a line is JSON"))
+            .filter(|line| line.get("command").is_some())
+            .collect()
+    }
+
+    /// What a kept run's `line` says as `key`.
+    fn said(line: &Value, key: &str) -> Option<String> {
+        line.get(key).and_then(Value::as_str).map(str::to_owned)
+    }
+
+    #[tokio::test]
+    async fn an_agents_run_writes_in_the_scratch_of_the_quest_its_asker_works_and_no_other() {
+        let Scratched {
+            dir: _dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        } = scratched();
         works(&socket, "s-asker", "QEST-20261201-HARBOR");
         let says = "echo \"it writes in ${TMPDIR-nowhere}\"";
         let in_scratch =
@@ -29568,6 +29627,43 @@ esac
             );
             assert_eq!(ran.ended, Some(Ran::Exited(0)), "{what} still runs");
         }
+        // The record of runs keeps each run's quest, the folder it was
+        // told, and why it was told none.
+        let kept = kept_runs(&socket);
+        assert_eq!(
+            (said(&kept[1], "quest"), said(&kept[1], "temporary")),
+            (
+                Some("QEST-20261201-HARBOR".to_owned()),
+                Some(harbor.display().to_string())
+            ),
+            "the proved run keeps its quest and the folder it was told"
+        );
+        for (at, why) in [(2, "escaped"), (3, "s-asker")] {
+            assert!(
+                said(&kept[at], "untemporary").is_some_and(|said| said.contains(why)),
+                "a run told no folder keeps why: {}",
+                kept[at]
+            );
+        }
+        drop(stop);
+        node.await
+            .expect("the node runs to its end")
+            .expect("it stops cleanly");
+    }
+
+    #[tokio::test]
+    async fn a_relayed_run_writes_in_the_scratch_of_a_quest_shared_with_its_machine_alone() {
+        let Scratched {
+            dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        } = scratched();
+        let places = dir.path().join("places");
+        let says = "echo \"it writes in ${TMPDIR-nowhere}\"";
+        let in_scratch =
+            |out: &[u8]| String::from_utf8_lossy(out).contains(&scratch.display().to_string());
         // A link another machine dialled runs as no agent here, and its
         // node says the quest of the session it proved asks.
         asks_as_person(&socket);
@@ -29593,14 +29689,7 @@ esac
              node said, though it is told no session here"
         );
         assert!(there.is_dir(), "and that folder is made");
-        let outside = dir.path().join("outside");
-        let beyond = dir.path().join("beyond");
-        fs::create_dir_all(&outside).expect("made");
-        fs::create_dir_all(&beyond).expect("made");
-        std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED")).expect("linked");
-        let linked_tmp = scratch.join("QEST-20261201-LNKTMP");
-        fs::create_dir_all(&linked_tmp).expect("made");
-        std::os::unix::fs::symlink(&beyond, linked_tmp.join("tmp")).expect("linked");
+        let [outside, beyond] = links_out(dir.path(), &scratch);
         for quest in [
             "",
             "../escaped",
@@ -29639,36 +29728,19 @@ esac
             !in_scratch(&person.out) && !scratch.join("QEST-20261201-PERSON").exists(),
             "the person's run, through no fence, keeps the node's own temporary folder"
         );
-        // The record of runs keeps each run's quest, the folder it was
-        // told, and why one was refused.
-        let kept: Vec<Value> = fs::read_to_string(socket.with_file_name("runs.jsonl"))
-            .expect("the runs are kept")
-            .lines()
-            .map(|line| serde_json::from_str::<Value>(line).expect("a line is JSON"))
-            .filter(|line| line.get("command").is_some())
-            .collect();
-        let said =
-            |line: &Value, key: &str| line.get(key).and_then(Value::as_str).map(str::to_owned);
+        // The record of runs keeps the folder each was told, and why one
+        // was refused.
+        let kept = kept_runs(&socket);
         assert_eq!(
-            (said(&kept[1], "quest"), said(&kept[1], "temporary")),
-            (
-                Some("QEST-20261201-HARBOR".to_owned()),
-                Some(harbor.display().to_string())
-            ),
-            "the proved run keeps its quest and the folder it was told"
-        );
-        assert_eq!(
-            said(&kept[4], "temporary"),
+            said(&kept[0], "temporary"),
             Some(there.display().to_string()),
-            "as the far run does"
+            "the far run keeps the folder it was told"
         );
-        for (at, why) in [(2, "escaped"), (3, "s-asker"), (9, "LNKTMP")] {
-            assert!(
-                said(&kept[at], "untemporary").is_some_and(|said| said.contains(why)),
-                "a refused folder keeps why: {}",
-                kept[at]
-            );
-        }
+        assert!(
+            said(&kept[5], "untemporary").is_some_and(|why| why.contains("LNKTMP")),
+            "a refused folder keeps why: {}",
+            kept[5]
+        );
         drop(stop);
         node.await
             .expect("the node runs to its end")
