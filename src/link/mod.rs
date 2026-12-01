@@ -2653,9 +2653,10 @@ impl<S: Store> End<S> {
                     Ok(false) => {
                         self.unproven.remove(&session);
                         eprintln!(
-                            "{} spoke for {session}, which this machine's node didn't carry \
+                            "{} spoke for {}, which this machine's node didn't carry \
                              to it, and it isn't taken",
-                            self.other
+                            self.other,
+                            crate::declared::controls_escaped(&session)
                         );
                         continue;
                     }
@@ -2680,9 +2681,11 @@ impl<S: Store> End<S> {
             };
             if let Some(name) = taken {
                 eprintln!(
-                    "{} spoke for {session} as {name}, which a session parked here or \
+                    "{} spoke for {} as {}, which a session parked here or \
                      living elsewhere answers to, so a worker can't, and it isn't taken",
-                    self.other
+                    self.other,
+                    crate::declared::controls_escaped(&session),
+                    crate::declared::controls_escaped(&name)
                 );
                 continue;
             }
@@ -4079,9 +4082,12 @@ fn said_on_worker(mut body: Value, worker: &str) -> Value {
     body
 }
 
-/// The line saying a worker's frame was refused for `why`, then `then`.
+/// The line saying a worker's frame was refused for `why`, then `then`,
+/// with each control and format character in it escaped, as
+/// [`crate::declared::controls_escaped`] does, since `why` holds what the
+/// worker said: its words can't start a line of their own or turn the rest.
 fn refusal_said(why: &str, then: &str) -> String {
-    format!("{why}, {then}")
+    format!("{}, {then}", crate::declared::controls_escaped(why))
 }
 
 /// Why a worker's frame isn't taken.
