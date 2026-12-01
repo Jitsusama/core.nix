@@ -169,6 +169,10 @@
         && refusedDay { long-files = "2026-02-30"; }
         && refusedDay { long-files = "2026-13-01"; }
         && refusedDay { long-files = "2100-02-29"; }
+        && refusedDay { long-files = "2027-02-29"; }
+        && refusedDay { long-files = "2026-04-31"; }
+        && refusedDay { long-files = "2026-00-10"; }
+        && refusedDay { long-files = "2026-11-00"; }
         && refusedDay { suppressions = "2026-11-30"; }
         && !refusedDay { long-files = "2028-02-29"; }
         && !refusedDay { long-files = "2000-02-29"; }
