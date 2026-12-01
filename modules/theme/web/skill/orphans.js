@@ -98,7 +98,8 @@
     for (const at of breaks.filter((split) => split < word.length)) {
       const before = drawn(node, start, start + at);
       const after = drawn(node, start + at, start + word.length);
-      if (before.length && after.length === 1 && before.at(-1).bottom <= after[0].top + 1) {
+      const end = before[before.length - 1];
+      if (end && after.length === 1 && end.bottom <= after[0].top + 1) {
         return word.slice(at);
       }
     }
@@ -107,7 +108,7 @@
   // A run's last line holding one word, unless that word is a broken word's
   // tail or something drawn on the line keeps it company.
   const alone = (block, run) => {
-    const last = run.at(-1);
+    const last = run[run.length - 1];
     const middle = (last.top + last.bottom) / 2;
     const onLast = run.filter((word) => word.top <= middle && word.bottom >= middle);
     const lines = new Set(run.map((word) => Math.round(word.top / 4))).size;
@@ -163,7 +164,7 @@
         joined = false;
         continue;
       }
-      const previous = words.at(-1);
+      const previous = words[words.length - 1];
       if (previous && previous.box !== box) {
         joined = false;
         run += 1;
@@ -173,14 +174,14 @@
         const start = match.index;
         // A word broken across lines ends on its last box, not its first.
         const boxes = drawn(node, start, start + match[0].length);
-        const rect = boxes.at(-1);
+        const rect = boxes[boxes.length - 1];
         if (!rect) {
           joined = false;
           continue;
         }
         const tail = boxes.length > 1 ? afterDash(node, start, match[0]) : null;
         const here = { top: rect.top, bottom: rect.bottom, tail };
-        const last = words.at(-1);
+        const last = words[words.length - 1];
         if (joined && start === 0 && last && last.run === run) {
           Object.assign(last, here, { word: last.word + match[0] });
         } else {
