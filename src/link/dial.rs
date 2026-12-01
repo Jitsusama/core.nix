@@ -615,7 +615,7 @@ mod tests {
     async fn a_release_that_fails_says_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let way = Way::Program(Program {
-            program: provider(dir.path(), "exit 3\n"),
+            program: provider(dir.path(), "echo 'no such sandbox' >&2\nexit 3\n"),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             worker: true,
@@ -624,6 +624,44 @@ mod tests {
         let released = way.release().await.expect("a program can release");
 
         assert!(released.is_err(), "a release ending 3 failed");
+        assert_eq!(
+            crate::lines::said(),
+            ["no such sandbox"],
+            "and its reason is said"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_release_ends_though_a_child_it_left_holds_its_pipes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
+        let program = provider(
+            dir.path(),
+            &format!(
+                "echo 'freeing'\nsleep 600 &\necho $! > '{}'\n",
+                pid.display()
+            ),
+        );
+        let mut release = tokio::process::Command::new(program);
+        release
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+
+        // Told to wait on its words not at all, it ends with its program,
+        // though its child holds the pipes open.
+        let ended = ended(release, Duration::ZERO).await;
+
+        let pid = fs::read_to_string(&pid).expect("the child's pid is kept");
+        let stopped = std::process::Command::new("sh")
+            .args(["-c", "kill \"$1\"", "sh", pid.trim()])
+            .status()
+            .expect("the child is stopped");
+        assert!(stopped.success(), "the child was still there to stop");
+        assert!(
+            ended.expect("the release ran").success(),
+            "and it ended as its program did"
+        );
     }
 
     #[tokio::test]
@@ -642,9 +680,11 @@ mod tests {
         let released = way.release().await.expect("a program can release");
 
         assert!(released.is_ok(), "it is released: {released:?}");
+        let mut said = crate::lines::said();
+        said.sort();
         assert_eq!(
-            crate::lines::said(),
-            ["wren\\u{202e} freed", "gone"],
+            said,
+            ["gone", "wren\\u{202e} freed"],
             "the provider's words reach the log as lines of their own, escaped"
         );
     }
