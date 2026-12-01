@@ -43,7 +43,10 @@ const REMEMBER: i64 = 7 * 24 * 3600;
 const STALE_FOR: i64 = 90 * 60;
 
 /// Core's main as cadence's own clone of it last fetched: its tip, and
-/// when that was committed, which a merge to main is.
+/// when that was committed, which a merge to main is. It's given only
+/// once main stands past the build's tip, which the clone holds as its
+/// strict ancestor: a clone that lags or can't fetch, or a tip it doesn't
+/// know, can't say the loop fell behind.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Main {
     pub tip: String,
@@ -121,6 +124,15 @@ pub fn due(
     }
     told.spells.insert(key.clone(), now);
     Some(Tell { key, text })
+}
+
+/// The tip of core the newest build `written` was of, as the loop wrote
+/// it; none when it isn't a build of its shape.
+#[must_use]
+pub fn built(written: &str) -> Option<String> {
+    serde_json::from_str::<Build>(written)
+        .ok()
+        .map(|build| build.tip)
 }
 
 /// The spell `written` holds and what's told of it at `now`, none when

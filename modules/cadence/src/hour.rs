@@ -208,7 +208,10 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     );
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
-    if to.is_some() && writes_to_the_journal() {
+    // The card is written before the journal is told where it is kept,
+    // so a run failing later, before the card is sent, still leaves it
+    // somewhere; one that can't be written goes to the journal whole.
+    if to.is_some() && writes_to_the_journal() && write_whole(&folder.join(CARD), &card).is_ok() {
         println!(
             "cadence: the hour's card, {} lines, is kept in {}",
             card.lines().count(),

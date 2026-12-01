@@ -46,42 +46,72 @@ fn account() -> tempfile::TempDir {
     account
 }
 
-/// The timer's hour, its output the journal, says where the card is kept
-/// rather than writing about 100 kB into the journal each hour. A file
-/// stands in for the journal's stream, named as systemd names it.
-#[test]
-fn the_timer_s_hour_writes_where_its_card_is_not_the_card_to_the_journal() {
+/// The timer's hour over the account in `folder`, its standard output a
+/// file standing in for the journal, with `JOURNAL_STREAM` naming that
+/// file as systemd names its stream, or else another file; with what
+/// it wrote there.
+fn timer_hour(folder: &Path, named_out: bool) -> (Output, String) {
     use std::os::unix::fs::MetadataExt;
-    let account = account();
-    let journal = account.path().join("journal");
+    let journal = folder.join("journal");
     let stream = fs::File::create(&journal).expect("a stand-in journal");
-    let named = stream.metadata().expect("the stand-in's inode");
+    let other = folder.join("another stream");
+    fs::write(&other, "").expect("another stream");
+    let named = fs::metadata(if named_out { &journal } else { &other }).expect("its inode");
     let ran = Command::new(env!("CARGO_BIN_EXE_cadence"))
         .args(["hour", "--to", "WCJQSG"])
-        .env("HOME", account.path())
-        .env("XDG_STATE_HOME", account.path().join("state"))
-        .env("XDG_DATA_HOME", account.path().join("data"))
-        .env("XDG_CONFIG_HOME", account.path().join("config"))
+        .env("HOME", folder)
+        .env("XDG_STATE_HOME", folder.join("state"))
+        .env("XDG_DATA_HOME", folder.join("data"))
+        .env("XDG_CONFIG_HOME", folder.join("config"))
         .env("PATH", "")
         .env("JOURNAL_STREAM", format!("{}:{}", named.dev(), named.ino()))
         .stdout(stream)
         .output()
         .expect("cadence runs");
-    assert!(
-        ran.status.success(),
-        "cadence failed: {}",
-        String::from_utf8_lossy(&ran.stderr)
-    );
     let written = fs::read_to_string(&journal).expect("the stand-in journal");
-    let kept = fs::read_to_string(account.path().join("state/cadence/hour.txt"))
+    (ran, written)
+}
+
+/// The timer's hour, its output the journal, says where the card is kept
+/// rather than writing about 100 kB into the journal each hour, and keeps
+/// it there first, so a run failing before the card is sent, here on a
+/// ledger it can't lock, still leaves it. A stream named for another
+/// file isn't the journal, and gets the card whole.
+#[test]
+fn the_timer_s_hour_writes_where_its_card_is_not_the_card_to_the_journal() {
+    let pointer = "cadence: the hour's card, ";
+    let sound = account();
+    let (ran, written) = timer_hour(sound.path(), true);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let kept = fs::read_to_string(sound.path().join("state/cadence/hour.txt"))
         .expect("the card wasn't kept");
     assert!(
-        written.contains("cadence: the hour's card, ") && written.contains("hour.txt"),
+        written.starts_with(pointer) && written.trim_end().ends_with("hour.txt"),
         "the journal wasn't told where the card is kept: {written}"
     );
     assert!(
-        !kept.is_empty() && !written.contains(kept.lines().next().unwrap_or_default()),
-        "the whole card went into the journal: {written}"
+        kept.starts_with("cadence hour at ") && !written.contains("cadence hour at "),
+        "the whole card went into the journal, or wasn't kept: {written}"
+    );
+
+    let unlocked = account();
+    let folder = unlocked.path().join("state/cadence");
+    fs::create_dir_all(folder.join("findings.jsonl.lock")).expect("a lock that won't open");
+    let (ran, written) = timer_hour(unlocked.path(), true);
+    assert!(!ran.status.success(), "a ledger it couldn't lock was taken");
+    let kept = fs::read_to_string(folder.join("hour.txt")).unwrap_or_default();
+    assert!(
+        written.starts_with(pointer) && kept.starts_with("cadence hour at "),
+        "a run failing before the card was sent left it nowhere: {written:?} {kept:?}"
+    );
+
+    let elsewhere = account();
+    let (ran, written) = timer_hour(elsewhere.path(), false);
+    assert!(ran.status.success(), "cadence failed");
+    assert!(
+        written.starts_with("cadence hour at "),
+        "a stream named for another file was taken for the journal: {written}"
     );
 }
 
