@@ -3263,6 +3263,37 @@ mod tests {
     }
 
     #[test]
+    fn no_machine_speaks_for_a_session_its_host_here_woke_this_boot() {
+        let (_dir, store) = store();
+        // As a pi host writes a session it woke, before its pi names
+        // itself: no owner, listening, and the boot it was parked in.
+        let woken = |boot: Option<String>| {
+            json!({"session": "waking", "state": "listening", "boot": boot,
+                   "at": jiff::Timestamp::now().to_string(),
+                   "hosted": {"host": "lent", "conversation": "waking"}})
+        };
+        write_whole(&store.presence(), "waking.json", &woken(boot_id()))
+            .expect("this machine's session is written");
+        let there = json!({"session": "waking", "title": "runs there"});
+        let refused = store.put_presence("waking", "kestrel", &there);
+        assert_eq!(
+            refused.map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "its pi is starting here"
+        );
+
+        write_whole(
+            &store.presence(),
+            "waking.json",
+            &woken(Some("an-earlier-boot".to_owned())),
+        )
+        .expect("woken before the machine restarted");
+        store
+            .put_presence("waking", "kestrel", &there)
+            .expect("a wake of an earlier boot has no host left, so the Mac speaks for it");
+    }
+
+    #[test]
     fn a_sessions_leases_elsewhere_are_kept_apart_from_this_machines_and_go_with_it() {
         let (_dir, store) = store();
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix",
