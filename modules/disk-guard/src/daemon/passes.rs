@@ -30,14 +30,39 @@ use std::{fs, io};
 /// stop being so any moment and the disk can't wait long.
 pub(super) const FIRST_REST: f64 = 60.0;
 
-/// How long a filling disk rests once a second pass in a row finds
-/// nothing more it may clear there. Each pass reads the metadata of
-/// everything it judges, and on 25 November one 17 minutes after a pass
-/// that freed 0 B read 15 GB of it in 24 minutes. The first such pass
-/// rests only a minute, since one that expired generations or a build that
-/// ended leaves garbage only the next can take. A filling disk has a tenth
-/// of its room or more, and a worse band ends the rest at once.
-pub(super) const EMPTY_REST: f64 = 3600.0;
+/// What must have grown idle enough for the band to take, of what a
+/// filling disk's survey offered, before the disk a second pass in a row
+/// found nothing more to clear on surveys again. Each survey reads the
+/// metadata of everything it walks: on 1 December, resting an hour each
+/// time, seven read 9.3 to 13.5 GB apiece and freed 0.2 to 1.75 GB, as
+/// what the band takes ripens by idle time alone and little of it had in
+/// an hour. The first such pass rests only a minute, since one that
+/// expired generations or a build that ended leaves garbage only the next
+/// can take. A filling disk has a tenth of its room or more, and a worse
+/// band, or an owner's end, ends the rest at once.
+pub(super) const RIPE_FOR_A_SURVEY: u64 = 1 << 30;
+
+/// The longest an emptied filling disk rests however little ripens, for
+/// what neither ripening nor an owner's end tells of, as a temp file whose
+/// maker ended or a source new since the survey: as long as upkeep waits
+/// on a healthy disk.
+pub(super) const EMPTIED_LONGEST: f64 = crate::decide::UPKEEP_EVERY;
+
+/// How long a filling disk a second pass in a row found nothing more to
+/// clear on rests, given what the pass was offered there, at `band`:
+/// until `RIPE_FOR_A_SURVEY` of it has idled into the band's reach, or
+/// `EMPTIED_LONGEST`, but never less than `FIRST_REST`. The offers were
+/// walked at most `aged` seconds before the rest starts, so as much is
+/// taken off: the disk surveys again no later than its offers ripen.
+pub(super) fn emptied_rest(offered: &[Offer], band: Band, aged: f64) -> f64 {
+    let candidates: Vec<crate::plan::Candidate> = offered
+        .iter()
+        .map(|offer| offer.candidate.clone())
+        .collect();
+    crate::plan::ripens(&candidates, band, RIPE_FOR_A_SURVEY).map_or(EMPTIED_LONGEST, |seconds| {
+        (seconds - aged).clamp(FIRST_REST, EMPTIED_LONGEST)
+    })
+}
 
 /// How many times its own length a whole survey waits before the next,
 /// while no disk is worse than filling, and the longest that wait may be.
@@ -225,15 +250,15 @@ impl Guard {
         self.memory.spent_due = !self.spent_on.is_empty();
     }
 
-    /// The hour of rest an earlier guard gave the disk mounted at `path`,
-    /// left with nothing to clear, for what's left of it now. A rest
-    /// that ended, or that reads as longer than an hour, as a wall clock
-    /// set back would make it, is none.
+    /// The rest an earlier guard gave the disk mounted at `path`, left
+    /// with nothing to clear, for what's left of it now. A rest that
+    /// ended, or that reads as longer than `EMPTIED_LONGEST`, as a wall
+    /// clock set back would make it, is none.
     fn emptied_before(&self, tick: &Tick, path: &Path) -> Option<Rest> {
         let left = self.memory.emptied.get(path)? - tick.wall;
-        (left > 0.0 && left <= EMPTY_REST).then_some(Rest {
+        (left > 0.0 && left <= EMPTIED_LONGEST).then_some(Rest {
             until: tick.monotonic + left,
-            seconds: EMPTY_REST,
+            seconds: left,
             band: Band::Filling,
             unvouched: false,
             exhausted: true,
@@ -404,6 +429,9 @@ impl Guard {
                 .cloned()
                 .collect();
             let afresh = crate::pass::judged_all(&here, judged, |offer| &offer.candidate.path);
+            // Every offer on the disk ripens, whether this pass skips what a
+            // cut one judged or not.
+            let ripening = here.clone();
             let here = crate::pass::left_to_judge(&here, judged, |offer| &offer.candidate.path);
             if afresh {
                 self.reached_short.remove(&device);
@@ -439,7 +467,7 @@ impl Guard {
                 // minute or two.
                 let exhausted = matches!(end, End::Exhausted) && !unheard;
                 // Filling only: a healthy disk's rest goes at its next
-                // measure, so an hour promised there would never hold. In
+                // measure, so a long rest promised there would never hold. In
                 // a row only when its rest ended within the longest rest
                 // before this pass: one after hours of holding off judges
                 // what those hours built.
@@ -451,7 +479,7 @@ impl Guard {
                     && watched.band == Band::Filling;
                 watched.rest = fell_short.then(|| {
                     let seconds = if emptied {
-                        EMPTY_REST
+                        emptied_rest(&ripening, band, since)
                     } else {
                         watched.rest.map_or(FIRST_REST, |rest| {
                             (rest.seconds * 2.0).min(longest_rest(band))
@@ -466,8 +494,8 @@ impl Guard {
                         emptied,
                     }
                 });
-                if emptied {
-                    let until = tick.wall + since + EMPTY_REST;
+                if let Some(rest) = watched.rest.filter(|rest| rest.emptied) {
+                    let until = tick.wall + since + rest.seconds;
                     self.memory.emptied.insert(watched.path.clone(), until);
                 } else {
                     self.memory.emptied.remove(&watched.path);
