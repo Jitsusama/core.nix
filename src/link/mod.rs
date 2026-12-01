@@ -2219,9 +2219,9 @@ impl<S: Store> End<S> {
     /// tell them apart; a parked one is woken by what is sent it, so its
     /// name is as taken.
     ///
-    /// A session still living here under the same id that this machine's
-    /// node carried to the worker's machine has come up there before it
-    /// ends here, so it isn't taken: the store holds the worker's presence
+    /// A session still living or woken here under the same id that this
+    /// machine's node carried to the worker's machine has come up there
+    /// before it ends here, so it isn't taken: the store holds the worker's presence
     /// back until it ends here, and an idle one says it only once, so
     /// dropping it would lose it. Any other worker saying that id would
     /// take the session's name the moment it ended here, so it is taken.
@@ -2240,7 +2240,7 @@ impl<S: Store> End<S> {
             stands(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
         }) {
             if presence.session == session
-                && presence.lives
+                && (presence.lives || woken_here(presence))
                 && presence.elsewhere.is_none()
                 && carried(session)?
             {
@@ -3910,16 +3910,15 @@ impl<S: Store> End<S> {
     /// This machine's living sessions as `reading` says them, as
     /// [`Self::living`] says, each with the id one of `held` keeps it by.
     fn living_in(&self, reading: &Reading, held: &[hold::Held]) -> Living {
-        let boot = self.said.parks.then(store::folders::boot_id);
+        let boot = store::folders::boot_id();
         reading
             .presences
             .iter()
             .filter(|presence| {
                 presence.elsewhere.is_none()
                     && (presence.lives
-                        || boot
-                            .as_ref()
-                            .is_some_and(|boot| parked_in(&presence.body, boot.as_deref())))
+                        || woken_here(presence)
+                        || (self.said.parks && parked_in(&presence.body, boot.as_deref())))
             })
             .map(|presence| {
                 let id = mesh::held_by(presence, held).map(|one| one.id.clone());
@@ -4037,9 +4036,25 @@ fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::
 }
 
 /// Whether `presence` stands for a session: one living, or one parked this
-/// boot, here or, as its machine says, on another.
+/// boot, here or, as its machine says, on another, or one its pi host
+/// here woke ([`woken_here`]).
 fn stands(presence: &store::Presence) -> bool {
-    presence.lives || parked_in(&presence.body, store::folders::boot_id().as_deref())
+    let boot = store::folders::boot_id();
+    presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence)
+}
+
+/// Whether `presence` is of a session a pi host here woke whose pi hasn't
+/// named itself yet, as the store judges one it keeps from another
+/// machine's word ([`store::folders::woken`]). Only this machine's are:
+/// one mirrored from a machine out of reach doesn't live either, and would
+/// otherwise be judged against this machine's boot.
+fn woken_here(presence: &store::Presence) -> bool {
+    presence.elsewhere.is_none()
+        && store::folders::woken(
+            &presence.body,
+            store::folders::boot_id().as_deref(),
+            store::folders::boot_began(),
+        )
 }
 
 /// A session's presence `body` as it goes over a link: what it says of
@@ -7961,8 +7976,11 @@ mod tests {
 
     /// What skiff's end says of its sessions to an end saying `parks` in
     /// its hello, while one runs, one is parked this boot, one was parked
-    /// in an earlier boot and one has ended: each presence it sends, up to
-    /// the running one, which sorts last.
+    /// in an earlier boot and one has ended, and its pi host woke one this
+    /// boot, one in an earlier boot, one that has since ended, one parked
+    /// again, one whose pi has named itself and since gone, and two
+    /// naming no boot, woken since this boot began and before it: each
+    /// presence it sends, up to the running one, which sorts last.
     async fn presences_said(parks: bool) -> Vec<String> {
         let skiff = Memory::default();
         let boot = store::folders::boot_id().unwrap_or_default();
@@ -7974,6 +7992,35 @@ mod tests {
         skiff.start_here("rebooted", parked("rebooted", "an-earlier-boot"), false);
         skiff.start_here("ended", json!({"session": "ended", "state": "idle"}), false);
         skiff.start_here("running", json!({"session": "running"}), true);
+        // As a host writes a session it woke, before its pi names itself:
+        // no owner, no wake, listening, when it woke, and the boot it was
+        // parked in, as parked.ts's wokenPresence does.
+        let now = jiff::Timestamp::now().to_string();
+        let woken = |session: &str, boot: &str| {
+            json!({"session": session, "state": "listening", "boot": boot, "at": now,
+                   "hosted": {"host": "lent", "conversation": session}})
+        };
+        let changed = |session: &str, field: &str, value: Value| {
+            let mut body = woken(session, &boot);
+            body[field] = value;
+            skiff.start_here(session, body, false);
+        };
+        skiff.start_here("hosted-woken", woken("hosted-woken", &boot), false);
+        let rebooted = woken("hosted-rebooted", "an-earlier-boot");
+        skiff.start_here("hosted-rebooted", rebooted, false);
+        changed("hosted-ended", "ended", json!("2026-12-01T05:00:00Z"));
+        changed("hosted-parked", "state", json!("parked"));
+        changed("hosted-owned", "owner", json!({"pid": 1, "bootId": boot}));
+        let unbooted = |session: &str, at: &str| {
+            let mut body = woken(session, &boot);
+            if let Some(fields) = body.as_object_mut() {
+                fields.remove("boot");
+            }
+            body["at"] = json!(at);
+            skiff.start_here(session, body, false);
+        };
+        unbooted("hosted-unbooted", &now);
+        unbooted("hosted-stale", "2000-01-01T00:00:00Z");
         let (near, far) = tokio::io::duplex(1 << 16);
         let _skiff_end = end(&skiff, "skiff", near);
         let (far_reading, mut far_writing) = tokio::io::split(far);
@@ -8007,17 +8054,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_session_parked_this_boot_stands_for_an_end_that_keeps_it_parked() {
+    async fn a_session_parked_or_woken_this_boot_stands_for_an_end_that_keeps_it() {
         assert_eq!(
             presences_said(true).await,
-            ["parked", "running"],
+            [
+                "hosted-parked",
+                "hosted-unbooted",
+                "hosted-woken",
+                "parked",
+                "running"
+            ],
             "a session parked to be woken for what is sent it is still there to send to, \
-             though one parked before the machine restarted, or ended, is not"
+             and so is one its host woke whose pi hasn't named itself yet, though one \
+             parked or woken before the machine restarted, or ended, is not"
         );
         assert_eq!(
             presences_said(false).await,
-            ["running"],
-            "an older end, which would take a parked session as running, hears only those that run"
+            ["hosted-unbooted", "hosted-woken", "running"],
+            "an older end, which would take a parked session as running, hears only those that \
+             run, a woken one among them"
         );
     }
 
@@ -10698,6 +10753,14 @@ mod tests {
                 &json!({"session": "ospr01", "addresses": ["OSPREY"]}),
             )
             .expect("osprey's session kept");
+        // One its pi host here woke, whose pi hasn't named itself yet.
+        skiff.start_here(
+            "wake01",
+            json!({"session": "wake01", "addresses": ["WAKEN1"], "state": "listening",
+                   "boot": store::folders::boot_id(), "at": jiff::Timestamp::now().to_string(),
+                   "hosted": {"host": "lent", "conversation": "wake01"}}),
+            false,
+        );
         let store = skiff.clone();
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
             store,
@@ -10730,6 +10793,7 @@ mod tests {
                 },
                 planted("posing", "WCJQSG"),
                 planted("posed", "osprey"),
+                planted("waking", "WAKEN1"),
                 planted("early", "HARBR1"),
                 planted("sak9fz", "SAK9FZ"),
                 message(&as_here, "WCJQSG"),
@@ -10753,7 +10817,7 @@ mod tests {
         assert_eq!(
             tern_holds(&skiff),
             ["early", "sak9fz"],
-            "a presence answering to a session living here or on osprey isn't kept"
+            "a presence answering to a session living here, woken here or on osprey isn't kept"
         );
         assert!(
             skiff.message(&as_here).is_none() && skiff.message(&as_osprey).is_none(),
