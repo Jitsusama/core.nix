@@ -879,10 +879,10 @@ fn the_taints_file_keeps_work_off_a_machine_till_its_line_goes() {
     let taints = dir.path().join("vias-taints");
     fs::write(&taints, "harbour unshown not yet shown\n").expect("written");
     fs::set_permissions(&taints, fs::Permissions::from_mode(0o644)).expect("set");
-    let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
-    let harbour = Program::parse("/usr/bin/lend:harbour-1").expect("a --via");
+    // The node's book is kept in the test's folder, so nothing it writes
+    // lands elsewhere; the taint finds harbour by the name it says alone.
     let mut given = bare("/nowhere/steer".into(), None);
-    given.book = book.clone();
+    given.book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
     given.demand = demand::Given {
         taints: Some(taints.clone()),
         ..demand::Given::default()
@@ -898,7 +898,6 @@ fn the_taints_file_keeps_work_off_a_machine_till_its_line_goes() {
         given,
         to_dial,
     );
-    harbour.named.set("harbour".to_owned()).expect("named once");
     shared
         .store
         .put_machine(&claiming("harbour", &["basin"]))
@@ -980,6 +979,15 @@ async fn no_machine_is_made_while_the_taints_file_was_never_read() {
             "it says the taints file holds it: {why}"
         );
     }
+    fs::set_permissions(&taints, fs::Permissions::from_mode(0o644)).expect("set");
+    let why = shared
+        .start_on_free(start(), "nowhere".to_owned(), None)
+        .await
+        .expect_err("nothing offers a machine to make");
+    assert!(
+        !why.contains("the taints file"),
+        "read at last, makes go on as before: {why}"
+    );
 }
 
 /// A way in to wren, whose far end says its hello, that it holds nothing,

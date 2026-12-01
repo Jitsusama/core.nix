@@ -1136,10 +1136,55 @@ mod tests {
             "no machine takes work while it can't be read"
         );
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
-        assert!(refused(&demand), "read at last, what it lifts waits a read");
         assert!(
             !refused(&demand),
-            "read unchanged, only what it names is held"
+            "read at last, only what it names is held, as it said nothing to lift"
+        );
+        assert_eq!(
+            demand.tainted().keys().collect::<Vec<_>>(),
+            ["wren"],
+            "and what it names is"
+        );
+    }
+
+    // A taints file a tool writes afresh at each read, as with a header
+    // saying when, was never read the same twice, so no taint ever lifted.
+    #[test]
+    fn a_taint_lifts_once_two_reads_running_lack_it_whatever_else_changed() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("vias-taints");
+        std::fs::write(&file, "# at 1\nwren unshown\nskiff unshown\n").expect("written");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
+        let demand = Demand::of(
+            Given {
+                taints: Some(file.clone()),
+                ..Given::default()
+            },
+            "work",
+        );
+        let held = || demand.tainted().into_keys().collect::<Vec<_>>();
+        assert_eq!(held(), ["skiff", "wren"]);
+
+        std::fs::write(&file, "# at 2\nskiff unshown\n").expect("written");
+        assert_eq!(
+            held(),
+            ["skiff", "wren"],
+            "lacking it at one read only, it may be a write caught part-way"
+        );
+        std::fs::write(&file, "# at 3\nwren unshown\nskiff unshown\n").expect("written");
+        assert_eq!(held(), ["skiff", "wren"]);
+        std::fs::write(&file, "# at 4\nskiff unshown\n").expect("written");
+        assert_eq!(
+            held(),
+            ["skiff", "wren"],
+            "given again between, it starts over"
+        );
+        std::fs::write(&file, "# at 5\nskiff unshown\n").expect("written");
+        assert_eq!(
+            held(),
+            ["skiff"],
+            "lacking it two reads running, it lifts, though the rest changed"
         );
     }
 
