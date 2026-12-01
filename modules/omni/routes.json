@@ -105,7 +105,7 @@
             {
               "name": "list",
               "runs": ["mycelium", "messages"],
-              "about": "the latest messages; flumen watch follows them"
+              "about": "the latest messages; flumen watch goes on past them"
             },
             {
               "name": "new",
@@ -506,7 +506,7 @@
             {
               "name": "watch",
               "runs": ["mycelium", "watch"],
-              "about": "what the node says, as it says it, after the latest messages"
+              "about": "the latest messages, then what the node says as it says it"
             },
             { "name": "span", "runs": ["collector", "spans"], "about": "the spans collected" },
             { "name": "trace", "runs": ["collector", "traces"], "about": "the traces collected" }

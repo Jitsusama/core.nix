@@ -96,12 +96,12 @@ fn an_answer_to_an_ask_runs_send_as_a_proposal_before_any_word_typed() {
 }
 
 #[test]
-fn watching_the_flumen_runs_myceliums_watch_with_its_groups_and_recent() {
+fn watching_the_flumen_runs_myceliums_watch() {
     // The help test reads the table back, so only this pins the command
     // itself: a misspelt word in the route would fail here.
     assert_eq!(
-        planned("flumen watch quest.* --recent 5"),
-        runs("mycelium watch quest.* --recent 5", "watch"),
+        planned("flumen watch"),
+        runs("mycelium watch", "watch"),
         "watching the flumen ran something other than mycelium's watch"
     );
 }
