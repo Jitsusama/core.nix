@@ -219,6 +219,12 @@ let
       monospaced face, ${cfg.font.mono.family}, isn't one of them.
     '');
 
+  # What the web's cut of Monaspace is called. Monaspace's licence reserves
+  # its name, and a cut is a Modified Version, so the cut can't carry it: its
+  # font files and every name a sheet gives it say this instead, and its
+  # copyright and licence records stay as released (fonts.py).
+  cutMono = "Site Mono";
+
   # Latin, its punctuation, and the arrows, boxes, shapes and checks marks and
   # tables draw with.
   unicodes = lib.concatStringsSep "," [
@@ -242,17 +248,21 @@ let
     "U+2717"
   ];
 
-  # Each file, the face it's cut from and the axes pinned. Monaspace keeps
-  # its weights and loses its widths, and its slant is cut in two at the
-  # ends, so a page that sets no slanted code never fetches the second.
+  # Each file, the face it's cut from, the axes pinned and the name it's
+  # given, where its licence reserves the one it had. Monaspace keeps its
+  # weights and loses its widths, and its slant is cut in two at the ends,
+  # so a page that sets no slanted code never fetches the second. Fraunces'
+  # licence reserves no name, so it keeps its own.
   fonts = {
     "fraunces.woff2" = {
       source = "${pkgs.fraunces}/share/fonts/truetype/Fraunces[SOFT,WONK,opsz,wght].ttf";
       pins = [ ];
+      renames = [ ];
     };
     "fraunces-italic.woff2" = {
       source = "${pkgs.fraunces}/share/fonts/truetype/Fraunces-Italic[SOFT,WONK,opsz,wght].ttf";
       pins = [ ];
+      renames = [ ];
     };
     "monaspace.woff2" = {
       source = "${pkgs.monaspace}/share/fonts/truetype/Monaspace ${mono} Var.ttf";
@@ -260,6 +270,7 @@ let
         "wdth=100"
         "slnt=0"
       ];
+      renames = [ "--rename=Monaspace ${mono}=${cutMono}" ];
     };
     "monaspace-italic.woff2" = {
       source = "${pkgs.monaspace}/share/fonts/truetype/Monaspace ${mono} Var.ttf";
@@ -267,6 +278,7 @@ let
         "wdth=100"
         "slnt=-11"
       ];
+      renames = [ "--rename=Monaspace ${mono}=${cutMono}" ];
     };
   };
 
@@ -298,7 +310,7 @@ let
     }
 
     @font-face {
-      font-family: "Monaspace ${mono}";
+      font-family: "${cutMono}";
       font-style: normal;
       font-weight: 200 800;
       font-display: swap;
@@ -306,7 +318,7 @@ let
     }
 
     @font-face {
-      font-family: "Monaspace ${mono}";
+      font-family: "${cutMono}";
       font-style: italic;
       font-weight: 200 800;
       font-display: swap;
@@ -323,7 +335,7 @@ let
     }
 
     @font-face {
-      font-family: "Monaspace Stand-in";
+      font-family: "${cutMono} Stand-in";
       src: local("Courier New"), local("Liberation Mono"), local("Cousine");
       size-adjust: 103.3%;
       ascent-override: 91.5%;
@@ -352,7 +364,7 @@ let
       --tint: var(--action);
 
       --serif: "${serif}", "${serif} Stand-in", serif;
-      --mono: "Monaspace ${mono}", "Monaspace Stand-in", ui-monospace, monospace;
+      --mono: "${cutMono}", "${cutMono} Stand-in", ui-monospace, monospace;
       --mono-features: ${
         lib.concatMapStringsSep ", " (feature: ''"${feature}"'') ([ "calt" ] ++ cfg.font.mono.features)
       };
@@ -398,7 +410,7 @@ pkgs.runCommandLocal "web-kit"
     ${lib.concatStrings (
       lib.mapAttrsToList (file: font: ''
         ${python}/bin/python3 ${./fonts.py} ${lib.escapeShellArg font.source} $out/fonts/${file} \
-          ${unicodes} ${lib.escapeShellArgs font.pins}
+          ${unicodes} ${lib.escapeShellArgs (font.renames ++ font.pins)}
       '') fonts
     )}
   ''

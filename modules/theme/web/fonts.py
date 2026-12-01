@@ -8,7 +8,14 @@ and arrows and box drawing among them, with every OpenType feature kept,
 since the theme turns many on; and any axis the web never moves is pinned,
 such as Monaspace's width.
 
-usage: fonts.py <font> <out.woff2> <unicodes> [<tag=value>...]
+A cut is a Modified Version under the SIL Open Font License, which may not
+carry a Reserved Font Name. So a face whose licence reserves its name is
+renamed, given as --rename=OLD=NEW: every name record that spells OLD,
+with or without its spaces, or OLD's first word alone, spells NEW instead,
+but for the copyright, the trademark, the makers and the licence, which
+stay as released.
+
+usage: fonts.py <font> <out.woff2> <unicodes> [--rename=OLD=NEW] [<tag=value>...]
 """
 
 import io
@@ -17,6 +24,39 @@ import sys
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
+
+# The name records a rename leaves as released: the copyright, the
+# trademark, the makers and their addresses, and the licence.
+KEPT = {0, 7, 8, 9, 10, 11, 12, 13, 14}
+
+
+def renamed(font: TTFont, old: str, new: str) -> None:
+    """Spell new for old in every name record but the kept ones.
+
+    Refuses a font whose family isn't old, since the rename would miss it,
+    or one that would still spell old outside the kept records.
+    """
+    family = font["name"].getDebugName(16) or font["name"].getDebugName(1) or ""
+    if old not in family:
+        sys.exit(f"its family is {family!r}, not {old!r}, so the rename would miss it")
+    root = old.split(maxsplit=1)[0]
+    # The whole name, then its PostScript spelling, then the bare family a
+    # sample line may use.
+    spellings = [(old, new), (old.replace(" ", ""), new.replace(" ", "")), (root, new)]
+    for record in font["name"].names:
+        if record.nameID in KEPT:
+            continue
+        text = record.toUnicode()
+        for was, now in spellings:
+            text = text.replace(was, now)
+        record.string = text
+    left = [
+        record.nameID
+        for record in font["name"].names
+        if record.nameID not in KEPT and root in record.toUnicode()
+    ]
+    if left:
+        sys.exit(f"still named {root} in name records {sorted(set(left))}")
 
 
 def pinned(axes: list[str]) -> dict[str, float]:
@@ -30,7 +70,9 @@ def pinned(axes: list[str]) -> dict[str, float]:
 
 def main() -> None:
     """Pin the axes named, cut the font to the characters given, and write it."""
-    source, out, unicodes, *axes = sys.argv[1:]
+    source, out, unicodes, *rest = sys.argv[1:]
+    renames = [arg.removeprefix("--rename=") for arg in rest if arg.startswith("--rename=")]
+    axes = [arg for arg in rest if not arg.startswith("--rename=")]
     options = subset.Options()
     options.layout_features = ["*"]
     options.flavor = "woff2"
@@ -52,6 +94,9 @@ def main() -> None:
     cutter = subset.Subsetter(options)
     cutter.populate(unicodes=subset.parse_unicodes(unicodes))
     cutter.subset(font)
+    for rename in renames:
+        old, new = rename.split("=")
+        renamed(font, old, new)
     subset.save_font(font, out, options)
 
 

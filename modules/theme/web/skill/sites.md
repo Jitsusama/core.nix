@@ -277,7 +277,9 @@ label put all three on most of them.
   it wherever its world says so (its own scale, its own masthead, its own
   rows), and keeps its focus ring, skip link and reduced-motion rules.
 - `fonts/` holds Fraunces upright and italic and the theme's Monaspace, cut to
-  what a page in English uses: about 125, 150 and 60 KB.
+  what a page in English uses: about 125, 150 and 60 KB. The cut is named
+  Site Mono, since Monaspace's licence reserves its name for the faces as
+  released; `--mono` names it, so a site never spells either.
 
 A site names properties, never a value. Where it needs one the kit lacks,
 derive it from the colours (`color-mix()` of two) and say why in a
