@@ -700,8 +700,7 @@ const COPYING: u32 = 3;
 /// kernel or a browser says something every few seconds.
 const PATIENT_MOST: u32 = 5;
 
-/// The piece nix last said it started building, and where, as
-/// `system::built_where` names it.
+/// The piece nix last said it started building, and where.
 fn building_now(said: &str) -> Option<String> {
     said.lines()
         .rev()
@@ -709,10 +708,8 @@ fn building_now(said: &str) -> Option<String> {
         .and_then(system::built_where)
 }
 
-/// What's said each time a quiet build runs on because its pieces work or
-/// may: the piece it's on, how long it has run and how long it has been
-/// quiet. On 1 December a Mac's build said nothing for 12 minutes, and
-/// nothing in the journal named the piece it was on.
+/// What a quiet build that runs on says: its piece, how long it has run
+/// and been quiet, as a Mac's 12 quiet minutes on 1 December never said.
 fn working_on(
     what: &str,
     piece: Option<&str>,
@@ -728,11 +725,8 @@ fn working_on(
         Pieces::Unseen => ", its builder saying nothing of it",
         Pieces::Worked | Pieces::Idle => "",
     };
-    format!(
-        "{what}: {piece}{seen}, {}s in, quiet {}s",
-        took.as_secs(),
-        quiet.as_secs()
-    )
+    let (took, quiet) = (took.as_secs(), quiet.as_secs());
+    format!("{what}: {piece}{seen}, {took}s in, quiet {quiet}s")
 }
 
 /// Whether a line is nix starting to copy a path back from a builder,

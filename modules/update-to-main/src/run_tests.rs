@@ -304,8 +304,8 @@ fn a_quiet_build_running_on_says_the_piece_it_is_on_and_for_how_long() {
         working_on(
             "building the system on the machine's builders",
             piece.as_deref(),
-            Duration::from_secs(1500),
-            Duration::from_secs(240),
+            Duration::from_mins(25),
+            Duration::from_mins(4),
             Pieces::Worked,
         ),
         "building the system on the machine's builders: building linux-6.12 on \
