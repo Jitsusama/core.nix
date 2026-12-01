@@ -110,7 +110,7 @@ impl Following {
             let (lines, next) = match steer::lines_from(&path, *from) {
                 Ok(read) => read,
                 Err(error) => {
-                    eprintln!("reading the talk {id} for {address}: {error}");
+                    said!("reading the talk {id} for {address}: {error}");
                     return true;
                 }
             };

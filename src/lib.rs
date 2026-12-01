@@ -62,6 +62,7 @@
 //! - [`machines`]: the realm's machines and builders as a person reads
 //!   them in a terminal
 //! - [`watching`]: watches of folders that hear only what changes them
+//! - [`lines`]: the lines a node says in its log, which a test reads
 //! - [`client`]: a client of the socket
 //! - [`health`]: how a realm's network stands, for a daily read
 //! - [`timings`]: how long each carry, resume and fork took, step by
@@ -80,6 +81,20 @@
 //! - [`murmur`]: what this machine's cells murmured in the quests' webs,
 //!   served as records
 //! - [`web`]: a quest's shared space of murmurs and ties, one log folded
+
+/// Says a line in the log as `eprintln!` would, with each control and
+/// format character escaped as [`crate::declared::controls_escaped`] does,
+/// through [`lines`], which a test reads. Most lines quote what another
+/// machine or a worker sent (a machine's name, a quest id, a file's key, a
+/// session id), so those words can't start a line that reads as this
+/// node's own or turn the rest. Text already escaped is said as it is.
+/// Defined before the modules below, it reaches each of them without a
+/// `use`.
+macro_rules! said {
+    ($($line:tt)*) => {
+        $crate::lines::say(&$crate::declared::controls_escaped(&format!($($line)*)))
+    };
+}
 
 pub mod awake;
 pub mod balance;
@@ -104,6 +119,7 @@ pub mod hold;
 pub mod hosted_attach;
 pub mod install;
 pub mod lend;
+pub mod lines;
 pub mod link;
 pub mod machines;
 pub mod made;

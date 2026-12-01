@@ -300,7 +300,7 @@ pub async fn to_link<R, W>(
                         Ok(_) => said_why = None,
                         Err(why) if said_why.as_ref() == Some(&why) => {}
                         Err(why) => {
-                            eprintln!("what {machine} handed this machine isn't taken: {why}");
+                            said!("what {machine} handed this machine isn't taken: {why}");
                             said_why = Some(why);
                         }
                     },
@@ -383,9 +383,7 @@ pub(super) fn from_node(
             if let Err(error) = carried {
                 let why = error.to_string();
                 if said.as_ref() != Some(&why) {
-                    eprintln!(
-                        "mycelium: this link can't carry its node's asks of {machine}: {why}"
-                    );
+                    said!("mycelium: this link can't carry its node's asks of {machine}: {why}");
                     said = Some(why);
                 }
             }
