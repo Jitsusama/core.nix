@@ -74,6 +74,30 @@ fn work_waiting_on_work_is_no_trouble() {
 
 /// A snapshot at `at` with io.cost pacing `device`, `usage_us` used, and
 /// that drive's `reads` and `read_ms`.
+#[test]
+fn a_window_keeps_his_own_apps_stall_beside_the_slices_only_with_app_read() {
+    let ends = |at: f64, probe: u64| {
+        let mut s = snapshot(at, &[("app", group(probe, 0, 0))], 0, 0);
+        s.apps
+            .insert("call-under-load.service".into(), group(probe, 0, 0));
+        s
+    };
+    // The test call waits 0.6 s of ten, and it is all the slice waited.
+    let w = between(&ends(0.0, 0), &ends(10.0, 600_000), quiet_niri(), 1, "sys");
+    assert_eq!(
+        (w.stalls["app"].cpu_some, w.stalls[his::APPS].cpu_some),
+        (6.0, 0.0),
+        "his own apps' stall wasn't kept beside the slice's, or held the test call's"
+    );
+    let unread = snapshot(10.0, &[], 0, 0);
+    assert!(
+        !between(&snapshot(0.0, &[], 0, 0), &unread, quiet_niri(), 1, "sys")
+            .stalls
+            .contains_key(his::APPS),
+        "his own apps' stall was kept with app.slice unread"
+    );
+}
+
 fn on_the_drive(at: f64, device: &str, usage_us: u64, reads: u64, read_ms: u64) -> Snapshot {
     Snapshot {
         at,
