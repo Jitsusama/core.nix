@@ -218,6 +218,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn each_way_in_ssh_names_refuses() {
+        for ways in [
+            "publickey",
+            "publickey,password",
+            "publickey,keyboard-interactive",
+            "gssapi-keyex,gssapi-with-mic,hostbased",
+            "publickey-hostbound-v00@openssh.com",
+        ] {
+            let line = format!("joel@kestrel.local: Permission denied ({ways}).");
+            assert!(refuses(&line), "SSH refusing its ways in: {line}");
+        }
+        for not_ssh in [
+            "Permission denied (os error 13)",
+            "Permission denied ()",
+            "Permission denied (publickey",
+        ] {
+            assert!(!refuses(not_ssh), "not SSH refusing a key: {not_ssh}");
+        }
+    }
+
     #[tokio::test]
     async fn what_was_said_comes_back_escaped() {
         assert_eq!(
