@@ -270,13 +270,20 @@ impl Speaker {
     fn run(&self, source: Source, arguments: Vec<OsString>) -> Result<(), String> {
         let (said, words) = self.heard_run(source, arguments);
         if let Some(words) = words {
-            eprintln!(
-                "<4>{} said, saying the {} receptor: {words}",
-                self.program.display(),
-                source.word()
-            );
+            eprintln!("{}", self.logged(source, &words));
         }
         said
+    }
+
+    /// The line `words` are logged as for `source`: a warning, as the
+    /// journal reads `<4>`, naming mycelium's program and the source, so
+    /// a refusal is found by either.
+    fn logged(&self, source: Source, words: &str) -> String {
+        format!(
+            "<4>{} said, saying the {} receptor: {words}",
+            self.program.display(),
+            source.word()
+        )
     }
 
     /// Runs mycelium for `source` with `arguments`, given one by one,
@@ -449,14 +456,20 @@ fn heard(said: &Said) -> String {
 
 /// `kept` as one line of words for a log, any bytes that aren't UTF-8
 /// replaced, each run of white space one space, and every other control
-/// character and mark that reorders or hides text dropped, so nothing
-/// mycelium writes can move a terminal reading the log, disguise what it
-/// says, or start a line the journal reads as a priority.
+/// character and mark that reorders, hides or shows as nothing dropped,
+/// so nothing mycelium writes can move a terminal reading the log,
+/// disguise what it says, or start a line the journal reads as a priority.
 fn plain(kept: &[u8]) -> String {
     let hidden = |letter: char| {
         matches!(letter, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}')
             || matches!(letter, '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{061c}')
             || matches!(letter, '\u{e0000}'..='\u{e007f}')
+            // A soft hyphen, a grapheme joiner, the Mongolian vowel
+            // separator, Hangul's fillers and the interlinear annotation
+            // marks each show as nothing, or a blank, where a terminal
+            // draws them.
+            || matches!(letter, '\u{ad}' | '\u{34f}' | '\u{180e}' | '\u{115f}' | '\u{1160}')
+            || matches!(letter, '\u{3164}' | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}')
     };
     let words: String = String::from_utf8_lossy(kept)
         .chars()

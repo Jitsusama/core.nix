@@ -707,6 +707,15 @@ fn each_source_s_failure_is_logged_once_until_its_words_exit_or_answer_change() 
 }
 
 #[test]
+fn mycelium_s_words_are_logged_as_a_warning_naming_its_program_and_the_source() {
+    assert_eq!(
+        speaker().logged(Source::Calendar, "no node"),
+        format!("<4>{MYCELIUM} said, saying the calendar receptor: no node"),
+        "mycelium's words weren't logged at the journal's warning, with its program and source"
+    );
+}
+
+#[test]
 fn mycelium_s_words_are_logged_as_one_plain_line() {
     assert_eq!(
         plain(
@@ -718,6 +727,17 @@ fn mycelium_s_words_are_logged_as_one_plain_line() {
         ),
         "refused: [31mno node <0>gone 2Jdahs",
         "mycelium's words kept a control character, a hiding mark or a line break"
+    );
+    assert_eq!(
+        plain(
+            concat!(
+                "no\u{ad}de\u{34f} re\u{180e}fused\u{115f}\u{1160}\u{3164}\u{ffa0}",
+                " \u{fff9}gone\u{fffa}\u{fffb}"
+            )
+            .as_bytes()
+        ),
+        "node refused gone",
+        "mycelium's words kept a mark a terminal shows as nothing or a blank"
     );
     assert_eq!(
         plain(b"cut at \xe2\x80"),
