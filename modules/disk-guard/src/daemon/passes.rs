@@ -10,10 +10,11 @@ use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked};
 use crate::filesystem::Filesystem;
 use crate::host::{FRESH, Reclaim, Scan};
-use crate::journal::{Journaled, Line};
+use crate::journal::{Journal, Journaled, Line};
 use crate::pace::{Monotonic, Pacer, Probe};
 use crate::pass::{End, Goal, Learned, pass};
 use crate::pool::pool;
+use crate::state::Memory;
 use crate::survey::Offer;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -103,6 +104,44 @@ pub(super) fn survey_spacing(seconds: f64) -> f64 {
         return 0.0;
     }
     (SURVEY_SPACING * seconds).min(SURVEY_SPACING_LONGEST)
+}
+
+/// Keeps in `memory` the emptied rest `watched` has just been given, its
+/// end on the wall clock from `at` and its length, or forgets one when it
+/// has none, so a restart rests the disk for what's left and no longer.
+/// When `ripens` says one began, whether it waits for what ripens, its
+/// line goes in `journal`; a failed write is only said, as the rest holds
+/// all the same.
+fn keep_emptied(
+    memory: &mut Memory,
+    journal: &mut Journal,
+    watched: &Watched,
+    ripens: Option<bool>,
+    at: f64,
+) {
+    let Some(rest) = watched.rest.filter(|rest| rest.emptied) else {
+        memory.emptied.remove(&watched.path);
+        memory.emptied_for.remove(&watched.path);
+        return;
+    };
+    memory
+        .emptied
+        .insert(watched.path.clone(), at + rest.seconds);
+    memory
+        .emptied_for
+        .insert(watched.path.clone(), rest.seconds);
+    let Some(ripens) = ripens else {
+        return;
+    };
+    let line = Line::Rest {
+        at,
+        path: watched.path.clone(),
+        seconds: rest.seconds,
+        ripens,
+    };
+    if let Err(error) = journal.write(&line) {
+        say!("disk-guard: journalling an emptied disk's rest: {error}");
+    }
 }
 
 /// Ends `watched`'s rest once it reads healthy, and forgets the emptied
@@ -499,15 +538,11 @@ impl Guard {
                     && watched.band == Band::Filling;
                 let ripens = (fell_short && emptied)
                     .then(|| emptied_rest(&ripening, band, since, &self.memory.learned));
+                let doubled = watched.rest.map_or(FIRST_REST, |rest| {
+                    (rest.seconds * 2.0).min(longest_rest(band))
+                });
                 watched.rest = fell_short.then(|| {
-                    let seconds = ripens.map_or_else(
-                        || {
-                            watched.rest.map_or(FIRST_REST, |rest| {
-                                (rest.seconds * 2.0).min(longest_rest(band))
-                            })
-                        },
-                        |(seconds, _)| seconds,
-                    );
+                    let seconds = ripens.map_or(doubled, |(seconds, _)| seconds);
                     Rest {
                         until: ended + seconds,
                         seconds,
@@ -517,27 +552,13 @@ impl Guard {
                         emptied,
                     }
                 });
-                if let Some(rest) = watched.rest.filter(|rest| rest.emptied) {
-                    let until = tick.wall + since + rest.seconds;
-                    self.memory.emptied.insert(watched.path.clone(), until);
-                    self.memory
-                        .emptied_for
-                        .insert(watched.path.clone(), rest.seconds);
-                } else {
-                    self.memory.emptied.remove(&watched.path);
-                    self.memory.emptied_for.remove(&watched.path);
-                }
-                let rested = ripens.map(|(seconds, ripens)| Line::Rest {
-                    at: tick.wall + since,
-                    path: watched.path.clone(),
-                    seconds,
-                    ripens,
-                });
-                if let Some(line) = rested
-                    && let Err(error) = self.journal.write(&line)
-                {
-                    say!("disk-guard: journalling an emptied disk's rest: {error}");
-                }
+                keep_emptied(
+                    &mut self.memory,
+                    &mut self.journal,
+                    watched,
+                    ripens.map(|(_, ripens)| ripens),
+                    tick.wall + since,
+                );
             }
         }
         Ok(())
