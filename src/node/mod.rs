@@ -2025,13 +2025,17 @@ async fn keep_linked(
             }
             Err(error) => (Err(error), None),
         };
-        if let Some(refused::Said::TurnedAway(why)) = said {
+        // A way in turns this machine away before any link comes up, so
+        // only one that brought none up refuses: once one did, what is
+        // said may be the far machine's own words, quoting anything.
+        let unheard = matches!(&ended, Err(error) if link::closed_unheard(error));
+        if let Some(refused::Said::TurnedAway(why)) = said.as_ref().filter(|_| unheard) {
             eprintln!(
                 "{} turned this machine away ({why}), so it isn't dialled again {}",
                 dial.describe(),
                 until_withdrawn(&refusals, &words),
             );
-            if let Err(error) = refusals.remember(&words, &why) {
+            if let Err(error) = refusals.remember(&words, why) {
                 eprintln!("its refusal isn't remembered past this node: {error}");
             }
             refusals.withdrawn(&words).await;
@@ -2045,7 +2049,6 @@ async fn keep_linked(
         // way in that brought no link up says it: once one did, what is
         // said may be the machine's own, which can't let itself go.
         if let Some(refused::Said::Gone(why)) = said {
-            let unheard = matches!(&ended, Err(error) if link::closed_unheard(error));
             if ends_when_gone && unheard {
                 return Linked::Gone(why);
             }
