@@ -259,8 +259,7 @@ mod tests {
 
     // A send goes to a unit of its own, collected, in the train's slice and
     // the user's manager, that the train doesn't wait for, and the record
-    // names the unit; a unit that can't be started leaves the telling kept
-    // as not handed, with nothing sent from the landing.
+    // names the unit.
     #[test]
     fn a_telling_is_handed_to_a_unit_of_its_own_or_kept_as_not_handed() {
         let root = super::super::tests::root("told-handed");
@@ -310,31 +309,47 @@ mod tests {
             send_words(&["mycelium"], "cgfuht", "landed"),
             "the unit wasn't given the send"
         );
-        // A mycelium that would leave a mark, so a telling no unit took is
-        // seen to send nothing from the landing.
+        let lines = kept(&root);
+        assert!(
+            lines.len() == 2 && lines[0]["unit"] == unit.as_str() && lines[0]["handed"] == true,
+            "a handed send didn't name its unit: {lines:?}"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // A unit that can't be started leaves the telling kept as not handed,
+    // with nothing sent from the landing, then or a little after, as a
+    // send spawned there would be.
+    #[test]
+    fn a_telling_no_unit_took_sends_nothing_from_the_landing() {
+        let root = super::super::tests::root("told-not-handed");
+        std::fs::create_dir_all(folder(&root)).unwrap();
         let mark = root.join("sent-here");
         let mycelium = root.join("mycelium");
         std::fs::write(&mycelium, format!("touch '{}'\n", mark.display())).unwrap();
         let marking = mycelium.to_string_lossy();
-        tell_with(
-            &root,
-            &["/bin/false"],
-            &["/bin/sh", &marking],
-            Some("ncfyok"),
-            "fell",
-        );
+        let program = ["/bin/sh", &*marking];
+        // The send's own words leave the mark when they run, so its absence
+        // below says they didn't.
+        let words = send_words(&program, "ncfyok", "fell");
+        let ran = Command::new(&words[0]).args(&words[1..]).status().unwrap();
         assert!(
-            !mark.exists(),
-            "a telling no unit took was sent from the landing"
+            ran.success() && mark.exists(),
+            "the send's words left no mark when run"
         );
+        std::fs::remove_file(&mark).unwrap();
+        tell_with(&root, &["/bin/false"], &program, Some("ncfyok"), "fell");
+        for _ in 0..10 {
+            assert!(
+                !mark.exists(),
+                "a telling no unit took was sent from the landing"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         let lines = kept(&root);
         assert!(
-            lines.len() == 3
-                && lines[0]["unit"] == unit.as_str()
-                && lines[0]["handed"] == true
-                && lines[2]["handed"] == false
-                && lines[2]["to"] == "ncfyok",
-            "a handed send didn't name its unit, or one no unit took wasn't kept as such: {lines:?}"
+            lines.len() == 1 && lines[0]["handed"] == false && lines[0]["to"] == "ncfyok",
+            "a telling no unit took wasn't kept as such: {lines:?}"
         );
         std::fs::remove_dir_all(&root).unwrap();
     }

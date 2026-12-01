@@ -150,45 +150,46 @@ fn the_budget_leaves_an_excused_failures_log() {
 }
 
 // A test quarantined whole and broken outright has every run excused, so
-// only each check's newest few keep their logs past the budget.
+// only each check's newest few keep their logs past the budget. Two
+// checks' runs interleave, so a cap across every check, which would keep
+// only the newest few of all, fails here.
 #[test]
 fn the_budget_leaves_only_a_checks_newest_excused_logs() {
     let state = state("excused-few");
     let now = SystemTime::now();
-    let logs: Vec<PathBuf> = (1..=EXCUSED_KEPT + 1)
+    let checks = ["vm-a", "vm-b"];
+    let logs: Vec<Vec<PathBuf>> = (1..=EXCUSED_KEPT + 1)
         .map(|run| {
-            let log = log_aged(
-                &state,
-                now,
-                &format!("{run}{run}{run}{run}-vm-a-1.log"),
-                Duration::from_hours(48),
-                40,
-            );
-            state
-                .record(
-                    &run.to_string().repeat(40),
-                    "vm-a",
-                    Ran::Passed,
-                    Some(1),
-                    &log,
-                    40,
-                )
-                .expect("the run");
-            log
+            checks
+                .map(|check| {
+                    let log = log_aged(
+                        &state,
+                        now,
+                        &format!("{run}{run}{run}{run}-{check}-1.log"),
+                        Duration::from_hours(48),
+                        40,
+                    );
+                    let commit = run.to_string().repeat(40);
+                    state
+                        .record(&commit, check, Ran::Passed, Some(1), &log, 40)
+                        .expect("the run");
+                    log
+                })
+                .to_vec()
         })
         .collect();
     assert_eq!(
         state.age_out_logs(now, 0),
-        Aged { old: 0, over: 1 },
-        "not just the oldest excused run's log went for the budget"
+        Aged { old: 0, over: 2 },
+        "not just each check's oldest excused run's log went for the budget"
     );
     assert!(
-        !logs[0].exists(),
-        "an excused log past the newest {EXCUSED_KEPT} stayed"
+        logs[0].iter().all(|log| !log.exists()),
+        "an excused log past its check's newest {EXCUSED_KEPT} stayed"
     );
     assert!(
-        logs[1..].iter().all(|log| log.exists()),
-        "one of the newest {EXCUSED_KEPT} excused logs went"
+        logs[1..].iter().flatten().all(|log| log.exists()),
+        "one of a check's newest {EXCUSED_KEPT} excused logs went"
     );
 }
 

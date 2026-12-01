@@ -83,32 +83,55 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
         past(&rules).is_empty(),
         "a head moved by a rule beside a tests.rs no crate holds was read"
     );
-    // A head that adds the marker itself, a test left out of the patch
-    // id, can't make the code beside it a test.
-    git_in(&repo, &["checkout", "-q", &reviewed]);
-    fs::write(repo.join("planted/tests.rs"), "").unwrap();
-    fs::write(repo.join("planted/tests/lib.rs"), "one\ntwo\n").unwrap();
-    fs::write(repo.join("relay/src/near/tests.rs"), "mod x;\n").unwrap();
-    git_in(&repo, &["add", "."]);
-    git_in(&repo, &["commit", "-qm", "marked"]);
-    let marked = git_in(&repo, &["rev-parse", "HEAD"]);
+    a_head_adding_its_own_marker_is_refused(&repo, &reviewed, past);
+    each_path_is_taken_as_its_layout_says(&repo, (&base, &planted));
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+/// A head that adds the marker itself, a test left out of the patch id,
+/// can't make the code beside it a test: not beside planted code, which
+/// no crate holds, and not inside a crate, where only the rule that the
+/// marker stands at both commits refuses it. Each head moves by one
+/// marker alone, so each case fails without its own rule.
+fn a_head_adding_its_own_marker_is_refused(
+    repo: &Path,
+    reviewed: &str,
+    past: impl Fn(&str) -> Vec<String>,
+) {
+    let marked = |marker: &str, words: &str, beside: &str| {
+        git_in(repo, &["checkout", "-q", reviewed]);
+        fs::write(repo.join(marker), words).unwrap();
+        fs::write(repo.join(beside), "one\ntwo\n").unwrap();
+        git_in(repo, &["add", "."]);
+        git_in(repo, &["commit", "-qm", marker]);
+        git_in(repo, &["rev-parse", "HEAD"])
+    };
+    let planted = marked("planted/tests.rs", "", "planted/tests/lib.rs");
     assert!(
-        past(&marked).is_empty(),
+        past(&planted).is_empty(),
         "a head that added its own tests.rs beside planted code was read"
     );
     assert!(
-        !cargo_test(&repo, (&reviewed, &marked), "planted/tests/lib.rs"),
+        !cargo_test(repo, (reviewed, &planted), "planted/tests/lib.rs"),
         "a marker standing only at the later commit made code a test"
     );
-    // Inside a crate too, where only the marker's own commits tell: it
-    // stands for both once it's at both.
+    let near = marked(
+        "relay/src/near/tests.rs",
+        "mod x;\n",
+        "relay/src/near/tests/x.rs",
+    );
     assert!(
-        !cargo_test(&repo, (&reviewed, &marked), "relay/src/near/tests/x.rs")
-            && cargo_test(&repo, (&marked, &marked), "relay/src/near/tests/x.rs"),
+        past(&near).is_empty(),
+        "a head that added its own tests.rs inside a crate was read"
+    );
+    // It stands for both once it's at both, and at neither commit alone,
+    // the earlier included.
+    assert!(
+        !cargo_test(repo, (reviewed, &near), "relay/src/near/tests/x.rs")
+            && !cargo_test(repo, (&near, reviewed), "relay/src/near/tests/x.rs")
+            && cargo_test(repo, (&near, &near), "relay/src/near/tests/x.rs"),
         "a test module's marker in a crate counted at one commit, or not at both"
     );
-    each_path_is_taken_as_its_layout_says(&repo, (&base, &planted));
-    fs::remove_dir_all(&repo).unwrap();
 }
 
 /// Each path the repo at `repo` holds at both of `commits`, taken as a
