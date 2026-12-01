@@ -13,6 +13,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::time::Duration;
 
@@ -72,7 +73,15 @@ pub struct Drive {
 #[must_use]
 pub fn hour(folder: &Path, now: i64, keeps: bool) -> [Measure; 2] {
     let file = folder.join(KEPT);
-    let kept = fs::read_to_string(&file).unwrap_or_default();
+    let kept = match fs::read_to_string(&file) {
+        Ok(kept) => kept,
+        // None kept yet, as in the first hour: the day reads unread.
+        Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
+        Err(e) => {
+            eprintln!("cadence: reading the drives' kept reading: {e}");
+            String::new()
+        }
+    };
     let (measures, keep) = judged(read().as_deref(), &kept, now);
     if !keeps {
         return measures;
@@ -229,7 +238,8 @@ fn written(drives: &[Drive], readings: &[Reading], now: i64) -> Measure {
         };
         bytes += day;
     }
-    let hours = hours(now - then.at);
+    // Judged readings are 23 to 25 hours apart, well inside an i32.
+    let hours = f64::from(i32::try_from(now - then.at).unwrap_or(i32::MAX)) / 3600.0;
     Measure {
         behind: vec![format!(
             "{:.1} TB in the {hours:.1} hours since",
@@ -269,11 +279,6 @@ pub fn unread_alone(key: &str) -> bool {
 )]
 fn terabytes(bytes: u64) -> f64 {
     bytes as f64 / 1e12
-}
-
-#[expect(clippy::cast_precision_loss, reason = "a day's seconds")]
-fn hours(seconds: i64) -> f64 {
-    seconds as f64 / 3600.0
 }
 
 /// One hour's reading: when, and each drive's bytes written by serial.
