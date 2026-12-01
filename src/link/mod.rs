@@ -9733,12 +9733,12 @@ mod tests {
             .windows(2)
             .map(|pair| ((pair[1] - pair[0]).as_millis() + look / 2) / look)
             .collect();
-        // Each pass that gives up doubles the wait, in looks, up to the most;
-        // an unchanged wait would stay at two.
+        // Each pass that gives up doubles the wait, in looks, from two up to
+        // the most; an unchanged wait would stay at two.
         let most = u128::from(UNSETTLED_LOOKS_MOST);
         assert_eq!(
             waits,
-            [4, most, most, most],
+            [2, 4, most, most],
             "the waits between passes that gave up, in looks"
         );
     }
