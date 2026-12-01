@@ -37,7 +37,7 @@
   const hyphens = new RegExp(`[${dashes}]`, "gu");
   // A word of letters may open on a quote and hold an apostrophe, as "machine’s" does.
   // biome-ignore lint/performance/useTopLevelRegex: the probe is one expression, with no top level.
-  const letters = /^\p{P}*\p{L}+(?:['’]\p{L}+)*\p{P}*$/u;
+  const letters = /^\p{P}*\p{L}[\p{L}\p{M}]*(?:['’]\p{L}[\p{L}\p{M}]*)*\p{P}*$/u;
   const judged =
     "main h1, main h2, main h3, main h4, main p, main li, main figcaption, main dd, " +
     "main blockquote, h1, h2";
@@ -81,6 +81,18 @@
       .trim();
     // Cut by code point, so a character drawn from two units isn't halved.
     return Array.from(plain).slice(0, 40).join("");
+  };
+  // A word, field or picture set at no opacity inside the block draws
+  // nothing a reader sees, as a word shown on hover doesn't, so it keeps no
+  // word company. The block itself, or what holds it, waiting at 0 to fade
+  // in is another matter: its lines are set where they land.
+  const faded = (element, block) => {
+    for (let at = element; at !== null && at !== block; at = at.parentElement) {
+      if (Number.parseFloat(getComputedStyle(at).opacity) === 0) {
+        return true;
+      }
+    }
+    return false;
   };
   // An element drawn as its children alone, with display: contents, has no
   // box to be seen in, so what it holds is shown where its parent is.
@@ -184,6 +196,7 @@
       if (
         setIn(part, block) !== lone.box ||
         !shown(part) ||
+        faded(part, block) ||
         !named(part) ||
         part.closest("[aria-hidden='true']")
       ) {
@@ -227,6 +240,7 @@
       if (
         !box ||
         !shown(element) ||
+        faded(element, block) ||
         forEarsOnly(element) ||
         element.closest("pre, nav, [aria-hidden='true']") ||
         box.closest(judged) !== block

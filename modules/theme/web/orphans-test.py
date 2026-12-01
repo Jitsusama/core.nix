@@ -60,8 +60,11 @@ def named(tab: Page, body: str, word: str) -> str:
 
 
 def test_a_long_word_is_quoted_short_in_whole_characters(tab: Page) -> None:
-    """A word past 40 characters drawn from two units each is cut between characters."""
-    wide = "\U0001d431" * 45
+    """A word past 40 characters drawn from two units each is cut between characters.
+
+    One letter of one unit opens it, so a cut at 40 units would halve a character.
+    """
+    wide = "a" + "\U0001d431" * 45
     line = named(tab, f'<p>{row(*FIVE[:4])} <span class="w wide">{wide}</span></p>', wide[:40])
     # Half a character drawn from two units can't be written as UTF-8.
     assert line.encode("utf-8", "replace") == line.encode("utf-8", "surrogatepass"), line
@@ -248,6 +251,14 @@ def test_words_no_reader_sees_arent_counted(tab: Page) -> None:
     named(tab, f"<p>{row(*FIVE)} {inline}</p>", "alone")
     hidden = '<span style="visibility: hidden">ghost</span>'
     named(tab, f"<p>{row(*FIVE)} {hidden}</p>", "alone")
+
+
+def test_what_waits_at_no_opacity_inside_a_block_is_no_company(tab: Page) -> None:
+    """A word or field shown only on hover draws nothing beside the last word."""
+    ghost = '<span style="opacity: 0">ghost</span>'
+    named(tab, f"<p>{row(*FIVE)} {ghost}</p>", "alone")
+    field = '<input aria-label="Name" style="width: 120px; opacity: 0">'
+    named(tab, f"<p>{row(*FIVE[:4])} {field} <kbd>↵</kbd></p>", "↵")
 
 
 def test_a_block_a_nav_holds_or_kept_to_its_own_breaks_isnt_judged(tab: Page) -> None:
