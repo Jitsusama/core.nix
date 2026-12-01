@@ -61,7 +61,7 @@ use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
 use rustls::ServerConfig;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, UnixStream};
+use tokio::net::{TcpListener, TcpStream, UnixStream};
 use tokio::sync::Notify;
 use tokio_rustls::TlsAcceptor;
 
@@ -352,11 +352,17 @@ fn origin_on(listener: TcpListener, answering: Serves, tls: Tls) -> Origin {
                 silent.push(stream);
                 continue;
             }
-            if answering == Serves::AllEndingInResets {
+            // A connection let fall ends in a reset for an origin made to
+            // end them so, and otherwise in a close the relay reads as one,
+            // through a second handle on its socket.
+            let beneath = if answering == Serves::AllEndingInResets {
                 socket2::SockRef::from(&stream)
                     .set_linger(Some(Duration::ZERO))
                     .expect("a connection that ends in a reset");
-            }
+                None
+            } else {
+                Some(beside(&stream))
+            };
             let acceptor = acceptor.clone();
             let finished = Arc::clone(&finished);
             let served = Served {
@@ -384,7 +390,11 @@ fn origin_on(listener: TcpListener, answering: Serves, tls: Tls) -> Origin {
                         connection.as_mut().graceful_shutdown();
                         let _ = connection.await;
                     }
-                    () = gone.notified() => {}
+                    () = gone.notified() => {
+                        if let Some(beneath) = beneath {
+                            falls_quietly(beneath).await;
+                        }
+                    }
                 }
                 finished.fetch_add(1, Ordering::SeqCst);
             });
@@ -400,6 +410,31 @@ fn origin_on(listener: TcpListener, answering: Serves, tls: Tls) -> Origin {
         sent,
         _tls: tls,
     }
+}
+
+/// How long a connection let fall waits for the relay to close its side.
+const FALLS_WITHIN: Duration = Duration::from_secs(5);
+
+/// A second handle on `stream`'s socket, which keeps it open while the
+/// first is dropped.
+fn beside(stream: &TcpStream) -> TcpStream {
+    let socket = socket2::SockRef::from(stream)
+        .try_clone()
+        .expect("a second handle on the origin's socket");
+    TcpStream::from_std(socket.into()).expect("the second handle in tokio")
+}
+
+/// Lets a connection fall with no word but a close: shut for writing,
+/// then read out until the relay closes its side, since a socket closed
+/// with bytes unread sends a reset instead, which the relay takes for
+/// the tunnel's.
+async fn falls_quietly(mut beneath: TcpStream) {
+    let _ = beneath.shutdown().await;
+    let mut rest = [0; 4096];
+    let _ = tokio::time::timeout(FALLS_WITHIN, async {
+        while beneath.read(&mut rest).await.is_ok_and(|read| read > 0) {}
+    })
+    .await;
 }
 
 type Answer = http_body_util::combinators::BoxBody<Bytes, io::Error>;
