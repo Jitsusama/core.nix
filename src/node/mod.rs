@@ -14491,11 +14491,23 @@ mod tests {
         }
     }
 
-    /// A way in whose provider says its machine is gone each time, after
-    /// the far end said something of its own where `came_up`.
+    /// A way in whose program says `said` each time, by default that its
+    /// machine is gone, after the far end said something of its own where
+    /// `came_up`.
     struct Gone {
         dialled: mpsc::UnboundedSender<tokio::time::Instant>,
         came_up: bool,
+        said: refused::Said,
+    }
+
+    impl Gone {
+        fn new(dialled: mpsc::UnboundedSender<tokio::time::Instant>, came_up: bool) -> Self {
+            Self {
+                dialled,
+                came_up,
+                said: refused::Said::Gone("mycelium-gone: wren no longer exists".to_owned()),
+            }
+        }
     }
 
     impl Dial for Gone {
@@ -14530,11 +14542,8 @@ mod tests {
                 }
             });
             let mut connection = piped(near);
-            connection.said = Some(tokio::spawn(async {
-                Some(refused::Said::Gone(
-                    "mycelium-gone: wren no longer exists".to_owned(),
-                ))
-            }));
+            let said = self.said.clone();
+            connection.said = Some(tokio::spawn(async { Some(said) }));
             std::future::ready(Ok(connection))
         }
 
@@ -14572,10 +14581,7 @@ mod tests {
             machine: "skiff".to_owned(),
         };
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(Gone {
-                dialled,
-                came_up: false,
-            }),
+            Arc::new(Gone::new(dialled, false)),
             Memory::default(),
             membership,
             (None, starting, Refusals::default()),
@@ -14602,10 +14608,7 @@ mod tests {
         };
         let store = Memory::default();
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(Gone {
-                dialled,
-                came_up: true,
-            }),
+            Arc::new(Gone::new(dialled, true)),
             store.clone(),
             membership,
             (None, starting, Refusals::default()),
@@ -14623,6 +14626,47 @@ mod tests {
             store.admitted_at("wren").is_some(),
             "the link came up before the far end closed"
         );
+    }
+
+    #[tokio::test]
+    async fn a_refusal_said_once_the_link_came_up_isnt_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let refusals = Refusals {
+            folder: Some(dir.path().join("refused")),
+            look_every: Duration::from_millis(50),
+        };
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let store = Memory::default();
+        // The far node, once up, quotes words a refusal is known by.
+        let dial = Gone {
+            said: refused::Said::TurnedAway("plans/Permission denied (x).md".to_owned()),
+            ..Gone::new(dialled, true)
+        };
+        let words = dial.there(&[]);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(dial),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), refusals.clone()),
+            false,
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("a machine reached can't refuse its way in, so it is dialled again")
+            .expect("the link is kept");
+        keeping.abort();
+        assert!(
+            store.admitted_at("wren").is_some(),
+            "the link came up before the far end closed"
+        );
+        assert!(!refusals.stands(&words), "and no refusal is kept");
     }
 
     #[tokio::test]
