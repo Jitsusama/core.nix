@@ -741,9 +741,7 @@ async fn take_over(
     // one heard while the new build started, which it may have missed,
     // is passed on now. The store comes first, so a telling heard
     // between the two is passed on by one or both, and twice is the same.
-    if theirs(&args).is_some() {
-        coding.successor.store(pid, Ordering::SeqCst);
-    }
+    coding.handed_to(&args, pid);
     if let Some(plain) = coding.behind(&args, told.is_some()) {
         pass_on(pid, plain);
     }
@@ -886,6 +884,15 @@ fn theirs(args: &[&std::ffi::OsStr]) -> Option<bool> {
 }
 
 impl Coding {
+    /// Takes the build started with `args`, as `pid`, for the one each
+    /// telling heard from now is passed on to, unless its words hold no
+    /// `--coding`, as either telling ends a build from before them.
+    fn handed_to(&self, args: &[&std::ffi::OsStr], pid: u32) {
+        if theirs(args).is_some() {
+            self.successor.store(pid, Ordering::SeqCst);
+        }
+    }
+
     /// What a new build started with `args` is told of a telling, so a
     /// test's hour, on or off, holds across a switch: nothing while this
     /// relay does as its flags say, nor once the new build's `--coding`
@@ -1245,29 +1252,8 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 let _ = stop.try_send(());
             }
         });
-        // SIGUSR1 tells it to send each body as it came and SIGUSR2 to code
-        // plain ones again, so a test of what coding saves flips it with
-        // no restart. Heard before it says it listens, as their default
-        // would end it.
-        for (kind, plain) in [
-            (SignalKind::user_defined1(), true),
-            (SignalKind::user_defined2(), false),
-        ] {
-            let mut told = tokio::signal::unix::signal(kind).map_err(|why| {
-                Failure::new(Exit::Failed, "it couldn't hear what to code").because(why.to_string())
-            })?;
-            let (switch, successor) = (relay.plain(), Arc::clone(&successor));
-            tokio::spawn(async move {
-                while told.recv().await.is_some() {
-                    switch.set(plain);
-                    // Handed over, it's passed on, as `take_over` says.
-                    let pid = successor.load(Ordering::SeqCst);
-                    if pid != 0 {
-                        pass_on(pid, plain);
-                    }
-                }
-            });
-        }
+        // Heard before it says it listens, as their default would end it.
+        hear_tellings(&relay.plain(), &successor)?;
         // The relay handing over waits on this to make it the main process,
         // so it's said once every socket is answered and its stop heard.
         if taking_over {
@@ -1297,11 +1283,38 @@ fn main() -> ExitCode {
     })
 }
 
+/// Hears SIGUSR1, which tells it to send each body as it came, and SIGUSR2,
+/// to code plain ones again, so a test of what coding saves flips it with
+/// no restart; once it has handed over to `successor`, each is passed on.
+fn hear_tellings(switch: &Plain, successor: &Arc<AtomicU32>) -> Result<(), Failure> {
+    for (kind, plain) in [
+        (SignalKind::user_defined1(), true),
+        (SignalKind::user_defined2(), false),
+    ] {
+        let mut told = tokio::signal::unix::signal(kind).map_err(|why| {
+            Failure::new(Exit::Failed, "it couldn't hear what to code").because(why.to_string())
+        })?;
+        let (switch, successor) = (switch.clone(), Arc::clone(successor));
+        tokio::spawn(async move {
+            while told.recv().await.is_some() {
+                switch.set(plain);
+                // Handed over, it's passed on, as `take_over` says.
+                let pid = successor.load(Ordering::SeqCst);
+                if pid != 0 {
+                    pass_on(pid, plain);
+                }
+            }
+        });
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Coding, places};
     use model_relay::{Clocks, Origin, Relay, Roots};
     use std::ffi::OsStr;
+    use std::sync::Arc;
 
     /// What a relay codes whose `--coding` said `set_plain`, sending plain
     /// now as `now_plain` says.
@@ -1324,12 +1337,16 @@ mod tests {
     /// What such a relay tells a build its hand-over starts with `theirs`
     /// as the new build's `--coding`, or with none.
     fn told(set_plain: bool, now_plain: bool, theirs: Option<&str>) -> Option<[&'static str; 2]> {
-        let coding = coding(set_plain, now_plain);
+        coding(set_plain, now_plain).told_to(&words(theirs))
+    }
+
+    /// A new build's words, with `theirs` as its `--coding`, or with none.
+    fn words(theirs: Option<&str>) -> Vec<&OsStr> {
         let mut words = vec![OsStr::new("--origin"), OsStr::new("https://models.example")];
         if let Some(theirs) = theirs {
             words.extend([OsStr::new("--coding"), OsStr::new(theirs)]);
         }
-        coding.told_to(&words)
+        words
     }
 
     #[test]
@@ -1377,6 +1394,31 @@ mod tests {
         );
     }
 
+    /// A switch back to a generation from before the tellings starts a
+    /// build either telling would end, so none heard while it drains goes
+    /// to it, whatever this build's setting.
+    #[test]
+    fn only_a_new_build_with_a_word_for_coding_is_passed_tellings_on() {
+        const PID: u32 = 4242;
+        for (set_plain, theirs, expected) in [
+            (false, Some("on"), PID),
+            (false, Some("off"), PID),
+            (true, Some("off"), PID),
+            (false, None, 0),
+            (true, None, 0),
+        ] {
+            let coding = coding(set_plain, set_plain);
+            coding.handed_to(&words(theirs), PID);
+
+            assert_eq!(
+                coding.successor.load(std::sync::atomic::Ordering::SeqCst),
+                expected,
+                "a relay set plain {set_plain}, handing to a build whose --coding is \
+                 {theirs:?}, took the wrong build to pass tellings on to"
+            );
+        }
+    }
+
     #[test]
     fn a_telling_heard_while_the_new_build_started_is_passed_on_unless_its_setting_won() {
         // (its setting is plain, it sends plain once the new build is
@@ -1403,13 +1445,9 @@ mod tests {
             (true, false, None, false, None),
         ] {
             let coding = coding(set_plain, now_plain);
-            let mut words = vec![OsStr::new("--origin"), OsStr::new("https://models.example")];
-            if let Some(theirs) = theirs {
-                words.extend([OsStr::new("--coding"), OsStr::new(theirs)]);
-            }
 
             assert_eq!(
-                coding.behind(&words, told_at_start),
+                coding.behind(&words(theirs), told_at_start),
                 expected,
                 "a relay set plain {set_plain}, plain now {now_plain}, handing to a build \
                  whose --coding is {theirs:?}, told {told_at_start}, passed on the wrong thing"

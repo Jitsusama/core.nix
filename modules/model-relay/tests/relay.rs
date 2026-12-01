@@ -1374,6 +1374,18 @@ async fn coded_after_a_hand_over(
     signal: Option<&str>,
     new: &[&str],
 ) -> (bool, String) {
+    coded_after_handing(set, signal, new, None).await
+}
+
+/// As `coded_after_a_hand_over`, and when `draining` names a signal, holds
+/// a stream open across the hand-over, so the old build drains, and sends
+/// it that signal once it has handed over, as systemd still may.
+async fn coded_after_handing(
+    set: &[&str],
+    signal: Option<&str>,
+    new: &[&str],
+    draining: Option<&str>,
+) -> (bool, String) {
     let origin = origin().await;
     let host = origin.address.to_string();
     let (mut relay, control) =
@@ -1384,6 +1396,11 @@ async fn coded_after_a_hand_over(
         relay.signal(signal);
         asked_until(&relay.socket, &host, &origin, signal == "-USR2").await;
     }
+
+    let held = draining.map(|_| {
+        let (socket, host) = (relay.socket.clone(), host.clone());
+        tokio::spawn(async move { ask(&socket, request(&host, "/drip", b"")).await })
+    });
 
     let (handed, successor) = hand_over(
         &control,
@@ -1396,6 +1413,14 @@ async fn coded_after_a_hand_over(
     let Some(successor) = successor else {
         panic!("the hand-over wasn't taken: {}", said_of(&handed));
     };
+    if let (Some(signal), Some(_)) = (draining, &held) {
+        assert!(
+            relay.left().is_none(),
+            "the handing build left before it was told, though a stream held it"
+        );
+        relay.signal(signal);
+        asked_until(&relay.socket, &host, &origin, signal == "-USR2").await;
+    }
     let before = codings(&origin).len();
     let next = ask(&relay.socket, json(&host, "/echo", a_plain_body(4 * 1024))).await;
     assert_eq!(
@@ -1404,6 +1429,9 @@ async fn coded_after_a_hand_over(
         "the new build didn't carry the next ask"
     );
     let coded = codings(&origin).get(before).copied();
+    if let Some(held) = held {
+        held.abort();
+    }
     let left = relay.left_within(SAYS_WITHIN);
     assert!(
         left.is_some_and(|status| status.success()),
@@ -1544,54 +1572,26 @@ async fn a_hand_over_keeps_what_the_relay_was_told_to_code() {
 /// draining while it's told.
 #[tokio::test(flavor = "current_thread")]
 async fn a_telling_the_handing_build_hears_while_it_drains_reaches_the_new_one() {
-    let origin = origin().await;
-    let host = origin.address.to_string();
-    let (mut relay, control) = Relay::start_handing_with(
-        &format!("https://{host}"),
-        &origin.roots,
-        &["--coding", "on"],
-    );
-    asked_until(&relay.socket, &host, &origin, true).await;
-    let held = {
-        let (socket, host) = (relay.socket.clone(), host.clone());
-        tokio::spawn(async move { ask(&socket, request(&host, "/drip", b"")).await })
-    };
+    for (setting, signal, told) in [
+        ("on", "-USR1", "send each body as it came"),
+        ("off", "-USR2", "code plain bodies"),
+    ] {
+        let words = ["--coding", setting];
+        let (coded, said) = coded_after_handing(&words, None, &words, Some(signal)).await;
 
-    let (handed, successor) = hand_over(
-        &control,
-        &format!("https://{host}"),
-        &origin.roots,
-        &["--coding", "on"],
-        true,
-    )
-    .await;
-    let Some(successor) = successor else {
-        panic!("the hand-over wasn't taken: {}", said_of(&handed));
-    };
-    assert!(
-        relay.left().is_none(),
-        "the handing build left before it was told, though a stream held it"
-    );
-    relay.signal("-USR1");
-    asked_until(&relay.socket, &host, &origin, false).await;
-    relay.signal("-USR2");
-    asked_until(&relay.socket, &host, &origin, true).await;
-
-    held.abort();
-    let left = relay.left_within(SAYS_WITHIN);
-    assert!(
-        left.is_some_and(|status| status.success()),
-        "the relay handed over didn't leave cleanly: {left:?}"
-    );
-    drop(successor);
-    let said = relay.said();
-    assert!(
-        said.contains(
-            "told to send each body as it came as it handed over, so it tells the new build too"
-        ) && said
-            .contains("told to code plain bodies as it handed over, so it tells the new build too"),
-        "the handing build didn't say it passed on both tellings: {said}"
-    );
+        assert_eq!(
+            coded,
+            signal == "-USR2",
+            "the new build of a relay set {setting} didn't hear {signal} sent to the old one \
+             as it drained: {said}"
+        );
+        assert!(
+            said.contains(&format!(
+                "told to {told} as it handed over, so it tells the new build too"
+            )),
+            "the handing build didn't say it passed {signal} on: {said}"
+        );
+    }
 }
 
 #[tokio::test(flavor = "current_thread")]
