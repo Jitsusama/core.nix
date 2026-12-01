@@ -1981,6 +1981,23 @@ enum Linked {
     Gone(String),
 }
 
+/// The refusal a way in described as `described` said, where it counts:
+/// only one that brought no link up, `unheard`, refuses. Once one came
+/// up, it was the far machine's to say, so it is only told.
+fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) -> Option<&'a str> {
+    let Some(refused::Said::TurnedAway(why)) = said else {
+        return None;
+    };
+    if unheard {
+        return Some(why);
+    }
+    eprintln!(
+        "{described} said it turned this machine away ({why}), but its link came up, \
+         so that was said there and it is dialled again"
+    );
+    None
+}
+
 /// Keeps a link up for as long as the node runs, dialling again after each
 /// drop, carrying the quests shared and starts. A link whose way in turned
 /// this machine away waits until its refusal is withdrawn instead, logging
@@ -2027,13 +2044,17 @@ async fn keep_linked(
             }
             Err(error) => (Err(error), None),
         };
-        if let Some(refused::Said::TurnedAway(why)) = said {
+        // A way in turns this machine away before any link comes up, so
+        // only one that brought none up refuses: once one did, what is
+        // said may be the far machine's own words, quoting anything.
+        let unheard = matches!(&ended, Err(error) if link::closed_unheard(error));
+        if let Some(why) = refusal(&dial.describe(), said.as_ref(), unheard) {
             eprintln!(
                 "{} turned this machine away ({why}), so it isn't dialled again {}",
                 dial.describe(),
                 until_withdrawn(&refusals, &words),
             );
-            if let Err(error) = refusals.remember(&words, &why) {
+            if let Err(error) = refusals.remember(&words, why) {
                 eprintln!("its refusal isn't remembered past this node: {error}");
             }
             refusals.withdrawn(&words).await;
@@ -2047,7 +2068,6 @@ async fn keep_linked(
         // way in that brought no link up says it: once one did, what is
         // said may be the machine's own, which can't let itself go.
         if let Some(refused::Said::Gone(why)) = said {
-            let unheard = matches!(&ended, Err(error) if link::closed_unheard(error));
             if ends_when_gone && unheard {
                 return Linked::Gone(why);
             }
@@ -14595,14 +14615,26 @@ mod tests {
         }
     }
 
-    /// A way in whose provider says its machine is gone each time, after
-    /// the far end said something of its own where `came_up`.
-    struct Gone {
+    /// A way in whose program says `said` each time, by default that its
+    /// machine is gone, after the far end said something of its own where
+    /// `came_up`.
+    struct Saying {
         dialled: mpsc::UnboundedSender<tokio::time::Instant>,
         came_up: bool,
+        said: refused::Said,
     }
 
-    impl Dial for Gone {
+    impl Saying {
+        fn gone(dialled: mpsc::UnboundedSender<tokio::time::Instant>, came_up: bool) -> Self {
+            Self {
+                dialled,
+                came_up,
+                said: refused::Said::Gone("mycelium-gone: wren no longer exists".to_owned()),
+            }
+        }
+    }
+
+    impl Dial for Saying {
         fn describe(&self) -> String {
             "a way in to a machine gone".to_owned()
         }
@@ -14634,11 +14666,8 @@ mod tests {
                 }
             });
             let mut connection = piped(near);
-            connection.said = Some(tokio::spawn(async {
-                Some(refused::Said::Gone(
-                    "mycelium-gone: wren no longer exists".to_owned(),
-                ))
-            }));
+            let said = self.said.clone();
+            connection.said = Some(tokio::spawn(async { Some(said) }));
             std::future::ready(Ok(connection))
         }
 
@@ -14676,10 +14705,7 @@ mod tests {
             machine: "skiff".to_owned(),
         };
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(Gone {
-                dialled,
-                came_up: false,
-            }),
+            Arc::new(Saying::gone(dialled, false)),
             Memory::default(),
             membership,
             (None, starting, Refusals::default()),
@@ -14706,10 +14732,7 @@ mod tests {
         };
         let store = Memory::default();
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(Gone {
-                dialled,
-                came_up: true,
-            }),
+            Arc::new(Saying::gone(dialled, true)),
             store.clone(),
             membership,
             (None, starting, Refusals::default()),
@@ -14727,6 +14750,47 @@ mod tests {
             store.admitted_at("wren").is_some(),
             "the link came up before the far end closed"
         );
+    }
+
+    #[tokio::test]
+    async fn a_refusal_said_once_the_link_came_up_isnt_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let refusals = Refusals {
+            folder: Some(dir.path().join("refused")),
+            look_every: Duration::from_millis(50),
+        };
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let store = Memory::default();
+        // The far node, once up, quotes words a refusal is known by.
+        let dial = Saying {
+            said: refused::Said::TurnedAway("plans/Permission denied (x).md".to_owned()),
+            ..Saying::gone(dialled, true)
+        };
+        let words = dial.there(&[]);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(dial),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), refusals.clone()),
+            false,
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("a machine reached can't refuse its way in, so it is dialled again")
+            .expect("the link is kept");
+        keeping.abort();
+        assert!(
+            store.admitted_at("wren").is_some(),
+            "the link came up before the far end closed"
+        );
+        assert!(!refusals.stands(&words), "and no refusal is kept");
     }
 
     #[tokio::test]

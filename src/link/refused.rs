@@ -27,11 +27,36 @@ pub const LOOK_EVERY: Duration = Duration::from_secs(60);
 /// doesn't match what this machine knows, or too many keys tried. A
 /// provider's program says it in mycelium's own words.
 const TURNED_AWAY: [&str; 4] = [
-    "Permission denied (",
+    DENIED,
     "Host key verification failed",
     "Too many authentication failures",
     "turned this machine away",
 ];
+
+/// What SSH says of a key the other machine doesn't take, before the
+/// ways in it would take, in brackets.
+const DENIED: &str = "Permission denied (";
+
+/// Whether `line` says the other machine turned this one away. SSH names
+/// the ways in it would take after [`DENIED`], as `(publickey,password)`;
+/// anything else in the brackets, as an error's `(os error 13)`, isn't
+/// SSH refusing a key.
+fn refuses(line: &str) -> bool {
+    TURNED_AWAY.iter().any(|away| match line.split_once(away) {
+        Some((_, rest)) if *away == DENIED => rest
+            .split_once(')')
+            .is_some_and(|(ways, _)| !ways.is_empty() && ways.chars().all(names_a_way)),
+        Some(_) => true,
+        None => false,
+    })
+}
+
+/// Whether `c` may stand in the name of a way in SSH says it would take,
+/// as `publickey`, `keyboard-interactive` or `gssapi-with-mic`, or the
+/// commas between them.
+fn names_a_way(c: char) -> bool {
+    c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | ',' | '@' | '.')
+}
 
 /// What a provider's program says, on its error output, when the machine
 /// it links to no longer exists, as a cloud machine its provider took
@@ -144,13 +169,14 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     let (mut refused, mut gone) = (None, None);
     while let Ok(Some(line)) = lines.next_line().await {
         // The far end's words, its node's last line among them, are said
-        // escaped, so they can't turn into lines of this node's own; the
-        // line is matched as it came.
-        eprintln!("{}", crate::declared::controls_escaped(&line));
-        if refused.is_none() && TURNED_AWAY.iter().any(|away| line.contains(away)) {
-            refused = Some(line);
+        // and kept escaped, so they can't turn into lines of this node's
+        // own; the line is matched as it came.
+        let escaped = crate::declared::controls_escaped(&line);
+        eprintln!("{escaped}");
+        if refused.is_none() && refuses(&line) {
+            refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
-            gone = Some(line);
+            gone = Some(escaped);
         }
     }
     refused.map(Said::TurnedAway).or(gone.map(Said::Gone))
@@ -179,6 +205,7 @@ mod tests {
             "a key the other machine doesn't take turns this one away"
         );
         for out_of_reach in [
+            "mycelium: the store can't be read: Permission denied (os error 13)\n",
             "ssh: connect to host kestrel.local port 22: Connection refused\n",
             "ssh: Could not resolve hostname kestrel.local: Name or service not known\n",
             "ssh: connect to host kestrel.local port 22: Operation timed out\n",
@@ -189,6 +216,44 @@ mod tests {
                 "a machine out of reach hasn't turned this one away: {out_of_reach}"
             );
         }
+    }
+
+    #[test]
+    fn each_way_in_ssh_names_refuses() {
+        for ways in [
+            "publickey",
+            "publickey,password",
+            "publickey,keyboard-interactive",
+            "gssapi-keyex,gssapi-with-mic,hostbased",
+            "publickey-hostbound-v00@openssh.com",
+        ] {
+            let line = format!("joel@kestrel.local: Permission denied ({ways}).");
+            assert!(refuses(&line), "SSH refusing its ways in: {line}");
+        }
+        for not_ssh in [
+            "Permission denied (os error 13)",
+            "Permission denied ()",
+            "Permission denied (publickey",
+        ] {
+            assert!(!refuses(not_ssh), "not SSH refusing a key: {not_ssh}");
+        }
+    }
+
+    #[tokio::test]
+    async fn what_was_said_comes_back_escaped() {
+        assert_eq!(
+            turned_away("joel@kes\u{202e}trel\r: Permission denied (publickey).\n".as_bytes())
+                .await,
+            Some(Said::TurnedAway(
+                "joel@kes\\u{202e}trel\\r: Permission denied (publickey).".to_owned()
+            )),
+            "a refusal, which the node says and keeps, can't turn a line"
+        );
+        assert_eq!(
+            turned_away("mycelium-gone: wren\u{202e}\n".as_bytes()).await,
+            Some(Said::Gone("mycelium-gone: wren\\u{202e}".to_owned())),
+            "nor can a machine said gone"
+        );
     }
 
     #[tokio::test]
