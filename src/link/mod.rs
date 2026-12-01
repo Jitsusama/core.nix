@@ -2594,6 +2594,38 @@ impl<S: Store> End<S> {
         put
     }
 
+    /// The carries this machine's node told, read once to judge every
+    /// word, away from the node's thread, as the reading is; only a
+    /// worker's needs them.
+    async fn told_carries(&self) -> io::Result<Vec<Value>> {
+        if !self.worker {
+            return Ok(Vec::new());
+        }
+        let (store, here) = (self.store.clone(), self.here.clone());
+        tokio::task::spawn_blocking(move || store.told_carries_of(&here))
+            .await
+            .unwrap_or_else(|error| Err(io::Error::other(error)))
+    }
+
+    /// Leaves the unkept for a later look when the reading gave up. The
+    /// reading said so as it gave up; carries unread with it are said
+    /// here, as often as words left unjudged are. Its own back-off grows
+    /// too, so a reading that gives up isn't made again at every other
+    /// look.
+    fn reading_gave_up(&mut self, told: &io::Result<Vec<Value>>) {
+        if let Err(error) = told
+            && self.unjudged.is_multiple_of(UNSETTLED_SAID_EVERY)
+        {
+            eprintln!(
+                "couldn't read the carries this machine's node told of either, so {}'s \
+                 unkept wait for the next look: {error}",
+                self.other
+            );
+        }
+        self.unjudged = self.unjudged.saturating_add(1);
+        self.unjudged_next = tokio::time::Instant::now() + LOOK_EVERY * looks_after(self.unjudged);
+    }
+
     /// Puts each unkept presence again, since the sessions the store
     /// holds moved and the record refusing one may have gone. One still refused was
     /// said in the log when it first came, so it isn't said again.
@@ -2613,39 +2645,14 @@ impl<S: Store> End<S> {
             self.unjudged = 0;
             return;
         }
-        // One read of the carries told judges every word, away from the
-        // node's thread, as the reading is; only a worker's needs it. It
-        // comes before the reading, so no read waits between the reading
-        // and the judgment it settles. That narrows the time a session can
-        // park unseen to the reading's own, which settling makes again
-        // where presence moved; it doesn't close it.
-        let told = if self.worker {
-            let (store, here) = (self.store.clone(), self.here.clone());
-            tokio::task::spawn_blocking(move || store.told_carries_of(&here))
-                .await
-                .unwrap_or_else(|error| Err(io::Error::other(error)))
-        } else {
-            Ok(Vec::new())
-        };
+        // The carries come before the reading, so no read waits between
+        // the reading and the judgment it settles. That narrows the time a
+        // session can park unseen to the reading's own, which settling
+        // makes again where presence moved; it doesn't close it.
+        let told = self.told_carries().await;
         let standing = if self.worker {
             let Some(standing) = self.settled_reading().await else {
-                // The reading's giving up is said as it gives up; carries
-                // unread with it are said here, as often as words left
-                // unjudged are.
-                if let Err(error) = &told
-                    && self.unjudged.is_multiple_of(UNSETTLED_SAID_EVERY)
-                {
-                    eprintln!(
-                        "couldn't read the carries this machine's node told of either, so \
-                         {}'s unkept wait for the next look: {error}",
-                        self.other
-                    );
-                }
-                // Its own back-off grows too, so a reading that gives up
-                // isn't made again at every other look.
-                self.unjudged = self.unjudged.saturating_add(1);
-                self.unjudged_next =
-                    tokio::time::Instant::now() + LOOK_EVERY * looks_after(self.unjudged);
+                self.reading_gave_up(&told);
                 return;
             };
             Some(standing)
