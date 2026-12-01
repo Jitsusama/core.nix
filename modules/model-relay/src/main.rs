@@ -37,7 +37,7 @@ use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::{ExitCode, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use model_relay::{
@@ -735,9 +735,15 @@ async fn take_over(
         return Err(why);
     }
     child.made_main();
-    // A telling heard while the new build started went to this build,
-    // systemd's main process till now, so it's passed on; one after this
-    // goes to the new build itself.
+    // systemd signals this build until it has read the new build's
+    // MAINPID, which it does in its own time, so from here each telling
+    // this build hears is passed on as it's heard, while it drains; and
+    // one heard while the new build started, which it may have missed,
+    // is passed on now. The store comes first, so a telling heard
+    // between the two is passed on by one or both, and twice is the same.
+    if theirs(&args).is_some() {
+        coding.successor.store(pid, Ordering::SeqCst);
+    }
     if let Some(plain) = coding.behind(&args, told.is_some()) {
         pass_on(pid, plain);
     }
@@ -865,6 +871,18 @@ struct Coding {
     /// Whether its `--coding` said to send bodies as they came.
     set_plain: bool,
     now: Plain,
+    /// The new build it handed over to, once there is one that hears a
+    /// telling, to pass on each it hears; 0 till then.
+    successor: Arc<AtomicU32>,
+}
+
+/// Whether a build started with `args` would send bodies as they came by
+/// its last `--coding`, or `None` when its words hold none, as a build's
+/// from before either telling was heard.
+fn theirs(args: &[&std::ffi::OsStr]) -> Option<bool> {
+    args.windows(2)
+        .rfind(|pair| pair[0] == FLAGS[CODING])
+        .map(|pair| pair[1] == "off")
 }
 
 impl Coding {
@@ -875,10 +893,7 @@ impl Coding {
     /// to win. A build whose words hold no `--coding` is told nothing,
     /// as one from before it refuses `--told-coding`.
     fn told_to(&self, args: &[&std::ffi::OsStr]) -> Option<[&'static str; 2]> {
-        let theirs = args
-            .windows(2)
-            .rfind(|pair| pair[0] == FLAGS[CODING])
-            .map(|pair| pair[1] == "off")?;
+        let theirs = theirs(args)?;
         let now = self.now.sends_plain();
         (theirs == self.set_plain && now != self.set_plain)
             .then_some([FLAGS[TOLD_CODING], if now { "off" } else { "on" }])
@@ -890,10 +905,7 @@ impl Coding {
     /// this one's, as a changed setting wins, nor to a build whose words
     /// hold no `--coding`, as either telling ends one from before them.
     fn behind(&self, args: &[&std::ffi::OsStr], told: bool) -> Option<bool> {
-        let theirs = args
-            .windows(2)
-            .rfind(|pair| pair[0] == FLAGS[CODING])
-            .map(|pair| pair[1] == "off")?;
+        let theirs = theirs(args)?;
         if theirs != self.set_plain {
             return None;
         }
@@ -919,11 +931,10 @@ fn pass_on(pid: u32, plain: bool) {
         unsafe { libc::kill(pid, signal) == 0 }
     });
     if sent {
-        eprintln!("model-relay: told to {name} while the new build started, so it tells it too");
+        eprintln!("model-relay: told to {name} as it handed over, so it tells the new build too");
     } else {
         eprintln!(
-            "model-relay: told to {name} while the new build started, but couldn't tell it: \
-                 {}",
+            "model-relay: told to {name} as it handed over, but couldn't tell the new build: {}",
             std::io::Error::last_os_error()
         );
     }
@@ -1168,9 +1179,11 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
         .transpose()
         .map_err(|why| unlistened(&why))?;
     let taking_over = given[TAKEN_OVER].is_some();
+    let successor = Arc::new(AtomicU32::new(0));
     let coding = Coding {
         set_plain: given[CODING].as_deref() == Some("off"),
         now: relay.plain(),
+        successor: Arc::clone(&successor),
     };
     let its_reload =
         given[SYSTEMCTL]
@@ -1243,10 +1256,15 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
             let mut told = tokio::signal::unix::signal(kind).map_err(|why| {
                 Failure::new(Exit::Failed, "it couldn't hear what to code").because(why.to_string())
             })?;
-            let switch = relay.plain();
+            let (switch, successor) = (relay.plain(), Arc::clone(&successor));
             tokio::spawn(async move {
                 while told.recv().await.is_some() {
                     switch.set(plain);
+                    // Handed over, it's passed on, as `take_over` says.
+                    let pid = successor.load(Ordering::SeqCst);
+                    if pid != 0 {
+                        pass_on(pid, plain);
+                    }
                 }
             });
         }
@@ -1299,6 +1317,7 @@ mod tests {
         Coding {
             set_plain,
             now: relay.plain(),
+            successor: Arc::default(),
         }
     }
 
@@ -1394,24 +1413,6 @@ mod tests {
                 expected,
                 "a relay set plain {set_plain}, plain now {now_plain}, handing to a build \
                  whose --coding is {theirs:?}, told {told_at_start}, passed on the wrong thing"
-            );
-        }
-    }
-
-    #[test]
-    fn a_flip_between_the_telling_and_the_new_builds_start_is_passed_on() {
-        let words = ["--coding", "on"].map(OsStr::new);
-        for (set_plain, plain_at_start) in [(false, false), (false, true)] {
-            let coding = coding(set_plain, plain_at_start);
-            let told = coding.told_to(&words);
-            coding.now.set(!plain_at_start);
-
-            assert_eq!(
-                coding.behind(&words, told.is_some()),
-                Some(!plain_at_start),
-                "a relay flipped to plain {} as its new build started, told {told:?}, \
-                 didn't pass it on",
-                !plain_at_start
             );
         }
     }

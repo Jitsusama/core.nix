@@ -1538,6 +1538,62 @@ async fn a_hand_over_keeps_what_the_relay_was_told_to_code() {
     );
 }
 
+/// systemd signals the build that handed over until it reads the new
+/// build's pid, so a telling that reaches the old build while it drains
+/// has to reach the new one too. A stream held open keeps the old build
+/// draining while it's told.
+#[tokio::test(flavor = "current_thread")]
+async fn a_telling_the_handing_build_hears_while_it_drains_reaches_the_new_one() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing_with(
+        &format!("https://{host}"),
+        &origin.roots,
+        &["--coding", "on"],
+    );
+    asked_until(&relay.socket, &host, &origin, true).await;
+    let held = {
+        let (socket, host) = (relay.socket.clone(), host.clone());
+        tokio::spawn(async move { ask(&socket, request(&host, "/drip", b"")).await })
+    };
+
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &["--coding", "on"],
+        true,
+    )
+    .await;
+    let Some(successor) = successor else {
+        panic!("the hand-over wasn't taken: {}", said_of(&handed));
+    };
+    assert!(
+        relay.left().is_none(),
+        "the handing build left before it was told, though a stream held it"
+    );
+    relay.signal("-USR1");
+    asked_until(&relay.socket, &host, &origin, false).await;
+    relay.signal("-USR2");
+    asked_until(&relay.socket, &host, &origin, true).await;
+
+    held.abort();
+    let left = relay.left_within(SAYS_WITHIN);
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay handed over didn't leave cleanly: {left:?}"
+    );
+    drop(successor);
+    let said = relay.said();
+    assert!(
+        said.contains(
+            "told to send each body as it came as it handed over, so it tells the new build too"
+        ) && said
+            .contains("told to code plain bodies as it handed over, so it tells the new build too"),
+        "the handing build didn't say it passed on both tellings: {said}"
+    );
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn a_lent_body_that_goes_alone_goes_plain() {
     let origin = origin().await;
