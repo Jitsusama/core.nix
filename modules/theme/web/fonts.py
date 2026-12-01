@@ -91,7 +91,10 @@ def renamed(font: TTFont, old: str, new: str) -> list[str]:
             continue
         spaced = new.replace(" ", "") if record.nameID in spaceless else new
         # The whole name, then its PostScript spelling, then the bare family a
-        # sample line may use.
+        # sample line may use. The first renames every record that spells the
+        # old name with its space; in a PostScript record it writes the new
+        # name without one. A released PostScript record, such as
+        # MonaspaceNeonVar-Regular, has no space, so the second renames it.
         spellings = [(old, spaced), (old.replace(" ", ""), new.replace(" ", "")), (root, spaced)]
         text = record.toUnicode()
         for was, now in spellings:

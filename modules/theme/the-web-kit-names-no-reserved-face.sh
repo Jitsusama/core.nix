@@ -58,13 +58,19 @@ for subfamily in Argon Krypton Neon Radon Xenon; do
 done
 
 # Each refusal must exit 1 and say why, not merely fail; a traceback exits
-# 1 too, so one never counts.
+# 1 too, so one never counts. Why is given as one or more lines, each of
+# which the refusal must say.
 refused() {
   local says=$1
   shift
   local status=0
   "$python" "$fonts" "$@" 2>"$said" || status=$?
-  if [[ $status -ne 1 ]] || ! grep -qF "$says" "$said" || grep -qF Traceback "$said"; then
+  local phrase
+  local missed=""
+  while IFS= read -r phrase; do
+    grep -qF -- "$phrase" "$said" || missed=$phrase
+  done <<<"$says"
+  if [[ $status -ne 1 ]] || [[ -n $missed ]] || grep -qF Traceback "$said"; then
     echo "fonts.py $* exited $status, not refusing with \"$says\":"
     cat "$said"
     exit 1
@@ -74,18 +80,21 @@ refused() {
 refused "not 'Site Mono'" --names "$neon" 'Site Mono' ''
 refused 'still names a reserved word' --names "$neon" 'Monaspace' "$reserved"
 refused 'still names a reserved word' --names "$neon" 'Monaspace' 'MONASPACE'
-refused 'still names a reserved word' "$neon" "$cut" U+0020-007E \
-  '--rename=Neon=Site Mono' "--reserved=$reserved"
+refused $'still names a reserved word in name records\nif the licence keeps the record, add its ID to KEPT' \
+  "$neon" "$cut" U+0020-007E '--rename=Neon=Site Mono' "--reserved=$reserved"
 refused 'so the rename would miss it' "$neon" "$cut" U+0020-007E \
   '--rename=Monaspace Xenon=Site Mono'
-refused 'a rename is written --rename=OLD=NEW' "$neon" "$cut" U+0020-007E \
+# A face that isn't there proves the flags are refused before the font is
+# read: read first, it would end in a traceback.
+missing=$work/missing.ttf
+refused 'a rename is written --rename=OLD=NEW' "$missing" "$cut" U+0020-007E \
   '--rename=Monaspace Neon'
-refused 'a cut takes one rename, not 2' "$neon" "$cut" U+0020-007E \
+refused 'a cut takes one rename, not 2' "$missing" "$cut" U+0020-007E \
   '--rename=Monaspace Neon=Site Mono' '--rename=Site Mono=Site Mono'
-refused 'a rename is written --rename=OLD=NEW' "$neon" "$cut" U+0020-007E \
+refused 'a rename is written --rename=OLD=NEW' "$missing" "$cut" U+0020-007E \
   '--rename= =Site Mono'
-refused 'no rename to replace them' "$neon" "$cut" U+0020-007E \
+refused 'no rename to replace them' "$missing" "$cut" U+0020-007E \
   "--reserved=$reserved"
-refused 'an axis is written tag=value' "$neon" "$cut" U+0020-007E wdth
-refused 'no such flag: --reserve=Monaspace' "$neon" "$cut" U+0020-007E \
+refused 'an axis is written tag=value' "$missing" "$cut" U+0020-007E wdth
+refused 'no such flag: --reserve=Monaspace' "$missing" "$cut" U+0020-007E \
   '--rename=Monaspace Neon=Site Mono' '--reserve=Monaspace'
