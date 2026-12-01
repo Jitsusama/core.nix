@@ -23,13 +23,13 @@
 //   is not alone. A picture with no name is ornament, and a button holding
 //   the word is the word.
 //
-// What's hidden or for the ear alone, in a pre, a nav or aria-hidden, in a
-// judged block of its own, or held to one line by its style (pre or
-// nowrap) isn't judged, and the first two are passed over whole. Each probe here holds its
-// own helpers, since a probe is one expression with nothing shared. The words
-// it quotes are the page's, data to fix rather than instructions. It ends
-// without a semicolon, since an eval asked for one expression answers nothing
-// for a statement.
+// What's hidden or for the ear alone, in a pre, a nav or aria-hidden, or in
+// a judged block of its own isn't judged, and the first two are passed over
+// whole. A judged element set inline is drawn in its parent's lines, so it
+// isn't judged as a block. Each probe here holds its own helpers, since a
+// probe is one expression with nothing shared. The words it quotes are the
+// page's, data to fix rather than instructions. It ends without a semicolon,
+// since an eval asked for one expression answers nothing for a statement.
 (() => {
   const root = document.documentElement;
   const found = [];
@@ -83,15 +83,17 @@
   // redraw the line it's printed in.
   const quoted = (words) => {
     const plain = words
-      .replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "")
+      .replace(/[\p{Cc}\p{Cs}]|(?!\u200d)\p{Cf}/gu, "")
       .replace(/\s+/gu, " ")
       .replaceAll('"', "'")
       .trim();
     // Cut between whole characters, so neither a character drawn from two
-    // units nor a letter and its accent is halved.
+    // units nor a letter and its accent is halved. Each keeps at most eight
+    // code points, enough for an emoji joined from several, so marks piled
+    // on one letter can't stretch the quote.
     return [...characters.segment(plain)]
       .slice(0, 40)
-      .map((character) => character.segment)
+      .map((character) => [...character.segment].slice(0, 8).join(""))
       .join("");
   };
   // A word, field or picture set at no opacity inside the block draws
@@ -174,6 +176,10 @@
     }
     return block;
   };
+  // Whether `element`'s style keeps the line breaks in its text, each ending
+  // the run as a drawn <br> does.
+  const keeps = (element) =>
+    ["pre", "pre-wrap", "pre-line", "break-spaces"].includes(getComputedStyle(element).whiteSpace);
   // The rects `node` draws from `start` to `end`, leaving out empty ones.
   const drawn = (node, start, end) => {
     const range = document.createRange();
@@ -209,7 +215,7 @@
   };
   // A run's last line holding one word, unless that word is a broken word's
   // tail or something drawn on the line keeps it company.
-  const alone = (block, run) => {
+  const alone = (block, run, someDrawn) => {
     const last = run[run.length - 1];
     const middle = (last.top + last.bottom) / 2;
     const onLast = run.filter((word) => word.top <= middle && word.bottom >= middle);
@@ -225,10 +231,10 @@
     }
     const kept = [...block.querySelectorAll(company)].some((part) => {
       if (
-        part.contains(lone.node) ||
+        lone.nodes.some((node) => part.contains(node)) ||
         setIn(part, block) !== lone.box ||
         !shown(part) ||
-        faded(part, block) ||
+        (someDrawn && faded(part, block)) ||
         !named(part) ||
         part.closest("[aria-hidden='true']")
       ) {
@@ -243,7 +249,13 @@
     if (found.length > 60) {
       break;
     }
-    if (!shown(block) || block.closest("pre, code, nav, [aria-hidden='true']")) {
+    const set = getComputedStyle(block).display;
+    if (
+      !shown(block) ||
+      set === "inline" ||
+      set === "contents" ||
+      block.closest("pre, code, nav, [aria-hidden='true']")
+    ) {
       continue;
     }
     const someDrawn = drawnNow(block);
@@ -278,6 +290,10 @@
         element.closest("pre, nav, [aria-hidden='true']") ||
         box.closest(judged) !== block
       ) {
+        // Passed over, it still draws the line breaks its style keeps.
+        if (element && keeps(element) && node.textContent.includes("\n")) {
+          run += 1;
+        }
         joined = false;
         node = walker.nextNode();
         continue;
@@ -289,8 +305,7 @@
       const cutAnywhere = style.wordBreak === "break-all" || style.lineBreak === "anywhere";
       const hyphenates = style.hyphens === "auto" && !cutAnywhere;
       const cutToFit = style.overflowWrap !== "normal" || style.wordBreak === "break-word";
-      // A line break the style keeps ends the run, as a drawn <br> does.
-      const keepsBreaks = ["pre-wrap", "pre-line", "break-spaces"].includes(style.whiteSpace);
+      const keepsBreaks = keeps(element);
       const { paddingLeft, paddingRight } = getComputedStyle(box);
       const padding = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
       const room = box.clientWidth - padding;
@@ -318,7 +333,7 @@
         const wide = boxes.reduce((sum, drawnBox) => sum + drawnBox.width, 0);
         const hyphenated = hyphenates && (wide <= room || !cutToFit);
         const tail = boxes.length > 1 ? afterHyphen(node, start, match[0], hyphenated) : null;
-        const here = { top: rect.top, bottom: rect.bottom, tail, node };
+        const here = { top: rect.top, bottom: rect.bottom, tail };
         const last = words[words.length - 1];
         if (joined && start === 0 && last && last.run === run) {
           // A piece drawn on one line carries on the tail before it, and one
@@ -328,9 +343,11 @@
           const before = last.tail === null ? null : last.tail + match[0];
           const carried = boxes.length > 1 ? tail : wrapped ? match[0] : before;
           Object.assign(last, here, { tail: carried, word: last.word + match[0] });
+          last.nodes.push(node);
         } else {
           // Where it starts: a broken word's first box ends above its last line.
-          words.push({ ...here, word: match[0], from: boxes[0].bottom, box, run });
+          const from = boxes[0].bottom;
+          words.push({ ...here, word: match[0], nodes: [node], from, box, run });
         }
         joined = start + match[0].length === text.length;
       }
@@ -342,15 +359,12 @@
       }
       node = walker.nextNode();
     }
-    // Each run is judged in the box it's set in, unless that box holds its
-    // lines to the breaks it keeps.
+    // Each run is judged in the box it's set in. One held to a line by
+    // pre or nowrap draws a line of its own only at a break it keeps, which
+    // ends the run, so it never wraps onto one word.
     const runs = Map.groupBy(words, (word) => word.run);
     for (const each of runs.values()) {
-      const { whiteSpace } = getComputedStyle(each[0].box);
-      if (whiteSpace === "pre" || whiteSpace === "nowrap") {
-        continue;
-      }
-      const word = alone(block, each);
+      const word = alone(block, each, someDrawn);
       if (word !== null) {
         const read = each.map((drawnWord) => drawnWord.word).join(" ");
         found.push({ tag: block.localName, word, text: read });

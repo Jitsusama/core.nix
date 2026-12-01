@@ -79,6 +79,18 @@ def test_a_long_word_is_quoted_short_with_each_letters_accent(tab: Page) -> None
     named(tab, f'<p>{row(*FIVE[:4])} <span class="w wide">{wide}</span></p>', wide[:41])
 
 
+def test_marks_piled_on_one_letter_cant_stretch_the_quote(tab: Page) -> None:
+    """A character keeps at most eight code points, so its marks can't run on."""
+    wide = "a" + "\u0301" * 50 + "b" * 5
+    named(tab, f'<p>{row(*FIVE[:4])} <span class="w wide">{wide}</span></p>', wide[:8] + "bbbbb")
+
+
+def test_an_emoji_joined_from_several_is_quoted_whole(tab: Page) -> None:
+    """The joiner between an emoji's pieces stays, so the quote draws one emoji."""
+    coder = "\U0001f469\u200d\U0001f4bb"
+    named(tab, f'<p>{row(*FIVE[:4])} <span class="w">{coder}</span></p>', coder)
+
+
 def test_only_mains_blocks_and_the_top_headings_are_judged(tab: Page) -> None:
     """A paragraph outside main is the page's furniture; an h1 or h2 anywhere is read.
 
@@ -308,6 +320,13 @@ def test_an_empty_box_or_a_hidden_picture_on_the_last_line_is_no_company(tab: Pa
 def test_a_button_holding_the_word_alone_is_no_company(tab: Page) -> None:
     """A button keeps the words beside it company, never the word it holds."""
     named(tab, f"<p>{row(*FIVE[:4])} <button>alone</button></p>", "alone")
+    named(tab, f"<p>{row(*FIVE[:4])} <button>alone</button>.</p>", "alone.")
+
+
+def test_a_block_set_inline_is_read_in_its_parents_lines(tab: Page) -> None:
+    """A paragraph set inline shares its last line with the words after it."""
+    after = row("and", "more")
+    assert probed(tab, f'<div><p style="display: inline">{row(*FIVE)}</p> {after}</div>') == []
 
 
 def test_only_a_named_picture_keeps_a_word_company(tab: Page) -> None:
@@ -335,16 +354,31 @@ def test_what_waits_at_no_opacity_inside_a_block_is_no_company(tab: Page) -> Non
     named(tab, f"<p>{row(*FIVE[:4])} {field} <kbd>↵</kbd></p>", "↵")
 
 
-def test_a_block_a_nav_holds_or_kept_to_its_own_breaks_isnt_judged(tab: Page) -> None:
-    """A nav's words, and words keeping their own line breaks, aren't the reader's to balance."""
+def test_a_field_fading_in_with_its_whole_block_keeps_company(tab: Page) -> None:
+    """Words waiting at 0 to fade in together are judged as drawn, and so is the field."""
+    field = '<input aria-label="Name" style="width: 120px">'
+    wrapped = f'<span style="opacity: 0">{row(*FIVE[:4])} {field} <kbd>↵</kbd></span>'
+    assert probed(tab, f"<p>{wrapped}</p>") == []
+
+
+def test_a_nav_isnt_judged_and_a_break_pre_keeps_ends_the_run(tab: Page) -> None:
+    """A nav's words aren't the reader's to balance, and a kept break isn't a wrap.
+
+    The newline is kept by the block, by an inline span, or in words passed over.
+    """
     assert probed(tab, f"<nav><p>{row(*FIVE)}</p></nav>") == []
-    assert probed(tab, '<p style="white-space: pre-line">Four words sit here\nalone</p>') == []
-    assert probed(tab, f'<p style="white-space: pre">{row(*FIVE)}</p>') == []
+    last = row("alone")
+    assert probed(tab, f'<p style="white-space: pre">{row(*FIVE[:4])}\n{last}</p>') == []
+    kept = '<span style="white-space: pre">\n</span>'
+    assert probed(tab, f"<p>{row(*FIVE[:4])}{kept}{last}</p>") == []
+    unread = '<span aria-hidden="true">\n</span>'
+    wraps = '<p style="white-space: pre-wrap">'
+    assert probed(tab, f"{wraps}{row(*FIVE[:4])}{unread}{last}</p>") == []
 
 
 def test_words_keeping_their_line_breaks_still_wrap_onto_one_word(tab: Page) -> None:
-    """Pre-wrap and pre-line keep a line break and still wrap, so a run can end alone."""
-    for style in ("pre-wrap", "pre-line"):
+    """Pre-wrap, pre-line and break-spaces keep a line break and still wrap."""
+    for style in ("pre-wrap", "pre-line", "break-spaces"):
         kept = f'<p style="white-space: {style}">'
         named(tab, f"{kept}{row(*FIVE)}</p>", "alone")
         assert probed(tab, f"{kept}{row(*FIVE[:4])}\n{row('alone')}</p>") == [], style
