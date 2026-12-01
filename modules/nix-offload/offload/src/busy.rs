@@ -1,5 +1,5 @@
 //! `nix-offload busy`: whether this Mac is past its room for more work,
-//! by its load alone ([`there::Load::over`]), the half of the rule a
+//! by its load alone ([`there::Load::over_its_own_room`]), the half of the rule a
 //! gate's comparisons keep to before sending it any that its own work
 //! needs: rebuilding its system after each merge is the Mac's own, and a
 //! gate's memory rule ([`there::Memory`]) waits only on work sent to it.
@@ -75,7 +75,10 @@ fn judged(said: Result<String, String>) -> (Exit, String) {
         }
     };
     match there::Load::parse(&said) {
-        Some(load) if load.over() => (Exit::Done, format!("past its room at {}", load.said())),
+        // Its own work, not what's lent to it, so at its own room.
+        Some(load) if load.over_its_own_room() => {
+            (Exit::Done, format!("past its room at {}", load.said()))
+        }
         Some(load) => (Exit::Failed, format!("room at {}", load.said())),
         None => (
             Exit::Unavailable,
@@ -117,6 +120,8 @@ mod tests {
         );
     }
 
+    // Velocity's terms of 1 December hold only what's lent to a Mac at one
+    // a processor; its own rebuild keeps three.
     #[test]
     fn a_mac_at_three_a_processor_has_room() {
         assert_eq!(

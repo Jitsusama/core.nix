@@ -811,28 +811,47 @@ fn built_nearby(
                 ran.status
             );
         }
-        // The first that failed says how the whole did.
-        if status == 0 {
-            status = ran.status;
-        }
+        status = worse(status, ran.status);
     }
     (status, left)
+}
+
+/// How a run that so far ends `status` ends once a part ended `part`. The
+/// first that failed says how the whole did, but a part left unsent yields
+/// to one that failed, so a part waiting for its machine never hides
+/// another's failing.
+fn worse(status: i32, part: i32) -> i32 {
+    if status == 0 || (status == there::UNSENT && part != 0) {
+        part
+    } else {
+        status
+    }
 }
 
 /// Whether `machine`, a Mac, has no room for more, saying the load it
 /// goes or waits at, by its load, its memory and the builds it runs, read
 /// twice a minute apart (`changed::mac::room_held`), as a run for its
-/// system is (`held_for_a_mac`). A run whose caller asked already isn't
-/// asked again, nor is a machine that builds for no Mac.
+/// system is (`held_for_a_mac`). It's asked even when the run's caller
+/// asked before evaluating, minutes earlier, since velocity's terms of 1
+/// December hold the Mac's room as a build is sent; a machine that
+/// builds for no Mac isn't asked. A hold on machines nearby
+/// ([`nearby_held`]) written over that minute holds it too, read again
+/// once the room has held.
 fn held_nearby(machine: &there::Nearby, scratch: &Path) -> bool {
     use changed::mac;
-    let asked_already = env::var_os(ROOM_ASKED.0).is_some_and(|value| value == ROOM_ASKED.1);
-    if asked_already || !machine.systems.iter().any(|system| system == mac::SYSTEM) {
+    if !machine.is_mac() {
         return false;
     }
     let read = || there::load_of(machine, scratch, "ssh");
     match mac::room_held(&machine.host, &read, mac::settle()) {
         Ok(room) => {
+            if let Some(why) = nearby_held() {
+                eprintln!(
+                    "nix-offload: {room}, but machines nearby are held now ({why}), so it's \
+                     sent none of what it was to take"
+                );
+                return true;
+            }
             eprintln!("nix-offload: {room}, so what it was to take goes to it");
             false
         }
@@ -901,10 +920,10 @@ fn parted_nearby<'a>(
 /// `nix-offload/nearby-held` in the state folder says, which whoever holds
 /// them writes, and removes to let them build again. While it stands none
 /// is sent anything, nor asked its room, and a Mac's comparison is kept as
-/// skipped, for the net to run once it's gone. It's read once, as a run
-/// parts its work, so it holds only runs that begin after it's written:
-/// one past that read, waiting a minute on a Mac's room, for a turn to
-/// send, or for its turn on the machine itself, still builds there.
+/// skipped, for the net to run once it's gone. It's read as a run parts
+/// its work and again once a Mac's room has held ([`held_nearby`]), so a
+/// part already past that second read, waiting for a turn to send or for
+/// its turn on the machine itself, still builds there.
 /// From 21:54 on 30 November,
 /// under velocity's hold on a Mac's builds, four changed-checks runs from
 /// peers' trees each sent a Mac 29 checks, since only the net's own runs
@@ -1134,10 +1153,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
             ran,
             chose_by(&parts, part, pressures),
         );
-        // The first that failed says how the whole did.
-        if status == 0 {
-            status = ran.status;
-        }
+        status = worse(status, ran.status);
     }
     // What's owed hasn't passed, so the run says it's unbuilt, as a
     // changed run with no builder does, and isn't kept.
@@ -2269,7 +2285,8 @@ fn with_system(arguments: &[String]) -> Vec<String> {
 }
 
 /// Set on a gate's own Mac comparison, whose run asked the Mac for room
-/// already, so it isn't asked twice.
+/// already, so it isn't asked again before evaluating; it's asked again
+/// as a part is sent ([`held_nearby`]), which this never skips.
 const ROOM_ASKED: (&str, &str) = ("NIX_OFFLOAD_MAC_ROOM_ASKED", "1");
 
 /// How a changed-checks run with `arguments` ends when it waits rather
@@ -3303,9 +3320,7 @@ fn built_only_nearby(system: &str, dir: &Path) -> bool {
     let lent = there::lent_systems(dir);
     !lent.is_empty()
         && !lent.iter().any(|lent| lent == system)
-        && nearby()
-            .iter()
-            .any(|machine| machine.systems.iter().any(|built| built == system))
+        && nearby().iter().any(|machine| machine.builds_for(system))
 }
 
 /// A changed-checks run on the lent builder whose VM tests build apart. Run
@@ -4928,6 +4943,32 @@ mod tests {
     /// Held while a test hears a helper, so no stop is told meanwhile.
     fn unstopped() -> RwLockReadGuard<'static, ()> {
         STOPS.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    #[test]
+    fn a_part_that_failed_outranks_one_left_unsent() {
+        let unsent = there::UNSENT;
+        assert_eq!(worse(0, unsent), unsent, "a part left unsent wasn't said");
+        assert_eq!(
+            worse(unsent, 0),
+            unsent,
+            "a part that passed hid one left unsent"
+        );
+        assert_eq!(
+            worse(unsent, 3),
+            3,
+            "a part left unsent hid one that failed"
+        );
+        assert_eq!(
+            worse(3, unsent),
+            3,
+            "a part left unsent hid one that failed first"
+        );
+        assert_eq!(
+            worse(3, 4),
+            3,
+            "the first that failed didn't say how the whole did"
+        );
     }
 
     #[test]
