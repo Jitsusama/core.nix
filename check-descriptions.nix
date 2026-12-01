@@ -1,7 +1,7 @@
-# What each check proves, by its name, as a sentence's predicate: checks.nix puts each in its
-# check's meta.description, and every-check-says-what-it-proves fails on a check with none or
-# one with no check. A check added names what it proves here, in its place by name. Long
-# because it's one table, a line or two for each of core's checks.
+# What each check proved, by its name, before each moved to a file of its own in
+# check-descriptions/, which is what's read. A check added or changed is described there. This
+# table goes in the next change; until then every-check-says-what-it-proves fails if anything
+# here changes. Long because it's one table, a line or two for each check.
 {
   a-bare-machine-takes-a-modules-own-defaults = ''
     a module's own defaults win over what each bare machine sets for itself: the NixOS one's
