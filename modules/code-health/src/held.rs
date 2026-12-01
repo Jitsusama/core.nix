@@ -139,21 +139,35 @@ mod tests {
     }
 
     #[test]
-    fn every_measure_a_tree_is_counted_for_is_one_held_takes() {
-        let files = [crate::measure::File {
-            path: "modules/a/lib.rs".to_owned(),
-            text: "fn main() {}\n".to_owned(),
-        }];
-        let paths = [files[0].path.clone()];
+    fn the_measures_held_takes_are_those_a_tree_holding_each_is_counted_for() {
+        // A tree keeping a quarantine, a VM test and a daemon's waiting
+        // point, so the measures left out where there's none are counted.
+        let files: Vec<crate::measure::File> = [
+            ("modules/a/lib.rs", "fn main() {}\n"),
+            ("tools/net/quarantine.json", "{}\n"),
+            (
+                "tests/vm/boot-vm-test.py",
+                "machine.wait_for_unit(\"boot\")\n",
+            ),
+            (
+                "tests/rules/daemons-agree-waiting/a.nix",
+                "{ a = [ \"ready\" ]; }\n",
+            ),
+        ]
+        .into_iter()
+        .map(|(path, text)| crate::measure::File {
+            path: path.to_owned(),
+            text: text.to_owned(),
+        })
+        .collect();
+        let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
         let health = crate::measure::measure(&paths, &files, &[]);
-        let stray: Vec<&&str> = health
-            .figures
-            .keys()
-            .filter(|measure| !COUNTED.contains(measure))
-            .collect();
-        assert!(
-            stray.is_empty(),
-            "measures counted that held refuses: {stray:?}"
+        let counted: Vec<&str> = health.figures.keys().copied().collect();
+        let mut taken = COUNTED.to_vec();
+        taken.sort_unstable();
+        assert_eq!(
+            counted, taken,
+            "the measures held reads as none when left out aren't those counted"
         );
     }
 

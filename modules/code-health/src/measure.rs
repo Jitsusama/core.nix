@@ -116,8 +116,6 @@ pub fn is_quarantine(path: &str) -> bool {
     path.rsplit('/').next() == Some("quarantine.json")
 }
 
-/// Every measure of `files`, given `paths`, every file's path, so a folder
-/// is counted by everything in it and not only what's read.
 /// Every measure `measure` counts, those it leaves out when a repository
 /// keeps none of what they count among them, so a count held at a change
 /// (held.rs) reads one left out as none rather than refusing it.
@@ -135,6 +133,8 @@ pub const COUNTED: [&str; 11] = [
     "daemons-waiting",
 ];
 
+/// Every measure of `files`, given `paths`, every file's path, so a folder
+/// is counted by everything in it and not only what's read.
 pub fn measure(paths: &[String], files: &[File], roots: &[String]) -> Health {
     let mut health = Health::default();
     let code: Vec<&File> = files.iter().filter(|file| is_code(&file.path)).collect();
