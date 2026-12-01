@@ -283,12 +283,22 @@ impl Dial for Program {
         let ran = tokio::process::Command::new(&self.program)
             .args(["release", self.place.as_str()])
             .stdin(Stdio::null())
+            // What it says is read here and said escaped, so a provider's
+            // words can't turn into lines of this node's own.
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             // A release given up on ends with its asker, rather than
             // running on beside the one asked after it.
             .kill_on_drop(true)
-            .status()
+            .output()
             .await;
-        Some(ran.and_then(|status| {
+        Some(ran.and_then(|ran| {
+            for said in [&ran.stdout, &ran.stderr] {
+                for line in String::from_utf8_lossy(said).lines() {
+                    said!("{line}");
+                }
+            }
+            let status = ran.status;
             if status.success() {
                 Ok(())
             } else {
