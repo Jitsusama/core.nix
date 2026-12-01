@@ -1855,9 +1855,10 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_point_holding_video_then_dropping_it_loses_what_it_held() {
+    fn a_point_holding_video_then_dropping_it_reads_as_held_unweighed() {
         // Held past a second and then dropped, most of it: too few
-        // answered to time, but each late answer is a held one.
+        // answered to time, but each late answer is a held one, and best
+        // effort loses none of it.
         let start = Instant::now();
         let mut kept = Measures::default();
         echoed(&mut kept, DESK, start, &[Some(5); 6]);

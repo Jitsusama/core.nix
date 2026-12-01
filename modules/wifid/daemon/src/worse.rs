@@ -42,21 +42,25 @@ use crate::warned::{self, Unkept};
 /// (measure.rs): on 30 Nov 2026 a 5 GHz radio and a 2.4 GHz one were
 /// found worse by their video alone, no call on, and kept off for two
 /// hours and one, which that file would carry past the restart bringing
-/// the change in, and double on the next try.
-pub const FILE: &str = "found-worse-video-in-calls";
+/// the change in, and double on the next try. It was
+/// `found-worse-video-in-calls` until video went unweighed, call or none
+/// (measure.rs), as a point found worse by a call's video alone would be
+/// kept off as long past the restart bringing that in.
+pub const FILE: &str = "found-worse-best-effort";
 
-/// The file the points found worse were kept in before, let go of as wifid
-/// starts, with any write of it cut short, as the next boot would.
-const BEFORE: &str = "found-worse";
+/// The files the points found worse were kept in before, let go of as
+/// wifid starts, with any write of them cut short, as the next boot would.
+const BEFORE: [&str; 2] = ["found-worse", "found-worse-video-in-calls"];
 
 /// Lets go of the points found worse kept before in wifid's runtime
 /// folder, and of any write of them cut short; each is tried whatever the
-/// other does, and the first error said.
+/// others do, and the first error said.
 pub fn let_go_of_before(folder: &Path) -> io::Result<()> {
-    let before = folder.join(BEFORE);
-    [before.with_extension("partial"), before]
-        .map(fs::remove_file)
+    BEFORE
+        .map(|before| folder.join(before))
+        .map(|before| [before.with_extension("partial"), before].map(fs::remove_file))
         .into_iter()
+        .flatten()
         .find(|removed| {
             removed
                 .as_ref()
@@ -277,11 +281,17 @@ mod tests {
     #[test]
     fn the_points_found_worse_before_are_let_go_of_with_any_write_cut_short() {
         let folder = tempfile::tempdir().expect("a folder");
-        for file in [BEFORE, "found-worse.partial", FILE] {
+        let before = [
+            "found-worse",
+            "found-worse.partial",
+            "found-worse-video-in-calls",
+            "found-worse-video-in-calls.partial",
+        ];
+        for file in before.into_iter().chain([FILE]) {
             std::fs::write(folder.path().join(file), "{}").expect("written");
         }
         let_go_of_before(folder.path()).expect("let go of");
-        for file in [BEFORE, "found-worse.partial"] {
+        for file in before {
             assert!(!folder.path().join(file).exists(), "{file} is gone");
         }
         assert!(
