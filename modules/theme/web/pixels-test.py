@@ -238,6 +238,17 @@ def test_words_drawn_at_no_size_are_no_reading_size(tab: Page) -> None:
     assert probed(tab, body) == []
 
 
+def test_words_scaled_to_nothing_are_still_read(tab: Page) -> None:
+    """Text set at a reading size but scaled to nothing is held to the floor.
+
+    Only a set size of 0 px is passed over; a hover or focus may scale text back.
+    """
+    hint = '<span style="display: inline-block; transform: scale(0)">hint</span>'
+    found = probed(tab, f"<main><p>Cells {hint}</p></main>")
+    assert len(found) == 1, f"one line for the scaled hint was wanted, and the probes said {found}"
+    assert found[0].startswith('text at 0.0 px ("hint")'), found
+
+
 def drawing(label: str) -> str:
     """Draw `label`, a text element, in a drawing at its own size."""
     return f'<main><svg width="200" height="60" viewBox="0 0 200 60">{label}</svg></main>'

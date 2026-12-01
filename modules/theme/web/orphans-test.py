@@ -27,7 +27,9 @@ STYLE = (
     "ul { margin: 0; padding: 0; list-style: none; } "
     ".w { display: inline-block; width: 64px; } .wide { width: 140px; } "
     ".sr { position: absolute; width: 1px; height: 1px; overflow: hidden; "
-    "clip-path: inset(50%); white-space: nowrap; }"
+    "clip-path: inset(50%); white-space: nowrap; } "
+    ".ear { display: inline-block; width: 1px; overflow: hidden; white-space: nowrap; "
+    "vertical-align: top; }"
 )
 FIVE = ("Four", "words", "sit", "here", "alone")
 
@@ -90,6 +92,24 @@ def test_a_line_ended_by_force_isnt_judged_as_a_wrap(tab: Page) -> None:
     assert probed(tab, "<ul><li><h3>Title of the card</h3> <time>2026</time></li></ul>") == []
 
 
+def test_a_run_ending_before_a_forced_break_is_judged(tab: Page) -> None:
+    """The words before a line break are a run of their own, and can end alone."""
+    named(tab, f"<p>{row(*FIVE)}<br>{row('Next', 'line')}</p>", "alone")
+
+
+def test_a_line_break_not_drawn_at_this_width_ends_no_run(tab: Page) -> None:
+    """A heading's break hidden on a phone leaves one run, judged whole."""
+    hidden = '<br style="display: none">'
+    named(tab, f"<h2>{row(*FIVE[:2])}{hidden}{row(*FIVE[2:])}</h2>", "alone")
+
+
+def test_a_box_between_words_ends_the_run_though_it_holds_none(tab: Page) -> None:
+    """A nested block passed over, or an empty one, still parts the words around it."""
+    for between in ("<p>Nested words</p>", "<pre>kept</pre>", "<div></div>"):
+        body = f"<ul><li>{row(*FIVE[:4])}{between}{row('alone')}</li></ul>"
+        assert probed(tab, body) == [], between
+
+
 def test_code_and_its_full_stop_are_one_word(tab: Page) -> None:
     """Code and the stop after it strand together, named as one word."""
     body = f'<p>{row(*FIVE[:4])} <span class="w"><code>name</code>.</span></p>'
@@ -110,6 +130,17 @@ def test_the_tail_of_a_word_broken_across_lines_isnt_alone(tab: Page) -> None:
 def test_what_a_word_wrapped_at_its_dash_leaves_on_the_last_line_is_alone(tab: Page) -> None:
     """A hyphen is where a line may wrap, so what follows it reads alone."""
     named(tab, f"<p>{row(*FIVE[:3])} ab-cdefghijklmnopqrstuvw</p>", "cdefghijklmnopqrstuvw")
+
+
+def test_what_a_linked_word_wrapped_at_its_dash_leaves_keeps_its_stop(tab: Page) -> None:
+    """A link's dash tail and the full stop after the link strand as one word."""
+    body = f'<p>{row(*FIVE[:3])} <a href="#">ab-cdefghijklmnopqrstuvw</a>.</p>'
+    named(tab, body, "cdefghijklmnopqrstuvw.")
+
+
+def test_what_a_word_wrapped_at_its_soft_hyphen_leaves_is_alone(tab: Page) -> None:
+    """A soft hyphen is a hyphen once the line wraps there."""
+    named(tab, f"<p>{row(*FIVE[:3])} ab\u00adcdefghijklmnopqrstuvw</p>", "cdefghijklmnopqrstuvw")
 
 
 def test_a_flex_childs_piece_is_judged_alone(tab: Page) -> None:
@@ -138,10 +169,19 @@ def test_an_empty_box_or_a_hidden_picture_on_the_last_line_is_no_company(tab: Pa
     named(tab, f"<p>{row(*FIVE)}{mark}</p>", "alone")
 
 
+def test_only_a_named_picture_keeps_a_word_company(tab: Page) -> None:
+    """A drawing with no name is ornament; one named is something to read."""
+    named(tab, f'<p>{row(*FIVE)} <svg width="16" height="16"></svg></p>', "alone")
+    done = '<svg role="img" aria-label="Done" width="16" height="16"></svg>'
+    assert probed(tab, f"<p>{row(*FIVE)} {done}</p>") == []
+
+
 def test_words_no_reader_sees_arent_counted(tab: Page) -> None:
     """Words for the ear alone, or hidden, don't keep the last word company."""
     ear = '<span class="sr"> and the <b>whole</b> guide</span>'
     named(tab, f"<p>{row(*FIVE)}{ear}</p>", "alone")
+    inline = '<span class="ear">and the whole guide</span>'
+    named(tab, f"<p>{row(*FIVE)} {inline}</p>", "alone")
     hidden = '<span style="visibility: hidden">ghost</span>'
     named(tab, f"<p>{row(*FIVE)} {hidden}</p>", "alone")
 

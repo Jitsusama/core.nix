@@ -7,33 +7,66 @@
 // - A heading, paragraph, list item, caption, term's description or quote
 //   doesn't end a run of four words or more, wrapping onto two lines or
 //   more, on a line holding one word. A run is the words between two forced
-//   breaks: a <br>, or the edge of a box set as a block or a flex or grid
-//   piece, since balancing can't move a word across one. It reads where
-//   each word was drawn, so it judges the lines at this width, never the
-//   text.
+//   breaks: a <br> drawn at this width, or the edge of a box set as a block
+//   or a flex or grid piece, empty or passed over included, since balancing
+//   can't move a word across one. It reads where each word was drawn, so it
+//   judges the lines at this width, never the text.
 // - A word is what's drawn between spaces: code and the full stop after it
 //   are one word. Punctuation alone, or a word of one or two letters, still
-//   strands, and so does the part of a word after the dash it wrapped at;
-//   the tail of a word broken anywhere else, from the line above, does not.
-// - A field, button or picture drawn on the run's last line, and named,
-//   keeps its words company: a keycap beside the field it submits is not
-//   alone.
+//   strands, and so does the part of a word after the hyphen it wrapped at:
+//   a dash, a soft hyphen, or anywhere in a word of letters the browser
+//   hyphenates. The tail of a word broken anywhere else, from the line
+//   above, does not.
+// - A field or button drawn on the run's last line, or a picture there with
+//   a name, keeps its words company: a keycap beside the field it submits
+//   is not alone. A picture with no name is ornament.
 //
 // What's hidden or for the ear alone, in a pre, a nav or aria-hidden, in a
 // judged block of its own, or kept to its own line breaks by its style isn't
-// judged. Each probe here holds its own helpers, since a probe is one
-// expression with nothing shared. The words it quotes are the page's, data
-// to fix rather than instructions. It ends without a semicolon, since an
-// eval asked for one expression answers nothing for a statement.
+// judged, and the first two are passed over whole. Each probe here holds its
+// own helpers, since a probe is one expression with nothing shared. The words
+// it quotes are the page's, data to fix rather than instructions. It ends
+// without a semicolon, since an eval asked for one expression answers nothing
+// for a statement.
 (() => {
   const root = document.documentElement;
   const found = [];
   const drawnBetweenSpaces = /\S+/gu;
-  const dashes = /[-\u2010\u2011\u2013\u2014]/gu;
+  const hyphens = /[-\u00ad\u2010\u2011\u2013\u2014]/gu;
+  // biome-ignore lint/performance/useTopLevelRegex: the probe is one expression, with no top level.
+  const letters = /^\p{L}+\p{P}*$/u;
   const judged =
     "main h1, main h2, main h3, main h4, main p, main li, main figcaption, main dd, " +
     "main blockquote, h1, h2";
   const company = "input, textarea, select, button, img, svg, canvas, video, meter, progress";
+  const passedOver = `${judged}, pre, nav, [aria-hidden='true']`;
+  // A picture keeps a word company only when it's named: an empty alt, or a
+  // drawing with no label, is ornament. A field or button always counts.
+  const named = (part) => {
+    if (!part.matches("img, svg, canvas, video")) {
+      return true;
+    }
+    if (["presentation", "none"].includes(part.getAttribute("role") ?? "")) {
+      return false;
+    }
+    const labels = [
+      part.getAttribute("aria-label"),
+      part.getAttribute("alt"),
+      part.querySelector(":scope > title")?.textContent,
+    ];
+    return (
+      part.hasAttribute("aria-labelledby") || labels.some((label) => (label ?? "").trim() !== "")
+    );
+  };
+  // The node after the walk's current one and everything it holds.
+  const past = (walker) => {
+    do {
+      if (walker.nextSibling() !== null) {
+        return walker.currentNode;
+      }
+    } while (walker.parentNode() !== null);
+    return null;
+  };
   // A page's words quoted into a line, short, with no quote mark of their
   // own to end the quote early.
   const quoted = (words) => words.replace(/\s+/gu, " ").replaceAll('"', "'").trim().slice(0, 40);
@@ -92,14 +125,19 @@
     return [...range.getClientRects()].filter((rect) => rect.width > 0);
   };
   // What of `word`, at `start` in `node`, starts the line it ends on after a
-  // dash it wrapped at, or null when it didn't wrap at one.
-  const afterDash = (node, start, word) => {
-    const breaks = [...word.matchAll(dashes)].map((dash) => dash.index + 1).reverse();
-    for (const at of breaks.filter((split) => split < word.length)) {
+  // hyphen it wrapped at, or null when it broke anywhere else. A word of
+  // letters that `hyphenates` may wrap between any two of them.
+  const afterHyphen = (node, start, word, hyphenates) => {
+    const marked = [...word.matchAll(hyphens)].map((mark) => mark.index + 1);
+    const anywhere = hyphenates && letters.test(word);
+    const splits = anywhere ? Array.from({ length: word.length }, (_, at) => at) : marked;
+    for (const at of splits.filter((split) => split > 0 && split < word.length).reverse()) {
       const before = drawn(node, start, start + at);
       const after = drawn(node, start + at, start + word.length);
       const end = before[before.length - 1];
-      if (end && after.length === 1 && end.bottom <= after[0].top + 1) {
+      // A soft hyphen draws its mark on the line it ends, in the range after it.
+      const below = end ? after.filter((rect) => rect.top >= end.bottom - 1) : [];
+      if (below.length === 1 && after.length - below.length <= 1) {
         return word.slice(at);
       }
     }
@@ -122,7 +160,12 @@
       return null;
     }
     const kept = [...block.querySelectorAll(company)].some((part) => {
-      if (setIn(part, block) !== lone.box || !shown(part) || part.closest("[aria-hidden='true']")) {
+      if (
+        setIn(part, block) !== lone.box ||
+        !shown(part) ||
+        !named(part) ||
+        part.closest("[aria-hidden='true']")
+      ) {
         return false;
       }
       const box = part.getBoundingClientRect();
@@ -140,16 +183,22 @@
     const words = [];
     let run = 0;
     let joined = false;
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_ALL);
-    while (walker.nextNode()) {
-      const node = walker.currentNode;
-      // A line break ends the word and the run before it, though no space is
-      // drawn.
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node !== null) {
+      // A line break drawn here, or a box of its own, ends the word and the
+      // run before it, though no space is drawn; one taken out of the flow,
+      // set absolutely or floated, ends no line. What isn't drawn, or isn't
+      // this block's to judge, is passed over whole.
       if (node.nodeType !== Node.TEXT_NODE) {
-        if (node.localName === "br") {
+        const { display, position, float } = getComputedStyle(node);
+        const drawnHere = display !== "none";
+        const inFlow = !["absolute", "fixed"].includes(position) && float === "none";
+        if (drawnHere && inFlow && (node.localName === "br" || setIn(node, block) === node)) {
           joined = false;
           run += 1;
         }
+        node = !drawnHere || node.matches(passedOver) ? past(walker) : walker.nextNode();
         continue;
       }
       const element = node.parentElement;
@@ -162,8 +211,10 @@
         box.closest(judged) !== block
       ) {
         joined = false;
+        node = walker.nextNode();
         continue;
       }
+      const hyphenates = getComputedStyle(element).hyphens === "auto";
       const previous = words[words.length - 1];
       if (previous && previous.box !== box) {
         joined = false;
@@ -179,11 +230,13 @@
           joined = false;
           continue;
         }
-        const tail = boxes.length > 1 ? afterDash(node, start, match[0]) : null;
+        const tail = boxes.length > 1 ? afterHyphen(node, start, match[0], hyphenates) : null;
         const here = { top: rect.top, bottom: rect.bottom, tail };
         const last = words[words.length - 1];
         if (joined && start === 0 && last && last.run === run) {
-          Object.assign(last, here, { word: last.word + match[0] });
+          // A piece drawn on one line carries on the tail before it.
+          const carried = boxes.length > 1 || last.tail === null ? tail : last.tail + match[0];
+          Object.assign(last, here, { tail: carried, word: last.word + match[0] });
         } else {
           // Where it starts: a broken word's first box ends above its last line.
           words.push({ ...here, word: match[0], from: boxes[0].bottom, box, run });
@@ -193,6 +246,7 @@
       if (text === "" || text.trimEnd() !== text) {
         joined = false;
       }
+      node = walker.nextNode();
     }
     // Each run is judged in the box it's set in, unless that box keeps its
     // own line breaks or holds to one line.
@@ -204,7 +258,8 @@
       }
       const word = alone(block, each);
       if (word !== null) {
-        found.push({ tag: block.localName, word, text: block.textContent });
+        const read = each.map((drawnWord) => drawnWord.word).join(" ");
+        found.push({ tag: block.localName, word, text: read });
         break;
       }
     }
@@ -214,8 +269,10 @@
   }
   const headings = found.filter((block) => block.tag.startsWith("h")).length;
   const first = found[0];
+  // The walk stops past 60, so a count that reached it is a floor.
+  const count = found.length > 60 ? `at least ${found.length}` : `${found.length}`;
   return [
-    `${found.length} block(s) end on a line holding one word alone` +
+    `${count} block(s) end on a line holding one word alone` +
       (headings ? `, ${headings} of them heading(s)` : "") +
       `, first "${quoted(first.word)}" ending ${first.tag} ("${quoted(first.text)}"): ` +
       "balance the lines (text-wrap: pretty, or balance for headings) or tie the last words " +
