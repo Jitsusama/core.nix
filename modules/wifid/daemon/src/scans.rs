@@ -59,6 +59,22 @@ impl Scans {
         self.asked.or(self.machine)
     }
 
+    /// Why an act's pair is refused before any card is given it, if it is:
+    /// one keeping unheard points no longer than the machine's look would
+    /// leave a network that falls back to that look (`look_under`) looking
+    /// later than its card forgets.
+    #[must_use]
+    pub fn refuses(&self, asked: Scanning) -> Option<String> {
+        let machine = self.machine?;
+        (asked.forget <= machine.every).then(|| {
+            format!(
+                "say forget longer than the machine's look of {} s, which a network \
+                 given later may take",
+                machine.every
+            )
+        })
+    }
+
     /// Looks by an act's pair, taken once every card has taken it, so an
     /// act refused partway leaves later networks looking as before.
     pub fn asked(&mut self, scanning: Scanning) {
@@ -98,8 +114,9 @@ pub fn given(
 /// The pair a network given a card now looks by: the pair of now only
 /// while its look is under the card's age, as a write of the age may have
 /// failed. Otherwise none, and the network takes the look wpa_supplicant's
-/// settings give every network, the machine's, which each card started
-/// under; an age wifid can't read gives none too.
+/// settings give every network, the machine's, which is under every age
+/// a card can hold, since no act forgets sooner (`Scans::refuses`); an age
+/// wifid can't read gives none too.
 #[must_use]
 pub fn look_under(now: Option<Scanning>, age: Option<u32>) -> Option<Scanning> {
     now.filter(|scanning| age.is_some_and(|age| scanning.every < age))
@@ -247,10 +264,6 @@ mod tests {
             assert_eq!((age, looks), (to.forget, vec![to.every; 3]));
             states
         };
-        let short = Scanning {
-            every: 10,
-            forget: 20,
-        };
         let long = Scanning {
             every: 600,
             forget: 660,
@@ -258,9 +271,9 @@ mod tests {
         for (was, to) in [
             (MACHINE_PAIR, ACT),
             (ACT, MACHINE_PAIR),
-            (MACHINE_PAIR, short),
-            (long, short),
-            (short, long),
+            (MACHINE_PAIR, long),
+            (long, ACT),
+            (ACT, long),
         ] {
             for (age, looks) in ends(was, to) {
                 assert!(
@@ -271,6 +284,24 @@ mod tests {
         }
         assert_eq!(writes(180, ACT), [Half::Age, Half::Looks]);
         assert_eq!(writes(660, MACHINE_PAIR), [Half::Looks, Half::Age]);
+    }
+
+    #[test]
+    fn an_act_forgetting_no_longer_than_the_machines_look_is_refused() {
+        let scans = Scans::new(Some(MACHINE_PAIR));
+        let pair = |every, forget| Scanning { every, forget };
+        assert_eq!(scans.refuses(ACT), None);
+        assert_eq!(scans.refuses(pair(10, 31)), None, "just past the look");
+        assert!(
+            scans.refuses(pair(10, 30)).is_some(),
+            "at the machine's look"
+        );
+        assert!(scans.refuses(pair(10, 20)).is_some(), "under it");
+        assert_eq!(
+            Scans::new(None).refuses(pair(10, 20)),
+            None,
+            "no machine's look known to fall back to"
+        );
     }
 
     #[test]

@@ -2582,7 +2582,14 @@ impl Wifid<'_> {
         let mut wanted = Vec::new();
         // Read now, as a write of the card's age may have failed as it was
         // handed over.
-        let age = interface.forget_after().await.ok();
+        let age = match interface.forget_after().await {
+            Ok(age) => Some(age),
+            Err(error) => {
+                let name = &card.name;
+                eprintln!("<4>{name}'s networks look as the machine says, its age unread: {error}");
+                None
+            }
+        };
         let now = scans::look_under(self.scans.borrow().now(), age);
         for saved in networks {
             let name = saved.network.name.as_str();
@@ -4596,6 +4603,10 @@ impl Wifid<'_> {
                 "wpa_supplicant didn't take how to look, so some cards may; ask again: {error}"
             ),
         };
+        let refused = self.scans.borrow().refuses(scanning);
+        if let Some(reason) = refused {
+            return Err(Refused::Failed { reason });
+        }
         for card in self.supplicant.interfaces().await.map_err(failed)? {
             let interface = interface(self.bus, card.clone()).await.map_err(failed)?;
             self.look_by(&interface, scanning).await.map_err(failed)?;
