@@ -25,3 +25,25 @@ pub mod settle;
 pub mod tree;
 pub mod version;
 pub mod watch;
+
+#[cfg(test)]
+mod tests {
+    /// The code of `source` before its tests.
+    fn code(source: &str) -> &str {
+        source.split("\n#[cfg(test)]\nmod tests").next().unwrap_or(source)
+    }
+
+    #[test]
+    fn the_exchange_and_its_clones_say_each_line_escaped() {
+        for (file, source) in [
+            ("exchange.rs", include_str!("exchange.rs")),
+            ("clones.rs", include_str!("clones.rs")),
+        ] {
+            let raw: Vec<&str> = code(source)
+                .lines()
+                .filter(|line| line.contains("eprintln!"))
+                .collect();
+            assert!(raw.is_empty(), "{file} says lines raw: {raw:?}");
+        }
+    }
+}
