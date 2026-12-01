@@ -1,7 +1,5 @@
 //! Readings another program already counts, read from what it writes
-//! rather than counted again: code-health's regressions, which cadence
-//! day judges into its findings ledger under keys starting `code.`; the
-//! lines where Joel sounded pained, which health counts in its day file;
+//! rather than counted again: the lines where Joel sounded pained, which health counts in its day file;
 //! the security musts past due and holes open, which ISXEG8 files in the
 //! ledger; the asks for a secret, which health counts from secret-asks's
 //! journal; the disk and memory the machine held, from health's day file;
@@ -25,30 +23,11 @@ use crate::findings::Entry;
 pub struct Sources {
     /// The ledger's open findings, when cadence day has kept one.
     pub findings: Option<Vec<Entry>>,
-    /// Whether code-health has written a day yet.
-    pub code_health: bool,
     /// Today's figures from health's day file, when it wrote one.
     pub health: Option<BTreeMap<String, f64>>,
     /// The parent that held the most defunct children today, as health's
     /// day file names it: its command and pid.
     pub defunct_parent: Option<String>,
-}
-
-/// The code-health regressions found and not yet fixed: the open
-/// findings cadence day keyed `code.<repo>.<measure>`.
-#[must_use]
-pub fn regressions(s: &Sources) -> Reading {
-    let open = s
-        .findings
-        .as_ref()
-        .filter(|_| s.code_health)
-        .map(|all| all.iter().filter(|f| f.key.starts_with("code.")).count());
-    Reading::new("{} code-health regressions", open.map(count), "", "Y9XISP")
-        .bar(Bar::AtMost(0.0))
-        .detail(Some(
-            "found worse than the days before and still open".to_owned(),
-        ))
-        .from("cadence day's findings, from code-health's figures")
 }
 
 /// ISXEG8's musts open past their date: the security entries it filed with
@@ -293,11 +272,6 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
             .join("findings.jsonl")
             .exists()
             .then(|| open::gather(folder)),
-        code_health: fs::read_dir(state_home.join("code-health"))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .any(|e| e.path().extension().is_some_and(|x| x == "json")),
         health: fs::read_to_string(health_file(state_home, now))
             .ok()
             .map(|json| healths(&json)),
@@ -342,10 +316,6 @@ fn healths(json: &str) -> BTreeMap<String, f64> {
 mod tests {
     use super::*;
 
-    fn finding(key: &str) -> Entry {
-        on(key, "quality", 0, "null")
-    }
-
     /// A ledger entry; `kind` is a filed entry's, or null for cadence's own.
     fn on(key: &str, axis: &str, due: i64, kind: &str) -> Entry {
         serde_json::from_str(&format!(
@@ -377,39 +347,6 @@ mod tests {
             "1 security hole known and open, at most 0"
         );
         assert_eq!(musts(&Sources::default(), 200).figure(), None);
-    }
-
-    #[test]
-    fn regressions_are_the_open_code_findings() {
-        let s = Sources {
-            findings: Some(vec![
-                finding("code.core.nix.long-files"),
-                finding("crashes:biome"),
-                finding("code.mycelium.suppressions"),
-            ]),
-            code_health: true,
-            ..Sources::default()
-        };
-        assert_eq!(
-            regressions(&s).words(),
-            "2 code-health regressions, at most 0"
-        );
-    }
-
-    #[test]
-    fn regressions_wait_for_code_health_and_the_ledger() {
-        let before = Sources {
-            findings: Some(vec![]),
-            code_health: false,
-            ..Sources::default()
-        };
-        assert_eq!(regressions(&before).figure(), None);
-        let no_ledger = Sources {
-            findings: None,
-            code_health: true,
-            ..Sources::default()
-        };
-        assert_eq!(regressions(&no_ledger).figure(), None);
     }
 
     #[test]

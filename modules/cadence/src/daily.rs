@@ -77,14 +77,10 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         .collect();
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
-    // A repository's figures are code-health's hour's to ask of, so the
-    // ledger files none and closes those it filed before (health.rs).
-    health::leave_to_its_hour(&mut ledger);
-    let filed = health::to_file(&judged.worse);
     // The note and the day's record keep every finding found; only the
     // ledger's lines are held to the hours since (#6959's sixth round,
     // F137).
-    let refreshed = found_since(&filed, &ledger, now, |from| {
+    let refreshed = to_file(&judged.worse, &mut ledger, now, |from| {
         ahead.remove(&from).unwrap_or_default()
     });
     // An owner with no session to answer leaves its findings with the
@@ -495,6 +491,21 @@ fn on_machine(worse: &mut [judge::Finding], machine: &str, to: i64) {
     }
 }
 
+/// The day's findings the ledger takes, closing first each it filed for a
+/// repository's figure, which code-health's hour asks of now: `worse`
+/// without those figures, held to the hours since ([`found_since`]).
+fn to_file(
+    worse: &[judge::Finding],
+    ledger: &mut [findings::Entry],
+    now: i64,
+    since: impl FnMut(i64) -> Day,
+) -> Vec<judge::Finding> {
+    // A repository's figures are code-health's hour's to ask of, so the
+    // ledger files none and closes those it filed before (health.rs).
+    health::leave_to_its_hour(ledger);
+    found_since(&health::to_file(worse), ledger, now, since)
+}
+
 /// Leaves out of `worse` each unit's failure or program's crash that a run
 /// again within half a day of the read that last found it finds none of
 /// since that read. Such a run, typed or a timer that fired twice, reads
@@ -637,6 +648,39 @@ mod tests {
     /// the day read again `after` seconds on, finding `again` over its
     /// day and `since` over the hours since the first read; the line as
     /// it stands after, and whether those hours were read.
+    #[test]
+    fn the_ledger_takes_no_repository_figure_and_closes_one_it_took_before() {
+        let rose = |key: &str| judge::Finding {
+            key: key.to_owned(),
+            bar: None,
+            before: Some(1.0),
+            now: 2.0,
+            words: format!("{key} rose"),
+        };
+        let day = Day {
+            date: "d1".to_owned(),
+            from: 0,
+            to: DAY,
+            ..Day::default()
+        };
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        let mut ledger = Vec::new();
+        let before = [rose("code.core.nix.suppressions")];
+        findings::update(&mut ledger, &day, &before, &owners, &known);
+        let worse = [rose("code.mycelium.long-files"), rose("oom.machine")];
+        let filed = to_file(&worse, &mut ledger, 2 * DAY, |_| Day::default());
+        assert_eq!(
+            filed.iter().map(|f| f.key.as_str()).collect::<Vec<_>>(),
+            ["oom.machine"],
+            "the ledger took a repository's figure, or lost another finding"
+        );
+        assert_eq!(
+            (ledger[0].open, ledger[0].fixed.as_deref()),
+            (false, Some(health::LEFT)),
+            "a repository's figure filed before stayed open"
+        );
+    }
+
     fn read_again(after: i64, again: &str, since: u32) -> (findings::Entry, bool) {
         let crash = |key: &str, words: &str| judge::Finding {
             key: key.to_owned(),

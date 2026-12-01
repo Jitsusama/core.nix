@@ -441,7 +441,17 @@ fn tell_prebuild(
         read => read.map_err(|err| err.to_string()),
     };
     let path = folder.join(prebuild::TOLD);
-    let mut told = prebuild::Told::read(&path)?;
+    // A torn record would silence every spell for good, the failure this
+    // tells of, so it's set aside as `.torn` and read as none told: at
+    // worst the spell under way is told again.
+    let mut told = match prebuild::Told::read(&path) {
+        Err(err) if err.kind() == io::ErrorKind::InvalidData => {
+            eprintln!("cadence: {err}; set aside as .torn and read as none told");
+            fs::rename(&path, folder.join(format!("{}.torn", prebuild::TOLD)))?;
+            prebuild::Told::default()
+        }
+        read => read?,
+    };
     let written = written.as_deref().map_err(String::as_str);
     let Some(tell) = prebuild::due(written, &mut told, now) else {
         return Ok(());
@@ -867,6 +877,39 @@ mod tests {
     }
 
     #[test]
+    fn a_torn_record_of_prebuilds_told_still_tells_the_spell_and_keeps_the_torn_copy() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (state, folder) = (root.path().join("state"), root.path().join("cadence"));
+        fs::create_dir_all(state.join("integration")).expect("the loop's folder");
+        fs::create_dir_all(&folder).expect("cadence's folder");
+        let failing = serde_json::json!({
+            "tip": "3cea3295cac3d5bb", "rc": 1, "at": "1970-01-01T00:30:00Z",
+            "failingSince": "1970-01-01T00:00:00Z", "error": "error: gone"
+        });
+        fs::write(state.join(prebuild::FILE), failing.to_string()).expect("a build");
+        let torn = "{\"spells\": {\"1970-01-01T";
+        fs::write(folder.join(prebuild::TOLD), torn).expect("a torn record");
+        let mesh = Mesh {
+            root: root.path().join("pi"),
+        };
+        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 1_900).expect("told");
+        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_000)
+            .expect("not told twice");
+        assert_eq!(
+            mesh.sent_by(FROM).len(),
+            1,
+            "a torn record of prebuilds told silenced the spell, or told it twice"
+        );
+        assert_eq!(
+            fs::read_to_string(folder.join(format!("{}.torn", prebuild::TOLD)))
+                .expect("the torn copy"),
+            torn,
+            "the torn record was written over without a copy"
+        );
+    }
+
+    #[test]
     fn a_prebuild_failing_goes_to_who_switches_else_the_watcher_and_unsent_is_told_again() {
         let root = tempfile::tempdir().expect("a scratch folder");
         let (state, folder) = (root.path().join("state"), root.path().join("cadence"));
@@ -897,7 +940,11 @@ mod tests {
         );
         fs::remove_file(folder.join(prebuild::TOLD)).expect("forget it");
         tell_prebuild(&mesh, &state, &folder, None, "W", 2_100).expect("told");
-        let to_watcher = mesh.sent_by(FROM).pop().expect("a second tell");
+        let to_watcher = mesh
+            .sent_by(FROM)
+            .into_iter()
+            .find(|m| m.to == ["@W"])
+            .expect("a second tell, to the watcher");
         assert!(
             to_watcher.to == ["@W"]
                 && to_watcher.intent == "question"

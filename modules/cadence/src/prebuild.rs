@@ -57,8 +57,8 @@ impl Told {
     ///
     /// # Errors
     ///
-    /// When the record can't be read, or isn't JSON of its shape, so the
-    /// tick leaves it as it is rather than telling every spell again.
+    /// When the record can't be read, or isn't JSON of its shape
+    /// (`InvalidData`), which the tick sets aside and reads as none told.
     pub fn read(path: &Path) -> io::Result<Self> {
         crate::whole::read_kept(path)
     }

@@ -4,8 +4,8 @@
 //! file says them, and a measure with `*` for the repository holds each.
 //!
 //! The day keeps them and says them, but files nothing for them: since
-//! code-health's own hour judges each against its target and asks each
-//! folder's owner, the day asked the loop owner again of the same
+//! code-health's own hour judges each with a target set against it and
+//! asks each folder's owner, the day asked the loop owner again of the same
 //! figures against the days before, 20 asks on 30 November, and of rises
 //! the targets accept, as WCJQSG ruled the suppressions' held where they
 //! stood that day.
@@ -18,9 +18,9 @@ use crate::judge::Finding;
 
 /// Why the day asks nothing of a repository's figures, as a finding it
 /// filed before is closed with.
-pub const LEFT: &str = "expected: code-health's hour judges each repository's figures against \
-                        its own target and asks each folder's owner, so the day no longer asks \
-                        of them";
+pub const LEFT: &str = "expected: code-health's hour judges each repository's figure with a \
+                        target set against it and asks each folder's owner, so the day no \
+                        longer asks of them; a figure with none is judged once one is set";
 
 /// The day's findings the ledger files: all but a repository's figures.
 #[must_use]
