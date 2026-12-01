@@ -676,16 +676,9 @@ mod tests {
     #[tokio::test]
     async fn a_release_ends_though_a_child_it_left_holds_its_pipes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let pid = dir.path().join("pid");
-        let program = provider(
-            dir.path(),
-            &format!(
-                "echo 'freeing'\nsleep 600 &\necho $! > '{}'\n",
-                pid.display()
-            ),
-        );
+        let go = dir.path().join("go");
         let way = Program {
-            program,
+            program: provider(dir.path(), &child_saying_once_let_go(&go, "after")),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             worker: true,
@@ -704,12 +697,47 @@ mod tests {
         );
         until_said("freeing").await;
 
-        let pid = fs::read_to_string(&pid).expect("the child's pid is kept");
-        let stopped = std::process::Command::new("sh")
-            .args(["-c", "kill \"$1\"", "sh", pid.trim()])
-            .status()
-            .expect("the child is stopped");
-        assert!(stopped.success(), "the child was still there to stop");
+        // What its child says once the release has returned is still said,
+        // since its words are read for as long as it holds the pipes.
+        fs::write(&go, "").expect("the child is let go");
+        until_said("after").await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_release_waits_on_a_child_holding_its_pipes_for_seconds_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let go = dir.path().join("go");
+        let way = Program {
+            program: provider(dir.path(), &child_saying_once_let_go(&go, "after")),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        };
+
+        // On a paused clock, the wait on its words is the only thing to
+        // advance it, so the clock reads that wait whole.
+        let started = tokio::time::Instant::now();
+        let released = way.release().await.expect("a program can release");
+        let waited = started.elapsed();
+        fs::write(&go, "").expect("the child is let go");
+
+        assert!(
+            released.is_ok(),
+            "it ended as its program did: {released:?}"
+        );
+        assert!(
+            waited <= Duration::from_secs(5),
+            "a child holding its pipes kept the release {waited:?}"
+        );
+    }
+
+    /// A provider's body that says `freeing` and ends, leaving a child that
+    /// holds its pipes until `go` is made, then says `line` and ends.
+    fn child_saying_once_let_go(go: &std::path::Path, line: &str) -> String {
+        format!(
+            "echo 'freeing'\n( while [ ! -e '{}' ]; do sleep 0.05; done; echo '{line}' ) &\n",
+            go.display()
+        )
     }
 
     /// Yields until `line` is said, as a reader in a task of its own says
