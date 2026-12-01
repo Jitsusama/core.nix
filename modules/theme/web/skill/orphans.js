@@ -26,7 +26,7 @@
 // What's hidden or for the ear alone, in a pre, a nav or aria-hidden, or in
 // a judged block of its own isn't judged, and the first two are passed over
 // whole. A judged element set inline is drawn in its parent's lines, so it
-// isn't judged as a block. Each probe here holds its own helpers, since a
+// is read there rather than judged as a block. Each probe here holds its own helpers, since a
 // probe is one expression with nothing shared. The words it quotes are the
 // page's, data to fix rather than instructions. It ends without a semicolon,
 // since an eval asked for one expression answers nothing for a statement.
@@ -50,7 +50,7 @@
     "main h1, main h2, main h3, main h4, main p, main li, main figcaption, main dd, " +
     "main blockquote, h1, h2";
   const company = "input, textarea, select, button, img, svg, canvas, video, meter, progress";
-  const passedOver = `${judged}, pre, nav, [aria-hidden='true']`;
+  const unread = "pre, nav, [aria-hidden='true']";
   // A picture keeps a word company only when it's named: an empty alt, or a
   // drawing with no label, is ornament. A field or button always counts.
   const named = (part) => {
@@ -180,6 +180,17 @@
   // the run as a drawn <br> does.
   const keeps = (element) =>
     ["pre", "pre-wrap", "pre-line", "break-spaces"].includes(getComputedStyle(element).whiteSpace);
+  // Whether what's passed over whole still draws a line break its style
+  // keeps, as a newline in an aria-hidden span does.
+  const breaksKept = (element) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+      if (text.parentElement && keeps(text.parentElement) && text.data.includes("\n")) {
+        return true;
+      }
+    }
+    return false;
+  };
   // The rects `node` draws from `start` to `end`, leaving out empty ones.
   const drawn = (node, start, end) => {
     const range = document.createRange();
@@ -277,7 +288,14 @@
           joined = false;
           run += 1;
         }
-        node = !drawnHere || node.matches(passedOver) ? past(walker) : walker.nextNode();
+        // A judged element set inline is read here, in the lines it's drawn in.
+        const own = node.matches(judged) && !["inline", "contents"].includes(display);
+        const apart = node.matches(unread) || own;
+        if (drawnHere && apart && breaksKept(node)) {
+          joined = false;
+          run += 1;
+        }
+        node = !drawnHere || apart ? past(walker) : walker.nextNode();
         continue;
       }
       const element = node.parentElement;
@@ -287,7 +305,7 @@
         !shown(element) ||
         (someDrawn && faded(element, block)) ||
         forEarsOnly(element) ||
-        element.closest("pre, nav, [aria-hidden='true']") ||
+        element.closest(unread) ||
         box.closest(judged) !== block
       ) {
         // Passed over, it still draws the line breaks its style keeps.

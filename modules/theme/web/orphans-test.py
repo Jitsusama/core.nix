@@ -324,9 +324,12 @@ def test_a_button_holding_the_word_alone_is_no_company(tab: Page) -> None:
 
 
 def test_a_block_set_inline_is_read_in_its_parents_lines(tab: Page) -> None:
-    """A paragraph set inline shares its last line with the words after it."""
+    """A paragraph set inline is read in the judged item it's drawn in."""
+    item = '<ul style="padding: 0; list-style: none"><li>'
+    inline = f'<p style="display: inline">{row(*FIVE)}</p>'
+    named(tab, f"{item}{inline}</li></ul>", "alone")
     after = row("and", "more")
-    assert probed(tab, f'<div><p style="display: inline">{row(*FIVE)}</p> {after}</div>') == []
+    assert probed(tab, f"{item}{inline} {after}</li></ul>") == []
 
 
 def test_only_a_named_picture_keeps_a_word_company(tab: Page) -> None:
@@ -373,7 +376,7 @@ def test_a_nav_isnt_judged_and_a_break_pre_keeps_ends_the_run(tab: Page) -> None
     assert probed(tab, f"<p>{row(*FIVE[:4])}{kept}{last}</p>") == []
     unread = '<span aria-hidden="true">\n</span>'
     wraps = '<p style="white-space: pre-wrap">'
-    assert probed(tab, f"{wraps}{row(*FIVE[:4])}{unread}{last}</p>") == []
+    assert probed(tab, f"{wraps}{row(*FIVE[:4])}{unread} {last}</p>") == []
 
 
 def test_words_keeping_their_line_breaks_still_wrap_onto_one_word(tab: Page) -> None:
