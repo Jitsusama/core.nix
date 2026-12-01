@@ -167,7 +167,7 @@ fn said_to(revert: &Revert, named: bool) -> String {
         format!(
             "couldn't revert it, so it quarantined {tests} in #{ended} naming #{owner} its \
              owner.{log} Fix it forward, passing under run-subtests --there, and take its \
-             subtests off the entry in tools/merge-net/quarantine.json."
+             subtests off its entry in tools/merge-net/quarantine/, a file for each test."
         )
     } else {
         format!(
@@ -350,7 +350,7 @@ mod tests {
             tells.len() == 1
                 && tells[0].text.contains("quarantined vm-b and vm-c in #4093")
                 && tells[0].text.contains("Fix it forward")
-                && tells[0].text.contains("quarantine.json"),
+                && tells[0].text.contains("tools/merge-net/quarantine/"),
             "the owner wasn't asked to fix its quarantined tests forward: {tells:?}"
         );
     }

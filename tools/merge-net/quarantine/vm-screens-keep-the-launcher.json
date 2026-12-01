@@ -1,0 +1,28 @@
+[
+  {
+    "at": 1795652869,
+    "commit": "2a131056d2eb61e7cafeabece51f02f507d66a08",
+    "due": "2026-12-11",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 37 of 214 net runs from 20 Nov to 30 Nov, and has passed 6 in a row since 28 Nov 00:12 UTC. It comes off once 28 net runs in a row from 30 Nov 02:00 EST exit 0, the earlier streak not counted, by exit code: at 37 in 214, that many pass by luck under 1 time in 200. At the net's pace of under three a day that takes until about 10 Dec. The rate is the whole check's exit codes, which may be above the listed subtests' own, so the count may be too short for them; that, and five such bars together coming off by luck about 1 time in 20, is why a fix naming the cause is the better way off, and starts the count at its merge. The first red after the count starts, in the net or in the train's candidates, starts it again as its second try, and its owner then moves the due and says why before this one passes. A red in the second try keeps it on until a fix names the cause, with a due three days on for naming it, and the fix's merge starts both tries again. So each try passes by luck under 1 time in 200, and the entry under 1 in 100. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
+    "owner_pr": 6609,
+    "owner_session": "80ECO2",
+    "reason": "failed, then passed, at 2a131056d2eb",
+    "subtests": [
+      "test_a_held_chord_opens_the_launcher_once_and_a_held_return_does_its_row_once",
+      "test_a_screen_coming_back_leaves_the_launcher_open_on_the_other",
+      "test_a_sleep_with_the_launcher_open_and_it_works_after",
+      "test_after_the_wake_the_launchers_foot_still_tells_the_time",
+      "test_both_screens_go_with_the_launcher_open_and_come_back",
+      "test_polkits_prompt_comes_up_after_both_screens_go_and_come_back",
+      "test_polkits_prompt_comes_up_on_the_screen_left_once_the_first_goes",
+      "test_quickshell_warned_of_nothing_as_the_screens_came_and_went",
+      "test_super_s_line_comes_up_again_after_both_screens_go_and_come_back",
+      "test_the_first_screen_comes_back_and_the_launcher_works_on_both",
+      "test_the_first_screen_goes_with_the_launcher_open_on_it",
+      "test_the_launcher_opens_finds_and_runs_a_row_on_each_screen",
+      "test_the_second_screen_comes_back_and_the_launcher_works_on_both",
+      "test_the_second_screen_goes_with_the_launcher_open_on_it"
+    ],
+    "test": "vm-screens-keep-the-launcher"
+  }
+]

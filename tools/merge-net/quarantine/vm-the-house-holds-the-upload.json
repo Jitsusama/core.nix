@@ -1,0 +1,15 @@
+[
+  {
+    "at": 1795785057,
+    "commit": "f4954625f987835aa026752c1b3b52d865b36b2d",
+    "due": "2026-12-17",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 4 of 39 net runs from 20 Nov to 30 Nov, and has passed 8 in a row since 27 Nov 12:13 UTC. It comes off once 49 net runs in a row from 30 Nov 02:00 EST exit 0, the earlier streak not counted, by exit code: at 4 in 39, that many pass by luck under 1 time in 200. At the net's pace of about three a day that takes until about 16 Dec. The rate is the whole check's exit codes, which may be above the listed subtests' own, so the count may be too short for them; that, and five such bars together coming off by luck about 1 time in 20, is why a fix naming the cause is the better way off, and starts the count at its merge. The first red after the count starts, in the net or in the train's candidates, starts it again as its second try, and its owner then moves the due and says why before this one passes. A red in the second try keeps it on until a fix names the cause, with a due three days on for naming it, and the fix's merge starts both tries again. So each try passes by luck under 1 time in 200, and the entry under 1 in 100. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
+    "owner_pr": 7053,
+    "owner_session": "80ECO2",
+    "reason": "failed, then passed, at f4954625f987",
+    "subtests": [
+      "test_the_house_holds_the_upload_under_what_it_leaves"
+    ],
+    "test": "vm-the-house-holds-the-upload"
+  }
+]

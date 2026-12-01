@@ -240,8 +240,8 @@ by key: an array of objects each with its own `id`, or else its own
 `test`, is read by it, a change of its order or of any other array's
 length changes it whole, and the rebased head may differ from each side
 only where the other changed it. The launcher's `words.json` is the one
-this is for, which a quarter of main's merges change, and the net's
-`quarantine.json`, keyed by test, which each quarantine changes.
+this is for, which a quarter of main's merges change. The net's quarantine
+list was one such file until each test got a file of its own.
 When main moved some, `changed-checks` runs again at
 the rebased head, never a single check chosen by hand, since which checks
 read a file shows only in their derivations; Nix builds only what the
@@ -321,7 +321,7 @@ moved while the revert's checks ran, dropping the revert when the test
 passes there, running nothing at a head that builds the test unchanged.
 One that
 fails and then passes at a commit is flaky, which is a defect in the test:
-it goes on `tools/merge-net/quarantine.json` with its owner, and the net
+it goes on `tools/merge-net/quarantine/<test>.json` with its owner, and the net
 reverts nothing for it until the owner makes it steady and takes it off.
 A failure that fails one of its two runs at main's newest head isn't fixed
 forward but flaky there, so it is listed at that head the same way.

@@ -1,0 +1,15 @@
+[
+  {
+    "at": 1795386900,
+    "commit": "1e68b60f40fe90967c6cb28effeae33696a30809",
+    "due": "2026-12-16",
+    "due_why": "Moved from 2026-12-01 on 30 Nov, its second move's case taken off with the held walk's, whose twenty net runs in a row exit 0 after their fix were met: the net's 24 runs of this check from 27 Nov 14:18 to 30 Nov 15:11 all exited 0. #7652 (a440503a93b6, 30 Nov) has the closed row's case judge its set-off by the walk's own word that the close set it off, rather than by its time against half a rest, so its 1.16 s hang can no longer fail a right cat. Its other failures, its way off beginning turns, lands rather than rides, lands, shakes, are unread, and those runs' logs are gone, so no fix can name their cause until one fails again. It comes off at 173 net runs in a row exit 0, counted from #7652's merge on 30 Nov 15:40, since only those run the case it's freed under: if the hang was its only failure in one of the three runs, the rest failed it 2 in 66, and 173 runs pass at that by luck under once in 200. The net ran this check 18 to 35 times a weekday and 0 to 6 a weekend day from 23 to 29 Nov, so the 173 take until about 7 Dec at the fastest and 14 Dec at the slowest; if they haven't passed by this due, its owner moves it before it passes and says why. A failure while it's listed blocks nothing and the net may drop its log after a day on a busy one, so its owner XY9H5C's user unit xy9h5c-net-failures, on the net's own host, copies each failing run's log of this check into its owner's quest scratch and into ~/.local/state/xy9h5c-net-failures, which the disk guard doesn't sweep, as the net's results record it; it starts again when it exits, a reboot ends it, and its owner starts it again. The count is of the whole check's exit code, so a failure of any of its cases starts it again, and its owner reads which failed. A failure of this case starts the count again: its owner reads the way off and the cat's reports that its message prints, lands the fix for that cause, counts the 173 again from that fix's merge, and moves this due saying why. While it stands, nothing here catches a closed row's fall hanging, being shoved or not landing on the window left; MarginCatFalls.js's cases in Qt's engine still prove the fall frame by frame. Before: it failed on main at 0e420d94fa78 twice and f76d551d20c1, passing between, in 3 of the net's 66 runs of the check from 20 to 22 Nov",
+    "owner_pr": 6132,
+    "owner_session": "XY9H5C",
+    "reason": "failed on main at 0e420d94fa78 and f76d551d20c1, passing between, under builder load",
+    "subtests": [
+      "test_a_row_closed_under_it_has_it_fall_at_once"
+    ],
+    "test": "the-margin-cat-follows-the-keys-on-niri"
+  }
+]
