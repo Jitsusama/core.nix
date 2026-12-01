@@ -87,6 +87,23 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: a call that stutters on Wi-Fi, since his calls ride best effort, as his call
   on 1 Dec showed; each slow minute is one the radio wifid chose carried badly.
 
+## The Drive Worn
+
+- Measures: `drive-worn`
+- Target: 80 percent of its rated life used, as the most worn drive's own health log says.
+- Joel, 25 Nov: "i want this laptop to be less loaded overall."
+- Over costs him: a drive near the end its maker rates it for, which fails taking the laptop
+  with it; past 80 there's still time to replace it before it does.
+
+## The Drive Written
+
+- Measures: `drive-written`
+- Target: 0.9 TB in the last day, what spends a 1 TB drive's rated life in five years at the 16 TB
+  a percent one read on 1 December.
+- Joel, 25 Nov: "i want this laptop to be less loaded overall."
+- Over costs him: the drive wears out sooner than five years, and a writer that starts today
+  shows on the card today, where the share used moves a percent a fortnight at that rate.
+
 ## Sessions Here
 
 - Measures: `sessions-here`

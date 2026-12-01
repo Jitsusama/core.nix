@@ -1,0 +1,210 @@
+use super::*;
+
+/// An hour on 1 December, in UTC.
+const NOW: i64 = 1_796_140_800;
+
+const DAY: i64 = 24 * 3600;
+
+/// A made-up drive, so no real one is named here.
+const SERIAL: &str = "SERIAL-ONE";
+
+fn drive(serial: &str, worn: f64, written: u64) -> Drive {
+    Drive {
+        serial: serial.to_owned(),
+        worn,
+        written,
+    }
+}
+
+/// A kept line, as an hour writes it.
+fn kept(at: i64, written: &[(&str, u64)]) -> String {
+    let written: BTreeMap<String, u64> =
+        written.iter().map(|(s, n)| ((*s).to_owned(), *n)).collect();
+    Reading { at, written }.line() + "\n"
+}
+
+#[test]
+fn the_controllers_are_the_objects_with_an_nvme_controller_each_with_its_drives_serial() {
+    let objects = json!({"type": "a{oa{sa{sv}}}", "data": [{
+        "/org/freedesktop/UDisks2/drives/one": {
+            CONTROLLER: {"State": {"type": "s", "data": "live"}},
+            DRIVE: {"Serial": {"type": "s", "data": SERIAL}},
+        },
+        "/org/freedesktop/UDisks2/drives/usb": {
+            DRIVE: {"Serial": {"type": "s", "data": "SERIAL-USB"}},
+        },
+        "/org/freedesktop/UDisks2/block_devices/nvme0n1": {
+            "org.freedesktop.UDisks2.Block": {},
+        },
+    }]});
+    assert_eq!(
+        controllers(&objects.to_string()),
+        [(
+            "/org/freedesktop/UDisks2/drives/one".to_owned(),
+            SERIAL.to_owned()
+        )],
+        "a drive with no NVMe controller, or no drive at all, was read as one"
+    );
+    assert!(
+        controllers("not json").is_empty(),
+        "an unreadable answer named a drive"
+    );
+}
+
+#[test]
+fn a_drives_health_is_its_share_used_and_its_bytes_written_or_none_without_both() {
+    let said = json!({"type": "a{sv}", "data": [{
+        "percent_used": {"type": "y", "data": 10},
+        "total_data_written": {"type": "t", "data": 164_358_565_888_000_u64},
+    }]});
+    assert_eq!(
+        health(&said.to_string(), SERIAL.to_owned()),
+        Some(drive(SERIAL, 10.0, 164_358_565_888_000)),
+        "the log's two figures weren't read"
+    );
+    let short = json!({"type": "a{sv}", "data": [{"percent_used": {"type": "y", "data": 10}}]});
+    assert_eq!(
+        health(&short.to_string(), SERIAL.to_owned()),
+        None,
+        "a log with no bytes written read as a drive"
+    );
+}
+
+#[test]
+fn drives_unread_leave_both_unread_and_keep_no_reading_of_this_hour() {
+    let before = kept(NOW - 3600, &[(SERIAL, 1)]);
+    for drives in [None, Some(&[][..])] {
+        let ([worn, written], keep) = judged(drives, &before, NOW);
+        for m in [&worn, &written] {
+            assert_eq!(m.target, None, "{} was judged from no drive", m.key);
+            assert!(m.says.contains("unread: no NVMe drive"), "{}", m.says);
+        }
+        assert_eq!(
+            keep, before,
+            "an hour with no drive read changed what's kept"
+        );
+    }
+}
+
+#[test]
+fn the_share_used_is_the_most_worn_drives_each_drive_behind_it() {
+    let drives = [
+        drive(SERIAL, 10.0, 164e12 as u64),
+        drive("SERIAL-TWO", 81.0, 2e12 as u64),
+    ];
+    let ([worn, _], _) = judged(Some(&drives), "", NOW);
+    assert_eq!((worn.now, worn.target), (81.0, Some(WORN_TARGET)));
+    assert!(worn.past().is_some(), "a drive 81% used read within 80");
+    assert_eq!(
+        worn.behind,
+        [
+            "SERIAL-ONE: 10% used, 164.0 TB written in all",
+            "SERIAL-TWO: 81% used, 2.0 TB written in all"
+        ]
+    );
+}
+
+#[test]
+fn the_first_day_reads_the_days_writes_unread_never_nought_and_keeps_its_reading() {
+    let drives = [drive(SERIAL, 10.0, 164e12 as u64)];
+    let ([_, written], keep) = judged(Some(&drives), "", NOW);
+    assert_eq!(
+        written.target, None,
+        "a day's writes were judged with no day before"
+    );
+    assert!(
+        written
+            .says
+            .contains("unread: no reading 23 to 25 hours old"),
+        "{}",
+        written.says
+    );
+    assert!(
+        unread_alone(&written.key),
+        "the card would print an unread day as nought"
+    );
+    assert_eq!(keep, kept(NOW, &[(SERIAL, 164e12 as u64)]));
+}
+
+#[test]
+fn a_days_writes_are_read_against_the_reading_nearest_a_day_old_and_held_to_the_target() {
+    let drives = [drive(SERIAL, 10.0, 165_200_000_000_000)];
+    let before = [
+        kept(NOW - DAY - 1800, &[(SERIAL, 163_000_000_000_000)]),
+        kept(NOW - DAY, &[(SERIAL, 164_000_000_000_000)]),
+        kept(NOW - 3600, &[(SERIAL, 165_100_000_000_000)]),
+    ]
+    .concat();
+    let ([_, written], _) = judged(Some(&drives), &before, NOW);
+    assert_eq!(written.target, Some(WRITTEN_TARGET));
+    assert!(
+        (written.now - 1.2).abs() < 1e-9,
+        "the day's 1.2 TB read as {}, so it wasn't the reading a day old",
+        written.now
+    );
+    assert!(written.past().is_some(), "1.2 TB in a day read within 0.9");
+    assert_eq!(written.behind, ["1.2 TB in the 24.0 hours since"]);
+}
+
+#[test]
+fn a_day_read_an_hour_either_side_is_scaled_to_a_day_and_one_further_off_is_unread() {
+    let drives = [drive(SERIAL, 10.0, 1_200_000_000_000)];
+    let at = |age: i64| {
+        let before = kept(NOW - age, &[(SERIAL, 0)]);
+        judged(Some(&drives), &before, NOW).0[1].clone()
+    };
+    let late = at(25 * 3600);
+    assert!(
+        (late.now - 1.2 * 24.0 / 25.0).abs() < 1e-9,
+        "25 hours' writes weren't scaled to a day: {}",
+        late.now
+    );
+    assert!(
+        at(23 * 3600).target.is_some(),
+        "a reading 23 hours old wasn't judged against"
+    );
+    for age in [22 * 3600, 25 * 3600 + 1] {
+        assert_eq!(
+            at(age).target,
+            None,
+            "a reading {age} s old was judged against"
+        );
+    }
+}
+
+#[test]
+fn a_drive_new_since_a_day_ago_or_one_saying_less_written_leaves_the_day_unread() {
+    let before = kept(NOW - DAY, &[(SERIAL, 5)]);
+    let new = [drive(SERIAL, 10.0, 9), drive("SERIAL-TWO", 1.0, 9)];
+    let ([_, written], _) = judged(Some(&new), &before, NOW);
+    assert!(
+        written.says.contains("SERIAL-TWO unread a day ago"),
+        "{}",
+        written.says
+    );
+    let fewer = [drive(SERIAL, 10.0, 4)];
+    let ([_, written], _) = judged(Some(&fewer), &before, NOW);
+    assert!(
+        written.says.contains("says less written"),
+        "{}",
+        written.says
+    );
+    assert_eq!(written.target, None);
+}
+
+#[test]
+fn what_is_kept_is_the_last_days_readings_and_this_hours_and_no_torn_line() {
+    let drives = [drive(SERIAL, 10.0, 9)];
+    let before = [
+        kept(NOW - DAY_TO, &[(SERIAL, 1)]),
+        "{\"at\": torn\n".to_owned(),
+        kept(NOW - DAY, &[(SERIAL, 2)]),
+    ]
+    .concat();
+    let (_, keep) = judged(Some(&drives), &before, NOW);
+    assert_eq!(
+        keep,
+        [kept(NOW - DAY, &[(SERIAL, 2)]), kept(NOW, &[(SERIAL, 9)])].concat(),
+        "a reading past 25 hours or a torn line was kept"
+    );
+}

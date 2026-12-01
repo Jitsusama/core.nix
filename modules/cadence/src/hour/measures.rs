@@ -51,6 +51,7 @@ pub mod unbilled;
 pub mod unproven;
 pub mod unresolved;
 pub mod way_out;
+pub mod wear;
 pub mod wifi;
 
 pub use balanced::balanced;

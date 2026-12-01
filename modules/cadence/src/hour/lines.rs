@@ -7,7 +7,8 @@
 use std::collections::BTreeSet;
 
 use super::measures::{
-    Class, Measure, SAID_FIXED, SAID_NONE, parked, queues, rounds, ruled, spent, unproven, wifi,
+    Class, Measure, SAID_FIXED, SAID_NONE, parked, queues, rounds, ruled, spent, unproven, wear,
+    wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -25,11 +26,14 @@ pub fn figure(x: f64) -> String {
 }
 
 /// One measure's line: its mark, what it says, its figure and target. An
-/// unjudged queue has no figure, quiet or unread, so it reads its words
+/// unjudged queue has no figure, quiet or unread, nor does the drive's
+/// wear unjudged, which is only ever unread, so each reads its words
 /// alone, which say why.
 fn line(m: &Measure) -> String {
     match m.target {
-        None if m.key.starts_with(queues::QUEUE) => format!("· {}", m.says),
+        None if m.key.starts_with(queues::QUEUE) || wear::unread_alone(&m.key) => {
+            format!("· {}", m.says)
+        }
         None => format!("· {}: {}, unjudged", m.says, figure(m.now)),
         Some(target) => {
             let mark = if m.past().is_some() { "✕" } else { "✓" };
@@ -199,6 +203,18 @@ mod tests {
                 "· seconds waiting for core's merge train, aboard: none through in a day",
             ],
             "a queue with no figure read as a measured 0"
+        );
+    }
+
+    #[test]
+    fn the_drives_wear_unread_reads_its_words_with_no_figure() {
+        let [worn, written] = wear::judged(None, "", 1_796_140_800).0;
+        let shown = shown_lines(Class::Functional, &[&worn, &written]);
+        assert!(
+            shown
+                .iter()
+                .all(|line| line.contains("unread") && !line.contains(": 0")),
+            "the drive's wear unread read as a measured 0: {shown:?}"
         );
     }
 

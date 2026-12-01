@@ -1,0 +1,298 @@
+//! The drive's wear, from each NVMe drive's own health log as UDisks2
+//! reads it: how much of its rated life the drive says it has used, and
+//! how much was written to it in the last day. On 1 December one laptop's
+//! 1 TB drive said 10% used at 164 TB written, about 16 TB a percent, and
+//! took 155 GB in a busy hour, so its writes, not its age, are what spend
+//! it. The day's writes are on the card the day a writer starts, where the
+//! share used moves a percent in a fortnight at that rate.
+//!
+//! A day's writes need the total a day before, so each hour keeps its
+//! reading in cadence's folder and judges against the one 23 to 25 hours
+//! old. With none, as on the first day or after a missed read, or with a
+//! drive the old reading doesn't have, the day is unread, never nought.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use super::{Class, Measure, unread};
+
+/// The share of its rated life the most worn drive says it has used.
+pub const WORN: &str = "drive-worn";
+
+/// The terabytes written to the drives in the last day.
+pub const WRITTEN: &str = "drive-written";
+
+/// The most a drive may say it has used, in percent: past it, the drive
+/// is near the end its maker rates it for, with time left to replace it.
+pub const WORN_TARGET: f64 = 80.0;
+
+/// The most the drives may be written in a day, in terabytes: what spends
+/// a 1 TB drive's rated life in five years, at the 16 TB a percent one
+/// read on 1 December.
+pub const WRITTEN_TARGET: f64 = 0.9;
+
+/// Who keeps the machine's drive, and moves its writers.
+const OWNER: &str = "16V6F4";
+
+/// The readings kept from one hour to the next, in cadence's folder.
+pub const KEPT: &str = "drive-written.jsonl";
+
+/// How old the reading a day's writes are judged against may be, in
+/// seconds: an hour either side of a day, so an hour run late still reads.
+const DAY_FROM: i64 = 23 * 3600;
+const DAY_TO: i64 = 25 * 3600;
+
+/// How long each call to UDisks2 may take before the drives read as
+/// unread, as every reading of the hour waits on it in turn.
+const READ_WITHIN: Duration = Duration::from_secs(30);
+
+const UDISKS: &str = "org.freedesktop.UDisks2";
+const CONTROLLER: &str = "org.freedesktop.UDisks2.NVMe.Controller";
+const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
+
+const WORN_SAYS: &str = "% of its rated life the most worn drive says it has used";
+const WRITTEN_SAYS: &str = "TB written to the drives in the last day";
+
+/// One drive's health, as its log says it: its serial, the share of its
+/// life used and the bytes ever written to it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drive {
+    pub serial: String,
+    pub worn: f64,
+    pub written: u64,
+}
+
+/// The hour's two measures, keeping this hour's reading beside the last
+/// day's in `folder`.
+#[must_use]
+pub fn hour(folder: &Path, now: i64) -> [Measure; 2] {
+    let file = folder.join(KEPT);
+    let kept = fs::read_to_string(&file).unwrap_or_default();
+    let (measures, keep) = judged(read().as_deref(), &kept, now);
+    if let Err(e) = fs::write(&file, keep) {
+        eprintln!("cadence: keeping the drives' reading: {e}");
+    }
+    measures
+}
+
+/// Each NVMe drive UDisks2 holds, or none when any of them can't be read,
+/// so a drive missed isn't counted as written nothing.
+fn read() -> Option<Vec<Drive>> {
+    let objects = busctl(&[
+        "/org/freedesktop/UDisks2",
+        "org.freedesktop.DBus.ObjectManager",
+        "GetManagedObjects",
+    ])?;
+    controllers(&objects)
+        .into_iter()
+        .map(|(path, serial)| {
+            let said = busctl(&[&path, CONTROLLER, "SmartGetAttributes", "a{sv}", "0"])?;
+            health(&said, serial)
+        })
+        .collect()
+}
+
+/// What busctl prints for a call to UDisks2 on the system bus, as json,
+/// or none when it fails or takes past `READ_WITHIN`.
+fn busctl(call: &[&str]) -> Option<String> {
+    let mut args = vec!["--system", "--json=short", "call", UDISKS];
+    args.extend_from_slice(call);
+    crate::watch::down::answer("busctl", &args, READ_WITHIN)
+        .inspect_err(|e| eprintln!("cadence: UDisks2's drives: {e}"))
+        .ok()
+}
+
+/// Each object with an NVMe controller in UDisks2's managed objects, by
+/// its path, with its drive's serial.
+#[must_use]
+pub fn controllers(objects: &str) -> Vec<(String, String)> {
+    let Ok(said) = serde_json::from_str::<Value>(objects) else {
+        return Vec::new();
+    };
+    let Some(objects) = said["data"][0].as_object() else {
+        return Vec::new();
+    };
+    objects
+        .iter()
+        .filter(|(_, faces)| faces.get(CONTROLLER).is_some())
+        .map(|(path, faces)| {
+            let serial = faces[DRIVE]["Serial"]["data"].as_str().unwrap_or(path);
+            (path.clone(), serial.to_owned())
+        })
+        .collect()
+}
+
+/// One drive's health from its log's attributes as busctl prints them,
+/// or none when either figure is missing.
+#[must_use]
+pub fn health(said: &str, serial: String) -> Option<Drive> {
+    let said: Value = serde_json::from_str(said).ok()?;
+    let log = &said["data"][0];
+    Some(Drive {
+        serial,
+        worn: log["percent_used"]["data"].as_f64()?,
+        written: log["total_data_written"]["data"].as_u64()?,
+    })
+}
+
+/// The two measures from `drives`, none where they couldn't be read, and
+/// what to keep: the readings in `kept` a day may still be judged
+/// against, with this hour's after them.
+#[must_use]
+pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], String) {
+    let mut readings: Vec<Reading> = kept
+        .lines()
+        .filter_map(Reading::from_line)
+        .filter(|r| r.at > now - DAY_TO && r.at < now)
+        .collect();
+    let drives = drives.filter(|d| !d.is_empty());
+    let measures = match drives {
+        None => {
+            let why = "no NVMe drive's health read from UDisks2";
+            [
+                measure(WORN, WORN_SAYS, why),
+                measure(WRITTEN, WRITTEN_SAYS, why),
+            ]
+        }
+        Some(drives) => [worn(drives), written(drives, &readings, now)],
+    };
+    if let Some(drives) = drives {
+        readings.push(Reading {
+            at: now,
+            written: drives
+                .iter()
+                .map(|d| (d.serial.clone(), d.written))
+                .collect(),
+        });
+    }
+    let keep: String = readings.iter().map(|r| r.line() + "\n").collect();
+    (measures, keep)
+}
+
+/// The most worn drive's share used, each drive behind it.
+fn worn(drives: &[Drive]) -> Measure {
+    let most = drives.iter().map(|d| d.worn).fold(0.0, f64::max);
+    Measure {
+        behind: drives
+            .iter()
+            .map(|d| {
+                format!(
+                    "{}: {:.0}% used, {:.1} TB written in all",
+                    d.serial,
+                    d.worn,
+                    terabytes(d.written)
+                )
+            })
+            .collect(),
+        now: most,
+        target: Some(WORN_TARGET),
+        ..measure(WORN, WORN_SAYS, "")
+    }
+}
+
+/// The terabytes written in the day to `now`, from the reading closest to
+/// a day old, or unread where none is 23 to 25 hours old, a drive is new
+/// since, or a total went down, as a drive replaced would.
+fn written(drives: &[Drive], readings: &[Reading], now: i64) -> Measure {
+    let then = readings
+        .iter()
+        .filter(|r| now - r.at >= DAY_FROM && now - r.at <= DAY_TO)
+        .min_by_key(|r| (now - r.at - 24 * 3600).abs());
+    let Some(then) = then else {
+        let why = "no reading 23 to 25 hours old, as on the first day or after a missed read";
+        return measure(WRITTEN, WRITTEN_SAYS, why);
+    };
+    let mut bytes = 0;
+    for d in drives {
+        let Some(before) = then.written.get(&d.serial) else {
+            return measure(
+                WRITTEN,
+                WRITTEN_SAYS,
+                &format!("{} unread a day ago", d.serial),
+            );
+        };
+        let Some(day) = d.written.checked_sub(*before) else {
+            let why = format!("{} says less written than a day ago", d.serial);
+            return measure(WRITTEN, WRITTEN_SAYS, &why);
+        };
+        bytes += day;
+    }
+    let hours = hours(now - then.at);
+    Measure {
+        behind: vec![format!(
+            "{:.1} TB in the {hours:.1} hours since",
+            terabytes(bytes)
+        )],
+        now: terabytes(bytes) * 24.0 / hours,
+        target: Some(WRITTEN_TARGET),
+        ..measure(WRITTEN, WRITTEN_SAYS, "")
+    }
+}
+
+/// A measure of `key` saying `says`, unread for `why`, or read and so far
+/// unjudged where `why` is empty, for its reader to fill in.
+fn measure(key: &str, says: &str, why: &str) -> Measure {
+    let m = Measure {
+        key: key.to_owned(),
+        class: Class::Functional,
+        says: says.to_owned(),
+        now: 0.0,
+        target: None,
+        owner: OWNER.to_owned(),
+        behind: Vec::new(),
+    };
+    if why.is_empty() { m } else { unread(m, why) }
+}
+
+/// Whether a measure of `key` unjudged was unread, so the card says why
+/// rather than a figure of nought.
+#[must_use]
+pub fn unread_alone(key: &str) -> bool {
+    key == WORN || key == WRITTEN
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a drive's bytes, to a tenth of a TB"
+)]
+fn terabytes(bytes: u64) -> f64 {
+    bytes as f64 / 1e12
+}
+
+#[expect(clippy::cast_precision_loss, reason = "a day's seconds")]
+fn hours(seconds: i64) -> f64 {
+    seconds as f64 / 3600.0
+}
+
+/// One hour's reading: when, and each drive's bytes written by serial.
+#[derive(Debug, PartialEq)]
+struct Reading {
+    at: i64,
+    written: BTreeMap<String, u64>,
+}
+
+impl Reading {
+    fn from_line(line: &str) -> Option<Self> {
+        let said: Value = serde_json::from_str(line).ok()?;
+        let written = said["written"]
+            .as_object()?
+            .iter()
+            .map(|(serial, n)| Some((serial.clone(), n.as_u64()?)))
+            .collect::<Option<_>>()?;
+        Some(Self {
+            at: said["at"].as_i64()?,
+            written,
+        })
+    }
+
+    fn line(&self) -> String {
+        json!({"at": self.at, "written": self.written}).to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -72,6 +72,8 @@ const AT_MOST: &[(&str, f64)] = &[
     (measures::load::HELD, measures::load::HELD_TARGET),
     (measures::load::DRIVE, measures::load::DRIVE_TARGET),
     (measures::wifi::best::KEY, measures::wifi::best::TARGET),
+    (measures::wear::WORN, measures::wear::WORN_TARGET),
+    (measures::wear::WRITTEN, measures::wear::WRITTEN_TARGET),
     ("reports-unasked", 0.0),
     ("map-cells", 0.0),
     ("cells-idle", 0.0),
@@ -129,6 +131,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     ];
     shown.extend(measures::apps::apps(None, NOW));
     shown.extend(measures::load::load("", NOW));
+    shown.extend(measures::wear::judged(None, "", NOW).0);
     // Each of the relay's four judged, the share between two tallies.
     shown.extend(measures::way_out::relay::relay(Some(
         "model-relay: 10 asked, 0 refused, 0 failed\nmodel-relay: 19 asked, 0 refused, 0 failed",
