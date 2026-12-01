@@ -170,11 +170,13 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
     let mut bytes = Vec::new();
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
-    while said
-        .read_until(b'\n', &mut bytes)
-        .await
-        .is_ok_and(|read| read > 0)
-    {
+    loop {
+        let read = said.read_until(b'\n', &mut bytes).await;
+        // What was read before an error is still a line, since SSH may have
+        // written a refusal whole just before its pipe broke.
+        if bytes.is_empty() {
+            break;
+        }
         let line = {
             let text = String::from_utf8_lossy(&bytes);
             let text = text.strip_suffix('\n').unwrap_or(&text);
@@ -190,6 +192,9 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
             refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
             gone = Some(escaped);
+        }
+        if read.is_err() {
+            break;
         }
     }
     refused.map(Said::TurnedAway).or(gone.map(Said::Gone))
@@ -300,6 +305,66 @@ mod tests {
                 "tern@kestrel: Permission denied (publickey).",
             ],
             "and both lines are said"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_line_is_read_whichever_way_ssh_ends_it() {
+        assert_eq!(
+            turned_away(&b"banner\r\ntern@kestrel: Permission denied (publickey).\r\n"[..]).await,
+            Some(Said::TurnedAway(
+                "tern@kestrel: Permission denied (publickey).".to_owned()
+            )),
+            "a line ended by a carriage return and a newline keeps neither"
+        );
+        assert_eq!(
+            turned_away(&b"mycelium-gone: wren-1 no longer exists"[..]).await,
+            Some(Said::Gone(
+                "mycelium-gone: wren-1 no longer exists".to_owned()
+            )),
+            "a last line with no newline is still read"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "banner",
+                "tern@kestrel: Permission denied (publickey).",
+                "mycelium-gone: wren-1 no longer exists",
+            ],
+            "and each is said"
+        );
+    }
+
+    /// A pipe that breaks when read.
+    struct Broken;
+
+    impl AsyncRead for Broken {
+        fn poll_read(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+            _: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<io::Result<()>> {
+            std::task::Poll::Ready(Err(io::Error::other("the pipe broke")))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_line_a_broken_pipe_cuts_short_is_still_told() {
+        let said = tokio::io::AsyncReadExt::chain(
+            &b"banner\ntern@kestrel: Permission denied (publickey)."[..],
+            Broken,
+        );
+        assert_eq!(
+            turned_away(said).await,
+            Some(Said::TurnedAway(
+                "tern@kestrel: Permission denied (publickey).".to_owned()
+            )),
+            "a refusal said whole before SSH's pipe broke is still told"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            ["banner", "tern@kestrel: Permission denied (publickey)."],
+            "and said"
         );
     }
 
