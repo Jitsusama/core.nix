@@ -159,6 +159,8 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     shown.push(measures::site::site(&site_lines, NOW));
     let said = serde_json::json!({"none": "no pain", "none_at_ms": NOW * 1000});
     shown.extend(measures::said_none(&said.to_string(), NOW));
+    let fixed = serde_json::json!({"fixed": "mended", "fixed_at_ms": NOW * 1000});
+    shown.extend(measures::said_fixed(&fixed.to_string(), NOW));
     shown.extend(AT_MOST.iter().map(|&(key, most)| held(key, Some(most))));
     for queue in measures::queues::ALL {
         let key = format!("{}{}", measures::queues::QUEUE, queue.key);

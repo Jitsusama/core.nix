@@ -12,7 +12,7 @@
 //! given a miss wrongly says it was none, as of any miss, or moves it to
 //! the cell whose fix it waits on with `--owner` alone.
 
-use super::{Saying, changed_in};
+use super::{Saying, changed_in, checked_already, mended_beside_a_check};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -99,7 +99,7 @@ pub(super) fn fix<'a>(flags: &'a BTreeMap<&str, String>) -> Result<Option<&'a st
 
 /// Whether `said` holds something and reads as it shows: no control,
 /// line or paragraph break, nor a mark turning text around on the card.
-fn plain(said: &str) -> bool {
+pub(super) fn plain(said: &str) -> bool {
     !said.is_empty()
         && !said.chars().any(|c| {
             c.is_control()
@@ -175,7 +175,11 @@ pub(super) fn own_in(
                 }
             }
             (Some((index, mut line)), true) if same(&line) => {
-                if saying.on(&mut line) {
+                let already = saying.on(&mut line);
+                if let Some(landed) = mended_beside_a_check(&line) {
+                    return Err(checked_already(at, landed));
+                }
+                if already {
                     let said = format!("pain-points: {owner}'s miss at {at} is written already");
                     return Ok((None, said));
                 }

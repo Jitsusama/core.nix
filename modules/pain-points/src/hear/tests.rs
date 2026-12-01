@@ -756,11 +756,10 @@ fn a_pain_the_keeper_carries_later_is_closed() {
     assert_eq!(hour.open, 0, "carried since: {hour:?}");
 }
 
-/// On 26 November an owner said a pain heard at 10:35 was casual words,
-/// not a hurt, and nothing could close it but its aging out.
-#[test]
-fn a_pain_its_owner_says_was_none_closes_with_why() {
-    let place = Place::new("said-none");
+/// A place named `name` where one pain was heard and sent, its misses
+/// ledger, and the line its miss was written as, for its owner's word.
+fn a_pain_sent(name: &str) -> (Place, PathBuf, Value) {
+    let place = Place::new(name);
     place.routes();
     let said = [user(
         "a",
@@ -772,7 +771,15 @@ fn a_pain_its_owner_says_was_none_closes_with_why() {
     assert_eq!(hour.open, 1, "heard and sent: {hour:?}");
     let misses = place.root.join("misses.jsonl");
     let written = fs::read_to_string(&misses).expect("its miss written");
-    let mut line: Value = serde_json::from_str(written.trim()).expect("one line");
+    let line = serde_json::from_str(written.trim()).expect("one line");
+    (place, misses, line)
+}
+
+/// On 26 November an owner said a pain heard at 10:35 was casual words,
+/// not a hurt, and nothing could close it but its aging out.
+#[test]
+fn a_pain_its_owner_says_was_none_closes_with_why() {
+    let (place, misses, mut line) = a_pain_sent("said-none");
     line["none"] = json!("");
     line["none_at_ms"] = json!(AT);
     fs::write(&misses, line.to_string() + "\n").expect("said none without why");
@@ -821,6 +828,74 @@ fn a_pain_its_owner_says_was_none_closes_with_why() {
         ),
         (0, 1, 0, None, None),
         "a none its owner took back left the pain closed: {hour:?}"
+    );
+}
+
+/// A real hurt mended by a change of conduct has no test, so its owner
+/// says how it was fixed, and that closes it as a none would; said again
+/// as a none, or a fix again, it stays closed from when it first was.
+#[test]
+fn a_pain_its_owner_says_was_fixed_closes_with_how() {
+    let (place, misses, mut line) = a_pain_sent("said-fixed");
+    line["fixed"] = json!("the drawer keeps its place now");
+    line["fixed_at_ms"] = json!(AT);
+    fs::write(&misses, line.to_string() + "\n").expect("said fixed");
+    let hour = hear(&place.ears(), CELLS, &mut |_, _| true).expect("a second run");
+    let kept = place.heard();
+    assert_eq!(
+        (hour.open, hour.closed, kept[0].fixed.as_deref()),
+        (0, 1, Some("the drawer keeps its place now")),
+        "its owner's word it was fixed didn't close it with how: {hour:?}"
+    );
+    let closed_at = kept[0].closed_at;
+    assert!(closed_at.is_some(), "closed with no time it closed");
+    // Said again as a none, it stays closed from when it first was.
+    let mut later = place.ears();
+    later.at = AT + DAY_MS;
+    let mut none = line.clone();
+    let fields = none.as_object_mut().expect("a line of fields");
+    fields.remove("fixed");
+    fields.remove("fixed_at_ms");
+    none["none"] = json!("he was describing");
+    none["none_at_ms"] = json!(AT);
+    fs::write(&misses, none.to_string() + "\n").expect("said none");
+    hear(&later, CELLS, &mut |_, _| true).expect("a third run");
+    let kept = place.heard();
+    assert_eq!(
+        (
+            kept[0].none.as_deref(),
+            kept[0].fixed.as_deref(),
+            kept[0].closed_at
+        ),
+        (Some("he was describing"), None, closed_at),
+        "a fix said again as a none reopened it, or kept the fix"
+    );
+    // Said fixed again, the fix replaces the none, still closed from then.
+    fs::write(&misses, line.to_string() + "\n").expect("said fixed again");
+    hear(&later, CELLS, &mut |_, _| true).expect("a fourth run");
+    let kept = place.heard();
+    assert_eq!(
+        (
+            kept[0].fixed.as_deref(),
+            kept[0].none.as_deref(),
+            kept[0].closed_at
+        ),
+        (Some("the drawer keeps its place now"), None, closed_at),
+        "a none said again as a fix reopened it, or kept the none"
+    );
+    // Taken back, by naming a test, it opens again.
+    let mut tested = line.clone();
+    let fields = tested.as_object_mut().expect("a line of fields");
+    fields.remove("fixed");
+    fields.remove("fixed_at_ms");
+    tested["test"] = json!("core modules/p tests/p.rs a_case");
+    fs::write(&misses, tested.to_string() + "\n").expect("a test named");
+    let hour = hear(&later, CELLS, &mut |_, _| true).expect("a fifth run");
+    let kept = place.heard();
+    assert_eq!(
+        (hour.lost, kept[0].fixed.as_deref(), kept[0].closed_at),
+        (1, None, None),
+        "a fix its owner took back left the pain closed, or uncounted: {hour:?}"
     );
 }
 
