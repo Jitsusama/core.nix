@@ -2383,10 +2383,12 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
         given[1].contains("tar -xzf - -C .cache/nix-offload/there/"),
         "{given:?}"
     );
-    // Held to velocity's terms of 1 December for the Mac: 4 cores, 2 jobs,
-    // and the lowest priority its shell can give the Nix it starts.
+    // Held to velocity's terms of 1 December for the Mac: 4 cores in all,
+    // as 2 jobs of 2, no builder of its own, and the lowest priority its
+    // shell can give the Nix it starts.
     let far = within_far(given[3]);
-    let bounded = format!("{BUILD} -L --cores 4 --max-jobs 2 'path:.#checks.aarch64-darwin.a'");
+    let bounded =
+        format!("{BUILD} -L --cores 2 --max-jobs 2 --builders '' 'path:.#checks.aarch64-darwin.a'");
     assert!(
         far.contains("renice -n 19 -p $$ >/dev/null 2>&1; cd .cache/nix-offload/there/")
             && far.contains(&format!("{bounded}; ended=$?")),
@@ -2644,25 +2646,26 @@ fn a_busy_mac_nearby_told_to_build_here_leaves_all_of_it_here() {
 }
 
 #[test]
-fn a_mac_nearby_whose_room_was_asked_already_isnt_asked_again() {
-    // A gate's own comparison asked the Mac before it began.
+fn a_mac_nearby_asked_before_its_gate_evaluated_is_asked_again_as_its_part_is_sent() {
+    // A gate's own comparison asked the Mac before it began, minutes
+    // before its part is sent, and the Mac has grown busy since.
     let named = named_for_a_mac(&Asking {
         load: BUSY,
         here: true,
         asked_already: true,
         ..Asking::default()
     });
-    assert_eq!(
+    assert_ne!(
         named.asked, "",
-        "the Mac was asked its room twice: {}",
+        "the Mac wasn't asked its room as its part was sent: {}",
         named.said
     );
     assert!(
-        named
+        !named
             .to("mac")
             .iter()
             .any(|said| said.contains("nix build")),
-        "the Mac asked already wasn't sent its part: {}",
+        "a Mac busy as its part was sent was sent it: {}",
         named.said
     );
 }
@@ -2887,6 +2890,8 @@ fn what_only_a_nearby_machine_builds_waits_for_it_rather_than_go_to_the_lent_bui
 const REFUSING_SSH: &str = r#"#!/bin/sh
 while [ "$#" -gt 2 ]; do shift; done
 case "$2" in
+  *"sysctl -n vm.loadavg hw.ncpu"*)
+    printf '{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n' ;;
   *"tar -xzf"*)
     echo "joel@mac: Permission denied (publickey)." >&2
     exit 255 ;;
@@ -2898,7 +2903,7 @@ exit 0
 fn a_folder_ssh_is_refused_names_ssh_rather_than_tar() {
     // On 15 November a Mac refused a gate's key, and what was said was
     // that tar couldn't pack the tree, since its pipe had closed. The
-    // gate had asked its room already, so the send is the first ssh.
+    // Mac says it has room, so the send is the first ssh refused.
     let folder = tempfile::tempdir().unwrap();
     let bin = folder.path().join("bin");
     fs::create_dir(&bin).unwrap();
@@ -4954,7 +4959,10 @@ fn a_gates_mac_comparison_waits_on_a_mac_that_says_no_load_kept_as_skipped() {
 }
 
 #[test]
-fn a_gates_own_mac_comparison_isnt_asked_for_room_again() {
+fn a_gates_own_mac_comparison_is_held_only_as_its_part_is_sent() {
+    // Its gate asked the Mac's room before it began, so the comparison
+    // evaluates without asking again; the Mac, busy by the time its part
+    // is sent, is asked then and sent nothing.
     let changed = Changed::new();
     let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     changed.mac_at(answering.local_addr().unwrap());
@@ -4968,15 +4976,18 @@ fn a_gates_own_mac_comparison_isnt_asked_for_room_again() {
         Path::new(NO_SECOND),
         &[("NIX_OFFLOAD_MAC_ROOM_ASKED", "1")],
     );
-    assert!(
-        !String::from_utf8_lossy(&ran.stderr).contains("has no room"),
-        "a comparison whose gate asked for room was held again: {ran:?}"
-    );
     let lent = changed.sent_to("nix-offload");
     assert!(
         lent.iter()
             .any(|line| line.contains("--system aarch64-darwin")),
-        "the lent builder wasn't asked about the Mac's checks: {lent:?}"
+        "a comparison whose gate asked for room was held before evaluating: {lent:?}"
+    );
+    assert!(
+        !changed
+            .sent_to("mac")
+            .iter()
+            .any(|line| line.contains("nix build")),
+        "a Mac busy as its part was sent was sent it: {ran:?}"
     );
 }
 

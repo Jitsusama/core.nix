@@ -822,12 +822,13 @@ fn built_nearby(
 /// Whether `machine`, a Mac, has no room for more, saying the load it
 /// goes or waits at, by its load, its memory and the builds it runs, read
 /// twice a minute apart (`changed::mac::room_held`), as a run for its
-/// system is (`held_for_a_mac`). A run whose caller asked already isn't
-/// asked again, nor is a machine that builds for no Mac.
+/// system is (`held_for_a_mac`). It's asked even when the run's caller
+/// asked before evaluating, minutes earlier, since velocity's terms of 1
+/// December hold the Mac's room as a build is sent; a machine that
+/// builds for no Mac isn't asked.
 fn held_nearby(machine: &there::Nearby, scratch: &Path) -> bool {
     use changed::mac;
-    let asked_already = env::var_os(ROOM_ASKED.0).is_some_and(|value| value == ROOM_ASKED.1);
-    if asked_already || !machine.systems.iter().any(|system| system == mac::SYSTEM) {
+    if !machine.systems.iter().any(|system| system == mac::SYSTEM) {
         return false;
     }
     let read = || there::load_of(machine, scratch, "ssh");
@@ -2269,7 +2270,8 @@ fn with_system(arguments: &[String]) -> Vec<String> {
 }
 
 /// Set on a gate's own Mac comparison, whose run asked the Mac for room
-/// already, so it isn't asked twice.
+/// already, so it isn't asked again before evaluating; it's asked again
+/// as a part is sent ([`held_nearby`]), which this never skips.
 const ROOM_ASKED: (&str, &str) = ("NIX_OFFLOAD_MAC_ROOM_ASKED", "1");
 
 /// How a changed-checks run with `arguments` ends when it waits rather

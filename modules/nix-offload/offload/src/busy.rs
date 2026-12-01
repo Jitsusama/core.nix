@@ -1,5 +1,5 @@
 //! `nix-offload busy`: whether this Mac is past its room for more work,
-//! by its load alone ([`there::Load::over`]), the half of the rule a
+//! by its load alone ([`there::Load::over_its_own_room`]), the half of the rule a
 //! gate's comparisons keep to before sending it any that its own work
 //! needs: rebuilding its system after each merge is the Mac's own, and a
 //! gate's memory rule ([`there::Memory`]) waits only on work sent to it.
@@ -75,7 +75,10 @@ fn judged(said: Result<String, String>) -> (Exit, String) {
         }
     };
     match there::Load::parse(&said) {
-        Some(load) if load.over() => (Exit::Done, format!("past its room at {}", load.said())),
+        // Its own work, not what's lent to it, so at its own room.
+        Some(load) if load.over_its_own_room() => {
+            (Exit::Done, format!("past its room at {}", load.said()))
+        }
         Some(load) => (Exit::Failed, format!("room at {}", load.said())),
         None => (
             Exit::Unavailable,
@@ -96,34 +99,36 @@ mod tests {
     }
 
     #[test]
-    fn a_mac_past_one_a_processor_either_minute_or_five_is_busy() {
+    fn a_mac_past_three_a_processor_either_minute_or_five_is_busy() {
         assert_eq!(
-            judged_of("{ 12.17 13.53 12.98 }\n12\n"),
+            judged_of("{ 36.17 41.53 36.98 }\n12\n"),
             (
                 Exit::Done,
-                "past its room at load 12.2 over a minute and 13.5 over five on 12 processors"
+                "past its room at load 36.2 over a minute and 41.5 over five on 12 processors"
                     .to_owned()
             ),
-            "a Mac at 13.5 over five on 12 processors wasn't busy"
+            "a Mac at 41.5 over five on 12 processors wasn't busy"
         );
         assert_eq!(
-            judged_of("{ 12.10 6.00 3.00 }\n12\n"),
+            judged_of("{ 36.10 20.00 10.00 }\n12\n"),
             (
                 Exit::Done,
-                "past its room at load 12.1 over a minute and 6.0 over five on 12 processors"
+                "past its room at load 36.1 over a minute and 20.0 over five on 12 processors"
                     .to_owned()
             ),
-            "a Mac at 12.1 over a minute on 12 processors wasn't busy"
+            "a Mac at 36.1 over a minute on 12 processors wasn't busy"
         );
     }
 
+    // Velocity's terms of 1 December hold only what's lent to a Mac at one
+    // a processor; its own rebuild keeps three.
     #[test]
-    fn a_mac_at_one_a_processor_has_room() {
+    fn a_mac_at_three_a_processor_has_room() {
         assert_eq!(
-            judged_of("{ 12.00 12.00 50.00 }\n12\n"),
+            judged_of("{ 36.00 36.00 50.00 }\n12\n"),
             (
                 Exit::Failed,
-                "room at load 12.0 over a minute and 12.0 over five on 12 processors".to_owned()
+                "room at load 36.0 over a minute and 36.0 over five on 12 processors".to_owned()
             ),
             "a Mac at its room, the fifteen minutes' load aside, wasn't given room"
         );

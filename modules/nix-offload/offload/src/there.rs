@@ -3670,9 +3670,12 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
 pub const NEARBY_AT_ONCE: u32 = 1;
 
 /// What `nix build` is held to on a machine nearby, by velocity's terms
-/// of 1 December for the Mac: 4 cores and 2 jobs, whatever its own Nix
-/// says.
-const NEARBY_BOUNDS: [&str; 4] = ["--cores", "4", "--max-jobs", "2"];
+/// of 1 December for the Mac: 4 cores in all, as 2 jobs of 2 cores, and
+/// no builder of its own, since a Linux VM it names would take a build's
+/// Linux parts at that VM's own jobs, past the terms. A Linux part no
+/// cache holds then fails there, in Nix's words, and the run is tried
+/// again.
+const NEARBY_BOUNDS: [&str; 6] = ["--cores", "2", "--max-jobs", "2", "--builders", ""];
 
 /// Put before a build's command on a machine nearby, so the shell and the
 /// Nix it starts run at the lowest priority there. It reaches only the
@@ -5962,6 +5965,12 @@ impl Memory {
 /// one a core, so the Mac's own work always has the rest.
 const ROOM_PER_CORE: f64 = 1.0;
 
+/// Runnable work for each processor past which a Mac is too busy for its
+/// own system's rebuild (`nix-offload busy`): three a core, as its
+/// builder sessions are kept to, since velocity's terms of 1 December
+/// hold only what's lent to it.
+const OWN_ROOM_PER_CORE: f64 = 3.0;
+
 /// The longest a Mac takes to say its load. One too busy to answer in
 /// this has no room either.
 const LOAD_PATIENCE: Duration = Duration::from_secs(30);
@@ -6016,7 +6025,18 @@ impl Load {
     /// Whether the Mac has no room for a comparison: either load past
     /// one a processor ([`ROOM_PER_CORE`]).
     pub fn over(self) -> bool {
-        self.minute.max(self.five) > f64::from(self.cores) * ROOM_PER_CORE
+        self.past(ROOM_PER_CORE)
+    }
+
+    /// Whether the Mac is too busy for its own work: either load past
+    /// three a processor ([`OWN_ROOM_PER_CORE`]).
+    pub fn over_its_own_room(self) -> bool {
+        self.past(OWN_ROOM_PER_CORE)
+    }
+
+    /// Whether either load is past `per_core` a processor.
+    fn past(self, per_core: f64) -> bool {
+        self.minute.max(self.five) > f64::from(self.cores) * per_core
     }
 
     /// The load as a person reads it, as `load 121.0 over a minute and
@@ -6523,9 +6543,11 @@ fn sent(log: &str) -> Option<u64> {
 
 /// A word the builder's shell reads as itself.
 pub fn quoted(word: &str) -> String {
-    if word
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || b"-_./:".contains(&byte))
+    // An empty word unquoted would be no word at all.
+    if !word.is_empty()
+        && word
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_./:".contains(&byte))
     {
         return word.to_owned();
     }
@@ -9757,6 +9779,29 @@ mod tests {
             "a build sent nearby waits for a turn, at the lowest priority and within the \
              Mac's bounds, and says which machine it runs on"
         );
+    }
+
+    // Velocity's terms of 1 December, as words, so a bound dropped from
+    // what's sent fails here rather than passing by the same constant.
+    #[test]
+    fn a_build_nearby_takes_4_cores_in_all_no_builder_and_the_lowest_priority() {
+        let asked = asked(&words("github:o/r checks.aarch64-darwin.b")).unwrap();
+        let command = asked.bounded_nearby().command();
+        assert!(
+            command.contains("--cores 2 --max-jobs 2 --builders ''"),
+            "a build nearby isn't held to 2 jobs of 2 cores with no builder: {command}"
+        );
+        assert!(
+            !asked.command().contains("--builders"),
+            "a build that isn't nearby was held to the Mac's terms: {}",
+            asked.command()
+        );
+        assert_eq!(
+            super::NEARBY_NICE,
+            "renice -n 19 -p $$ >/dev/null 2>&1; ",
+            "a build nearby isn't put at the lowest priority first"
+        );
+        assert_eq!(quoted(""), "''", "an empty word was sent as no word at all");
     }
 
     /// What a run sent far says while it runs for `seconds`, and how long
