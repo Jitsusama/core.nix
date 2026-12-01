@@ -148,7 +148,9 @@ coincidence:
 - **Columns come from the room**, set by a container query on the part's own
   width: one on a phone, two on a tablet or a laptop, three on a wide screen
   where that reads better, and never one under 256 px. A part changes shape
-  by its own width, not the window's.
+  by its own width, not the window's. Things that each hold one line at
+  their own width, as a wrapping row of links, aren't columns and may sit
+  narrower.
 - **Things side by side are one grid row, ending level**: each spans the
   rows its parts need and takes them as a subgrid, so state, title, figure,
   line and fold each sit on one line across the row, and every box stretches

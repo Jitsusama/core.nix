@@ -29,9 +29,10 @@ through axe-core and its own console.
    screen and a page's prose at 15 px or larger, and the writing's guard
    (no emdash, no Unicode ellipsis, Canadian spelling, nothing private).
    Then run `layout.js`, beside it, the same way: things side by side
-   ending level with their parts in line and none under 256 px, and every
-   fold opening without moving anything beside or above it. It opens each
-   fold, so run it on a page nobody is reading. Run `pixels.js` the same
+   ending level with their parts in line and none squeezed under 256 px,
+   and every fold opening without moving anything beside or above it. It
+   opens each fold, so run it on a page nobody is reading. Run `pixels.js`
+   the same
    way, at the phone's width and the desk's, before `layout.js` on a page
    freshly loaded, since it counts every shift since the load and would
    count the folds layout.js opens as the page's own: the page no wider than
@@ -186,8 +187,10 @@ a whole target.
 - **No sideways scroll at 320 px** and no lost content at 200% and 400% zoom
   (WCAG 1.4.10, 1.4.4).
 - **Things side by side end level** and their parts share lines across the
-  row; none is narrower than 256 px. `layout.js` measures each row of a grid
-  or a flex line.
+  row; none is squeezed under 256 px. `layout.js` measures each row of a
+  grid or a flex line, and names a row under 256 px when a cell's text takes
+  more than one line or is cut or spills from its box. Things that each
+  hold one line at their own width, as a wrapping row of links, pass.
 - **Opening a fold moves nothing beside or above it.** `layout.js` opens each
   `<details>` and each button that expands what it controls, measures every
   box in `main` before and after, and closes it again. Only what's below it

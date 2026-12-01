@@ -91,10 +91,16 @@
         return cells.length > 1 && alike && apart(cells);
       });
   };
-  // A cell's words wrap when the lines its text is set on sit at more than
-  // one height: each piece of text gives a box per line, and a box whose
-  // middle sits below another's foot is on a later line, however tight the
-  // lines are set or their faces and sizes differ.
+  // A cell is squeezed when its text is set on more than one line, or when
+  // what it holds is wider than its box, cut or spilling rather than
+  // wrapped. Only a cell whose text all sits on one line, and fits, is let
+  // through. Each piece of text gives a box per line, and a box whose middle
+  // sits below another's foot is on a later line, however tight the lines
+  // are set or their faces and sizes differ. Parts stacked one under
+  // another count as lines too: a narrow cell holding two of them is as
+  // squeezed as one whose words wrap.
+  const spills = (cell) =>
+    [cell, ...cell.querySelectorAll("*")].some((part) => part.scrollWidth > part.clientWidth + 1);
   const wraps = (cell) => {
     const walker = page.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     const lines = [];
@@ -140,9 +146,10 @@
         );
       }
     }
-    if (widest < 256 && cells.some(wraps)) {
+    const squeezed = cells.find((cell) => wraps(cell) || spills(cell));
+    if (widest < 256 && squeezed !== undefined) {
       uneven.add(
-        `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(cells[0])}"),` +
+        `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(squeezed)}"),` +
           " squeezed under 256 px: drop a column, one to a row on a phone",
       );
     }

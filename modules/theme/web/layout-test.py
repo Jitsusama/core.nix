@@ -7,10 +7,11 @@ so a phone would take them one to a row. The first case is the miss that
 made this test: on 1 December 2026 a guide's "On this page" row, a
 wrapping flex list of links, was called squeezed at 250 px each, though
 each link held its words on one line at its own width and nothing was
-squeezed. A cell is squeezed only when its words wrap, and that rule is
-pinned from both sides. The probe's path comes from WEB_SKILL, as the check
-running this sets it, and its browser and tab from probe_browser.py,
-loaded as a plugin.
+squeezed. A cell is squeezed when its text sits on more than one line,
+stacked parts included, or when what it holds is cut or spills wider
+than its box; that rule is pinned from both sides, and at its edge. The
+probe's path comes from WEB_SKILL, as the check running this sets it, and
+its browser and tab from probe_browser.py, loaded as a plugin.
 """
 
 import os
@@ -73,6 +74,47 @@ def test_a_wrapping_row_of_links_each_on_one_line_is_not_squeezed(tab: Page) -> 
     assert [line for line in probed(tab, row) if SQUEEZED in line] == []
 
 
+def test_the_same_row_of_links_is_named_once_its_words_wrap(tab: Page) -> None:
+    """The first case's flex row is a row the probe measures.
+
+    Its links held to 120 px, so their words wrap, are named: the first
+    case passes because its links hold one line, not because the row
+    went unread.
+    """
+    links = "".join(f'<li style="width: 120px"><a href="#a{at}">{LINK}</a></li>' for at in range(3))
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    found = [line for line in probed(tab, row) if SQUEEZED in line]
+    assert len(found) == 1, found
+    assert found[0].startswith("3 side by side at 120 px each"), found
+
+
+def test_one_line_set_in_several_pieces_of_text_is_not_squeezed(tab: Page) -> None:
+    """A link whose one line is several text boxes, in other faces, answers nothing."""
+    link = '<a href="#a">Sign-In <b>Only</b> on the <i>Night</i> <code>Fleet</code></a>'
+    links = "".join(f"<li>{link}</li>" for _ in range(3))
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    widths = tab_widths(tab, row, "li")
+    assert all(width < SQUEEZE_BELOW for width in widths), widths
+    assert [line for line in probed(tab, row) if SQUEEZED in line] == []
+
+
+def test_narrow_cells_holding_two_parts_stacked_are_squeezed(tab: Page) -> None:
+    """Cells each holding a one-line name over a one-line note are named."""
+    cells = "".join("<div><p>Night fleet</p><p>Sign-in only</p></div>" for _ in range(3))
+    row = grid("repeat(3, 200px)", cells)
+    found = [line for line in probed(tab, row) if SQUEEZED in line]
+    assert len(found) == 1, found
+
+
+def test_narrow_cells_cut_to_one_line_are_squeezed(tab: Page) -> None:
+    """Cells whose words are cut short by an ellipsis, on one line, are named."""
+    cut = "white-space: nowrap; overflow: hidden; text-overflow: ellipsis"
+    cells = "".join(f'<p style="{cut}">{WORDS}</p>' for _ in range(3))
+    row = grid("repeat(3, 200px)", cells)
+    found = [line for line in probed(tab, row) if SQUEEZED in line]
+    assert len(found) == 1, found
+
+
 def test_narrow_cells_whose_words_wrap_are_squeezed(tab: Page) -> None:
     """Cells 200 px wide whose words take several lines are named as squeezed."""
     cells = "".join(f"<p>{WORDS}</p>" for _ in range(3))
@@ -83,16 +125,29 @@ def test_narrow_cells_whose_words_wrap_are_squeezed(tab: Page) -> None:
 
 
 def test_a_row_with_one_cell_that_wraps_is_squeezed(tab: Page) -> None:
-    """One cell whose words wrap is enough, though the others hold one line."""
-    cells = f"<p>{WORDS}</p>" + f'<p style="white-space: nowrap">{LINK}</p>'
+    """One cell whose words wrap is enough, though the other holds one line.
+
+    The wrapping cell comes second, and the answer quotes it.
+    """
+    cells = '<p style="font-size: 14px">Night fleet</p>' + f"<p>{WORDS}</p>"
     row = grid("repeat(2, 240px)", cells)
     found = [line for line in probed(tab, row) if SQUEEZED in line]
     assert len(found) == 1, found
     assert found[0].startswith("2 side by side at 240 px each"), found
+    assert WORDS[:20] in found[0], found
+
+
+def test_the_bar_holds_at_its_edge(tab: Page) -> None:
+    """Cells 255 px wide whose words wrap are named; at 256 px the probe answers nothing."""
+    cells = "".join(f"<p>{WORDS}</p>" for _ in range(3))
+    under = grid(f"repeat(3, {SQUEEZE_BELOW - 1}px)", cells)
+    found = [line for line in probed(tab, under) if SQUEEZED in line]
+    assert len(found) == 1, found
+    assert probed(tab, grid(f"repeat(3, {SQUEEZE_BELOW}px)", cells)) == []
 
 
 def test_wide_cells_whose_words_wrap_are_not_squeezed(tab: Page) -> None:
     """Cells 300 px wide answer nothing, however many lines their words take."""
     cells = "".join(f"<p>{WORDS} {WORDS}</p>" for _ in range(3))
     row = grid("repeat(3, 300px)", cells)
-    assert [line for line in probed(tab, row) if SQUEEZED in line] == []
+    assert probed(tab, row) == []
