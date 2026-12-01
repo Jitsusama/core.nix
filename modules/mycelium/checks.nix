@@ -2615,8 +2615,26 @@ in
           # prefers_in's field, or null where the lock doesn't read it.
           prefersIn = lib.findFirst (field: field.name == "prefers_in") null (declaration.fields or [ ]);
           rule' = rust.structIn (lockedLines "declared.rs") "PrefersIn";
-          # Each word of a field's serde attributes, one by one.
-          wordsOf = field: lib.concatMap (lib.splitString ", ") field.serde;
+          # Each word of a field's serde attributes, one by one, without
+          # the comma rustfmt may leave after the last of a spread one.
+          wordsOf =
+            field:
+            let
+              bare = word: lib.removeSuffix "," (lib.trim word);
+            in
+            map bare (lib.concatMap (lib.splitString ", ") field.serde);
+          # The only serde words the rules' fields and prefers_in may carry,
+          # so one that skips a field or reads it otherwise, as `skip` or
+          # `with` would, fails here rather than leaving it unread.
+          ruleWords = [
+            "default"
+            "skip_serializing_if = \"Vec::is_empty\""
+            "skip_serializing_if = \"Option::is_none\""
+            "deserialize_with = \"some_preferred\""
+            "deserialize_with = \"downward\""
+            "deserialize_with = \"preferences_read\""
+          ];
+          known = field: lib.all (word: lib.elem word ruleWords) (wordsOf field);
           # Whether serde fills FIELD in where the declaration leaves it
           # out: it says `default`, bare or naming a function, or it is an
           # Option read as serde reads one, which a reader of its own isn't.
@@ -2624,10 +2642,17 @@ in
             field:
             let
               words = wordsOf field;
-              ownReader = lib.any (lib.hasPrefix "deserialize_with") words;
+              ownReader = lib.any (
+                word: lib.hasPrefix "deserialize_with" word || lib.hasPrefix "with " word
+              ) words;
             in
             lib.any (word: builtins.match "default( = .*)?" word != null) words
             || (lib.hasPrefix "Option<" field.type && !ownReader);
+          # A field of TYPE under the serde attribute words SAID.
+          fieldOf = type: said: {
+            inherit type;
+            serde = [ said ];
+          };
           pinned = field: {
             inherit (field) name type;
             defaulted = fills field;
@@ -2698,6 +2723,17 @@ in
         && prefersIn.type == "Vec<PrefersIn>"
         # Every machine declaring no rule leaves prefers_in out.
         && fills prefersIn
+        && known prefersIn
+        # What serde fills in, as the fill test reads it.
+        && fills (fieldOf "Option<PathBuf>" "default, deserialize_with = \"downward\"")
+        && fills (fieldOf "Vec<PathBuf>" "default,")
+        && fills (fieldOf "Vec<PathBuf>" "default = \"none\"")
+        && fills (fieldOf "Option<String>" "skip_serializing_if = \"Option::is_none\"")
+        && !fills (fieldOf "Option<PathBuf>" "deserialize_with = \"downward\"")
+        && !fills (fieldOf "Option<PathBuf>" "with = \"folder\"")
+        && !fills (fieldOf "Vec<Need>" "deserialize_with = \"some_preferred\"")
+        && !known (fieldOf "Option<String>" "skip")
+        && !known (fieldOf "Option<PathBuf>" "default, with = \"folder\"")
         # Every field the declaration may leave out is one serde fills in,
         # so a lock requiring one refuses no declared.json unseen.
         && (
@@ -2706,6 +2742,7 @@ in
           # cfg_attr, renames its fields or refuses what they leave out.
           && rule'.serde == [ ]
           && !lib.any (lib.hasInfix "serde(") rule'.over
+          && lib.all known rule'.fields
           &&
             map pinned rule'.fields == [
               {
