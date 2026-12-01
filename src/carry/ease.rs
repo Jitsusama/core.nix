@@ -1066,13 +1066,17 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
         .map_or_else(String::new, |since| format!(" since {since}"));
     // Why the room was passed over is said first, apart from the most
     // refusals a reason names, so no number of them cuts it.
-    let refused: String = to
+    let said: Vec<String> = to
         .passed_over
         .iter()
         .map(|passed| one_line(passed))
         .chain((!to.refused.is_empty()).then(|| told(&to.refused)))
-        .map(|said| format!("; {said}"))
         .collect();
+    let refused = if said.is_empty() {
+        String::new()
+    } else {
+        format!("; {}", said.join("; "))
+    };
     format!(
         "{here} over{load}{since} while {} has room{refused}",
         to.machine
@@ -2746,11 +2750,15 @@ pub(super) mod tests {
         ];
         for n in 0..MOST_REFUSALS_TOLD {
             let mut room = a_room(&format!("cloud{n}"), 4.6);
-            room.declared.as_mut().expect("declared").taints.push(Taint {
-                key: "serviced".to_owned(),
-                effect: Effect::Never,
-                why: "it is being serviced".to_owned(),
-            });
+            room.declared
+                .as_mut()
+                .expect("declared")
+                .taints
+                .push(Taint {
+                    key: "serviced".to_owned(),
+                    effect: Effect::Never,
+                    why: "it is being serviced".to_owned(),
+                });
             realm.push(room);
         }
         let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
@@ -2760,7 +2768,10 @@ pub(super) mod tests {
         assert_eq!(to, "osprey", "osprey goes before the unheard room");
         let first = " while osprey has room; \"tern passed over, as it hasn't said its room \
                      lately\"; ";
-        assert!(why.contains(first), "the room passed over is said first: {why}");
+        assert!(
+            why.contains(first),
+            "the room passed over is said first: {why}"
+        );
     }
 
     // #619's second Mac round, F22: one of the person's own that placement
