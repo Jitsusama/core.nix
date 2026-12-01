@@ -424,6 +424,28 @@ mod tests {
     }
 
     #[test]
+    fn a_send_reading_the_same_after_moved_leases_keeps_the_next_change_at_once() {
+        // Proves a tick or a newly named holder sent after the leases moved
+        // leaves the first change a far end reads to go at once, since no
+        // word went with the leases yet.
+        let mut pacing = Pacing::default();
+        let mut said = |step: &str, at: &str, held: Option<&str>| {
+            let body = Arc::new(json!({"session": "16V6F4", "at": at, "step": step}));
+            let read = pacing.read("16V6F4", &body);
+            let leases = vec![json!({"kind": "change"})];
+            Said::of(body, read, leases, held.map(str::to_owned), None)
+        };
+        let leased = said("a", "18:00:00", None).going_after(None);
+        let ticked = said("a", "18:01:00", None).going_after(Some(&leased));
+        let after_tick = said("b", "18:01:05", None);
+        let held = said("a", "18:00:00", Some("tern")).going_after(Some(&leased));
+        let after_held = said("b", "18:00:05", Some("tern"));
+
+        assert_eq!(after_tick.after(Some(&ticked)), Going::AtOnce);
+        assert_eq!(after_held.after(Some(&held)), Going::AtOnce);
+    }
+
+    #[test]
     fn a_moved_fence_or_quest_goes_at_once() {
         // Proves a narrowed fence or a moved quest goes at once rather than
         // on the pace, since far authorisation reads them.
