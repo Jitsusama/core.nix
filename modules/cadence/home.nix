@@ -36,7 +36,10 @@
 # has read unreachable for ten minutes since, with a desktop notice to
 # Joel, once, and again once it's back: its owner is the one `owners`
 # names for `down:<machine>`. A machine with no work, or with a battery, or
-# whose power its node couldn't read, sleeps unsaid. With none ready, this machine may be the
+# whose power its node couldn't read, sleeps unsaid, as does one stopped on
+# purpose since it last read ready: whatever stops it writes the stop's
+# epoch seconds to ~/.local/state/cadence/stopped/<machine>, named as its
+# node lists it. With none ready, this machine may be the
 # one cut off, so nothing is told unless every network its node probes
 # for it reads reached and no two machines down were last heard within
 # minutes of each other; where it can't tell, as when a realm doesn't

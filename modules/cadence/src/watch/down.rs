@@ -32,6 +32,7 @@ use serde::{Deserialize, Serialize};
 use crate::mesh::Mesh;
 
 mod reach;
+mod stopped;
 mod telling;
 
 use reach::{Reach, reach, reaches};
@@ -730,6 +731,7 @@ pub fn run(
     for realm in realms.iter().filter(|realm| !answered.contains(realm)) {
         println!("The {realm} realm's node didn't answer, so no machine is told down");
     }
+    stopped::quiet(&mut read, &stopped::read(folder), &told, now);
     let (tells, held) = watched(&read, realms, &answered, &mut told, now, sure);
     for line in held {
         println!("{line}");
