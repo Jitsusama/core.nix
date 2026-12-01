@@ -12405,7 +12405,9 @@ impl<S: Store> Shared<S> {
             let (ran, said) = mpsc::channel(run::BACKLOG);
             // It signs as who asks, not as the session proved: an agent's
             // run gets the agents' proxy whether or not one is.
-            tokio::spawn(run::here_without(words, folder, session, by, unset, ran));
+            tokio::spawn(run::here_without(
+                words, folder, session, by, unset, None, ran,
+            ));
             said
         } else {
             self.asks.run(&machine, asked).await?
@@ -24591,6 +24593,7 @@ esac
             by: None,
             from: None,
             asked_by: None,
+            quest: None,
         }
     }
 
@@ -29329,6 +29332,126 @@ esac
             "the person's run, through no fence, names no session either"
         );
         let (stop, node) = running;
+        drop(stop);
+        node.await
+            .expect("the node runs to its end")
+            .expect("it stops cleanly");
+    }
+
+    #[tokio::test]
+    async fn an_agents_run_writes_in_the_scratch_of_the_quest_its_asker_works_and_no_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let scratch = sharing.scratch.clone();
+        let store = Memory::default();
+        store.start_here(
+            "s-asker",
+            json!({"session": "s-asker", "addresses": ["ASKER1"], "groups": [],
+                   "busy": false, "state": "listening", "fence": "strict",
+                   "quest": "QEST-20261201-HARBOR",
+                   "at": jiff::Timestamp::now().to_string(),
+                   "owner": {"pid": 7001, "startTicks": started_at(7001)}}),
+            true,
+        );
+        let (stop, node) = node_sharing(
+            &store,
+            "skiff",
+            Vec::<Piped>::new(),
+            None,
+            &socket,
+            Some(sharing),
+        );
+        declares_launcher(&socket, Some(SAYS_WHOSE));
+        asks_below(&socket, 7001);
+        let says = "echo \"it writes in ${TMPDIR-nowhere}\"";
+        let in_scratch = |out: &[u8]| {
+            String::from_utf8_lossy(out).contains(&scratch.display().to_string())
+        };
+        let unproved = run_through(socket.clone(), run_of("skiff", says))
+            .await
+            .expect("an agent's runs here");
+        assert!(
+            !in_scratch(&unproved.out),
+            "where no session is proved to ask, no quest's scratch is its own"
+        );
+        holds_log(&socket, 7001, "s-asker");
+        let mut forged = run_of("skiff", says);
+        forged.quest = Some("QEST-20261201-OTHERS".to_owned());
+        let proved = run_through(socket.clone(), forged)
+            .await
+            .expect("an agent's runs here");
+        let harbor = scratch.join("QEST-20261201-HARBOR").join("tmp");
+        assert_eq!(
+            String::from_utf8_lossy(&proved.out),
+            format!(
+                "the fence runs for s-asker{SIGNS}\nit writes in {}\n",
+                harbor.display()
+            ),
+            "the run is told the scratch of the quest the session proved to ask \
+             works, whatever quest the ask names"
+        );
+        assert!(harbor.is_dir(), "and that folder is made");
+        assert!(
+            !scratch.join("QEST-20261201-OTHERS").exists(),
+            "the quest the ask named is never made"
+        );
+        // A link another machine dialled runs as no agent here, and its
+        // node says the quest of the session it proved asks.
+        asks_as_person(&socket);
+        let relayed = |quest: &str, by: Option<By>| {
+            let mut far = run_of("skiff", says);
+            far.from = Some("tern".to_owned());
+            far.by = by;
+            far.quest = Some(quest.to_owned());
+            far
+        };
+        let strict = Some(By::Agent(crate::declared::Kind::Strict));
+        let far = run_through(socket.clone(), relayed("QEST-20261201-FAR", strict))
+            .await
+            .expect("a run relayed from another machine runs here");
+        let there = scratch.join("QEST-20261201-FAR").join("tmp");
+        assert_eq!(
+            String::from_utf8_lossy(&far.out),
+            format!(
+                "the fence runs for none{SIGNS}\nit writes in {}\n",
+                there.display()
+            ),
+            "a run from another machine writes in the scratch of the quest its \
+             node said, though it is told no session here"
+        );
+        assert!(there.is_dir(), "and that folder is made");
+        let outside = dir.path().join("outside");
+        fs::create_dir_all(&outside).expect("made");
+        std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED"))
+            .expect("linked");
+        for quest in ["../escaped", ".carrying", "QEST-20261201-LINKED"] {
+            let astray = run_through(socket.clone(), relayed(quest, strict))
+                .await
+                .expect("it runs, told no scratch");
+            assert!(
+                !in_scratch(&astray.out),
+                "{quest} names no scratch of its own: {}",
+                String::from_utf8_lossy(&astray.out)
+            );
+        }
+        assert!(
+            !outside.join("tmp").exists() && !places.join("escaped").exists(),
+            "nothing is made through a link or a path"
+        );
+        let person = run_through(socket.clone(), relayed("QEST-20261201-OWN", None))
+            .await
+            .expect("the person's run from tern runs");
+        assert!(
+            !in_scratch(&person.out) && !scratch.join("QEST-20261201-OWN").exists(),
+            "the person's run, through no fence, keeps the node's own temporary folder"
+        );
         drop(stop);
         node.await
             .expect("the node runs to its end")

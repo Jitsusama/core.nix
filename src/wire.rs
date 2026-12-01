@@ -462,6 +462,13 @@ pub struct Run {
     /// Only a node says it: one asking here has it cleared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_by: Option<By>,
+    /// The quest of the session the node it was asked of proved asks it,
+    /// so an agent's run is told that quest's scratch there as its
+    /// temporary folder, which is how pi-fence knows the one quest whose
+    /// scratch it may write. Only a node says it: one asking here has it
+    /// cleared, and set from the session it proves.
+    #[serde(skip)]
+    pub quest: Option<String>,
 }
 
 /// What is asked of a node's book of starts.
@@ -857,6 +864,31 @@ mod tests {
                 .expect("a run writes")
                 .contains("asked_by"),
             "a run no node recast says nothing of it"
+        );
+    }
+
+    #[test]
+    fn a_run_saying_its_quest_reads_and_writes_as_said_and_one_naming_none_says_nothing() {
+        let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern","quest":"QEST-20261201-HARBOR"}}"#;
+        let request = serde_json::from_str::<Request>(said).expect("a run reads");
+        let Request::Run(run) = &request else {
+            panic!("a run: {request:?}");
+        };
+        assert_eq!(run.quest.as_deref(), Some("QEST-20261201-HARBOR"));
+        let written = serde_json::to_string(&request).expect("a run writes");
+        assert!(
+            written.contains(r#""quest":"QEST-20261201-HARBOR""#),
+            "{written}"
+        );
+        let none = Run {
+            quest: None,
+            ..run.clone()
+        };
+        assert!(
+            !serde_json::to_string(&none)
+                .expect("a run writes")
+                .contains("quest"),
+            "a run of no quest says nothing of one, as nodes before it wrote runs"
         );
     }
 
