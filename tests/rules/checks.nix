@@ -116,6 +116,21 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     );
   };
 
+  # Repeated lines and suppressions were ruled ratchets at their counts of
+  # 30 November and 1 December by WCJQSG, under Joel's word against busy
+  # work, rather than paid back to 14 November's targets: a change may not
+  # raise either above the figure here, so one that does is asked of its
+  # author at its own review, and raising a figure is an edit here its
+  # reviewer weighs. A change bringing one down lowers its figure to keep
+  # it; the check says to.
+  no-change-raises-a-held-count = self.lib.noChangeRaisesAHeldCount pkgs {
+    src = ../..;
+    held = {
+      duplicated-lines = 10761;
+      suppressions = 564;
+    };
+  };
+
   # shellcheck's optional checks for a hidden failure, a set -e turned off,
   # an uppercase variable nothing sets and a case with no default find
   # faults, but too many scripts break them for treefmt to run them yet.

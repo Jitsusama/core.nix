@@ -12,8 +12,14 @@ stale-paths measure says what breaks it, so the figure it counts each hour and
 the check held at each change are one rule, and its
 `comments-name-what-exists.sh` first sees that measure refuse a planted tree
 both ways, for a comment naming what isn't there and a waiting line nothing
-matches, each named.
-`checks.nix` runs all sixteen on core itself, and
+matches, each named. `no-change-raises-a-held-count` has neither a `.py` nor
+a list: it holds code-health's own counts of repeated lines and suppressions
+at the figures `checks.nix` gives it, ruled ratchets, so a change raising one
+fails at its own review rather than being asked of a folder's owner the hour
+after it merged. Its `no-change-raises-a-held-count.sh` first sees code-health
+count a planted tree as planted, refuse it counted above a figure and pass it
+at or under one.
+`checks.nix` runs all seventeen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.
 
@@ -57,9 +63,10 @@ given those commands built, and runs on Linux, where the first builds. It
 reads the scripts Nix wrappers build as well as the crates' programs.
 Every rule but `every-ruff-exception-hides-a-finding` is also given to other
 repositories built on core, through `core.lib` in `flake.nix`, each but
-`every-script-finds-what-it-imports` with a waiting list of their own; that
-one judges only what their treefmt hands mypy, so it phases in by their
-excludes, and nothing fails an exclude that's no longer needed. Those
+`every-script-finds-what-it-imports` and `no-change-raises-a-held-count`
+with a waiting list of their own. The first judges only what their treefmt
+hands mypy, so it phases in by their excludes, and nothing fails an exclude
+that's no longer needed; the second takes figures of their own. Those
 repositories lint with core's ruff.toml, which
 `every-ruff-exception-hides-a-finding` reads. That rule reads core's tree
 alone, so an exception it tells you to take off may still hide a finding in
@@ -84,6 +91,7 @@ removal shows in their treefmt check once they take core.
 | `daemons-agree`                                  | every daemon keeps docs/daemons.md's convention               |
 | `commands-agree`                                 | every command keeps docs/commands.md's convention             |
 | `comments-name-what-exists`                      | a comment's path from a top folder names what's there         |
+| `no-change-raises-a-held-count`                  | no change raises a count ruled a ratchet above its figure     |
 
 merge-net knows a file of a `<rule>-waiting/` here by its path: when main moves
 one under a change it's merging, it reruns only that rule's check rather than
