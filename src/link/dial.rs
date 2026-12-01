@@ -470,7 +470,12 @@ impl Ssh {
             "--realm",
             realm,
         ]);
-        carried(ssh, format!("link to {}", self.destination))
+        carried(ssh, self.source())
+    }
+
+    /// What SSH's lines are said behind: the machine it links to.
+    fn source(&self) -> String {
+        format!("link to {}", self.destination)
     }
 }
 
