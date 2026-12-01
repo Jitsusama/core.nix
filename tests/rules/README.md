@@ -13,8 +13,8 @@ the check held at each change are one rule, and its
 `comments-name-what-exists.sh` first sees that measure refuse a planted tree
 both ways, for a comment naming what isn't there and a waiting line nothing
 matches, each named. `no-change-raises-a-held-count` has neither a `.py` nor
-a list: it holds code-health's own counts of repeated lines and suppressions
-at the figures `checks.nix` gives it, ruled ratchets, so a change raising one
+a list: it holds code-health's own counts of repeated lines, suppressions
+and VM tests' lines at the figures `checks.nix` gives it, ruled ratchets, so a change raising one
 fails at its own review rather than being asked of a folder's owner the hour
 after it merged. Its `no-change-raises-a-held-count.sh` first sees code-health
 count a planted tree as planted, refuse it counted above a figure and pass it
