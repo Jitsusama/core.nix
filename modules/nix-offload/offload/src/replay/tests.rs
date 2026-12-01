@@ -254,14 +254,20 @@ fn a_change_is_checked_where_main_moved_only_what_no_build_reads() {
             "modules/quarantine-list/src/lib.rs",
             "tools/merge-net/checks.nix",
         ] {
+            // Both directions are refused as judged again, by name, since a
+            // judge main moved is refused anyway as a file some build reads.
+            let judged = |moved: &str, change: &str| {
+                refusal(&[moved.to_owned()], &[change.to_owned()], true, &none)
+                    .is_some_and(|why| why.contains("judged again"))
+            };
             assert!(
-                refusal(&[list.to_owned()], &[judge.to_owned()], true, &none).is_some(),
-                "a change to {judge} was replayed over {list}, which the list's check reads"
+                judged(list, judge),
+                "a change to {judge} wasn't judged again over {list}, which the list's check reads"
             );
             // And a change to the list over a judge main moved.
             assert!(
-                refusal(&[judge.to_owned()], &[list.to_owned()], true, &none).is_some(),
-                "a change to {list} was replayed over {judge}, which main moved"
+                judged(judge, list),
+                "a change to {list} wasn't judged again over {judge}, which main moved"
             );
         }
     }
