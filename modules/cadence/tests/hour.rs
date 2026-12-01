@@ -106,6 +106,16 @@ fn the_timer_s_hour_writes_where_its_card_is_not_the_card_to_the_journal() {
         "a run failing before the card was sent left it nowhere: {written:?} {kept:?}"
     );
 
+    // A folder where the card goes, which no file can be written over.
+    let unwritable = account();
+    let card = unwritable.path().join("state/cadence/hour.txt");
+    fs::create_dir_all(card.join("in the way")).expect("a folder in the card's place");
+    let (_, written) = timer_hour(unwritable.path(), true);
+    assert!(
+        written.starts_with("cadence hour at "),
+        "a card that couldn't be kept wasn't written to the journal whole: {written}"
+    );
+
     let elsewhere = account();
     let (ran, written) = timer_hour(elsewhere.path(), false);
     assert!(ran.status.success(), "cadence failed");

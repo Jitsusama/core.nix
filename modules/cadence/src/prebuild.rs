@@ -43,7 +43,9 @@ const REMEMBER: i64 = 7 * 24 * 3600;
 const STALE_FOR: i64 = 90 * 60;
 
 /// Core's main as cadence's own clone of it last fetched: its tip, and
-/// when that was committed, which a merge to main is. It's given only
+/// when main first moved past the build, the commit time of the oldest
+/// merge the build lacks, so later merges don't put the clock back. It's
+/// given only
 /// once main stands past the build's tip, which the clone holds as its
 /// strict ancestor: a clone that lags or can't fetch, or a tip it doesn't
 /// know, can't say the loop fell behind.

@@ -488,7 +488,9 @@ fn tell_prebuild(
 /// tick ago at most, once it stands past `built`, the tip the newest
 /// build was of: none while main is that tip, or the clone doesn't hold
 /// it as main's ancestor, as when it lags the loop, can't fetch, or is
-/// given a tip it doesn't know.
+/// given a tip it doesn't know. Its time is when main first moved past
+/// the build, the oldest commit on main's first-parent line the build
+/// lacks, so merges landing after it don't put the clock back.
 fn core_main(folder: &Path, built: &str) -> Option<prebuild::Main> {
     let dir = folder.join("core.git");
     let dir = dir.to_string_lossy();
@@ -498,7 +500,15 @@ fn core_main(folder: &Path, built: &str) -> Option<prebuild::Main> {
     let commit = format!("{built}^{{commit}}");
     let built = command(
         "git",
-        &["-C", &dir, "rev-parse", "--verify", "--quiet", &commit],
+        &[
+            "-C",
+            &dir,
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &commit,
+        ],
     )
     .ok()?;
     let built = built.trim();
@@ -507,14 +517,14 @@ fn core_main(folder: &Path, built: &str) -> Option<prebuild::Main> {
         &[
             "-C",
             &dir,
-            "log",
-            "--no-walk",
-            "--format=%H %ct",
+            "rev-parse",
+            "--verify",
+            "--quiet",
             "refs/heads/main",
         ],
     )
     .ok()?;
-    let (tip, at) = out.trim().split_once(' ')?;
+    let tip = out.trim();
     if tip == built {
         return None;
     }
@@ -532,9 +542,23 @@ fn core_main(folder: &Path, built: &str) -> Option<prebuild::Main> {
         ],
     )
     .ok()?;
+    let lacked = format!("{built}..refs/heads/main");
+    let times = command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "log",
+            "--first-parent",
+            "--reverse",
+            "--format=%ct",
+            &lacked,
+        ],
+    )
+    .ok()?;
     Some(prebuild::Main {
         tip: tip.to_owned(),
-        at: at.parse().ok()?,
+        at: times.lines().next()?.parse().ok()?,
     })
 }
 
@@ -1155,7 +1179,8 @@ mod tests {
         let side = git_at(&dir, "@1700000300 +0000", &["rev-parse", "HEAD"]);
         git_at(&dir, "@1700000300 +0000", &["checkout", "-q", "main"]);
         git_at(&dir, "@1700000600 +0000", &commit);
-        let tip = git_at(&dir, "@1700000600 +0000", &["rev-parse", "HEAD"]);
+        git_at(&dir, "@1700001200 +0000", &commit);
+        let tip = git_at(&dir, "@1700001200 +0000", &["rev-parse", "HEAD"]);
         let past = Some(prebuild::Main {
             tip: tip.clone(),
             at: 1_700_000_600,
@@ -1163,7 +1188,7 @@ mod tests {
         assert_eq!(
             core_main(&folder, &built),
             past,
-            "main's tip and its time weren't read from the clone"
+            "main's tip, and when it first moved past the build, weren't read from the clone"
         );
         assert_eq!(
             core_main(&folder, &built[..12]),
@@ -1184,7 +1209,8 @@ mod tests {
         }
 
         // Through the tick: a build the clone lags is no news, and one main
-        // has stood past for 90 minutes is told to who switches.
+        // has stood past for 90 minutes is told to who switches, though a
+        // merge landed since.
         let state = root.path().join("state");
         fs::create_dir_all(state.join("integration")).expect("the loop's folder");
         let mesh = Mesh {
@@ -1202,7 +1228,11 @@ mod tests {
         }
         let sent = mesh.sent_by(FROM);
         assert!(
-            sent.len() == 1 && sent[0].text.contains("its loop looks stopped"),
+            sent.len() == 1
+                && sent[0].text.contains("its loop looks stopped")
+                && sent[0]
+                    .text
+                    .contains(&format!("is of core {}", &built[..12])),
             "the build main stood past wasn't told alone: {sent:?}"
         );
     }
