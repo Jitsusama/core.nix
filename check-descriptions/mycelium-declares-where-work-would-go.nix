@@ -6,6 +6,7 @@
   said, and nothing where nothing is said. A rule naming no folder and no word, naming an
   empty word, preferring nothing or what no need could be, beginning in a folder from ~ or
   the root alone, or telling an empty word is refused; and the lock reads these rules by
-  the field names and types core writes, with no serde attribute over the rule, filling in
+  the field names and types core writes, with no serde attribute over the rule and no
+  serde word on its fields or prefers_in but those the locked mycelium uses, filling in
   each field core leaves out and prefers_in itself where no rule is said
 ''

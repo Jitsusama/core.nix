@@ -2593,7 +2593,7 @@ in
   # here rather than leaving the rules unread on every machine.
   mycelium-declares-where-work-would-go =
     holds "mycelium-declares-where-work-would-go"
-      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words or in its rules' order, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration doesn't read prefers_in or reads it or its rule by other names or types, under serde attributes over the rule, or requiring a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words would rather isn't written in mycelium's words or in its rules' order, a preference isn't written as a need is, what isn't said is written, one is written where nothing is said, the locked declaration doesn't read prefers_in or reads it or its rule by other names or types, under serde attributes over the rule, with a serde word on its fields or prefers_in that the locked mycelium doesn't use, or requiring a field left out, or a rule naming no folder or word, naming an empty word, preferring nothing or what no need could be, beginning in a folder from ~ or the root alone, or telling an empty word is taken."
       (
         let
           rule = {
@@ -2732,8 +2732,28 @@ in
         && !fills (fieldOf "Option<PathBuf>" "deserialize_with = \"downward\"")
         && !fills (fieldOf "Option<PathBuf>" "with = \"folder\"")
         && !fills (fieldOf "Vec<Need>" "deserialize_with = \"some_preferred\"")
+        # Only an Option is filled in with no word saying so.
+        && !fills (fieldOf "Vec<PathBuf>" "skip_serializing_if = \"Vec::is_empty\"")
+        # Words are read one by one, from one attribute or several.
+        && fills (fieldOf "Vec<PathBuf>" "skip_serializing_if = \"Vec::is_empty\", default")
+        && known (fieldOf "Vec<PathBuf>" "default, skip_serializing_if = \"Vec::is_empty\"")
+        && fills {
+          type = "Vec<PathBuf>";
+          serde = [
+            "skip_serializing_if = \"Vec::is_empty\""
+            "default"
+          ];
+        }
+        && !known {
+          type = "Vec<PathBuf>";
+          serde = [
+            "default"
+            "skip"
+          ];
+        }
         && !known (fieldOf "Option<String>" "skip")
         && !known (fieldOf "Option<PathBuf>" "default, with = \"folder\"")
+        && !known (fieldOf "Vec<Need>" "deserialize_with = \"any_preferred\"")
         # Every field the declaration may leave out is one serde fills in,
         # so a lock requiring one refuses no declared.json unseen.
         && (
