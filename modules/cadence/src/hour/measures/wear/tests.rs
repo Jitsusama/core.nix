@@ -89,8 +89,8 @@ fn drives_unread_leave_both_unread_and_keep_no_reading_of_this_hour() {
 #[test]
 fn the_share_used_is_the_most_worn_drives_each_drive_behind_it() {
     let drives = [
-        drive(SERIAL, 10.0, 164e12 as u64),
-        drive("SERIAL-TWO", 81.0, 2e12 as u64),
+        drive(SERIAL, 10.0, 164_000_000_000_000),
+        drive("SERIAL-TWO", 81.0, 2_000_000_000_000),
     ];
     let ([worn, _], _) = judged(Some(&drives), "", NOW);
     assert_eq!((worn.now, worn.target), (81.0, Some(WORN_TARGET)));
@@ -106,7 +106,7 @@ fn the_share_used_is_the_most_worn_drives_each_drive_behind_it() {
 
 #[test]
 fn the_first_day_reads_the_days_writes_unread_never_nought_and_keeps_its_reading() {
-    let drives = [drive(SERIAL, 10.0, 164e12 as u64)];
+    let drives = [drive(SERIAL, 10.0, 164_000_000_000_000)];
     let ([_, written], keep) = judged(Some(&drives), "", NOW);
     assert_eq!(
         written.target, None,
@@ -123,7 +123,7 @@ fn the_first_day_reads_the_days_writes_unread_never_nought_and_keeps_its_reading
         unread_alone(&written.key),
         "the card would print an unread day as nought"
     );
-    assert_eq!(keep, kept(NOW, &[(SERIAL, 164e12 as u64)]));
+    assert_eq!(keep, kept(NOW, &[(SERIAL, 164_000_000_000_000)]));
 }
 
 #[test]

@@ -147,7 +147,7 @@ pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], 
     let mut readings: Vec<Reading> = kept
         .lines()
         .filter_map(Reading::from_line)
-        .filter(|r| r.at > now - DAY_TO && r.at < now)
+        .filter(|r| r.at >= now - DAY_TO && r.at < now)
         .collect();
     let drives = drives.filter(|d| !d.is_empty());
     let measures = match drives {
