@@ -123,6 +123,37 @@ pub(crate) const KEPT: &str = "hour.json";
 /// the wish list's keeper are sent theirs.
 pub(crate) const CARD: &str = "hour.txt";
 
+/// Whether standard output is the journal, where the timer's hour would
+/// write its whole card, about 100 kB, each hour, kept already as
+/// [`CARD`]. systemd says which stream it connected in `JOURNAL_STREAM`,
+/// which a program it starts passes on to its own, so the stream is held
+/// to standard output's own.
+fn writes_to_the_journal() -> bool {
+    use std::os::fd::AsFd;
+    use std::os::unix::fs::MetadataExt;
+    let Some(stream) = std::env::var_os("JOURNAL_STREAM") else {
+        return false;
+    };
+    // Standard output that can't be looked at is taken as no journal, so
+    // the card is printed as before.
+    let Ok(out) = std::io::stdout()
+        .as_fd()
+        .try_clone_to_owned()
+        .and_then(|fd| fs::File::from(fd).metadata())
+    else {
+        return false;
+    };
+    is_stream(&stream.to_string_lossy(), out.dev(), out.ino())
+}
+
+/// Whether `stream`, as systemd writes `JOURNAL_STREAM`, "device:inode",
+/// names the stream at `dev` and `ino`.
+fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
+    stream
+        .split_once(':')
+        .is_some_and(|(d, i)| d.parse() == Ok(dev) && i.parse() == Ok(ino))
+}
+
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
@@ -177,7 +208,15 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     );
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
-    print!("{card}");
+    if to.is_some() && writes_to_the_journal() {
+        println!(
+            "cadence: the hour's card, {} lines, is kept in {}",
+            card.lines().count(),
+            folder.join(CARD).display()
+        );
+    } else {
+        print!("{card}");
+    }
     // A look by hand lacks the timer's checkouts, so it can read a closed
     // miss as open: only the run sending the card keeps the hour and owes.
     let Some(to) = to else { return Ok(()) };
@@ -1213,6 +1252,23 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_journal_is_known_by_its_own_stream_alone() {
+        assert!(
+            is_stream("27:1043", 27, 1043),
+            "the journal's stream wasn't known"
+        );
+        assert!(
+            !is_stream("27:1043", 27, 1044),
+            "a stream passed on from another took a terminal for the journal"
+        );
+        assert!(!is_stream("27", 27, 1043), "a stream of no inode was read");
+        assert!(
+            !is_stream("", 0, 0),
+            "an empty stream was read as the journal"
+        );
+    }
 
     #[test]
     fn a_merges_rounds_go_to_the_session_that_merged_it_not_its_quest() {
