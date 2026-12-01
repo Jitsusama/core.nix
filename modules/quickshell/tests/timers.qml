@@ -21,7 +21,7 @@ ShellRoot {
 
     // The launcher as Timers asks it, shut. A refusal is decided as the
     // launcher decides it, over no row held becoming, and what's told is
-    // worded as its toldNot words it.
+    // worded by Becoming.notDone, as its toldNot words it.
     QtObject {
         id: theLauncher
 
@@ -43,10 +43,8 @@ ShellRoot {
         }
 
         function toldNot(name, act, why) {
-            const words = Words.field.becoming ?? {};
-            const what = words.refused.replace("{object}", name)
-                .replace("{did}", Becoming.did(words.did, act, words.done ?? ""));
-            told = told.concat([`${what} \u00b7 ${why}`]);
+            const said = Becoming.notDone(Words.field.becoming, name, act, why);
+            told = told.concat([`${said.what} \u00b7 ${said.why}`]);
         }
     }
 
@@ -126,5 +124,36 @@ ShellRoot {
         HeldTimers.refusal = claiming("paused");
         row.run();
         same("an act taken says nothing", theLauncher.told, []);
+
+        // No record back while the daemon answers is a timer ended, said
+        // nothing of; with the daemon gone, it's told as not answering.
+        HeldTimers.refusal = null;
+        row.run();
+        same("no record back from a daemon answering says nothing", theLauncher.told, []);
+        HeldTimers.answering = false;
+        row.run();
+        timers.everything().find(one => one.key === "stopwatch").run();
+        same("an act with the daemon gone is told", theLauncher.told, [
+            "Tea not paused \u00b7 the timers aren't answering",
+            "Stopwatch not resumed \u00b7 the timers aren't answering"
+        ]);
+        HeldTimers.answering = true;
+
+        // d's undo starts it again, told by its name where the start fails,
+        // and a paused one's pause after, told where that's refused.
+        theLauncher.told = [];
+        const undo = state => timers.operands(claiming(state))[0].undo();
+        HeldTimers.started = null;
+        undo("running");
+        HeldTimers.started = { error: "zero", reason: "nothing" };
+        undo("running");
+        HeldTimers.started = claiming("running");
+        HeldTimers.refusal = { error: "not running", reason: "pausesRunning" };
+        undo("paused");
+        same("an undone end that fails is told", theLauncher.told, [
+            "Tea not started \u00b7 the timers aren't answering",
+            "Tea not started \u00b7 a timer counts more than nothing",
+            "Tea not paused \u00b7 only a running timer pauses"
+        ]);
     }
 }

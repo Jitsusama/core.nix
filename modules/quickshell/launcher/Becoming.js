@@ -129,6 +129,21 @@ function did(words, act, done) {
     return Object.keys(known).includes(act) ? known[act] : done;
 }
 
+// What's said of an act on `name` that wasn't done, `why` in its source's
+// words or "" for no word yet, as { what, why } in the vocabulary's
+// `becoming` words, `words`. Both fields are filled in one pass, each
+// put in as it is, so a name holding `$&`, `$'` or `{did}` is said as typed
+// rather than read as a pattern or filled twice.
+function notDone(words, name, act, why) {
+    const said = words ?? {};
+    const shape = (why === "" ? said.late : said.refused) ?? "";
+    const filled = { object: name, did: did(said.did, act, said.done ?? "") };
+    return {
+        what: shape.replace(/\{(object|did)\}/g, (_, field) => filled[field]),
+        why: why === "" ? said.noAnswer ?? "" : why,
+    };
+}
+
 // What the foot says of a hold taken back, in the order the foot's keys are
 // given, Return's end first: why, muted, then the failed mark beside what
 // wasn't done, in the alert (VKCF3Z, 2026-11-07 [1150c969]), as "Home-5G not

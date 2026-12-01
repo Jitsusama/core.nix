@@ -1,7 +1,8 @@
 // The timers daemon's held timers, for the launcher's Timers
 // (tests/timers.qml): none held until the case gives them, and each act
 // noted in asked, by its name and the timer's key, and answered with what
-// the case sets in refusal, or a start with what it sets in started.
+// the case sets in refusal, or a start with what it sets in started, and
+// answering, as the daemon's wire is, until the case says it's gone.
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -12,6 +13,7 @@ Singleton {
     property var asked: []
     property var refusal: null
     property var started: null
+    property bool answering: true
     signal heard(var keys)
     function timer(key) { return null; }
     function asking(act, key, then) {

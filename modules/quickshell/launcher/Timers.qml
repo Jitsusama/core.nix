@@ -108,6 +108,23 @@ Provider {
     // own word would say another's: Add is a minute given, not an add.
     readonly property var timerDid: ({ add: "addMinute" })
 
+    // Why the daemon didn't do what was asked, given its `answer`, in
+    // `words`, or null for an act taken. No answer at all means the daemon
+    // is away only while it isn't answering, as a timer ended is answered
+    // with none.
+    function refusedBy(answer, words) {
+        if ((answer ?? null) === null)
+            return HeldTimers.answering ? null : said.away ?? "";
+        return answer.error === undefined ? null : words[answer.reason] ?? answer.error;
+    }
+
+    // Why the daemon didn't start a timer, given what it answered, or null
+    // for one started: a start always answers with its record, so none at
+    // all is the daemon away.
+    function startRefusedBy(record) {
+        return (record ?? null) === null ? said.away ?? "" : refusedBy(record, said);
+    }
+
     // Asks the daemon to change it by its own key, saying in the foot why
     // when it won't. The refusal goes by its row's key, which the launcher
     // would take back were it holding the row becoming, and otherwise is
@@ -115,9 +132,9 @@ Provider {
     // drawn ahead of its daemon (Provider.qml's refused).
     function ask(act, record) {
         const then = answer => {
-            if (answer?.error !== undefined)
-                provider.refused(KeysServed.keyServed(record.key),
-                    said[answer.reason] ?? answer.error,
+            const why = provider.refusedBy(answer, said);
+            if (why !== null)
+                provider.refused(KeysServed.keyServed(record.key), why,
                     { name: provider.named(record), act: provider.timerDid[act] ?? act });
         };
         switch (act) {
@@ -210,8 +227,12 @@ Provider {
             run: () => provider.ask("end", record),
             undo: record.state === "rung" ? null : () => HeldTimers.start(left, record.name,
                 started => {
-                    if (record.state === "paused" && started?.key)
-                        HeldTimers.pause(started.key);
+                    const why = provider.startRefusedBy(started);
+                    if (why !== null)
+                        provider.refused("command:timer", why,
+                            { name: provider.named(record), act: "start" });
+                    else if (record.state === "paused")
+                        provider.ask("pause", started);
                 })
         });
         return [end, copyOperand("verb:timer:copy", provider.side(record, Date.now()))];
@@ -248,8 +269,9 @@ Provider {
     // Stop is the Pause its row says.
     function watchAsk(act, watch) {
         const then = answer => {
-            if (answer?.error !== undefined)
-                provider.refused("stopwatch", watchSaid[answer.reason] ?? answer.error,
+            const why = provider.refusedBy(answer, watchSaid);
+            if (why !== null)
+                provider.refused("stopwatch", why,
                     { name: Words.name("stopwatch"), act: provider.watchDid(act, watch) });
         };
         switch (act) {
@@ -428,9 +450,9 @@ Provider {
             rows: [],
             note: said.from ?? "",
             run: () => HeldTimers.start(asking.span, asking.name, record => {
-                if (record === null || record.error !== undefined) {
-                    provider.refused("command:timer", record === null ? said.away ?? ""
-                        : said[record.reason] ?? record.error,
+                const why = provider.startRefusedBy(record);
+                if (why !== null) {
+                    provider.refused("command:timer", why,
                         { name: provider.named(asking), act: "start" });
                     return;
                 }

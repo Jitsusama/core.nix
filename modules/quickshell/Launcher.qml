@@ -6691,11 +6691,8 @@ Scope {
     // open, else as it next opens, as an act that shut it is told.
     function toldNot(name, act, why) {
         walkRefused(why);
-        const words = Words.field.becoming ?? {};
-        const what = (why === "" ? words.late : words.refused) ?? "";
-        toldThat(what.replace("{object}", name)
-            .replace("{did}", Becoming.did(words.did, act, words.done ?? "")),
-            why === "" ? words.noAnswer ?? "" : why);
+        const said = Becoming.notDone(Words.field.becoming, name, act, why);
+        toldThat(said.what, said.why);
     }
 
     // That `what` wasn't done, and `why`, said as toldNot says it: the failed
