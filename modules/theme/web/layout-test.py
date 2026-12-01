@@ -4,7 +4,7 @@ Each case sets a small page at a desk's width and runs the probe on it as a
 live page's test does (live_page.py's PAGE_CHECKS), reading the lines it
 answers. The probe names things set side by side and squeezed under 256 px,
 so a phone would take them one to a row. The first case is the miss that
-made this test: on 1 December 2026 the Aquifer guide's "On this page" row, a
+made this test: on 1 December 2026 a guide's "On this page" row, a
 wrapping flex list of links, was called squeezed at 250 px each, though
 each link held its words on one line at its own width and nothing was
 squeezed. A cell is squeezed only when its words wrap, and that rule is
@@ -24,10 +24,12 @@ PROBE = (Path(os.environ["WEB_SKILL"]) / "layout.js").read_text()
 ORIGIN = "http://layout.test/"
 # A link's words of 31 characters, as the guide's own, set at 14 px so the
 # link stays under 256 px in any face the sandbox falls back to.
-LINK = "Sign-In Only on Shopify&#8217;s Fleet"
+LINK = "Sign-In Only on the Night Fleet"
 # Words enough to wrap in a cell 200 px wide.
 WORDS = "A sandbox granted the cache fetched from it and reached nothing else at all."
-SQUEEZED = "squeezed under 256 px"
+# The probe's bar: cells narrower than this, side by side, may be squeezed.
+SQUEEZE_BELOW = 256
+SQUEEZED = f"squeezed under {SQUEEZE_BELOW} px"
 
 
 def grid(columns: str, cells: str) -> str:
@@ -67,7 +69,7 @@ def test_a_wrapping_row_of_links_each_on_one_line_is_not_squeezed(tab: Page) -> 
     links = "".join(f'<li><a href="#a{at}">{LINK}</a></li>' for at in range(3))
     row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
     widths = tab_widths(tab, row, "li")
-    assert all(width < 256 for width in widths), widths
+    assert all(width < SQUEEZE_BELOW for width in widths), widths
     assert [line for line in probed(tab, row) if SQUEEZED in line] == []
 
 
