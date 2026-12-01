@@ -758,17 +758,17 @@ mod tests {
     /// Yields until `line` is said, as a reader in a task of its own says
     /// it, so a test waits on the line rather than on a clock. A line never
     /// said fails the test after a minute, rather than spinning for good.
+    /// The minute is the real clock's, since a paused one never moves while
+    /// a task keeps yielding.
     async fn until_said(line: &str) {
-        let said = async {
-            while !crate::lines::said().iter().any(|said| said == line) {
-                tokio::task::yield_now().await;
-            }
-        };
-        if tokio::time::timeout(Duration::from_secs(60), said)
-            .await
-            .is_err()
-        {
-            panic!("{line} was never said: {:?}", crate::lines::said());
+        let given_up = std::time::Instant::now() + Duration::from_secs(60);
+        while !crate::lines::said().iter().any(|said| said == line) {
+            assert!(
+                std::time::Instant::now() < given_up,
+                "{line} was never said: {:?}",
+                crate::lines::said()
+            );
+            tokio::task::yield_now().await;
         }
     }
 
