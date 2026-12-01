@@ -93,15 +93,21 @@ impl Telling {
     /// Counts an ask that failed or was refused for `why`, before
     /// anything else counts it: a notice still to try again that another
     /// ending raised is stale, as for a pause since resumed or a wait for
-    /// a hold since held, so it's dropped.
+    /// a hold since held, so it's dropped. A pause's stands while the same
+    /// pause does, whatever else its refusal says, and one dropped is
+    /// counted as never told, so the pause's next refusal raises it again.
     pub fn ended(&mut self, why: &str) {
-        if self
-            .retell
-            .as_ref()
-            .is_some_and(|retell| retell.from != why)
-        {
-            self.retell = None;
+        let Some(retell) = &self.retell else {
+            return;
+        };
+        let pause = held::paused_by(&retell.from);
+        if retell.from == why || (pause.is_some() && pause == held::paused_by(why)) {
+            return;
         }
+        if pause.is_some() {
+            self.pause_told = None;
+        }
+        self.retell = None;
     }
 
     /// Counts an update that went through, so the next failure is told,
@@ -365,6 +371,47 @@ mod tests {
             f.to_tell(1_000 + RETELL_AT_MOST),
             None,
             "the same wait, told afresh, was kept to try again too"
+        );
+    }
+
+    #[test]
+    fn a_pause_notice_that_failed_is_told_while_the_pause_stands() {
+        let mut held = Held::default();
+        held::changed(&mut held, "pause", 1000, 1_000);
+        let paused = refused(&held::said_of(&held));
+        held::changed(&mut held, &format!("hold {}", "a".repeat(40)), 1000, 2_000);
+        let holding = refused(&held::said_of(&held));
+        let now = 1_000 + PAUSE_TOLD_AFTER;
+        for (after, ending) in [
+            ("the same pause", &paused),
+            ("the pause and a hold", &holding),
+        ] {
+            let mut f = Follower::default();
+            let why = answered(&mut f, &paused, now).expect("a pause a day old went untold");
+            f.not_told(&why, now);
+            assert_eq!(
+                answered(&mut f, ending, now + 1),
+                None,
+                "a pause notice that failed was tried again at once after a refusal of {after}"
+            );
+            assert_eq!(
+                f.to_tell(now + RETELL_FIRST),
+                Some(why),
+                "a pause notice that failed was dropped by a refusal of {after}"
+            );
+        }
+        let mut f = Follower::default();
+        let why = answered(&mut f, &paused, now).expect("a pause a day old went untold");
+        f.not_told(&why, now);
+        answered(
+            &mut f,
+            &refused("/run/update-to-main: connection refused"),
+            now + 1,
+        );
+        assert_eq!(
+            answered(&mut f, &paused, now + 2),
+            Some(why),
+            "a pause notice that failed went untold for a week after an ask nobody answered"
         );
     }
 

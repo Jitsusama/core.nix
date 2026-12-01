@@ -163,14 +163,38 @@ pub fn changed(held: &mut Held, ask: &str, uid: u32, at: u64) -> Option<Result<S
 /// holds now; none when the ask isn't one. An asker whose uid couldn't be
 /// read changes nothing, since what's held names who asked.
 pub fn ask(config: &Config, ask: &str, uid: Option<u32>) -> Option<Result<String, String>> {
-    let mut held = read(config);
-    let said = changed(&mut held, ask, uid.unwrap_or(u32::MAX), now())?;
+    let path = file(config);
+    let kept = over(fs::read_to_string(&path), ask, uid, now())?;
+    Some(kept.and_then(|(held, said)| write(config, &held).map(|()| said)))
+}
+
+/// What's held once `ask` by `uid` at `at` changes what `read` gave, and
+/// what it says holds now; none when `ask` isn't one. A file there that
+/// couldn't be read changes nothing, since writing over it would drop
+/// what it holds, unread and untold.
+pub(crate) fn over(
+    read: std::io::Result<String>,
+    ask: &str,
+    uid: Option<u32>,
+    at: u64,
+) -> Option<Result<(Held, String), String>> {
+    let unread = match &read {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Some(e.to_string()),
+        _ => None,
+    };
+    let mut held = read_as(read);
+    let said = changed(&mut held, ask, uid.unwrap_or(u32::MAX), at)?;
     if uid.is_none() {
         return Some(Err(
             "who asked couldn't be told, so nothing changed".to_owned()
         ));
     }
-    Some(said.and_then(|said| write(config, &held).map(|()| said)))
+    if let Some(e) = unread {
+        return Some(Err(format!(
+            "what's held couldn't be read ({e}), so nothing changed"
+        )));
+    }
+    Some(said.map(|said| (held, said)))
 }
 
 /// How what holds now begins, after anything the ask stopped, so an
@@ -615,6 +639,30 @@ mod tests {
             parsed(Some(&text)),
             held,
             "what was kept didn't read back the same"
+        );
+    }
+
+    #[test]
+    fn an_ask_over_a_held_file_that_couldnt_be_read_changes_nothing() {
+        let denied = || Err(std::io::ErrorKind::PermissionDenied.into());
+        for ask in [
+            "resume",
+            "pause",
+            "hold ea720d0500112233445566778899aabbccddeeff",
+        ] {
+            assert!(
+                matches!(over(denied(), ask, Some(1000), 1), Some(Err(_))),
+                "`{ask}` wrote over a held file that couldn't be read"
+            );
+        }
+        assert!(
+            over(denied(), "update", Some(1000), 1).is_none(),
+            "an ask that changes nothing held was taken for one"
+        );
+        let gone = || Err(std::io::ErrorKind::NotFound.into());
+        assert!(
+            matches!(over(gone(), "pause", Some(1000), 1), Some(Ok((held, _))) if held.paused.is_some()),
+            "a pause with no held file yet wasn't kept"
         );
     }
 }
