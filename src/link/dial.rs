@@ -763,19 +763,20 @@ mod tests {
         );
     }
 
-    /// Yields until the process `pid` runs no longer: gone, or a zombie
-    /// waiting to be reaped.
+    /// Yields until this process's child `pid` runs no longer: reaped
+    /// here, or already reaped by the runtime that spawned it. It asks the
+    /// kernel, so it needs no program the build may lack.
     async fn until_stopped(pid: &str) {
+        use rustix::io::Errno;
+        use rustix::process::{Pid, WaitOptions, waitpid};
+        let raw = pid.parse().expect("the pid is a number");
+        let pid = Pid::from_raw(raw).expect("the pid is a process's");
         loop {
-            let state = std::process::Command::new("ps")
-                .args(["-o", "stat=", "-p", pid])
-                .output()
-                .expect("ps runs");
-            let state = String::from_utf8_lossy(&state.stdout);
-            if state.trim().is_empty() || state.trim_start().starts_with('Z') {
-                return;
+            match waitpid(Some(pid), WaitOptions::NOHANG) {
+                Ok(Some(_)) | Err(Errno::CHILD) => return,
+                Ok(None) => tokio::task::yield_now().await,
+                Err(error) => panic!("its state couldn't be read: {error}"),
             }
-            tokio::task::yield_now().await;
         }
     }
 
