@@ -877,9 +877,11 @@ impl Exchange {
         } else {
             "a quest of this machine's it wasn't given"
         };
+        // The id is the worker's own words, so it is said escaped.
         eprintln!(
-            "{}, a worker, spoke of {id}, {given}, so it isn't taken",
-            self.other
+            "{}, a worker, spoke of {}, {given}, so it isn't taken",
+            self.other,
+            crate::declared::controls_escaped(id)
         );
         false
     }

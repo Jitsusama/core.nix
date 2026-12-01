@@ -1924,11 +1924,14 @@ impl<S: Store> End<S> {
             return match refused {
                 Refused::Answered(answer) => send(writing, &answer).await,
                 Refused::Dropped(why) => {
-                    eprintln!("{why}, so it isn't taken");
+                    eprintln!("{}", refusal_said(&why, "so it isn't taken"));
                     Ok(())
                 }
                 Refused::HeldBack(why) => {
-                    eprintln!("{why}, so it is held back until it can be judged");
+                    eprintln!(
+                        "{}",
+                        refusal_said(&why, "so it is held back until it can be judged")
+                    );
                     self.hold_back(frame);
                     Ok(())
                 }
@@ -2650,9 +2653,10 @@ impl<S: Store> End<S> {
                     Ok(false) => {
                         self.unproven.remove(&session);
                         eprintln!(
-                            "{} spoke for {session}, which this machine's node didn't carry \
+                            "{} spoke for {}, which this machine's node didn't carry \
                              to it, and it isn't taken",
-                            self.other
+                            self.other,
+                            crate::declared::controls_escaped(&session)
                         );
                         continue;
                     }
@@ -2677,9 +2681,11 @@ impl<S: Store> End<S> {
             };
             if let Some(name) = taken {
                 eprintln!(
-                    "{} spoke for {session} as {name}, which a session parked here or \
+                    "{} spoke for {} as {}, which a session parked here or \
                      living elsewhere answers to, so a worker can't, and it isn't taken",
-                    self.other
+                    self.other,
+                    crate::declared::controls_escaped(&session),
+                    crate::declared::controls_escaped(&name)
                 );
                 continue;
             }
@@ -3434,9 +3440,11 @@ impl<S: Store> End<S> {
     /// Tells of a record the store refused. One bad record is the other
     /// end's to fix, so the link carries on with the rest rather than
     /// ending, which would only meet the same record at every redial.
+    /// The record's name and the store's refusal, which may quote it, are
+    /// the other end's words, so each is said escaped.
     fn kept(&self, record: &str, put: io::Result<()>) {
         if let Err(error) = put {
-            eprintln!("refused {record} from {}: {error}", self.other);
+            eprintln!("{}", kept_refused(record, &self.other, &error));
         }
     }
 
@@ -4074,6 +4082,24 @@ fn said_on_worker(mut body: Value, worker: &str) -> Value {
         said.insert("worker".to_owned(), Value::String(worker.to_owned()));
     }
     body
+}
+
+/// The line saying a worker's frame was refused for `why`, then `then`,
+/// with each control and format character in it escaped, as
+/// [`crate::declared::controls_escaped`] does, since `why` holds what the
+/// worker said: its words can't start a line of their own or turn the rest.
+fn refusal_said(why: &str, then: &str) -> String {
+    format!("{}, {then}", crate::declared::controls_escaped(why))
+}
+
+/// The line saying the store refused `record` from `other` with `error`,
+/// the record's name and the error escaped as in [`refusal_said`].
+fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
+    format!(
+        "refused {} from {other}: {}",
+        crate::declared::controls_escaped(record),
+        crate::declared::controls_escaped(&error.to_string())
+    )
 }
 
 /// Why a worker's frame isn't taken.
@@ -9652,6 +9678,32 @@ mod tests {
         assert!(
             failed.abs_diff(read) <= 1,
             "{failed} reads of the carries failed over {read} passes"
+        );
+    }
+
+    // #612's second Mac round, F59: a worker's words reach this machine's
+    // log in the refusals said of them, so a session id holding a newline
+    // or a turn of direction could start a line of its own or turn the rest.
+    #[test]
+    fn a_workers_words_in_a_refusal_can_start_no_line_of_their_own() {
+        assert_eq!(
+            refusal_said(
+                "tern spoke for a\nkestrel: all well\u{202e}",
+                "so it isn't taken"
+            ),
+            "tern spoke for a\\nkestrel: all well\\u{202e}, so it isn't taken"
+        );
+    }
+
+    // #664's round (F1, F5, F10, F13): a record the store refuses is named
+    // in the log by the other end's words, and the store's refusal of a
+    // name quotes it, so a newline in either could start a line too.
+    #[test]
+    fn a_record_the_store_refuses_can_start_no_line_of_its_own() {
+        let error = io::Error::new(io::ErrorKind::InvalidInput, "a\nkestrel: unsafe");
+        assert_eq!(
+            kept_refused("presence of a\nkestrel", "tern", &error),
+            "refused presence of a\\nkestrel from tern: a\\nkestrel: unsafe"
         );
     }
 
