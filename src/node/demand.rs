@@ -79,13 +79,16 @@ struct Kept {
     /// How many runs this node handed on to each machine still run, so a
     /// room running one isn't let go: the room's node holds no run.
     runs: BTreeMap<String, usize>,
-    /// Why the taints file couldn't be read last, if it couldn't.
+    /// What the journal was last told of the taints file not being read,
+    /// or not being there, if it was.
     taints_unread: Option<String>,
     /// The taints held now, from the file's reads that could be taken.
     taints_last: Tainted,
-    /// The text of the taints file's last read that could be taken, or
-    /// none before one was.
-    taints_text: Option<String>,
+    /// Each taint held, by machine and key, that the last read taken
+    /// didn't give.
+    taints_lacked: BTreeSet<(String, String)>,
+    /// Whether a read of the taints file was ever taken.
+    taints_taken: bool,
 }
 
 /// A run this node handed on to a machine, counted as running there till
@@ -168,17 +171,32 @@ pub fn taints_said(said: &str) -> Tainted {
     tainted
 }
 
-/// Adds to `held` each taint `said` gives that it doesn't hold already,
-/// so a read caught part-way lifts nothing held.
-fn joined(held: &mut Tainted, said: Tainted) {
-    for (machine, taints) in said {
-        let holding = held.entry(machine).or_default();
+/// What is held once a read of the taints file gives `said`: each taint
+/// it gives, and each `held` it doesn't but the read before did, since
+/// one read may catch a write part-way. `lacked` comes in as the taints
+/// the read before didn't give, and leaves as those this one didn't and
+/// still holds. The hold kept while the file was never read isn't kept,
+/// as this read is taken.
+fn lifted(held: Tainted, said: Tainted, lacked: &mut BTreeSet<(String, String)>) -> Tainted {
+    let lacked_before = std::mem::take(lacked);
+    let mut holding = said;
+    for (machine, taints) in held {
+        if machine == EVERY_MACHINE {
+            continue;
+        }
         for taint in taints {
-            if !holding.iter().any(|one| one.key == taint.key) {
-                holding.push(taint);
+            let given = holding
+                .get(&machine)
+                .is_some_and(|given| given.iter().any(|one| one.key == taint.key));
+            let which = (machine.clone(), taint.key.clone());
+            if given || lacked_before.contains(&which) {
+                continue;
             }
+            lacked.insert(which);
+            holding.entry(machine.clone()).or_default().push(taint);
         }
     }
+    holding
 }
 
 /// Gives `machine` each taint `tainted` names it with, beside its own,
@@ -243,13 +261,15 @@ impl Demand {
     /// What the taints file says now ([`taints_said`]), read at each ask,
     /// as the agent rooms are; nothing where none is given, and a file
     /// not there says nothing, since taking it away is how its taints
-    /// are lifted. What a read adds holds at once, but what it lifts only
-    /// once a read finds the text unchanged, as the links file's lines
-    /// go, since a read may catch a write part-way. One that can't be
-    /// read, or is refused as the links file is, keeps what was held, so
-    /// a slip of its mode sends no work where it said not to; before any
-    /// read could be taken, it keeps work off every other machine. Each
-    /// change in that is said in the node's journal once. A file only
+    /// are lifted. What a read adds holds at once, but a taint lifts only
+    /// once two reads running don't give it, whatever else changed, as
+    /// the links file's lines go, since a read may catch a write part-way
+    /// (`lifted`). One that can't be read, or is refused as the links
+    /// file is, keeps what was held, so a slip of its mode sends no work
+    /// where it said not to; before any read could be taken, it keeps
+    /// work off every other machine, a hold the first read taken ends.
+    /// Each change in that, and a file not there, is said in the node's
+    /// journal once. A file only
     /// narrows where work goes, but one others may write could keep work
     /// off every machine, so it is held to the same owners.
     #[must_use]
@@ -282,32 +302,34 @@ impl Demand {
         } else {
             crate::link::discovery::read(file)
         };
-        let unread = read.as_ref().err().cloned();
         let mut kept = self.lock();
-        if kept.taints_unread != unread {
-            let stands = if kept.taints_text.is_some() {
-                "what it said last stands"
-            } else {
-                "no work goes to another machine till it can"
-            };
-            match &unread {
-                Some(why) => eprintln!(
-                    "the taints file {} can't be read, so {stands}: {why}",
-                    file.display()
-                ),
-                None => eprintln!("the taints file {} can be read again", file.display()),
+        let unread = match &read {
+            Err(why) if kept.taints_taken => {
+                Some(format!("can't be read, so what it said last stands: {why}"))
             }
-            kept.taints_unread.clone_from(&unread);
+            Err(why) => Some(format!(
+                "can't be read, so no work goes to another machine, and none is made, \
+                 till it can: {why}"
+            )),
+            Ok(_) if missing => Some("isn't there, so it taints no machine".to_owned()),
+            Ok(_) => None,
+        };
+        if kept.taints_unread != unread {
+            match &unread {
+                Some(why) => eprintln!("the taints file {} {why}", file.display()),
+                None => eprintln!("the taints file {} is read", file.display()),
+            }
+            kept.taints_unread = unread;
         }
         match read {
-            Ok(said) if kept.taints_text.as_deref() == Some(said.as_str()) => {
-                kept.taints_last = taints_said(&said);
-            }
             Ok(said) => {
-                joined(&mut kept.taints_last, taints_said(&said));
-                kept.taints_text = Some(said);
+                let held = std::mem::take(&mut kept.taints_last);
+                let mut lacked = std::mem::take(&mut kept.taints_lacked);
+                kept.taints_last = lifted(held, taints_said(&said), &mut lacked);
+                kept.taints_lacked = lacked;
+                kept.taints_taken = true;
             }
-            Err(why) if kept.taints_text.is_none() => {
+            Err(why) if !kept.taints_taken => {
                 let unread = Taint {
                     key: UNREAD.to_owned(),
                     effect: Effect::Never,

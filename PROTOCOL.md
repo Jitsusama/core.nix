@@ -3230,17 +3230,17 @@ while the file names it, since a carry takes a room that says something
 as the person's own. The file is refused as `--vias-file` is: where it
 isn't a plain file, a user other than the node's or root owns it, or
 its group or anyone may write it, judged on the file it opened. What a
-read adds holds at once, but what it lifts holds only once a read finds
-the file's text unchanged. Placements may read it moments apart, so
-that guards little against a file written in place: write it whole, by
-renaming a new file into its place, so no read finds it short. A file
-refused, or one that can't be read, keeps the taints held, so a slip
-keeps work where it was kept; before any read of it could be taken, as
-when the node starts on one refused, no work goes to another machine,
-and none is made, until one can.
-A file taken away gives none, which is how its taints are lifted. Each
-change in that is said in the node's journal once. A node older than
-the flag refuses to start with it.
+read adds holds at once, but a taint lifts only once two reads running
+don't give it, whatever else changed, as a links file's line goes.
+Placements may read it moments apart, so that guards little against a
+file written in place: write it whole, by renaming a new file into its
+place, so no read finds it short. A file refused, or one that can't be
+read, keeps the taints held, so a slip keeps work where it was kept;
+before any read of it could be taken, as when the node starts on one
+refused, no work goes to another machine, and none is made, until one
+can. A file taken away gives none, which is how its taints are lifted.
+Each change in that, and a file not there, is said in the node's
+journal once. A node older than the flag refuses to start with it.
 
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may

@@ -923,13 +923,13 @@ struct Node {
     /// `MACHINE KEY WHY` line each, WHY optional, read at each placement,
     /// so work that doesn't `--tolerate` KEY never goes to MACHINE. It
     /// only narrows where work goes. It is refused as `--vias-file` is
-    /// where another user owns it or its group or anyone may write it,
-    /// and then, as when it can't be read, the taints held stand, or
-    /// before any read was taken no work goes to another machine, and
-    /// none is made. What
-    /// a read lifts, as taking it away lifts every taint, holds once a
-    /// second read finds it unchanged, so write it whole by renaming. A
-    /// machine it names that said nothing of itself takes no work.
+    /// where it isn't a plain file, another user owns it, or its group
+    /// or anyone may write it, and then, as when it can't be read, the
+    /// taints held stand, or before any read was taken no work goes to
+    /// another machine, and none is made. A taint lifts once two reads
+    /// running don't give it, as taking the file away lifts every one,
+    /// so write it whole by renaming. A machine it names that said
+    /// nothing of itself takes no work.
     #[arg(long)]
     vias_taints: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its

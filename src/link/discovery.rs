@@ -139,8 +139,8 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 /// starting again. A line already dialled, by up front or by an earlier
 /// read, is dialled no second time; one taken out of the file is no
 /// longer named, so its link ends, and is dialled afresh if put back.
-/// A line is taken out only once a read finds the file's text as the
-/// read before did, since a file written in place may be read half
+/// A line is taken out only once two reads running don't name it,
+/// whatever else changed, since a file written in place may be read half
 /// written. A read that finds the file's text changed names each of its
 /// lines afresh, so one whose provider said its machine is stopped is
 /// dialled again. A file that can't be read takes nothing out. Blank lines and lines
