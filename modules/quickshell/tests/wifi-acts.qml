@@ -230,7 +230,7 @@ ShellRoot {
     }
 
     // A network's part whose thing claims a kind of the launcher's own, as a name might, is
-    // keyed under `row:` as Presented.js's keyMade keys any served row, so the journal never
+    // keyed under `row:` as KeysServed.js's keyMade keys any served row, so the journal never
     // says it whole as the launcher's id; one of wifid's own kinds keeps its thing.
     function ownKind() {
         const part = thing => wireless.madeFrom({ thing, parent: "wifi:Lantern", name: "Harbour",

@@ -2661,7 +2661,7 @@ EMOJI_MADE_MOST = 20
 # How many emoji Desktop's Emoji says it holds at least, though its own rows are its groups.
 EMOJI_LISTED_LEAST = 1000
 # How the tally keys each of Emoji's group rows: by its thing (clipboard/src/emoji.rs's
-# group_record), which Presented.keyMade keeps as it is. An emoji's is `emoji:<name>`.
+# group_record), which KeysServed.keyMade keeps as it is. An emoji's is `emoji:<name>`.
 EMOJI_GROUP_KEY = "emoji:group:"
 
 DRAWER_SAID = re.compile(

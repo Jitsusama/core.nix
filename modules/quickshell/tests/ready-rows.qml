@@ -11,6 +11,7 @@ import QtQuick
 import "launcher/Found.js" as Found
 import "launcher/ReadyRows.js" as Ready
 import "launcher/Presented.js" as Presented
+import "launcher/KeysServed.js" as KeysServed
 import "launcher/ActForms.js" as Forms
 import "launcher/Moved.js" as Moved
 import "launcher/Beneath.js" as Beneath
@@ -702,58 +703,58 @@ QtObject {
         // them, but never as one of the launcher's own kinds, whose keys
         // the journal says whole as the launcher's ids (Presented.keyShown).
         Expect.same("a served row is made with its thing",
-            Presented.keyMade({ thing: "mail:7" }, "row:mail:7"), "mail:7");
-        Expect.same("or its key where it has none", Presented.keyMade({}, "row:wifi:eduroam"),
+            KeysServed.keyMade({ thing: "mail:7" }, "row:mail:7"), "mail:7");
+        Expect.same("or its key where it has none", KeysServed.keyMade({}, "row:wifi:eduroam"),
             "row:wifi:eduroam");
         Expect.same("but a thing claiming a place is kept under its daemon's row:",
-            Presented.keyMade({ thing: "place:eduroam" }, "row:wifi:eduroam"),
+            KeysServed.keyMade({ thing: "place:eduroam" }, "row:wifi:eduroam"),
             "row:place:eduroam");
         Expect.same("as is a key claiming a collection",
-            Presented.keyMade({}, "collection:Harbour"), "row:collection:Harbour");
-        Expect.same("or a category", Presented.keyMade({ thing: "category:x" }, "k"),
+            KeysServed.keyMade({}, "collection:Harbour"), "row:collection:Harbour");
+        Expect.same("or a category", KeysServed.keyMade({ thing: "category:x" }, "k"),
             "row:category:x");
         // A row made from its daemon's key alone, as Timers', Runs' and
         // OnSelection's are, whose `thing` is no key, is made the same way.
         Expect.same("a served key is kept as its daemon wrote it",
-            Presented.keyServed("timer:7"), "timer:7");
+            KeysServed.keyServed("timer:7"), "timer:7");
         for (const kind of ["place", "category", "collection"])
             Expect.same(`but one claiming a ${kind} is kept under row:`,
-                Presented.keyServed(`${kind}:x`), `row:${kind}:x`);
+                KeysServed.keyServed(`${kind}:x`), `row:${kind}:x`);
         // Only the programs daemon's `program:<id>` is said whole with reports off, so another
         // daemon's row claiming a program says only its kind.
         Expect.same("another daemon's row keyed as a program is said by its kind alone",
-            Presented.keyShown(Presented.keyMade({ thing: "program:firefox" }, "k",
+            Presented.keyShown(KeysServed.keyMade({ thing: "program:firefox" }, "k",
                 "daemons/agents.sock"), false), "program");
         Expect.same("as is one whose daemon isn't named",
-            Presented.keyShown(Presented.keyMade({}, "program:firefox"), false), "program");
+            Presented.keyShown(KeysServed.keyMade({}, "program:firefox"), false), "program");
         Expect.same("but the programs daemon's is said whole",
-            Presented.keyShown(Presented.keyMade({ thing: "program:firefox" }, "k",
+            Presented.keyShown(KeysServed.keyMade({ thing: "program:firefox" }, "k",
                 "daemons/programs.sock"), false), "program:firefox");
         // Every served key comes in by keyServed, rows a daemon is read for without ReadyRows,
         // as Timers' and Runs', and acts among them, so none claims a program or an own kind.
         Expect.same("a served key claiming a program is kept under row:",
-            Presented.keyServed("program:firefox"), "row:program:firefox");
+            KeysServed.keyServed("program:firefox"), "row:program:firefox");
         Expect.same("and said by its kind alone",
-            Presented.keyShown(Presented.keyServed("program:firefox"), false), "program");
-        Expect.same("as is one claiming a place", Presented.keyServed("place:x", ""),
+            Presented.keyShown(KeysServed.keyServed("program:firefox"), false), "program");
+        Expect.same("as is one claiming a place", KeysServed.keyServed("place:x", ""),
             "row:place:x");
         Expect.same("but a daemon's own key is kept as served",
-            Presented.keyServed("verb:agent:talk", "daemons/agents.sock"), "verb:agent:talk");
+            KeysServed.keyServed("verb:agent:talk", "daemons/agents.sock"), "verb:agent:talk");
         Expect.same("as is the programs daemon's program",
-            Presented.keyServed("program:firefox", "daemons/programs.sock"), "program:firefox");
+            KeysServed.keyServed("program:firefox", "daemons/programs.sock"), "program:firefox");
         // Which daemon served a row is its socket below the runtime folder, matched whole.
         Expect.same("the programs daemon is named by its socket below the runtime folder",
-            Presented.servedBy("/run/user/1000/daemons/programs.sock", "/run/user/1000"),
+            KeysServed.servedBy("/run/user/1000/daemons/programs.sock", "/run/user/1000"),
             "daemons/programs.sock");
         Expect.same("not one ending as its socket does elsewhere",
-            Presented.servedBy("/elsewhere/daemons/programs.sock", "/run/user/1000"), "");
+            KeysServed.servedBy("/elsewhere/daemons/programs.sock", "/run/user/1000"), "");
         Expect.same("nor one in a folder only starting as the runtime folder does",
-            Presented.servedBy("/run/user/10000/daemons/programs.sock", "/run/user/1000"), "");
+            KeysServed.servedBy("/run/user/10000/daemons/programs.sock", "/run/user/1000"), "");
         Expect.same("nor any with no runtime folder",
-            Presented.servedBy("/daemons/programs.sock", ""), "");
+            KeysServed.servedBy("/daemons/programs.sock", ""), "");
         Expect.same("so such a daemon's program is said by its kind alone",
-            Presented.keyShown(Presented.keyMade({ thing: "program:firefox" }, "k",
-                Presented.servedBy("/elsewhere/daemons/programs.sock", "/run/user/1000")),
+            Presented.keyShown(KeysServed.keyMade({ thing: "program:firefox" }, "k",
+                KeysServed.servedBy("/elsewhere/daemons/programs.sock", "/run/user/1000")),
                 false), "program");
         Expect.same("an ask is read by its act's words in the key language",
             Ready.wordsOf({ key: "verb:firmware:install", ask: { ask: "install" } }),

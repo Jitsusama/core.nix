@@ -1,5 +1,5 @@
 .pragma library
-.import "Presented.js" as Presented
+.import "KeysServed.js" as KeysServed
 
 // Carry Back on a carry Agents lists under Carried, which an orchestrator
 // made in Joel's stead: one act, asked of the realm's node by the shell
@@ -17,11 +17,11 @@ const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
 // The key a carried row reads as carrying back under, and has its refusal
 // said on: the one ReadyRows.qml made it with from its record's key
-// (Presented.js's keyMade), by the agents daemon's socket, `daemon`, as
+// (KeysServed.js's keyMade), by the agents daemon's socket, `daemon`, as
 // servedBy names it, so what it becomes is that row, and a thing claiming a
 // kind of the launcher's own, or a program, stays under `row:`.
 function keyed(row, key, daemon) {
-    return Presented.keyMade(row, key, daemon);
+    return KeysServed.keyMade(row, key, daemon);
 }
 
 // Carry Back as `served` holds it, its `row` served under `key` by

@@ -25,7 +25,7 @@ import qs
 import Quickshell
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
-import "Presented.js" as Presented
+import "KeysServed.js" as KeysServed
 import "Timing.js" as Timing
 
 Provider {
@@ -116,7 +116,7 @@ Provider {
     function ask(act, record) {
         const then = answer => {
             if (answer?.error !== undefined)
-                provider.refused(Presented.keyServed(record.key),
+                provider.refused(KeysServed.keyServed(record.key),
                     said[answer.reason] ?? answer.error,
                     { name: provider.named(record), act: provider.timerDid[act] ?? act });
         };
@@ -144,7 +144,7 @@ Provider {
         const back = returned(record);
         const row = member({
             thing: true,
-            key: Presented.keyServed(record.key),
+            key: KeysServed.keyServed(record.key),
             name: named(record),
             glyph: Words.glyph("timer"),
             // A clock's hue on its mark, as Time's rows wear, muted while

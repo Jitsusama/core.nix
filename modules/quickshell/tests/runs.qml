@@ -269,7 +269,7 @@ ShellRoot {
 
             // A run's row is keyed as its record is, but never as one of the
             // launcher's own kinds, which the journal says whole as its ids
-            // (Presented.keyServed), while the record Runs reads keeps the
+            // (KeysServed.keyServed), while the record Runs reads keeps the
             // node's key: nothing asks the node by it, so this pins the record
             // alone.
             expect("a run's row keyed as its record is",

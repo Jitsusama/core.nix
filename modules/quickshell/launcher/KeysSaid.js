@@ -15,7 +15,8 @@ const ownLength = 64;
 // or `Asks`: a daemon's row keyed so may hold a name, a line break or a walk's forged steps
 // there, which no id holds, so such a key is said by its kind alone. This test can't tell an id
 // from a one-word name, so a served row's key never claims an own kind: every key a daemon
-// serves comes in by Presented.js's keyServed, which keeps one claiming an own kind under `row:`.
+// serves comes in by KeysServed.js's keyServed, which keeps one claiming an own kind under
+// `row:`.
 // ReadyRows.qml's rows and acts, Agents' served rows among them, Emoji's, Copies' and a network's
 // parts' come by its keyMade, and Timers', Runs' and OnSelection's rows and Agents' act rows by
 // keyServed itself, from the key their daemon wrote; the rows Agents makes itself are keyed by
@@ -30,7 +31,7 @@ const ownId = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 // it (modules/programs/home.nix's `%t/daemons/programs.sock`): the one daemon whose `program:`
 // keys keyServed leaves as served. The daemon's hello names nothing of itself, and the launcher's
 // places reading it are several (Programs, Capture, Code and more), so the socket a row came over
-// is all that says which daemon served it, matched whole by Presented.js's servedBy.
+// is all that says which daemon served it, matched whole by KeysServed.js's servedBy.
 const programsSocket = "daemons/programs.sock";
 
 // A kind's word, as the launcher and its daemons write one, at most 32 letters, and the keys
