@@ -818,7 +818,12 @@ impl HostKeys {
             builders: kept.clone(),
         };
         match carry::note(&state, &trusting) {
-            Ok(()) => self.noted = Some(kept),
+            Ok(()) => {
+                self.noted = Some(kept);
+                // Round -000003's C: cleared once noted, so the same
+                // read failing again is said again.
+                self.say("noting", None);
+            }
             Err(error) => {
                 carry::forget(&state);
                 self.noted = None;
@@ -3152,7 +3157,18 @@ mod tests {
         // Round -000028's A: what was noted last goes with its note, so
         // the set it named, trusted again, is noted anew.
         let mut keys = noting(&dir);
-        keys.noted = Some(vec![Kept {
+        keys.noted = Some(gone());
+        copy_once(&settings, &mut keys);
+        assert!(
+            keys.noted.is_none(),
+            "what was noted last stood once its note couldn't be written"
+        );
+    }
+
+    /// What was noted last, as a set no run trusts now: so a pass notes
+    /// anew, rather than finding what it trusts noted already.
+    fn gone() -> Vec<Kept> {
+        vec![Kept {
             name: "offload-gone".to_owned(),
             zone: "us-east1-b".to_owned(),
             lender: PathBuf::new(),
@@ -3161,11 +3177,50 @@ mod tests {
             started: String::new(),
             marks: String::new(),
             reread: false,
-        }]);
+        }]
+    }
+
+    // Round -000003's B and C: a script that can't be read forgets what was
+    // noted with the note, so the same set is noted anew once it reads, and
+    // is said each time it fails, not only the first.
+    #[test]
+    fn a_script_that_cant_be_read_leaves_none_to_carry_until_it_reads() {
+        let (dir, mut settings, _) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        let mut keys = noting(&dir);
         copy_once(&settings, &mut keys);
+        let note = dir.path().join("state").join(carry::TRUSTING);
+        assert!(note.exists(), "what root trusts wasn't noted");
+        let script = settings.startup_script.clone();
+        settings.startup_script = Some(dir.path().join("no-script"));
+        // A set trusted unchanged is noted already, and its script not read,
+        // so the set changes while the script can't be read, and is the
+        // same again once it can: noted still, it wouldn't be noted anew.
+        let spoil = |keys: &mut HostKeys, spoiled: bool| {
+            for asked in keys.asked.values_mut() {
+                asked.spoiled = spoiled;
+            }
+        };
+        spoil(&mut keys, true);
+        keys.note(&settings);
         assert!(
-            keys.noted.is_none(),
-            "what was noted last stood once its note couldn't be written"
+            !note.exists(),
+            "the note stood once its script couldn't be read"
+        );
+        assert!(keys.noted.is_none(), "what was noted last stood");
+        assert!(
+            keys.said.contains_key("noting"),
+            "the unread script wasn't said"
+        );
+        settings.startup_script = script;
+        spoil(&mut keys, false);
+        keys.note(&settings);
+        assert!(
+            note.exists(),
+            "the same set wasn't noted anew once its script read"
+        );
+        assert!(
+            !keys.said.contains_key("noting"),
+            "a failure said before stood once the note was written"
         );
     }
 

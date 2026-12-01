@@ -120,7 +120,9 @@ pub fn now() -> u64 {
 /// can go on past its line too, so its opening counts as a quote's does;
 /// the line opening what counts keeps its trailing space, which may be a
 /// string's or what a backslash escapes; and a carriage return, part of a
-/// word to the shell, is kept.
+/// word to the shell, is kept. Round -000003's A: only a space or a tab is
+/// blank to the shell, so only those are dropped before a line; one
+/// opening with a carriage return or a form feed runs.
 fn running(text: &str) -> Vec<&str> {
     const OPENINGS: [&str; 5] = ["<<", "${", "$(", "((", "`"];
     let mut plain = true;
@@ -131,7 +133,7 @@ fn running(text: &str) -> Vec<&str> {
             continue;
         }
         let trimmed = line.trim_end_matches([' ', '\t']);
-        let said = trimmed.trim_start();
+        let said = trimmed.trim_start_matches([' ', '\t']);
         let comment = said.starts_with('#')
             && !said.starts_with(MARK)
             && !(at == 0 && said.starts_with("#!"));
@@ -534,6 +536,12 @@ mod tests {
         let opening = "#!/bin/bash\necho 'a\nb'\n";
         let opening_spaced = "#!/bin/bash\necho 'a \nb'\n";
         let returned = "#!/bin/bash\necho the builder\r\n";
+        // Round -000003's A: a line opening with a carriage return, or a
+        // form feed, isn't blank or a comment to the shell.
+        let led = |line: &str| format!("#!/bin/bash\n{line}\necho b\n");
+        let (led_return, led_return_moved) = (led("\r# a"), led("\r# z"));
+        let (blank, lone_return) = (led(""), led("\r"));
+        let (led_feed, led_feed_moved) = (led("\u{c}# a"), led("\u{c}# z"));
         for (before, after, what) in [
             (OLD, ran, "a line that runs"),
             (OLD, run_by, "what runs it"),
@@ -566,6 +574,21 @@ mod tests {
                 "#!/bin/bash\necho the builder\n",
                 returned,
                 "a carriage return",
+            ),
+            (
+                led_return.as_str(),
+                led_return_moved.as_str(),
+                "a line led by a carriage return",
+            ),
+            (
+                blank.as_str(),
+                lone_return.as_str(),
+                "a lone carriage return",
+            ),
+            (
+                led_feed.as_str(),
+                led_feed_moved.as_str(),
+                "a line led by a form feed",
             ),
         ] {
             let state = tempfile::tempdir().expect("a folder");
