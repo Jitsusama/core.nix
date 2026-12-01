@@ -34,8 +34,9 @@
 //! no test makes that happen when it's wanted, since it needs a goodbye
 //! to cross a request on its way out.
 //!
-//! Coding and handing over keep their cases in `coding` and
-//! `handing_over`, over the origin and relay made here.
+//! Coding, handing over and a tunnel's resets keep their cases in
+//! `coding`, `handing_over` and `tunnel`, over the origin and relay made
+//! here.
 //!
 //! Long because its cases are most of it: each runs the relay's program
 //! against the one origin made here, with its certificate, routes and
@@ -60,7 +61,7 @@ use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
 use rustls::ServerConfig;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, UnixStream};
+use tokio::net::{TcpListener, TcpStream, UnixStream};
 use tokio::sync::Notify;
 use tokio_rustls::TlsAcceptor;
 
@@ -68,6 +69,7 @@ use tokio_rustls::TlsAcceptor;
 // file of its own, over this file's origin and relay.
 mod coding;
 mod handing_over;
+mod tunnel;
 
 /// A header value and a body no log line may hold.
 const SECRET_TOKEN: &str = "Bearer sekrit-token-4f1c";
@@ -281,6 +283,9 @@ enum Serves {
     /// It answers the first and holds every later one without a word, as
     /// an origin taking no more connections might.
     TheFirst,
+    /// It answers all, and each it lets fall ends in a reset rather than
+    /// a close, as WARP's tunnel resets every flow through it.
+    AllEndingInResets,
 }
 
 /// Starts an origin answering HTTP/2 alone, as the model's proxy does.
@@ -347,6 +352,17 @@ fn origin_on(listener: TcpListener, answering: Serves, tls: Tls) -> Origin {
                 silent.push(stream);
                 continue;
             }
+            // A connection let fall ends in a reset for an origin made to
+            // end them so, and otherwise in a close the relay reads as one,
+            // through a second handle on its socket.
+            let beneath = if answering == Serves::AllEndingInResets {
+                socket2::SockRef::from(&stream)
+                    .set_linger(Some(Duration::ZERO))
+                    .expect("a connection that ends in a reset");
+                None
+            } else {
+                Some(beside(&stream))
+            };
             let acceptor = acceptor.clone();
             let finished = Arc::clone(&finished);
             let served = Served {
@@ -374,7 +390,11 @@ fn origin_on(listener: TcpListener, answering: Serves, tls: Tls) -> Origin {
                         connection.as_mut().graceful_shutdown();
                         let _ = connection.await;
                     }
-                    () = gone.notified() => {}
+                    () = gone.notified() => {
+                        if let Some(beneath) = beneath {
+                            falls_quietly(beneath).await;
+                        }
+                    }
                 }
                 finished.fetch_add(1, Ordering::SeqCst);
             });
@@ -390,6 +410,31 @@ fn origin_on(listener: TcpListener, answering: Serves, tls: Tls) -> Origin {
         sent,
         _tls: tls,
     }
+}
+
+/// How long a connection let fall waits for the relay to close its side.
+const FALLS_WITHIN: Duration = Duration::from_secs(5);
+
+/// A second handle on `stream`'s socket, which keeps it open while the
+/// first is dropped.
+fn beside(stream: &TcpStream) -> TcpStream {
+    let socket = socket2::SockRef::from(stream)
+        .try_clone()
+        .expect("a second handle on the origin's socket");
+    TcpStream::from_std(socket.into()).expect("the second handle in tokio")
+}
+
+/// Lets a connection fall with no word but a close: shut for writing,
+/// then read out until the relay closes its side, since a socket closed
+/// with bytes unread sends a reset instead, which the relay takes for
+/// the tunnel's.
+async fn falls_quietly(mut beneath: TcpStream) {
+    let _ = beneath.shutdown().await;
+    let mut rest = [0; 4096];
+    let _ = tokio::time::timeout(FALLS_WITHIN, async {
+        while beneath.read(&mut rest).await.is_ok_and(|read| read > 0) {}
+    })
+    .await;
 }
 
 type Answer = http_body_util::combinators::BoxBody<Bytes, io::Error>;
@@ -417,7 +462,9 @@ const BODY_AT_MOST: usize = 64 * 1024 * 1024;
 /// on every connection but the origin's second, `/calm-down` resets
 /// saying to calm down, `/reset-then-calm-down` resets the first time and
 /// says to calm down after, `/drop` reads it and lets the connection fall
-/// with no word at all, `/reset-then-drop` resets the first time and
+/// with no word at all, `/drop-once` does so the first time it's asked
+/// and echoes after, `/drop-at-two` holds the first and does so as the
+/// second is asked, both lost together, then echoes, `/reset-then-drop` resets the first time and
 /// drops after, and `/small-frames` streams its answer in `SMALL_FRAMES`
 /// small pieces. An echo says which of the origin's connections it came
 /// on, counted from 0.
@@ -490,6 +537,16 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
         }
         "/drop" | "/reset-then-drop" => {
             gone.notify_one();
+            return std::future::pending().await;
+        }
+        "/drop-once" if heard == 1 => {
+            gone.notify_one();
+            return std::future::pending().await;
+        }
+        "/drop-at-two" if heard <= 2 => {
+            if heard == 2 {
+                gone.notify_one();
+            }
             return std::future::pending().await;
         }
         // An origin that takes no coded body, as one may not, answering 415
