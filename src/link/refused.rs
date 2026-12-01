@@ -165,9 +165,22 @@ impl Refusals {
 /// the first that says it is gone, once all of it has been said. A refusal
 /// wins, since it is the one a person must act on.
 pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
-    let mut lines = BufReader::new(said).lines();
+    let mut said = BufReader::new(said);
     let (mut refused, mut gone) = (None, None);
-    while let Ok(Some(line)) = lines.next_line().await {
+    let mut bytes = Vec::new();
+    // Read as bytes, since a line that isn't UTF-8 would end a reading of
+    // text, leaving every line after it unread and SSH's pipe closed.
+    while said
+        .read_until(b'\n', &mut bytes)
+        .await
+        .is_ok_and(|read| read > 0)
+    {
+        let line = {
+            let text = String::from_utf8_lossy(&bytes);
+            let text = text.strip_suffix('\n').unwrap_or(&text);
+            text.strip_suffix('\r').unwrap_or(text).to_owned()
+        };
+        bytes.clear();
         // The far end's words, its node's last line among them, are said
         // and kept escaped, so they can't turn into lines of this node's
         // own; the line is matched as it came.
@@ -267,6 +280,26 @@ mod tests {
                 "warning: tern\\u{202e} was\\tadded",
             ],
             "each is said in one line, escaped as it is kept"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_line_not_in_utf_8_stops_no_line_after_it() {
+        assert_eq!(
+            turned_away(&b"banner \xff\xfe\ntern@kestrel: Permission denied (publickey).\n"[..])
+                .await,
+            Some(Said::TurnedAway(
+                "tern@kestrel: Permission denied (publickey).".to_owned()
+            )),
+            "a refusal after bytes that aren't text is still told"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "banner \u{fffd}\u{fffd}",
+                "tern@kestrel: Permission denied (publickey).",
+            ],
+            "and both lines are said"
         );
     }
 
