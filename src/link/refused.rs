@@ -312,6 +312,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_source_named_as_a_refusal_turns_no_line_into_one() {
+        assert_eq!(
+            turned_away(
+                &b"all is well\n"[..],
+                "link to turned this machine away".to_owned(),
+            )
+            .await,
+            None,
+            "only the line as it came is matched, never its source"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            ["link to turned this machine away: all is well"],
+            "though it is said behind that source"
+        );
+    }
+
+    #[tokio::test]
     async fn a_refused_key_is_told_from_a_machine_out_of_reach() {
         let refused = turned_away(
             &b"Warning: added a host key\n\

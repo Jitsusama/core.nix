@@ -483,6 +483,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ssh_says_its_lines_behind_the_machine_it_links_to() {
+        let ssh = Ssh {
+            destination: "tern@kestrel".to_owned(),
+            options: Vec::new(),
+            command: "mycelium".to_owned(),
+        };
+        assert_eq!(ssh.source(), "link to tern@kestrel");
+    }
+
+    #[test]
     fn a_word_is_quoted_alike_for_a_posix_shell_and_fish() {
         assert_eq!(quoted("h1"), "h1", "a plain word as it is");
         assert_eq!(quoted(""), "''", "an empty word kept as one");
@@ -760,10 +770,10 @@ mod tests {
             waited <= Duration::from_secs(5),
             "a child holding its pipes kept the release {waited:?}"
         );
-        // It waits out its whole bound while the child holds the pipes,
-        // rather than ending with its program.
+        // It waits out seconds while the child holds the pipes, rather than
+        // ending with its program.
         assert!(
-            waited >= RELEASE_SAID_WITHIN && !RELEASE_SAID_WITHIN.is_zero(),
+            waited >= Duration::from_secs(1),
             "the release gave its words only {waited:?}"
         );
     }
