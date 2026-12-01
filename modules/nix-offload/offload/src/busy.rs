@@ -96,34 +96,34 @@ mod tests {
     }
 
     #[test]
-    fn a_mac_past_three_a_processor_either_minute_or_five_is_busy() {
+    fn a_mac_past_one_a_processor_either_minute_or_five_is_busy() {
         assert_eq!(
-            judged_of("{ 36.17 41.53 36.98 }\n12\n"),
+            judged_of("{ 12.17 13.53 12.98 }\n12\n"),
             (
                 Exit::Done,
-                "past its room at load 36.2 over a minute and 41.5 over five on 12 processors"
+                "past its room at load 12.2 over a minute and 13.5 over five on 12 processors"
                     .to_owned()
             ),
-            "a Mac at 41.5 over five on 12 processors wasn't busy"
+            "a Mac at 13.5 over five on 12 processors wasn't busy"
         );
         assert_eq!(
-            judged_of("{ 36.10 20.00 10.00 }\n12\n"),
+            judged_of("{ 12.10 6.00 3.00 }\n12\n"),
             (
                 Exit::Done,
-                "past its room at load 36.1 over a minute and 20.0 over five on 12 processors"
+                "past its room at load 12.1 over a minute and 6.0 over five on 12 processors"
                     .to_owned()
             ),
-            "a Mac at 36.1 over a minute on 12 processors wasn't busy"
+            "a Mac at 12.1 over a minute on 12 processors wasn't busy"
         );
     }
 
     #[test]
-    fn a_mac_at_three_a_processor_has_room() {
+    fn a_mac_at_one_a_processor_has_room() {
         assert_eq!(
-            judged_of("{ 36.00 36.00 50.00 }\n12\n"),
+            judged_of("{ 12.00 12.00 50.00 }\n12\n"),
             (
                 Exit::Failed,
-                "room at load 36.0 over a minute and 36.0 over five on 12 processors".to_owned()
+                "room at load 12.0 over a minute and 12.0 over five on 12 processors".to_owned()
             ),
             "a Mac at its room, the fifteen minutes' load aside, wasn't given room"
         );

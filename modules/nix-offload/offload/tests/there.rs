@@ -2300,7 +2300,7 @@ case "$2" in
     exit ;;
   *"sysctl -n vm.loadavg hw.ncpu"*)
     echo "$1" >> "$here/load-was-asked"
-    cat "$here/load" 2>/dev/null || printf '{ 1.00 1.00 1.00 }\n12\n0\n50 0 60\n'
+    cat "$here/load" 2>/dev/null || printf '{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n'
     exit 0 ;;
 esac
 printf '%s\n%s\n' "$1" "$2" >> "$here/ssh-was-given"
@@ -2365,7 +2365,7 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         said.contains(
-            "mac has room, at 50% free and 0 swap-outs over 60 s and load 1.0 over a minute \
+            "mac has room, at 80% free and 0 swap-outs over 60 s and load 1.0 over a minute \
              and 1.0 over five on 12 processors"
         ),
         "a Mac sent its part didn't say the load it went at: {said}"
@@ -2383,11 +2383,14 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
         given[1].contains("tar -xzf - -C .cache/nix-offload/there/"),
         "{given:?}"
     );
+    // Held to velocity's terms of 1 December for the Mac: 4 cores, 2 jobs,
+    // and the lowest priority its shell can give the Nix it starts.
+    let far = within_far(given[3]);
+    let bounded = format!("{BUILD} -L --cores 4 --max-jobs 2 'path:.#checks.aarch64-darwin.a'");
     assert!(
-        within_far(given[3]).contains(&format!(
-            "{BUILD} -L 'path:.#checks.aarch64-darwin.a'; ended=$?"
-        )),
-        "{given:?}"
+        far.contains("renice -n 19 -p $$ >/dev/null 2>&1; cd .cache/nix-offload/there/")
+            && far.contains(&format!("{bounded}; ended=$?")),
+        "the Mac's build ran unbounded or at its usual priority: {given:?}"
     );
     let sent = Command::new("tar")
         .arg("-tzf")
@@ -2442,8 +2445,9 @@ struct Asking {
 /// A busy Mac's load, as its `sysctl` says it.
 const BUSY: &str = "{ 20.00 60.00 80.00 }\n12\n";
 
-/// A quiet Mac's load, with half its memory free and nothing swapped.
-const QUIET: &str = "{ 1.00 1.00 1.00 }\n12\n0\n50 0 60\n";
+/// A quiet Mac's load, with four fifths of its memory free and nothing
+/// swapped.
+const QUIET: &str = "{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n";
 
 impl Default for Asking {
     fn default() -> Self {
@@ -2765,7 +2769,7 @@ case "$2" in
   true) exit 255 ;;
   *"sysctl -n vm.loadavg hw.ncpu"*)
     echo "$1" >> "$here/load-was-asked"
-    printf '{ 1.00 1.00 1.00 }\n12\n0\n50 0 60\n'
+    printf '{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n'
     exit 0 ;;
 esac
 printf '%s\n%s\n' "$1" "$2" >> "$here/ssh-was-given"
@@ -3996,7 +4000,7 @@ impl Changed {
         .unwrap();
         let load = self.bin.join("load-mac");
         if !load.exists() {
-            fs::write(load, "{ 1.00 1.00 1.00 }\n12\n0\n50 0 60\n").unwrap();
+            fs::write(load, "{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n").unwrap();
         }
     }
 
@@ -4601,7 +4605,7 @@ fn a_change_a_macs_checks_read_is_compared_on_the_mac_too() {
     // Busy, but within its room.
     fs::write(
         changed.bin.join("load-mac"),
-        "{ 30.10 28.00 25.00 }\n12\n0\n50 0 60\n",
+        "{ 11.90 10.00 9.00 }\n12\n0\n80 0 60\n",
     )
     .unwrap();
 
@@ -4622,8 +4626,8 @@ fn a_change_a_macs_checks_read_is_compared_on_the_mac_too() {
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains(
             "modules/zsh/home.nix is read by a Mac's checks, so they're compared there too: mac \
-             has room, at 50% free and 0 swap-outs over 60 s and load 30.1 over a minute and \
-             28.0 over five on 12 processors"
+             has room, at 80% free and 0 swap-outs over 60 s and load 11.9 over a minute and \
+             10.0 over five on 12 processors"
         ),
         "{ran:?}"
     );
@@ -4675,11 +4679,7 @@ fn a_gates_mac_comparison_waits_while_the_mac_builds_another_kept_as_skipped() {
     changed.mac_at(answering.local_addr().unwrap());
     let head = changed.touching("modules/zsh/home.nix");
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
-    fs::write(
-        changed.bin.join("load-mac"),
-        "{ 20.00 35.00 30.00 }\n12\n1\n",
-    )
-    .unwrap();
+    fs::write(changed.bin.join("load-mac"), "{ 6.00 8.00 7.00 }\n12\n1\n").unwrap();
 
     let (ran, _) = changed.run(&GATE);
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
@@ -4688,8 +4688,8 @@ fn a_gates_mac_comparison_waits_while_the_mac_builds_another_kept_as_skipped() {
         !sent.contains("aarch64-darwin"),
         "a comparison went beside another's build: {sent}"
     );
-    let because = "mac has no room, building 1 run sent to it already, at load 20.0 over a \
-                   minute and 35.0 over five on 12 processors";
+    let because = "mac has no room, building 1 run sent to it already, at load 6.0 over a \
+                   minute and 8.0 over five on 12 processors";
     let kept = changed.kept_at(&head);
     assert!(
         kept.iter().any(|line| line["because"] == because),
@@ -4877,18 +4877,14 @@ fn a_build_for_a_mac_already_building_another_waits_though_its_load_has_room() {
     changed.mac_at(answering.local_addr().unwrap());
     changed.touching("modules/zsh/home.nix");
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
-    fs::write(
-        changed.bin.join("load-mac"),
-        "{ 20.00 35.00 30.00 }\n12\n1\n",
-    )
-    .unwrap();
+    fs::write(changed.bin.join("load-mac"), "{ 6.00 8.00 7.00 }\n12\n1\n").unwrap();
 
     let (ran, _) = changed.run(&FOR_A_MAC);
     assert_eq!(ran.status.code(), Some(69), "{ran:?}");
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains(
-            "mac has no room, building 1 run sent to it already, at load 20.0 over a minute \
-             and 35.0 over five on 12 processors, so a run for its system waits"
+            "mac has no room, building 1 run sent to it already, at load 6.0 over a minute \
+             and 8.0 over five on 12 processors, so a run for its system waits"
         ),
         "it never said the build it waited on: {ran:?}"
     );
@@ -4910,7 +4906,7 @@ fn a_build_for_a_mac_with_room_says_the_load_it_went_at() {
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
     fs::write(
         changed.bin.join("load-mac"),
-        "{ 20.00 30.00 10.00 }\n12\n0\n50 0 60\n",
+        "{ 8.00 11.00 4.00 }\n12\n0\n80 0 60\n",
     )
     .unwrap();
 
@@ -4922,8 +4918,8 @@ fn a_build_for_a_mac_with_room_says_the_load_it_went_at() {
     );
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains(
-            "mac has room, at 50% free and 0 swap-outs over 60 s and load 20.0 over a minute \
-             and 30.0 over five on 12 processors, held over 0 seconds, so a run for its \
+            "mac has room, at 80% free and 0 swap-outs over 60 s and load 8.0 over a minute \
+             and 11.0 over five on 12 processors, held over 0 seconds, so a run for its \
              system goes"
         ),
         "it never said the load it went at: {ran:?}"

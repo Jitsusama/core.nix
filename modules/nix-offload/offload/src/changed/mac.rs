@@ -249,15 +249,15 @@ mod tests {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
-    /// A Mac with memory to spare: half free, swapping nothing.
+    /// A Mac with memory to spare: four fifths free, swapping nothing.
     const SPARE: Option<Memory> = Some(Memory {
-        free: 50,
+        free: 80,
         swapped: 0,
         window: 60,
     });
 
     #[test]
-    fn a_run_for_a_mac_past_three_a_processor_waits_and_one_within_goes() {
+    fn a_run_for_a_mac_past_one_a_processor_waits_and_one_within_goes() {
         let at = |minute: f64, five: f64| {
             Ok(Some(Load {
                 minute,
@@ -276,20 +276,20 @@ mod tests {
             "a run for a Mac far past its room went"
         );
         assert_eq!(
-            room("skiff", at(30.0, 36.6)),
+            room("skiff", at(10.0, 12.1)),
             busy(
-                "skiff has no room, at load 30.0 over a minute and 36.6 over five on 12 processors"
+                "skiff has no room, at load 10.0 over a minute and 12.1 over five on 12 processors"
             ),
-            "a run for a Mac just past three a processor went"
+            "a run for a Mac just past one a processor went"
         );
         assert_eq!(
-            room("skiff", at(36.0, 36.0)),
+            room("skiff", at(12.0, 12.0)),
             Ok(
-                "skiff has room, at 50% free and 0 swap-outs over 60 s and load 36.0 \
-                 over a minute and 36.0 over five on 12 processors"
+                "skiff has room, at 80% free and 0 swap-outs over 60 s and load 12.0 \
+                 over a minute and 12.0 over five on 12 processors"
                     .into()
             ),
-            "a run for a Mac at three a processor waited"
+            "a run for a Mac at one a processor waited"
         );
         assert_eq!(
             room("skiff", Ok(None)),
@@ -304,8 +304,8 @@ mod tests {
     }
 
     // From 10:30 to 11:25 on 25 November the net found a Mac swapping at
-    // loads of 35 to 262; velocity's line for a start there is 40% free
-    // and no swap-outs in the last minute.
+    // loads of 35 to 262; velocity's line for a start there is 75% free
+    // and no swap-outs in the last minute, by its terms of 1 December.
     #[test]
     fn a_run_for_a_mac_short_of_memory_waits_however_light_its_load() {
         let with = |memory: Option<Memory>| {
@@ -325,13 +325,13 @@ mod tests {
             })
         };
         assert_eq!(
-            room("skiff", with(memory(39, 0))),
+            room("skiff", with(memory(74, 0))),
             Err(
-                "skiff has no room, at 39% free and 0 swap-outs over 72 s and load 6.0 \
+                "skiff has no room, at 74% free and 0 swap-outs over 72 s and load 6.0 \
                  over a minute and 6.0 over five on 12 processors"
                     .to_owned()
             ),
-            "a run for a Mac just under 40% free went"
+            "a run for a Mac just under 75% free went"
         );
         assert_eq!(
             room("skiff", with(memory(80, 1))),
@@ -343,8 +343,8 @@ mod tests {
             "a run for a Mac that swapped out within its window went"
         );
         assert!(
-            room("skiff", with(memory(40, 0))).is_ok(),
-            "a run for a Mac at 40% free, swapping nothing, waited"
+            room("skiff", with(memory(75, 0))).is_ok(),
+            "a run for a Mac at 75% free, swapping nothing, waited"
         );
         assert_eq!(
             room("skiff", with(None)),
@@ -360,8 +360,8 @@ mod tests {
     fn a_run_for_a_mac_waits_while_another_builds_there_however_light_its_load() {
         let building = |building: u32| {
             Ok(Some(Load {
-                minute: 20.0,
-                five: 35.0,
+                minute: 6.0,
+                five: 8.0,
                 cores: 12,
                 building,
                 memory: SPARE,
@@ -370,8 +370,8 @@ mod tests {
         assert_eq!(
             room("skiff", building(1)),
             Err(
-                "skiff has no room, building 1 run sent to it already, at load 20.0 \
-                 over a minute and 35.0 over five on 12 processors"
+                "skiff has no room, building 1 run sent to it already, at load 6.0 \
+                 over a minute and 8.0 over five on 12 processors"
                     .to_owned()
             ),
             "a run for a Mac went beside a build already there"
@@ -379,8 +379,8 @@ mod tests {
         assert_eq!(
             room("skiff", building(0)),
             Ok(
-                "skiff has room, at 50% free and 0 swap-outs over 60 s and load 20.0 \
-                 over a minute and 35.0 over five on 12 processors"
+                "skiff has room, at 80% free and 0 swap-outs over 60 s and load 6.0 \
+                 over a minute and 8.0 over five on 12 processors"
                     .to_owned()
             ),
             "a run for a Mac building nothing waited"
@@ -434,7 +434,8 @@ mod tests {
     }
 
     // Velocity's ruling of 26 November: a build goes to a Mac only on two
-    // readings a minute apart, both at 40% free or more, swapping nothing.
+    // readings a minute apart, both with room, swapping nothing; 75% free
+    // or more by its terms of 1 December.
     #[test]
     fn a_run_for_a_mac_goes_only_once_its_room_holds_on_a_second_reading() {
         let free = |free: u32| {
@@ -444,11 +445,11 @@ mod tests {
                 window: 60,
             })
         };
-        let (read, times) = reads_of(vec![free(50), free(45)]);
+        let (read, times) = reads_of(vec![free(90), free(85)]);
         assert_eq!(
             room_held("skiff", &read, Duration::ZERO),
             Ok(
-                "skiff has room, at 45% free and 0 swap-outs over 60 s and load 6.0 over a \
+                "skiff has room, at 85% free and 0 swap-outs over 60 s and load 6.0 over a \
                 minute and 6.0 over five on 12 processors, held over 0 seconds"
                     .to_owned()
             ),
@@ -460,27 +461,27 @@ mod tests {
             "a Mac's room was read {} times, not twice",
             times.get()
         );
-        let (read, _) = reads_of(vec![free(50), free(30)]);
+        let (read, _) = reads_of(vec![free(90), free(70)]);
         assert_eq!(
             room_held("skiff", &read, Duration::ZERO),
             Err(
-                "skiff has no room, at 30% free and 0 swap-outs over 60 s and load 6.0 over \
+                "skiff has no room, at 70% free and 0 swap-outs over 60 s and load 6.0 over \
                  a minute and 6.0 over five on 12 processors, 0 seconds after it had room"
                     .to_owned()
             ),
             "a Mac whose room went by the second reading was sent a run"
         );
         let swapping = Some(Memory {
-            free: 60,
+            free: 90,
             swapped: 3,
             window: 60,
         });
-        let (read, _) = reads_of(vec![free(60), swapping]);
+        let (read, _) = reads_of(vec![free(90), swapping]);
         assert!(
             room_held("skiff", &read, Duration::ZERO).is_err(),
             "a Mac that swapped out between its readings was sent a run"
         );
-        let (read, times) = reads_of(vec![free(30), free(60)]);
+        let (read, times) = reads_of(vec![free(70), free(90)]);
         assert!(
             room_held("skiff", &read, Duration::ZERO).is_err(),
             "a Mac without room at the first reading was sent a run"

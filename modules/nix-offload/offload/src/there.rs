@@ -363,6 +363,18 @@ impl Asked {
         }
     }
 
+    /// The same, held to what a machine nearby lends it: on 1 December
+    /// velocity's terms for the Mac, which someone works at, were 4 cores
+    /// and 2 jobs at most whatever its own Nix says, as every machine
+    /// nearby builds as the person.
+    fn bounded_nearby(&self) -> Self {
+        let mut bounded = self.with(&self.flake, self.attributes.clone());
+        bounded
+            .flags
+            .extend(NEARBY_BOUNDS.iter().map(|word| (*word).to_owned()));
+        bounded
+    }
+
     /// The same, its git tree's flake pinned at the commit it's at now,
     /// which is then all that's built of it and all its pass is kept at.
     /// A flake that isn't a git tree here, or that git can't commit, stays
@@ -3657,6 +3669,17 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
 /// still build there one after the other.
 pub const NEARBY_AT_ONCE: u32 = 1;
 
+/// What `nix build` is held to on a machine nearby, by velocity's terms
+/// of 1 December for the Mac: 4 cores and 2 jobs, whatever its own Nix
+/// says.
+const NEARBY_BOUNDS: [&str; 4] = ["--cores", "4", "--max-jobs", "2"];
+
+/// Put before a build's command on a machine nearby, so the shell and the
+/// Nix it starts run at the lowest priority there. It reaches only the
+/// client, since the daemon builds, so the bounds and the room check are
+/// what hold the load; a shell without `renice` builds anyway.
+const NEARBY_NICE: &str = "renice -n 19 -p $$ >/dev/null 2>&1; ";
+
 /// How many turns a machine nearby's builds are counted in: the two a run
 /// took before 26 November, when [`NEARBY_AT_ONCE`] was 2.
 const TURNS_COUNTED: u32 = 2;
@@ -5894,8 +5917,10 @@ pub struct Memory {
 
 /// The share of a Mac's memory free below which it has no room, by
 /// velocity's line for a start there: 35 until its ruling of 26
-/// November raised it to 40, read twice (`changed::mac::room_held`).
-const FREE_AT_LEAST: u32 = 40;
+/// November raised it to 40, read twice (`changed::mac::room_held`), and
+/// 75 by its terms of 1 December, after four runs from peers' trees
+/// reached the Mac while it was held.
+const FREE_AT_LEAST: u32 = 75;
 
 impl Memory {
     /// Whether the Mac is short of memory: under [`FREE_AT_LEAST`] free,
@@ -5932,8 +5957,10 @@ impl Memory {
 /// Runnable work for each processor past which a Mac has no room. On 16
 /// November seven gates' comparisons went to a Mac at load 110 to 130 on
 /// 12 processors, and its person's own build, which needs it under 40,
-/// missed twice; its builder sessions are kept under 36, three a core.
-const ROOM_PER_CORE: f64 = 3.0;
+/// missed twice; its builder sessions were kept under 36, three a core,
+/// until velocity's terms of 1 December held a lent build to a Mac at
+/// one a core, so the Mac's own work always has the rest.
+const ROOM_PER_CORE: f64 = 1.0;
 
 /// The longest a Mac takes to say its load. One too busy to answer in
 /// this has no room either.
@@ -5987,7 +6014,7 @@ impl Load {
     }
 
     /// Whether the Mac has no room for a comparison: either load past
-    /// three a processor.
+    /// one a processor ([`ROOM_PER_CORE`]).
     pub fn over(self) -> bool {
         self.minute.max(self.five) > f64::from(self.cores) * ROOM_PER_CORE
     }
@@ -6183,6 +6210,8 @@ fn sent_nearby(
     fs::create_dir_all(scratch).map_err(|error| format!("{}: {error}", scratch.display()))?;
     let said = mine(scratch, "ssh.log");
     let mut sent: Option<u64> = None;
+    let bounded = asked.bounded_nearby();
+    let asked = &bounded;
     let command = match folder_of(&asked.flake) {
         None => asked.command(),
         // A nearby machine is sent the tree's files as they stand, so once
@@ -6232,7 +6261,9 @@ fn sent_nearby(
     let mut reached = reaching(ssh, &said);
     reached
         .arg(&machine.host)
-        .arg(far_saying_where(&in_turn_nearby(&command)));
+        .arg(far_saying_where(&in_turn_nearby(&format!(
+            "{NEARBY_NICE}{command}"
+        ))));
     let unrun = |error: std::io::Error| format!("couldn't run {ssh}: {error}");
     let status = if asked.print {
         // What a machine nearby built comes here only signed by a key Nix
@@ -6952,7 +6983,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mac_has_no_room_once_either_load_is_past_three_a_processor() {
+    fn a_mac_has_no_room_once_either_load_is_past_one_a_processor() {
         let at = |minute: f64, five: f64| Load {
             minute,
             five,
@@ -6961,16 +6992,20 @@ mod tests {
             memory: None,
         };
         assert!(
-            at(20.0, 60.0).over(),
+            at(6.0, 13.0).over(),
             "a Mac busy over five minutes had room in a lull"
         );
         assert!(
-            at(60.0, 20.0).over(),
+            at(13.0, 6.0).over(),
             "a Mac whose build has just begun had room"
         );
         assert!(
-            !at(36.0, 36.0).over(),
-            "a Mac at three a processor had no room"
+            at(12.1, 12.0).over(),
+            "a Mac just past one a processor had room"
+        );
+        assert!(
+            !at(12.0, 12.0).over(),
+            "a Mac at one a processor had no room"
         );
     }
 
@@ -9714,8 +9749,13 @@ mod tests {
         assert_eq!(ran.map(|ran| ran.status), Some(0));
         assert_eq!(
             fs::read_to_string(&sent).unwrap(),
-            far_saying_where(&super::in_turn_nearby(&asked.command())),
-            "a build sent nearby waits for a turn and says which machine it runs on"
+            far_saying_where(&super::in_turn_nearby(&format!(
+                "{}{}",
+                super::NEARBY_NICE,
+                asked.bounded_nearby().command()
+            ))),
+            "a build sent nearby waits for a turn, at the lowest priority and within the \
+             Mac's bounds, and says which machine it runs on"
         );
     }
 
