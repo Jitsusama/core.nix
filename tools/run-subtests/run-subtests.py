@@ -529,8 +529,8 @@ def quarantined(flake: str, check: str) -> list[dict[str, object]]:
             print(f"run-subtests: {path} on main doesn't show", file=sys.stderr)
             return []
         try:
-            held: object = json.loads(shown)
-        except json.JSONDecodeError as error:
+            held = strict_json(shown)
+        except ValueError as error:
             print(f"run-subtests: {path} on main doesn't read: {error}", file=sys.stderr)
             return []
         if not isinstance(held, list) or (path != QUARANTINE and not own(held, test_of(path))):
@@ -546,6 +546,25 @@ def quarantined(flake: str, check: str) -> list[dict[str, object]]:
         for entry in entries
         if isinstance(entry, dict) and entry.get("test") == test
     ]
+
+
+def refused(constant: str) -> object:
+    """Refuse a constant JSON doesn't have, as serde_json refuses it."""
+    message = f"{constant} isn't JSON"
+    raise ValueError(message)
+
+
+def strict_json(text: str) -> object:
+    """Parse `text` as the net's readers do, with serde_json.
+
+    Python's json takes NaN, Infinity and a lone surrogate's escape, which
+    serde_json refuses, so a file the net reads as no list at all would
+    otherwise excuse a test here.
+    """
+    held: object = json.loads(text, parse_constant=refused)
+    # A lone surrogate is the one string that can't be written as UTF-8.
+    json.dumps(held, ensure_ascii=False).encode()
+    return held
 
 
 def test_of(path: str) -> str | None:

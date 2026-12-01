@@ -247,13 +247,18 @@ fn a_change_is_checked_where_main_moved_only_what_no_build_reads() {
                 "refused over {list}, which no build reads"
             );
         }
-        // The list's own check, whose program is the rule's crate, judges
-        // main's files anew where the change moves the rule.
-        let rule = ["modules/quarantine-list/src/lib.rs".to_owned()];
-        assert!(
-            refusal(&[list.to_owned()], &rule, true, &none).is_some(),
-            "a change to the list's rule was replayed over {list}, which its check reads"
-        );
+        // The list's own check, whose program is the rule's crate and whose
+        // definition is merge-net's checks.nix, judges main's files anew
+        // where the change moves either.
+        for judge in [
+            "modules/quarantine-list/src/lib.rs",
+            "tools/merge-net/checks.nix",
+        ] {
+            assert!(
+                refusal(&[list.to_owned()], &[judge.to_owned()], true, &none).is_some(),
+                "a change to {judge} was replayed over {list}, which the list's check reads"
+            );
+        }
     }
     assert!(
         refusal(

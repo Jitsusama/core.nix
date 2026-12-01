@@ -419,14 +419,22 @@ impl Real {
         fields: Value,
     ) -> Result<(), String> {
         use crate::quarantine::{FOLDER, Kept, kept_at};
-        let kept = kept_at(&|arguments| self.git(arguments), "HEAD")?;
+        let git = |arguments: &[&str]| self.git(arguments);
+        // An entry added to a list no reader reads would hold nothing, and
+        // the net would think its test held.
+        quarantine_list::read(&git, "HEAD").map_err(|why| {
+            format!("the quarantine list doesn't read, so nothing is added: {why}")
+        })?;
+        // Checked wherever it's written, so an entry in the one file can
+        // move into the folder.
+        let name = format!("{test}.json");
+        if crate::quarantine::test_of(&name) != Some(test) {
+            return Err(format!("{test} can't have a file of its own in {FOLDER}"));
+        }
+        let kept = kept_at(&git, "HEAD")?;
         let path = if let Kept::File | Kept::Neither = kept {
             QUARANTINE.to_owned()
         } else {
-            let name = format!("{test}.json");
-            if crate::quarantine::test_of(&name) != Some(test) {
-                return Err(format!("{test} can't have a file of its own in {FOLDER}"));
-            }
             format!("{FOLDER}/{name}")
         };
         let held = match &kept {
@@ -2251,11 +2259,16 @@ mod tests {
             .collect()
     }
 
-    /// What a listing of `test` staged, by path, and the tests each file it
-    /// staged holds, then the checkout as main has it again.
-    fn listing(net: &Real, test: &str) -> Result<Vec<(String, Vec<String>)>, String> {
+    /// What a listing of `subtests` of `test` staged, by path, and the tests
+    /// each file it staged holds, then the checkout as main has it again.
+    fn listing(
+        net: &Real,
+        test: &str,
+        subtests: &[&str],
+    ) -> Result<Vec<(String, Vec<String>)>, String> {
         net.git(&["reset", "-q", "--hard", "origin/main"]).unwrap();
-        net.listed_with(test, &BTreeSet::new(), json!({"owner_pr": 9}))?;
+        let subtests = subtests.iter().map(|&subtest| subtest.to_owned()).collect();
+        net.listed_with(test, &subtests, json!({"owner_pr": 9}))?;
         let staged = net.git(&["diff", "--cached", "--name-only"]).unwrap();
         let files = staged
             .lines()
@@ -2599,7 +2612,7 @@ mod tests {
             ["old"],
             "a folder holding its note alone hid the one file"
         );
-        let listing = |test: &str| listing(&net, test);
+        let listing = |test: &str| listing(&net, test, &[]);
         let in_checkout = net.checkout().join(crate::quarantine::FOLDER);
         // Leftovers no commit holds, which the writer mustn't go by: one
         // a test's file, and one the test's own, holding a stale entry.
@@ -2634,6 +2647,14 @@ mod tests {
             listing("vm-b").unwrap(),
             [(own.clone(), vec!["vm-b".to_owned()])],
             "a listing wasn't written to its test's own file alone, or took in a leftover's"
+        );
+        assert_eq!(
+            self::listing(&net, "vm-a", &["test_y"]).unwrap(),
+            [(
+                "tools/merge-net/quarantine/vm-a.json".to_owned(),
+                vec!["vm-a".to_owned(), "vm-a".to_owned()]
+            )],
+            "a listing in a test's own file didn't keep the entry it held"
         );
         for test in [".vm-b", "vm/b", "vm b", "vm+b"] {
             assert!(

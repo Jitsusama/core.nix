@@ -126,6 +126,13 @@ pub fn judged_among(
         let beside = crates.beside(&files, &since);
         shared.retain(|file| !beside.contains(file));
         shared.extend(beside);
+        // No crate's build reads the quarantine list, but its check does,
+        // so a change to how it's judged shares a list file main moved.
+        if let Some(file) = quarantine_list::judged_anew(&files, &since)
+            && !shared.contains(file)
+        {
+            shared.push(file.clone());
+        }
         Some(shared)
     };
     let same = |candidate: &str| {

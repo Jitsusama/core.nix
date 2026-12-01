@@ -6,6 +6,7 @@
 //! named rather than stopping the evaluation of every check.
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -21,17 +22,30 @@ fn main() -> ExitCode {
         eprintln!("quarantine-holds: give the list's folder and its one file");
         return ExitCode::from(2);
     };
-    let mut files: Vec<(String, Result<String, String>)> = fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| {
-            (
+    // Only a folder that isn't there holds no file, as the check passes
+    // one for a tree without it; one that won't list is named, since a
+    // check that can't see the files mustn't vouch for them.
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries.collect::<Vec<_>>(),
+        Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
+        Err(error) => {
+            println!("{folder} doesn't list: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut files = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => files.push((
                 entry.file_name().to_string_lossy().into_owned(),
                 read(&entry.path()),
-            )
-        })
-        .collect();
+            )),
+            Err(error) => {
+                println!("{folder} doesn't list: {error}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
     files.sort();
     let one = Path::new(file);
     let one = one.exists().then(|| read(one));

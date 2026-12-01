@@ -31,6 +31,33 @@ pub const FILE: &str = "tools/merge-net/quarantine.json";
 /// The folder holding a file for each test.
 pub const FOLDER: &str = "tools/merge-net/quarantine";
 
+/// What judges the list: this crate, which holds its rule and the check's
+/// program, and the file defining `the-quarantine-holds-one-test-a-file`,
+/// which hands the program the list. A folder ends with a slash.
+pub const JUDGES: [&str; 2] = ["modules/quarantine-list/", "tools/merge-net/checks.nix"];
+
+/// The first of `moved`, files main moved, holding the list, when `change`
+/// touches what judges it. No crate's build reads the list, so a gate
+/// counts a list file main moved as reaching none of a change; but a
+/// change to how the list is judged was judged over the list it saw, and
+/// must be again over the one main holds now.
+#[must_use]
+pub fn judged_anew<'moved>(change: &[String], moved: &'moved [String]) -> Option<&'moved String> {
+    let judges = |file: &str| {
+        JUDGES.iter().any(|judge| {
+            judge.strip_suffix('/').map_or(file == *judge, |folder| {
+                file.strip_prefix(folder)
+                    .is_some_and(|rest| rest.starts_with('/'))
+            })
+        })
+    };
+    if change.iter().any(|file| judges(file)) {
+        moved.iter().find(|file| holds_list(file))
+    } else {
+        None
+    }
+}
+
 /// What git printed for the arguments it was given, or why it failed.
 pub type Git<'git> = &'git dyn Fn(&[&str]) -> Result<String, String>;
 
@@ -411,5 +438,48 @@ mod tests {
         ] {
             assert!(!holds_list(path), "{path} was taken as the list's");
         }
+    }
+
+    #[test]
+    fn a_list_file_main_moved_is_judged_anew_by_a_change_to_its_judges_alone() {
+        let owned = |files: &[&str]| {
+            files
+                .iter()
+                .map(|&file| file.to_owned())
+                .collect::<Vec<_>>()
+        };
+        let moved = owned(&[
+            "tools/merge-net/src/kit.rs",
+            "tools/merge-net/quarantine/vm-a.json",
+        ]);
+        for judge in [
+            "modules/quarantine-list/src/holds.rs",
+            "tools/merge-net/checks.nix",
+        ] {
+            assert_eq!(
+                judged_anew(&owned(&[judge]), &moved).map(String::as_str),
+                Some("tools/merge-net/quarantine/vm-a.json"),
+                "a change to {judge} wasn't judged anew over the list main moved"
+            );
+        }
+        for other in [
+            "tools/merge-net/src/kit.rs",
+            "modules/quarantine-listed/src/lib.rs",
+            "tools/merge-net/checks.nix.bak",
+        ] {
+            assert_eq!(
+                judged_anew(&owned(&[other]), &moved),
+                None,
+                "a change to {other}, which judges no list, was judged anew"
+            );
+        }
+        assert_eq!(
+            judged_anew(
+                &owned(&["tools/merge-net/checks.nix"]),
+                &owned(&["tools/merge-net/src/kit.rs"])
+            ),
+            None,
+            "a change to the judges was held where main moved no list file"
+        );
     }
 }

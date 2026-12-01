@@ -7,6 +7,9 @@ failure only main shows, and comes off when its owner deletes its file, so
 two quarantines, or a quarantine and a test taken off, never meet in one
 file.
 
+Many entries because each quarantined test is a file of its own: the folder
+holds as many files as the net holds tests, read whole by every reader.
+
 Every reader of the list, the net, changed-checks, nix-offload, cadence and
 run-subtests, reads this folder once it holds a test's file, any `.json`
 here, and the one file it was, quarantine.json beside it, only while it

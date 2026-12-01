@@ -102,7 +102,10 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         .collect();
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
-    let list = crate::quarantine::at(&git, base).unwrap_or_default();
+    let list = crate::quarantine::at(&git, base).unwrap_or_else(|why| {
+        eprintln!("merge-net: {base}'s quarantine list doesn't read, so none is held: {why}");
+        serde_json::Value::Null
+    });
     if found.tests.is_empty() && found.there.is_empty() && owning.is_empty() {
         println!(
             "no: none of the VM tests the change touches moved from {base}, so each would \

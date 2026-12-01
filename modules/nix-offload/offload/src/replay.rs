@@ -53,10 +53,6 @@ const APART: [&str; 2] = [
     "modules/quickshell/checks/imports.nix",
 ];
 
-/// The crate holding the quarantine list's rule, and the program of the one
-/// check built from the list.
-const LIST_RULE: &str = "modules/quarantine-list/";
-
 /// Whether a move of `file` on main reaches no check of a change that
 /// leaves the list's rule as it is. The net's quarantine list, which the
 /// net, changed-checks and run-subtests read from main and merge-net's
@@ -164,11 +160,9 @@ pub fn refusal(
     forward: bool,
     crates: &Crates,
 ) -> Option<String> {
-    if change.iter().any(|file| file.starts_with(LIST_RULE))
-        && let Some(file) = moved.iter().find(|file| reaches_none(file))
-    {
+    if let Some(file) = quarantine_list::judged_anew(change, moved) {
         return Some(format!(
-            "main moved {file}, which the change's quarantine-list judges anew"
+            "main moved {file}, which the change judges anew, touching how the list is judged"
         ));
     }
     let moved: Vec<String> = moved
