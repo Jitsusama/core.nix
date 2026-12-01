@@ -470,6 +470,20 @@ mod tests {
             ["four", "three", "two"],
             "a day of exactly as many merges as asked was widened"
         );
+        let older = git(checkout, &["rev-parse", "two^{commit}"], None)
+            .expect("an older merge's commit wasn't named");
+        let older = String::from_utf8_lossy(&older).trim().to_owned();
+        let (folder_of, file) = older.split_at(2);
+        std::fs::remove_file(path.join(".git/objects").join(folder_of).join(file))
+            .expect("an older merge's commit wasn't taken away");
+        assert!(
+            merged(checkout, "main", START + 4_500, START, 1).is_ok(),
+            "the day's own merge couldn't be read without the older one's commit"
+        );
+        assert!(
+            merged(checkout, "main", START + 4_500, START, 3).is_err(),
+            "a wider read that failed didn't fail the read"
+        );
     }
 
     #[test]
