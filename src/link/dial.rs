@@ -615,4 +615,27 @@ mod tests {
 
         assert!(released.is_err(), "a release ending 3 failed");
     }
+
+    #[tokio::test]
+    async fn what_a_release_says_is_said_escaped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let way = Way::Program(Program {
+            program: provider(
+                dir.path(),
+                "printf 'wren\\342\\200\\256 freed\\n'\nprintf 'gone\\r\\n' >&2\n",
+            ),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        });
+
+        let released = way.release().await.expect("a program can release");
+
+        assert!(released.is_ok(), "it is released: {released:?}");
+        assert_eq!(
+            crate::lines::said(),
+            ["wren\\u{202e} freed", "gone"],
+            "the provider's words reach the log as lines of their own, escaped"
+        );
+    }
 }
