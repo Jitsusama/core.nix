@@ -2594,19 +2594,6 @@ impl<S: Store> End<S> {
         put
     }
 
-    /// The carries this machine's node told, read once to judge every
-    /// word, away from the node's thread, as the reading is; only a
-    /// worker's needs them.
-    async fn told_carries(&self) -> io::Result<Vec<Value>> {
-        if !self.worker {
-            return Ok(Vec::new());
-        }
-        let (store, here) = (self.store.clone(), self.here.clone());
-        tokio::task::spawn_blocking(move || store.told_carries_of(&here))
-            .await
-            .unwrap_or_else(|error| Err(io::Error::other(error)))
-    }
-
     /// Leaves the unkept for a later look when the reading gave up. The
     /// reading said so as it gave up; carries unread with it are said
     /// here, as often as words left unjudged are. Its own back-off grows
@@ -2649,7 +2636,8 @@ impl<S: Store> End<S> {
         // the reading and the judgment it settles. That narrows the time a
         // session can park unseen to the reading's own, which settling
         // makes again where presence moved; it doesn't close it.
-        let told = self.told_carries().await;
+        let told =
+            told_carries(self.worker.then(|| (self.store.clone(), self.here.clone()))).await;
         let standing = if self.worker {
             let Some(standing) = self.settled_reading().await else {
                 self.reading_gave_up(&told);
@@ -3890,6 +3878,19 @@ fn unjudged(other: &str, session: &str, error: &io::Error) -> Refused {
         "{other} spoke for {session}, which can't be judged while what says whose \
          name it takes goes unread: {error}"
     ))
+}
+
+/// The carries the node of `machine` told, read once from `store` to
+/// judge every word, away from the node's thread, as the reading is; only
+/// a worker's needs them, so none given reads none. It takes its own
+/// copies rather than the link's end, which isn't shared between threads.
+async fn told_carries<S: Store>(read: Option<(S, String)>) -> io::Result<Vec<Value>> {
+    let Some((store, machine)) = read else {
+        return Ok(Vec::new());
+    };
+    tokio::task::spawn_blocking(move || store.told_carries_of(&machine))
+        .await
+        .unwrap_or_else(|error| Err(io::Error::other(error)))
 }
 
 /// Whether `told`, the carries this machine's node told of, carried
