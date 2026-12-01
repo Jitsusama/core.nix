@@ -36559,7 +36559,7 @@ esac
     }
 
     #[test]
-    fn a_sprout_begins_where_a_declared_rule_would_rather_judged_where_it_was_judged() {
+    fn a_sprout_begins_where_a_declared_rule_would_rather_and_says_it_moved() {
         let place = tempfile::tempdir().expect("a place");
         let home = place.path().canonicalize().expect("real");
         let tree = home.join("reef/trees/tidy/areas");
@@ -36596,6 +36596,101 @@ esac
         assert!(
             moved.contains("~/reef/trees rather than ~/reef/trees/tidy/areas"),
             "{moved}"
+        );
+    }
+
+    // A worker keeps what it takes ([`placement::asked_on`]), so a rule of
+    // what work would rather, which would only take work out of its tree
+    // there, moves nothing.
+    #[test]
+    fn a_worker_moves_no_work_by_what_it_would_rather() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real");
+        let tree = home.join("reef/trees/tidy/areas");
+        fs::create_dir_all(tree.join(".git")).expect("a tree only here");
+        let declared = crate::declared::Declared {
+            costs_money: true,
+            prefers_in: vec![crate::declared::PrefersIn {
+                folders: vec![PathBuf::from("reef")],
+                words: Vec::new(),
+                prefers: vec![Need::Cloud],
+                begins_in: Some(PathBuf::from("reef/trees")),
+                told: None,
+            }],
+            ..crate::declared::Declared::default()
+        };
+
+        let (sprouted, moved) = sprouted(
+            &sprout_here(Some(&tree)),
+            By::Person,
+            None,
+            &Processes::Listed,
+            &home,
+            "osprey",
+            Some(&declared),
+        )
+        .expect("it starts");
+
+        assert_eq!(moved, None);
+        assert_eq!(
+            sprouted.start.folder,
+            Some(PathBuf::from("reef/trees/tidy/areas"))
+        );
+        assert_eq!(
+            (sprouted.start.work.needs, sprouted.start.work.prefers),
+            (vec![Need::Machine("osprey".to_owned())], Vec::new()),
+            "kept here in its tree, preferring nothing"
+        );
+    }
+
+    // The rule's folder is on the node's disk but not on the one the sprout
+    // was judged on, so only a rule judged on that same disk leaves the
+    // work where it was asked; no fence is needed to show it.
+    #[test]
+    fn a_rule_is_judged_on_the_disk_the_sprout_was_judged_on_not_the_nodes() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real");
+        let rows = home.join("src/rows");
+        fs::create_dir_all(rows.join(".git")).expect("a checkout");
+        fs::create_dir_all(home.join("src/trees")).expect("the rule's folder, on this disk");
+        let declared = crate::declared::Declared {
+            prefers_in: vec![crate::declared::PrefersIn {
+                folders: vec![PathBuf::from("src")],
+                words: Vec::new(),
+                prefers: vec![Need::Cloud],
+                begins_in: Some(PathBuf::from("src/trees")),
+                told: None,
+            }],
+            ..crate::declared::Declared::default()
+        };
+        let named = rows.to_str().expect("a folder named in UTF-8");
+        let seen = sprout::tests::Held::of(&[named], &[named]);
+
+        let (judged, moved) = judged_on(
+            &sprout_here(Some(&rows)),
+            &rows,
+            (&home, "osprey"),
+            &seen,
+            Some(&declared),
+        )
+        .expect("it starts");
+
+        assert_eq!(moved, None, "the disk it was judged on hasn't the rule's folder");
+        assert_eq!(judged.start.folder, Some(PathBuf::from("src/rows")));
+        assert_eq!(judged.start.work.prefers, [Need::Cloud], "though it still would rather");
+    }
+
+    #[test]
+    fn a_preference_by_name_opens_no_booking() {
+        let mut preferring = work(Vec::new());
+        preferring.prefers = vec![Need::Machine("tern".to_owned())];
+        assert!(
+            !named_by_need(&preferring, "tern"),
+            "a preference by name names no machine for its booking"
+        );
+        assert!(
+            named_by_need(&work(vec![Need::Machine("tern".to_owned())]), "tern"),
+            "while a need naming it does"
         );
     }
 
