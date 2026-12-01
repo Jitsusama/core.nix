@@ -1529,6 +1529,11 @@ pub struct Given {
     /// It says this to its realm as [`facts::Machine::fences_held`], so
     /// what it says and what it does are one value.
     pub fences_held: bool,
+    /// Whether it counts how busy its machine's processors are, as a
+    /// node measuring the machine it runs on does. The count moves with
+    /// whatever else runs there, so a node standing in for another
+    /// machine, as a test's does on its builder, leaves it unsaid.
+    pub counts_busy: bool,
     /// How it keeps the refusals of links whose way in turned it away.
     pub refusals: Refusals,
     /// This machine's sessions' steer inboxes.
@@ -3011,6 +3016,8 @@ struct Shared<S> {
     /// Whether it starts an agent's held session through its fence's
     /// launcher, as it says it does.
     fences_held: bool,
+    /// Whether it counts how busy its machine's processors are.
+    counts_busy: bool,
     /// Whether the sessions it starts run as an account of their own,
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
@@ -3241,6 +3248,7 @@ impl<S: Clone> Clone for Shared<S> {
             updater: self.updater.clone(),
             starter: self.starter.clone(),
             fences_held: self.fences_held,
+            counts_busy: self.counts_busy,
             starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
@@ -4743,6 +4751,7 @@ impl<S: Store> Shared<S> {
             sharing,
             starter,
             fences_held,
+            counts_busy,
             refusals,
             steers,
             waiting,
@@ -4851,6 +4860,7 @@ impl<S: Store> Shared<S> {
             realm: hello.realm,
             starter: starter.map(Arc::new),
             fences_held,
+            counts_busy,
             starts_apart,
             asks: Asks::default(),
             said,
@@ -5932,15 +5942,13 @@ impl<S: Store> Shared<S> {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
             taken: self.builds.kept.clone(),
+            busy: self.counts_busy,
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
-        // two judge this machine by the same pressure. How busy its
-        // processors are is counted from the kernel's own count alone, so
-        // a stand-in for its folder, as a test's, leaves it unsaid.
+        // two judge this machine by the same pressure.
         if let Processes::Folder(procs) = self.processes.kernel() {
             sources.procs.clone_from(procs);
-            sources.busy = procs.as_path() == Path::new("/proc");
         }
         sources
     }
@@ -13886,6 +13894,8 @@ mod tests {
             // Measured on whatever runs the test, so it says it only
             // where a test sets it.
             fences_held: false,
+            // So is how busy its processors are.
+            counts_busy: false,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -14242,6 +14252,7 @@ mod tests {
             sharing,
             starter,
             fences_held: false,
+            counts_busy: false,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),

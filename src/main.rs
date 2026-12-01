@@ -2864,6 +2864,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         waiting,
         starter: Some(starter_here()?),
         fences_held: mycelium::facts::FENCES_HELD,
+        counts_busy: true,
         awake: Awake::here(),
         updater: place::updater(),
         serves,
