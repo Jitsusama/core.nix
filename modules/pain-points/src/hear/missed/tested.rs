@@ -95,7 +95,8 @@ pub fn help() -> Help {
             Exit::Usage,
             "no miss, more than one of a test, why it's none and how it's fixed, or none \
              of them, a test not REPO PATH NAME, \
-             a fix not REPO #N, on a heard miss or beside --fixed, a miss its owner writes half said, \
+             a fix not REPO #N, on a heard miss or beside --fixed, \
+             a miss its owner writes half said, \
              said none or at a time taken, or an owner the routes never send to",
         )
         .exit(Exit::NotFound, "no ledger, or no one miss at that time")
@@ -350,6 +351,7 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
         let mut heard = false;
         let mut already = false;
         let mut still = false;
+        let mut both = false;
         let mut lines: Vec<String> = before
             .lines()
             .map(|line| {
@@ -367,6 +369,7 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
                         .is_some_and(|was| was.eq_ignore_ascii_case(owner))
                 });
                 already = said.on(&mut read);
+                both = read.get("fixed").is_some() && read.get("check").is_some();
                 read.to_string()
             })
             .collect();
@@ -379,6 +382,16 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
             let what = format!("the miss at {at} wasn't written by its owner, so it takes no fix");
             let failed = Failure::new(Exit::Usage, what);
             return Err(failed.try_this("its test, as a heard miss closes on its landing"));
+        }
+        // Said in two calls as in one: a fix still to merge and run here
+        // would close the miss before it mends anything.
+        if both && (said.fix.is_some() || matches!(said.said, Some(Said::Fixed { .. }))) {
+            let what =
+                format!("the miss at {at} would name a fix and say it was fixed without one");
+            let failed = Failure::new(Exit::Usage, what);
+            return Err(failed.try_this(
+                "its fix alone, which closes it once it runs, or --fixed on one naming none",
+            ));
         }
         if already {
             let said = format!("pain-points: the miss at {at} already {}", said.says(false));
@@ -639,19 +652,53 @@ mod tests {
         );
     }
 
+    /// The same said in two calls, either way round, is refused too, and
+    /// leaves the line as the first call wrote it.
+    #[test]
+    fn a_fix_and_a_how_said_in_two_calls_are_refused() {
+        let owned = json!({"at": AT, "heard_by": super::owned::OWNER}).to_string();
+        for (first, then) in [
+            (("--fix", "core #1"), ("--fixed", "x")),
+            (("--fixed", "x"), ("--fix", "core #1")),
+        ] {
+            let path = ledger(&format!("two-calls{}", first.0), &owned);
+            named(&flags(&path, &[first])).expect("the first said");
+            let was = fs::read_to_string(&path).expect("the ledger");
+            let failed = named(&flags(&path, &[then])).expect_err("the second taken");
+            assert!(
+                matches!(failed.exit, Exit::Usage) && failed.what.contains("fixed without one"),
+                "{then:?} after {first:?} wasn't refused for it: {}",
+                failed.what
+            );
+            assert_eq!(
+                fs::read_to_string(&path).expect("the ledger"),
+                was,
+                "the refused {then:?} was written"
+            );
+        }
+    }
+
     /// A how written by hand with no time stays open, as cadence reads
     /// it, so saying it again gives it its time rather than "already".
     #[test]
     fn a_how_written_with_no_time_gets_its_time_when_said_again() {
-        let path = ledger("untimed", &format!(r#"{{"at":"{AT}","fixed":"x"}}"#));
-        let said = name_in(&path, AT, Said::Fixed { how: "x", at_ms: 7 }).expect("said");
-        let kept = fs::read_to_string(&path).expect("the ledger");
-        let line: Value = serde_json::from_str(kept.trim()).expect("the miss's line");
-        assert_eq!(
-            (said.contains("already"), &line["fixed_at_ms"]),
-            (false, &json!(7)),
-            "a how with no time was taken as said: {said}"
-        );
+        for (field, said) in [
+            ("fixed", Said::Fixed { how: "x", at_ms: 7 }),
+            ("none", Said::NoMiss { why: "x", at_ms: 7 }),
+        ] {
+            let path = ledger(
+                &format!("untimed-{field}"),
+                &json!({"at": AT, field: "x"}).to_string(),
+            );
+            let told = name_in(&path, AT, said).expect("said");
+            let kept = fs::read_to_string(&path).expect("the ledger");
+            let line: Value = serde_json::from_str(kept.trim()).expect("the miss's line");
+            assert_eq!(
+                (told.contains("already"), &line[format!("{field}_at_ms")]),
+                (false, &json!(7)),
+                "a {field} with no time was taken as said: {told}"
+            );
+        }
     }
 
     /// The flags of `pain-points test` for the miss at `AT` in the ledger

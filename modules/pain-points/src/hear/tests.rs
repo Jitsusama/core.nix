@@ -853,6 +853,7 @@ fn a_pain_its_owner_says_was_fixed_closes_with_how() {
         "its owner's word it was fixed didn't close it with how: {hour:?}"
     );
     let closed_at = kept[0].closed_at;
+    assert!(closed_at.is_some(), "closed with no time it closed");
     // Said again as a none, it stays closed from when it first was.
     let mut later = place.ears();
     later.at = AT + DAY_MS;
@@ -874,26 +875,32 @@ fn a_pain_its_owner_says_was_fixed_closes_with_how() {
         (Some("he was describing"), None, closed_at),
         "a fix said again as a none reopened it, or kept the fix"
     );
-    // Taken back, by naming a test, it opens again.
     let mut tested = line.clone();
     let fields = tested.as_object_mut().expect("a line of fields");
     fields.remove("fixed");
     fields.remove("fixed_at_ms");
     tested["test"] = json!("core modules/p tests/p.rs a_case");
+    // Said fixed again, the fix replaces the none, still closed from then.
     fs::write(&misses, line.to_string() + "\n").expect("said fixed again");
     hear(&later, CELLS, &mut |_, _| true).expect("a fourth run");
-    assert_eq!(
-        place.heard()[0].closed_at,
-        closed_at,
-        "a none said again as a fix reopened it"
-    );
-    fs::write(&misses, tested.to_string() + "\n").expect("a test named");
-    hear(&later, CELLS, &mut |_, _| true).expect("a fifth run");
     let kept = place.heard();
     assert_eq!(
-        (kept[0].fixed.as_deref(), kept[0].closed_at),
-        (None, None),
-        "a fix its owner took back left the pain closed"
+        (
+            kept[0].fixed.as_deref(),
+            kept[0].none.as_deref(),
+            kept[0].closed_at
+        ),
+        (Some("the drawer keeps its place now"), None, closed_at),
+        "a none said again as a fix reopened it, or kept the none"
+    );
+    // Taken back, by naming a test, it opens again.
+    fs::write(&misses, tested.to_string() + "\n").expect("a test named");
+    let hour = hear(&later, CELLS, &mut |_, _| true).expect("a fifth run");
+    let kept = place.heard();
+    assert_eq!(
+        (hour.lost, kept[0].fixed.as_deref(), kept[0].closed_at),
+        (1, None, None),
+        "a fix its owner took back left the pain closed, or uncounted: {hour:?}"
     );
 }
 
