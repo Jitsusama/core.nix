@@ -59,8 +59,8 @@ holding a space, as one broken across two lines does, is counted too.
 ## The Drive Slow
 
 - Measures: `drive-slow`
-- Target: 5 percent of the minutes busy enough to tell, 1,000 reads or more, counted once two
-  are slow, so a single slow minute never trips it (16V6F4, 30 Nov).
+- Target: 5 percent of the minutes busy enough to tell, 1,000 reads or more; a single slow minute
+  never trips it, and an hour it alone would trip is unread (16V6F4, 30 Nov).
 - Joel, 25 Nov: "keep this laptop lively but never heavily loaded."
 - Over costs him: the drive itself taking over 3 ms a read where it usually takes under one, which
   slows every program that reads from it, his among them, and which no slice's weight can mend.

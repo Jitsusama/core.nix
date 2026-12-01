@@ -422,33 +422,40 @@ fn drive_over(busy: i64, slow: i64) -> Measure {
 #[test]
 fn the_drive_is_past_when_over_a_twentieth_of_its_busy_minutes_and_two_are_slow() {
     // 16V6F4's cases, 30 November: over 60 busy minutes 3 slow stay
-    // within and 4 are past; two slow of two busy are past; a single slow
-    // minute never is, however few were busy.
-    for (busy, slow, past) in [(60, 3, false), (60, 4, true), (2, 2, true), (2, 1, false)] {
+    // within and 4 are past; two slow of two busy are past. One slow
+    // minute of 40 busy is within, a share it can't pass alone.
+    let judged = [
+        (60, 3, 5.0, false),
+        (60, 4, 4.0 / 60.0 * 100.0, true),
+        (2, 2, 100.0, true),
+        (40, 1, 2.5, false),
+    ];
+    for (busy, slow, now, past) in judged {
         let drive = drive_over(busy, slow);
         assert_eq!(
-            drive.past().is_some(),
-            past,
+            (drive.now, drive.target, drive.past().is_some()),
+            (now, Some(DRIVE_TARGET), past),
             "{slow} slow of {busy} busy judged wrongly: {drive:?}"
         );
     }
-    let lone = drive_over(1, 1);
-    assert_eq!(
-        (lone.now, lone.past()),
-        (0.0, None),
-        "one slow minute of one busy was counted: {lone:?}"
-    );
-    assert!(
-        lone.behind
-            .iter()
-            .any(|line| line == "one slow minute alone is never counted"),
-        "the card didn't say why the slow minute went uncounted: {lone:?}"
-    );
-    assert_eq!(
-        drive_over(60, 0).behind.len(),
-        2,
-        "an hour with no slow minute said one went uncounted"
-    );
+    // A single slow minute among so few busy that it alone would pass is
+    // unread: it never trips the line, nor closes an ask as back within.
+    for busy in [1, 2, 19] {
+        let lone = drive_over(busy, 1);
+        assert_eq!(
+            (lone.target, lone.past()),
+            (None, None),
+            "one slow minute of {busy} busy was judged: {lone:?}"
+        );
+        assert!(
+            lone.says.ends_with(&format!(
+                "unread: 1 slow of {busy} busy minutes, and one alone neither trips the line \
+                 nor shows it back"
+            )),
+            "the card didn't say why the hour went unread: {}",
+            lone.says
+        );
+    }
 }
 
 #[test]
