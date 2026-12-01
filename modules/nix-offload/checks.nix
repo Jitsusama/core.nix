@@ -256,11 +256,15 @@ onLinux {
       # named in it would build wherever that store is, so none is, but the
       # store paths the command runs. Nix reads settings from the door's
       # environment too, through NIX_CONFIG, NIX_USER_CONF_FILES,
-      # NIX_CONF_DIR or XDG_CONFIG_DIRS, so the unit systemd runs sets no
-      # name but those it must, its NIX_CONFIG, with credentials passed or
-      # not, names no builders, include or store, it reads no file of
-      # names, and no unit gets NIX_ or XDG_ names from the machine. A door
-      # breaking each is refused, so it's seen to catch what it's for.
+      # NIX_CONF_DIR or XDG_CONFIG_DIRS, so the unit's Environment lines
+      # set no name but those it must, its NIX_CONFIG, with credentials
+      # passed or not, names no builders, include or store, and it reads no
+      # file of names. A door breaking each is refused, so it's seen to
+      # catch what it's for. This reads what the module sets, and Nix has
+      # more ways in than a scan can follow (files, hooks, the manager's
+      # environment), so it is the early word: what proves the door never
+      # offers a standing builder is a build through it, in
+      # vm-root-builds-only-where-it-trusts.
       apartIn =
         config:
         let
@@ -283,7 +287,6 @@ onLinux {
             "PATH"
             "TZDIR"
           ];
-          machines = builtins.attrNames config.systemd.globalEnvironment;
           copiersSettings = config.environment.etc."nix-offload/lines.json".text;
           copied = builtins.fromJSON (builtins.unsafeDiscardStringContext copiersSettings);
           once = word: builtins.length (lib.splitString word command) == 2;
@@ -308,8 +311,7 @@ onLinux {
         && !lib.hasInfix "store" setting
         && lib.hasInfix "ExecStart=" unit
         && lib.all (name: builtins.elem name needed) named
-        && !lib.hasInfix "EnvironmentFile=" unit
-        && !lib.any (name: lib.hasPrefix "NIX_" name || lib.hasPrefix "XDG_" name) machines;
+        && !lib.hasInfix "EnvironmentFile=" unit;
       leakedBy =
         module:
         (bareNixos [
@@ -342,7 +344,6 @@ onLinux {
               (leaked { environment.NIX_CONFIG = lib.mkForce "store = ssh-ng://x"; })
               (leaked { environment.NIX_USER_CONF_FILES = "/x"; })
               (leaked { serviceConfig.EnvironmentFile = "/x"; })
-              (leakedBy { systemd.globalEnvironment.XDG_CONFIG_DIRS = "/x"; })
             ]
           );
       credits = holds "nix-offload-only-the-agents-door-passes-credentials" (
