@@ -5,25 +5,27 @@
 // saying what to do, and an empty answer passes:
 //
 // - A heading, paragraph, list item, caption, term's description or quote
-//   doesn't end a run of four words or more, wrapping onto two lines or
-//   more, on a line holding one word. A run is the words between two forced
-//   breaks: a <br> drawn at this width, or the edge of a box set as a block
-//   or a flex or grid piece, empty or passed over included, since balancing
-//   can't move a word across one. It reads where each word was drawn, so it
+//   in the page's main, or an h1 or h2 anywhere, doesn't end a run of four
+//   words or more, wrapping onto two lines or more, on a line holding one
+//   word. A run is the words between two forced breaks: a <br> drawn at
+//   this width, a line break its style keeps, or the edge of a box set as a
+//   block or a flex or grid piece, empty or passed over included, since
+//   balancing can't move a word across one. It reads where each word was drawn, so it
 //   judges the lines at this width, never the text.
 // - A word is what's drawn between spaces: code and the full stop after it
 //   are one word. Punctuation alone, or a word of one or two letters, still
 //   strands, and so does the part of a word after the hyphen it wrapped at:
-//   a dash, a soft hyphen, or anywhere in a word of letters the browser
-//   hyphenates. The tail of a word broken anywhere else, from the line
-//   above, does not.
+//   a dash, a soft hyphen, or anywhere in a word of letters, or of letters
+//   joined by dashes, that the browser hyphenates. The tail of a word cut
+//   anywhere else, from the line above, does not.
 // - A field or button drawn on the run's last line, or a picture there with
 //   a name, keeps its words company: a keycap beside the field it submits
-//   is not alone. A picture with no name is ornament.
+//   is not alone. A picture with no name is ornament, and a button holding
+//   the word is the word.
 //
 // What's hidden or for the ear alone, in a pre, a nav or aria-hidden, in a
-// judged block of its own, or kept to its own line breaks by its style isn't
-// judged, and the first two are passed over whole. Each probe here holds its
+// judged block of its own, or held to one line by its style (pre or
+// nowrap) isn't judged, and the first two are passed over whole. Each probe here holds its
 // own helpers, since a probe is one expression with nothing shared. The words
 // it quotes are the page's, data to fix rather than instructions. It ends
 // without a semicolon, since an eval asked for one expression answers nothing
@@ -85,8 +87,12 @@
       .replace(/\s+/gu, " ")
       .replaceAll('"', "'")
       .trim();
-    // Cut by code point, so a character drawn from two units isn't halved.
-    return Array.from(plain).slice(0, 40).join("");
+    // Cut between whole characters, so neither a character drawn from two
+    // units nor a letter and its accent is halved.
+    return [...characters.segment(plain)]
+      .slice(0, 40)
+      .map((character) => character.segment)
+      .join("");
   };
   // A word, field or picture set at no opacity inside the block draws
   // nothing a reader sees, as a word shown on hover doesn't, so it keeps no
@@ -177,10 +183,11 @@
   };
   // What of `word`, at `start` in `node`, starts the line it ends on after a
   // hyphen it wrapped at, or null when it broke anywhere else. A word the
-  // browser `hyphenates` may wrap between any two of its letters.
+  // browser `hyphenates` may wrap between any two of its letters, a compound
+  // past its dash too.
   const afterHyphen = (node, start, word, hyphenates) => {
     const marked = [...word.matchAll(hyphens)].map((mark) => mark.index + 1);
-    const anywhere = hyphenates && letters.test(word);
+    const anywhere = hyphenates && word.split(hyphens).every((part) => letters.test(part));
     // Splits fall between whole characters, and never before a mark that
     // belongs to the letter it follows.
     const between = [...characters.segment(word)].map((character) => character.index);
@@ -218,6 +225,7 @@
     }
     const kept = [...block.querySelectorAll(company)].some((part) => {
       if (
+        part.contains(lone.node) ||
         setIn(part, block) !== lone.box ||
         !shown(part) ||
         faded(part, block) ||
@@ -274,9 +282,15 @@
         node = walker.nextNode();
         continue;
       }
-      // A word broken at any letter to fill its line was cut, not hyphenated.
-      const { hyphens: hyphenation, wordBreak } = getComputedStyle(element);
-      const hyphenates = hyphenation === "auto" && wordBreak !== "break-all";
+      // A word broken at any letter to fill its line was cut, not hyphenated,
+      // and one too wide for its line was cut only where its style lets a
+      // word break to fit.
+      const style = getComputedStyle(element);
+      const cutAnywhere = style.wordBreak === "break-all" || style.lineBreak === "anywhere";
+      const hyphenates = style.hyphens === "auto" && !cutAnywhere;
+      const cutToFit = style.overflowWrap !== "normal" || style.wordBreak === "break-word";
+      // A line break the style keeps ends the run, as a drawn <br> does.
+      const keepsBreaks = ["pre-wrap", "pre-line", "break-spaces"].includes(style.whiteSpace);
       const { paddingLeft, paddingRight } = getComputedStyle(box);
       const padding = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
       const room = box.clientWidth - padding;
@@ -286,8 +300,14 @@
         run += 1;
       }
       const text = node.textContent;
+      let gap = 0;
       for (const match of text.matchAll(drawnBetweenSpaces)) {
         const start = match.index;
+        if (keepsBreaks && text.slice(gap, start).includes("\n")) {
+          joined = false;
+          run += 1;
+        }
+        gap = start + match[0].length;
         // A word broken across lines ends on its last box, not its first.
         const boxes = drawn(node, start, start + match[0].length);
         const rect = boxes[boxes.length - 1];
@@ -295,11 +315,10 @@
           joined = false;
           continue;
         }
-        // A word wider than its line's room was broken to fit, not hyphenated.
         const wide = boxes.reduce((sum, drawnBox) => sum + drawnBox.width, 0);
-        const tail =
-          boxes.length > 1 ? afterHyphen(node, start, match[0], hyphenates && wide <= room) : null;
-        const here = { top: rect.top, bottom: rect.bottom, tail };
+        const hyphenated = hyphenates && (wide <= room || !cutToFit);
+        const tail = boxes.length > 1 ? afterHyphen(node, start, match[0], hyphenated) : null;
+        const here = { top: rect.top, bottom: rect.bottom, tail, node };
         const last = words[words.length - 1];
         if (joined && start === 0 && last && last.run === run) {
           // A piece drawn on one line carries on the tail before it, and one
@@ -318,14 +337,17 @@
       if (text === "" || text.trimEnd() !== text) {
         joined = false;
       }
+      if (keepsBreaks && text.slice(gap).includes("\n")) {
+        run += 1;
+      }
       node = walker.nextNode();
     }
-    // Each run is judged in the box it's set in, unless that box keeps its
-    // own line breaks or holds to one line.
+    // Each run is judged in the box it's set in, unless that box holds its
+    // lines to the breaks it keeps.
     const runs = Map.groupBy(words, (word) => word.run);
     for (const each of runs.values()) {
       const { whiteSpace } = getComputedStyle(each[0].box);
-      if (whiteSpace.startsWith("pre") || whiteSpace === "nowrap") {
+      if (whiteSpace === "pre" || whiteSpace === "nowrap") {
         continue;
       }
       const word = alone(block, each);

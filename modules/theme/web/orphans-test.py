@@ -39,10 +39,13 @@ def row(*words: str) -> str:
     return " ".join(f'<span class="w">{word}</span>' for word in words)
 
 
-def probed(tab: Page, body: str) -> list[str]:
-    """Open `body` in a page's main at a phone's width and give what the probe answers."""
+def probed(tab: Page, body: str, *, outside: str = "") -> list[str]:
+    """Open `body` in a page's main, after `outside`, at a phone's width; give the answer."""
     tab.set_viewport_size(PHONE)
-    page = f"<!doctype html><head><style>{STYLE}</style></head><body><main>{body}</main></body>"
+    page = (
+        f"<!doctype html><head><style>{STYLE}</style></head>"
+        f"<body>{outside}<main>{body}</main></body>"
+    )
     sent = "text/html; charset=utf-8"
     tab.route(ORIGIN, lambda route: route.fulfill(content_type=sent, body=page))
     tab.goto(ORIGIN)
@@ -51,9 +54,9 @@ def probed(tab: Page, body: str) -> list[str]:
     return [str(line) for line in found]
 
 
-def named(tab: Page, body: str, word: str) -> str:
+def named(tab: Page, body: str, word: str, *, outside: str = "") -> str:
     """Give the one line the probe answers for `body`, naming `word` alone first."""
-    found = probed(tab, body)
+    found = probed(tab, body, outside=outside)
     assert len(found) == 1, f"one line naming {word!r} was wanted, and the probe said {found}"
     assert f'first "{word}"' in found[0], found
     return found[0]
@@ -68,6 +71,21 @@ def test_a_long_word_is_quoted_short_in_whole_characters(tab: Page) -> None:
     line = named(tab, f'<p>{row(*FIVE[:4])} <span class="w wide">{wide}</span></p>', wide[:40])
     # Half a character drawn from two units can't be written as UTF-8.
     assert line.encode("utf-8", "replace") == line.encode("utf-8", "surrogatepass"), line
+
+
+def test_a_long_word_is_quoted_short_with_each_letters_accent(tab: Page) -> None:
+    """A cut at 40 characters keeps the 40th letter's combining accent with it."""
+    wide = "a" * 39 + "e\u0301" + "b" * 5
+    named(tab, f'<p>{row(*FIVE[:4])} <span class="w wide">{wide}</span></p>', wide[:41])
+
+
+def test_only_mains_blocks_and_the_top_headings_are_judged(tab: Page) -> None:
+    """A paragraph outside main is the page's furniture; an h1 or h2 anywhere is read.
+
+    Each is set as wide as main, so it wraps there as it would inside.
+    """
+    assert probed(tab, "", outside=f'<p style="width: 300px">{row(*FIVE)}</p>') == []
+    named(tab, "", "alone", outside=f'<h2 style="width: 300px">{row(*FIVE)}</h2>')
 
 
 def test_a_block_waiting_at_no_opacity_to_fade_in_is_judged(tab: Page) -> None:
@@ -134,6 +152,12 @@ def test_the_last_words_tied_together_pass(tab: Page) -> None:
     assert probed(tab, f"<p>{row(*FIVE[:3])} {tied}</p>") == []
 
 
+def test_words_tied_with_a_no_break_space_are_two_words(tab: Page) -> None:
+    """The no-break space the remedy names parts two words on the last line, so they pass."""
+    tied = '<span class="w wide">here&nbsp;alone</span>'
+    assert probed(tab, f"<p>{row(*FIVE[:3])} {tied}</p>") == []
+
+
 def test_a_block_of_fewer_than_four_words_isnt_judged(tab: Page) -> None:
     """Three words, the last wrapped alone, are too few to balance."""
     wide = " ".join(f'<span class="w wide">{word}</span>' for word in ("Three", "wide", "alone"))
@@ -193,21 +217,36 @@ def test_a_word_of_letters_wider_than_its_line_isnt_read_as_hyphenated(tab: Page
     assert lines > 1, f"the word was meant to break across lines, and drew {lines} box(es)"
 
 
+def broken(tab: Page, room: int) -> None:
+    """Hold the case's word, `#cut`, to its premise: drawn on two lines, in `room` px or less."""
+    rects = tab.evaluate(
+        "[...document.getElementById('cut').getClientRects()].map((rect) => rect.width)"
+    )
+    assert len(rects) > 1, f"the word was meant to break across lines, and drew {len(rects)}"
+    assert sum(rects) <= room, f"the word was meant to fit {room} px, and drew {sum(rects)} px"
+
+
 def test_a_dashed_word_broken_past_its_dash_isnt_alone(tab: Page) -> None:
     """A word broken anywhere after its dash is a broken word, not one wrapped at the dash."""
-    body = f'<p style="word-break: break-all">{row(*FIVE[:3])} <code>ab-{"c" * 20}</code></p>'
-    assert probed(tab, body) == []
+    cut = f'<code id="cut">ab-{"c" * 20}</code>'
+    assert probed(tab, f'<p style="word-break: break-all">{row(*FIVE[:3])} {cut}</p>') == []
+    broken(tab, 300)
 
 
 def test_a_word_of_letters_broken_at_any_letter_isnt_read_as_hyphenated(tab: Page) -> None:
-    """Under hyphens: auto with word-break: break-all, a word that fits its line was still cut."""
-    body = f'<p style="hyphens: auto; word-break: break-all">{row(*FIVE[:3])} {"a" * 40}</p>'
-    assert probed(tab, body) == []
+    """Under hyphens: auto, a word that fits its line was still cut where any break is allowed."""
+    word = f'<span id="cut">{"a" * 20}</span>'
+    for cut in ("word-break: break-all", "line-break: anywhere"):
+        body = f'<p style="hyphens: auto; {cut}">{row(*FIVE[:3])} {word}</p>'
+        assert probed(tab, body) == [], cut
+        broken(tab, 300)
 
 
 def test_what_a_word_wrapped_at_its_dash_leaves_on_the_last_line_is_alone(tab: Page) -> None:
-    """A hyphen is where a line may wrap, so what follows it reads alone."""
-    named(tab, f"<p>{row(*FIVE[:3])} ab-cdefghijklmnopqrstuvw</p>", "cdefghijklmnopqrstuvw")
+    """A hyphen is where a line may wrap, so what follows it reads alone, hyphenated or not."""
+    for style in ("", "hyphens: auto"):
+        body = f'<p style="{style}">{row(*FIVE[:3])} ab-cdefghijklmnopqrstuvw</p>'
+        named(tab, body, "cdefghijklmnopqrstuvw")
 
 
 def test_what_follows_a_dash_ending_its_text_is_alone_when_wrapped_there(tab: Page) -> None:
@@ -266,6 +305,11 @@ def test_an_empty_box_or_a_hidden_picture_on_the_last_line_is_no_company(tab: Pa
     named(tab, f"<p>{row(*FIVE)}{mark}</p>", "alone")
 
 
+def test_a_button_holding_the_word_alone_is_no_company(tab: Page) -> None:
+    """A button keeps the words beside it company, never the word it holds."""
+    named(tab, f"<p>{row(*FIVE[:4])} <button>alone</button></p>", "alone")
+
+
 def test_only_a_named_picture_keeps_a_word_company(tab: Page) -> None:
     """A drawing with no name is ornament; one named is something to read."""
     named(tab, f'<p>{row(*FIVE)} <svg width="16" height="16"></svg></p>', "alone")
@@ -295,3 +339,12 @@ def test_a_block_a_nav_holds_or_kept_to_its_own_breaks_isnt_judged(tab: Page) ->
     """A nav's words, and words keeping their own line breaks, aren't the reader's to balance."""
     assert probed(tab, f"<nav><p>{row(*FIVE)}</p></nav>") == []
     assert probed(tab, '<p style="white-space: pre-line">Four words sit here\nalone</p>') == []
+    assert probed(tab, f'<p style="white-space: pre">{row(*FIVE)}</p>') == []
+
+
+def test_words_keeping_their_line_breaks_still_wrap_onto_one_word(tab: Page) -> None:
+    """Pre-wrap and pre-line keep a line break and still wrap, so a run can end alone."""
+    for style in ("pre-wrap", "pre-line"):
+        kept = f'<p style="white-space: {style}">'
+        named(tab, f"{kept}{row(*FIVE)}</p>", "alone")
+        assert probed(tab, f"{kept}{row(*FIVE[:4])}\n{row('alone')}</p>") == [], style
