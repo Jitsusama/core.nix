@@ -36,6 +36,7 @@
 
 mod apps;
 mod drive;
+mod his;
 mod kernel;
 mod niri;
 mod now;

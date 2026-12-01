@@ -290,6 +290,30 @@ fn an_hour_with_no_busy_minute_is_the_drive_unread() {
 }
 
 #[test]
+fn his_apps_are_read_from_his_own_units_where_lag_watch_keeps_them() {
+    // The slice waits 5% for a CPU, all of it the hourly test call: his
+    // own units' stall reads none of it. A window kept before lag-watch
+    // wrote his own units' reads the slice's.
+    let text = hour(60, |minute| {
+        let mut stalls = QUIET.to_vec();
+        stalls[0] = ("app", 5.0, 0.0, 0.0);
+        if minute >= 30 {
+            stalls.push((HIS_APPS, 0.5, 0.0, 0.0));
+        }
+        (stalls, Some(ROOMY))
+    });
+    let [slowed, ..] = lines(&text);
+    assert_eq!(
+        (slowed.now, slowed.behind.first().map(String::as_str)),
+        (
+            30.0,
+            Some("his apps waiting for a CPU over 2%: 30 min, worst 5%")
+        ),
+        "his apps weren't read from his own units where kept, or from the slice where not"
+    );
+}
+
+#[test]
 fn each_of_joel_s_waits_is_read_from_some_of_him_waiting() {
     // Each wait alone at 3% of some and 1.5% of all: past 2% only when
     // some is read.

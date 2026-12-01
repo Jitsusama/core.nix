@@ -6,7 +6,8 @@
 //! disk research, 30 November). Now:
 //!
 //! - Joel slowed: minutes his apps or his desktop waited on a CPU, memory
-//!   or the disk past 2% of the minute.
+//!   or the disk past 2% of the minute. His apps are his own units in
+//!   app.slice, not the hourly test call or an agent's pi in there.
 //! - The agents held with room: of the time the agents' work (pi itself,
 //!   the commands it runs, and Nix's builds) waited on the disk, the share
 //!   it waited while the drive had room, which holding it back can't
@@ -91,6 +92,13 @@ const WATCHED: f64 = 30.0;
 /// The most of a minute Joel's slices may wait, in percent.
 const HIS_MOST: f64 = 2.0;
 
+/// What lag-watch keeps the stall of Joel's own units in app.slice under,
+/// read for his apps in place of the slice's: the slice's own counted the
+/// hourly test call, waiting for a CPU at :35, as him, 27 of 55 such
+/// minutes on 1 December (16V6F4). A window kept before it was written
+/// reads the slice's.
+const HIS_APPS: &str = "app-his";
+
 /// Joel's slices and what each waits on, as lag-watch names them, with
 /// what the card calls it.
 const HIS: [(&str, &str, &str); 6] = [
@@ -168,7 +176,14 @@ impl Minute {
         self.seconds += seconds;
         let stalls = &window["stalls"];
         for (i, (group, field, _)) in HIS.iter().enumerate() {
-            if let Some(share) = stalls[group][field].as_f64() {
+            // His own units' stall in app.slice, where lag-watch keeps one,
+            // leaves out the hourly test call and agents' pis in there.
+            let own = if *group == "app" && stalls[HIS_APPS].is_object() {
+                HIS_APPS
+            } else {
+                group
+            };
+            if let Some(share) = stalls[own][field].as_f64() {
                 self.his[i] += share * seconds;
                 self.his_read[i] += seconds;
             }
