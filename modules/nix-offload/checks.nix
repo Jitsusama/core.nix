@@ -242,7 +242,7 @@ onLinux {
           );
       # The agents' door takes private work, which the standing builders
       # mustn't get, so it names no list holding them; root's copier keeps
-      # them out of every list but their own (src/lines.rs).
+      # them out of the list it names (src/lines.rs).
       agentsCommand = (doorOf "nix-offload-agents").serviceConfig.ExecStart;
       apart =
         holds "nix-offload-agents-door-names-no-standing-builder"

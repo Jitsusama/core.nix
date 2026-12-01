@@ -43,8 +43,8 @@
 # private work included, goes to the lent builders, as `nix-offload
 # there` already sends private checks to them; the standing builders get
 # only public work, so this door doesn't name them, root's copier keeps
-# them out of every list but their own, and only this door passes the
-# credentials a private fetch needs.
+# them and those beside out of the list it names, and only this door
+# passes the credentials a private fetch needs.
 {
   config,
   pkgs,

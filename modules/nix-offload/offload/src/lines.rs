@@ -79,9 +79,8 @@ const ASK_LENT: Duration = Duration::from_secs(300);
 /// ssh host is; empty while none is.
 pub const LENT: &str = "lent";
 
-/// The list a build names to ask for the standing builders, the only one
-/// that may name them.
-const WITH_STANDING: &str = "machines-with-standing";
+/// The list of builders for any work, which the agents' door names.
+const FOR_ANY_WORK: &str = "machines-for-anything";
 
 /// How long after first trust the audit log is read once more, for what
 /// it hadn't shown yet: a change logged late, or an insert made with a
@@ -320,16 +319,14 @@ fn names_one(line: &str, builders: &[Trusted]) -> bool {
 }
 
 /// What's said of `file` when lines of it are left out: `untrusted` naming
-/// a builder root can't trust, `standing` naming a standing builder in a
-/// list that mustn't, and `asking` asking one for more than it's trusted
-/// with, which a person mends in different places.
-fn left_out(file: &str, untrusted: usize, standing: usize, asking: usize) -> Option<String> {
+/// a builder root can't trust, `named` naming a standing or beside builder
+/// in the list for any work, and `asking` asking one for more than it's
+/// trusted with, which a person mends in different places.
+fn left_out(file: &str, untrusted: usize, named: usize, asking: usize) -> Option<String> {
     let untrusted = (untrusted > 0)
         .then(|| format!("{untrusted} of {file}'s lines name a builder root can't trust"));
-    let standing = (standing > 0).then(|| {
-        format!(
-            "{standing} of {file}'s lines name a standing builder, which only {WITH_STANDING} may"
-        )
+    let standing = (named > 0).then(|| {
+        format!("{named} of {file}'s lines name a standing or beside builder, which it never may")
     });
     let asking = (asking > 0).then(|| {
         format!(
@@ -1185,39 +1182,42 @@ pub fn copy_once(settings: &Settings, keys: &mut HostKeys) {
     if let Err(error) = put(&settings.into.join(LENT), &lent_text) {
         eprintln!("nix-offload: couldn't write {LENT}: {error}");
     }
-    // A standing builder gets only the public work that asks for it by
-    // naming its list, so no other list passes its line, whoever wrote the
-    // lender's: every build reads root's machines, and the agents' door
-    // passes the credentials a private fetch needs. A builder is matched
-    // by the fields that name it, so no entry sharing those carries it.
-    let not_standing: Vec<Trusted> = every
+    // The agents' door names the list for any work and passes the
+    // credentials a private fetch needs, so no builder the machine names,
+    // standing or beside, passes into it, whoever wrote the lender's; the
+    // lender names neither there. A builder is matched by the fields that
+    // name it, so no lent entry sharing those carries it through.
+    let lent: Vec<Trusted> = every
         .iter()
         .filter(|one| {
             !settings
                 .standing
                 .iter()
-                .any(|standing| standing.names(&one.uri, &one.key, &one.host_key))
+                .any(|named| named.names(&one.uri, &one.key, &one.host_key))
         })
         .cloned()
         .collect();
     for (file, text) in settings.files.iter().zip(&texts) {
-        let (trusted, standing): (&[Trusted], &[Trusted]) = if file == WITH_STANDING {
-            (&every, &[])
+        let (trusted, kept_out): (&[Trusted], &[Trusted]) = if file == FOR_ANY_WORK {
+            (&lent, &settings.standing)
         } else {
-            (&not_standing, &settings.standing)
+            (&every, &[])
         };
         let passed = passing(text, trusted);
-        let dropped =
-            text.lines().filter(|line| !line.trim().is_empty()).count() - passed.lines().count();
-        let asking = text.lines().filter(|line| asks_more(line, trusted)).count();
-        let named = text
-            .lines()
-            .filter(|line| names_one(line, standing))
-            .count();
-        keys.say(
-            file,
-            left_out(file, dropped - asking - named, named, asking),
-        );
+        let (mut untrusted, mut named, mut asking) = (0, 0, 0);
+        for line in text.lines() {
+            if line.trim().is_empty() || passes(line, trusted) {
+                continue;
+            }
+            if names_one(line, kept_out) {
+                named += 1;
+            } else if asks_more(line, trusted) {
+                asking += 1;
+            } else {
+                untrusted += 1;
+            }
+        }
+        keys.say(file, left_out(file, untrusted, named, asking));
         if let Err(error) = put(&settings.into.join(file), &passed) {
             eprintln!("nix-offload: couldn't write {file}: {error}");
         }
@@ -1363,8 +1363,8 @@ mod tests {
         assert_eq!(
             left_out("machines", 0, 2, 0).as_deref(),
             Some(
-                "2 of machines's lines name a standing builder, which only \
-                 machines-with-standing may, so they're left out"
+                "2 of machines's lines name a standing or beside builder, which it never may, \
+                 so they're left out"
             )
         );
     }
@@ -1506,8 +1506,6 @@ mod tests {
     }
 
     const IMAGES: &str = "https://compute.example/projects/debian-cloud/global/images/";
-    /// The list of builders for any work, which the agents' door names.
-    const FOR_ANY_WORK: &str = "machines-for-anything";
     const MADE: &str = "2026-11-10T05:14:21.390-08:00";
     const STARTED: &str = "2026-11-10T05:14:27.724-08:00";
     const ROOT_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIRoot";
@@ -1728,46 +1726,53 @@ mod tests {
         );
     }
 
-    // A standing builder's line passes into its own list alone, whoever
-    // wrote it in the others, while the lent builder beside it passes into
-    // every one that names it: root's machines, and the list for any work,
-    // whose door passes the credentials a private fetch needs.
+    // The machine's standing setting names its standing and beside
+    // builders alike, so a line naming one passes into every list but the
+    // one for any work, whose door passes the credentials a private fetch
+    // needs, whoever wrote it there; the lent builder passes into all, and
+    // what's left out is said for what it is.
     #[test]
-    fn a_standing_builder_passes_into_its_own_list_alone() {
+    fn a_standing_or_beside_builder_never_passes_into_the_list_for_any_work() {
         let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
-        settings.files.push(FOR_ANY_WORK.to_owned());
+        settings
+            .files
+            .extend(["machines-beside".to_owned(), FOR_ANY_WORK.to_owned()]);
         let lent = line(URI, KEY, HOST);
-        let standing =
+        let named =
             format!("ssh-ng://builder@home x86_64-linux /etc/nix/home_ed25519 4 1 - - {OTHER}");
-        let write = |name: &str, text: String| {
-            fs::write(dir.path().join("from").join(name), text).expect("the lender's lines");
-        };
-        write("machines", format!("{lent}\n{standing}\n"));
-        write(FOR_ANY_WORK, format!("{lent}\n{standing}\n"));
-        write(WITH_STANDING, format!("{standing}\n"));
+        let both = format!("{lent}\n{named}\n");
+        for file in [
+            "machines",
+            "machines-with-standing",
+            "machines-beside",
+            FOR_ANY_WORK,
+        ] {
+            fs::write(dir.path().join("from").join(file), &both).expect("the lender's lines");
+        }
         copy_once(&settings, &mut keys);
         let read = |name: &str| {
             fs::read_to_string(dir.path().join("into").join(name)).expect("a written file")
         };
-        assert_eq!(
-            read(WITH_STANDING),
-            format!("{standing}\n"),
-            "the standing builder was lost from its own list"
-        );
-        for file in ["machines", FOR_ANY_WORK] {
-            assert_eq!(
-                read(file),
-                format!("{lent}\n"),
-                "{file} didn't hold the lent builder and it alone"
-            );
+        for file in ["machines", "machines-with-standing", "machines-beside"] {
+            assert_eq!(read(file), both, "{file} lost a builder it may name");
         }
+        assert_eq!(
+            read(FOR_ANY_WORK),
+            format!("{lent}\n"),
+            "the list for any work didn't hold the lent builder and it alone"
+        );
+        assert_eq!(
+            keys.said.get(FOR_ANY_WORK),
+            left_out(FOR_ANY_WORK, 0, 1, 0).as_ref(),
+            "the line left out wasn't said to name a standing or beside builder"
+        );
     }
 
-    // A builder the machine names standing is kept out of every other list
-    // even when a lent builder's entry names it too, since what matches is
-    // the fields that name it, not the whole entry.
+    // A builder the machine names standing is kept out of the list for any
+    // work even when the cloud vouches for it as lent too, since what
+    // matches is the fields that name it, not the whole entry.
     #[test]
-    fn a_builder_both_lent_and_standing_is_kept_to_the_standing_list() {
+    fn a_builder_both_lent_and_standing_is_kept_from_the_list_for_any_work() {
         let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
         settings.standing = vec![Trusted {
             uri: URI.to_owned(),
@@ -1776,25 +1781,25 @@ mod tests {
             systems: Some(vec!["x86_64-linux".to_owned()]),
             max_jobs: Some(8),
         }];
+        settings.files.push(FOR_ANY_WORK.to_owned());
         let lent = line(URI, KEY, HOST);
         fs::write(
-            dir.path().join("from").join(WITH_STANDING),
+            dir.path().join("from").join(FOR_ANY_WORK),
             format!("{lent}\n"),
         )
-        .expect("the lender's standing");
+        .expect("the lender's list for any work");
         copy_once(&settings, &mut keys);
         let read = |name: &str| {
             fs::read_to_string(dir.path().join("into").join(name)).expect("a written file")
         };
-        assert_eq!(
-            read(WITH_STANDING),
-            format!("{lent}\n"),
-            "the builder was lost from the standing list"
+        assert!(
+            read(LENT).contains("offload-1a2b"),
+            "the cloud didn't vouch for the lent builder, so nothing was shown"
         );
         assert_eq!(
-            read("machines"),
+            read(FOR_ANY_WORK),
             "",
-            "a standing builder passed into root's machines as lent"
+            "a standing builder passed into the list for any work as lent"
         );
     }
 
