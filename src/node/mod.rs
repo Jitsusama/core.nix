@@ -16700,14 +16700,16 @@ esac
             cell: "HARBOR".to_owned(),
         };
 
-        assert_eq!(
-            ask(socket.clone(), end("tern")).await,
-            Err(
-                "skiff ends e0d4 for its starter only where it took it as an agent's start \
-                 relayed from tern, and its book says no such start landed as it"
-                    .to_owned()
-            ),
-            "wren relayed it, not tern"
+        let refused = ask(socket.clone(), end("tern")).await;
+        let (said, ends) = (
+            "skiff ends e0d4 for its starter ",
+            "relayed from tern, and its book says no such start landed as it",
+        );
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.starts_with(said) && why.ends_with(ends)),
+            "wren relayed it, not tern: {refused:?}"
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
         assert_eq!(
@@ -16723,6 +16725,77 @@ esac
             !runs(holder) && !runs(program),
             "its holder and program are gone"
         );
+    }
+
+    // ISXEG8 (3305003f): where a person works, a link's end relays as the
+    // person, so an agent's start sent from another machine lands as the
+    // person's. Over a link its key proved it is booked as relayed from
+    // that machine, which alone ends it for its starter, as a held start
+    // that parked before its program ran must be ended; over one no key
+    // proved it is booked from none, and no machine ends it so.
+    #[tokio::test]
+    async fn a_persons_relayed_start_ends_for_its_starter_only_from_the_machine_that_relayed_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (holder, _, gate) = gated_holder(dir.path());
+        fs::write(&gate, "").expect("each start may land at once");
+        let holds = Starter {
+            program: holder,
+            scope: start::Scope::None,
+            kit: None,
+            worker_socket: None,
+        };
+        let store = Memory::default();
+        let (stop, node) = node(&store, "skiff", Vec::<Piped>::new(), Some(holds), &socket);
+        asks_as_person(&socket);
+        let relayed = |proven: bool| Request::Relayed {
+            from: "tern".to_owned(),
+            proven,
+            start: Start {
+                title: None,
+                owner: None,
+                work: work(Vec::new()),
+                folder: None,
+                command: vec!["pi".to_owned()],
+                may_cost: false,
+                carries: false,
+                strict: false,
+                once: None,
+            },
+        };
+        let end = |held: &str, from: &str| Request::EndStart {
+            held: held.to_owned(),
+            from: from.to_owned(),
+            cell: "HARBOR".to_owned(),
+        };
+        let not_its = "its book says no such start landed as it";
+
+        let proven = held_by(&ask(socket.clone(), relayed(true)).await);
+        let unproven = held_by(&ask(socket.clone(), relayed(false)).await);
+        let wren = ask(socket.clone(), end(&proven, "wren")).await;
+        assert!(
+            wren.as_ref().is_err_and(|why| why.contains(not_its)),
+            "another linked machine's end of tern's relay is refused: {wren:?}"
+        );
+        // The stand-in holder keeps no record, so an end taken is tried
+        // and finds nothing held.
+        let tern = ask(socket.clone(), end(&proven, "tern")).await;
+        let tried = format!("{proven} didn't end: nothing is held as {proven}");
+        assert!(
+            tern.as_ref().is_err_and(|why| why.starts_with(&tried)),
+            "tern, whose proven link relayed it, is taken and its end tried: {tern:?}"
+        );
+        let unproven_ended = ask(socket.clone(), end(&unproven, "tern")).await;
+        assert!(
+            unproven_ended
+                .as_ref()
+                .is_err_and(|why| why.contains(not_its)),
+            "a relay no key proved is booked from no machine: {unproven_ended:?}"
+        );
+
+        drop(stop);
+        let stopped = node.await.expect("the node runs to its end");
+        assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
     }
 
     // KP0L6A (3043a61a): an ended starter's end passed to its

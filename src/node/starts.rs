@@ -2097,6 +2097,23 @@ mod tests {
         asked(By::Agent(Kind::Fence), Some(cell), at)
     }
 
+    // ISXEG8 (3305003f): a node asks another to end a start for its
+    // starter only where its own book says that cell started it as an
+    // agent, so a start booked as the person's names no starter, whatever
+    // its line says.
+    #[test]
+    fn a_persons_start_names_no_starter_whatever_its_line_says() {
+        let (dir, starts) = book();
+        started(&starts, asked(By::Person, Some("OSPREY"), NOW), "h-1");
+        started(&starts, agent("OSPREY", NOW), "h-2");
+        let again = Starts::at(dir.path().join("starts.jsonl"));
+        for read in [&starts, &again] {
+            let starters = read.starters();
+            assert_eq!(starters.of("kestrel", "h-1"), None, "the person's");
+            assert_eq!(starters.of("kestrel", "h-2"), Some("OSPREY"));
+        }
+    }
+
     fn book() -> (tempfile::TempDir, Starts) {
         let dir = tempfile::tempdir().expect("a folder");
         let starts = Starts::at(dir.path().join("starts.jsonl"));
@@ -2391,11 +2408,13 @@ mod tests {
         }
     }
 
-    // A starter's end from afar is taken only for an agent's start the
-    // book let go ahead as relayed from the asking machine, and landed
-    // here, the newest under its id winning, after a start again too.
+    // A starter's end from afar is taken only for a start the book let go
+    // ahead as relayed from the asking machine, and landed here, the
+    // newest under its id winning, after a start again too: the person's
+    // too, booked so where a link's key proved the machine relaying it
+    // (ISXEG8, 3305003f), since that machine alone may end it.
     #[test]
-    fn the_book_names_the_machine_that_relayed_an_agents_start_here() {
+    fn the_book_names_the_machine_that_relayed_a_start_here() {
         let (dir, starts) = book();
         let relayed = |by, from: &str| Kept {
             relayed_from: Some(from.to_owned()),
@@ -2420,7 +2439,11 @@ mod tests {
                 None,
                 "it landed elsewhere"
             );
-            assert_eq!(read.relayed_from("h-2", "kestrel"), None, "the person's");
+            assert_eq!(
+                read.relayed_from("h-2", "kestrel").as_deref(),
+                Some("wren"),
+                "the person's"
+            );
             assert_eq!(read.relayed_from("h-3", "kestrel"), None, "asked here");
             assert_eq!(read.relayed_from("h-4", "kestrel"), None, "the newest");
             assert_eq!(read.relayed_from("h-5", "kestrel"), None, "none landed");
