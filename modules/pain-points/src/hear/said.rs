@@ -237,9 +237,18 @@ fn hands_him(content: &Value) -> bool {
     asks || text.contains("```")
 }
 
-/// The words by which he reports doing what he was handed.
-const REPORTS: [&str; 9] = [
-    "ran", "running", "started", "done", "did", "finished", "launched", "pasted", "sent",
+/// The words by which he reports doing what he was handed. "did" is
+/// left out, since it opens most of his repeated asks ("did you...").
+const REPORTS: [&str; 8] = [
+    "ran", "running", "started", "done", "finished", "launched", "pasted", "sent",
+];
+
+/// The words that turn a report into a complaint ("it's still not
+/// running"), which a repeat of is a pain. "t" is what "didn't" and
+/// "isn't" leave once split at the apostrophe.
+const NEGATIONS: [&str; 18] = [
+    "not", "no", "never", "still", "nothing", "nope", "t", "didnt", "doesnt", "dont", "isnt",
+    "wasnt", "wont", "cant", "havent", "hasnt", "arent", "aint",
 ];
 
 /// His messages a message of `words` is heard against as said again:
@@ -252,12 +261,15 @@ fn heard_against(carried: &mut Carried, words: &str) -> Vec<(i64, String)> {
     }
 }
 
-/// Whether his words report doing something, by a word of [`REPORTS`].
+/// Whether his words report doing something, by a word of [`REPORTS`],
+/// and ask and deny nothing: a question or a complaint said again after
+/// an ask of him is still a repeat.
 fn reports(words: &str) -> bool {
-    words
-        .to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .any(|word| REPORTS.contains(&word))
+    let words = words.to_lowercase();
+    let mut split = words.split(|c: char| !c.is_alphanumeric());
+    !words.contains('?')
+        && !split.clone().any(|word| NEGATIONS.contains(&word))
+        && split.any(|word| REPORTS.contains(&word))
 }
 
 fn keep_last<T>(list: &mut Vec<T>, most: usize) {
@@ -552,23 +564,26 @@ mod tests {
         }
     }
 
+    /// What his `said` is heard as when he says it again after `answer`.
+    fn said_over(said: &str, answer: &[String]) -> Vec<&'static str> {
+        let mut carried = Carried::default();
+        line(&user("e1", "2026-11-16T18:00:05.000Z", said), &mut carried);
+        for text in answer {
+            line(text, &mut carried);
+        }
+        let said = line(&user("e2", "2026-11-16T18:00:20.000Z", said), &mut carried)
+            .expect("his message is said");
+        crate::hear::sore::kinds(&said.words, said.at, &said.before)
+    }
+
+    /// On 30 November he said each capture he ran had started, three
+    /// captures at WCJQSG's asking, and each was heard as said again.
+    const STARTED: &str = "ok, ran it, the capture has started";
+    const ASK: &str = "open the notices from the bar, please";
+
     #[test]
     fn a_report_of_doing_a_new_ask_of_his_is_no_repeat_and_all_else_is() {
-        // On 30 November he said each capture he ran had started, three
-        // captures at WCJQSG's asking, and each was heard as said again.
-        let started = "ok, ran it, the capture has started";
-        let ask = "open the notices from the bar, please";
-        let said_over = |said: &str, answer: &[String]| {
-            let mut carried = Carried::default();
-            line(&user("e1", "2026-11-16T18:00:05.000Z", said), &mut carried);
-            for text in answer {
-                line(text, &mut carried);
-            }
-            let said = line(&user("e2", "2026-11-16T18:00:20.000Z", said), &mut carried)
-                .expect("his message is said");
-            crate::hear::sore::kinds(&said.words, said.at, &said.before)
-        };
-        let heard = |answer: &[String]| said_over(started, answer);
+        let heard = |answer: &[String]| said_over(STARTED, answer);
         let ran = called(&["bash"]);
         let none: Vec<&str> = Vec::new();
         for (asked, why) in [
@@ -613,6 +628,13 @@ mod tests {
                 "an answer asking nothing, a link's mark no question",
             ),
             (
+                vec![
+                    ran.clone(),
+                    ended("stop", "It's at https://x.io/find?=all now."),
+                ],
+                "an answer asking nothing, a link's mark before = no question",
+            ),
+            (
                 vec![ran.clone(), peer, ended("stop", "Which branch is it on?")],
                 "a question to a peer, not him",
             ),
@@ -627,36 +649,76 @@ mod tests {
                 "his words said again after {why} weren't heard"
             );
         }
+    }
+
+    #[test]
+    fn his_ask_question_or_complaint_said_again_after_an_ask_of_his_is_heard() {
+        let ran = called(&["bash"]);
+        let none: Vec<&str> = Vec::new();
         // An ask said again after an offer, or after a command shown, is
-        // a repeat: it reports nothing done.
-        for offer in [
-            "Done. Want me to also tidy the bar?",
-            "Here's the diff:\n```\n- a\n+ b\n```\nCan you try it now?",
+        // a repeat: it reports nothing done. So is a question or a
+        // complaint said again, though it holds a word of a report.
+        for (said, offer) in [
+            (ASK, "Done. Want me to also tidy the bar?"),
+            (
+                ASK,
+                "Here's the diff:\n```\n- a\n+ b\n```\nCan you try it now?",
+            ),
+            (
+                "did you open the notices from the bar yet",
+                "Done. Want me to also tidy the bar?",
+            ),
+            (
+                "is the capture done? it has been a while",
+                "Done. Want me to also tidy the bar?",
+            ),
+            (
+                "the capture is still not running, start it",
+                "Done. Want me to also tidy the bar?",
+            ),
+            (
+                "it hasn't started, the capture you sent me",
+                "Done. Want me to also tidy the bar?",
+            ),
         ] {
-            assert_eq!(
-                said_over(ask, &[ran.clone(), ended("stop", offer)]),
-                ["said again"],
-                "his ask said again after {offer:?} wasn't heard"
+            assert!(
+                said_over(said, &[ran.clone(), ended("stop", offer)]).contains(&"said again"),
+                "{said:?} said again after {offer:?} wasn't heard"
             );
         }
-        // A report answering a question asked him forgets nothing he said
-        // before it: his ask said again two turns on is still heard.
+        // Only the one message after an ask is spared: his report said
+        // again with no turn between is heard.
         let mut carried = Carried::default();
         let his = |id: &str, stamp: &str, words: &str, carried: &mut Carried| {
             let said = line(&user(id, stamp, words), carried).expect("his message");
             crate::hear::sore::kinds(&said.words, said.at, &said.before)
         };
-        his("e1", "2026-11-16T18:00:05.000Z", ask, &mut carried);
+        his("e1", "2026-11-16T18:00:05.000Z", STARTED, &mut carried);
         line(&ran, &mut carried);
         line(&ended("stop", "Did the capture start?"), &mut carried);
         assert_eq!(
-            his("e2", "2026-11-16T18:00:20.000Z", started, &mut carried),
+            his("e2", "2026-11-16T18:00:20.000Z", STARTED, &mut carried),
+            none
+        );
+        assert_eq!(
+            his("e3", "2026-11-16T18:00:25.000Z", STARTED, &mut carried),
+            ["said again"],
+            "his report said again with no turn between wasn't heard"
+        );
+        // A report answering a question asked him forgets nothing he said
+        // before it: his ask said again two turns on is still heard.
+        let mut carried = Carried::default();
+        his("e1", "2026-11-16T18:00:05.000Z", ASK, &mut carried);
+        line(&ran, &mut carried);
+        line(&ended("stop", "Did the capture start?"), &mut carried);
+        assert_eq!(
+            his("e2", "2026-11-16T18:00:20.000Z", STARTED, &mut carried),
             none
         );
         line(&ran, &mut carried);
         line(&ended("stop", "Thanks, I'll read it."), &mut carried);
         assert_eq!(
-            his("e3", "2026-11-16T18:00:40.000Z", ask, &mut carried),
+            his("e3", "2026-11-16T18:00:40.000Z", ASK, &mut carried),
             ["said again"],
             "his ask said again after a report answering a question wasn't heard"
         );
