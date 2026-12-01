@@ -29,6 +29,8 @@ pub fn read(folder: &Path) -> BTreeMap<String, i64> {
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let machine = entry.file_name().into_string().ok()?;
+            // One gone since it was listed, or unreadable, says no stop: the
+            // machine is told as any is, which a lost one should be.
             let at = fs::read_to_string(entry.path()).ok()?.trim().parse().ok()?;
             Some((machine, at))
         })
