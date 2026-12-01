@@ -305,8 +305,9 @@ back=$(readlink "$links/mycelium.pointed-back" || true)
 [ "$back" = "$taken" ] ||
 	fail "a retried point-back cut short whose link wouldn't move lost the word of the build it came from"
 
-# A point-back over no build to go back to whose link won't go: the root
-# before stays, since the link still names the build on trial.
+# A point-back over no build to go back to whose link won't go, here a
+# folder in its place that names no build: the root before stays, since
+# the trial isn't over, and so does the trial.
 fresh
 mkdir "$links/mycelium"
 ln -s none "$links/mycelium.was"

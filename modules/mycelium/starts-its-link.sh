@@ -19,8 +19,10 @@
 # `links/mycelium.pointed-back` naming the build it pointed back from for
 # the node it starts to say. Where it can't move the link, the trial
 # stands, so the next start points back again, and this one runs what it
-# would have gone back to, with no count and no pointed-back, since the
-# link still names the build on trial. It tells the node a counted start with
+# would have gone back to, with no count. It leaves no pointed-back where
+# the link still names the build on trial, and keeps one where a
+# point-back cut short had moved the link already, since that names the
+# build gone back to. It tells the node a counted start with
 # MYCELIUM_START_COUNTED, gives it its own build as MYCELIUM_OWN_BUILD
 # and the key as MYCELIUM_TAKE_KEY; a build from before takes ignores all
 # three, and a newer one starts itself again with each as its flag.
