@@ -94,15 +94,17 @@
   # cadence's hourly read holds each measure against the target and owner
   # a machine sets, so code-health reads each hour and is handed both: a
   # repository's owner, a measure's own owner, and each target, with the
-  # note saying why, its % and $ doubled, as systemd expands them in
-  # ExecStart. A note holding a backslash, a line feed or a carriage return
-  # is refused when the machine is built, as systemd would unescape the one
-  # and end the line at the others, and code-health would stop for every
-  # repository.
+  # day it was set and the note saying why, its % and $ doubled, as
+  # systemd expands them in ExecStart. A note holding a backslash, a line
+  # feed or a carriage return is refused when the machine is built, as
+  # systemd would unescape the one and end the line at the others, and
+  # code-health would stop for every repository; so is a set day that isn't
+  # on the calendar or names a measure with no target, which code-health
+  # would refuse.
   code-health-reads-hourly-against-targets =
     let
-      noted =
-        note:
+      judgedBy =
+        { note, setOn }:
         account (bareNixos [
           {
             home-manager.sharedModules = [
@@ -111,6 +113,7 @@
                 jitsusama.code-health.repos.some = {
                   checkout = "/home/someone/src/some";
                   targets.long-files = 3;
+                  inherit setOn;
                   notes.long-files = note;
                   owner = "someone";
                   owners.suppressions = "another";
@@ -119,6 +122,18 @@
             ];
           }
         ]);
+      noted =
+        note:
+        judgedBy {
+          inherit note;
+          setOn.long-files = "2026-11-30";
+        };
+      dayed =
+        setOn:
+        judgedBy {
+          note = "held at three";
+          inherit setOn;
+        };
       # home-manager keeps ExecStart as a list of its one command line.
       startedBy =
         home:
@@ -128,15 +143,21 @@
       home = noted "held at 50% of $HOME's = three";
       started = startedBy home;
       handed = pair: pkgs.lib.hasInfix (pkgs.lib.escapeShellArgs pair) started;
-      refused = note: !(builtins.tryEval (builtins.deepSeq (startedBy (noted note)) true)).success;
+      refusedFrom = home: !(builtins.tryEval (builtins.deepSeq (startedBy home) true)).success;
+      refused = note: refusedFrom (noted note);
+      refusedDay = setOn: refusedFrom (dayed setOn);
     in
     holds "code-health-reads-hourly-against-targets"
-      "code-health doesn't read each hour, or isn't handed a repository's targets, notes and owners."
+      "code-health doesn't read each hour, or isn't handed a repository's targets, the days they were set, notes and owners, or a day it would refuse was built."
       (
         home.systemd.user.timers.code-health.Timer.OnCalendar == "hourly"
         && handed [
           "--target"
           "some/long-files=3"
+        ]
+        && handed [
+          "--set-on"
+          "some/long-files=2026-11-30"
         ]
         && handed [
           "--note"
@@ -145,6 +166,16 @@
         && refused "held as C:\\dev holds it"
         && refused "held at\nthree"
         && refused "held at\rthree"
+        && refusedDay { long-files = "2026-02-30"; }
+        && refusedDay { long-files = "2026-13-01"; }
+        && refusedDay { long-files = "2100-02-29"; }
+        && refusedDay { long-files = "2027-02-29"; }
+        && refusedDay { long-files = "2026-04-31"; }
+        && refusedDay { long-files = "2026-00-10"; }
+        && refusedDay { long-files = "2026-11-00"; }
+        && refusedDay { suppressions = "2026-11-30"; }
+        && !refusedDay { long-files = "2028-02-29"; }
+        && !refusedDay { long-files = "2000-02-29"; }
         && handed [
           "--owner"
           "some=someone"

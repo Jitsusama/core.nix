@@ -1,5 +1,6 @@
 //! What code-health is asked to read: the repositories its flags name,
-//! each with its ref, folders, targets, notes and owners, and the folder its
+//! each with its ref, folders, targets, the days they were set, notes and
+//! owners, and the folder its
 //! files go into, refused whole when a flag names what no repository or
 //! measure is.
 
@@ -9,8 +10,8 @@ use std::path::PathBuf;
 use crate::hour;
 
 /// The flags it takes, each with a value.
-const FLAGS: [&str; 7] = [
-    "--repo", "--ref", "--under", "--target", "--note", "--owner", "--into",
+const FLAGS: [&str; 8] = [
+    "--repo", "--ref", "--under", "--target", "--set-on", "--note", "--owner", "--into",
 ];
 
 /// Every measure it reads (measure.rs, merges.rs, and main.rs's stray
@@ -56,6 +57,7 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
     let mut refs = BTreeMap::new();
     let mut unders = BTreeMap::new();
     let mut targets = Vec::new();
+    let mut set_on = Vec::new();
     let mut notes = Vec::new();
     let mut owners = Vec::new();
     let mut into = None;
@@ -105,6 +107,12 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
                     .map_err(|_| format!("--target {name} wants a figure, not {said}"))?;
                 targets.push((name, figure));
             }
+            "--set-on" => {
+                let day = jiff::civil::Date::strptime("%Y-%m-%d", &said).map_err(|_| {
+                    format!("--set-on {name} wants a day as YYYY-MM-DD, not {said}")
+                })?;
+                set_on.push((name, day));
+            }
             "--note" => {
                 notes.push((name, said));
             }
@@ -133,6 +141,7 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
             .targets
             .insert(measure.to_owned(), figure);
     }
+    give_days(&mut repos, set_on)?;
     for (named, note) in notes {
         let (name, measure) = measured(&named, "--note")?;
         let measure = measure.ok_or_else(|| format!("--note wants NAME/MEASURE, not {named}"))?;
@@ -145,6 +154,25 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
         return Err("no --repo given".to_owned());
     }
     Ok((repos, into))
+}
+
+/// Each `--set-on` given, `NAME/MEASURE=DAY`, to the target it names; a
+/// day with no target to hold from is refused, as a typo would be lost
+/// unsaid.
+fn give_days(
+    repos: &mut BTreeMap<String, Repo>,
+    days: Vec<(String, jiff::civil::Date)>,
+) -> Result<(), String> {
+    for (named, day) in days {
+        let (name, measure) = measured(&named, "--set-on")?;
+        let measure = measure.ok_or_else(|| format!("--set-on wants NAME/MEASURE, not {named}"))?;
+        let judged = judged(repos, name, "--set-on")?;
+        if !judged.targets.contains_key(measure) {
+            return Err(format!("--set-on names {named}, which no --target does"));
+        }
+        judged.set_on.insert(measure.to_owned(), day);
+    }
+    Ok(())
 }
 
 /// Each `--owner` given, `NAME:FOLDER=WHO`, `NAME/MEASURE=WHO` or
@@ -267,6 +295,20 @@ mod tests {
     }
 
     #[test]
+    fn the_day_a_target_was_set_goes_to_its_measure() {
+        let (repos, _) = parse(&said(
+            "--repo core=/src/core --target core/suppressions=564 \
+             --set-on core/suppressions=2026-11-30",
+        ))
+        .expect("a good day was refused");
+        assert_eq!(
+            repos["core"].judged.set_on,
+            BTreeMap::from([("suppressions".to_owned(), jiff::civil::date(2026, 11, 30))]),
+            "the day a target was set was lost"
+        );
+    }
+
+    #[test]
     fn a_note_goes_to_the_measure_it_names_whole() {
         let given = [
             "--repo",
@@ -326,6 +368,9 @@ mod tests {
             "--repo core=/src/core --note core=why",
             "--repo core=/src/core --note core/long-file=why",
             "--repo core=/src/core --note other/long-files=why",
+            "--repo core=/src/core --set-on core/long-files=2026-11-30",
+            "--repo core=/src/core --target core/long-files=96 --set-on core/long-files=30-11-2026",
+            "--repo core=/src/core --target core/long-files=96 --set-on core=2026-11-30",
         ] {
             assert!(parse(&said(given)).is_err(), "{given} was taken");
         }

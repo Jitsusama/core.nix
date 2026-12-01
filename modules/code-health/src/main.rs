@@ -504,23 +504,28 @@ fn earlier_counts(into: &Path, date: &str) -> Option<serde_json::Value> {
 }
 
 /// The newest `hour::DAYS` records of the day's figures, today's among
-/// them, oldest first; one that can't be read is left out.
-fn newest_days(into: &Path) -> Vec<serde_json::Value> {
+/// them, oldest first, each with its day; one that can't be read is left
+/// out.
+fn newest_days(into: &Path) -> Vec<(jiff::civil::Date, serde_json::Value)> {
     let Ok(entries) = fs::read_dir(into) else {
         return Vec::new();
     };
-    let mut dated: Vec<String> = entries
+    let mut dated: Vec<(jiff::civil::Date, String)> = entries
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|file| {
-            file.strip_suffix(".json")
-                .is_some_and(|day| jiff::civil::Date::strptime("%Y-%m-%d", day).is_ok())
+        .filter_map(|file| {
+            let day = file.strip_suffix(".json")?;
+            let day = jiff::civil::Date::strptime("%Y-%m-%d", day).ok()?;
+            Some((day, file))
         })
         .collect();
     dated.sort();
     let newest = &dated[dated.len().saturating_sub(hour::DAYS)..];
     newest
         .iter()
-        .filter_map(|file| serde_json::from_str(&fs::read_to_string(into.join(file)).ok()?).ok())
+        .filter_map(|(day, file)| {
+            let record = serde_json::from_str(&fs::read_to_string(into.join(file)).ok()?).ok()?;
+            Some((*day, record))
+        })
         .collect()
 }
 
@@ -666,12 +671,13 @@ mod tests {
         fs::write(into.join("hour.json"), "{}").expect("the hour wasn't written");
         let days: Vec<_> = newest_days(into)
             .iter()
-            .map(|day| day["d"].clone())
+            .map(|(day, record)| (day.day(), record["d"].clone()))
             .collect();
         assert_eq!(
             days,
-            [3, 4, 5, 6, 7, 9].map(|day| json!(day)),
-            "the newest week of figures wasn't read, oldest first, without what's unreadable"
+            [3, 4, 5, 6, 7, 9].map(|day| (day, json!(day))),
+            "the newest week of figures wasn't read, oldest first, each with its own day, \
+             without what's unreadable"
         );
     }
 }

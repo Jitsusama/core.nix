@@ -29,12 +29,13 @@ const SWINGING: [&str; 3] = ["edit-to-merge", "files-per-change", "shared-files"
 pub const STRAY_OWNERS: &str = "stray-owners";
 
 /// What a repository's machine judges it by: a target for some of its
-/// measures, why some are what they are, who owns each, by measure or for
-/// the whole repository, and who owns each folder, by its path from the
-/// repository's top.
+/// measures, the day some were set, why some are what they are, who owns
+/// each, by measure or for the whole repository, and who owns each folder,
+/// by its path from the repository's top.
 #[derive(Debug, Default, PartialEq)]
 pub struct Judged {
     pub targets: BTreeMap<String, f64>,
+    pub set_on: BTreeMap<String, jiff::civil::Date>,
     pub notes: BTreeMap<String, String>,
     pub owner: Option<String>,
     pub owners: BTreeMap<String, String>,
@@ -57,7 +58,10 @@ pub struct Judged {
 /// A target ratchets down to the lowest figure `days`, the newest day
 /// records, held two in a row, so a gain is kept rather than lost back to
 /// the target set, which it then says as `set`; the merges' figures,
-/// which swing day to day, are held only to the target set. A measure
+/// which swing day to day, are held only to the target set. A target given
+/// the day it was set ratchets only by the records from that day on, so
+/// one raised to a figure ruled on isn't undercut by the week before it
+/// and asked of as past until that week has gone. A measure
 /// the machine gives a note, saying why its target is what it is, says it
 /// as `note`, so cadence's card can tell Joel.
 ///
@@ -72,7 +76,7 @@ pub fn hour(
     judged: &BTreeMap<String, Judged>,
     before: Option<&Value>,
     earlier: Option<&Value>,
-    days: &[Value],
+    days: &[(jiff::civil::Date, Value)],
 ) -> Value {
     let unjudged = Judged::default();
     let mut measures = Vec::new();
@@ -85,7 +89,8 @@ pub fn hour(
                 .get(*measure)
                 .copied()
                 .or_else(|| (*measure == STRAY_OWNERS).then_some(0.0));
-            let lowest = held(days, repo, measure).filter(|_| !SWINGING.contains(measure));
+            let since = judged.set_on.get(*measure);
+            let lowest = held(days, since, repo, measure).filter(|_| !SWINGING.contains(measure));
             let target = set.map(|set| lowest.map_or(set, |lowest| set.min(lowest)));
             let owner = judged.owners.get(*measure).or(judged.owner.as_ref());
             let counted = named.get(repo).and_then(|named| named.get(measure));
@@ -125,9 +130,19 @@ pub fn hour(
 }
 
 /// The lowest figure `days` held for a measure two records in a row, the
-/// higher of each two, so one odd read doesn't lower it.
-fn held(days: &[Value], repo: &str, measure: &str) -> Option<f64> {
-    let figures: Vec<Option<f64>> = days.iter().map(|day| day[repo][measure].as_f64()).collect();
+/// higher of each two, so one odd read doesn't lower it; of the records
+/// from `since` on, when its target was set that day.
+fn held(
+    days: &[(jiff::civil::Date, Value)],
+    since: Option<&jiff::civil::Date>,
+    repo: &str,
+    measure: &str,
+) -> Option<f64> {
+    let figures: Vec<Option<f64>> = days
+        .iter()
+        .filter(|(day, _)| since.is_none_or(|since| day >= since))
+        .map(|(_, record)| record[repo][measure].as_f64())
+        .collect();
     figures
         .windows(2)
         .filter_map(|two| Some(two[0]?.max(two[1]?)))
@@ -305,6 +320,16 @@ mod tests {
             Some(earlier),
             &[],
         )
+    }
+
+    /// `records`, each a day's, dated from 24 November 2026 a day apart.
+    fn dated(records: Vec<Value>) -> Vec<(jiff::civil::Date, Value)> {
+        let first = jiff::civil::date(2026, 11, 24);
+        records
+            .into_iter()
+            .zip(0..)
+            .map(|(record, after)| (first + jiff::Span::new().days(after), record))
+            .collect()
     }
 
     fn measure<'a>(hour: &'a Value, repo: &str, measure: &str) -> &'a Value {
@@ -554,10 +579,12 @@ mod tests {
 
     #[test]
     fn a_figure_held_two_days_running_is_the_lowest_held() {
-        let days = |each: &[Option<f64>]| -> Vec<Value> {
-            each.iter()
-                .map(|figure| figure.map_or(json!({}), |f| json!({"core": {"long-files": f}})))
-                .collect()
+        let days = |each: &[Option<f64>]| {
+            dated(
+                each.iter()
+                    .map(|figure| figure.map_or(json!({}), |f| json!({"core": {"long-files": f}})))
+                    .collect(),
+            )
         };
         let cases = [
             (
@@ -573,7 +600,7 @@ mod tests {
         ];
         for (given, lowest) in cases {
             assert_eq!(
-                held(&given, "core", "long-files"),
+                held(&given, None, "core", "long-files"),
                 lowest,
                 "the lowest held two records running wasn't found in {given:?}"
             );
@@ -596,7 +623,7 @@ mod tests {
             &judged,
             None,
             None,
-            &[day.clone(), day],
+            &dated(vec![day.clone(), day]),
         );
         let lines = measure(&hour, "dots", "duplicated-lines");
         assert_eq!(
@@ -614,6 +641,55 @@ mod tests {
             (&json!(10.0), None),
             "a merges figure was ratcheted"
         );
+    }
+
+    #[test]
+    fn a_target_set_on_a_day_ratchets_only_by_the_records_from_then() {
+        let read = figures(&[
+            ("core", "duplicated-lines", 10761.0),
+            ("core", "suppressions", 565.0),
+        ]);
+        let mut core = judged(
+            &[("duplicated-lines", 10761.0), ("suppressions", 564.0)],
+            None,
+        );
+        core.set_on.insert(
+            "duplicated-lines".to_owned(),
+            jiff::civil::date(2026, 11, 27),
+        );
+        let judged = BTreeMap::from([("core".to_owned(), core)]);
+        // 24 to 27 November, lower before the 27th, the day it was set.
+        let day = |lines: f64| json!({"core": {"duplicated-lines": lines, "suppressions": 539.0}});
+        let days = dated(vec![day(10598.0), day(10598.0), day(10650.0), day(10761.0)]);
+        let target = |days: &[(jiff::civil::Date, Value)], measure: &str| {
+            let hour = hour("now", &read, &BTreeMap::new(), &judged, None, None, days);
+            hour_target(&hour, measure)
+        };
+        assert_eq!(
+            target(&days, "duplicated-lines"),
+            json!(10761.0),
+            "a target set on a day was undercut by the records before it"
+        );
+        assert_eq!(
+            target(&days, "suppressions"),
+            json!(539.0),
+            "a target with no day set wasn't ratcheted by every record"
+        );
+        // Then lower on the set day itself and the day after, which a
+        // ratchet keeps, the set day's record among those it reads.
+        let mut lower = days[..3].to_vec();
+        lower.push((jiff::civil::date(2026, 11, 27), day(10700.0)));
+        lower.push((jiff::civil::date(2026, 11, 28), day(10700.0)));
+        assert_eq!(
+            target(&lower, "duplicated-lines"),
+            json!(10700.0),
+            "a figure held lower from the day it was set, that day's own record \
+             among them, didn't lower its target"
+        );
+    }
+
+    fn hour_target(hour: &Value, measure_named: &str) -> Value {
+        measure(hour, "core", measure_named)["target"].clone()
     }
 
     #[test]
