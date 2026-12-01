@@ -3597,7 +3597,7 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (reading, living, holdings) = self.read_living(|store| store.holdings()).await?;
+        let (reading, living, holdings) = self.read_living(Store::holdings).await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
