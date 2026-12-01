@@ -228,12 +228,13 @@ def test_words_for_the_ear_alone_are_no_reading_size(tab: Page) -> None:
 
 
 def test_words_drawn_at_no_size_are_no_reading_size(tab: Page) -> None:
-    """A separator set at 0 px draws nothing to read, so it isn't held to the floor.
+    """A separator set at 0 px draws nothing to read, so it's held to no floor or contrast.
 
     A site's "·" between a stamp's parts, hidden that way at a narrow width, read as
-    text at 0.0 px under the floor on 29 November 2026.
+    text at 0.0 px under the floor on 29 November 2026. It's set faint here, as a
+    stamp's rule colour sets it, so the contrast probe is held to it too.
     """
-    body = '<main><p>Built <span style="font-size: 0">·</span> today</p></main>'
+    body = '<main><p>Built <span style="font-size: 0; color: #eee">·</span> today</p></main>'
     assert probed(tab, body) == []
 
 

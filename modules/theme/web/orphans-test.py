@@ -2,14 +2,14 @@
 
 Each case sets a small paragraph or heading in a phone's 390 px window and
 runs skill/orphans.js on it as a live page's test does, reading the line it
-answers. A line break sets where each case's lines end, so the cases judge
-the same lines whatever face the sandbox draws them in. The cases come from
-a site's gate as it read its pages on 30 November 2026: a keycap beside
-the field it submits, a link drawn as a column of two pieces, and a long
-code word broken across lines, each read as a word alone when none was. The
-probe's path comes from WEB_SKILL, as the check running this sets it, and
-its browser and tab from probe_browser.py, loaded as a plugin, the tab set
-to a phone's width.
+answers. Its words are boxes of a fixed width, four to a 300 px line, so
+each case wraps where it means to whatever face the sandbox draws it in.
+The cases come from a site's gate as it read its pages on 30 November 2026:
+a keycap beside the field it submits, a link drawn as a column of two
+pieces, and a long code word broken across lines, each read as a word alone
+when none was. The probe's path comes from WEB_SKILL, as the check running
+this sets it, and its browser and tab from probe_browser.py, loaded as a
+plugin, the tab set to a phone's width.
 """
 
 import os
@@ -22,7 +22,19 @@ if TYPE_CHECKING:
 PROBE = (Path(os.environ["WEB_SKILL"]) / "orphans.js").read_text()
 PHONE: ViewportSize = {"width": 390, "height": 844}
 ORIGIN = "http://orphans.test/"
-STYLE = "body { margin: 0; font: 16px serif; } main { width: 300px; }"
+STYLE = (
+    "body { margin: 0; font: 16px serif; } main { width: 300px; } "
+    "ul { margin: 0; padding: 0; list-style: none; } "
+    ".w { display: inline-block; width: 64px; } .wide { width: 140px; } "
+    ".sr { position: absolute; width: 1px; height: 1px; overflow: hidden; "
+    "clip-path: inset(50%); white-space: nowrap; }"
+)
+FIVE = ("Four", "words", "sit", "here", "alone")
+
+
+def row(*words: str) -> str:
+    """Set `words` as boxes of a fixed width, so four of them fill a line."""
+    return " ".join(f'<span class="w">{word}</span>' for word in words)
 
 
 def probed(tab: Page, body: str) -> list[str]:
@@ -37,36 +49,51 @@ def probed(tab: Page, body: str) -> list[str]:
     return [str(line) for line in found]
 
 
-def test_a_paragraph_ending_on_one_word_is_named(tab: Page) -> None:
-    """A paragraph's last line holding one word is named, with the word."""
-    found = probed(tab, "<p>Several words sit on the first line<br>alone</p>")
-    assert len(found) == 1
-    named = '1 block(s) end on a line holding one word alone, first "alone"'
-    assert found[0].startswith(named), found
+def named(tab: Page, body: str, word: str) -> str:
+    """Give the one line the probe answers for `body`, naming `word` alone first."""
+    found = probed(tab, body)
+    assert len(found) == 1, f"one line naming {word!r} was wanted, and the probe said {found}"
+    assert f'first "{word}"' in found[0], found
+    return found[0]
+
+
+def test_a_paragraph_wrapping_onto_one_word_is_named(tab: Page) -> None:
+    """A paragraph wrapping onto a last line of one word is named, with the word."""
+    line = named(tab, f"<p>{row(*FIVE)}</p>", "alone")
+    assert line.startswith("1 block(s) end on a line holding one word alone,"), line
 
 
 def test_a_heading_ending_on_one_word_is_counted_as_one(tab: Page) -> None:
     """A heading left on one word is counted among the headings."""
-    found = probed(tab, "<h2>Three words here<br>alone</h2>")
-    assert len(found) == 1
-    assert ", 1 of them heading(s)," in found[0], found
+    assert ", 1 of them heading(s)," in named(tab, f"<h2>{row(*FIVE)}</h2>", "alone")
+
+
+def test_a_list_items_words_in_a_box_of_their_own_are_judged(tab: Page) -> None:
+    """A list item setting its words in a div is judged by them, not skipped."""
+    assert "ending li" in named(tab, f"<ul><li><div>{row(*FIVE)}</div></li></ul>", "alone")
 
 
 def test_two_words_on_the_last_line_pass(tab: Page) -> None:
     """A last line holding two words keeps each other company."""
-    assert probed(tab, "<p>Several words sit on the first line<br>two words</p>") == []
+    assert probed(tab, f"<p>{row('Six', 'words', 'sit', 'here', 'two', 'more')}</p>") == []
 
 
 def test_a_block_of_fewer_than_four_words_isnt_judged(tab: Page) -> None:
-    """Two words a line apart are too few to balance."""
-    assert probed(tab, "<p>Two<br>words</p>") == []
+    """Three words, the last wrapped alone, are too few to balance."""
+    wide = " ".join(f'<span class="w wide">{word}</span>' for word in ("Three", "wide", "alone"))
+    assert probed(tab, f"<p>{wide}</p>") == []
+
+
+def test_a_line_ended_by_force_isnt_judged_as_a_wrap(tab: Page) -> None:
+    """A word after a line break, or after a heading set as a block, can't be balanced."""
+    assert probed(tab, "<p>With thanks to all who helped,<br>Joel</p>") == []
+    assert probed(tab, "<ul><li><h3>Title of the card</h3> <time>2026</time></li></ul>") == []
 
 
 def test_code_and_its_full_stop_are_one_word(tab: Page) -> None:
     """Code and the stop after it strand together, named as one word."""
-    found = probed(tab, "<p>Several words sit on the first line<br><code>name</code>.</p>")
-    assert len(found) == 1
-    assert 'first "name."' in found[0], found
+    body = f'<p>{row(*FIVE[:4])} <span class="w"><code>name</code>.</span></p>'
+    named(tab, body, "name.")
 
 
 def test_the_tail_of_a_word_broken_across_lines_isnt_alone(tab: Page) -> None:
@@ -80,35 +107,46 @@ def test_the_tail_of_a_word_broken_across_lines_isnt_alone(tab: Page) -> None:
     assert probed(tab, body) == []
 
 
+def test_what_a_word_wrapped_at_its_dash_leaves_on_the_last_line_is_alone(tab: Page) -> None:
+    """A hyphen is where a line may wrap, so what follows it reads alone."""
+    named(tab, f"<p>{row(*FIVE[:3])} ab-cdefghijklmnopqrstuvw</p>", "cdefghijklmnopqrstuvw")
+
+
 def test_a_flex_childs_piece_is_judged_alone(tab: Page) -> None:
     """A link drawn as a column judges each piece as a block of its own.
 
     A /how/ row's state, drawn under its description, read as its one word
-    alone on 30 November 2026.
+    alone on 30 November 2026. The piece a column ends on is still judged.
     """
-    body = (
-        '<ul><li><a href="#" style="display: flex; flex-direction: column">'
-        "<span>The API server and etcd hold<br>every record it keeps</span>"
-        "<span>weaker</span></a></li></ul>"
-    )
-    assert probed(tab, body) == []
+    column = '<ul><li><a href="#" style="display: flex; flex-direction: column">{}</a></li></ul>'
+    six = row("The", "server", "holds", "every", "record", "kept")
+    assert probed(tab, column.format(f"<span>{six}</span> <span>weaker</span>")) == []
+    named(tab, column.format(f"<span>The state</span> <span>{row(*FIVE)}</span>"), "alone")
 
 
 def test_a_field_on_the_last_line_keeps_its_words_company(tab: Page) -> None:
     """A keycap beside the field it submits isn't alone."""
-    body = (
-        "<p>Type the name of the sandbox<br>"
-        '<input aria-label="Name" style="width: 120px"> <kbd>↵</kbd></p>'
-    )
-    assert probed(tab, body) == []
+    field = '<input aria-label="Name" style="width: 120px">'
+    assert probed(tab, f"<p>{row(*FIVE[:4])} {field} <kbd>↵</kbd></p>") == []
 
 
-def test_an_empty_box_on_the_last_line_is_no_company(tab: Page) -> None:
-    """A blank inline box draws nothing a reader reads, so the keycap is alone."""
-    body = (
-        "<p>Type the name of the sandbox<br>"
-        '<span style="display: inline-block; width: 120px"></span> <kbd>↵</kbd></p>'
-    )
-    found = probed(tab, body)
-    assert len(found) == 1
-    assert 'first "↵"' in found[0], found
+def test_an_empty_box_or_a_hidden_picture_on_the_last_line_is_no_company(tab: Page) -> None:
+    """A blank inline box or a picture hidden from the ear keeps no word company."""
+    blank = '<span style="display: inline-block; width: 120px"></span>'
+    named(tab, f"<p>{row(*FIVE[:4])} {blank} <kbd>↵</kbd></p>", "↵")
+    mark = '<svg aria-hidden="true" width="16" height="16"></svg>'
+    named(tab, f"<p>{row(*FIVE)}{mark}</p>", "alone")
+
+
+def test_words_no_reader_sees_arent_counted(tab: Page) -> None:
+    """Words for the ear alone, or hidden, don't keep the last word company."""
+    ear = '<span class="sr"> and the <b>whole</b> guide</span>'
+    named(tab, f"<p>{row(*FIVE)}{ear}</p>", "alone")
+    hidden = '<span style="visibility: hidden">ghost</span>'
+    named(tab, f"<p>{row(*FIVE)} {hidden}</p>", "alone")
+
+
+def test_a_block_a_nav_holds_or_kept_to_its_own_breaks_isnt_judged(tab: Page) -> None:
+    """A nav's words, and words keeping their own line breaks, aren't the reader's to balance."""
+    assert probed(tab, f"<nav><p>{row(*FIVE)}</p></nav>") == []
+    assert probed(tab, '<p style="white-space: pre-line">Four words sit here\nalone</p>') == []

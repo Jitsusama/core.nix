@@ -40,12 +40,14 @@ through axe-core and its own console.
    beside it: no text under 12 px on screen, a drawing's label under 12 px
    only where it's marked `data-enlarges` and a zoom, hover or focus shows
    it at 12 px or more, nothing under 9 px. Run `orphans.js` beside it, at
-   each width: no paragraph, heading or list item of four words or more
-   ending on a line of one word, code and the stop after it counting as
-   one. Run `words.js` too: every word at 4.5:1 or more on the ground
-   painted under it, 3:1 at 24 px or 18.66 px bold, with any opacity it
-   sits in faded as the browser fades it, a placeholder and a style's words
-   counted too (WCAG 1.4.3), so axe's cases left to a person are measured.
+   each width once `document.fonts.ready` settles, since its lines move
+   with the face: no paragraph, heading or list item ending a run of four
+   words or more, up to a forced break, on a line of one word, code and
+   the stop after it counting as one. Run `words.js` too: every word at
+   4.5:1 or more on the ground painted under it, 3:1 at 24 px or 18.66 px
+   bold, with any opacity it sits in faded as the browser fades it, a
+   placeholder and a style's words counted too (WCAG 1.4.3), so axe's
+   cases left to a person are measured.
    A gradient is measured layer by layer at its worst colour, between its
    stops too, and words on a picture, or through a filter, a blend, a mask,
    a stroke or only a shadow, are named for the person's pass, which reads

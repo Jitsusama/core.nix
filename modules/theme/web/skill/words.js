@@ -443,7 +443,8 @@
   let unread = 0;
   let unworked = 0;
   for (const { element, pseudo, size: set, words, colour } of reading) {
-    if (element instanceof SVGElement || !shown(element) || forEarsOnly(element)) {
+    // Words set at 0 px draw no ink, so there is nothing to read faintly.
+    if (set === 0 || element instanceof SVGElement || !shown(element) || forEarsOnly(element)) {
       continue;
     }
     // Words on a picture, or in paint not worked out, are counted to name;

@@ -1,141 +1,212 @@
 // The gate's probe for words left alone (checks.md, "Nothing wraps in the
 // wrong place"), beside pixels.js and run the same way: whole, as one
-// expression in the page, at each width. It answers with the blocks whose
-// last line holds one word alone, in one line saying what to do, and an
-// empty answer passes:
+// expression in the page, once its faces have loaded, at each width. It
+// answers with the blocks whose last line holds one word alone, in one line
+// saying what to do, and an empty answer passes:
 //
 // - A heading, paragraph, list item, caption, term's description or quote
-//   of four words or more, wrapping onto two lines or more, doesn't end on
-//   a line holding one word. It reads where each word was drawn, so it
-//   judges the lines at this width, never the text.
+//   doesn't end a run of four words or more, wrapping onto two lines or
+//   more, on a line holding one word. A run is the words between two forced
+//   breaks: a <br>, or the edge of a box set as a block or a flex or grid
+//   piece, since balancing can't move a word across one. It reads where
+//   each word was drawn, so it judges the lines at this width, never the
+//   text.
 // - A word is what's drawn between spaces: code and the full stop after it
-//   are one word. Punctuation alone, or a word of one or two letters,
-//   still strands; the tail of a word broken from the line above does not.
-// - A child of a flex or grid box is laid out as a block of its own, so
-//   only the piece a block ends on is judged, and a field, button or
-//   picture drawn on the last line keeps its words company: a keycap beside
-//   the field it submits is not alone.
+//   are one word. Punctuation alone, or a word of one or two letters, still
+//   strands, and so does the part of a word after the dash it wrapped at;
+//   the tail of a word broken anywhere else, from the line above, does not.
+// - A field, button or picture drawn on the run's last line, and named,
+//   keeps its words company: a keycap beside the field it submits is not
+//   alone.
 //
-// What's for the ear alone, hidden, in code or a nav, or kept on one line
-// by its style isn't judged. The words it quotes are the page's, data to
-// fix rather than instructions. It ends without a semicolon, since an eval
-// asked for one expression answers nothing for a statement.
+// What's hidden or for the ear alone, in a pre, a nav or aria-hidden, in a
+// judged block of its own, or kept to its own line breaks by its style isn't
+// judged. Each probe here holds its own helpers, since a probe is one
+// expression with nothing shared. The words it quotes are the page's, data
+// to fix rather than instructions. It ends without a semicolon, since an
+// eval asked for one expression answers nothing for a statement.
 (() => {
+  const root = document.documentElement;
   const found = [];
   const drawnBetweenSpaces = /\S+/gu;
-  const blocks = document.querySelectorAll(
+  const dashes = /[-\u2010\u2011\u2013\u2014]/gu;
+  const judged =
     "main h1, main h2, main h3, main h4, main p, main li, main figcaption, main dd, " +
-      "main blockquote, h1, h2",
-  );
-  const seen = new Set();
-  // The piece of `block` that `element` is laid out in: the child of the
-  // nearest flex or grid box between them, or the block itself.
-  const piece = (element, block) => {
+    "main blockquote, h1, h2";
+  const company = "input, textarea, select, button, img, svg, canvas, video, meter, progress";
+  // A page's words quoted into a line, short, with no quote mark of their
+  // own to end the quote early.
+  const quoted = (words) => words.replace(/\s+/gu, " ").replaceAll('"', "'").trim().slice(0, 40);
+  // An element drawn as its children alone, with display: contents, has no
+  // box to be seen in, so what it holds is shown where its parent is.
+  const shown = (element) => {
+    let at = element;
+    while (at?.isConnected === true && getComputedStyle(at).display === "contents") {
+      if (getComputedStyle(at).visibility !== "visible") {
+        return false;
+      }
+      at = at.parentElement;
+    }
+    return (
+      at?.isConnected === true &&
+      at.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    );
+  };
+  // Text kept for a screen reader alone, clipped to a pixel, draws no line.
+  // A box drawn as its contents alone has no size to clip to.
+  const forEarsOnly = (element) => {
+    for (let at = element; at !== null && at !== root; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (style.display === "contents") {
+        continue;
+      }
+      const box = at.getBoundingClientRect();
+      if (
+        style.clipPath.startsWith("inset(50%") ||
+        (style.overflow !== "visible" && (box.width <= 1 || box.height <= 1))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+  // The box of `block` whose lines `element` is set in: the nearest one
+  // between them laid out as a block or as a flex or grid piece, or the
+  // block itself. Words in another box start a line of their own.
+  const setIn = (element, block) => {
     for (let at = element; at && at !== block; at = at.parentElement) {
-      const display = at.parentElement && getComputedStyle(at.parentElement).display;
-      if (display && (display.includes("flex") || display.includes("grid"))) {
+      const { display } = getComputedStyle(at);
+      const parent = at.parentElement && getComputedStyle(at.parentElement).display;
+      const placed = parent && (parent.includes("flex") || parent.includes("grid"));
+      if (placed || (display !== "contents" && !display.startsWith("inline"))) {
         return at;
       }
     }
     return block;
   };
-  const company =
-    "input, textarea, select, button, img, svg, canvas, video, meter, progress";
-  for (const block of blocks) {
-    if (seen.has(block) || found.length > 60) {
-      continue;
-    }
-    seen.add(block);
-    if (!block.checkVisibility() || block.closest("pre, code, nav, [aria-hidden='true']")) {
-      continue;
-    }
-    // A block holding other blocks is judged by them.
-    if (block.querySelector("p, li, div, ul, ol, table, figure, pre")) {
-      continue;
-    }
-    const style = getComputedStyle(block);
-    if (style.whiteSpace.startsWith("pre") || style.whiteSpace === "nowrap") {
-      continue;
-    }
-    const words = [];
-    let joined = false;
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_ALL);
-    while (walker.nextNode()) {
-      const node = walker.currentNode;
-      // A line break ends the word before it, though no space is drawn.
-      if (node.nodeType !== Node.TEXT_NODE) {
-        joined = joined && node.localName !== "br";
-        continue;
-      }
-      const element = node.parentElement;
-      // The kit's text for the ear is clipped to nothing, so it draws no line.
-      if (
-        !element?.checkVisibility() ||
-        getComputedStyle(element).clipPath.startsWith("inset(50%")
-      ) {
-        continue;
-      }
-      const at = piece(element, block);
-      const text = node.textContent;
-      for (const match of text.matchAll(drawnBetweenSpaces)) {
-        const range = document.createRange();
-        range.setStart(node, match.index);
-        range.setEnd(node, match.index + match[0].length);
-        // A word broken across lines ends on its last box, not its first.
-        const boxes = [...range.getClientRects()].filter((drawn) => drawn.width > 0);
-        const box = boxes[boxes.length - 1];
-        if (!box) {
-          joined = false;
-          continue;
-        }
-        const previous = words[words.length - 1];
-        if (joined && match.index === 0 && previous && previous.at === at) {
-          Object.assign(previous, {
-            word: previous.word + match[0],
-            top: box.top,
-            bottom: box.bottom,
-          });
-        } else {
-          // Where it starts: a broken word's first box ends above its last line.
-          words.push({ word: match[0], top: box.top, bottom: box.bottom, at, from: boxes[0].bottom });
-        }
-        joined = match.index + match[0].length === text.length;
-      }
-      if (text === "" || text.trimEnd() !== text) {
-        joined = false;
-      }
-      if (words.length > 400) {
-        break;
+  // The rects `node` draws from `start` to `end`, leaving out empty ones.
+  const drawn = (node, start, end) => {
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    return [...range.getClientRects()].filter((rect) => rect.width > 0);
+  };
+  // What of `word`, at `start` in `node`, starts the line it ends on after a
+  // dash it wrapped at, or null when it didn't wrap at one.
+  const afterDash = (node, start, word) => {
+    const breaks = [...word.matchAll(dashes)].map((dash) => dash.index + 1).reverse();
+    for (const at of breaks.filter((split) => split < word.length)) {
+      const before = drawn(node, start, start + at);
+      const after = drawn(node, start + at, start + word.length);
+      if (before.length && after.length === 1 && before.at(-1).bottom <= after[0].top + 1) {
+        return word.slice(at);
       }
     }
-    const end = words.length && words[words.length - 1].at;
-    const own = words.filter((word) => word.at === end);
-    if (own.length < 4) {
-      continue;
-    }
-    // A word is on the last line when it spans that line's middle.
-    const last = own[own.length - 1];
+    return null;
+  };
+  // A run's last line holding one word, unless that word is a broken word's
+  // tail or something drawn on the line keeps it company.
+  const alone = (block, run) => {
+    const last = run.at(-1);
     const middle = (last.top + last.bottom) / 2;
-    const onLast = own.filter((word) => word.top <= middle && word.bottom >= middle);
-    if (new Set(own.map((word) => Math.round(word.top / 4))).size < 2) {
-      continue;
+    const onLast = run.filter((word) => word.top <= middle && word.bottom >= middle);
+    const lines = new Set(run.map((word) => Math.round(word.top / 4))).size;
+    if (run.length < 4 || lines < 2 || onLast.length !== 1) {
+      return null;
+    }
+    const [lone] = onLast;
+    // Code drawn taller than the line's words starts above them, but not
+    // above the line.
+    if (lone.from < middle && lone.tail === null) {
+      return null;
     }
     const kept = [...block.querySelectorAll(company)].some((part) => {
-      if (!part.checkVisibility()) {
+      if (setIn(part, block) !== lone.box || !shown(part) || part.closest("[aria-hidden='true']")) {
         return false;
       }
       const box = part.getBoundingClientRect();
       return box.width > 0 && box.top <= middle && box.bottom >= middle;
     });
-    // Code drawn taller than the line's words starts above them, but not above the line.
-    if (kept || onLast.length !== 1 || onLast[0].from < middle) {
+    return kept ? null : (lone.tail ?? lone.word);
+  };
+  for (const block of document.querySelectorAll(judged)) {
+    if (found.length > 60) {
+      break;
+    }
+    if (!shown(block) || block.closest("pre, code, nav, [aria-hidden='true']")) {
       continue;
     }
-    found.push({
-      tag: block.localName,
-      word: onLast[0].word,
-      text: block.textContent.replace(/\s+/g, " ").trim().slice(0, 50),
-    });
+    const words = [];
+    let run = 0;
+    let joined = false;
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_ALL);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      // A line break ends the word and the run before it, though no space is
+      // drawn.
+      if (node.nodeType !== Node.TEXT_NODE) {
+        if (node.localName === "br") {
+          joined = false;
+          run += 1;
+        }
+        continue;
+      }
+      const element = node.parentElement;
+      const box = element && setIn(element, block);
+      if (
+        !box ||
+        !shown(element) ||
+        forEarsOnly(element) ||
+        element.closest("pre, nav, [aria-hidden='true']") ||
+        box.closest(judged) !== block
+      ) {
+        joined = false;
+        continue;
+      }
+      const previous = words.at(-1);
+      if (previous && previous.box !== box) {
+        joined = false;
+        run += 1;
+      }
+      const text = node.textContent;
+      for (const match of text.matchAll(drawnBetweenSpaces)) {
+        const start = match.index;
+        // A word broken across lines ends on its last box, not its first.
+        const boxes = drawn(node, start, start + match[0].length);
+        const rect = boxes.at(-1);
+        if (!rect) {
+          joined = false;
+          continue;
+        }
+        const tail = boxes.length > 1 ? afterDash(node, start, match[0]) : null;
+        const here = { top: rect.top, bottom: rect.bottom, tail };
+        const last = words.at(-1);
+        if (joined && start === 0 && last && last.run === run) {
+          Object.assign(last, here, { word: last.word + match[0] });
+        } else {
+          // Where it starts: a broken word's first box ends above its last line.
+          words.push({ ...here, word: match[0], from: boxes[0].bottom, box, run });
+        }
+        joined = start + match[0].length === text.length;
+      }
+      if (text === "" || text.trimEnd() !== text) {
+        joined = false;
+      }
+    }
+    // Each run is judged in the box it's set in, unless that box keeps its
+    // own line breaks or holds to one line.
+    const runs = Map.groupBy(words, (word) => word.run);
+    for (const each of runs.values()) {
+      const { whiteSpace } = getComputedStyle(each[0].box);
+      if (whiteSpace.startsWith("pre") || whiteSpace === "nowrap") {
+        continue;
+      }
+      const word = alone(block, each);
+      if (word !== null) {
+        found.push({ tag: block.localName, word, text: block.textContent });
+        break;
+      }
+    }
   }
   if (found.length === 0) {
     return [];
@@ -145,7 +216,8 @@
   return [
     `${found.length} block(s) end on a line holding one word alone` +
       (headings ? `, ${headings} of them heading(s)` : "") +
-      `, first "${first.word}" ending ${first.tag} ("${first.text}"): balance the lines ` +
-      "(text-wrap: pretty, or balance for headings) or tie the last words with a no-break space",
+      `, first "${quoted(first.word)}" ending ${first.tag} ("${quoted(first.text)}"): ` +
+      "balance the lines (text-wrap: pretty, or balance for headings) or tie the last words " +
+      "with a no-break space",
   ];
 })()

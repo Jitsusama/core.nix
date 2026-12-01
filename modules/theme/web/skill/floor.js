@@ -128,12 +128,13 @@
     if (!shown(element) || forEarsOnly(element)) {
       continue;
     }
-    const size = onScreen(element, set);
-    // Text at 0 px on screen draws nothing, so there is nothing to read: a
-    // separator hidden that way is not small text.
-    if (!(size > 0)) {
+    // Text set at 0 px draws nothing, so there is nothing to read: a
+    // separator hidden that way is not small text. Text scaled to nothing
+    // is still read, since a hover or focus may scale it back.
+    if (set === 0) {
       continue;
     }
+    const size = onScreen(element, set);
     const enlarges = element.closest("svg [data-enlarges], svg[data-enlarges]") !== null;
     const bar = enlarges ? least : floor;
     // A hundredth of a pixel covers a scale's float, and no more: 11.76 px,
