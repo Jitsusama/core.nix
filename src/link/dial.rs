@@ -690,7 +690,12 @@ mod tests {
         // Told to wait on its words not at all, it ends with its program,
         // though its child holds the pipes open, and what it said is still
         // said.
-        let released = way.release_within(Duration::ZERO).await;
+        let released = tokio::time::timeout(
+            Duration::from_secs(60),
+            way.release_within(Duration::ZERO),
+        )
+        .await
+        .expect("the release ended with its program, not its child");
         assert!(
             released.is_ok(),
             "it ended as its program did: {released:?}"

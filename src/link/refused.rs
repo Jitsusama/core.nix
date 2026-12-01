@@ -435,14 +435,40 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_gone_past_the_most_of_a_line_is_only_quoted() {
-        let mut padded = vec![b'x'; LINE_MOST];
-        padded.extend_from_slice(b"mycelium-gone: wren-1 no longer exists\n");
+    async fn a_gone_past_the_most_of_a_line_is_cut_away() {
+        // Padded to the most kept, and to the most read at once, so the
+        // words start where a piece of the line would.
+        let mut padded = Vec::new();
+        for pad in [LINE_MOST, LINE_READ] {
+            padded.extend_from_slice(&vec![b'x'; pad]);
+            padded.extend_from_slice(b"mycelium-gone: wren-1 no longer exists\n");
+        }
 
         assert_eq!(
             turned_away(&padded[..]).await,
             None,
             "words past the most of a line aren't the start of one"
+        );
+        let cut = format!("{} (cut)", "x".repeat(LINE_MOST));
+        assert_eq!(
+            crate::lines::said(),
+            [cut.clone(), cut],
+            "and each line is said once, cut"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cut_keeps_bytes_before_it_that_were_never_a_character() {
+        let mut cut = b"banner \xff".to_vec();
+        cut.extend_from_slice(&[b'a'; LINE_MOST]);
+        cut.push(b'\n');
+
+        assert_eq!(turned_away(&cut[..]).await, None, "nothing refused");
+
+        assert_eq!(
+            crate::lines::said(),
+            [format!("banner \u{fffd}{} (cut)", "a".repeat(LINE_MOST - 8))],
+            "a byte that was never a character is replaced, not cut at"
         );
     }
 
