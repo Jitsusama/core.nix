@@ -722,12 +722,13 @@ in
     '';
 
   # The kit's mono is a Modified Version of Monaspace, whose licence
-  # reserves Monaspace and its five subfamilies' names (its LICENSE's first
-  # line), so both of the kit's cuts are read back: each is named Site Mono
-  # and spells none of the six outside the copyright, makers, description
-  # and licence, in any case. A rename that would leave one behind, here
-  # a subfamily renamed without its family, is refused, as are a rename
-  # of a family the font isn't and a rename written without its new name.
+  # reserves Monaspace and its five subfamilies' names (web/reserved-mono.nix),
+  # so both of the kit's cuts are read back: each is named Site Mono and
+  # spells none of the six outside the copyright, makers, description and
+  # licence, in any case, and its sheet names no face by one. On Neon, as a
+  # fixture: a cut renamed keeps those records as released, a read-back
+  # refuses the face as released, and a rename that would leave a name
+  # behind is refused, as are the cut's other faults, each by its message.
   the-web-kit-names-no-reserved-face =
     let
       kit = (account workstation).xdg.dataFile."jitsusama/web".source;
@@ -739,7 +740,7 @@ in
     in
     pkgs.runCommandLocal "the-web-kit-names-no-reserved-face" { } ''
       $BASH ${./the-web-kit-names-no-reserved-face.sh} ${python}/bin/python3 ${./web/fonts.py} \
-        ${kit} ${lib.escapeShellArg neon} Monaspace,Argon,Krypton,Neon,Radon,Xenon
+        ${kit} ${lib.escapeShellArg neon} ${lib.concatStringsSep "," (import ./web/reserved-mono.nix)}
       touch $out
     '';
 }

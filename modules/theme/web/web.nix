@@ -226,14 +226,7 @@ let
   # licence records stay as released (fonts.py). The files keep their
   # monaspace.woff2 paths, which name no font to a reader.
   cutMono = "Site Mono";
-  reservedMono = lib.concatStringsSep "," [
-    "Monaspace"
-    "Argon"
-    "Krypton"
-    "Neon"
-    "Radon"
-    "Xenon"
-  ];
+  reservedMono = lib.concatStringsSep "," (import ./reserved-mono.nix);
 
   # Latin, its punctuation, and the arrows, boxes, shapes and checks marks and
   # tables draw with.

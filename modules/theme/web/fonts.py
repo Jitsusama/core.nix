@@ -48,7 +48,7 @@ def still_named(font: TTFont, reserved: list[str]) -> list[str]:
     """Each record outside the kept ones that spells a reserved word, in any case."""
     return sorted(
         {
-            f"{record.nameID} ({word})"
+            f"{record.nameID} {record.toUnicode()!r} ({word})"
             for record in font["name"].names
             if record.nameID not in KEPT
             for word in reserved
@@ -83,7 +83,7 @@ def renamed(font: TTFont, old: str, new: str, reserved: list[str], source: str) 
         sys.exit(f"{source}: still names a reserved word in name records {', '.join(left)}")
 
 
-def pinned(axes: list[str]) -> dict[str, float]:
+def pinned(axes: list[str], source: str) -> dict[str, float]:
     """Read the axes to pin, each written as tag=value."""
     location = {}
     for axis in axes:
@@ -91,7 +91,7 @@ def pinned(axes: list[str]) -> dict[str, float]:
         try:
             location[tag] = float(value)
         except ValueError:
-            sys.exit(f"an axis is written tag=value, not {axis!r}")
+            sys.exit(f"{source}: an axis is written tag=value, not {axis!r}")
     return location
 
 
@@ -100,7 +100,7 @@ def names(source: str, expected: str, reserved: str) -> None:
     font = TTFont(source)
     if expected not in family(font):
         sys.exit(f"{source}: its family is {family(font)!r}, not {expected!r}")
-    left = still_named(font, reserved.split(","))
+    left = still_named(font, [word for word in reserved.split(",") if word])
     if left:
         sys.exit(f"{source}: still names a reserved word in name records {', '.join(left)}")
 
@@ -128,7 +128,7 @@ def main() -> None:
     ]
     axes = [arg for arg in rest if not arg.startswith(("--rename=", "--reserved="))]
     for rename in renames:
-        if rename.count("=") != 1 or rename.startswith("=") or rename.endswith("="):
+        if rename.count("=") != 1 or not all(side.strip() for side in rename.split("=")):
             sys.exit(f"{source}: a rename is written --rename=OLD=NEW, not --rename={rename}")
     if reserved and not renames:
         sys.exit(f"{source}: reserved names are given, but no rename to replace them")
@@ -139,7 +139,7 @@ def main() -> None:
     # Read whole, not as each table is asked for: Fraunces' variations, read
     # lazily, lose glyphs the cut keeps.
     font: TTFont = subset.load_font(source, options, lazy=False)
-    location = pinned(axes)
+    location = pinned(axes, source)
     if location:
         tags = {axis.axisTag for axis in font["fvar"].axes}
         if not set(location) <= tags:
