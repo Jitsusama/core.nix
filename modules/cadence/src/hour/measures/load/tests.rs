@@ -115,7 +115,7 @@ fn the_machine_loaded_by_the_agents_alone_is_no_line_past() {
         drive.behind,
         [
             "60 of 60 minutes busy enough to tell, 1000 reads or more",
-            "slowest 0.8 ms a read"
+            "0 slow, slowest 0.8 ms a read"
         ],
         "the drive's minutes weren't said"
     );
@@ -380,17 +380,74 @@ fn a_busy_minute_reading_over_3_ms_is_slow_and_a_quiet_one_is_no_witness() {
     });
     let [_, _, drive] = lines(&text);
     assert_eq!(
-        drive.now, 3.0,
-        "the slow minutes were miscounted: {drive:?}"
+        drive.now,
+        3.0 / 59.0 * 100.0,
+        "the slow minutes' share of the busy ones was miscounted: {drive:?}"
     );
-    assert_eq!(drive.past(), Some(0.5), "3 slow minutes weren't past 2");
+    assert!(drive.past().is_some(), "3 slow of 59 busy weren't past 5%");
     assert_eq!(
         drive.behind,
         [
             "59 of 60 minutes busy enough to tell, 1000 reads or more",
-            "slowest 4 ms a read"
+            "3 slow, slowest 4 ms a read"
         ],
-        "the drive's busy minutes or its slowest weren't said"
+        "the drive's busy and slow minutes or its slowest weren't said"
+    );
+}
+
+/// The drive over an hour with `busy` minutes busy enough to tell, the
+/// first `slow` of them reading at 4 ms, and the rest of the hour quiet.
+fn drive_over(busy: i64, slow: i64) -> Measure {
+    let text = hour(60, |minute| {
+        let room = if minute < slow {
+            Room {
+                read_ms: 4_800,
+                ..ROOMY
+            }
+        } else if minute < busy {
+            ROOMY
+        } else {
+            Room {
+                reads: 100,
+                read_ms: 80,
+                ..ROOMY
+            }
+        };
+        (QUIET.to_vec(), Some(room))
+    });
+    let [_, _, drive] = lines(&text);
+    drive
+}
+
+#[test]
+fn the_drive_is_past_when_over_a_twentieth_of_its_busy_minutes_and_two_are_slow() {
+    // 16V6F4's cases, 30 November: over 60 busy minutes 3 slow stay
+    // within and 4 are past; two slow of two busy are past; a single slow
+    // minute never is, however few were busy.
+    for (busy, slow, past) in [(60, 3, false), (60, 4, true), (2, 2, true), (2, 1, false)] {
+        let drive = drive_over(busy, slow);
+        assert_eq!(
+            drive.past().is_some(),
+            past,
+            "{slow} slow of {busy} busy judged wrongly: {drive:?}"
+        );
+    }
+    let lone = drive_over(1, 1);
+    assert_eq!(
+        (lone.now, lone.past()),
+        (0.0, None),
+        "one slow minute of one busy was counted: {lone:?}"
+    );
+    assert!(
+        lone.behind
+            .iter()
+            .any(|line| line == "one slow minute alone is never counted"),
+        "the card didn't say why the slow minute went uncounted: {lone:?}"
+    );
+    assert_eq!(
+        drive_over(60, 0).behind.len(),
+        2,
+        "an hour with no slow minute said one went uncounted"
     );
 }
 
