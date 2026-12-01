@@ -31,7 +31,8 @@
 let
   cfg = config.jitsusama.code-health;
   package = pkgs.callPackage ./package.nix { };
-  # A target, note or owner as its flag takes it, NAME/MEASURE=VALUE.
+  # A target, its day, a note or an owner as its flag takes it,
+  # NAME/MEASURE=VALUE.
   byMeasure =
     flag: name: values:
     lib.concatLists (
@@ -44,6 +45,7 @@ let
     lib.mapAttrsToList (
       name: repo:
       byMeasure "--target" name repo.targets
+      ++ byMeasure "--set-on" name repo.setOn
       # systemd expands a % or $ in ExecStart, which a note's prose may hold.
       ++ byMeasure "--note" name (
         lib.mapAttrs (_: lib.replaceStrings [ "%" "$" ] [ "%%" "$$" ]) repo.notes
@@ -100,6 +102,14 @@ in
               long-files = 0;
             };
             description = "The most each measure should be, by its name; a measure left out is unjudged.";
+          };
+          setOn = lib.mkOption {
+            type = lib.types.attrsOf (lib.types.strMatching "[0-9]{4}-[0-9]{2}-[0-9]{2}");
+            default = { };
+            example = {
+              suppressions = "2026-11-30";
+            };
+            description = "The day a measure's target was set, by its name, as YYYY-MM-DD, so the day records before it don't lower it: a target raised to a figure ruled on is held there, not read as past for the week before it. A measure named here needs a target.";
           };
           notes = lib.mkOption {
             # No control character nor backslash, since systemd unescapes a

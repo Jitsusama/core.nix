@@ -94,7 +94,8 @@
   # cadence's hourly read holds each measure against the target and owner
   # a machine sets, so code-health reads each hour and is handed both: a
   # repository's owner, a measure's own owner, and each target, with the
-  # note saying why, its % and $ doubled, as systemd expands them in
+  # day it was set and the note saying why, its % and $ doubled, as
+  # systemd expands them in
   # ExecStart. A note holding a backslash, a line feed or a carriage return
   # is refused when the machine is built, as systemd would unescape the one
   # and end the line at the others, and code-health would stop for every
@@ -111,6 +112,7 @@
                 jitsusama.code-health.repos.some = {
                   checkout = "/home/someone/src/some";
                   targets.long-files = 3;
+                  setOn.long-files = "2026-11-30";
                   notes.long-files = note;
                   owner = "someone";
                   owners.suppressions = "another";
@@ -137,6 +139,10 @@
         && handed [
           "--target"
           "some/long-files=3"
+        ]
+        && handed [
+          "--set-on"
+          "some/long-files=2026-11-30"
         ]
         && handed [
           "--note"
