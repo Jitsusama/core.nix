@@ -2029,6 +2029,15 @@ async fn keep_linked(
         // only one that brought none up refuses: once one did, what is
         // said may be the far machine's own words, quoting anything.
         let unheard = matches!(&ended, Err(error) if link::closed_unheard(error));
+        if let Some(refused::Said::TurnedAway(why)) = &said
+            && !unheard
+        {
+            eprintln!(
+                "{} said it turned this machine away ({why}), but its link came up, \
+                 so that was said there and it is dialled again",
+                dial.describe()
+            );
+        }
         if let Some(refused::Said::TurnedAway(why)) = said.as_ref().filter(|_| unheard) {
             eprintln!(
                 "{} turned this machine away ({why}), so it isn't dialled again {}",
@@ -14497,14 +14506,14 @@ mod tests {
     /// A way in whose program says `said` each time, by default that its
     /// machine is gone, after the far end said something of its own where
     /// `came_up`.
-    struct Gone {
+    struct Saying {
         dialled: mpsc::UnboundedSender<tokio::time::Instant>,
         came_up: bool,
         said: refused::Said,
     }
 
-    impl Gone {
-        fn new(dialled: mpsc::UnboundedSender<tokio::time::Instant>, came_up: bool) -> Self {
+    impl Saying {
+        fn gone(dialled: mpsc::UnboundedSender<tokio::time::Instant>, came_up: bool) -> Self {
             Self {
                 dialled,
                 came_up,
@@ -14513,7 +14522,7 @@ mod tests {
         }
     }
 
-    impl Dial for Gone {
+    impl Dial for Saying {
         fn describe(&self) -> String {
             "a way in to a machine gone".to_owned()
         }
@@ -14584,7 +14593,7 @@ mod tests {
             machine: "skiff".to_owned(),
         };
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(Gone::new(dialled, false)),
+            Arc::new(Saying::gone(dialled, false)),
             Memory::default(),
             membership,
             (None, starting, Refusals::default()),
@@ -14611,7 +14620,7 @@ mod tests {
         };
         let store = Memory::default();
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(Gone::new(dialled, true)),
+            Arc::new(Saying::gone(dialled, true)),
             store.clone(),
             membership,
             (None, starting, Refusals::default()),
@@ -14645,9 +14654,9 @@ mod tests {
         };
         let store = Memory::default();
         // The far node, once up, quotes words a refusal is known by.
-        let dial = Gone {
+        let dial = Saying {
             said: refused::Said::TurnedAway("plans/Permission denied (x).md".to_owned()),
-            ..Gone::new(dialled, true)
+            ..Saying::gone(dialled, true)
         };
         let words = dial.there(&[]);
         let keeping = tokio::spawn(keep_linked(

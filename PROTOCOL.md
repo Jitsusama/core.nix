@@ -667,9 +667,11 @@ Three seams shape a link:
   program keeps its own pace. An end over SSH has 30 seconds to say
   hello, but a program's is waited on as long as the program runs,
   since it may first make the machine and put the far end there, and
-  it ends when it can't. Its error output is passed on, and a line
-  saying the other end "turned this machine away" is taken as a refused
-  SSH key is. A line starting `mycelium-gone:`, from a program whose
+  it ends when it can't. Its error output is passed on, escaped, and a
+  line saying the other end "turned this machine away" is taken as a
+  refused SSH key is, only where no link came up: SSH refuses a key,
+  naming in brackets the ways in it would take, before any link. A line
+  starting `mycelium-gone:`, from a program whose
   far end closed without saying hello, whether or not it had taken
   ours, says the machine no longer exists, as one its provider took
   back: a machine the node made leaves the realm's machines at once

@@ -27,11 +27,36 @@ pub const LOOK_EVERY: Duration = Duration::from_secs(60);
 /// doesn't match what this machine knows, or too many keys tried. A
 /// provider's program says it in mycelium's own words.
 const TURNED_AWAY: [&str; 4] = [
-    "Permission denied (",
+    DENIED,
     "Host key verification failed",
     "Too many authentication failures",
     "turned this machine away",
 ];
+
+/// What SSH says of a key the other machine doesn't take, before the
+/// ways in it would take, in brackets.
+const DENIED: &str = "Permission denied (";
+
+/// Whether `line` says the other machine turned this one away. SSH names
+/// the ways in it would take after [`DENIED`], as `(publickey,password)`;
+/// anything else in the brackets, as an error's `(os error 13)`, isn't
+/// SSH refusing a key.
+fn refuses(line: &str) -> bool {
+    TURNED_AWAY.iter().any(|away| match line.split_once(away) {
+        Some((_, rest)) if *away == DENIED => rest
+            .split_once(')')
+            .is_some_and(|(ways, _)| !ways.is_empty() && ways.chars().all(names_a_way)),
+        Some(_) => true,
+        None => false,
+    })
+}
+
+/// Whether `c` may stand in the name of a way in SSH says it would take,
+/// as `publickey`, `keyboard-interactive` or `gssapi-with-mic`, or the
+/// commas between them.
+fn names_a_way(c: char) -> bool {
+    c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | ',' | '@' | '.')
+}
 
 /// What a provider's program says, on its error output, when the machine
 /// it links to no longer exists, as a cloud machine its provider took
@@ -148,7 +173,7 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         // own; the line is matched as it came.
         let escaped = crate::declared::controls_escaped(&line);
         eprintln!("{escaped}");
-        if refused.is_none() && TURNED_AWAY.iter().any(|away| line.contains(away)) {
+        if refused.is_none() && refuses(&line) {
             refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
             gone = Some(escaped);
@@ -196,9 +221,9 @@ mod tests {
     #[tokio::test]
     async fn what_was_said_comes_back_escaped() {
         assert_eq!(
-            turned_away("joel@kestrel: Permission denied (\u{202e}key\r).\n".as_bytes()).await,
+            turned_away("joel@kes\u{202e}trel\r: Permission denied (publickey).\n".as_bytes()).await,
             Some(Said::TurnedAway(
-                "joel@kestrel: Permission denied (\\u{202e}key\\r).".to_owned()
+                "joel@kes\\u{202e}trel\\r: Permission denied (publickey).".to_owned()
             )),
             "a refusal, which the node says and keeps, can't turn a line"
         );
