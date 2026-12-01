@@ -6479,15 +6479,21 @@ mod tests {
         // The Mac says it again naming another session, which no store
         // takes, so what it said before is no longer its word. A change
         // of what it says alone waits on its pace, while a new session
-        // goes at once; with a lease moved too it goes at once, before
-        // the later one, so skiff has heard it once the later one is here.
+        // goes at once, so once the later one is here every reading the
+        // Mac makes after holds the session astray.
         kestrel.start_here("moved", json!({"session": "astray"}), true);
+        kestrel.start_here("zz-later", json!({"session": "zz-later"}), true);
+        until(&skiff, |store| holds(store, "zz-later")).await;
+        // A lease moved then sends it at once, before the last one, and
+        // as astray, since no reading since holds it otherwise. Moved in
+        // the same breath as what it says, a reading made before both
+        // could go with the lease read after it, and the old word with it.
         kestrel.hold_here(
             "moved",
             json!({"session": "moved", "leases": [{"kind": "change", "subject": "astray"}]}),
         );
-        kestrel.start_here("zz-later", json!({"session": "zz-later"}), true);
-        until(&skiff, |store| holds(store, "zz-later")).await;
+        kestrel.start_here("zz-last", json!({"session": "zz-last"}), true);
+        until(&skiff, |store| holds(store, "zz-last")).await;
         skiff.start_here("moved", json!({"session": "moved"}), false);
         skiff.start_here("zz-here", json!({"session": "zz-here"}), true);
         until(&kestrel, |store| holds(store, "zz-here")).await;
