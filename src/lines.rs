@@ -67,4 +67,27 @@ mod tests {
     fn a_line_said_to_a_log_gone_away_goes_on() {
         super::said_to(&mut Gone, "from tern");
     }
+
+    /// A log that keeps each write apart, as the journal reads what
+    /// processes sharing a stderr wrote between them.
+    #[derive(Default)]
+    struct Writes(Vec<Vec<u8>>);
+
+    impl io::Write for Writes {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.push(bytes.to_vec());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_line_said_reaches_the_log_in_one_write() {
+        let mut log = Writes::default();
+        super::said_to(&mut log, "from tern");
+        assert_eq!(log.0, [b"from tern\n"], "another's words can't land mid-line");
+    }
 }
