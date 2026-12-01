@@ -17,7 +17,9 @@
 # and a second finds it and points the link back at what `mycelium.was`
 # names, or takes the link away where that names no build, leaving
 # `links/mycelium.pointed-back` naming the build it pointed back from for
-# the node it starts to say. It tells the node so with
+# the node it starts to say. Where it can't move the link, the trial
+# stands, so the next start points back again, and this one runs what it
+# would have gone back to. It tells the node so with
 # MYCELIUM_START_COUNTED, gives it its own build as MYCELIUM_OWN_BUILD
 # and the key as MYCELIUM_TAKE_KEY; a build from before takes ignores all
 # three, and a newer one starts itself again with each as its flag.
@@ -83,32 +85,49 @@ couldnt() {
 }
 
 counted=1
+# Where a point-back couldn't move the link, this start runs what it
+# would have gone back to all the same.
+run_back=
 if [ -L "$links/mycelium.was" ]; then
 	if [ -e "$links/mycelium.started" ]; then
 		from=$(names "$link")
 		was=$(names "$links/mycelium.was")
+		# Said before the link moves, so a point-back cut short after it
+		# moved has already named the build it pointed back from.
+		if [ -n "$from" ] && [ "$from" != "$was" ]; then
+			ln -sfn -- "$from" "$links/mycelium.pointed-back" ||
+				couldnt "say the build it points back from"
+		fi
+		back=1
 		# A build is a folder with an executable bin/mycelium in it.
 		if [ "$was" != none ] && [ -n "$was" ] && [ -x "$was/bin/mycelium" ]; then
 			# By a sibling moved over it, so nothing reads a link half made.
 			{
 				ln -sfn -- "$was" "$links/.mycelium.new" &&
 					mv -fT -- "$links/.mycelium.new" "$link"
-			} || couldnt "point the link back at $was"
+			} || back=0
+			run_back=$was
 		else
-			rm -f -- "$link" || couldnt "take the link away"
+			rm -f -- "$link" || back=0
+			run_back=$own
+			# mycelium.before roots the build gone back to, so it goes only
+			# where there is none, as the node's own point-back does.
+			rm -f -- "$links/mycelium.before" || couldnt "let go of the root before"
 		fi
-		rm -f -- "$links/mycelium.before" "$links/mycelium.was" "$links/mycelium.started" ||
-			couldnt "end the trial's files"
-		# A point-back redone after one cut short finds the link already
-		# back, and the build it pointed back from already named.
-		if [ -n "$from" ] && [ "$from" != "$was" ]; then
-			ln -sfn -- "$from" "$links/mycelium.pointed-back" ||
-				couldnt "say the build it pointed back from"
-			echo "starts-its-link: a build on trial started twice, so the link points back from $from" >&2
-		elif [ -n "$from" ]; then
-			echo "starts-its-link: a point-back cut short is ended; the link already names $from" >&2
+		if [ "$back" = 0 ]; then
+			# The trial stands, so the next start points back again.
+			couldnt "point the link back from ${from:-no link}, so its trial stands and this start runs $run_back"
 		else
-			echo "starts-its-link: a build on trial started twice with no link, so its trial ends" >&2
+			run_back=
+			rm -f -- "$links/mycelium.was" "$links/mycelium.started" ||
+				couldnt "end the trial's files"
+			if [ -n "$from" ] && [ "$from" != "$was" ]; then
+				echo "starts-its-link: a build on trial started twice, so the link points back from $from" >&2
+			elif [ -n "$from" ]; then
+				echo "starts-its-link: a point-back cut short is ended; the link already names $from" >&2
+			else
+				echo "starts-its-link: a build on trial started twice with no link, so its trial ends" >&2
+			fi
 		fi
 	else
 		: 2>/dev/null >"$links/mycelium.started" || {
@@ -122,7 +141,9 @@ fi
 
 program=$own/bin/mycelium
 named=$(names "$link")
-if [ -n "$named" ] && [ -x "$named/bin/mycelium" ]; then
+if [ -n "$run_back" ]; then
+	program=$run_back/bin/mycelium
+elif [ -n "$named" ] && [ -x "$named/bin/mycelium" ]; then
 	program=$named/bin/mycelium
 fi
 
