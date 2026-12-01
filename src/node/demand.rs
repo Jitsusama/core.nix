@@ -1097,16 +1097,16 @@ mod tests {
             );
         }
         // Read again, it says nothing, which may be a write caught
-        // part-way: what it lifts holds until a read finds it unchanged.
+        // part-way: what it lacks holds until a second read lacks it too.
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
         assert_eq!(
             demand.tainted().keys().collect::<Vec<_>>(),
             ["wren"],
-            "its text changed, so what it lifts waits"
+            "lacking it at one read, what it lifts waits"
         );
         assert!(
             demand.tainted().is_empty(),
-            "read unchanged, it says nothing"
+            "lacking it two reads running, it says nothing"
         );
         std::fs::write(&file, "wren unshown\n").expect("written");
         assert!(!demand.tainted().is_empty(), "what it adds holds at once");
@@ -1208,6 +1208,100 @@ mod tests {
             ["skiff"],
             "lacking it two reads running, it lifts, though the rest changed"
         );
+    }
+
+    // A machine kept by two taints, read as the file was cut between
+    // them, lost the second at once had a taint been judged by machine.
+    #[test]
+    fn a_taint_lifts_by_its_machine_and_key() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("vias-taints");
+        std::fs::write(&file, "osprey unshown\nosprey proof\n").expect("written");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
+        let demand = Demand::of(
+            Given {
+                taints: Some(file.clone()),
+                ..Given::default()
+            },
+            "work",
+        );
+        let keys = || {
+            let mut keys: Vec<String> = demand
+                .tainted()
+                .remove("osprey")
+                .unwrap_or_default()
+                .into_iter()
+                .map(|taint| taint.key)
+                .collect();
+            keys.sort();
+            keys
+        };
+        assert_eq!(keys(), ["proof", "unshown"]);
+
+        std::fs::write(&file, "osprey proof\n").expect("written");
+        assert_eq!(keys(), ["proof", "unshown"], "one read lacks unshown");
+        std::fs::write(&file, "osprey unshown\n").expect("written");
+        assert_eq!(
+            keys(),
+            ["proof", "unshown"],
+            "the next lacks proof, not unshown, so neither has lacked two"
+        );
+        assert_eq!(
+            keys(),
+            ["unshown"],
+            "proof lacking two reads running lifts, and unshown stays"
+        );
+    }
+
+    // Taking the file away lifts its taints, so a folder others may
+    // write let them lift every one, and a link left pointing nowhere
+    // lifted them though nobody took the file away.
+    #[test]
+    fn a_taints_file_gone_lifts_only_from_a_folder_kept_and_by_no_dangling_link() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let tainted_by = |file: &std::path::Path| {
+            std::fs::write(file, "wren unshown\n").expect("written");
+            std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o644)).expect("set");
+            let demand = Demand::of(
+                Given {
+                    taints: Some(file.to_owned()),
+                    ..Given::default()
+                },
+                "work",
+            );
+            assert!(!demand.tainted().is_empty(), "read, it holds wren");
+            demand
+        };
+
+        let shared = tempfile::tempdir().expect("a temporary folder");
+        let file = shared.path().join("vias-taints");
+        let demand = tainted_by(&file);
+        std::fs::set_permissions(shared.path(), std::fs::Permissions::from_mode(0o777))
+            .expect("set");
+        std::fs::remove_file(&file).expect("removed");
+        for _ in 0..3 {
+            assert_eq!(
+                demand.tainted().into_keys().collect::<Vec<_>>(),
+                ["wren"],
+                "gone from a folder anyone may write, it lifts nothing"
+            );
+        }
+
+        let kept = tempfile::tempdir().expect("a temporary folder");
+        let held = kept.path().join("held");
+        let file = kept.path().join("vias-taints");
+        std::os::unix::fs::symlink(&held, &file).expect("linked");
+        // Written through the link, which makes what it points at.
+        let demand = tainted_by(&file);
+        std::fs::remove_file(&held).expect("removed");
+        for _ in 0..3 {
+            assert_eq!(
+                demand.tainted().into_keys().collect::<Vec<_>>(),
+                ["wren"],
+                "a link pointing nowhere is no file taken away"
+            );
+        }
     }
 
     #[test]

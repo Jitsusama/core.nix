@@ -622,6 +622,30 @@ mod tests {
         );
     }
 
+    // A line taken out of a changed file was named afresh by the same
+    // read, so a stopped machine its line was taken from to leave it be
+    // was dialled once more before its link ended.
+    #[test]
+    fn a_line_a_changed_file_lacks_is_not_named_afresh() {
+        fn read(filing: &mut Filing, said: &str) -> Vec<String> {
+            filing.read(said, said.lines().map(str::to_owned))
+        }
+        let mut filing = Filing::default();
+        assert!(read(&mut filing, "tern\nskiff\n").is_empty());
+        let tern = filing.names("tern".to_owned());
+        let skiff = filing.names("skiff".to_owned());
+        let named = skiff.write();
+
+        assert!(read(&mut filing, "tern\n").is_empty());
+        assert!(
+            tern.write() > named,
+            "the line it still has is named afresh"
+        );
+        assert_eq!(skiff.write(), named, "the line it lacks isn't");
+        assert!(read(&mut filing, "tern\nskiff\n").is_empty());
+        assert!(skiff.write() > named, "put back, it is named afresh");
+    }
+
     #[tokio::test]
     async fn a_links_file_that_cant_be_read_takes_nothing_out() {
         use std::os::unix::fs::PermissionsExt as _;
