@@ -811,12 +811,21 @@ fn built_nearby(
                 ran.status
             );
         }
-        // The first that failed says how the whole did.
-        if status == 0 {
-            status = ran.status;
-        }
+        status = worse(status, ran.status);
     }
     (status, left)
+}
+
+/// How a run that so far ends `status` ends once a part ended `part`. The
+/// first that failed says how the whole did, but a part left unsent yields
+/// to one that failed, so a part waiting for its machine never hides
+/// another's failing.
+fn worse(status: i32, part: i32) -> i32 {
+    if status == 0 || (status == there::UNSENT && part != 0) {
+        part
+    } else {
+        status
+    }
 }
 
 /// Whether `machine`, a Mac, has no room for more, saying the load it
@@ -1135,10 +1144,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
             ran,
             chose_by(&parts, part, pressures),
         );
-        // The first that failed says how the whole did.
-        if status == 0 {
-            status = ran.status;
-        }
+        status = worse(status, ran.status);
     }
     // What's owed hasn't passed, so the run says it's unbuilt, as a
     // changed run with no builder does, and isn't kept.
@@ -4928,6 +4934,32 @@ mod tests {
     /// Held while a test hears a helper, so no stop is told meanwhile.
     fn unstopped() -> RwLockReadGuard<'static, ()> {
         STOPS.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    #[test]
+    fn a_part_that_failed_outranks_one_left_unsent() {
+        let unsent = there::UNSENT;
+        assert_eq!(worse(0, unsent), unsent, "a part left unsent wasn't said");
+        assert_eq!(
+            worse(unsent, 0),
+            unsent,
+            "a part that passed hid one left unsent"
+        );
+        assert_eq!(
+            worse(unsent, 3),
+            3,
+            "a part left unsent hid one that failed"
+        );
+        assert_eq!(
+            worse(3, unsent),
+            3,
+            "a part left unsent hid one that failed first"
+        );
+        assert_eq!(
+            worse(3, 4),
+            3,
+            "the first that failed didn't say how the whole did"
+        );
     }
 
     #[test]

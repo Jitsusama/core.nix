@@ -6249,7 +6249,13 @@ fn sent_nearby(
     fs::create_dir_all(scratch).map_err(|error| format!("{}: {error}", scratch.display()))?;
     let said = mine(scratch, "ssh.log");
     let mut sent: Option<u64> = None;
-    let bounded = asked.bounded_nearby();
+    // Velocity's terms are the Mac's; a Linux machine nearby builds as its
+    // own Nix lets it.
+    let bounded = if machine.is_mac() {
+        asked.bounded_nearby()
+    } else {
+        asked.with(&asked.flake, asked.attributes.clone())
+    };
     let asked = &bounded;
     let command = match folder_of(&asked.flake) {
         None => asked.command(),
@@ -6304,8 +6310,8 @@ fn sent_nearby(
             "{NEARBY_NICE}{command}"
         ))));
     let unrun = |error: std::io::Error| format!("couldn't run {ssh}: {error}");
-    let (built, paths, linux) = watched(&mut reached, asked.print).map_err(unrun)?;
-    if !built.success() && linux {
+    let (built, paths, failures) = watched(&mut reached, asked.print).map_err(unrun)?;
+    if !built.success() && machine.is_mac() && failures.linux_alone() {
         counted(&mut sent, &said);
         eprintln!(
             "nix-offload: {} builds none of a Mac's Linux part by velocity's terms, and no \
@@ -6351,14 +6357,20 @@ fn sent_nearby(
 }
 
 /// Runs `command` to a machine nearby, the paths it prints kept when
-/// `printed`, and what it says passed on as it comes, read for Nix saying a
-/// Linux part was needed: with no builder of its own by velocity's terms, a
-/// Mac builds none, and one no cache holds fails there in Nix's words.
+/// `printed`, and what it says passed on as it comes, read for how its
+/// builds failed ([`Failures`]): with no builder of its own by velocity's
+/// terms, a Mac builds no Linux part, and one no cache holds fails there in
+/// Nix's words.
 fn watched(
     command: &mut Command,
     printed: bool,
-) -> std::io::Result<(std::process::ExitStatus, Vec<String>, bool)> {
+) -> std::io::Result<(std::process::ExitStatus, Vec<String>, Failures)> {
     use std::io::{BufRead, Read};
+    // Only what's printed is read here, as when its output was taken
+    // whole, so nothing it runs waits on this one's input.
+    if printed {
+        command.stdin(Stdio::null());
+    }
     let mut child = command
         .stdout(if printed {
             Stdio::piped()
@@ -6371,9 +6383,9 @@ fn watched(
     // Read apart from what's printed, so neither fills while the other
     // waits; each line is passed on whole, whatever its bytes.
     let reading = thread::spawn(move || {
-        let mut linux = false;
+        let mut failures = Failures::default();
         let Some(errors) = errors else {
-            return linux;
+            return failures;
         };
         let mut errors = std::io::BufReader::new(errors);
         let mut line = Vec::new();
@@ -6381,28 +6393,98 @@ fn watched(
             .read_until(b'\n', &mut line)
             .is_ok_and(|read| read > 0)
         {
-            linux |= needs_linux(&String::from_utf8_lossy(&line));
+            failures.read(&String::from_utf8_lossy(&line));
+            // Passing on what it says is only for the caller to see; this
+            // run's status is the build's, whether or not that's seen.
             let _ = std::io::stderr().write_all(&line);
             line.clear();
         }
-        linux
+        failures
     });
-    let mut out = String::new();
+    let mut out = Vec::new();
     if let Some(mut stdout) = child.stdout.take() {
-        let _ = stdout.read_to_string(&mut out);
+        // Paths it couldn't print whole are missing from what's copied
+        // back, so the build is then taken as not having come back.
+        let _ = stdout.read_to_end(&mut out);
     }
     let status = child.wait()?;
-    let linux = reading.join().unwrap_or(false);
-    let paths = out.split_whitespace().map(str::to_owned).collect();
-    Ok((status, paths, linux))
+    let failures = reading.join().unwrap_or_default();
+    let paths = String::from_utf8_lossy(&out)
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect();
+    Ok((status, paths, failures))
 }
 
-/// Whether `line` is Nix saying a build needs a Linux system it has no
-/// builder for, in the words of Nix since 2.19 or before it.
-fn needs_linux(line: &str) -> bool {
-    let line = line.trim();
-    (line.starts_with("Required system: '") || line.contains("is required to build"))
-        && line.contains("-linux'")
+/// How a run's builds failed, read from Nix's own lines as they come. A
+/// run under `--keep-going` builds every part it can, so one part needing
+/// Linux mustn't hide another's failing: only a run whose every failure
+/// was a Linux part is left unbuilt.
+#[derive(Debug, Default)]
+struct Failures {
+    /// Parts Nix said need Linux, in its words since 2.19 or before.
+    linux: usize,
+    /// Parts Nix said it can't build, since 2.19, each followed by the
+    /// system it needed.
+    unbuildable: usize,
+    /// Parts of those whose system needed was Linux.
+    unbuildable_linux: usize,
+    /// Whether Nix said anything else failed.
+    other: bool,
+}
+
+impl Failures {
+    /// Reads one of Nix's lines. A build's own log, under `-L`, comes
+    /// prefixed with its name, so only Nix's own lines start with what's
+    /// read here.
+    fn read(&mut self, line: &str) {
+        let line = line.trim();
+        if let Some(system) = line.strip_prefix("Required system: '") {
+            if is_linux_named(system) {
+                self.unbuildable_linux += 1;
+                self.linux += 1;
+            }
+            return;
+        }
+        let Some(error) = line.strip_prefix("error: ") else {
+            return;
+        };
+        if let Some(system) = error.strip_prefix("a '")
+            && error.contains(" is required to build '")
+        {
+            if is_linux_named(system) {
+                self.linux += 1;
+            } else {
+                self.other = true;
+            }
+        } else if error.starts_with("Cannot build '") {
+            self.unbuildable += 1;
+        } else if !(error.starts_with("build of '") || is_dependencies_failing(error)) {
+            self.other = true;
+        }
+    }
+
+    /// Whether something failed, and every part that did needed Linux.
+    fn linux_alone(&self) -> bool {
+        self.linux > 0 && !self.other && self.unbuildable <= self.unbuildable_linux
+    }
+}
+
+/// Whether `quoted`, what follows a quote Nix opened, names a Linux system.
+fn is_linux_named(quoted: &str) -> bool {
+    quoted
+        .split('\'')
+        .next()
+        .is_some_and(|system| system.ends_with("-linux"))
+}
+
+/// Whether `error` is Nix saying a derivation failed only as what it needs
+/// did, which is said of the part that failed already.
+fn is_dependencies_failing(error: &str) -> bool {
+    error.starts_with(|first: char| first.is_ascii_digit())
+        && (error.contains(" dependencies of derivation '")
+            || error.contains(" dependency of derivation '"))
+        && error.contains("' failed to build")
 }
 
 /// Adds what ssh's log at `said` says it sent to `sent`, and drops the log.
@@ -9869,30 +9951,103 @@ mod tests {
         );
     }
 
-    // Velocity's terms of 1 December, as words, so a bound dropped from
-    // what's sent fails here rather than passing by the same constant.
+    /// Whether Nix saying `lines` is a run whose every failure was a
+    /// Linux part.
+    fn linux_alone(lines: &[&str]) -> bool {
+        let mut failures = super::Failures::default();
+        for line in lines {
+            failures.read(line);
+        }
+        failures.linux_alone()
+    }
+
+    /// Nix since 2.19 saying it can't build `drv` for want of `system`.
+    fn unbuildable(drv: &str, system: &str) -> [String; 3] {
+        [
+            format!("error: Cannot build '/nix/store/{drv}.drv'.\n"),
+            "       Reason: required system or feature not available\n".to_owned(),
+            format!("       Required system: '{system}' with features {{}}\n"),
+        ]
+    }
+
+    const BEFORE_2_19: &str = "error: a 'x86_64-linux' with features {} is required to build \
+                               '/nix/store/abc-a.drv', but I am a 'aarch64-darwin' with \
+                               features {}\n";
+
     #[test]
     fn nix_needing_a_linux_part_is_read_in_its_words_before_and_since_2_19() {
+        let since = unbuildable("abc-a", "aarch64-linux");
+        let since: Vec<&str> = since.iter().map(String::as_str).collect();
         assert!(
-            super::needs_linux(
-                "error: a 'x86_64-linux' with features {} is required to build \
-                 '/nix/store/abc-a.drv', but I am a 'aarch64-darwin' with features {}\n"
-            ),
+            linux_alone(&[
+                BEFORE_2_19,
+                "error: build of '/nix/store/abc-a.drv' failed\n"
+            ]),
             "Nix's words before 2.19 weren't read as needing a Linux part"
         );
         assert!(
-            super::needs_linux("       Required system: 'aarch64-linux' with features {}\n"),
+            linux_alone(&since),
             "Nix's words since 2.19 weren't read as needing a Linux part"
         );
+        let darwin = unbuildable("abc-a", "aarch64-darwin");
+        let darwin: Vec<&str> = darwin.iter().map(String::as_str).collect();
         assert!(
-            !super::needs_linux("       Required system: 'aarch64-darwin' with features {kvm}"),
+            !linux_alone(&darwin),
             "a Mac's own system needing a feature was read as a Linux part"
         );
         assert!(
-            !super::needs_linux("building '/nix/store/abc-x86_64-linux'..."),
+            !linux_alone(&["building '/nix/store/abc-x86_64-linux'...\n"]),
             "a build whose name says Linux was read as needing a Linux part"
         );
     }
+
+    // Under --keep-going one part needing Linux and another failing are
+    // said in one run, and the other's failure is the run's.
+    #[test]
+    fn a_part_failing_beside_a_linux_part_fails_the_run() {
+        let since = unbuildable("abc-a", "aarch64-linux");
+        let mut lines: Vec<&str> = since.iter().map(String::as_str).collect();
+        lines.extend([
+            "error: builder for '/nix/store/abc-b.drv' failed with exit code 1;\n",
+            "error: 1 dependencies of derivation '/nix/store/abc-c.drv' failed to build\n",
+            "error: build of '/nix/store/abc-c.drv', '/nix/store/abc-b.drv' failed\n",
+        ]);
+        assert!(
+            !linux_alone(&lines),
+            "a part's own failure beside a Linux part was left unbuilt"
+        );
+        let darwin = unbuildable("abc-b", "aarch64-darwin");
+        let mut lines: Vec<&str> = since.iter().map(String::as_str).collect();
+        lines.extend(darwin.iter().map(String::as_str));
+        assert!(
+            !linux_alone(&lines),
+            "a Mac part Nix couldn't build beside a Linux part was left unbuilt"
+        );
+        assert!(
+            linux_alone(&[
+                BEFORE_2_19,
+                "error: 1 dependencies of derivation '/nix/store/abc-c.drv' failed to build\n",
+            ]),
+            "a part failing only as its Linux part did was read as failing on its own"
+        );
+    }
+
+    // A build's own log, under -L, says what it likes, so none of it is
+    // read as Nix's words.
+    #[test]
+    fn a_builds_own_log_is_never_read_as_needing_linux() {
+        assert!(
+            !linux_alone(&[
+                "abc-b> error: a 'x86_64-linux' with features {} is required to build 'x'\n",
+                "abc-b>   Required system: 'x86_64-linux' with features {}\n",
+                "error: builder for '/nix/store/abc-b.drv' failed with exit code 1;\n",
+            ]),
+            "a build's own log made its failure unbuilt"
+        );
+    }
+
+    // Velocity's terms of 1 December, as words, so a bound dropped from
+    // what's sent fails here rather than passing by the same constant.
 
     #[test]
     fn a_build_nearby_takes_4_cores_in_all_no_builder_and_a_reniced_client() {

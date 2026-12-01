@@ -2315,9 +2315,14 @@ esac
 exit "$(cat "$here/status")"
 "#;
 
-/// nix as it runs here: it adds its arguments to a record.
+/// nix as it runs here: it adds its arguments to a record, and a build
+/// ends as `here-ends` says when the test writes one.
 const NEARBY_NIX: &str = r#"#!/bin/sh
 echo "$@" >> "$(dirname "$0")/nix-was-given"
+case " $* " in
+  *" build "*)
+    if [ -e "$(dirname "$0")/here-ends" ]; then exit "$(cat "$(dirname "$0")/here-ends")"; fi ;;
+esac
 "#;
 
 #[test]
@@ -2392,7 +2397,7 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
     assert!(
         far.contains("renice -n 19 -p $$ >/dev/null 2>&1; cd .cache/nix-offload/there/")
             && far.contains(&format!("{bounded}; ended=$?")),
-        "the Mac's build ran unbounded or at its usual priority: {given:?}"
+        "the Mac's build ran unbounded or its client wasn't reniced: {given:?}"
     );
     let sent = Command::new("tar")
         .arg("-tzf")
@@ -2444,6 +2449,8 @@ struct Asking {
     held: Option<&'static str>,
     /// What the Mac's Nix says as it builds.
     says: Option<&'static str>,
+    /// How a build here ends, when it fails.
+    here_ends: Option<&'static str>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2463,6 +2470,7 @@ impl Default for Asking {
             asked_already: false,
             held: None,
             says: None,
+            here_ends: None,
         }
     }
 }
@@ -2504,6 +2512,9 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     }
     if let Some(says) = asking.says {
         fs::write(bin.join("says"), says).unwrap();
+    }
+    if let Some(ends) = asking.here_ends {
+        fs::write(bin.join("here-ends"), ends).unwrap();
     }
     let zone = folder.path().join("zone");
     fs::create_dir(&zone).unwrap();
@@ -2661,9 +2672,16 @@ fn a_mac_nearby_asked_before_its_gate_evaluated_is_asked_again_as_its_part_is_se
         asked_already: true,
         ..Asking::default()
     });
-    assert_ne!(
-        named.asked, "",
-        "the Mac wasn't asked its room as its part was sent: {}",
+    assert_eq!(
+        named.asked, "mac\n",
+        "the Mac wasn't asked its room once as its part was sent: {}",
+        named.said
+    );
+    assert!(
+        named
+            .said
+            .contains("so it's sent none of what it was to take"),
+        "the Mac wasn't held as its part was sent: {}",
         named.said
     );
     assert!(
@@ -2723,6 +2741,22 @@ fn a_linux_part_a_mac_has_no_builder_for_is_left_unbuilt_rather_than_failed() {
         ..Asking::default()
     });
     assert_eq!(named.ran.status.code(), Some(3), "{}", named.said);
+
+    // What's built here failing is the run's failure, the Mac's part left
+    // unbuilt or not.
+    let named = named_for_a_mac(&Asking {
+        fails: true,
+        here: true,
+        says: Some("       Required system: 'aarch64-linux' with features {}\n"),
+        here_ends: Some("4"),
+        ..Asking::default()
+    });
+    assert_eq!(
+        named.ran.status.code(),
+        Some(4),
+        "a part built here that failed was hidden by the Mac's left unbuilt: {}",
+        named.said
+    );
 }
 
 #[test]
@@ -2744,6 +2778,29 @@ fn a_machine_nearby_that_builds_for_no_mac_isnt_asked_its_room() {
             .iter()
             .any(|said| said.contains("nix build")),
         "the machine nearby wasn't sent its part: {}",
+        named.said
+    );
+    // Velocity's terms are the Mac's, so a Linux machine nearby isn't held
+    // to them, and its failing isn't read as a Mac's Linux part.
+    assert!(
+        !named
+            .to("box")
+            .iter()
+            .any(|said| said.contains("--builders ''") || said.contains("--cores 2")),
+        "a Linux machine nearby was held to the Mac's terms: {}",
+        named.said
+    );
+    let named = named_for_a_mac(&Asking {
+        nearby: "box x86_64-linux",
+        fails: true,
+        here: true,
+        says: Some("       Required system: 'aarch64-linux' with features {}\n"),
+        ..Asking::default()
+    });
+    assert_eq!(
+        named.ran.status.code(),
+        Some(3),
+        "a Linux machine nearby failing was left unbuilt as a Mac's Linux part: {}",
         named.said
     );
 }
@@ -5016,8 +5073,10 @@ fn a_gates_mac_comparison_waits_on_a_mac_that_says_no_load_kept_as_skipped() {
 #[test]
 fn a_gates_own_mac_comparison_is_held_only_as_its_part_is_sent() {
     // Its gate asked the Mac's room before it began, so the comparison
-    // evaluates without asking again; the Mac, busy by the time its part
-    // is sent, is asked then and sent nothing.
+    // evaluates without asking again, and goes to nix-offload, which asks
+    // the Mac as its part is sent: that hold is pinned where nix-offload
+    // runs, in a_mac_nearby_asked_before_its_gate_evaluated_is_asked_again_
+    // as_its_part_is_sent.
     let changed = Changed::new();
     let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     changed.mac_at(answering.local_addr().unwrap());
@@ -5042,7 +5101,7 @@ fn a_gates_own_mac_comparison_is_held_only_as_its_part_is_sent() {
             .sent_to("mac")
             .iter()
             .any(|line| line.contains("nix build")),
-        "a Mac busy as its part was sent was sent it: {ran:?}"
+        "changed-checks sent the Mac a build itself, rather than through nix-offload: {ran:?}"
     );
 }
 
