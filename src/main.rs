@@ -4469,10 +4469,10 @@ mod tests {
     }
 
     use super::{
-        Action, Command, Exit, Failure, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
+        Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
         asked_wrongly_by, demand_given, held_through, in_place, is_asked_wrongly, journal_marked,
-        kit, mistake, need, orchestrates, processes_here, reader_left, said_text, swarm_asked,
-        tree, width, within, write_line,
+        kept_as_asked, kit, mistake, need, orchestrates, processes_here, reader_left, said_text,
+        swarm_asked, tree, width, within, write_line,
     };
 
     #[test]
@@ -4693,6 +4693,68 @@ mod tests {
             parsed(&["--proposes", "peer.kelp01"]),
             Err(clap::error::ErrorKind::MissingRequiredArgument),
             "a proposal answering nothing is refused"
+        );
+        let crossing = [
+            "--re",
+            asked,
+            "--proposes",
+            "--to-realm",
+            "lent",
+            "peer.kelp01",
+        ];
+        assert_eq!(
+            parsed(&crossing),
+            Err(clap::error::ErrorKind::ArgumentConflict),
+            "a crossing strips what a proposal proposes, so none crosses"
+        );
+    }
+
+    // A node older than `proposes` reads a send without it and keeps it
+    // as a plain answer, which closes its ask, so the send fails saying
+    // so rather than reading as a proposal kept.
+    #[test]
+    fn a_proposal_a_node_kept_as_a_plain_answer_fails_its_send() {
+        use mycelium::wire::{Answer, Response};
+        let sent = |rest: serde_json::Map<String, serde_json::Value>| {
+            Answer::Ok(Response::Sent(Box::new(mycelium::record::Message {
+                id: "1793046604647-HARBOR-7-2".to_owned(),
+                at: "2026-11-30T19:00:00Z".to_owned(),
+                from: "HARBOR".to_owned(),
+                groups: vec![Group::new("peer.kelp01").expect("a valid group")],
+                intent: None,
+                text: "yes".to_owned(),
+                re: Some("1793046604647-KESTRL-7-1".to_owned()),
+                supersedes: None,
+                from_realm: None,
+                for_realm: None,
+                ends_hold: false,
+                pid: None,
+                hosted: false,
+                invite: None,
+                rest,
+            })))
+        };
+        let mut proposed = serde_json::Map::new();
+        proposed.insert("proposes".to_owned(), serde_json::Value::Bool(true));
+
+        let kept = kept_as_asked(true, &sent(proposed));
+        let answered = kept_as_asked(false, &sent(serde_json::Map::new()));
+        let lost = kept_as_asked(true, &sent(serde_json::Map::new()));
+        let refused = kept_as_asked(true, &Answer::Err("no".to_owned()));
+
+        assert!(kept.is_ok(), "a proposal kept as one: {kept:?}");
+        assert!(
+            answered.is_ok(),
+            "an answer proposing nothing: {answered:?}"
+        );
+        assert!(
+            lost.as_ref()
+                .is_err_and(|error| error.to_string().contains("plain answer")),
+            "a proposal kept as a plain answer fails, saying so: {lost:?}"
+        );
+        assert!(
+            refused.is_ok(),
+            "a refusal is said as the node says it: {refused:?}"
         );
     }
 
