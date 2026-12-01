@@ -202,6 +202,10 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                 lend: None,
                 worker: None,
                 gates: None,
+                builds: mycelium::take::Given::here(
+                    Path::new("/nowhere"),
+                    std::sync::Arc::new(|| ()),
+                ),
             },
             bound,
             until_stopped,

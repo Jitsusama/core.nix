@@ -75,6 +75,8 @@
 //! - [`stop`]: hearing it is asked to stop, and letting its lends end
 //!   first
 //! - [`update`]: its configuration's updater, asked to update it to main
+//! - [`take`]: a signed build of mycelium or of the harness, taken when
+//!   asked, and a build of mycelium that can't stand pointed back
 //! - [`murmur`]: what this machine's cells murmured in the quests' webs,
 //!   served as records
 //! - [`web`]: a quest's shared space of murmurs and ties, one log folded
@@ -135,6 +137,7 @@ pub mod stimuli;
 pub mod stop;
 pub mod store;
 pub mod swarm;
+pub mod take;
 pub mod timings;
 pub mod unanswered;
 pub mod update;

@@ -118,7 +118,7 @@ const TAKES_MOST: usize = 128;
 /// How long a link waits before dialling again after it dropped, at first
 /// and at most; each failure in a row doubles the wait.
 const REDIAL_FIRST: Duration = Duration::from_secs(2);
-const REDIAL_MOST: Duration = Duration::from_secs(60);
+pub(crate) const REDIAL_MOST: Duration = Duration::from_secs(60);
 
 /// How lately a link must have dropped for a start naming its machine to
 /// wait for it to link again, and how long that start waits at most,
@@ -1623,6 +1623,8 @@ pub struct Given {
     /// The gates this machine answers for the workers it names, the one
     /// start a worker may ask of it, if it answers any (`gate`).
     pub gates: Option<Arc<crate::gate::Gates>>,
+    /// What it takes a signed build with when asked (`take`).
+    pub builds: crate::take::Given,
 }
 
 /// How long a machine made has to link: a provider's machine is ready in
@@ -2898,6 +2900,9 @@ struct Shared<S> {
     /// connected, so a later read of it can tell its id wasn't taken
     /// again; none where it can't be read, as on a Mac.
     client_started: Option<u64>,
+    /// The account that process runs as, as the kernel says, which a
+    /// take is logged with.
+    client_user: Option<u32>,
     /// Who the node asks as where it carries on a carry a session asked
     /// of itself, as it judged that asker while it still ran; none for
     /// every client, each judged as it asks.
@@ -3039,6 +3044,8 @@ struct Shared<S> {
     handed: Arc<crate::lend::lender::Lender>,
     /// The gates this machine answers its workers, if it answers any.
     gates: Option<Arc<crate::gate::Gates>>,
+    /// What it takes a signed build with when asked.
+    builds: crate::take::Given,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -3175,6 +3182,7 @@ impl<S: Clone> Clone for Shared<S> {
             processes: self.processes.clone(),
             client: self.client,
             client_started: self.client_started,
+            client_user: self.client_user,
             vouched: self.vouched.clone(),
             stopped: self.stopped.clone(),
             carries: self.carries.clone(),
@@ -3232,6 +3240,7 @@ impl<S: Clone> Clone for Shared<S> {
             lender: self.lender.clone(),
             handed: Arc::clone(&self.handed),
             gates: self.gates.clone(),
+            builds: self.builds.clone(),
             launches_as: self.launches_as,
             spoken: Arc::clone(&self.spoken),
             refused: Arc::clone(&self.refused),
@@ -4745,6 +4754,7 @@ impl<S: Store> Shared<S> {
             // its sessions run as is kept.
             worker,
             gates,
+            builds,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
         let said = Arc::<Said>::default();
@@ -4796,6 +4806,7 @@ impl<S: Store> Shared<S> {
             carrying: Arc::default(),
             client: None,
             client_started: None,
+            client_user: None,
             vouched: None,
             stopped: Arc::default(),
             served: Arc::new(Served::start(serves)),
@@ -4834,6 +4845,7 @@ impl<S: Store> Shared<S> {
             lender,
             handed: Arc::new(crate::lend::lender::Lender::handed()),
             gates,
+            builds,
             launches_as: worker
                 .map(|worker| worker.uid)
                 .filter(|uid| *uid != rustix::process::geteuid().as_raw()),
@@ -5895,6 +5907,7 @@ impl<S: Store> Shared<S> {
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
+            taken: self.builds.kept.clone(),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
@@ -6646,6 +6659,7 @@ impl<S: Store> Shared<S> {
             Request::Rooms { .. } => Err("rooms are answered by `rooms_asked`".to_owned()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
+            Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
@@ -6825,6 +6839,53 @@ impl<S: Store> Shared<S> {
         .await?;
         eprintln!("updated {machine}: {ending}");
         Ok(Response::Updated(ending))
+    }
+
+    /// Has `machine` take the signed build `take` names, and logs who
+    /// asked, as the kernel says, and how it ended
+    /// ([`crate::take::told`]), since a take has a new build run on a
+    /// machine; `from` is the machine a link's end says it asks for.
+    async fn take_build(
+        &self,
+        machine: &str,
+        take: crate::take::Take,
+        from: Option<String>,
+    ) -> Reply {
+        use crate::take::told;
+        let procs = match self.processes.kernel() {
+            Processes::Folder(procs) => Some(procs.as_path()),
+            _ => None,
+        };
+        let asker = told::Asker::of((self.client, self.client_user), procs, from);
+        eprintln!("{}", told::asked(&asker, machine, &take));
+        let reply = self.has_take(machine, take.clone()).await;
+        eprintln!("{}", told::ended(&asker, machine, &take, &reply));
+        reply
+    }
+
+    /// Has `machine` take the signed build `take` names: this one itself
+    /// ([`crate::take::here`]), and another through the link reaching it,
+    /// answered by its `taken` fact once that says how the take ended
+    /// ([`crate::take::asked::outcome`]). A path spelled as no store
+    /// path is goes to neither: the far end of a link says what it is
+    /// asked in a log this machine's dialler reads for words that say it
+    /// was turned away, which such a path could hold.
+    async fn has_take(&self, machine: &str, take: crate::take::Take) -> Reply {
+        crate::take::spelled(&take.path)?;
+        if machine == self.machine {
+            let taken = crate::take::here(&self.builds, &take).await?;
+            return Ok(Response::Taken(taken));
+        }
+        let taken = || {
+            let known = self.known_machines();
+            known
+                .into_iter()
+                .find(|one| one.name == machine)
+                .and_then(|one| one.taken)
+        };
+        let (before, moved) = (taken(), self.said.machines.subscribe());
+        let said = self.asks.take(machine, take.clone()).await;
+        crate::take::asked::outcome((machine, &take), said, before, moved, taken).await
     }
 
     /// Carries `quest` to machine `to` in one act, where the person's own
@@ -12653,8 +12714,10 @@ impl Inner {
 async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
     // The kernel says which process is at the other end, so no client can
     // say it is present for another, nor an agent's steer as the person.
-    let process = stream.peer_cred().ok().and_then(|cred| cred.pid());
+    let client = stream.peer_cred().ok();
+    let process = client.as_ref().and_then(tokio::net::unix::UCred::pid);
     shared.client = process;
+    shared.client_user = client.map(|cred| cred.uid());
     shared.client_started = started_at(process, &shared.processes);
     let (reading, mut writing) = stream.into_split();
     let mut lines = BufReader::new(reading).lines();
@@ -12751,6 +12814,15 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             session,
         }) => shared.spawned((pid, started), session).await.into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
+        Ok(Request::Take {
+            machine,
+            kind,
+            path,
+            from,
+        }) => {
+            let take = crate::take::Take { kind, path };
+            shared.take_build(&machine, take, from).await.into()
+        }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.
@@ -13784,6 +13856,7 @@ mod tests {
             lend: None,
             worker: None,
             gates: None,
+            builds: crate::take::Given::here(Path::new("/nowhere"), Arc::new(|| ())),
         }
     }
 
@@ -14139,6 +14212,37 @@ mod tests {
             lend: None,
             worker: None,
             gates: None,
+            builds: builds_of(socket),
+        }
+    }
+
+    /// What a node on `socket` takes builds with, each place beside it: a
+    /// test stands in for nix as `nix-store` and `nix` there, and a
+    /// restart it asks for leaves the file `restarted`.
+    fn builds_of(socket: &Path) -> crate::take::Given {
+        let beside = |name: &str| socket.with_file_name(name);
+        let restarted = beside("restarted");
+        crate::take::Given {
+            store: beside("store"),
+            realise: beside("nix-store"),
+            verify: beside("nix"),
+            links: beside("links"),
+            kept: beside("taken.json"),
+            runs: beside("mycelium"),
+            key: Some("house-1:a2V5".to_owned()),
+            linked: Arc::new(|_| false),
+            own: None,
+            counted: false,
+            harness: crate::take::harness::Places {
+                asks: beside("asks"),
+                profiles: beside("profiles"),
+                // Never made, so its unit is one that says nothing.
+                said: beside("said"),
+            },
+            restart: Arc::new(move || {
+                let _ = fs::write(&restarted, "");
+            }),
+            busy: Arc::default(),
         }
     }
 
@@ -23137,6 +23241,286 @@ esac
                     .to_owned()
             ),
             "a link nothing proved can't ask"
+        );
+        stop(nodes).await;
+    }
+
+    /// Stand-ins for nix beside the node on `socket`, in a folder that is
+    /// already there: its `nix-store` fetches every path, and its `nix`
+    /// finds every path signed but one naming `unsigned`, refused in
+    /// words of its own, and describes each as no content-addressed one.
+    /// Its store is made beside them.
+    fn stand_in_nix(socket: &Path) -> PathBuf {
+        crate::stand_in::program(&socket.with_file_name("nix-store"), "#!/bin/sh\n");
+        crate::stand_in::program(
+            &socket.with_file_name("nix"),
+            "#!/bin/sh\ncase \"$*\" in *unsigned*) echo \"error: path '$6' is untrusted\" >&2; \
+             exit 1;; path-info*) echo '[{\"narHash\":\"sha256-AAAA\"}]';; esac\n",
+        );
+        let store = socket.with_file_name("store");
+        fs::create_dir(&store).expect("its store is made");
+        store
+    }
+
+    /// A stand-in for the harness's unit beside the node on `socket`, for
+    /// as long as what it answers is kept: each ask written among its
+    /// asks is read and taken away, and its profile moved to the path
+    /// asked.
+    fn stand_in_harness_unit(socket: &Path) -> notify::RecommendedWatcher {
+        use notify::Watcher as _;
+        let (asks, profiles) = (
+            socket.with_file_name("asks"),
+            socket.with_file_name("profiles"),
+        );
+        fs::create_dir(&asks).expect("its asks are made");
+        fs::create_dir(&profiles).expect("its profiles are made");
+        let ask = asks.join("node-harness");
+        let mut unit = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
+            let Ok(asked) = fs::read_to_string(&ask) else {
+                return;
+            };
+            let _ = fs::remove_file(&ask);
+            let next = profiles.join(".node-harness.next");
+            if std::os::unix::fs::symlink(asked.trim(), &next).is_ok() {
+                let _ = fs::rename(&next, profiles.join("node-harness"));
+            }
+        })
+        .expect("a watch is made");
+        unit.watch(&asks, notify::RecursiveMode::NonRecursive)
+            .expect("its asks are watched");
+        unit
+    }
+
+    /// The name of a store's entry called `name`, behind a hash as nix
+    /// spells one.
+    fn store_entry(name: &str) -> String {
+        format!("{}-{name}", "a".repeat(32))
+    }
+
+    /// A take of the build of `kind` at `path`, asked of kestrel.
+    fn take_of_kestrel(kind: crate::take::Kind, path: &Path) -> Request {
+        Request::Take {
+            machine: "kestrel".to_owned(),
+            kind,
+            path: path.to_owned(),
+            from: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_machine_takes_a_signed_build_asked_over_a_link_its_key_proved() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
+        // kestrel's node has made its folder by now, as only it may.
+        let kestrel = dir.path().join("kestrel").join("work.sock");
+        let store = stand_in_nix(&kestrel);
+        let _unit = stand_in_harness_unit(&kestrel);
+        let harness = store.join(store_entry("harness"));
+        let unsigned = store.join(store_entry("unsigned-harness"));
+        fs::create_dir(&harness).expect("a build");
+        fs::create_dir(&unsigned).expect("a build");
+        let profile = kestrel.with_file_name("profiles").join("node-harness");
+
+        let asked = take_of_kestrel(crate::take::Kind::Harness, &harness);
+        let taken = ask(near_socket.clone(), asked).await;
+        let Ok(Response::Taken(taken)) = taken else {
+            panic!("kestrel takes a signed build skiff asks it to: {taken:?}");
+        };
+        assert_eq!(
+            (&taken["kind"], &taken["path"], &taken["ended"]),
+            (&json!("harness"), &json!(harness), &json!("took")),
+            "it answers how the take ended: {taken}"
+        );
+        assert_eq!(
+            fs::read_link(&profile).ok(),
+            Some(harness.clone()),
+            "its harness's profile names the build, as its unit moved it"
+        );
+        assert_eq!(
+            crate::take::last(&kestrel.with_file_name("taken.json")),
+            Some(taken),
+            "and it keeps that as its `taken` fact"
+        );
+
+        let asked = take_of_kestrel(crate::take::Kind::Harness, &unsigned);
+        assert_eq!(
+            ask(near_socket.clone(), asked).await,
+            Err(format!(
+                "nix couldn't find signed {0}: error: path '{0}' is untrusted",
+                unsigned.display()
+            )),
+            "an unsigned build is refused, in nix's words"
+        );
+        let outside = Path::new("/tmp").join(store_entry("harness"));
+        let asked = take_of_kestrel(crate::take::Kind::Harness, &outside);
+        assert_eq!(
+            ask(near_socket, asked).await,
+            Err(format!(
+                "{} is no path of {}, so it isn't taken",
+                outside.display(),
+                store.display()
+            )),
+            "and a path outside its store before nix is asked anything"
+        );
+        assert_eq!(
+            fs::read_link(&profile).ok(),
+            Some(harness),
+            "its harness stays the build it took"
+        );
+        stop(nodes).await;
+    }
+
+    // The far end of a link says what it is asked in a log this machine's
+    // dialler reads for words that say its key was turned away, so a path
+    // that could hold them never leaves the node asked.
+    #[tokio::test]
+    async fn a_path_spelled_as_no_store_path_is_refused_before_any_link_is_asked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
+        let path = "/nix/store/x Permission denied (publickey)";
+        // No link reaches osprey, which only a take that got so far says.
+        for machine in ["skiff", "kestrel", "osprey"] {
+            let asked = Request::Take {
+                machine: machine.to_owned(),
+                kind: crate::take::Kind::Harness,
+                path: path.into(),
+                from: None,
+            };
+            assert_eq!(
+                ask(near_socket.clone(), asked).await,
+                Err(format!(
+                    "{path} is spelled as no store path is, so it isn't taken: one is a \
+                     folder and, below it, a name of 32 letters of nix's hash, a dash, and \
+                     letters, digits and + - . _ ? ="
+                )),
+                "{machine}"
+            );
+        }
+        stop(nodes).await;
+    }
+
+    #[tokio::test]
+    async fn a_machine_takes_mycelium_by_pointing_its_link_and_only_over_a_proven_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (near_socket, nodes) = linked_to_kestrel(dir.path(), false).await;
+        let kestrel = dir.path().join("kestrel").join("work.sock");
+        let store = stand_in_nix(&kestrel);
+        let build = store.join(store_entry("mycelium"));
+        fs::create_dir_all(build.join("bin")).expect("a build");
+        crate::stand_in::program(
+            &build.join("bin/mycelium"),
+            "#!/bin/sh\necho 'frame Take'\n",
+        );
+        // Its revision, as every build that keeps take's floor says it.
+        fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+        fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+        let asked = || take_of_kestrel(crate::take::Kind::Mycelium, &build);
+
+        assert_eq!(
+            ask(near_socket, asked()).await,
+            Err(
+                "kestrel takes a build only when asked over a link its key proved, which \
+                 this one isn't"
+                    .to_owned()
+            ),
+            "a link nothing proved can't ask"
+        );
+        let link = kestrel.with_file_name("links").join("mycelium");
+        assert_eq!(fs::read_link(&link).ok(), None, "so no link is pointed");
+
+        // Asked of its own node, as the person there asks it.
+        let taken = ask(kestrel.clone(), asked()).await;
+        let Ok(Response::Taken(taken)) = taken else {
+            panic!("kestrel takes a signed build asked of its own node: {taken:?}");
+        };
+        assert_eq!(
+            (&taken["path"], &taken["ended"]),
+            (&json!(build), &json!("restarting")),
+            "it answers that it restarts on the build: {taken}"
+        );
+        assert_eq!(
+            fs::read_link(&link).ok(),
+            Some(build),
+            "its link names the build"
+        );
+        assert!(
+            kestrel.with_file_name("restarted").exists(),
+            "and its node is asked to restart"
+        );
+        stop(nodes).await;
+    }
+
+    /// Once `file` is there, as a watch of its folder tells it.
+    async fn once_made(file: PathBuf) {
+        use notify::Watcher as _;
+        let (telling, mut told) = mpsc::unbounded_channel();
+        let mut folders = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
+            let _ = telling.send(());
+        })
+        .expect("a watch is made");
+        let folder = file.parent().expect("its folder");
+        folders
+            .watch(folder, notify::RecursiveMode::NonRecursive)
+            .expect("its folder is watched");
+        let there = async {
+            while !file.exists() {
+                told.recv().await.expect("the watch tells");
+            }
+        };
+        tokio::time::timeout(PATIENCE, there)
+            .await
+            .unwrap_or_else(|_| panic!("{} is made in time", file.display()));
+    }
+
+    // A machine that takes mycelium answers only that it restarts, so the
+    // node that asked it answers with the machine's `taken` fact, as its
+    // link says it once the machine is back. kestrel's node isn't started
+    // again here: what skiff's link would then hear is kept as the link
+    // keeps it.
+    #[tokio::test]
+    async fn a_take_of_mycelium_over_a_link_is_answered_by_the_far_machines_fact() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let near_store = Memory::default();
+        let (near_socket, nodes) = linked_to_kestrel_in(&near_store, dir.path(), true).await;
+        let kestrel = dir.path().join("kestrel").join("work.sock");
+        let build = stand_in_nix(&kestrel).join(store_entry("mycelium"));
+        fs::create_dir_all(build.join("bin")).expect("a build");
+        crate::stand_in::program(
+            &build.join("bin/mycelium"),
+            "#!/bin/sh\necho 'frame Take'\n",
+        );
+        fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+        fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: build.clone(),
+        };
+
+        let asked = take_of_kestrel(take.kind, &build);
+        let answering = tokio::spawn(ask(near_socket, asked));
+        once_made(kestrel.with_file_name("restarted")).await;
+        assert_eq!(
+            fs::read_link(kestrel.with_file_name("links").join("mycelium")).ok(),
+            Some(build),
+            "kestrel points its link at the build skiff asked it to take, and restarts"
+        );
+        // Back on the build, kestrel says its health passed.
+        let took = crate::take::Taken::now(&take, crate::take::TOOK, None).value();
+        let said = near_store.machines();
+        let said = said.into_iter().find(|one| one.name == "kestrel");
+        let back = facts::Machine {
+            taken: Some(took.clone()),
+            ..said.expect("skiff knows kestrel")
+        };
+        near_store.put_machine(&back).expect("what it said is kept");
+        let answered = tokio::time::timeout(PATIENCE, answering)
+            .await
+            .expect("skiff answers in time")
+            .expect("the ask ends");
+        assert_eq!(
+            answered,
+            Ok(Response::Taken(took)),
+            "skiff answers how the take ended, as kestrel's fact says, not that it restarts"
         );
         stop(nodes).await;
     }

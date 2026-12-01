@@ -190,6 +190,26 @@ pub enum Request {
         /// The machine to update.
         machine: String,
     },
+    /// Have `machine` take the signed build of `kind` at the store path
+    /// `path`, and say how that ended ([`crate::take`]). Nothing in it
+    /// names a key or a cache: the machine's own nix fetches the path and
+    /// says whether a key it trusts signed it. Another machine is asked
+    /// only through a link this node dialled that reaches it directly,
+    /// and takes it only over a link whose key proved which machine
+    /// asked.
+    Take {
+        /// The machine to take it.
+        machine: String,
+        /// Which build it is.
+        kind: crate::take::Kind,
+        /// Its store path.
+        path: PathBuf,
+        /// The machine whose node asked, as the link's end handing its
+        /// take to this node says; absent where a client asks for
+        /// itself. It is logged with the take, and decides nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+    },
     /// Records that the session asking, as the kernel and pi's records
     /// prove it, heads the orchestrating quest `heads` and orchestrates
     /// `quests`, in place of what it said before; with neither, forgets
@@ -679,6 +699,12 @@ pub enum Response {
     /// one JSON object naming its `step`, such as `done` or `refused`, and
     /// the commit the machine runs after it.
     Updated(serde_json::Value),
+    /// How the take asked for ended, as the machine's `taken` fact says
+    /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
+    /// as `took`, or `pointed back` or `unproved` with `why`; or
+    /// `restarting`, from a machine asked of its own node to take
+    /// mycelium, whose fact says the rest once it has started again.
+    Taken(serde_json::Value),
     /// How the person's carry asked for ended: the carry's last line,
     /// naming the machine it went to and each session started there.
     Carried(serde_json::Value),
@@ -876,6 +902,43 @@ mod tests {
             serde_json::to_string(&Response::Spawned).expect("its answer writes"),
             r#""Spawned""#,
             "the answer is the bare word"
+        );
+    }
+
+    #[test]
+    fn a_take_is_said_and_answered_as_the_protocol_writes_it() {
+        let said =
+            r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium"}}"#;
+        let take = Request::Take {
+            machine: "kestrel".to_owned(),
+            kind: crate::take::Kind::Mycelium,
+            path: "/nix/store/abc-mycelium".into(),
+            from: None,
+        };
+        assert_eq!(
+            serde_json::from_str::<Request>(said).expect("a take reads"),
+            take,
+            "{said}"
+        );
+        let for_tern = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium","from":"tern"}}"#;
+        assert!(
+            matches!(
+                serde_json::from_str::<Request>(for_tern),
+                Ok(Request::Take { from: Some(from), .. }) if from == "tern"
+            ),
+            "a link's end says which machine it asks for: {for_tern}"
+        );
+        assert_eq!(
+            serde_json::to_string(&take).expect("a take writes"),
+            said,
+            "it names the machine, the kind and the path, and no key"
+        );
+        let taken = serde_json::json!({"kind": "harness", "path": "/nix/store/abc-harness",
+            "ended": "took", "at": "2026-12-01T12:00:00Z"});
+        assert_eq!(
+            serde_json::to_value(Response::Taken(taken.clone())).expect("its answer writes"),
+            serde_json::json!({"Taken": taken}),
+            "the answer is the `taken` fact"
         );
     }
 

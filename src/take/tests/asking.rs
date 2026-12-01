@@ -1,0 +1,230 @@
+//! The harness's unit asked to take a build, and the node waiting on
+//! what the unit does and says.
+
+use std::time::Duration;
+
+use tokio::sync::mpsc;
+
+use super::*;
+
+/// How long a unit has to read an ask, and then to say how it ended.
+const WITHIN: (Duration, Duration) = (harness::READ_WITHIN, harness::SAID_WITHIN);
+
+/// A machine's places with its harness's profile naming the build
+/// `before`, and a build to take.
+fn with_a_harness() -> (Stood, PathBuf, PathBuf) {
+    let tern = stood();
+    let before = tern.build("nnn-harness", false);
+    let path = tern.build("ooo-harness", false);
+    std::os::unix::fs::symlink(&before, tern.given.harness.profiles.join(harness::NAME))
+        .expect("its profile");
+    (tern, before, path)
+}
+
+/// As [`with_a_harness`], on a machine whose unit says how an ask ended.
+fn with_a_harness_whose_unit_says() -> (Stood, PathBuf, PathBuf) {
+    let (tern, before, path) = with_a_harness();
+    std::fs::create_dir(&tern.given.harness.said).expect("where its unit says");
+    (tern, before, path)
+}
+
+/// The unit says `word` of an ask: written beside, then moved into
+/// place, as the unit does.
+fn unit_says(places: &harness::Places, word: &str) {
+    let beside = places.said.join(".node-harness.new");
+    std::fs::write(&beside, format!("{word}\n")).expect("its word is written");
+    std::fs::rename(&beside, places.said.join(harness::NAME)).expect("and moved into place");
+}
+
+/// What `future` has answered by now, polled once.
+fn futures_now<F: Future + Unpin>(future: &mut F) -> Option<F::Output> {
+    use std::task::{Context, Poll, Waker};
+    match std::pin::Pin::new(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(output) => Some(output),
+        Poll::Pending => None,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_harness_is_asked_of_its_unit_and_taken_once_the_unit_says_so() {
+    let (tern, _, path) = with_a_harness_whose_unit_says();
+    let places = &tern.given.harness;
+    // An earlier ask for the same build left the unit's word of it.
+    unit_says(places, &format!("took {}", path.display()));
+    let before = harness::said_before(places);
+    harness::write(places, &path).expect("the ask is written");
+    let ask = places.asks.join("node-harness");
+    assert_eq!(
+        std::fs::read_to_string(&ask).ok(),
+        Some(format!("{}\n", path.display())),
+        "the ask is the path alone, a line, under the profile's name"
+    );
+    assert_eq!(
+        std::fs::read_dir(&places.asks).expect("its asks").count(),
+        1,
+        "nothing is left beside it"
+    );
+    let (tells, mut moved) = mpsc::unbounded_channel();
+    let waiting = harness::taken(places, (&path, before), &mut moved, WITHIN);
+    tokio::pin!(waiting);
+    assert!(
+        futures_now(&mut waiting).is_none(),
+        "the unit's word of an earlier ask isn't its word of this one"
+    );
+    // The unit takes the ask away as it reads it.
+    std::fs::remove_file(&ask).expect("the ask is read");
+    tells.send(()).expect("the watch tells it");
+    assert!(
+        futures_now(&mut waiting).is_none(),
+        "an ask read is waited on until the unit says how it ended"
+    );
+    unit_says(places, "took /nix/store/another-harness");
+    tells.send(()).expect("the watch tells it");
+    assert!(
+        futures_now(&mut waiting).is_none(),
+        "its word of another build isn't its word of this one"
+    );
+    unit_says(places, &format!("took {}", path.display()));
+    tells.send(()).expect("the watch tells it");
+    assert_eq!(
+        futures_now(&mut waiting),
+        Some(Ok(())),
+        "it is taken as soon as the unit says so, on no clock"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_harness_its_unit_refuses_is_refused_in_the_units_words() {
+    let (tern, _, path) = with_a_harness_whose_unit_says();
+    let places = &tern.given.harness;
+    let before = harness::said_before(places);
+    harness::write(places, &path).expect("the ask is written");
+    let (_tells, mut moved) = mpsc::unbounded_channel();
+    std::fs::remove_file(places.asks.join("node-harness")).expect("the ask is read");
+    unit_says(
+        places,
+        &format!(
+            "refused {}: it is older than the image's own",
+            path.display()
+        ),
+    );
+    assert_eq!(
+        harness::taken(places, (&path, before), &mut moved, WITHIN).await,
+        Err(format!(
+            "the harness's unit refused {}: it is older than the image's own",
+            path.display()
+        )),
+        "why is the unit's to say, and is passed on"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_units_refusal_crosses_without_a_caches_secrets() {
+    let (tern, _, path) = with_a_harness_whose_unit_says();
+    let places = &tern.given.harness;
+    let before = harness::said_before(places);
+    harness::write(places, &path).expect("the ask is written");
+    let (_tells, mut moved) = mpsc::unbounded_channel();
+    std::fs::remove_file(places.asks.join("node-harness")).expect("the ask is read");
+    unit_says(
+        places,
+        &format!(
+            "refused {}: https://builder:hunter2@cache.example/abc.narinfo names no key",
+            path.display()
+        ),
+    );
+    assert_eq!(
+        harness::taken(places, (&path, before), &mut moved, WITHIN).await,
+        Err(format!(
+            "the harness's unit refused {}: https://-@cache.example/abc.narinfo names no key",
+            path.display()
+        )),
+        "what its cache is reached with isn't passed on"
+    );
+}
+
+// Paused, so the time a unit has is waited on no clock.
+#[tokio::test(start_paused = true)]
+async fn an_ask_nothing_reads_or_says_nothing_of_is_refused_saying_which() {
+    let (tern, before, path) = with_a_harness_whose_unit_says();
+    let places = &tern.given.harness;
+    let ask = places.asks.join("node-harness");
+    let (_tells, mut moved) = mpsc::unbounded_channel();
+
+    harness::write(places, &path).expect("the ask is written");
+    assert_eq!(
+        harness::taken(places, (&path, None), &mut moved, WITHIN).await,
+        Err(format!(
+            "nothing read the ask at {} within 60s, so the harness still names {} and the ask \
+             is taken away: is the unit that takes asks, node-harness-take, there?",
+            ask.display(),
+            before.display()
+        )),
+        "an ask nothing read is said as that"
+    );
+    assert!(
+        !ask.exists(),
+        "and taken away, so nothing moves unasked later"
+    );
+
+    harness::write(places, &path).expect("the ask is written");
+    // The unit reads it, and ends before it says anything.
+    std::fs::remove_file(&ask).expect("the ask is read");
+    assert_eq!(
+        harness::taken(places, (&path, None), &mut moved, WITHIN).await,
+        Err(format!(
+            "the harness's unit read the ask and has said nothing of {} after 900s, and the \
+             harness names {}: its journal says more, as `node-harness-take`",
+            path.display(),
+            before.display()
+        )),
+        "an ask read is given as long as a build's check may take, and is no refusal"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_unit_that_says_nothing_anywhere_is_answered_by_its_profile() {
+    let (tern, _, path) = with_a_harness();
+    let places = &tern.given.harness;
+    let ask = places.asks.join("node-harness");
+    harness::write(places, &path).expect("the ask is written");
+    let (tells, mut moved) = mpsc::unbounded_channel();
+    {
+        let waiting = harness::taken(places, (&path, None), &mut moved, WITHIN);
+        tokio::pin!(waiting);
+        assert!(
+            futures_now(&mut waiting).is_none(),
+            "it waits while the profile names the build before"
+        );
+        // The unit takes the ask away and moves the profile, as nix
+        // does: to a link of its own that names the build.
+        std::fs::remove_file(&ask).expect("the ask is read");
+        let profile = places.profiles.join(harness::NAME);
+        std::os::unix::fs::symlink(&path, places.profiles.join("node-harness-2-link"))
+            .expect("the profile's next link");
+        std::fs::remove_file(&profile).expect("the profile moves");
+        std::os::unix::fs::symlink("node-harness-2-link", &profile).expect("the profile moves");
+        tells.send(()).expect("the watch tells it");
+        assert_eq!(
+            futures_now(&mut waiting),
+            Some(Ok(())),
+            "it is taken once the profile resolves to the build, through its links"
+        );
+    }
+
+    let other = tern.build("ppp-harness", false);
+    harness::write(places, &other).expect("the ask is written");
+    // The unit reads it, and the profile stays where it was.
+    std::fs::remove_file(&ask).expect("the ask is read");
+    assert_eq!(
+        harness::taken(places, (&other, None), &mut moved, WITHIN).await,
+        Err(format!(
+            "the harness's unit read the ask and the harness still names {} after 60s, so it \
+             refused {} or is still checking it: its journal says which, as \
+             `node-harness-take`",
+            path.display(),
+            other.display()
+        )),
+        "an ask read with the profile left is never a bare timeout"
+    );
+}

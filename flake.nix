@@ -31,6 +31,7 @@
         pkgs:
         (pkgs.pkgsCross.${musl.${pkgs.stdenv.hostPlatform.system}}.callPackage ./nix/package.nix {
           gateTests = true;
+          inherit revision;
         }).overrideAttrs
           (old: {
             env = (old.env or { }) // {
@@ -38,12 +39,16 @@
             };
           });
       hasStatic = pkgs: musl ? ${pkgs.stdenv.hostPlatform.system};
+      # The time of the commit built from, which a take reads as the build's
+      # revision (nix/package.nix). A tree with no commit to time, as a path
+      # flake is, says 0, which a take refuses as no revision.
+      revision = self.lastModified or 0;
     in
     {
       packages = each (
         pkgs:
         {
-          default = pkgs.callPackage ./nix/package.nix { };
+          default = pkgs.callPackage ./nix/package.nix { inherit revision; };
         }
         // nixpkgs.lib.optionalAttrs (hasStatic pkgs) { static = static pkgs; }
       );

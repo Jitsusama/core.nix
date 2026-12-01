@@ -161,6 +161,13 @@ pub struct Machine {
     /// one, as since the machine last started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated: Option<serde_json::Value>,
+    /// How the last take of a signed build it was asked ended, as its
+    /// node keeps it ([`crate::take::Taken`]): the build's kind and
+    /// path, and whether it took, was pointed back or stands unproved,
+    /// and why. Unknown
+    /// where it has taken none, or its node is too old to say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<serde_json::Value>,
     /// How it stands, as its own health daemon says ([`own_health`]):
     /// unknown where its node asks none, none answers, or the node is too
     /// old to say. Measuring leaves it unknown; the node and its links set
@@ -304,6 +311,8 @@ pub struct Sources {
     pub reached: PathBuf,
     /// Its updater's last update's ending.
     pub updated: PathBuf,
+    /// Its node's last take's ending.
+    pub taken: PathBuf,
     /// Its kernel's folder of what it says, `/proc` or a stand-in, whose
     /// processor pressure over the last minute its room carries.
     pub procs: PathBuf,
@@ -328,6 +337,7 @@ impl Sources {
             declared: Some(place::declared()),
             reached: place::reached(),
             updated: place::updated(),
+            taken: crate::take::kept_in(&place::state()),
             procs: "/proc".into(),
             cgroups: "/sys/fs/cgroup".into(),
             busy: true,
@@ -348,6 +358,7 @@ impl Sources {
             declared: None,
             reached: "/nowhere".into(),
             updated: "/nowhere".into(),
+            taken: "/nowhere".into(),
             procs: "/nowhere/proc".into(),
             cgroups: "/nowhere/cgroup".into(),
             busy: false,
@@ -562,6 +573,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         declares_nothing: false,
         reached: reach::read(&sources.reached, now.as_second()),
         updated: update::last(&sources.updated),
+        taken: crate::take::last(&sources.taken),
         health: None,
         kit: None,
         worker: false,
@@ -1510,6 +1522,7 @@ mod tests {
                 declared: Some(home.path().join("declared.json")),
                 reached: home.path().join("reached.json"),
                 updated: home.path().join("last.json"),
+                taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
                 busy: true,
@@ -1857,6 +1870,7 @@ mod tests {
                 declared: Some(declared),
                 reached: home.path().join("reached.json"),
                 updated: home.path().join("last.json"),
+                taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
                 busy: false,
@@ -1890,6 +1904,7 @@ mod tests {
             declared: Some(declared),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
+            taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
             busy: false,
@@ -1936,6 +1951,7 @@ mod tests {
             declared: Some(home.path().join("declared.json")),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
+            taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
             busy: false,
@@ -1944,6 +1960,29 @@ mod tests {
             measure("tern", &sources).updated,
             None,
             "unknown before its updater keeps an ending"
+        );
+        assert_eq!(
+            measure("tern", &sources).taken,
+            None,
+            "and before it keeps how a take ended"
+        );
+        // How its last take ended is said as its node kept it.
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: "/nix/store/abc-mycelium".into(),
+        };
+        let why = Some("its health failed: no node answers".to_owned());
+        let taken = crate::take::Taken::now(&take, crate::take::POINTED_BACK, why);
+        crate::take::keep(&sources.taken, &taken);
+        let said = measure("tern", &sources).taken;
+        assert_eq!(
+            said,
+            Some(taken.value()),
+            "then its kind, its path, how it ended and why, as its `taken` fact"
+        );
+        assert_eq!(
+            said.map(|said| said["ended"].clone()),
+            Some(serde_json::json!("pointed back"))
         );
         // Its updater says when it ended, so the file's time isn't asked.
         let done = serde_json::json!({"step": "done", "commit": "c0ffee",
@@ -1974,6 +2013,7 @@ mod tests {
             declared: Some(declared),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
+            taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
             busy: false,

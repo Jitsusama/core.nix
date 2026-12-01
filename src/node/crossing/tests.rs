@@ -90,6 +90,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         lend: None,
         worker: None,
         gates: None,
+        builds: crate::take::Given::here(Path::new("/nowhere"), std::sync::Arc::new(|| ())),
     };
     let membership = Realm {
         name: realm.to_owned(),

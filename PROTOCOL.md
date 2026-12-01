@@ -182,7 +182,7 @@ same code, each line a JSON value:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
-   "parks", "plain_runs", "hands", "patches"}}`, first,
+   "parks", "plain_runs", "hands", "patches", "takes"}}`, first,
    from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -215,7 +215,9 @@ same code, each line a JSON value:
    hands a lend it is handed to its node, as below; an end older than
    it is handed none. `patches` says it takes a presence as what moved
    of it (`Patch`, below); an end older than it would skip one and keep
-   the presence it had, so it is sent each whole.
+   the presence it had, so it is sent each whole. `takes` says it is
+   asked to take a signed build (`Take`, below); an end older than it
+   is asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -599,6 +601,24 @@ same code, each line a JSON value:
     keeps, or as `{"hands"}` over the `Carry` connection, for one the
     other machine dialled. A worker's end drops one, since only its
     maker hands.
+21. `{"Take": {"ask", "from", "kind", "path"}}`: take the signed build
+    at the store path `path` on the other end's machine, `kind`
+    `mycelium` or `harness`, as a `"Take"` request says it, answered
+    by `Started`, its reply `{"Taken": taken}`. `from` is the machine
+    whose node was asked it by its own client, which the asking end
+    says as its own. The other end takes it only if its membership
+    proved which machine asked, as a pinned link key does, and `from`
+    is that machine; then it hands it to its own node's socket. No
+    end hands a take on, and `from` is there so that one written to
+    later, keeping the first asker's name, is refused: what proves
+    the asker is the pinned key alone. It is sent
+    only to an end saying `takes`, and only by the end that dialled:
+    the dialled end refuses one its node asks, as it does a run. No
+    time limits the answer, since a fetch takes minutes. A machine
+    that takes mycelium restarts its node, which may end the link
+    before the answer crosses; where the other end asked its node and
+    the node went before answering, it answers for it that the
+    machine restarts.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -623,8 +643,8 @@ that skip.
 
 Only one link joins two machines, and whichever dialled first holds it,
 so each end carries what its own node asks of the other machine: starts,
-steers, updates, carries, ends and lends, and runs from the dialling end
-only. The
+steers, updates, carries, ends and lends, and runs and takes from the
+dialling end only. The
 dialling end runs in its node and takes them there. The dialled end runs
 in a process SSH started, outside its node, so it holds a `Carry`
 connection to its node's socket (see The Socket), asked again every
@@ -686,7 +706,7 @@ Three seams shape a link:
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
   asked and asks nothing back. Its end's starts, steers, updates,
-  carries, ends and runs are refused (what it asks: a carry to a
+  carries, ends, runs and takes are refused (what it asks: a carry to a
   worker is Carrying a Quest's to judge), its follows are ignored,
   and a presence of its
   naming another machine isn't kept, nor one answering to an id or
@@ -1949,6 +1969,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest"}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
+| `{"Take": {"machine", "kind", "path", "from"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
@@ -2014,7 +2035,8 @@ node that refuses it says why in its log, once for each reason.
 A link says `reopens` as it connects, since one older can't read a
 `Reopen`; to one that doesn't, the node hands none, and answers it
 itself as `<machine>'s link here is too old to carry a reopening`. A
-run isn't carried: it goes only where this machine dialled. It lasts
+run isn't carried, nor a take: each goes only where this machine
+dialled. It lasts
 until either hangs up, or until another link reaching the machine
 takes its place; an ask still waiting then hears that the link
 dropped.
@@ -2140,7 +2162,9 @@ update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
 macOS), and absent where none is kept, as after a reboot. It carries `at`,
 when the update ended: the updater's own where it says one, else when it
-last wrote that file, to the second.
+last wrote that file, to the second. Its `taken` is how the last signed
+build it took ended, as its node keeps it in `taken.json` in its state
+folder, and absent where it has taken none (`"Take"`, in The Socket).
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
@@ -3667,6 +3691,246 @@ and answers a JSON line a step, each with its `step`: `fetching`,
 the ending whole. A switch may restart the node or its link before the
 ending comes back, and then the ask fails, saying so; the machine's
 `updated` fact says how it ended.
+
+`"Take"` asks `machine` to take a build it is not remade for: `kind`
+is `mycelium`, the node itself, or `harness`, what its sessions start
+with, and `path` is the build's store path. It names nothing else: no
+key, no cache and no command. This machine takes it itself, and one a
+link of this node's reaches directly is asked through that link, which
+this node must have dialled, and which the far end takes only when its
+key proved this machine asked. Any process of the node's account can
+ask through its socket, so each node says in its log who did: a line
+as it is asked and a line as the take ends, with the machine, the
+kind, the path, and the asker's process, account and control group as
+the kernel says them. A link's end handing a take to its node adds
+`from`, the machine whose node asked, which is logged with it and
+decides nothing; a client asking for itself leaves it out.
+
+A `path` is taken only where it is spelled as a store path is: a
+folder and, below it, one name, which is 32 letters of nix's hash, a
+dash, and a name of letters, digits and `+ - . _ ? =`, the folder's
+own names being of those letters and none of them such a name. One
+spelled any other way is refused by the node asked, before any link is, and
+again by the far end of a link, before it says or asks anything: so a
+path names no file below a build, holds nothing nix reads more into,
+as it reads an output to build into `.drv!out`, and holds no words
+the machine that dialled the link would read, in the far end's log, as
+its key being turned away. That log says a take with the path only
+where it is so spelled, and a refusal in words of its own. The machine
+taking it refuses, too, a path that is no entry of its own store,
+`/nix/store`, and each of the three one that names a derivation
+(`.drv`), which nix would build, before anything runs. It fetches the
+path from
+the cache its nix already substitutes from (`nix-store --realise`),
+then has nix check that the path and all it needs carry a signature
+of a key its own configuration trusts (`nix store verify
+--sigs-needed 1 --recursive`). Where either fails the take is refused
+in nix's last words, and nothing is changed. Those words cross to
+whoever asked with no address's account or the values after its `?`
+in them, as do the words of a unit that refuses. Nix asks no signature of
+a content-addressed path, which anyone who can add to the store can
+make, so the build itself is refused where nix describes it as one
+(`nix path-info --json`), or describes it in no way that says; what
+it needs may be one, since the build's signature names each. One take
+runs at a time, and a second waits its turn.
+
+A `harness` is taken by the harness's own unit, since its profile is
+root's. The node writes the path, one line, as the file `node-harness`
+in `/var/lib/node-harness/ask`, beside it under a name starting with a
+dot and then moved into place. The unit takes the ask away as it
+reads it, checks the path again, and says how it ended, one line, as
+the file `node-harness` in `/var/lib/node-harness/said`, written
+beside it and moved into place: `took PATH`, or `refused PATH:
+REASON`. The node waits on what the unit does, which watches of those
+folders tell it, and never on how long the unit takes. An ask still
+there after a minute was read by nothing: the node refuses, saying
+so, and takes the ask away. An ask gone was read, and the node
+answers once a file that wasn't there before the ask says `took` of
+the path, or refuses with the unit's reason; only fifteen minutes
+with nothing said ends that wait. Where the unit says nothing
+anywhere, having no such folder, the node answers once the profile
+`/nix/var/nix/profiles/node-harness` resolves to the path, and
+refuses after the minute otherwise, saying whether the ask was read.
+A session started after takes the new harness, and those running
+keep theirs.
+
+`mycelium` is taken by the node's own link, `links/mycelium` in its
+state folder, which its unit resolves as it starts the node. The
+build runs as the node, so every key nix trusts is too many for it: a
+public cache's is among them, for what a build needs. The build
+itself must carry a signature of the one key the node was started
+with, `mycelium node --take-key NAME:KEY`, as nix writes a key it
+trusts, with no space in it. The node asks nix of the path alone with
+that key alone trusted (`nix store verify --sigs-needed 1 --option
+trusted-public-keys NAME:KEY --option secret-key-files ''`, the last
+since nix also trusts what the machine's own signing keys would
+sign), after it has fetched it and before
+the check of all it needs above, and a node started with no such key
+refuses every take of mycelium before nix runs. A unit starts
+whichever build its link names, and a build from before takes refuses
+a flag it doesn't know, so a unit gives the key as `MYCELIUM_TAKE_KEY`
+in the node's environment instead, which such a build ignores, and
+which set to nothing gives no key. What is no key as nix writes one,
+by the flag or the variable, gives none either: the node says so in
+its log and starts, since a node kept down could be mended by no
+take. A node given it there, or
+`MYCELIUM_START_COUNTED` or `MYCELIUM_OWN_BUILD` below, starts
+itself again with each as its flag (`--take-key`, `--start-counted`,
+`--own-build`) and with none of them in its environment, so nothing
+the node starts is given them. A take
+has a floor, ordered by commit time, not by ancestry: the build says
+its revision, its commit's time in whole seconds, as the file
+`share/mycelium/revision`, inside the signed path, since a cache's
+times are signed by nothing; a build from a tree with no commit to
+time says 0, which is none. One that says none, or a revision older
+than the one the build the node runs says, is refused; one as new is
+taken, whichever commit either came of. Where the node runs no build
+that says one, as an image's own mycelium from before the floor may,
+any that says one is taken. One that says a revision more than a day
+past the machine's own clock is refused too: once taken it would be
+the floor, and no build made before then could be taken after it. A
+`harness` is held to its own floor by the harness's unit, not here.
+Then, and only of a build the floor passed, the node runs the build's
+own program: only a build that can prove itself is taken, so its
+`bin/mycelium ssh --acts` must name `frame Take`, and one from before
+takes, or another program of that name, is refused.
+
+The floor refuses the build before a bad one, so the way back from a
+build that passed its trial and is wrong all the same is by hand, on
+the machine: make `links/mycelium` a link to what
+`links/mycelium.before` names, which nix keeps rooted, or take the
+link away where there is none, for the image's own mycelium; see that
+no `links/mycelium.was` is left, and restart the node.
+
+While it checks the path the node has nix root it as
+`links/mycelium.fetched` (`nix-store --add-root`), which it takes
+away once the check ends, and which a node removes as it starts,
+where one stopped in a check left it. Only where every check passed
+does it have nix root the build
+the link names as `links/mycelium.before`, and the build taken as
+`links/mycelium.taken`, since nix collects
+a build nothing roots, so a build refused moves neither; where the
+link then can't be pointed, both are put back as they were. Where
+nix can't root the build the link names, and `links/mycelium.taken`
+names that build, the take is refused, since that root is the one
+about to move and the build the node runs would be held by nothing.
+Where `links/mycelium.before` names that build already, as a
+point-back leaves the build gone back to, that root holds it still
+and stays, and the take goes on.
+Where a hand pointed the link at it, nothing held it before, and the
+take goes on with nothing rooted as `links/mycelium.before`: what an
+older take rooted there is no build the link named. It makes
+`links/mycelium.was` a link to the
+build the link named, or to the build the node runs where there was
+no link, or to `none` where that is no build of the store. Where a
+link of its own with another machine has stood within the three
+minutes a silent link is kept, it leaves the empty file
+`links/mycelium.linked`, and removes it where none has. Then it
+points the link at the path, by a sibling link moved over it,
+answers `restarting` and stops as its service manager's stop does.
+What starts the node must start it again however it ended. While
+`links/mycelium.was` is there the build the link names is on trial,
+and another take of mycelium is refused, saying to ask again once
+the first has ended.
+
+A build on trial started a second time before it proved itself
+crashed or was stopped first, and is pointed back: the link is made
+to name what `links/mycelium.was` names, or taken away where that is
+no build of the store, with `links/mycelium.before`, which then
+names no build to go back to, and `links/mycelium.was` and
+`links/mycelium.started` are removed, whether or not a root could
+be. `links/mycelium.taken` is
+removed too where it names the build pointed back from, by the node
+that points back or, where what starts the node did, by the node it
+starts next; a build that stands `unproved` stays rooted. Where what
+starts the node pointed back to a build from before takes, that build
+reads neither: `links/mycelium.taken` and
+`links/mycelium.pointed-back` stay, and the `taken` fact says nothing
+of it, until a build that knows takes starts there. Something
+must count the start
+for that, with the empty file `links/mycelium.started`. Where a
+unit's own script starts the node it counts before it starts
+anything, so even a build that dies at once is pointed back; it sets
+`MYCELIUM_START_COUNTED` for the node it starts, which then counts
+nothing, and leaves `links/mycelium.pointed-back`, a link to the
+build it pointed back from, for the node it starts next to say as
+`pointed back` and remove. A node started without that variable
+counts its own start, and one that finds a start counted points the
+link back and ends badly, to be started on the build before. There
+a build that dies before it counts is started again on itself. A
+node does either only once it has bound its socket, so one started
+by hand beside the node that serves ends there, and leaves the trial
+as it found it.
+
+A node that starts with a build on trial and whose own program is
+not that build's was started by something that reads no link: it
+points the link back and runs on, saying so as `pointed back`. The
+build on trial asks its own socket what `mycelium health` asks, its
+machines and its sessions, on a thread and a clock apart from the
+node's. Answered within two minutes, it removes `links/mycelium.was`
+and `links/mycelium.started`, and the take stands; where the link no
+longer names the build by then, pointed away by another hand, it says
+`pointed back` instead and stops, to be started as what the link
+names. Refused, or
+unanswered by then, it points the link back and stops to be started
+on the build before, and is ended if it hasn't stopped a minute and
+a half later. A link that can't be pointed back is left, and the
+node runs on as the build taken, never restarted onto it: it removes
+`links/mycelium.was` and `links/mycelium.started`, so a later take is
+not refused for a trial that can't end, and says the take ended
+`unproved`.
+
+A build that answers its own socket and links with no machine would
+leave its node out of reach of the take that fixes it. So where
+`links/mycelium.linked` is there, the build on trial has proved
+itself only once its socket has answered and a link with another
+machine has stood since this start: one let in, or one that stayed
+up through the restart, as a link another machine dialled does, and
+was heard since. It has five minutes for both, not two, since a link
+that stayed up says so by its second minute and one dialled again
+comes when its dialler next tries, and it removes the file with the
+other two however the trial ends. A node with no link as it took
+the build proves itself by its socket alone.
+
+What starts the node starts what the link names for as long as it
+names it, so a build taken is started over every build the unit
+comes to hold after, by a new configuration or a new image, until
+the link is let go. A unit says its own build, the one it starts
+where the link names none, as `MYCELIUM_OWN_BUILD` in the
+environment of the node it starts, a store path, which set to
+nothing says none. A node that runs the build its link names, and
+finds its unit's own says a newer revision, removes the link, and
+`links/mycelium.was`, `links/mycelium.started` and
+`links/mycelium.linked` with it, and both of nix's roots, so nothing
+there names a build to go back to; it says so as `let go`, and ends
+badly, to be started as its unit's own. Once the link is gone it
+says so whatever else couldn't be removed, which it logs. Where the
+two say the same
+revision, or either says none, the link stays. A node told no build
+of its unit's keeps its link until a hand removes it.
+
+`taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
+`took`, or `pointed back`, `unproved` or `let go` with `why`:
+`unproved` where the link couldn't be pointed back and still names
+the build, and `let go` where the node removed its link for its
+unit's newer build. `at` is when, to the second. It
+is kept as the machine's `taken` fact, which is the record, since a
+node that restarts answers before it knows. An answer alone may say
+`restarting`, which is never kept. The node asked to have another
+machine take mycelium so waits, once that machine says it restarts
+or its link drops after the ask went, until the machine's `taken`
+fact names the path, differs from the one it said before the ask,
+and ended no earlier than the machine said it restarts, and answers
+that. After ten and a half minutes it refuses instead, saying the
+fact hasn't said how the take ended and says once the machine's link
+is back. The wait counts each stop of the node at the 90 seconds
+systemd allows one unless its unit says another, which ends a node
+still draining whatever its `--lends-drain-within` says; a machine
+whose unit allows a stop longer may say its fact after its asker was
+refused. Where the link dropped before any answer, the refusal says
+the machine may still be fetching the build, which the wait doesn't
+cover. A
+machine asked to take mycelium itself answers `restarting` alone.
 
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the

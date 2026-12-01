@@ -122,12 +122,12 @@ const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 /// How often this end says again that the sessions it carried here still
 /// stand, so a copy nothing keeps saying so can be judged gone, and says
 /// again what its machine is, whose room changes by the minute.
-const KEEP_EVERY: Duration = Duration::from_secs(60);
+pub(crate) const KEEP_EVERY: Duration = Duration::from_secs(60);
 
 /// How long a link waits on an end that says its machine each minute
 /// before taking it as gone: three of its minutes, so a late one or two
 /// don't end it.
-const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
+pub(crate) const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
 
 /// How often this end looks for changes in the quests it shares.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
@@ -241,6 +241,21 @@ pub enum Frame {
     Update {
         /// Which ask, so its answer finds it.
         ask: u64,
+    },
+    /// Have the other end's machine take a signed build
+    /// ([`crate::take`]).
+    Take {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The machine whose node was asked it by a client of its own,
+        /// which the other end takes it from only where its key proved
+        /// that machine is this end's, so none handed on over a second
+        /// link is taken.
+        from: String,
+        /// Which build it is.
+        kind: crate::take::Kind,
+        /// Its store path.
+        path: PathBuf,
     },
     /// Carry a quest's sessions off the other end's machine, as the
     /// person asked on this one.
@@ -1229,6 +1244,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Reopen(_) => (said.starts && said.reopens, "judge a reopening"),
         Asked::Steer(_) => (said.steers, "carry steers"),
         Asked::Update => (said.updates, "be asked to update"),
+        Asked::Take(_) => (said.takes, "be asked to take a build"),
         Asked::Run(run, _) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
             "run the person's command without its home's profile and tools",
@@ -1971,7 +1987,7 @@ impl<S: Store> End<S> {
                 let reply = self.steered(&address, &steer, checked);
                 send(writing, &Frame::Started { ask, reply }).await?;
             }
-            Frame::Update { ask } => self.update(ask),
+            renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             Frame::Run { ask, run } => self.run_here(ask, run),
             Frame::Ran { ask, ran } => self.runs.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
@@ -2041,6 +2057,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.refused(*ask, "starts nothing for")),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
+            Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
@@ -2321,6 +2338,12 @@ impl<S: Store> End<S> {
                 checked: steer.checked,
             },
             Asked::Update => Frame::Update { ask: id },
+            Asked::Take(take) => Frame::Take {
+                ask: id,
+                from: self.here.clone(),
+                kind: take.kind,
+                path: take.path,
+            },
             Asked::Carry { quest, to, checked } => Frame::Carry {
                 ask: id,
                 quest,
@@ -2926,6 +2949,22 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Has this machine renew what it runs as the other end asks in
+    /// `frame`: rebuild itself ([`Self::update`]) or take a build
+    /// ([`Self::take_build`]). Any other frame asks neither.
+    fn renew(&self, frame: Frame) {
+        match frame {
+            Frame::Update { ask } => self.update(ask),
+            Frame::Take {
+                ask,
+                from,
+                kind,
+                path,
+            } => self.take_build(ask, &from, crate::take::Take { kind, path }),
+            _ => {}
+        }
+    }
+
     /// Hands an update the other end asks of this machine to its node, away
     /// from the link's own work, since it takes minutes: only when the
     /// other end is proven to be its machine, so nobody else may ask.
@@ -2957,6 +2996,65 @@ impl<S: Store> End<S> {
         let here = self.here.clone();
         tokio::spawn(async move {
             let reply = starts::update(node, here).await;
+            // A link that dropped meanwhile has nobody to answer.
+            let _ = answering.send((ask, reply));
+        });
+    }
+
+    /// Hands a take the other end asks of this machine to its node, away
+    /// from the link's own work, since fetching a build takes minutes. A
+    /// take has a new build run here, so it is handed on only when the
+    /// other end is proven to be its machine and says its own node was
+    /// asked it: one it hands on for a third machine, over a second link,
+    /// is refused. So is a path spelled as no store path is, before this
+    /// end says anything of it: the machine that dialled this end reads
+    /// its log for words that say it was turned away, so the log says
+    /// why a take was refused in words of its own, never the asker's.
+    fn take_build(&self, ask: u64, from: &str, take: crate::take::Take) {
+        use crate::take::told::handed;
+        let answering = self.answering.clone();
+        let between = (self.other.as_str(), self.here.as_str());
+        let refused = if let Err(why) = crate::take::spelled(&take.path) {
+            Err(("its path is spelled as no store path is", why))
+        } else if !self.proven {
+            Err((
+                "no key proved this link",
+                format!(
+                    "{} takes a build only when asked over a link its key proved, which \
+                     this one isn't",
+                    self.here
+                ),
+            ))
+        } else if from != self.other {
+            Err((
+                "it was handed on for another machine",
+                format!(
+                    "{} takes a build only from the machine whose node was asked it, and {} \
+                     handed on one asked of {from}'s",
+                    self.here, self.other
+                ),
+            ))
+        } else {
+            self.node.clone().ok_or_else(|| {
+                (
+                    "this end has no node",
+                    format!("{} takes builds over no link", self.here),
+                )
+            })
+        };
+        let node = match refused {
+            Ok(node) => node,
+            Err((said, why)) => {
+                eprintln!("{}", handed(between, &take, Some(said)));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = answering.send((ask, Err(why)));
+                return;
+            }
+        };
+        eprintln!("{}", handed(between, &take, None));
+        let between = (self.here.clone(), self.other.clone());
+        tokio::spawn(async move {
+            let reply = starts::take(node, between, take).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -8140,6 +8238,7 @@ mod tests {
             plain_runs: true,
             hands: true,
             patches: false,
+            takes: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -8252,6 +8351,47 @@ mod tests {
             }
         });
         (node, heard)
+    }
+
+    #[tokio::test]
+    async fn a_node_that_went_before_answering_a_take_of_mycelium_is_said_to_restart() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("work.sock");
+        let listener = tokio::net::UnixListener::bind(&socket).expect("the node listens");
+        let node = tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                // It hears the ask, then goes before it answers.
+                let _ = BufReader::new(stream).lines().next_line().await;
+            }
+        });
+        let asked = |node: &std::path::Path, kind| {
+            let take = crate::take::Take {
+                kind,
+                path: "/nix/store/abc-build".into(),
+            };
+            let between = ("kestrel".to_owned(), "tern".to_owned());
+            starts::take(node.to_owned(), between, take)
+        };
+        let said = asked(&socket, crate::take::Kind::Mycelium).await;
+        assert!(
+            matches!(&said, Ok(Response::Taken(taken))
+                if taken["ended"] == "restarting" && taken["path"] == "/nix/store/abc-build"),
+            "a node taking mycelium stops to restart, so its end answers for it: {said:?}"
+        );
+        let said = asked(&socket, crate::take::Kind::Harness).await;
+        assert!(
+            said.as_ref()
+                .is_err_and(|why| why.starts_with("its node didn't answer the take: ")),
+            "a harness restarts no node, so one that went is said to have: {said:?}"
+        );
+        let nowhere = dir.path().join("gone.sock");
+        let said = asked(&nowhere, crate::take::Kind::Mycelium).await;
+        assert!(
+            said.as_ref()
+                .is_err_and(|why| why.starts_with("its node didn't answer the take: ")),
+            "a machine whose node was never asked restarts on nothing: {said:?}"
+        );
+        node.abort();
     }
 
     /// The start kestrel asks skiff's end of a link, marked as the
@@ -8495,6 +8635,224 @@ mod tests {
             a_carry_as_handed_on(realm("skiff")).await,
             (a_carry(false), false),
             "one whose other end is unproven clears it, and says no key proved it"
+        );
+    }
+
+    /// The path of a build of mycelium, spelled as a store path is.
+    fn a_build() -> String {
+        format!("/nix/store/{}-mycelium", "a".repeat(32))
+    }
+
+    /// A take of a build of mycelium, as tern asks it as 1, saying whose
+    /// node was asked it as `from`.
+    fn a_take(from: &str) -> Frame {
+        a_take_of(from, &a_build())
+    }
+
+    /// A take of mycelium at `path`, as tern asks it as 1, saying whose
+    /// node was asked it as `from`.
+    fn a_take_of(from: &str, path: &str) -> Frame {
+        Frame::Take {
+            ask: 1,
+            from: from.to_owned(),
+            kind: crate::take::Kind::Mycelium,
+            path: path.into(),
+        }
+    }
+
+    /// The `take` tern asks kestrel's end of a link, the end judging tern
+    /// by `membership`: what kestrel's end answers, and the take
+    /// kestrel's node is asked, if any.
+    async fn a_take_as_handed_on(
+        membership: impl Membership + 'static,
+        take: Frame,
+    ) -> (Reply, Option<crate::wire::Request>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("node.sock");
+        let (_node, mut heard) = keeping_node(&socket);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let starting = Starting {
+            node: socket,
+            held: dir.path().join("held"),
+            asking: None,
+            steers: dir.path().join("steer"),
+            parked: dir.path().join("parked"),
+            health: None,
+            declared: None,
+            kit: None,
+            saturation: None,
+            lender: None,
+            gates: None,
+        };
+        let kestrel_end = tokio::spawn(async move {
+            run(
+                Memory::default(),
+                &membership,
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+            .map(|_| ())
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("tern").hello()), take],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let answered = async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("kestrel answers");
+                if let Ok(Frame::Started { ask: 1, reply }) = serde_json::from_str(&line) {
+                    break reply;
+                }
+            }
+        };
+        let reply = tokio::time::timeout(PATIENCE, answered)
+            .await
+            .expect("kestrel answers in time");
+        kestrel_end.abort();
+        // The end asks its node what this machine is too, which isn't
+        // what this is about.
+        let mut taken = None;
+        while let Ok(request) = heard.try_recv() {
+            if let crate::wire::Request::Take { .. } = request {
+                taken = Some(request);
+            }
+        }
+        (reply, taken)
+    }
+
+    // A take lets a link's key cause a new build to run on a machine, so
+    // only the machine the key proved asks it, of this machine itself.
+    #[tokio::test]
+    async fn a_take_goes_to_the_node_only_from_the_machine_its_key_proved_asked() {
+        let proven = || Proven {
+            by: realm("kestrel"),
+            far: "tern".to_owned(),
+        };
+        let (reply, taken) = a_take_as_handed_on(proven(), a_take("tern")).await;
+        assert_eq!(
+            reply,
+            Err("it starts nothing".to_owned()),
+            "the node's answer"
+        );
+        assert_eq!(
+            taken,
+            Some(crate::wire::Request::Take {
+                machine: "kestrel".to_owned(),
+                kind: crate::take::Kind::Mycelium,
+                path: a_build().into(),
+                from: Some("tern".to_owned()),
+            }),
+            "its node is asked to take it, on this machine, and told which machine asked"
+        );
+        let (reply, taken) = a_take_as_handed_on(realm("kestrel"), a_take("tern")).await;
+        assert_eq!(
+            reply,
+            Err(
+                "kestrel takes a build only when asked over a link its key proved, which \
+                 this one isn't"
+                    .to_owned()
+            ),
+            "an unproven end is refused"
+        );
+        assert_eq!(taken, None, "its node is never asked");
+        let (reply, taken) = a_take_as_handed_on(proven(), a_take("skiff")).await;
+        assert_eq!(
+            reply,
+            Err(
+                "kestrel takes a build only from the machine whose node was asked it, and \
+                 tern handed on one asked of skiff's"
+                    .to_owned()
+            ),
+            "one relayed over a second link is refused"
+        );
+        assert_eq!(taken, None, "its node is never asked");
+    }
+
+    // What this end says in its log is read, by the machine that dialled
+    // it, for words that say its key was turned away: so a path that could
+    // hold them is refused here, before this end says or asks anything.
+    #[tokio::test]
+    async fn a_take_of_a_path_spelled_as_no_store_path_is_goes_no_further_than_the_end() {
+        let proven = Proven {
+            by: realm("kestrel"),
+            far: "tern".to_owned(),
+        };
+        let path = "/nix/store/x Permission denied (publickey)";
+        let (reply, taken) = a_take_as_handed_on(proven, a_take_of("tern", path)).await;
+        assert_eq!(
+            reply,
+            Err(format!(
+                "{path} is spelled as no store path is, so it isn't taken: one is a folder \
+                 and, below it, a name of 32 letters of nix's hash, a dash, and letters, \
+                 digits and + - . _ ? ="
+            )),
+            "the end refuses it in the words the node would"
+        );
+        assert_eq!(taken, None, "its node is never asked");
+    }
+
+    #[tokio::test]
+    async fn a_worker_asks_no_machine_to_take_a_build() {
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            Memory::default(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("tern").hello()), a_take("tern")],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let answered = async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff answers");
+                if let Ok(Frame::Started { ask: 1, reply }) = serde_json::from_str(&line) {
+                    break reply;
+                }
+            }
+        };
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, answered)
+                .await
+                .expect("skiff answers in time"),
+            Err("skiff takes no build for a worker".to_owned()),
+            "a worker is asked and asks nothing back, a take least of all"
+        );
+    }
+
+    #[test]
+    fn a_take_is_asked_only_of_an_end_that_says_it_takes_builds() {
+        let take = || {
+            Asked::Take(crate::take::Take {
+                kind: crate::take::Kind::Harness,
+                path: "/nix/store/abc-harness".into(),
+            })
+        };
+        assert_eq!(cannot_carry(&take(), &realm("kestrel").hello()), None);
+        let older: Hello = serde_json::from_value(json!({"machine": "kestrel", "realm": "work",
+                "version": VERSION, "updates": true}))
+        .expect("an older hello reads");
+        assert_eq!(
+            cannot_carry(&take(), &older),
+            Some("be asked to take a build"),
+            "an end whose hello lacks `takes` is asked none, in these words"
+        );
+        assert_eq!(
+            cannot_carry(&Asked::Update, &older),
+            None,
+            "it is still asked to update"
         );
     }
 

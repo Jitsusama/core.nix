@@ -124,6 +124,13 @@ pub struct Hello {
     /// keep the presence it last had, so none is sent it.
     #[serde(default)]
     pub patches: bool,
+    /// Whether it carries asks to take a signed build
+    /// ([`Frame::Take`](super::Frame::Take)), handing one to its node
+    /// when its key proved the machine whose node was asked and refusing
+    /// it otherwise; an end older than this does neither, and would end
+    /// a link that asked.
+    #[serde(default)]
+    pub takes: bool,
 }
 
 /// Which machines a node links with.
@@ -175,6 +182,7 @@ impl Membership for Realm {
             plain_runs: true,
             hands: true,
             patches: true,
+            takes: true,
         }
     }
 
@@ -280,6 +288,20 @@ mod tests {
         assert_eq!(said, Some(serde_json::Value::Bool(true)));
         let older: Hello = serde_json::from_value(older).expect("an older hello is read");
         assert!(!older.patches, "{older:?}");
+    }
+
+    #[test]
+    fn an_older_hello_takes_no_build() {
+        // Proves a hello from a build before takes, which names none,
+        // reads as taking none, so it is asked to take no build.
+        let mut older =
+            serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+        let said = older
+            .as_object_mut()
+            .and_then(|fields| fields.remove("takes"));
+        assert_eq!(said, Some(serde_json::Value::Bool(true)));
+        let older: Hello = serde_json::from_value(older).expect("an older hello is read");
+        assert!(!older.takes, "{older:?}");
     }
 
     fn realm(name: &str, machine: &str) -> Realm {

@@ -1,0 +1,288 @@
+//! The node's own link to the mycelium it runs, and what it named before.
+//!
+//! The node's unit starts `links/mycelium/bin/mycelium` where that link
+//! resolves into the store, and the image's own mycelium otherwise. A
+//! take points the link at a new build: a sibling link is written, then
+//! moved over it, so the unit never reads a link half made.
+//!
+//! Before it is pointed, what it named is recorded beside it, in links
+//! and an empty file that a unit's own script reads as well as a node
+//! does, so either can count a start and point back:
+//!
+//! - `mycelium.was` names the build the link named, the build on trial
+//!   being the one the link names while it is there. Where there was no
+//!   link it names the build the node ran, and `none` where that is no
+//!   build of the store.
+//! - `mycelium.started` is there once a start on the build on trial has
+//!   been counted, so a second is told from the first.
+//! - `mycelium.linked` is there where the node stood linked with
+//!   another machine as it took the build on trial, which then proves
+//!   itself only once a link stands again.
+//! - `mycelium.pointed-back` names a build on trial that what starts the
+//!   node pointed back from, left for the node it then starts to say
+//!   ([`super::started`]).
+//!
+//! Nix collects a build nothing roots, and a link in a state folder
+//! roots none. So a take has nix make two roots beside the link,
+//! [`BEFORE`] naming the build the link named and [`TAKEN`] the build
+//! taken, and whichever the link ends up naming is held. Both are made
+//! only once the build has passed every check, so a build refused
+//! moves neither; while it is checked it is held by [`FETCHED`], which
+//! is taken away once the check ends either way.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// The link's name in the folder of links.
+pub const LINK: &str = "mycelium";
+
+/// The name beside it of nix's root for the build it named before the
+/// last take.
+pub const BEFORE: &str = "mycelium.before";
+
+/// The name beside it of nix's root for the build taken last.
+pub const TAKEN: &str = "mycelium.taken";
+
+/// The name beside it of nix's root for a build while a take checks
+/// it, there only as long as the check runs.
+pub const FETCHED: &str = "mycelium.fetched";
+
+/// The name beside it of the link to the build it named before a take
+/// that has yet to prove itself.
+const WAS: &str = "mycelium.was";
+
+/// The name beside it of the file that says a start on the build on
+/// trial was counted.
+const STARTED: &str = "mycelium.started";
+
+/// The name beside it of the file that says the node stood linked with
+/// another machine as it took the build on trial.
+const LINKED: &str = "mycelium.linked";
+
+/// The name beside it of the link to a build pointed back from by what
+/// starts the node.
+const POINTED_BACK: &str = "mycelium.pointed-back";
+
+/// The sibling a new link is written as before it is moved into place.
+const NEXT: &str = ".mycelium.new";
+
+/// What [`WAS`] names where the link named nothing a node could be
+/// pointed back to.
+const NONE: &str = "none";
+
+/// What a link named before a take pointed it, and what the take
+/// pointed it at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Was {
+    /// What the link named before, or none where it named nothing to
+    /// point back to, and pointing back takes the link away.
+    pub was: Option<PathBuf>,
+    /// The build the take pointed it at, which it names now.
+    pub path: PathBuf,
+    /// Whether a start on that build has been counted.
+    pub started: bool,
+    /// Whether the node stood linked with another machine as it took
+    /// that build.
+    pub linked: bool,
+}
+
+/// What the link in `links` names, or none where there is no link.
+#[must_use]
+pub fn named(links: &Path) -> Option<PathBuf> {
+    std::fs::read_link(links.join(LINK)).ok()
+}
+
+/// The take in `links` that has yet to prove itself, or none where
+/// none waits. One whose link has since been taken away is none, and
+/// what is left of it is let go.
+#[must_use]
+pub fn read(links: &Path) -> Option<Was> {
+    let was = std::fs::read_link(links.join(WAS)).ok()?;
+    let Some(path) = named(links) else {
+        // Nothing is on trial once the link is gone.
+        let _ = proven(links);
+        return None;
+    };
+    Some(Was {
+        was: (was != Path::new(NONE)).then_some(was),
+        path,
+        started: links.join(STARTED).exists(),
+        linked: links.join(LINKED).exists(),
+    })
+}
+
+/// Points the link in `links` at `path`, recording what it named before,
+/// or the build the node `ran` where it named nothing, and whether the
+/// node stood `linked` with another machine.
+///
+/// # Errors
+///
+/// When the record can't be written or the link can't be moved; the
+/// link then names what it did, and nothing is left to say a take waits
+/// to be proved.
+pub fn point(links: &Path, path: &Path, ran: Option<&Path>, linked: bool) -> io::Result<()> {
+    std::fs::create_dir_all(links)?;
+    let was = named(links);
+    let was = was.as_deref().or(ran).unwrap_or_else(|| Path::new(NONE));
+    gone(&links.join(STARTED))?;
+    gone(&links.join(LINKED))?;
+    if linked {
+        std::fs::File::create(links.join(LINKED))?.sync_all()?;
+    }
+    link(links, WAS, was)?;
+    link(links, LINK, path).inspect_err(|_| {
+        // Nothing was taken, so nothing waits to be proved.
+        let _ = proven(links);
+    })
+}
+
+/// Counts a start on the build on trial in `links`.
+///
+/// # Errors
+///
+/// When the file that says so can't be written.
+pub fn count(links: &Path) -> io::Result<()> {
+    std::fs::File::create(links.join(STARTED))?.sync_all()
+}
+
+/// Lets go of what says a take in `links` waits to be proved, as the
+/// build taken has proved itself.
+///
+/// # Errors
+///
+/// When any of it can't be removed.
+pub fn proven(links: &Path) -> io::Result<()> {
+    gone(&links.join(WAS))?;
+    gone(&links.join(STARTED))?;
+    gone(&links.join(LINKED))
+}
+
+/// Takes away the link in `links`, and then what says a take there
+/// waits to be proved and both of nix's roots, so what starts the node
+/// starts its unit's own build and nothing there names a build to go
+/// back to. Answers what of those couldn't be removed once the link
+/// was gone, each with why, since the link is let go all the same.
+///
+/// # Errors
+///
+/// When the link itself can't be removed, and nothing else is then.
+pub fn let_go(links: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
+    gone(&links.join(LINK))?;
+    let left = [WAS, STARTED, LINKED, BEFORE, TAKEN]
+        .into_iter()
+        .filter_map(|name| {
+            let file = links.join(name);
+            gone(&file).err().map(|error| (file, error))
+        })
+        .collect();
+    Ok(left)
+}
+
+/// Lets go of the root a take held a build by while it checked it,
+/// where a node stopped in the midst of one left it.
+pub fn unfetched(links: &Path) {
+    let _ = gone(&links.join(FETCHED));
+}
+
+/// Makes the root `name` in `links` name what it `was` naming, or
+/// takes it away where there was none, for a take that wasn't made. It
+/// is written as a sibling of its own, since the one a link is written
+/// as may be what kept the take from being made.
+///
+/// # Errors
+///
+/// When it can't be written, moved or removed.
+pub(super) fn put_back(links: &Path, name: &str, was: Option<&Path>) -> io::Result<()> {
+    let Some(was) = was else {
+        return gone(&links.join(name));
+    };
+    let next = links.join(format!(".{name}.back"));
+    gone(&next)?;
+    std::os::unix::fs::symlink(was, &next)?;
+    std::fs::rename(&next, links.join(name))
+}
+
+/// Points the link in `links` back at what `was` says it named, or
+/// takes the link away where it named nothing, and with it the root of
+/// a build before, which is then no build to go back to. Once the link
+/// names the build taken no more, nix's root of that build is let go
+/// ([`untaken`]), and then what says a take waits, whether or not
+/// either root could be: a trial left behind a link pointed back would
+/// have the next start say a build was pointed back from that never
+/// was.
+///
+/// # Errors
+///
+/// When the link can't be moved or what says a take waits can't be
+/// removed.
+pub fn back(links: &Path, was: &Was) -> io::Result<()> {
+    if let Some(before) = &was.was {
+        link(links, LINK, before)?;
+    } else {
+        gone(&links.join(LINK))?;
+        let before = links.join(BEFORE);
+        if let Err(error) = gone(&before) {
+            eprintln!(
+                "mycelium: {} stays, though no build is gone back to: {error}",
+                before.display()
+            );
+        }
+    }
+    if let Err(error) = untaken(links, &was.path) {
+        eprintln!(
+            "mycelium: {} is held by nix still, though pointed back from: {error}",
+            was.path.display()
+        );
+    }
+    proven(links)
+}
+
+/// Lets go of nix's root of the build taken in `links` where it names
+/// `path`, a build pointed back from, which no start reads again. One
+/// naming another build is another take's, and stays.
+fn untaken(links: &Path, path: &Path) -> io::Result<()> {
+    let root = links.join(TAKEN);
+    if std::fs::read_link(&root).ok().as_deref() == Some(path) {
+        gone(&root)?;
+    }
+    Ok(())
+}
+
+/// The build on trial that what starts the node pointed back from, if
+/// it left one in `links` to be said, which is then let go, as is
+/// nix's root of that build ([`untaken`]).
+#[must_use]
+pub fn pointed_back(links: &Path) -> Option<PathBuf> {
+    let left = links.join(POINTED_BACK);
+    let trial = std::fs::read_link(&left).ok()?;
+    if let Err(error) = untaken(links, &trial) {
+        eprintln!(
+            "mycelium: {} is held by nix still, though pointed back from: {error}",
+            trial.display()
+        );
+    }
+    if let Err(error) = std::fs::remove_file(&left) {
+        eprintln!(
+            "mycelium: {} isn't let go, so it is said again at the next start: {error}",
+            left.display()
+        );
+    }
+    Some(trial)
+}
+
+/// Makes `name` in `links` a link to `target`: a sibling link written,
+/// then moved into its place.
+fn link(links: &Path, name: &str, target: &Path) -> io::Result<()> {
+    let next = links.join(NEXT);
+    gone(&next)?;
+    std::os::unix::fs::symlink(target, &next)?;
+    std::fs::rename(&next, links.join(name))
+}
+
+/// Removes `file`, which may not be there.
+fn gone(file: &Path) -> io::Result<()> {
+    match std::fs::remove_file(file) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
