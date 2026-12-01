@@ -901,9 +901,11 @@ fn parted_nearby<'a>(
 /// `nix-offload/nearby-held` in the state folder says, which whoever holds
 /// them writes, and removes to let them build again. While it stands none
 /// is sent anything, nor asked its room, and a Mac's comparison is kept as
-/// skipped, for the net to run once it's gone. It holds what's sent once
-/// it's written: a run already sent waits for its turn on the machine
-/// itself, and builds there when that comes. From 21:54 on 30 November,
+/// skipped, for the net to run once it's gone. It's read once, as a run
+/// parts its work, so it holds only runs that begin after it's written:
+/// one past that read, waiting a minute on a Mac's room, for a turn to
+/// send, or for its turn on the machine itself, still builds there.
+/// From 21:54 on 30 November,
 /// under velocity's hold on a Mac's builds, four changed-checks runs from
 /// peers' trees each sent a Mac 29 checks, since only the net's own runs
 /// kept to the hold, by a file of its own.
