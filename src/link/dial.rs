@@ -760,6 +760,12 @@ mod tests {
             waited <= Duration::from_secs(5),
             "a child holding its pipes kept the release {waited:?}"
         );
+        // It waits out its whole bound while the child holds the pipes,
+        // rather than ending with its program.
+        assert!(
+            waited >= RELEASE_SAID_WITHIN && !RELEASE_SAID_WITHIN.is_zero(),
+            "the release gave its words only {waited:?}"
+        );
     }
 
     /// A provider's body that says `freeing` and ends, leaving a child that
