@@ -311,7 +311,7 @@ fn idle(
         .filter(|c| {
             !c.quest
                 .and_then(|q| readme.get(q))
-                .is_some_and(|q| q.routes || resting(&q.status, &q.priority))
+                .is_some_and(|q| q.routes || resting(&q.priority))
         })
         .filter_map(|c| {
             let next = c.next.filter(|next| !next.contains("Joel"))?;
@@ -688,7 +688,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_router_or_a_step_dated_ahead_isnt_idle_and_another_machines_cell_says_so() {
+    fn a_router_a_parked_quest_or_a_step_dated_ahead_isnt_idle_and_another_machines_cell_says_so() {
         let idle = |address: &str, next: &str| {
             let mut c = cell(address, "idle", address);
             c["at"] = json!(at(90));

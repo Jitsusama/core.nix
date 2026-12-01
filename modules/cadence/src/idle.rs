@@ -44,29 +44,25 @@ pub fn routes(readme: &str) -> bool {
 /// reads them.
 const WAITING: [&str; 3] = ["queued", "bench", "someday"];
 
-/// The statuses of a quest that isn't moving: paused, blocked on someone,
-/// or ended.
-const STILL: [&str; 4] = ["paused", "blocked", "concluded", "retired"];
-
 /// Whether a quest's README says it rests: its priority waits by choice,
-/// or its status says it isn't moving. Its cell parked it there, as a wake
-/// tells it to when it waits on someone or has nothing left, so it is
-/// never woken and no orchestrator hears of it, as for one that routes. By
-/// 04:32 on 1 December V48DDA had been woken five times since parking its
-/// quest on the bench at 20:32, answering the same each time, a turn each.
+/// as `quest park` and `quest defer` set it. Its cell parked it there, as
+/// a wake tells it to when it waits on someone or has nothing left, so it
+/// is never woken and no orchestrator hears of it, as for one that routes.
+/// By 04:32 on 1 December V48DDA had been woken five times since parking
+/// its quest on the bench at 20:32, answering the same each time, a turn
+/// each. Its status alone never rests it, so a cell on a quest ended or
+/// blocked is still woken to park saying so, and its orchestrator told.
 #[must_use]
 pub fn rests(readme: &str) -> bool {
     let front = crate::axes::plans::front(readme);
-    let said = |key| crate::axes::plans::field(front, key).unwrap_or_default();
-    resting(said("status"), said("priority"))
+    resting(crate::axes::plans::field(front, "priority").unwrap_or_default())
 }
 
-/// Whether a quest of this `status` and `priority`, as its README writes
-/// them, rests (see `rests`).
+/// Whether a quest of this `priority`, as its README writes it, rests (see
+/// `rests`).
 #[must_use]
-pub fn resting(status: &str, priority: &str) -> bool {
-    let plain = |said: &str| said.trim_matches(['"', '\'']).to_owned();
-    WAITING.contains(&plain(priority).as_str()) || STILL.contains(&plain(status).as_str())
+pub fn resting(priority: &str) -> bool {
+    WAITING.contains(&priority.trim_matches(['"', '\'']))
 }
 
 /// How long a session with a next step may sit idle before it is woken:

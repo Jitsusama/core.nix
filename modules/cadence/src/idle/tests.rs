@@ -248,33 +248,35 @@ fn a_cell_of_a_quest_that_routes_is_never_woken_or_told_of() {
     );
 }
 
-/// A quest its cell parked rests, by its priority or its status, and one
-/// moving, or naming neither, doesn't.
+/// A quest its cell parked or put off rests, by its priority alone; one
+/// moving, naming none, or only ended, paused or blocked by its status,
+/// doesn't, so its cell is still woken to park saying so.
 #[test]
-fn a_quest_parked_waiting_or_ended_rests_and_one_moving_does_not() {
+fn a_quest_parked_or_put_off_rests_and_one_moving_or_ended_does_not() {
     let readme = |front: &str| format!("---\nid: QEST-1\n{front}---\n# Q\n");
     for front in [
         "status: active\npriority: bench\n",
         "status: active\npriority: someday\n",
         "status: active\npriority: queued\n",
         "status: active\npriority: \"bench\"\n",
-        "status: paused\npriority: active\n",
-        "status: blocked\npriority: driving\n",
-        "status: concluded\npriority: active\n",
-        "status: retired\n",
+        "status: active\npriority: 'someday'\n",
     ] {
         assert!(rests(&readme(front)), "{front:?} read as moving");
     }
     for front in [
         "status: active\npriority: driving\n",
         "status: active\n",
+        "status: paused\npriority: active\n",
+        "status: blocked\npriority: driving\n",
+        "status: concluded\npriority: active\n",
+        "status: retired\n",
         "",
     ] {
         assert!(!rests(&readme(front)), "{front:?} read as resting");
     }
     assert!(
-        !rests("# Q\n\npriority: bench\n"),
-        "a body's line read as its frontmatter"
+        !rests(&format!("{}priority: bench\n", readme("status: active\n"))),
+        "a body's line after its frontmatter read as part of it"
     );
 }
 

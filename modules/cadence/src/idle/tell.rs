@@ -80,8 +80,8 @@ fn left_alone(quests: &Path) -> BTreeSet<String> {
 /// Wakes each session idle with a next step, or naming none on a quest,
 /// and tells each orchestrator
 /// of its sessions idle two hours, remembering in `idle.json` what was
-/// said. Sessions of the quests in the store `quests` that route are left
-/// alone, and a step dated ahead begins its spell at its start.
+/// said. Sessions of the quests in the store `quests` that route or rest
+/// are left alone, and a step dated ahead begins its spell at its start.
 pub fn tell_idle(
     mesh: &Mesh,
     logs: &Path,
