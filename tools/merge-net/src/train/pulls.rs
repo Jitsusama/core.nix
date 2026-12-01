@@ -474,6 +474,7 @@ mod tests {
             branch: format!("jitsusama/{head}"),
             at: 10,
             shares: false,
+            tell: None,
         }
     }
 

@@ -1,0 +1,10 @@
+''
+  the to-do daemon finds a to-do done or ready by its check or its signal, a boot or a switch
+  only after it was raised and a switch to a commit at it or past it, keeps a failing check to
+  a run each ten minutes at most, stops a check that hangs with all it started and leaves
+  nothing a check started once it ends, runs a check only for an owner the harness says is
+  outside every sandbox and with the session's environment as it is then, keeps a to-do done
+  through a failing check and a restart, says every figure it found, writes its verdicts only
+  as they change, and over its socket tells a watch each to-do with its verdict and Joel's word,
+  in the list For You puts it in, each look the agents left, and their counts, as they change
+''

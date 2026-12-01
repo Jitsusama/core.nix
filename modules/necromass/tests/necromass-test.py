@@ -729,7 +729,16 @@ def only_an_ended_cell_leaves_one(machine: Machine) -> None:
 
 
 def a_torn_roster_ends_nothing_a_host_owns(machine: Machine) -> None:
-    machine.process(43, b"node", "pi-host.ts")
+    torn_roster_ends_nothing(machine, "pi-host.ts")
+
+
+def a_torn_roster_ends_nothing_a_host_on_the_mjs_owns(machine: Machine) -> None:
+    torn_roster_ends_nothing(machine, "pi-host.mjs")
+
+
+def torn_roster_ends_nothing(machine: Machine, entry: str) -> None:
+    """While a roster is torn, a host started on `entry` keeps what it holds."""
+    machine.process(43, b"node", entry)
     machine.log("held", assistant("2026-11-29T20:00:00.000Z", 0.1))
     machine.keep(
         "mesh-workflow/presence", "held", {"session": "held", "owner": {"pid": 43, "bootId": BOOT}}
@@ -1115,6 +1124,7 @@ def main() -> None:
         a_forked_cell_counts_only_its_own,
         only_an_ended_cell_leaves_one,
         a_torn_roster_ends_nothing_a_host_owns,
+        a_torn_roster_ends_nothing_a_host_on_the_mjs_owns,
         what_cant_be_read_costs_only_itself,
         a_cell_resumed_and_ended_again_leaves_a_newer_one,
         a_line_an_older_version_wrote_is_written_anew,

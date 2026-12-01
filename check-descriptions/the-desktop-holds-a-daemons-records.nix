@@ -1,0 +1,12 @@
+''
+  the shell holds a daemon's records over one connection it keeps: a daemon that's down is said and
+  never waited on, one that starts is connected to by itself, a watch narrowed to those listed
+  holds them alone, a search's answer is never held, keys watched ahead and a get's answer land by
+  key, what was held stays through a gap unless the client lets it go there, a client of two
+  kinds names both in every watch, a field asked deep is mended with only what moved inside it
+  while one not asked is replaced whole, a kind with none is known to hold none once answered, a
+  whole answer after a gap lets go what went in it, one whole only of some keys lets go only those
+  that went, a handler of a told change reads when its line was heard while one of a watch's
+  whole answer, or one it put off, reads none, and a connection the shell lets go with an ask in
+  flight is said let go, as information rather than a warning
+''

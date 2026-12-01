@@ -1,0 +1,3 @@
+''
+  a Mac workstation evaluates
+''

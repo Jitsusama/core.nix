@@ -33,8 +33,9 @@ rec {
   # the tree, so a change elsewhere doesn't rebuild every check that reads it.
   # It links the one file rather than cutting a fileset from the root, since
   # cutting one looks at every entry of the root: changed-checks saw each
-  # Rust check read them all, so a change to any root file, most often
-  # check-descriptions.nix, was evaluated again against 96 Rust checks.
+  # Rust check read them all, so a change to any root file, most often the
+  # checks' descriptions, then one table, was evaluated again against 96
+  # Rust checks.
   config = linkFarm "clippy-config" [
     {
       name = "clippy.toml";

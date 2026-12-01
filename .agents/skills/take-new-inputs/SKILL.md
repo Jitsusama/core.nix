@@ -38,6 +38,36 @@ judgement, which is why this is a skill and not a script.
    `chore(flake): take every input to <date>`, with the date each input
    moved to in the body, from `git diff flake.lock` (`lastModified`).
 
+   mycelium's package runs no tests, since its own gate runs them on the
+   nixpkgs its lock names, so core takes it only on core's own nixpkgs,
+   which `mycelium-is-tested-on-core-s-nixpkgs` holds. When nixpkgs moved,
+   start at once a mycelium change whose `flake.lock` takes core's new
+   `nixpkgs` node's `locked` object (its `rev`, `narHash` and
+   `lastModified`), copied across by hand with its `original` left as it
+   is, since `nix flake update nixpkgs` there may land past core's. Its
+   gate builds the package core then fetches. The check fails until core
+   locks a mycelium carrying it, so the branch takes mycelium's main with
+   `nix flake update mycelium` once that lands, before step 6 runs
+   everything. Until this branch merges, core's main can take no mycelium
+   on the new nixpkgs: a mycelium change that must reach core sooner rides
+   this branch. In that window a machine whose update-to-main follows
+   `core/mycelium` builds mycelium's main on core's old nixpkgs, which no
+   gate built and no cache holds, so its follows takes `asked = true`,
+   merged and switched before the mycelium change merges, since one set
+   after it leaves the machine on the build it already took. It gives it
+   back once core's main locks a mycelium on the new nixpkgs. A revert of
+   the move reopens the window, so the follows takes it again, before the
+   move lands again.
+   - When mycelium's gate fails on the new nixpkgs, the failure is fixed
+     in mycelium, as step 3 fixes core's: a timing bar that fails once on
+     a busy builder is run again once, and a failure the same way twice
+     is a fault.
+   - When this branch is dropped, move mycelium's lock back to core's
+     nixpkgs through its gate, or every later mycelium lock in core fails
+     the check. When the net reverts its merge, the revert restores both
+     locks; move mycelium's back only once the move is dropped, rather
+     than for a revert that lands again.
+
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
    renamed package or an assertion. For each break:
@@ -113,8 +143,22 @@ judgement, which is why this is a skill and not a script.
 A security fix announced for something the machines run (the kernel,
 OpenSSH, systemd, a browser, the Nix daemon) doesn't wait for the weekend.
 Take only that input, or only the kernel's point release, and if
-`merge-net needs` names no VM test, `changed-checks` alone gates it
-([docs/delivery.md][delivery]).
+it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
+mycelium's own gate, about half an hour, and core takes mycelium's main
+with it, whose every commit passed that gate. When that gate fails, fix
+there what fails, as step 2 says. There's no way past it, and the check
+refuses a mycelium handed any nixpkgs but core's, as a dropped follows
+hands it: any way past would ship either a mycelium no gate built on the
+new nixpkgs, or one on the old nixpkgs, which may lack the fix. The bump
+carries every mycelium change on main since core last locked it, so a VM
+test one of them breaks has the net revert the fix with it. Land the lock
+move on mycelium's main as a commit of its own, before any queued work.
+A move of nixpkgs runs every VM test `merge-net needs` names before the
+merge, mycelium's among them, since lock-after.txt lets a lock move put
+its VM tests after the merge only when it moves mycelium alone.
+An urgent move of any other input, such as the kernel's point release,
+is gated by `changed-checks` alone where `merge-net needs` names no VM
+test ([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md
 [kernel]: ../../../docs/kernel.md

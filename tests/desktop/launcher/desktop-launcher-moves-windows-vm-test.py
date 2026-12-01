@@ -142,15 +142,21 @@ def test_the_launcher_switches_to_a_window_by_its_title(desktop: Desktop) -> Non
     # 2026-11-03: alone, focus-window-previous had nowhere to go).
     desktop.focused_kitty()
     desktop.as_account("niri msg action spawn -- kitty --title 'Notes for Tuesday'")
+    # Focused, not only listed: going back before it takes the focus leaves it focused once it
+    # does, as a loaded builder showed (nix-offload-vm-6, 30 November).
     machine.wait_until_succeeds(
-        desktop.in_session("niri msg windows | grep -q 'Notes for Tuesday'"),
+        desktop.in_session("niri msg focused-window | grep -q 'Notes for Tuesday'"),
         timeout=STARTING,
     )
-    desktop.as_account("niri msg action focus-window-previous")
-    machine.wait_until_fails(
-        desktop.in_session("niri msg focused-window | grep -q 'Notes for Tuesday'"),
-        timeout=dt.timedelta(seconds=10),
-    )
+
+    def gone_back(_: bool) -> bool:
+        # Asked again only while it's still focused, so a back that took is never undone, and
+        # one niri's focus history wasn't ready for is asked once more.
+        if "Notes for Tuesday" in desktop.as_account("niri msg focused-window"):
+            desktop.as_account("niri msg action focus-window-previous")
+        return "Notes for Tuesday" not in desktop.as_account("niri msg focused-window")
+
+    retry(gone_back, timeout=dt.timedelta(seconds=10))
     desktop.as_account("qs ipc call launcher toggle")
     desktop.launcher_ready()
     desktop.type_in("tuesday", selecting="Notes for Tuesday")

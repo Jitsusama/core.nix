@@ -758,7 +758,7 @@ The words core.nix is built from. Never a launcher place.
 
 How core.nix proves what it promises. A check's name is a sentence saying what
 it holds, subject first, with no prefix but `vm-`, which marks a VM test and
-nothing else; its description in `check-descriptions.nix` finishes the
+nothing else; its description in `check-descriptions/` finishes the
 sentence. It may name the program its module is named after, since that
 says which module broke.
 

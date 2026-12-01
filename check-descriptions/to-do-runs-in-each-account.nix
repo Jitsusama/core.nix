@@ -1,0 +1,5 @@
+''
+  the to-do daemon runs in each account with its own git, journalctl and systemctl named, its
+  checks on the user manager's environment as it is when each runs, its socket systemd's and
+  the harness's looks and Joel's word read beside it, and a switch restarts it
+''

@@ -6,6 +6,8 @@ use std::{env, fs};
 use super::*;
 use crate::tests::{commit, git_in};
 
+mod cargo;
+
 /// What the review gate says of `head` in `repo`, given the rounds of
 /// `read` and no mirror, asking `asks` about a pin.
 fn gated(repo: &Path, head: &str, read: &[&str], asks: &pins::tests::Fake) -> Result<(), String> {

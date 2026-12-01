@@ -173,25 +173,26 @@ mod tests {
     use super::*;
     use crate::tests::git_in;
 
-    /// A descriptions file of an entry for each name, each saying "proves".
-    fn descriptions(names: &[&str]) -> String {
+    /// A list of modules, a line importing each name.
+    fn imports(names: &[&str]) -> String {
         let body: String = names
             .iter()
-            .flat_map(|name| ["  ", name, " = ''\n    proves\n  '';\n"])
+            .flat_map(|name| ["  ./", name, ".nix\n"])
             .collect();
-        format!("{{\n{body}}}\n")
+        format!("[\n{body}]\n")
     }
 
     #[test]
-    fn a_description_beside_mains_stands_apart_as_merged_not_as_its_own() {
-        // 16 November: 42 heads behind main whose only shared file was
-        // check-descriptions.nix were sent to build a list's check again.
-        let file = "check-descriptions.nix".to_owned();
+    fn a_line_beside_mains_stands_apart_as_merged_not_as_its_own() {
+        // 16 November: 42 heads behind main whose only shared file was the
+        // descriptions' one table then were sent to build a list's check
+        // again; a list of modules is read the same way.
+        let file = "examples/laptop.nix".to_owned();
         let (files, none) = (vec![file.clone()], Vec::new());
-        let base = |_: &str| descriptions(&["b", "d", "f"]);
-        let own = |_: &str| descriptions(&["b", "d", "e", "f"]);
-        let merged = |_: &str| descriptions(&["a", "b", "d", "e", "f"]);
-        let main_text = |_: &str| descriptions(&["a", "b", "d", "f"]);
+        let base = |_: &str| imports(&["b", "d", "f"]);
+        let own = |_: &str| imports(&["b", "d", "e", "f"]);
+        let merged = |_: &str| imports(&["a", "b", "d", "e", "f"]);
+        let main_text = |_: &str| imports(&["a", "b", "d", "f"]);
         let main = ready::Side {
             changed: &files,
             gone: &none,
@@ -209,11 +210,11 @@ mod tests {
         };
         assert!(
             ready::stands_apart(&file, &as_merged, &main, &base, &own),
-            "a description merged beside main's didn't stand apart from it"
+            "a line merged beside main's didn't stand apart from it"
         );
         assert!(
             !ready::stands_apart(&file, &as_its_own, &main, &base, &own),
-            "a head's own copy, lacking main's entry, stood apart from it"
+            "a head's own copy, lacking main's line, stood apart from it"
         );
     }
 

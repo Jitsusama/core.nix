@@ -248,7 +248,7 @@ fn a_rerun_keeps_its_trees_place_ahead_of_gates_started_since_its_first() {
 
 #[test]
 fn a_gate_gone_here_too_long_or_sharing_only_lists_holds_nothing_back() {
-    let ours = owned(&["y.rs", "check-descriptions.nix"]);
+    let ours = owned(&["y.rs", "check-descriptions/a-check.nix"]);
     let gone = [gate(1, "/a", 100)];
     let nobody = |_: &Gate| false;
     let touch = touching(&["y.rs"]);
@@ -272,7 +272,7 @@ fn a_gate_gone_here_too_long_or_sharing_only_lists_holds_nothing_back() {
         None,
         "a gate past the longest wait held the change back"
     );
-    let lists = touching(&["check-descriptions.nix"]);
+    let lists = touching(&["check-descriptions/a-check.nix"]);
     assert_eq!(
         ahead(&old, &at, NOW, &own, &everyone, &lists),
         None,

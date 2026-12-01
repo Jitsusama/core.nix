@@ -131,6 +131,9 @@ EXIT
 # The line's own version, raised when a field changes what it means. The second gave `how`
 # the mycelium's words in place of `unknown`, and `end_reason` the reason none fits.
 VERSION = 2
+# What a pi host's command line runs: the harness's .mjs entry, or the .ts one a host
+# started before it.
+HOST_ENTRIES = (b"/scripts/pi-host.mjs", b"/scripts/pi-host.ts")
 # How a cell ended, in the mycelium's words.
 LANDED = "landed"
 SEPTUM = "septum"
@@ -621,7 +624,9 @@ class Standing:
         process = self.places.proc / str(pid)
         try:
             pi = (process / "comm").read_bytes().strip() == b"pi"
-            host = b"/scripts/pi-host.ts" in (process / "cmdline").read_bytes()
+            line = (process / "cmdline").read_bytes()
+            # A host runs the harness's .mjs entry, or its .ts one before it.
+            host = any(entry in line for entry in HOST_ENTRIES)
         except OSError:
             return False
         return pi or (host and self.torn)

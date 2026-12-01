@@ -2158,6 +2158,39 @@ mod tests {
         );
     }
 
+    // A way kept for the builder its lender still names is no hand-over:
+    // the builder is named once, as lent, and never asked of again as one
+    // only its way keeps. Once the lender names none, its way keeps it,
+    // still once.
+    #[test]
+    fn a_builder_still_lent_is_named_once_while_its_way_stands() {
+        let (dir, settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        copy_once(&settings, &mut keys);
+        let lent = named("nix-offload", "offload-1a2b");
+        assert_eq!(
+            lent_file(&dir),
+            lent,
+            "the builder wasn't vouched for first"
+        );
+        let _held = way_held(&dir, "offload-1a2b");
+        for pass in ["kept", "asked again"] {
+            copy_once(&settings, &mut keys);
+            assert_eq!(
+                lent_file(&dir),
+                lent,
+                "a builder still lent with its way standing wasn't named once, {pass}"
+            );
+            due(&mut keys);
+        }
+        fs::write(dir.path().join("from/instance"), "").expect("the lender names none");
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            lent,
+            "a builder whose lender names none wasn't kept once for its way"
+        );
+    }
+
     #[test]
     fn a_builder_handed_over_leaves_the_lent_file_once_the_cloud_stops_vouching() {
         let (dir, settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
@@ -2447,5 +2480,58 @@ mod tests {
             "a link or a pipe was read as the lender's instance file"
         );
         drop(holding);
+    }
+
+    /// Makes a pipe at `path`.
+    fn pipe_at(path: &Path) {
+        let pipe = std::ffi::CString::new(path.as_os_str().as_encoded_bytes())
+            .expect("a path without a NUL");
+        // SAFETY: the path is a NUL-ended string that outlives the call.
+        let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "the pipe wasn't made");
+    }
+
+    // Each guard on its own: a pipe nothing writes to would hold a plain
+    // open up for good, which only opening without waiting stops; and a
+    // pipe whose writer wrote a name and closed reads to its end like a
+    // file, which only its not being a plain file stops.
+    #[test]
+    fn a_pipe_nothing_writes_to_or_whose_writer_closed_names_no_builder() {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().expect("a folder");
+        let (bare, spoken) = (dir.path().join("bare"), dir.path().join("spoken"));
+        pipe_at(&bare);
+        pipe_at(&spoken);
+        // A reader held open keeps what's written once its writer closes,
+        // and lets the writer open without waiting.
+        let _reading = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&spoken)
+            .expect("the pipe opened to read");
+        let mut writing = fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&spoken)
+            .expect("the pipe opened to write");
+        writing
+            .write_all(b"lend-9 us-central1-a\n")
+            .expect("a name written into the pipe");
+        drop(writing);
+        // Asked on a thread, so an open held up by the pipe fails the test
+        // rather than hanging it.
+        let (said, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = said.send((lenders_word(&bare), lenders_word(&spoken)));
+        });
+        let words = heard
+            .recv_timeout(Duration::from_secs(10))
+            .expect("reading the instance file waited on a pipe nothing writes to");
+        assert_eq!(
+            words,
+            (String::new(), String::new()),
+            "a pipe nothing writes to, or one whose writer closed, was read as the lender's word"
+        );
     }
 }

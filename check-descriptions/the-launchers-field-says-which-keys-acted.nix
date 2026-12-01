@@ -1,0 +1,10 @@
+''
+  a modal launcher field's keys, sent through Qt to its own handlers, act exactly where they do
+  something: a letter typed, a caret's edit, Escape at rest, h, a modifier alone and a
+  register's keys acting on nothing, Tab alone asking where it goes, the drawer and gv acting
+  only where there's one out or something to take back, the operator again swallowed, and an
+  ask's answer, the operator again among them, acting where the ask takes it; a secret naming
+  Escape or Ctrl+C as it's given up, saying Return, and saying nothing of its deleting keys; and
+  the command line naming the key that let it go, Escape, Ctrl+C, or Backspace and Ctrl+H on
+  an empty line, while Return, editing, choosing and a register's keys let nothing go
+''

@@ -6,7 +6,11 @@
 //! reads, every ten seconds and without privilege, what the kernel already
 //! counts: how long the desktop's and the apps' slices stalled on the CPU,
 //! memory and the disk, and the agents', the work's and the machine's
-//! with its memory left, for cadence's hour; what their memory lost to
+//! with its memory left, for cadence's hour, which also takes the drive
+//! io.cost paces (its reads, how long they took, how much of its time
+//! io.cost reckons used and how hard it holds work back), to tell a slow
+//! drive from work held back while the drive had room; what their memory
+//! lost to
 //! swap; how long niri's main thread and PipeWire's data loops waited for
 //! a CPU each time they were ready, and in a call the worst of Tuple's
 //! and of Chrome's call threads, each apart; how long Chrome's and Slack's
@@ -31,6 +35,7 @@
 //! `lag-watch run` is the watch itself, as its service runs it.
 
 mod apps;
+mod drive;
 mod kernel;
 mod niri;
 mod now;
@@ -201,6 +206,12 @@ fn snapshot(
         ("session", account.join("session.slice")),
         ("app", account.join("app.slice")),
         ("jobs", account.join("jobs.slice")),
+        // The agents' commands alone, apart from Joel's own terminal work
+        // in jobs-awaited.slice beside it; their timed work; and work other
+        // sessions wait on: for cadence's held line.
+        ("jobs-work", account.join("jobs.slice/jobs-work.slice")),
+        ("jobs-timed", account.join("jobs.slice/jobs-timed.slice")),
+        ("shared", account.join("shared.slice")),
         ("agents", account.join("agents.slice")),
         ("build", cgroups.join("build.slice")),
     ] {
@@ -212,6 +223,14 @@ fn snapshot(
     let machine = kernel::machine(proc).map(|g| (window::MACHINE.to_string(), g));
     s.groups.extend(machine);
     s.available_mib = kernel::available_mib(&kernel::text(&proc.join("meminfo")));
+    // The drive io.cost paces is the one whose own read time tells it
+    // slow, apart from io.cost holding work back, which only the root's
+    // io.stat counts; a drive it doesn't pace goes unread.
+    s.paced = kernel::paced(&kernel::text(&cgroups.join("io.stat")));
+    s.reads = s
+        .paced
+        .as_ref()
+        .and_then(|paced| kernel::reads(&kernel::text(&proc.join("diskstats")), &paced.device));
     for entry in fs::read_dir(account.join("app.slice"))
         .into_iter()
         .flatten()

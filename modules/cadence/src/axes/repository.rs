@@ -919,16 +919,17 @@ mod tests {
     fn a_log_kept_before_walks_were_kept_reads_as_no_walk_kept() {
         let kept = kept_at("older");
         // A seed that never landed would read as no walk kept, as asserted.
-        // It names this folder, so only its missing merges can refuse it.
+        // It names this folder and keeps its locks, so only its missing
+        // merges can refuse it.
         fs::create_dir_all(kept.parent().expect("a folder")).expect("the folder made");
         let old = serde_json::json!({
-            "at": "main1", "folder": DOTS, "main": "aaa 1 A", "reverts": "",
+            "at": "main1", "folder": DOTS, "locks": "", "main": "aaa 1 A", "reverts": "",
         });
         fs::write(&*kept, old.to_string()).expect("the old log seeded");
         assert_eq!(
             kept_walk(&kept, DOTS),
             None,
-            "its merges aren't kept whole, so the window is walked once afresh"
+            "a log without its merges kept reads as no walk kept"
         );
     }
 

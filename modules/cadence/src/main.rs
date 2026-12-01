@@ -105,13 +105,12 @@ use watch::{Landing, Snapshot, down};
 /// claims of his rule reads its own asks back by.
 const FROM: &str = "CADENCE";
 /// Where a question of cadence's says its answer goes. No peer goes by
-/// CADENCE, so the mesh tells whoever answers that it reaches no one, and
-/// on 19 November 5FWIUS sent its answer to a wake to the cell that owns
-/// cadence instead. The answer is still written, and cadence reads each
-/// by its re from what the session sends, whoever it goes to: an alarm's
-/// ends its watch, and a wake's counts as answered in collaboration.
-const ANSWERS_GO: &str = "Send it to CADENCE: the mesh says that reaches no peer, but \
-                          cadence reads it from what you send.";
+/// CADENCE, and since 30 November the mesh refuses a send to it, so the
+/// answer goes to cadence's keeper, `KEEPER`. Cadence reads each by its
+/// re from what the session sends, whoever it goes to: an alarm's ends
+/// its watch, and a wake's counts as answered in collaboration.
+const ANSWERS_GO: &str = "Send it to CGFUHT, cadence's keeper, with re set: cadence reads \
+                          it by its re, whoever it goes to.";
 /// Who keeps cadence: answers for its own measures and those no owner
 /// takes, hears the cells' cause lines, and is asked when the loop's red
 /// lines don't fall. 1JQPPC kept it until its session ended; WCJQSG gave it
@@ -838,7 +837,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_alarm_says_its_answer_goes_to_cadence_though_no_peer_is_reached() {
+    fn an_alarm_says_its_answer_goes_to_cadence_s_keeper() {
         let asked = asked_to_answer("Cadence alarm: hot.");
         assert!(
             asked.starts_with("Cadence alarm: hot. Answer with re"),
@@ -846,10 +845,14 @@ mod tests {
         );
         assert!(
             asked.ends_with(
-                "Send it to CADENCE: the mesh says that reaches no peer, but cadence reads it \
-                 from what you send."
+                "Send it to CGFUHT, cadence's keeper, with re set: cadence reads it by its re, \
+                 whoever it goes to."
             ),
             "{asked}"
+        );
+        assert!(
+            ANSWERS_GO.contains(KEEPER) && !ANSWERS_GO.contains(FROM),
+            "answers aren't sent to the keeper, or still to cadence: {ANSWERS_GO}"
         );
     }
 

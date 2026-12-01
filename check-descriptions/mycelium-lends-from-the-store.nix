@@ -1,0 +1,45 @@
+''
+  a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
+  the worker machines it made as that file in the Nix store itself, never a link in the
+  account's folders, which mycelium's seal would refuse; every Linux node, of either realm, is
+  kept running by a switch, which would otherwise wait on a drain past sd-switch's 120 s and
+  cut the calls in flight: its unit says keep-old as X-SwitchMethod and false as
+  X-RestartIfChanged, has no restart triggers, isn't
+  part of or bound to another unit, and requires no unit; each kept node roots, as it starts,
+  a store file holding its start word for word, which keeps every store path the start names
+  past its own generation, gives the root 30 s and kills it 5 s later, and lets that root go
+  as it stops;
+  no unit of either account, the balance reader's included,
+  has After= on a node, which leaves the state folder's mover, ordered before them; the
+  lending node
+  is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
+  seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
+  into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
+  them and no field attribute but default or skip, a skipped field left out as never read
+  from the file, which a scan shown to refuse eleven other layouts reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+  the lend takes, and the one it writes where none is said, are the lowercased variants of
+  the lender's Kind and the one marked default, read from an enum that derives Deserialize
+  with one lowercase rename over it and plain variants, by a scan shown to refuse ten other
+  layouts; a lend leaving a machine's also and a budget's kind unsaid is written with them
+  filled in as the lender takes them, beside a forge budget a machine names; a lend capping
+  no machine's dollars and pricing no model is written without them, which mycelium's own
+  tests show its lender reads as lending no model,
+  its budget's prices among the fields the scan reads as defaulted, a scan shown to read as
+  defaulted only a field whose own line above, past its doc lines, is the attribute, and warned
+  of rather than refused, naming which it lacks, as is a models budget naming no spend-watch
+  budget or pricing none, a machine lending models only beside a forge, and one handed an
+  uncapped models budget, each still meeting every assertion; a lend whose every models budget is priced and watched and whose machines
+  are capped is warned of by neither warning, nor is a machine lending only a forge or its
+  forge budget; a price leaving its cache's prices unset is written without them, and a model
+  with any of its four prices at nothing is refused by the option's type; a
+  budget with no key is written with
+  none, a further realm's node and a machine lending nothing are given no lend, a Mac's lend is
+  refused by a message naming it and its node given none, plain prefixes and dotted paths and
+  key packages are taken, and a lend with no realm, naming a budget it lacks, with a prefix that
+  is empty, starts another, either way round, or is named twice, a key that is empty or whose
+  program is outside the store, climbs out of it with .. or is named as text no package keeps
+  alive, a machine handed a budget the lend lacks or a forge budget, a whole upstream or one
+  with a dot part, a host with a scheme, a header holding a
+  space, a budget of a kind the lender lacks, or a path of / or /* alone or holding .. is
+  refused, each by its own message or the option's type
+''

@@ -366,6 +366,7 @@ mod tests {
             lowered: BTreeMap::new(),
             unwatched: BTreeMap::new(),
             available_mib: None,
+            drive: None,
             niri: Answers {
                 p99_ms: p99,
                 ..Answers::default()
