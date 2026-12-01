@@ -463,7 +463,12 @@ mod tests {
         assert_eq!(
             read(2_500, 0, 2),
             ["four", "three", "two"],
-            "a day of as many merges as asked wasn't read whole, as before"
+            "a day of more merges than asked wasn't read whole, as before"
+        );
+        assert_eq!(
+            read(2_500, 3_500, 3),
+            ["four", "three", "two"],
+            "a day of exactly as many merges as asked was widened"
         );
     }
 
