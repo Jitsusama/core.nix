@@ -16,12 +16,20 @@
 //! card's link is fading, and moves.rs has it give way at once.
 //!
 //! Each second's echo goes twice, once unmarked and once in Wi-Fi's video
-//! queue (echo.rs), and the chooser and the hours are handed the worse of
-//! the two classes' p50, of their p95s and of their losses, each taken
-//! apart, so a point holding a call's queue is passed over however fast
-//! its best effort. A video echo answered past its second counts as slow
-//! as it took and as lost, as a queue held for seconds answers late, in
-//! order, and only a held queue answers late. One never answered isn't
+//! queue (echo.rs), and during a call the chooser and the hours are handed
+//! the worse of the two classes' p50, of their p95s and of their losses,
+//! each taken apart, so a point holding a call's queue is passed over
+//! however fast its best effort. Outside a call they're handed best
+//! effort's alone, and video is said but not weighed, as the queue stands
+//! for a call's traffic: on 30 Nov 2026 both of a mesh node's 5 GHz
+//! radios, heard at -36 and -44 dBm, held video echoes 1.8 to 4.1 s at p95
+//! while best effort came back in 4 to 25 ms, no call on, and video alone
+//! sent the card off each, keeping it at -74 to -81 dBm on a radio that
+//! lost whole seconds of best effort three times in half an hour. A call
+//! begun on a point holding video is judged by it from the call's first
+//! minute. A video echo answered past its second counts as slow as it
+//! took and as lost, as a queue held for seconds answers late, in order,
+//! and only a held queue answers late. One never answered isn't
 //! weighed, and video's times aren't unless half its echoes were
 //! answered: a gateway that polices marked echoes does so through every
 //! access point alike, says nothing of the air, and leaves few answers to
@@ -145,6 +153,9 @@ impl Video {
 #[derive(Default)]
 pub struct Measures {
     points: HashMap<String, Point>,
+    /// Whether the span and minute are judged by best effort alone, as
+    /// outside a call, rather than by the worse class.
+    best_effort_alone: bool,
 }
 
 #[derive(Default)]
@@ -171,6 +182,12 @@ impl Measures {
     #[cfg(test)]
     pub fn echoed(&mut self, point: &str, at: Instant, echo: Echo) {
         self.echoed_as(Class::BestEffort, point, at, echo);
+    }
+
+    /// Judges by the worse class during a call, and by best effort alone
+    /// outside one, until it's told again.
+    pub fn judge_for(&mut self, call: bool) {
+        self.best_effort_alone = !call;
     }
 
     /// Takes in that the machine woke: all that was measured is dropped.
@@ -303,14 +320,15 @@ impl Measures {
     }
 
     /// The access point's figures over the span up to now, each the worse
-    /// class's, if anything was measured of it in it.
+    /// class's, or best effort's alone outside a call, if anything was
+    /// measured of it in it.
     pub fn of(&self, point: &str, now: Instant) -> Option<Measured> {
         self.figures(point, now, true, SPAN)
     }
 
     /// The access point's figures over the minute up to now alone, each
-    /// the worse class's, as a trial is judged early by single minutes
-    /// rather than spans of two.
+    /// the worse class's, or best effort's alone outside a call, as a
+    /// trial is judged early by single minutes rather than spans of two.
     pub fn minute_of(&self, point: &str, now: Instant) -> Option<Measured> {
         self.figures(point, now, true, MINUTE)
     }
@@ -338,6 +356,7 @@ impl Measures {
         let (mut p50, mut p95) = (percentile(&times, 50), percentile(&times, 95));
         let mut lost = per_hundred(lost, echoes.len());
         let video_echoes: Vec<Echo> = within(&kept.video, now, over).collect();
+        let weighing_video = weighing_video && !self.best_effort_alone;
         if let Some(video) = video(&video_echoes).filter(|_| weighing_video) {
             lost = lost.max(video.held);
             if video.timed() {
@@ -483,6 +502,7 @@ pub async fn follow(
                 let hour = learn::hour_here();
                 let joined = state.borrow().joined();
                 let call = calling.borrow().on(now);
+                measures.judge_for(call);
                 keep_with_cards(&mut choosers, &joined, |card| state.borrow().has_card(card));
                 forget_the_forgotten(&mut learned, &state.borrow().saved_names());
                 for on in joined {
@@ -517,6 +537,7 @@ pub async fn follow(
                 };
                 let hour = learn::hour_here();
                 let call = calling.borrow().on(now);
+                measures.judge_for(call);
                 let joined = state.borrow().joined();
                 let Some(on) = joined.into_iter().find(|on| on.card == card) else {
                     continue;
@@ -1790,6 +1811,39 @@ pub(crate) mod tests {
             .expect("best effort was echoed");
         assert_eq!(best.p95, Some(ms(6)), "best effort's own, as logged");
         assert!(best.lost.abs() < 1e-9, "its loss its own: {}", best.lost);
+    }
+
+    #[test]
+    fn outside_a_call_a_point_holding_video_carries_as_its_best_effort_does() {
+        // As Main Floor 5 GHz low carried the card at -36 dBm on 30 Nov
+        // 2026, no call on: best effort in 4 ms, video held for seconds.
+        let start = Instant::now();
+        let mut kept = Measures::default();
+        echoed(&mut kept, DESK, start, &[Some(4); 4]);
+        echoed_in_video(
+            &mut kept,
+            DESK,
+            start,
+            &[Some(4100), Some(3800), Some(9), Some(4126)],
+        );
+        let now = start + Duration::from_secs(4);
+        kept.judge_for(false);
+        for (judged, by) in [
+            (kept.of(DESK, now), "the span"),
+            (kept.minute_of(DESK, now), "the minute"),
+        ] {
+            let judged = judged.expect("an access point echoed through is measured");
+            assert_eq!(judged.p95, Some(ms(4)), "{by} is best effort's");
+            assert!(judged.lost.abs() < 1e-9, "{by} lost none: {}", judged.lost);
+        }
+        kept.judge_for(true);
+        let judged = kept.of(DESK, now).expect("measured during the call");
+        assert_eq!(judged.p95, Some(ms(4126)), "a call weighs the held video");
+        assert!(
+            (judged.lost - 75.0).abs() < 1e-9,
+            "its late answers count lost: {}",
+            judged.lost
+        );
     }
 
     #[test]
