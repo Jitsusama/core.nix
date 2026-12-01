@@ -3388,6 +3388,8 @@ mod tests {
             "kestrel.linked",
             "kestrel.admitted",
             "kestrel.held",
+            "tern.lock",
+            "tern.carries",
         ] {
             let made = std::process::Command::new("mkfifo")
                 .arg(store.claims.join(mark))
@@ -3408,10 +3410,12 @@ mod tests {
                 reader.held_back("kestrel", 0),
                 reader.superseded("osprey").map_err(|error| error.kind()),
                 reader.supersede("kestrel").map_err(|error| error.kind()),
+                reader.claim("tern").is_err(),
+                reader.told_carries_of("tern").map_err(|error| error.kind()),
             ))
             .expect("the test waits");
         });
-        let (newer, linked, admitted, held, folder, asked) = heard
+        let (newer, linked, admitted, held, folder, asked, lock, carries) = heard
             .recv_timeout(Duration::from_secs(30))
             .expect("a FIFO for a mark never holds the read");
         assert_eq!(newer, Err(io::ErrorKind::InvalidData), "a FIFO is no ask");
@@ -3423,6 +3427,12 @@ mod tests {
             "a folder is no ask"
         );
         assert_eq!(asked, Ok(()), "an ask writes over a FIFO");
+        assert!(lock, "a FIFO for the lock takes no claim");
+        assert_eq!(
+            carries,
+            Err(io::ErrorKind::InvalidData),
+            "a FIFO tells no carries"
+        );
         assert!(
             store
                 .superseded("kestrel")
