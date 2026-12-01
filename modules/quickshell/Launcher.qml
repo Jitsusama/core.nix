@@ -8296,6 +8296,13 @@ Scope {
 
     // What's done, and how to take it back, in the success colour until the
     // next key, as the spec's "3 done \u00b7 u brings them back".
+    // An act begun outside d, u, Ctrl+R and a line, whose done word comes
+    // later, as Sound's send says where a program went once it's there:
+    // a failure said before it holds back none of its word.
+    function actBegins() {
+        actsBegun += 1;
+    }
+
     function operatorTells(word) {
         if (failedFor === actsBegun)
             return;
