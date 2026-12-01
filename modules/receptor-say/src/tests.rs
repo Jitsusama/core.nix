@@ -485,3 +485,222 @@ fn a_mycelium_that_refuses_is_said_as_failing_and_stops_there() {
     );
     let _ = std::fs::remove_dir_all(folder);
 }
+
+/// A stand-in for mycelium in `folder` that runs `body` under sh.
+fn stand_in_running(folder: &Path, body: &str) -> PathBuf {
+    let program = folder.join("mycelium");
+    std::fs::write(&program, format!("#!/bin/sh\n{body}\n")).expect("the stand-in is written");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700))
+        .expect("the stand-in runs");
+    program
+}
+
+#[test]
+fn a_refusal_is_said_by_mycelium_s_exit_alone_whatever_it_wrote() {
+    let folder = folder("worded");
+    // Each round words its refusal afresh, as a count or a time would.
+    let program = stand_in_running(&folder, "echo \"refused at $$\" >&2\nexit 3");
+    let speaker = Speaker::named(Some(program.clone().into()), Some("work".into())).expect("sound");
+    let told = [Told::off(Source::Mail)];
+    let first = said_through(&speaker, &told);
+    let second = said_through(&speaker, &told);
+    let exit = Err(format!("{} exit status: 3", program.display()));
+    assert_eq!(
+        (&first, &second),
+        (&exit, &exit),
+        "a refusal wasn't said by mycelium's exit alone, the same each round"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_mycelium_writing_more_than_a_pipe_holds_still_answers() {
+    let folder = folder("wordy");
+    // About 200 KB, past the 64 KiB a pipe holds before its writer waits.
+    let program = stand_in_running(
+        &folder,
+        "i=0\nwhile [ $i -lt 4000 ]; do\n  \
+         echo 0123456789012345678901234567890123456789012345678 >&2\n  i=$((i + 1))\ndone",
+    );
+    let speaker = Speaker::named(Some(program.into()), Some("work".into()))
+        .expect("sound")
+        .within(Duration::from_secs(5));
+    let said = said_through(&speaker, &[Told::off(Source::Mail)]);
+    assert_eq!(
+        said,
+        Ok(()),
+        "a mycelium writing more than a pipe holds was held until it was stopped"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_program_holding_mycelium_s_error_output_delays_a_quick_refusal_no_more_than_a_moment() {
+    let folder = folder("held");
+    let pid = folder.join("pid");
+    // The sleep keeps the error output open after mycelium has exited.
+    let program = stand_in_running(
+        &folder,
+        &format!("sleep 30 &\necho $! > {}\nexit 1", pid.display()),
+    );
+    let speaker = Speaker::named(Some(program.into()), Some("work".into()))
+        .expect("sound")
+        .within(Duration::from_secs(5));
+    let began = Instant::now();
+    let refused = said_through(&speaker, &[Told::off(Source::Mail)]);
+    let waited = began.elapsed();
+    if let Ok(pid) = std::fs::read_to_string(&pid) {
+        let _ = std::process::Command::new("/bin/sh")
+            .args(["-c", &format!("kill {}", pid.trim())])
+            .status();
+    }
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.ends_with("exit status: 1")),
+        "a refusal whose output stayed open wasn't said by its exit: {refused:?}"
+    );
+    assert!(
+        waited < Duration::from_secs(2),
+        "a program holding mycelium's output held a quick refusal {waited:?}, waiting out its time"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// Says `source` off through `speaker` as `said_through` does, giving how
+/// it went and the words that would be logged.
+fn heard_through(speaker: &Speaker, source: Source) -> (Result<(), String>, Option<String>) {
+    let arguments = || speaker.arguments(Told::off(source), Duration::from_secs(60), 4242);
+    let mut heard = speaker.heard_run(source, arguments());
+    for _ in 0..BUSY_TRIES {
+        match &heard.0 {
+            Err(why) if why.contains("os error 26") => {
+                std::thread::yield_now();
+                heard = speaker.heard_run(source, arguments());
+            }
+            _ => break,
+        }
+    }
+    heard
+}
+
+#[test]
+fn mycelium_s_words_are_read_and_logged_once_until_they_change() {
+    let folder = folder("heard");
+    let words = folder.join("words");
+    // With no words to write, the stand-in answers.
+    let program = stand_in_running(
+        &folder,
+        &format!(
+            "test -s {words} || exit 0\ncat {words} >&2\nexit 1",
+            words = words.display()
+        ),
+    );
+    let speaker = Speaker::named(Some(program.into()), Some("work".into())).expect("sound");
+    let mut logged = Vec::new();
+    for said in [
+        "no node\n",
+        "no node\n",
+        "",
+        "no node\n",
+        "refused, past the day\n",
+    ] {
+        std::fs::write(&words, said).expect("the stand-in's words are written");
+        logged.push(heard_through(&speaker, Source::Mail).1);
+    }
+    std::fs::write(&words, "a".repeat(3000)).expect("the stand-in's words are written");
+    logged.push(heard_through(&speaker, Source::Mail).1);
+    assert_eq!(
+        logged,
+        [
+            Some("no node".to_owned()),
+            None,
+            None,
+            Some("no node".to_owned()),
+            Some("refused, past the day".to_owned()),
+            Some("a".repeat(2048)),
+        ],
+        "mycelium's words weren't read, kept to 2 KiB, and logged once until they or an answer \
+         changed"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_hung_mycelium_s_words_are_logged_as_it_is_stopped() {
+    let folder = folder("stuck");
+    let program = stand_in_running(&folder, "echo stuck on the socket >&2\nexec sleep 30");
+    let speaker = Speaker::named(Some(program.into()), Some("work".into()))
+        .expect("sound")
+        .within(Duration::from_secs(1));
+    let (said, logged) = heard_through(&speaker, Source::Mail);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("didn't answer within 1000 ms")),
+        "a hung mycelium wasn't said as failing to answer: {said:?}"
+    );
+    assert_eq!(
+        logged.as_deref(),
+        Some("stuck on the socket"),
+        "a hung mycelium's words weren't logged as it was stopped"
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn each_source_s_failure_is_logged_once_until_its_words_exit_or_answer_change() {
+    let speaker = speaker();
+    let failure = |exit: &str, words: &str| Some((exit.to_owned(), words.to_owned()));
+    let logged = [
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        // Another source answering leaves the mail's failure as it was.
+        speaker.answered(Source::Calendar, None),
+        speaker.answered(Source::Mail, failure("exit status: 1", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "no node")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        // Words unheard log nothing, and hide no reason heard after them.
+        speaker.answered(Source::Mail, failure("exit status: 2", "")),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        speaker.answered(Source::Mail, None),
+        speaker.answered(Source::Mail, failure("exit status: 2", "refused")),
+        speaker.answered(Source::Calendar, failure("exit status: 2", "refused")),
+    ];
+    assert_eq!(
+        logged,
+        [
+            Some("no node".to_owned()),
+            None,
+            None,
+            None,
+            Some("no node".to_owned()),
+            Some("refused".to_owned()),
+            None,
+            Some("refused".to_owned()),
+            None,
+            Some("refused".to_owned()),
+            Some("refused".to_owned()),
+        ],
+        "a source's failure wasn't logged once until its words, its exit or an answer changed"
+    );
+}
+
+#[test]
+fn mycelium_s_words_are_logged_as_one_plain_line() {
+    assert_eq!(
+        plain(
+            concat!(
+                "  refused:\n\x1b[31mno\tnode\x07\r\n<0>gone ",
+                "\u{9b}2J\u{202e}dahs\u{200b}\u{feff}\u{61c}\u{e0041} \n"
+            )
+            .as_bytes()
+        ),
+        "refused: [31mno node <0>gone 2Jdahs",
+        "mycelium's words kept a control character, a hiding mark or a line break"
+    );
+    assert_eq!(
+        plain(b"cut at \xe2\x80"),
+        "cut at \u{fffd}",
+        "bytes that aren't UTF-8 weren't replaced"
+    );
+}
