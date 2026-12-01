@@ -3,7 +3,7 @@
 //! `folder`, read by [`quarantine_list::read`]. run-subtests, written in
 //! Python, reads the list through it, so it takes the list by the Rust
 //! readers' rule and parser rather than by a copy of them, whose parser
-//! takes numbers, constants and nesting serde_json refuses. A commit
+//! takes numbers, constants and nesting `serde_json` refuses. A commit
 //! holding no list prints `[]`; one whose list doesn't read prints why and
 //! exits 1, as every Rust reader then holds none.
 
