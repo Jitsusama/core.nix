@@ -6356,6 +6356,69 @@ mod tests {
         );
     }
 
+    /// Whether `store` holds kestrel's session `moved` holding a lease on
+    /// `subject`.
+    fn leased(store: &Memory, subject: &str) -> bool {
+        store.holdings().iter().any(|holding| {
+            holding["session"] == "moved"
+                && holding["machine"] == "kestrel"
+                && holding["leases"][0]["subject"] == subject
+        })
+    }
+
+    // Read before its session, a lease that moves while the Mac reads goes
+    // with what the session says as new as it: read after, it went with an
+    // older word, and the newer one waited on its pace.
+    #[tokio::test]
+    async fn a_lease_moved_while_its_session_is_read_goes_with_no_older_word() {
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        kestrel.start_here("moved", json!({"session": "moved", "says": "before"}), true);
+        kestrel.hold_here(
+            "moved",
+            json!({"session": "moved", "leases": [{"kind": "change", "subject": "a"}]}),
+        );
+        let _link = linked(&skiff, &kestrel, 1 << 16);
+        until(&skiff, |store| leased(store, "a")).await;
+
+        // The next read of the holdings waits while the session says more
+        // and takes another lease, as a session here does between reads.
+        let (begun, begins) = std::sync::mpsc::channel();
+        let reads = kestrel.hold_holdings(begun);
+        let moving = kestrel.clone();
+        let moved = std::thread::spawn(move || {
+            begins.recv().expect("the link reads the holdings");
+            moving.miss_start("moved", json!({"session": "moved", "says": "after"}), true);
+            moving.hold_here(
+                "moved",
+                json!({"session": "moved", "leases": [{"kind": "change", "subject": "b"}]}),
+            );
+            drop(reads);
+        });
+        kestrel.start_here("zz-next", json!({"session": "zz-next"}), true);
+        // Kept before its leases, the word skiff holds once the lease is
+        // here is the one it came with.
+        until(&skiff, |store| {
+            let leased = leased(store, "b");
+            if leased {
+                let says: Vec<Value> = store
+                    .presences()
+                    .iter()
+                    .filter(|p| p.session == "moved")
+                    .map(|p| p.body["says"].clone())
+                    .collect();
+                assert_eq!(
+                    says,
+                    vec![json!("after")],
+                    "the lease taken after the session said more goes with what it said"
+                );
+            }
+            leased
+        })
+        .await;
+        moved.join().expect("the session moved");
+    }
+
     #[tokio::test]
     async fn a_session_heard_running_there_while_it_lives_here_stands_there_once_it_ends_here() {
         let skiff = Memory::default();
