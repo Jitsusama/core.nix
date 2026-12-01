@@ -14847,11 +14847,13 @@ mod tests {
 
     /// A way in whose program says `said` each time, by default that its
     /// machine is gone, after the far end said something of its own where
-    /// `came_up`.
+    /// `came_up`, and that knows its machine's name where `named`, as one
+    /// whose link came up before does.
     struct Saying {
         dialled: mpsc::UnboundedSender<tokio::time::Instant>,
         came_up: bool,
         said: refused::Said,
+        named: bool,
     }
 
     impl Saying {
@@ -14860,6 +14862,7 @@ mod tests {
                 dialled,
                 came_up,
                 said: refused::Said::Gone("mycelium-gone: wren no longer exists".to_owned()),
+                named: false,
             }
         }
     }
@@ -14867,6 +14870,10 @@ mod tests {
     impl Dial for Saying {
         fn describe(&self) -> String {
             "a way in to a machine gone".to_owned()
+        }
+
+        fn machine(&self) -> Option<String> {
+            self.named.then(|| "wren".to_owned())
         }
 
         fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
@@ -15026,6 +15033,63 @@ mod tests {
         keeping.abort();
     }
 
+    // A machine stopped on purpose read as out of reach, so the day's
+    // read said it was unreachable and its sessions stood as they were.
+    #[tokio::test(start_paused = true)]
+    async fn a_given_machine_said_stopped_leaves_the_realm_till_named_afresh() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let store = Memory::default();
+        let at = jiff::Timestamp::now().to_string();
+        let wrens = json!({"session": "s-wren", "addresses": ["WRENSS"], "groups": [],
+                           "busy": true, "state": "working", "at": at});
+        store
+            .put_presence("s-wren", "wren", &wrens)
+            .expect("wren's session is kept");
+        let (naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(Saying {
+                named: true,
+                ..stopped(dialled)
+            }),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        tokio::time::timeout(PATIENCE, async {
+            while store.left_at("wren").is_none() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("a machine said stopped leaves the realm");
+        assert_eq!(
+            store.presences().len(),
+            0,
+            "and the sessions it carried here go with it"
+        );
+
+        naming.afresh(2);
+        tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("named afresh, it is dialled again")
+            .expect("the link is kept");
+        assert_eq!(
+            store.left_at("wren"),
+            None,
+            "named afresh, it may stand again as its link says"
+        );
+        keeping.abort();
+    }
+
     #[tokio::test]
     async fn a_given_machine_no_longer_named_has_its_link_ended() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -15073,9 +15137,10 @@ mod tests {
     }
 
     // A link ended as its line goes is dropped mid-run, before it marks
-    // itself left, which kept its machine ready with nothing carrying it.
+    // itself left, which kept its machine ready with nothing carrying it;
+    // and read only as out of reach, the day's read said it unreachable.
     #[tokio::test]
-    async fn a_given_machine_whose_link_ends_unnamed_is_out_of_reach() {
+    async fn a_given_machine_whose_link_ends_unnamed_leaves_the_realm() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let far_socket = dir.path().join("kestrel").join("work.sock");
         fs::DirBuilder::new()
@@ -15138,6 +15203,19 @@ mod tests {
             near_store.endings("kestrel", 0),
             1,
             "and its link counts as ended"
+        );
+        assert!(
+            near_store.left_at("kestrel").is_some(),
+            "and it leaves the realm, since nothing names it to come back"
+        );
+        assert_eq!(
+            near_store
+                .presences()
+                .into_iter()
+                .filter(|one| one.elsewhere.as_deref() == Some("kestrel"))
+                .count(),
+            0,
+            "and the sessions it carried here go with it"
         );
     }
 
