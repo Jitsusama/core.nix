@@ -905,13 +905,34 @@ fn parted_nearby<'a>(
 /// peers' trees each sent a Mac 29 checks, since only the net's own runs
 /// kept to the hold, by a file of its own.
 fn nearby_held() -> Option<String> {
-    let hold = state().join("nix-offload/nearby-held");
-    fs::symlink_metadata(&hold).ok()?;
-    // A hold that can't be read holds still, saying so.
-    let said = fs::read_to_string(&hold).unwrap_or_default();
+    held_by(&state().join("nix-offload/nearby-held"))
+}
+
+/// Why the hold at `hold` holds, or none when there's no file there. Only
+/// a hold that's plainly not there lets machines build: one that can't be
+/// looked at or read, or isn't a plain file, which a read could wait on
+/// for ever, holds still, saying why. What it says is read only so far.
+fn held_by(hold: &Path) -> Option<String> {
+    use std::io::Read;
+    const SAID_AT_MOST: u64 = 4096;
+    let shown = hold.display();
+    let file = match fs::symlink_metadata(hold) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(error) => return Some(format!("{shown} can't be looked at ({error}), so it holds")),
+        Ok(file) => file,
+    };
+    if !file.is_file() {
+        return Some(format!("{shown} isn't a plain file, so it holds"));
+    }
+    let mut said = String::new();
+    let read =
+        fs::File::open(hold).and_then(|opened| opened.take(SAID_AT_MOST).read_to_string(&mut said));
+    if let Err(error) = read {
+        return Some(format!("{shown} can't be read ({error}), so it holds"));
+    }
     let why = said.trim();
     Some(if why.is_empty() {
-        format!("{} says no why", hold.display())
+        format!("{shown} says no why")
     } else {
         why.to_owned()
     })
@@ -2247,10 +2268,15 @@ fn held_for_a_mac(arguments: &[String]) -> Option<Failure> {
     {
         return None;
     }
-    let mac = nearby_listed()
+    let macs: Vec<there::Nearby> = nearby_listed()
         .into_iter()
         .filter(|machine| machine.systems.iter().any(|system| system == mac::SYSTEM))
-        .find(|machine| machines::nearby_answers(&machine.address, &machine.host))?;
+        .collect();
+    if macs.is_empty() {
+        return None;
+    }
+    // Read before any Mac is asked whether it answers, since a held one
+    // is asked nothing.
     if let Some(why) = nearby_held() {
         return Some(ended::backs_off(
             left_unbuilt(),
@@ -2260,6 +2286,9 @@ fn held_for_a_mac(arguments: &[String]) -> Option<Failure> {
             ),
         ));
     }
+    let mac = macs
+        .into_iter()
+        .find(|machine| machines::nearby_answers(&machine.address, &machine.host))?;
     // A run that goes says the load it went at, so a busy Mac that was
     // sent one can be told from the gate that let it through.
     let read = || there::load_of(&mac, &scratch(), "ssh");
@@ -3120,6 +3149,8 @@ impl Sent<'_> {
         let evaluators = fs::read_to_string(config().join("nix-offload/evaluators"))
             .ok()
             .filter(|_| !there::lent_only())
+            // Held for the reason the person's machines nearby are.
+            .filter(|_| nearby_held().is_none())
             // A keep's evaluation on one reaches no builder, so it would
             // be sent again and evaluated whole again while no lent
             // builder answers: it ends as one nothing took instead.
@@ -4865,6 +4896,56 @@ mod tests {
     /// Held while a test hears a helper, so no stop is told meanwhile.
     fn unstopped() -> RwLockReadGuard<'static, ()> {
         STOPS.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    #[test]
+    fn only_a_hold_plainly_not_there_lets_machines_nearby_build() {
+        let folder = tempfile::tempdir().unwrap();
+        let hold = folder.path().join("nearby-held");
+        assert_eq!(held_by(&hold), None, "no hold file held");
+
+        fs::write(&hold, "velocity's hold\n").unwrap();
+        assert_eq!(held_by(&hold).as_deref(), Some("velocity's hold"));
+        fs::write(&hold, "\n").unwrap();
+        assert_eq!(
+            held_by(&hold),
+            Some(format!("{} says no why", hold.display())),
+            "an empty hold didn't hold"
+        );
+        fs::write(&hold, "x".repeat(10_000)).unwrap();
+        assert_eq!(
+            held_by(&hold).map(|why| why.len()),
+            Some(4096),
+            "a long hold was read past its limit"
+        );
+
+        // Below a file, the hold's path can't be looked at: it holds.
+        let under = hold.join("nearby-held");
+        assert!(
+            held_by(&under).is_some_and(|why| why.contains("can't be looked at")),
+            "a hold that can't be looked at let machines build"
+        );
+
+        fs::remove_file(&hold).unwrap();
+        fs::create_dir(&hold).unwrap();
+        let unplain = |path: &Path| format!("{} isn't a plain file, so it holds", path.display());
+        assert_eq!(
+            held_by(&hold),
+            Some(unplain(&hold)),
+            "a folder as the hold let machines build"
+        );
+
+        // A pipe, which a read would wait on for ever, holds unread.
+        let pipe = folder.path().join("piped");
+        let named = std::ffi::CString::new(pipe.as_os_str().as_encoded_bytes()).unwrap();
+        // SAFETY: the path is a C string this test owns.
+        let made = unsafe { libc::mkfifo(named.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "no pipe was made");
+        assert_eq!(
+            held_by(&pipe),
+            Some(unplain(&pipe)),
+            "a pipe as the hold let machines build"
+        );
     }
 
     #[test]

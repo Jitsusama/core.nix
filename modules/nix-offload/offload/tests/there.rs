@@ -2584,6 +2584,17 @@ fn a_held_mac_nearby_is_sent_nothing_nor_asked_its_room() {
         ..Asking::default()
     });
     let said = &named.said;
+    assert_eq!(
+        named.ran.status.code(),
+        Some(69),
+        "a run that left the held Mac's check unbuilt didn't say so: {said}"
+    );
+    let owed = "which is held, so it's left unbuilt, owed for when it isn't";
+    assert!(
+        said.lines()
+            .any(|line| line.contains("checks.aarch64-darwin.a") && line.contains(owed)),
+        "the held Mac's check wasn't said to be owed: {said}"
+    );
     assert!(
         named.given.lines().all(|line| line != "mac"),
         "the held Mac was reached: {}",
@@ -4724,6 +4735,73 @@ fn a_build_for_a_busy_macs_system_waits_as_one_nothing_built() {
     assert!(
         !sent.contains("aarch64-darwin"),
         "something went for a busy Mac: {sent}"
+    );
+}
+
+/// An address nothing answers at, as a Mac asleep or away has.
+fn unanswered() -> std::net::SocketAddr {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+}
+
+/// Holds the machines nearby of `changed`, saying `why`.
+fn held(changed: &Changed, why: &str) {
+    fs::write(changed.folder.path().join("nix-offload/nearby-held"), why).unwrap();
+}
+
+#[test]
+fn a_build_for_a_held_macs_system_waits_and_asks_the_mac_nothing() {
+    // From 21:54 on 30 November, under velocity's hold on a Mac's builds,
+    // runs from peers' trees went to it. A held Mac is asked nothing, not
+    // even whether it answers, so one asleep holds the run just the same.
+    let changed = Changed::new();
+    changed.mac_at(unanswered());
+    held(&changed, "velocity holds the Mac's builds\n");
+    changed.touching("modules/zsh/home.nix");
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+
+    let (ran, _) = changed.run(&FOR_A_MAC);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(69), "{ran:?}");
+    assert_eq!(
+        said.matches(
+            "machines nearby are held (velocity holds the Mac's builds), so a run for a Mac's \
+             system waits, ended as one nothing built"
+        )
+        .count(),
+        1,
+        "the hold wasn't said once: {said}"
+    );
+    assert!(
+        changed.sent_to("mac").is_empty(),
+        "the held Mac was asked something: {:?}",
+        changed.sent_to("mac")
+    );
+}
+
+#[test]
+fn a_gates_mac_comparison_under_a_hold_is_kept_as_skipped_and_asks_the_mac_nothing() {
+    let changed = Changed::new();
+    let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    changed.mac_at(answering.local_addr().unwrap());
+    held(&changed, "velocity holds the Mac's builds\n");
+    let head = changed.touching("modules/zsh/home.nix");
+    fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
+
+    let (ran, _) = changed.run(&GATE);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert!(
+        changed.sent_to("mac").is_empty(),
+        "the held Mac was asked something: {:?}",
+        changed.sent_to("mac")
+    );
+    let because = "machines nearby are held (velocity holds the Mac's builds)";
+    let kept = changed.kept_at(&head);
+    assert!(
+        kept.iter().any(|line| line["because"] == because),
+        "the comparison wasn't kept as skipped and owed: {kept:?}"
     );
 }
 
