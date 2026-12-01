@@ -375,6 +375,11 @@ pub trait Interface {
 
     /// Has the card look for networks from an address made up for each
     /// look, keeping only the bits of its own each mask has.
+    /// How long, in seconds, the card keeps an access point it no longer
+    /// hears, which a `scanning` act sets on the running card.
+    #[zbus(property, name = "BSSExpireAge")]
+    fn set_forget_after(&self, seconds: u32) -> zbus::Result<()>;
+
     #[zbus(property, name = "MACAddressRandomizationMask")]
     fn set_looking_masks(&self, masks: HashMap<&str, Vec<u8>>) -> zbus::Result<()>;
 

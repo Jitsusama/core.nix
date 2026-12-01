@@ -106,7 +106,7 @@ use network::{Account, Address, Inner, Method, Network, Security};
 use others::Others;
 use secret::{Credentials, Secrets};
 use seen::Seen;
-use service::{Ask, Refused, Stage, Wifi};
+use service::{Ask, Refused, Scanning, Stage, Wifi};
 use stall::Stalls;
 use state::{Progress, Reach, State, Trouble};
 use store::{Saved, Store};
@@ -3240,6 +3240,10 @@ impl Wifid<'_> {
                 let _ = done.send(self.turn_radio(on));
                 return;
             }
+            Ask::Scanning { scanning, done } => {
+                let _ = done.send(self.look_as(scanning).await);
+                return;
+            }
             Ask::Forget { name, done } => {
                 let _ = done.send(self.forget(&name).await);
                 return;
@@ -4554,6 +4558,42 @@ impl Wifid<'_> {
                 Err(error) => println!("<7>{} didn't look for networks: {error}", card.as_str()),
                 Ok(()) => {}
             }
+        }
+        Ok(())
+    }
+
+    /// Has every card look as often as `scanning` says below -70 dBm, and
+    /// keep an access point it no longer hears as long, now, with no join
+    /// again: wpa_supplicant takes a network's background look afresh as
+    /// it's changed on the network a card is on, and keeps the age for the
+    /// card. Both hold till it starts again, which takes up the machine's
+    /// own from modules/wpa_supplicant. A network given a card afterwards
+    /// looks as the machine's does, so a test sets it again after a join.
+    async fn look_as(&self, scanning: Scanning) -> Result<(), Refused> {
+        let failed = |error: zbus::Error| Refused::Failed {
+            reason: format!("wpa_supplicant didn't take how to look: {error}"),
+        };
+        let background = scanning.background();
+        for card in self.supplicant.interfaces().await.map_err(failed)? {
+            let interface = interface(self.bus, card.clone()).await.map_err(failed)?;
+            interface
+                .set_forget_after(scanning.forget)
+                .await
+                .map_err(failed)?;
+            for network in interface.networks().await.map_err(failed)? {
+                let fields =
+                    HashMap::from([("bgscan", zvariant::Value::from(background.as_str()))]);
+                let joinable = self.joinable(&network).await.map_err(failed)?;
+                joinable.set_properties(fields).await.map_err(failed)?;
+            }
+            let name = interface
+                .ifname()
+                .await
+                .unwrap_or_else(|_| card.to_string());
+            let (every, forget) = (scanning.every, scanning.forget);
+            println!(
+                "<6>{name} looks every {every} s on a weak link, keeping unheard points {forget} s"
+            );
         }
         Ok(())
     }

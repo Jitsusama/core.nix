@@ -98,6 +98,31 @@ pub enum Ask {
         trusted: bool,
         done: oneshot::Sender<Result<(), Refused>>,
     },
+    /// Having every card look as often as this below -70 dBm, and keep an
+    /// access point it no longer hears this long, until wpa_supplicant
+    /// starts again.
+    Scanning {
+        scanning: Scanning,
+        done: oneshot::Sender<Result<(), Refused>>,
+    },
+}
+
+/// How often a card on a weak link looks for its network's other access
+/// points, and how long it keeps one it no longer hears, both in seconds,
+/// as modules/wpa_supplicant sets them for the machine and a test's on-off
+/// pairs set them on the running cards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Scanning {
+    pub every: u32,
+    pub forget: u32,
+}
+
+impl Scanning {
+    /// The background look wpa_supplicant takes it as: every `every`
+    /// seconds below -70 dBm, and hourly above, as the machine's own is.
+    pub fn background(self) -> String {
+        format!("simple:{}:-70:3600", self.every)
+    }
 }
 
 /// Why wifid won't, or couldn't.

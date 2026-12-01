@@ -396,6 +396,23 @@ fn fading_as(on: &Joined, why: &Why) -> String {
     }
 }
 
+/// The access points of its network a card's choice weighs besides its
+/// own, each with how loud it's heard, as the journal says each minute: a
+/// point wpa_supplicant has forgotten is in none, so a test reads what
+/// wifid chose among from wifid's own word rather than the kernel's scans.
+fn weighed(others: &[Other], own: &str) -> String {
+    let heard: Vec<String> = others
+        .iter()
+        .filter(|other| other.point != own)
+        .map(|other| format!("{} at {} dBm", other.point, other.signal))
+        .collect();
+    if heard.is_empty() {
+        "no other access point".to_owned()
+    } else {
+        heard.join(", ")
+    }
+}
+
 /// What a card does next, where it doesn't stay as it is.
 #[derive(Debug, PartialEq)]
 enum Next {
@@ -439,6 +456,7 @@ fn chosen(
     let busy = here.radio.load.map(|load| load.busy);
     let from = (measured, here.frequency, busy);
     chooser.followed(now, &on.point);
+    println!("<7>{} weighs {}", on.card, weighed(&others, &on.point));
     let choice = chooser.choose(now, card, &others, call);
     for aside in asides(chooser, on, measured, here.signal) {
         println!("<6>{aside}");
@@ -878,6 +896,23 @@ mod tests {
             age: 3,
             radio: Radio::default(),
         }
+    }
+
+    #[test]
+    fn each_minute_says_the_points_the_choice_weighs_besides_its_own() {
+        let other = |point: &str, signal| Other {
+            point: point.into(),
+            signal,
+            busy: None,
+            frequency: 2437,
+            measured: None,
+        };
+        let around = [other(DESK, -60), other(HALL, -72), other(NEAR, -55)];
+        assert_eq!(
+            weighed(&around, DESK),
+            format!("{HALL} at -72 dBm, {NEAR} at -55 dBm")
+        );
+        assert_eq!(weighed(&around[..1], DESK), "no other access point");
     }
 
     fn carried(p95: u64) -> Measured {
