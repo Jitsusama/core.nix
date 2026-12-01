@@ -15,13 +15,13 @@
 /// Nearly every line of the exchange quotes what the other end sent (a
 /// quest id, a file's key, a clone's remote or a path made of them), so
 /// those words can't start a line that reads as this node's own or turn
-/// the rest. Text already escaped is said as it is.
+/// the rest. Text already escaped is said as it is. Defined before the
+/// modules below, it reaches each of them without a `use`.
 macro_rules! said {
     ($($line:tt)*) => {
         eprintln!("{}", $crate::declared::controls_escaped(&format!($($line)*)))
     };
 }
-pub(crate) use said;
 
 pub mod aside;
 pub mod clones;
@@ -43,7 +43,10 @@ pub mod watch;
 mod tests {
     /// The code of `source` before its tests.
     fn code(source: &str) -> &str {
-        source.split("\n#[cfg(test)]\nmod tests").next().unwrap_or(source)
+        source
+            .split("\n#[cfg(test)]\nmod tests")
+            .next()
+            .unwrap_or(source)
     }
 
     #[test]
