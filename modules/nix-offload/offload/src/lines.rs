@@ -79,9 +79,6 @@ const ASK_LENT: Duration = Duration::from_secs(300);
 /// ssh host is; empty while none is.
 pub const LENT: &str = "lent";
 
-/// The list of builders for any work, which the agents' door names.
-const FOR_ANY_WORK: &str = "machines-for-anything";
-
 /// The list a build names to ask for the standing builders, the only one
 /// that may name them.
 const WITH_STANDING: &str = "machines-with-standing";
@@ -1509,6 +1506,8 @@ mod tests {
     }
 
     const IMAGES: &str = "https://compute.example/projects/debian-cloud/global/images/";
+    /// The list of builders for any work, which the agents' door names.
+    const FOR_ANY_WORK: &str = "machines-for-anything";
     const MADE: &str = "2026-11-10T05:14:21.390-08:00";
     const STARTED: &str = "2026-11-10T05:14:27.724-08:00";
     const ROOT_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIRoot";
