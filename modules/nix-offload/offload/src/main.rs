@@ -834,15 +834,24 @@ fn worse(status: i32, part: i32) -> i32 {
 /// system is (`held_for_a_mac`). It's asked even when the run's caller
 /// asked before evaluating, minutes earlier, since velocity's terms of 1
 /// December hold the Mac's room as a build is sent; a machine that
-/// builds for no Mac isn't asked.
+/// builds for no Mac isn't asked. A hold on machines nearby
+/// ([`nearby_held`]) written over that minute holds it too, read again
+/// once the room has held.
 fn held_nearby(machine: &there::Nearby, scratch: &Path) -> bool {
     use changed::mac;
-    if !machine.systems.iter().any(|system| system == mac::SYSTEM) {
+    if !machine.is_mac() {
         return false;
     }
     let read = || there::load_of(machine, scratch, "ssh");
     match mac::room_held(&machine.host, &read, mac::settle()) {
         Ok(room) => {
+            if let Some(why) = nearby_held() {
+                eprintln!(
+                    "nix-offload: {room}, but machines nearby are held now ({why}), so it's \
+                     sent none of what it was to take"
+                );
+                return true;
+            }
             eprintln!("nix-offload: {room}, so what it was to take goes to it");
             false
         }
@@ -911,10 +920,10 @@ fn parted_nearby<'a>(
 /// `nix-offload/nearby-held` in the state folder says, which whoever holds
 /// them writes, and removes to let them build again. While it stands none
 /// is sent anything, nor asked its room, and a Mac's comparison is kept as
-/// skipped, for the net to run once it's gone. It's read once, as a run
-/// parts its work, so it holds only runs that begin after it's written:
-/// one past that read, waiting a minute on a Mac's room, for a turn to
-/// send, or for its turn on the machine itself, still builds there.
+/// skipped, for the net to run once it's gone. It's read as a run parts
+/// its work and again once a Mac's room has held ([`held_nearby`]), so a
+/// part already past that second read, waiting for a turn to send or for
+/// its turn on the machine itself, still builds there.
 /// From 21:54 on 30 November,
 /// under velocity's hold on a Mac's builds, four changed-checks runs from
 /// peers' trees each sent a Mac 29 checks, since only the net's own runs

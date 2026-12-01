@@ -2300,6 +2300,11 @@ case "$2" in
     exit ;;
   *"sysctl -n vm.loadavg hw.ncpu"*)
     echo "$1" >> "$here/load-was-asked"
+    # A hold written while the Mac's room is read, when the test says one.
+    if [ -e "$here/held-as-asked" ]; then
+      mkdir -p "$here/../nix-offload"
+      cp "$here/held-as-asked" "$here/../nix-offload/nearby-held"
+    fi
     cat "$here/load" 2>/dev/null || printf '{ 1.00 1.00 1.00 }\n12\n0\n80 0 60\n'
     exit 0 ;;
 esac
@@ -2451,6 +2456,10 @@ struct Asking {
     says: Option<&'static str>,
     /// How a build here ends, when it fails.
     here_ends: Option<&'static str>,
+    /// The Mac's system its check is named for.
+    system: &'static str,
+    /// Why its machines nearby are held, written as the Mac's room is read.
+    held_as_asked: Option<&'static str>,
 }
 
 /// A busy Mac's load, as its `sysctl` says it.
@@ -2471,6 +2480,8 @@ impl Default for Asking {
             held: None,
             says: None,
             here_ends: None,
+            system: "aarch64-darwin",
+            held_as_asked: None,
         }
     }
 }
@@ -2516,6 +2527,9 @@ fn named_for_a_mac(asking: &Asking) -> Named {
     if let Some(ends) = asking.here_ends {
         fs::write(bin.join("here-ends"), ends).unwrap();
     }
+    if let Some(why) = asking.held_as_asked {
+        fs::write(bin.join("held-as-asked"), why).unwrap();
+    }
     let zone = folder.path().join("zone");
     fs::create_dir(&zone).unwrap();
     fs::write(zone.join("flake.nix"), "{ }").unwrap();
@@ -2544,8 +2558,9 @@ fn named_for_a_mac(asking: &Asking) -> Named {
         fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
         fs::write(folder.path().join("nix-offload/nearby-held"), why).unwrap();
     }
+    let mac = format!("checks.{}.a", asking.system);
     let ran = command
-        .args([&flake, "checks.aarch64-darwin.a", "checks.x86_64-linux.b"])
+        .args([&flake, &mac, "checks.x86_64-linux.b"])
         .env("XDG_CONFIG_HOME", folder.path().join("config"))
         .output()
         .unwrap();
@@ -2594,6 +2609,65 @@ fn a_mac_nearby_busy_for_minutes_is_sent_none_of_what_was_named_for_it() {
             && !named.given.contains("checks.aarch64-darwin.a"),
         "Linux's check didn't go to the lent builder, or the Mac's did: {}",
         named.given
+    );
+}
+
+// Round -000001 of 1 December: only an aarch64-darwin machine was asked
+// its room, though every Mac is held to velocity's terms.
+#[test]
+fn a_mac_nearby_building_for_intel_alone_is_asked_its_room_too() {
+    let named = named_for_a_mac(&Asking {
+        nearby: "mac x86_64-darwin",
+        system: "x86_64-darwin",
+        load: BUSY,
+        ..Asking::default()
+    });
+    let said = &named.said;
+    assert_eq!(
+        named.asked, "mac\n",
+        "an Intel Mac's room wasn't asked once: {said}"
+    );
+    assert_eq!(
+        named.ran.status.code(),
+        Some(75),
+        "what waits for the busy Intel Mac wasn't said to: {said}"
+    );
+    assert!(
+        named.to("mac").is_empty(),
+        "the busy Intel Mac was sent something: {:?}",
+        named.to("mac")
+    );
+}
+
+// Round -000001 of 1 December: the hold was read only before the
+// minute's reading of a Mac's room, so one written over it let the run
+// build there.
+#[test]
+fn a_hold_written_as_a_macs_room_is_read_sends_it_nothing() {
+    let named = named_for_a_mac(&Asking {
+        held_as_asked: Some("velocity holds the Mac's builds\n"),
+        ..Asking::default()
+    });
+    let said = &named.said;
+    // A Mac with room is read twice, a minute apart, before the hold is
+    // read again.
+    assert_eq!(
+        named.asked, "mac\nmac\n",
+        "the Mac's room wasn't read twice: {said}"
+    );
+    assert!(
+        said.contains("but machines nearby are held now (velocity holds the Mac's builds)"),
+        "it didn't say the Mac was held as its part was sent: {said}"
+    );
+    assert!(
+        named.to("mac").is_empty(),
+        "a Mac held as its room was read was sent something: {:?}",
+        named.to("mac")
+    );
+    assert_eq!(
+        named.ran.status.code(),
+        Some(75),
+        "what waits for the held Mac wasn't said to: {said}"
     );
 }
 
@@ -5071,7 +5145,7 @@ fn a_gates_mac_comparison_waits_on_a_mac_that_says_no_load_kept_as_skipped() {
 }
 
 #[test]
-fn a_gates_own_mac_comparison_is_held_only_as_its_part_is_sent() {
+fn a_gates_own_mac_comparison_goes_to_nix_offload_to_be_held_as_it_is_sent() {
     // Its gate asked the Mac's room before it began, so the comparison
     // evaluates without asking again, and goes to nix-offload, which asks
     // the Mac as its part is sent: that hold is pinned where nix-offload

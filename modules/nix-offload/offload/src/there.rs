@@ -4946,7 +4946,10 @@ impl Nearby {
         self.systems.iter().any(|s| s == system) && (!self.is_mac() || is_mac_system(system))
     }
 
-    fn is_mac(&self) -> bool {
+    /// Whether it builds for a Mac's system, any `-darwin`, and so is held
+    /// to velocity's terms.
+    #[must_use]
+    pub fn is_mac(&self) -> bool {
         self.systems.iter().any(|system| is_mac_system(system))
     }
 }
@@ -5941,8 +5944,9 @@ pub struct Memory {
 /// velocity's line for a start there: 35 until its ruling of 26
 /// November raised it to 40, read twice (`changed::mac::room_held`), and
 /// 75 by its terms of 1 December, after four runs from peers' trees
-/// reached the Mac while it was held.
-const FREE_AT_LEAST: u32 = 75;
+/// reached the Mac while it was held, and 80 by its ruling on them the
+/// same morning.
+const FREE_AT_LEAST: u32 = 80;
 
 impl Memory {
     /// Whether the Mac is short of memory: under [`FREE_AT_LEAST`] free,
@@ -6311,7 +6315,13 @@ fn sent_nearby(
         ))));
     let unrun = |error: std::io::Error| format!("couldn't run {ssh}: {error}");
     let (built, paths, failures) = watched(&mut reached, asked.print).map_err(unrun)?;
-    if !built.success() && machine.is_mac() && failures.linux_alone() {
+    // ssh's own 255 is a Mac gone, however much of a Linux part Nix said
+    // before it went, so it's sent the other way rather than left unbuilt.
+    if !built.success()
+        && built.code() != Some(UNREACHED)
+        && machine.is_mac()
+        && failures.linux_alone()
+    {
         counted(&mut sent, &said);
         eprintln!(
             "nix-offload: {} builds none of a Mac's Linux part by velocity's terms, and no \
@@ -6429,6 +6439,9 @@ struct Failures {
     unbuildable: usize,
     /// Parts of those whose system needed was Linux.
     unbuildable_linux: usize,
+    /// Parts of those Nix couldn't build only as a part they need failed,
+    /// in its words since 2.24, whose failure is that part's.
+    dependents: usize,
     /// Whether Nix said anything else failed.
     other: bool,
 }
@@ -6439,6 +6452,12 @@ impl Failures {
     /// read here.
     fn read(&mut self, line: &str) {
         let line = line.trim();
+        if let Some(reason) = line.strip_prefix("Reason: ") {
+            if is_dependent(reason) {
+                self.dependents += 1;
+            }
+            return;
+        }
         if let Some(system) = line.strip_prefix("Required system: '") {
             if is_linux_named(system) {
                 self.unbuildable_linux += 1;
@@ -6466,8 +6485,17 @@ impl Failures {
 
     /// Whether something failed, and every part that did needed Linux.
     fn linux_alone(&self) -> bool {
-        self.linux > 0 && !self.other && self.unbuildable <= self.unbuildable_linux
+        self.linux > 0
+            && !self.other
+            && self.unbuildable <= self.unbuildable_linux + self.dependents
     }
+}
+
+/// Whether `reason`, what follows Nix's "Reason: " under a part it can't
+/// build, says only that parts it needs failed: "1 dependency failed."
+fn is_dependent(reason: &str) -> bool {
+    reason.starts_with(|first: char| first.is_ascii_digit())
+        && (reason.contains(" dependency failed") || reason.contains(" dependencies failed"))
 }
 
 /// Whether `quoted`, what follows a quote Nix opened, names a Linux system.
@@ -10029,6 +10057,30 @@ mod tests {
                 "error: 1 dependencies of derivation '/nix/store/abc-c.drv' failed to build\n",
             ]),
             "a part failing only as its Linux part did was read as failing on its own"
+        );
+    }
+
+    // Nix since 2.24 says a part that needs a failed one can't be built,
+    // giving the failed part as its reason; its failure is that part's.
+    #[test]
+    fn a_part_needing_only_a_linux_part_is_read_as_that_part_since_2_24() {
+        let since = unbuildable("abc-a", "x86_64-linux");
+        let mut lines: Vec<&str> = since.iter().map(String::as_str).collect();
+        lines.extend([
+            "error: Cannot build '/nix/store/abc-c.drv'.\n",
+            "       Reason: 1 dependency failed.\n",
+        ]);
+        assert!(
+            linux_alone(&lines),
+            "a part needing only a Linux part was read as failing on its own"
+        );
+        lines.extend([
+            "error: Cannot build '/nix/store/abc-b.drv'.\n",
+            "       Reason: builder failed with exit code 1.\n",
+        ]);
+        assert!(
+            !linux_alone(&lines),
+            "a part whose builder failed beside a Linux part was left unbuilt"
         );
     }
 

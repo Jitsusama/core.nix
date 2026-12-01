@@ -304,7 +304,7 @@ mod tests {
     }
 
     // From 10:30 to 11:25 on 25 November the net found a Mac swapping at
-    // loads of 35 to 262; velocity's line for a start there is 75% free
+    // loads of 35 to 262; velocity's line for a start there is 80% free
     // and no swap-outs in the last minute, by its terms of 1 December.
     #[test]
     fn a_run_for_a_mac_short_of_memory_waits_however_light_its_load() {
@@ -325,13 +325,13 @@ mod tests {
             })
         };
         assert_eq!(
-            room("skiff", with(memory(74, 0))),
+            room("skiff", with(memory(79, 0))),
             Err(
-                "skiff has no room, at 74% free and 0 swap-outs over 72 s and load 6.0 \
+                "skiff has no room, at 79% free and 0 swap-outs over 72 s and load 6.0 \
                  over a minute and 6.0 over five on 12 processors"
                     .to_owned()
             ),
-            "a run for a Mac just under 75% free went"
+            "a run for a Mac just under 80% free went"
         );
         assert_eq!(
             room("skiff", with(memory(80, 1))),
@@ -343,8 +343,8 @@ mod tests {
             "a run for a Mac that swapped out within its window went"
         );
         assert!(
-            room("skiff", with(memory(75, 0))).is_ok(),
-            "a run for a Mac at 75% free, swapping nothing, waited"
+            room("skiff", with(memory(80, 0))).is_ok(),
+            "a run for a Mac at 80% free, swapping nothing, waited"
         );
         assert_eq!(
             room("skiff", with(None)),
@@ -434,7 +434,7 @@ mod tests {
     }
 
     // Velocity's ruling of 26 November: a build goes to a Mac only on two
-    // readings a minute apart, both with room, swapping nothing; 75% free
+    // readings a minute apart, both with room, swapping nothing; 80% free
     // or more by its terms of 1 December.
     #[test]
     fn a_run_for_a_mac_goes_only_once_its_room_holds_on_a_second_reading() {
