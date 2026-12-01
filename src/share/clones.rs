@@ -108,6 +108,18 @@ struct Making {
     ended: Option<ExitStatus>,
 }
 
+impl Drop for Making {
+    /// Stops a git let go while still running, as one no thread could be
+    /// started to wait on, and waits on it, so it isn't left a zombie for
+    /// the node's life. One already waited on has ended, so is let be.
+    fn drop(&mut self) {
+        if matches!(self.git.try_wait(), Ok(None)) {
+            let _ = self.git.kill();
+            let _ = self.git.wait();
+        }
+    }
+}
+
 impl Making {
     /// What git said, where its words have all been read.
     fn words(&mut self) -> Option<String> {
@@ -301,7 +313,7 @@ impl Drop for Cloning {
         for making in self.making.drain(..) {
             let folder = making.folder.clone();
             if let Err(error) = thread::Builder::new().spawn(move || Self::told(making)) {
-                said!("cloning into {} goes untold: {error}", folder.display());
+                said!("cloning into {} is stopped untold: {error}", folder.display());
             }
         }
     }
