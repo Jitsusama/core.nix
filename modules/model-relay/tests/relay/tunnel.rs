@@ -25,6 +25,31 @@ async fn resetting() -> Origin {
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn requests_lost_together_to_a_reset_share_one_new_connection() {
+    let origin = resetting().await;
+    let host = origin.address.to_string();
+    let relay = Relay::start(&format!("https://{host}"), &origin.roots, 1);
+
+    let (first, second) = tokio::join!(
+        ask(&relay.socket, request(&host, "/drop-at-two", b"one")),
+        ask(&relay.socket, request(&host, "/drop-at-two", b"two")),
+    );
+
+    for (got, sent) in [(first, "one"), (second, "two")] {
+        assert_eq!(
+            (got.status, got.body.as_slice()),
+            (StatusCode::CREATED, sent.as_bytes()),
+            "a request lost with another wasn't carried on a new connection"
+        );
+    }
+    assert_eq!(
+        origin.connections.load(Ordering::SeqCst),
+        2,
+        "requests lost together didn't share the one connection opened since"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn a_request_whose_connection_was_reset_goes_once_more_on_a_new_one() {
     let origin = resetting().await;
     let host = origin.address.to_string();

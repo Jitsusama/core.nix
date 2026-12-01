@@ -463,7 +463,8 @@ const BODY_AT_MOST: usize = 64 * 1024 * 1024;
 /// saying to calm down, `/reset-then-calm-down` resets the first time and
 /// says to calm down after, `/drop` reads it and lets the connection fall
 /// with no word at all, `/drop-once` does so the first time it's asked
-/// and echoes after, `/reset-then-drop` resets the first time and
+/// and echoes after, `/drop-at-two` holds the first and does so as the
+/// second is asked, both lost together, then echoes, `/reset-then-drop` resets the first time and
 /// drops after, and `/small-frames` streams its answer in `SMALL_FRAMES`
 /// small pieces. An echo says which of the origin's connections it came
 /// on, counted from 0.
@@ -540,6 +541,12 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
         }
         "/drop-once" if heard == 1 => {
             gone.notify_one();
+            return std::future::pending().await;
+        }
+        "/drop-at-two" if heard <= 2 => {
+            if heard == 2 {
+                gone.notify_one();
+            }
             return std::future::pending().await;
         }
         // An origin that takes no coded body, as one may not, answering 415

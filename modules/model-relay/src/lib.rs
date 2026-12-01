@@ -1052,6 +1052,18 @@ struct Slot<S = SendRequest<Sent>> {
     kept: AtomicU64,
     opening: Mutex<()>,
     retired: Held<Option<Instant>>,
+    /// Which of its connections a reset last lost a request beneath, and
+    /// when the first of them heard it.
+    lost: Held<Option<(u64, Instant)>>,
+}
+
+/// An attempt to open a connection that failed: when its dial began, when
+/// it failed and why.
+#[derive(Clone, Copy)]
+struct Failed {
+    dialled: Instant,
+    when: Instant,
+    why: Unreachable,
 }
 
 /// How seldom a slot retires a connection for a reset, at most. One bad
@@ -1080,8 +1092,8 @@ struct Kept<S = SendRequest<Sent>> {
     number: u64,
     sender: S,
     tally: Arc<Tally>,
-    /// When it was kept, so a request its connection's reset lost goes
-    /// only on one opened since the loss.
+    /// When its dial began, so a request its connection's reset lost goes
+    /// only on one dialled since the loss.
     opened: Instant,
 }
 
@@ -1331,12 +1343,25 @@ impl<S> Slot<S> {
             kept: AtomicU64::new(0),
             opening: Mutex::new(()),
             retired: Held::new(None),
+            lost: Held::new(None),
         }
     }
 
     /// The number the next connection opened in this slot is known by.
     fn next_number(&self) -> u64 {
         self.kept.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// When a reset of connection `number` beneath a request was first
+    /// heard: now for the first request it lost, and that same moment for
+    /// every other, so a burst lost together takes the one connection
+    /// the first began to dial, rather than each turning down the last.
+    fn lost_beneath(&self, number: u64) -> Instant {
+        let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
+        match *lost {
+            Some((was, when)) if was == number => when,
+            _ => lost.insert((number, Instant::now())).1,
+        }
     }
 }
 
@@ -1456,7 +1481,7 @@ pub struct Relay {
     slots: Vec<Slot>,
     next: AtomicUsize,
     /// When an attempt to open a connection last failed, and why.
-    failed: Held<Option<(Instant, Unreachable)>>,
+    failed: Held<Option<Failed>>,
     /// The relay's clock and the wall's when a request was last taken, a
     /// connection last asked for, or the machine last checked on for a
     /// sleep, to tell when it slept between.
@@ -2510,7 +2535,7 @@ impl Relay {
                         // under them reset, it goes once more, on one
                         // opened since, as pi would send its 502 again.
                         None if reset_on.is_none() && lost_with_the_tunnel(failed.error()) => {
-                            let since = *lost.insert(Instant::now());
+                            let since = *lost.insert(self.slots[at].lost_beneath(number));
                             Relay::said_lost(&down);
                             reset_on = Some((at, number));
                             request = sendable(parts, whole);
@@ -2624,7 +2649,11 @@ impl Relay {
         let failed = *self.failed.lock().unwrap_or_else(PoisonError::into_inner);
         let reopened = match (since, failed) {
             (Some(kept), _) => Ok((at, kept)),
-            (None, Some((when, why))) if when >= waited_from => Err(why),
+            // Only a dial begun since the loss says the origin is out of
+            // reach: one begun before may have died of the same reset.
+            (None, Some(failed)) if failed.when >= waited_from && failed.dialled >= lost => {
+                Err(failed.why)
+            }
             (None, _) => self.open_now(at).await.map(|kept| (at, kept)),
         };
         waiting.over();
@@ -2785,10 +2814,10 @@ impl Relay {
             ForAgain::Closed => {}
         }
         let failed = *self.failed.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((when, why)) = failed
-            && when >= waited_from
+        if let Some(failed) = failed
+            && failed.when >= waited_from
         {
-            return Some(Err(why));
+            return Some(Err(failed.why));
         }
         Some(self.open_now(at).await.map(|kept| (at, kept)))
     }
@@ -2901,7 +2930,7 @@ impl Relay {
             .failed
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .is_some_and(|(when, _)| when.elapsed() < OPEN_BEHIND_AGAIN_AFTER);
+            .is_some_and(|failed| failed.when.elapsed() < OPEN_BEHIND_AGAIN_AFTER);
         if lately {
             return;
         }
@@ -2928,10 +2957,10 @@ impl Relay {
             return Ok(kept);
         }
         let failed = *self.failed.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((when, why)) = failed
-            && when >= waited_from
+        if let Some(failed) = failed
+            && failed.when >= waited_from
         {
-            return Err(why);
+            return Err(failed.why);
         }
         self.open_now(at).await
     }
@@ -2955,8 +2984,11 @@ impl Relay {
                 Ok(kept)
             }
             Err(why) => {
-                *self.failed.lock().unwrap_or_else(PoisonError::into_inner) =
-                    Some((Instant::now(), why));
+                *self.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(Failed {
+                    when: Instant::now(),
+                    dialled,
+                    why,
+                });
                 Err(why)
             }
         }
