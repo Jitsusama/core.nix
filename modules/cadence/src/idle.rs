@@ -377,10 +377,12 @@ pub fn due(
             continue;
         }
         let step = s.step(since, now);
+        // Asked of this step as `wakes` reads it: one woken before its
+        // start, its wake held back since, is still to be asked.
         let woken = told
             .woken
             .get(&s.session)
-            .filter(|w| step == Some(w.next.as_str()))
+            .filter(|w| step.is_some_and(|step| w.asked_of(step, s.starts)))
             .cloned();
         // One with a step to take up is asked first, and its orchestrator
         // hears only once the question has had time to take; one first seen

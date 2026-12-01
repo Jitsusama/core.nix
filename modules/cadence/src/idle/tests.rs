@@ -460,6 +460,55 @@ fn a_wake_before_a_steps_start_still_leaves_it_woken_once_it_starts() {
 }
 
 #[test]
+fn a_wake_before_a_steps_start_tells_no_orchestrator_while_its_own_is_held_back() {
+    // Its step started two hours ago, and it was woken to it the day
+    // before; four idler are woken first, so its own wake waits a tick.
+    let start = NOW - IDLE_FOR;
+    let mut told = Told::default();
+    told.woken.insert(
+        "s-1".into(),
+        Woken {
+            since: start - 86_400,
+            at: start - 86_400 + WAKE_AFTER,
+            next: "Merge #12 once its gate passes".into(),
+            to_quest: None,
+        },
+    );
+    let mut sessions: Vec<Quiet> = (0..WAKE_AT_MOST)
+        .map(|n| Quiet {
+            session: format!("idler-{n}"),
+            address: format!("IDLER{n}"),
+            ..with_next(4 * 3600)
+        })
+        .collect();
+    sessions.push(Quiet {
+        starts: Some(start),
+        ..with_next(3 * 3600)
+    });
+    let tells = due(&sessions, &mut told, NOW, clock);
+    assert!(
+        tells.iter().all(|t| t.session != "s-1"),
+        "its orchestrator told of a step it was never woken to since its start: {tells:?}"
+    );
+}
+
+#[test]
+fn a_resting_step_counts_as_due_in_the_two_hours_from_its_start() {
+    assert!(
+        !step_due(None, NOW) && !step_due(Some(NOW + 1), NOW),
+        "an undated step, or one not yet started, counted due"
+    );
+    assert!(
+        step_due(Some(NOW), NOW) && step_due(Some(NOW - IDLE_FOR + 60), NOW),
+        "a step at its start or a minute short of two hours on not counted due"
+    );
+    assert!(
+        !step_due(Some(NOW - IDLE_FOR), NOW),
+        "a step two hours past its start still counted due"
+    );
+}
+
+#[test]
 fn a_step_dated_ahead_counts_no_idle_time_until_it_starts() {
     let mut told = Told::default();
     // Idle three hours, its step starting an hour from now.
