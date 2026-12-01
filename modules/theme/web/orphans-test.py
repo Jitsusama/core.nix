@@ -332,6 +332,13 @@ def test_a_block_set_inline_is_read_in_its_parents_lines(tab: Page) -> None:
     assert probed(tab, f"{item}{inline} {after}</li></ul>") == []
 
 
+def test_a_block_set_inline_with_no_judged_parent_is_read_in_its_own_lines(tab: Page) -> None:
+    """An inline paragraph in a plain box, or one set as its contents in a flex item, is read."""
+    named(tab, f'<div><p style="display: inline">{row(*FIVE)}</p></div>', "alone")
+    held = f'<p style="display: contents"><span>{row(*FIVE)}</span></p>'
+    named(tab, f'<ul><li style="display: flex">{held}</li></ul>', "alone")
+
+
 def test_only_a_named_picture_keeps_a_word_company(tab: Page) -> None:
     """A drawing with no name is ornament; one named is something to read."""
     named(tab, f'<p>{row(*FIVE)} <svg width="16" height="16"></svg></p>', "alone")
@@ -377,6 +384,7 @@ def test_a_nav_isnt_judged_and_a_break_pre_keeps_ends_the_run(tab: Page) -> None
     unread = '<span aria-hidden="true">\n</span>'
     wraps = '<p style="white-space: pre-wrap">'
     assert probed(tab, f"{wraps}{row(*FIVE[:4])}{unread} {last}</p>") == []
+    named(tab, f"<p>{row(*FIVE[:4])}{unread} {last}</p>", "alone")
 
 
 def test_words_keeping_their_line_breaks_still_wrap_onto_one_word(tab: Page) -> None:

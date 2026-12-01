@@ -256,17 +256,38 @@
     });
     return kept ? null : (lone.tail ?? lone.word);
   };
+  // Whether `block`'s words are read in lines of its own: it's shown, it
+  // isn't in what's unread, and, set inline or as its contents alone, no
+  // judged element above it already reads them in its lines.
+  const readsOwn = new Map();
+  const ownLines = (block) => {
+    if (!readsOwn.has(block)) {
+      const { display } = getComputedStyle(block);
+      const inLine = display === "inline" || display === "contents";
+      readsOwn.set(
+        block,
+        shown(block) &&
+          !block.closest("pre, code, nav, [aria-hidden='true']") &&
+          !(inLine && readerOf(block.parentElement) !== null),
+      );
+    }
+    return readsOwn.get(block);
+  };
+  // The judged element whose lines hold `element`'s words: the nearest one
+  // at or above it read in lines of its own, or none.
+  const readerOf = (element) => {
+    for (let at = element?.closest(judged); at; at = at.parentElement?.closest(judged)) {
+      if (ownLines(at)) {
+        return at;
+      }
+    }
+    return null;
+  };
   for (const block of document.querySelectorAll(judged)) {
     if (found.length > 60) {
       break;
     }
-    const set = getComputedStyle(block).display;
-    if (
-      !shown(block) ||
-      set === "inline" ||
-      set === "contents" ||
-      block.closest("pre, code, nav, [aria-hidden='true']")
-    ) {
+    if (!ownLines(block)) {
       continue;
     }
     const someDrawn = drawnNow(block);
@@ -289,8 +310,7 @@
           run += 1;
         }
         // A judged element set inline is read here, in the lines it's drawn in.
-        const own = node.matches(judged) && !["inline", "contents"].includes(display);
-        const apart = node.matches(unread) || own;
+        const apart = node.matches(unread) || (node.matches(judged) && ownLines(node));
         if (drawnHere && apart && breaksKept(node)) {
           joined = false;
           run += 1;
@@ -306,7 +326,7 @@
         (someDrawn && faded(element, block)) ||
         forEarsOnly(element) ||
         element.closest(unread) ||
-        box.closest(judged) !== block
+        readerOf(box) !== block
       ) {
         // Passed over, it still draws the line breaks its style keeps.
         if (element && keeps(element) && node.textContent.includes("\n")) {
