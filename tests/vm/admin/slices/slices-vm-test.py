@@ -739,10 +739,8 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
 def test_on_the_disk_slices_weigh_as_set(jobs: Account) -> None:
     """On the disk, slices weigh as on the CPU, but jobs keeps 100, shared has 200, daemons 1."""
     for path, weight in [
-        (f"{ACCOUNT}/session.slice", 1000),
-        (f"{ACCOUNT}/app.slice", 1000),
-        (JOBS, 100),
-        (f"{ACCOUNT}/agents.slice", 100),
+        *((f"{ACCOUNT}/{name}.slice", 1000) for name in ("session", "app")),
+        *((work, 100) for work in (JOBS, f"{ACCOUNT}/agents.slice")),
         (f"{ACCOUNT}/shared.slice", 200),
         (TIMED, 10000),
         (f"{JOBS}/jobs-awaited.slice", 1000),
