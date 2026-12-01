@@ -497,8 +497,19 @@ fn a_hold_that_never_ends_is_waited_on_no_longer_than_the_longest() {
 /// one, `ready_in_turn` asks a third time and then goes, which fails if a
 /// hold marks nothing (one ask) or the mark outlives its ask (every ask
 /// to the longest).
+/// Keeps the tests that mark a hold apart, since the mark and what was
+/// last said are the process's own.
+static MARKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    MARKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[test]
 fn a_change_held_as_a_hold_marks_it_asks_again_until_no_hold_is_marked() {
+    let _alone = alone();
     let asks = std::cell::Cell::new(0);
     let mut waits = Vec::new();
     let fresh = std::cell::RefCell::new(Vec::new());
@@ -520,8 +531,32 @@ fn a_change_held_as_a_hold_marks_it_asks_again_until_no_hold_is_marked() {
         "a change held twice through hold wasn't asked again until its hold ended"
     );
     assert_eq!(
-        fresh.into_inner().last(),
-        Some(&false),
-        "the same hold with less time left was said again"
+        fresh.into_inner(),
+        vec![true, false],
+        "a new hold wasn't said once, or the same hold with less time left was said again"
+    );
+}
+
+/// A hold only asked after on the way, as the train's right of way asks
+/// the kit's, or said before the change went, never keeps a change that
+/// may merge asking: `passed` clears the mark through `went` as it goes.
+#[test]
+fn a_change_that_goes_after_a_hold_was_marked_is_asked_once() {
+    let _alone = alone();
+    let asks = std::cell::Cell::new(0);
+    let mut waits = Vec::new();
+    ready_in_turn(
+        || {
+            asks.set(asks.get() + 1);
+            hold("a reader of the kit goes first; this one waits at most 9 more");
+            went();
+        },
+        &mut |seconds| waits.push(seconds),
+        10 * ASK_AGAIN,
+    );
+    assert_eq!(
+        (asks.get(), waits),
+        (1, Vec::new()),
+        "a change that went after a hold was marked was asked again"
     );
 }

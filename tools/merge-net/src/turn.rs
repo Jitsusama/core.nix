@@ -135,6 +135,13 @@ pub fn ready_in_turn<T>(
     said
 }
 
+/// Clears whatever this ask marked held before it went, so a hold a
+/// caller only asked after on the way, or one said before a pass, never
+/// keeps [`ready_in_turn`] asking a change that may merge.
+pub fn went() {
+    HELD.store(false, Ordering::Relaxed);
+}
+
 /// Marks this ask as held for its turn, for [`ready_in_turn`], and says
 /// whether `why` differs from the hold said before, up to how long it has
 /// left, so asking again says a hold once rather than each time.
@@ -547,9 +554,20 @@ impl Queue {
 }
 
 /// Why the change at `commit`, which must run again, waits before that
-/// run starts: a change to the terminal kit waits for a reader owed its
-/// turn (`kit.rs`), whose pass its run would leave stale once it merges.
+/// run starts, as [`kit_hold`] says, marked as a hold for
+/// [`ready_in_turn`], since its caller ends on it.
 pub fn waits_to_run(commit: &str) -> Option<String> {
+    let said = kit_hold(commit)?;
+    hold(&said);
+    Some(said)
+}
+
+/// Why the change at `commit`, which must run again, would wait before
+/// that run starts: a change to the terminal kit waits for a reader owed
+/// its turn (`kit.rs`), whose pass its run would leave stale once it
+/// merges. It marks nothing, so a caller that only asks, as the train's
+/// right of way does, leaves a ready that goes unheld.
+pub fn kit_hold(commit: &str) -> Option<String> {
     let base = git_in(
         Path::new("."),
         &["merge-base", commit, "refs/remotes/origin/main"],
@@ -571,15 +589,15 @@ pub fn waits_to_run(commit: &str) -> Option<String> {
         return None;
     }
     let waits_from = Waited::read(&crate::waited::file()).since(patch.as_deref(), &here, None, now);
-    let (said, _) = queue.holds(
-        patch.as_deref(),
-        &ours,
-        &crates,
-        now,
-        now.saturating_sub(waits_from),
-    )?;
-    hold(&said);
-    Some(said)
+    queue
+        .holds(
+            patch.as_deref(),
+            &ours,
+            &crates,
+            now,
+            now.saturating_sub(waits_from),
+        )
+        .map(|(said, _)| said)
 }
 
 /// Keep `now` in `file` as when the change `patch` in `tree` was first
@@ -678,6 +696,7 @@ pub fn passed(head: &str, passes: &[&str], files: &[String], ready: &str) -> Exi
     if waiting(head, passes, files) {
         return ExitCode::FAILURE;
     }
+    went();
     println!("{ready}");
     crate::answers::keep(head, crate::answers::Verdict::Ok, files);
     ExitCode::SUCCESS
