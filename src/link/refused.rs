@@ -171,8 +171,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin) -> Option<Said> {
         // The far end's words, its node's last line among them, are said
         // and kept escaped, so they can't turn into lines of this node's
         // own; the line is matched as it came.
+        said!("{line}");
         let escaped = crate::declared::controls_escaped(&line);
-        eprintln!("{escaped}");
         if refused.is_none() && refuses(&line) {
             refused = Some(escaped);
         } else if gone.is_none() && line.starts_with(GONE) {
@@ -253,6 +253,20 @@ mod tests {
             turned_away("mycelium-gone: wren\u{202e}\n".as_bytes()).await,
             Some(Said::Gone("mycelium-gone: wren\\u{202e}".to_owned())),
             "nor can a machine said gone"
+        );
+        assert_eq!(
+            turned_away("warning: tern\u{202e} was\tadded\n".as_bytes()).await,
+            None,
+            "nor can a line that is neither"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "joel@kes\\u{202e}trel\\r: Permission denied (publickey).",
+                "mycelium-gone: wren\\u{202e}",
+                "warning: tern\\u{202e} was\\tadded",
+            ],
+            "each is said in one line, escaped as it is kept"
         );
     }
 
