@@ -28,7 +28,7 @@ notify = "9.0.0-rc.7"
 # failures in three parts and its table of exits (core.nix's
 # docs/commands.md). It isn't published, so it comes from core's git,
 # pinned to a commit of its main, with its hash in nix/package.nix.
-terminal-kit = { git = "https://github.com/Jitsusama/core.nix", rev = "00184b341e0bf2d36fdb209b85aafee01d748363" }
+terminal-kit = { git = "https://github.com/Jitsusama/core.nix", rev = "3b0729db8505171542e7465e3e7b7ebf6ad0c619" }
 # A held session's terminal, with the program's controlling terminal set as
 # it starts, which needs code the crate's own rules forbid here.
 pty-process = { version = "0.5", features = ["async"] }

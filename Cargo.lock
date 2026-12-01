@@ -658,7 +658,7 @@ dependencies = [
 [[package]]
 name = "terminal-kit"
 version = "0.1.0"
-source = "git+https://github.com/Jitsusama/core.nix?rev=00184b341e0bf2d36fdb209b85aafee01d748363#00184b341e0bf2d36fdb209b85aafee01d748363"
+source = "git+https://github.com/Jitsusama/core.nix?rev=3b0729db8505171542e7465e3e7b7ebf6ad0c619#3b0729db8505171542e7465e3e7b7ebf6ad0c619"
 dependencies = [
  "serde_json",
  "unicode-width",
