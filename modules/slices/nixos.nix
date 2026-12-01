@@ -681,13 +681,12 @@ in
     # protected nothing measured: on 30 November, six pairs of ten minutes
     # on a disk io.cost shares, Joel's programs waited on the disk 0.67% of
     # the time against 0.44% at 100, while jobs stalled on it fully 12.22%
-    # of the time against 5.32%. The account's daemons stayed at 1, under
-    # jobs, as they ran then, and so do the lenders' uploads in
-    # offload.slice and the account's containers and machines. If, while
-    # Joel is at the machine, app.slice's or session.slice's io.pressure
-    # some avg60 reads over 1% three minutes running, jobs goes back to 1
-    # and shared work back to 10, with the checks and the VM test that pin
-    # them.
+    # of the time against 5.32%. The lenders' uploads in offload.slice and
+    # the account's containers and machines stay at 1. If, while Joel is at
+    # the machine, app.slice's or session.slice's io.pressure some avg60
+    # reads over 1% three minutes running, jobs and the account's daemons
+    # go back to 1 and shared work back to 10, with the checks and the VM
+    # test that pin them.
     systemd.user.slices.jobs.sliceConfig = {
       CPUWeight = "idle";
       MemoryHigh = jobsHigh;
@@ -706,8 +705,13 @@ in
     # is why it's no lower. It rarely bites: from 13:35 to 14:00 on 20
     # November they had work in 14,952 tenths of a second and were held back
     # in one. Set only at runtime before, a reset lost it.
+    # On the disk they keep systemd's weight, even with jobs. Left at 1 once
+    # jobs went to 100, on 1 December they were alone at the bottom, and
+    # waited on the disk fully 27.85% of five minutes: spend-watch's pass
+    # took 2,178.6 s against 128.1 s that morning, and cadence's hour ran
+    # out its 30 minutes on 30.6 s of processor time.
     systemd.user.slices.background.sliceConfig = {
-      IOWeight = 1;
+      IOWeight = 100;
       CPUQuota = "800%";
     };
 
