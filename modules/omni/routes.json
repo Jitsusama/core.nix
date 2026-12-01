@@ -102,7 +102,11 @@
           "plural": "messages",
           "about": "what the cells say on the mesh",
           "actions": [
-            { "name": "list", "runs": ["mycelium", "messages"], "about": "the latest messages" },
+            {
+              "name": "list",
+              "runs": ["mycelium", "messages"],
+              "about": "the latest messages; flumen watch follows them"
+            },
             {
               "name": "new",
               "runs": ["mycelium", "send"],
@@ -502,7 +506,7 @@
             {
               "name": "watch",
               "runs": ["mycelium", "watch"],
-              "about": "what the node says, as it says it"
+              "about": "what the node says, as it says it, after the latest messages"
             },
             { "name": "span", "runs": ["collector", "spans"], "about": "the spans collected" },
             { "name": "trace", "runs": ["collector", "traces"], "about": "the traces collected" }
