@@ -423,12 +423,15 @@ fn drive_over(busy: i64, slow: i64) -> Measure {
 fn the_drive_is_past_when_over_a_twentieth_of_its_busy_minutes_and_two_are_slow() {
     // 16V6F4's cases, 30 November: over 60 busy minutes 3 slow stay
     // within and 4 are past; two slow of two busy are past. One slow
-    // minute of 40 busy is within, a share it can't pass alone.
+    // minute of 40 busy is within, a share it can't pass alone, and of 20
+    // busy it reads exactly the target, within, the edge the floor turns
+    // on.
     let judged = [
         (60, 3, 5.0, false),
         (60, 4, 4.0 / 60.0 * 100.0, true),
         (2, 2, 100.0, true),
         (40, 1, 2.5, false),
+        (20, 1, 5.0, false),
     ];
     for (busy, slow, now, past) in judged {
         let drive = drive_over(busy, slow);

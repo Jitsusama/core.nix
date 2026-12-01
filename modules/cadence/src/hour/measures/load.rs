@@ -438,7 +438,8 @@ fn drive(watched: &[&Minute]) -> Measure {
         // itself, which the ruling forbids, yet it witnesses the drive
         // slow, so it can't close an ask as back within either.
         let why = format!(
-            "{slow} slow of {} busy minutes, and one alone neither trips the line nor shows it back",
+            "{slow} slow of {} busy minutes, and one alone neither trips the line \
+             nor shows it back",
             busy.len()
         );
         return Measure {
