@@ -53,7 +53,14 @@ mod tests {
     }
 
     /// What says a line, or writes to the log, other than through `said!`.
-    const RAW: [&str; 6] = ["print!(", "println!(", "write!(", "writeln!(", "stderr", "dbg!("];
+    const RAW: [&str; 6] = [
+        "print!(",
+        "println!(",
+        "write!(",
+        "writeln!(",
+        "stderr",
+        "dbg!(",
+    ];
 
     #[test]
     fn the_exchange_and_its_clones_print_only_through_said() {
@@ -66,7 +73,10 @@ mod tests {
                 .lines()
                 .filter(|line| RAW.iter().any(|printing| line.contains(printing)))
                 .collect();
-            assert!(raw.is_empty(), "{file} prints other than through said!: {raw:?}");
+            assert!(
+                raw.is_empty(),
+                "{file} prints other than through said!: {raw:?}"
+            );
         }
     }
 
