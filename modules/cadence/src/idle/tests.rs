@@ -286,31 +286,88 @@ fn a_quest_parked_or_put_off_rests_and_one_moving_or_ended_does_not() {
     );
 }
 
+/// A cell on a quest parked on the bench, its last turn `idle` before
+/// `NOW`, its next step starting at `start`, as the wake reads it at `now`
+/// given what `told` holds (see `tell::placed`).
+fn parked_at(start: i64, idle: i64, told: &Told, now: i64) -> Quiet {
+    let parked = std::collections::BTreeMap::from([("QEST-1".to_owned(), false)]);
+    let q = Quiet {
+        starts: Some(start),
+        ..with_next(idle)
+    };
+    let next = q.next.clone().unwrap_or_default();
+    let asked = told
+        .woken
+        .get(&q.session)
+        .is_some_and(|w| w.asked_of(&next, Some(start)));
+    Quiet {
+        alone: tell::left_alone_on(&parked, Some("QEST-1"), Some(start), asked, now),
+        ..q
+    }
+}
+
 #[test]
 fn a_parked_cells_dated_step_wakes_it_once_and_its_orchestrator_never_hears() {
-    // A cell parked its quest on the bench with a step starting half an
-    // hour ago, three hours after its last turn.
-    let start = NOW - 1800;
-    let parked = std::collections::BTreeMap::from([("QEST-1".to_owned(), false)]);
-    let at = |now| Quiet {
-        alone: tell::left_alone_on(&parked, Some("QEST-1"), Some(start), now),
-        starts: Some(start),
-        ..with_next(3 * 3600)
-    };
+    // Its step started half an hour ago, three hours after its last turn;
+    // or three hours ago, the machine asleep through all of it.
+    for start in [NOW - 1800, NOW - 3 * 3600] {
+        let mut told = Told::default();
+        let tells = due(
+            &[parked_at(start, 4 * 3600, &told, NOW)],
+            &mut told,
+            NOW,
+            clock,
+        );
+        assert!(
+            tells.len() == 1 && tells[0].wakes,
+            "not woken to its step {} s after it started: {tells:?}",
+            NOW - start
+        );
+        for later in [NOW + 600, NOW + 3 * 3600, NOW + 2 * 86_400] {
+            assert_eq!(
+                due(
+                    &[parked_at(start, 4 * 3600, &told, later)],
+                    &mut told,
+                    later,
+                    clock
+                ),
+                Vec::<Tell>::new(),
+                "woken again, or its orchestrator told, {} s after its step started",
+                later - start
+            );
+        }
+    }
+}
+
+#[test]
+fn a_parked_cell_working_late_into_its_step_or_whose_wake_failed_is_woken_still() {
+    // Its last turn ended 105 minutes after its step's start: its wake
+    // comes 20 minutes later, past two hours from the start.
+    let start = NOW - 125 * 60;
     let mut told = Told::default();
-    let tells = due(&[at(NOW)], &mut told, NOW, clock);
+    let tells = due(
+        &[parked_at(start, WAKE_AFTER, &told, NOW)],
+        &mut told,
+        NOW,
+        clock,
+    );
     assert!(
         tells.len() == 1 && tells[0].wakes,
-        "not woken to its step once it was due: {tells:?}"
+        "not woken twenty minutes after a turn late in its step: {tells:?}"
     );
-    for later in [NOW + 600, NOW + 3 * 3600, NOW + 2 * 86_400] {
-        assert_eq!(
-            due(&[at(later)], &mut told, later, clock),
-            Vec::<Tell>::new(),
-            "woken again, or its orchestrator told, {} s after its step started",
-            later - start
-        );
-    }
+    // Its wake's send failed and was taken back: the next tick tries again.
+    unsay(&mut told, &tells[0]);
+    let later = NOW + 600;
+    let again = due(
+        &[parked_at(start, WAKE_AFTER, &told, later)],
+        &mut told,
+        later,
+        clock,
+    );
+    assert!(
+        again.len() == 1 && again[0].wakes,
+        "a wake whose send failed not tried again: {again:?}"
+    );
 }
 
 #[test]
@@ -323,7 +380,7 @@ fn a_parked_cell_is_placed_by_the_start_its_step_names() {
             next: Some(next.to_owned()),
             ..quiet(3 * 3600)
         };
-        let q = tell::placed(q, &parked, now, &jiff::tz::TimeZone::UTC);
+        let q = tell::placed(q, &parked, &Told::default(), now, &jiff::tz::TimeZone::UTC);
         (q.starts, q.alone)
     };
     assert_eq!(
@@ -333,13 +390,42 @@ fn a_parked_cell_is_placed_by_the_start_its_step_names() {
     );
     assert_eq!(
         place("Judge it at Thu 14 09:00"),
-        (Some(now - 18 * 3600), true),
-        "a step past its two hours woke a parked cell, or its start unread"
+        (Some(now - 18 * 3600), false),
+        "a step started yesterday, never woken to, left a parked cell alone"
     );
     assert_eq!(
         place("Merge it"),
         (None, true),
         "a parked cell with an undated step not left alone"
+    );
+    // Woken to yesterday's step this morning, and to an older one before.
+    let woken = |next: &str, at: i64| Told {
+        woken: std::collections::BTreeMap::from([(
+            "s-1".to_owned(),
+            Woken {
+                since: at - WAKE_AFTER,
+                at,
+                next: next.to_owned(),
+                to_quest: None,
+            },
+        )]),
+        ..Told::default()
+    };
+    let step = "Judge it at Thu 14 09:00";
+    let place_told = |told: &Told| {
+        let q = Quiet {
+            next: Some(step.to_owned()),
+            ..quiet(3 * 3600)
+        };
+        tell::placed(q, &parked, told, now, &jiff::tz::TimeZone::UTC).alone
+    };
+    assert!(
+        place_told(&woken(step, now - 3600)),
+        "a parked cell woken to its step not left alone again"
+    );
+    assert!(
+        !place_told(&woken(step, now - 20 * 3600)) && !place_told(&woken("Merge it", now - 3600)),
+        "a wake before its step's start, or to another step, read as asking it of this one"
     );
 }
 

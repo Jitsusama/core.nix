@@ -8,7 +8,7 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use super::{Quiet, Told, dated, due, rests, routes, step_due, unsay};
+use super::{Quiet, Told, dated, due, rests, routes, step_waits, unsay};
 use crate::asking::To;
 use crate::mesh::{self, Mesh, Presence};
 use crate::{clock, message, start, write_whole};
@@ -80,27 +80,40 @@ fn left_alone(quests: &Path) -> BTreeMap<String, bool> {
 }
 
 /// Whether a cell on `quest` is left alone at `now`, given `alone` from
-/// `left_alone` and the start its next step names, if any: always for a
-/// quest that routes, and for one that rests save while its step is due
-/// (see `step_due`), so a dated step wakes it once it starts.
+/// `left_alone`, the start its next step names, if any, and whether it
+/// was `asked` of that step since: always for a quest that routes, and
+/// for one that rests save while its step waits on a wake (see
+/// `step_waits`), so a dated step wakes it once.
 pub(super) fn left_alone_on(
     alone: &BTreeMap<String, bool>,
     quest: Option<&str>,
     starts: Option<i64>,
+    asked: bool,
     now: i64,
 ) -> bool {
     quest
         .and_then(|id| alone.get(id))
-        .is_some_and(|routes| *routes || !step_due(starts, now))
+        .is_some_and(|routes| *routes || !step_waits(starts, asked, now))
 }
 
-/// `q` as its quest and its next step place it at `now` in `zone`: when
-/// that step says it starts, and whether it is left alone (see
-/// `left_alone_on`), given `alone` from `left_alone`.
-pub(super) fn placed(q: Quiet, alone: &BTreeMap<String, bool>, now: i64, zone: &TimeZone) -> Quiet {
+/// `q` as its quest, its next step and what `told` holds place it at `now`
+/// in `zone`: when that step says it starts, and whether it is left alone
+/// (see `left_alone_on`), given `alone` from `left_alone`.
+pub(super) fn placed(
+    q: Quiet,
+    alone: &BTreeMap<String, bool>,
+    told: &Told,
+    now: i64,
+    zone: &TimeZone,
+) -> Quiet {
     let starts = q.next.as_deref().and_then(|n| dated::starts(n, now, zone));
+    let asked = q
+        .next
+        .as_deref()
+        .zip(told.woken.get(&q.session))
+        .is_some_and(|(next, w)| w.asked_of(next, starts));
     Quiet {
-        alone: left_alone_on(alone, q.quest.as_deref(), starts, now),
+        alone: left_alone_on(alone, q.quest.as_deref(), starts, asked, now),
         starts,
         ..q
     }
@@ -140,7 +153,7 @@ pub fn tell_idle(
                 (mesh.is_parked(&p.session), working(&mesh.root, p)),
                 |p| p.runs(start::is_pi, start::is_host),
             )
-            .map(|q| placed(q, &alone, now, &zone))
+            .map(|q| placed(q, &alone, &told, now, &zone))
         })
         .collect();
     let tells = due(&sessions, &mut told, now, clock);
@@ -221,33 +234,33 @@ mod tests {
     }
 
     #[test]
-    fn a_resting_cell_with_a_dated_step_is_woken_at_its_start_and_a_router_never() {
+    fn a_resting_cell_is_left_alone_save_from_its_steps_start_until_woken_to_it() {
         let alone = BTreeMap::from([("R".to_owned(), true), ("B".to_owned(), false)]);
-        let (start, due) = (1_000, 1_000 + IDLE_FOR - 1);
+        let (start, days_on) = (1_000, 1_000 + 3 * 86_400);
         assert!(
-            left_alone_on(&alone, Some("R"), Some(start), start),
+            left_alone_on(&alone, Some("R"), Some(start), false, start),
             "a router woken at its step's start"
         );
         assert!(
-            left_alone_on(&alone, Some("B"), None, start),
+            left_alone_on(&alone, Some("B"), None, false, start),
             "a resting cell with no start woken"
         );
         assert!(
-            !left_alone_on(&alone, Some("B"), Some(start), start)
-                && !left_alone_on(&alone, Some("B"), Some(start), due),
-            "a resting cell left alone while the step it named was due"
+            !left_alone_on(&alone, Some("B"), Some(start), false, start)
+                && !left_alone_on(&alone, Some("B"), Some(start), false, days_on),
+            "a resting cell left alone once its step started, before it was woken to it"
         );
         assert!(
-            left_alone_on(&alone, Some("B"), Some(start), start - 1)
-                && left_alone_on(&alone, Some("B"), Some(start), due + 1),
-            "a resting cell not left alone before its step's start or once it was past"
+            left_alone_on(&alone, Some("B"), Some(start), false, start - 1)
+                && left_alone_on(&alone, Some("B"), Some(start), true, start + IDLE_FOR / 2),
+            "a resting cell not left alone before its step's start or once woken to it"
         );
         assert!(
-            !left_alone_on(&alone, Some("M"), None, start),
+            !left_alone_on(&alone, Some("M"), None, false, start),
             "a moving quest's cell left alone"
         );
         assert!(
-            !left_alone_on(&alone, None, None, start),
+            !left_alone_on(&alone, None, None, false, start),
             "a cell with no quest left alone"
         );
     }

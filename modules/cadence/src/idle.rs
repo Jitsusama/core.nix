@@ -54,8 +54,8 @@ const WAITING: [&str; 3] = ["queued", "bench", "someday"];
 /// still woken to park saying so, and its orchestrator told; and an ended
 /// quest keeps the priority it had, so one concluded or retired never
 /// rests, its cell woken to park as it ended. A cell whose next step is
-/// dated is not left alone in the two hours after its start (see
-/// `step_due`), so it is woken to it once, and left alone again after.
+/// dated is not left alone once its start comes until it is woken to it
+/// (see `step_waits`), and is left alone again after.
 #[must_use]
 pub fn rests(readme: &str) -> bool {
     let front = crate::axes::plans::front(readme);
@@ -83,13 +83,24 @@ pub const WAKE_AFTER: i64 = 20 * 60;
 pub const IDLE_FOR: i64 = 2 * 3600;
 
 /// Whether a resting cell's next step, starting at `starts`, is due at
-/// `now`: in the `IDLE_FOR` after its start, which gives it a wake at
-/// `WAKE_AFTER` and ends before its orchestrator would hear of it. A start
-/// passed longer ago is read for days by `dated::starts`, so outside this
-/// a parked cell would be told of on every spell for nothing.
+/// `now` as the hour's idle-cells measure counts it: in the `IDLE_FOR`
+/// after its start. A start passed longer ago is read for days by
+/// `dated::starts`. The wake goes by `step_waits`, which knows whether
+/// the cell was woken to it.
 #[must_use]
 pub fn step_due(starts: Option<i64>, now: i64) -> bool {
     starts.is_some_and(|start| (0..IDLE_FOR).contains(&(now - start)))
+}
+
+/// Whether a resting cell's next step, starting at `starts`, waits on a
+/// wake at `now`: from its start until the cell is woken to it (`asked`,
+/// see `Woken::asked_of`). So it is woken once its own spell has run
+/// `WAKE_AFTER`, however late that falls after the start or however long
+/// the machine slept; a wake whose send failed is taken back and tried
+/// again; and once woken it rests again, its orchestrator never told.
+#[must_use]
+pub fn step_waits(starts: Option<i64>, asked: bool, now: i64) -> bool {
+    !asked && starts.is_some_and(|start| now >= start)
 }
 
 /// How many are woken in one tick. A host's restart brings dozens back at
@@ -263,6 +274,16 @@ pub struct Woken {
     pub to_quest: Option<i64>,
 }
 
+impl Woken {
+    /// Whether it asked the session of `next`, a step starting at `starts`:
+    /// a wake before the step's start, as one before this read starts
+    /// gave, didn't ask it of the step.
+    #[must_use]
+    pub fn asked_of(&self, next: &str, starts: Option<i64>) -> bool {
+        self.next == next && starts.is_none_or(|starts| self.at >= starts)
+    }
+}
+
 /// The spells already told and steps already woken to, by session, so
 /// each is done once.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -431,9 +452,7 @@ fn wakes(
                     (w.next.is_empty() && w.since == since)
                         || w.to_quest.is_some_and(|at| now - at < IDLE_FOR)
                 } else {
-                    // A wake before its step's start, as one before this
-                    // read starts gave, didn't ask it of the step.
-                    w.next == next && s.starts.is_none_or(|starts| w.at >= starts)
+                    w.asked_of(next, s.starts)
                 }
             });
             (!asked && now - since >= WAKE_AFTER).then_some((s, by, since, next))
