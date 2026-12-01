@@ -458,7 +458,8 @@ fn tell_prebuild(
         read => read?,
     };
     let written = written.as_deref().map_err(String::as_str);
-    let Some(tell) = prebuild::due(written, &mut told, now) else {
+    let main = core_main(folder);
+    let Some(tell) = prebuild::due(written, main.as_ref(), &mut told, now) else {
         return Ok(());
     };
     let sent = match switcher {
@@ -478,6 +479,32 @@ fn tell_prebuild(
     }
     write_whole(&path, &serde_json::to_string_pretty(&told)?)?;
     sent
+}
+
+/// Core's main as cadence's own clone in `folder` last fetched it, a
+/// tick ago at most.
+fn core_main(folder: &Path) -> Option<prebuild::Main> {
+    let dir = folder.join("core.git");
+    let dir = dir.to_string_lossy();
+    // Before the first tick has cloned core, or with a clone git can't
+    // read, no main is known, and the prebuild's staleness waits for one.
+    let out = command(
+        "git",
+        &[
+            "-C",
+            &dir,
+            "log",
+            "--no-walk",
+            "--format=%H %ct",
+            "refs/heads/main",
+        ],
+    )
+    .ok()?;
+    let (tip, at) = out.trim().split_once(' ')?;
+    Some(prebuild::Main {
+        tip: tip.to_owned(),
+        at: at.parse().ok()?,
+    })
 }
 
 /// Tells the orchestrator, and each unit's owner or else the watcher, of
@@ -1073,6 +1100,33 @@ mod tests {
             Some(1_700_000_600),
             "a merge's time wasn't read from the commit alone, so on a large repository each \
              read works out the merge's whole diff first"
+        );
+    }
+
+    #[test]
+    fn core_s_main_is_read_from_cadence_s_clone_and_unknown_without_one() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        assert_eq!(
+            core_main(root.path()),
+            None,
+            "a main was made up with no clone"
+        );
+        let dir = root.path().join("core.git");
+        fs::create_dir_all(&dir).expect("the clone's folder");
+        git_at(&dir, "@1700000000 +0000", &["init", "-q", "-b", "main"]);
+        git_at(
+            &dir,
+            "@1700000600 +0000",
+            &["commit", "-q", "--allow-empty", "-m", "merge"],
+        );
+        let tip = git_at(&dir, "@1700000600 +0000", &["rev-parse", "HEAD"]);
+        assert_eq!(
+            core_main(root.path()),
+            Some(prebuild::Main {
+                tip,
+                at: 1_700_000_600
+            }),
+            "main's tip and its time weren't read from the clone"
         );
     }
 
