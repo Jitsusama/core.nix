@@ -5854,19 +5854,27 @@ impl<S: Store> Shared<S> {
         Some(there(&session.machine, &words))
     }
 
-    /// This machine as it is now, as its realm hears it: a handful of small
-    /// files read, or one sysctl on a Mac, quick enough to answer in place.
-    fn measure(&self) -> facts::Machine {
+    /// Where this machine's facts are measured from.
+    fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
-        // two judge this machine by the same pressure.
+        // two judge this machine by the same pressure. How busy its
+        // processors are is counted from the kernel's own count alone, so
+        // a stand-in for its folder, as a test's, leaves it unsaid.
         if let Processes::Folder(procs) = self.processes.kernel() {
             sources.procs.clone_from(procs);
+            sources.busy = procs.as_path() == Path::new("/proc");
         }
-        let mut here = facts::measure_in(&self.machine, &self.realm, &sources);
+        sources
+    }
+
+    /// This machine as it is now, as its realm hears it: a handful of small
+    /// files read, or one sysctl on a Mac, quick enough to answer in place.
+    fn measure(&self) -> facts::Machine {
+        let mut here = facts::measure_in(&self.machine, &self.realm, &self.sources());
         // A fence's `runs` is said only where this machine's launcher takes
         // it, so a machine judging this one by its words judges it as a run
         // here is judged, sealing and the store among them.
@@ -29939,6 +29947,46 @@ esac
         drop(stop);
         let stopped = node.await.expect("the node runs to its end");
         assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+    }
+
+    // #624's round (F2, F5): a node given a stand-in for the kernel's
+    // folder still counted how busy the processors running it were, so a
+    // test's machine turned on whatever else its builder ran.
+    #[test]
+    fn a_node_on_a_stand_in_kernel_leaves_how_busy_it_is_unsaid() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        assert!(
+            !shared.sources().busy,
+            "the stand-in's machine says nothing of the builder's load"
+        );
+        // A real node's are Linux's own folder or, on a Mac, what `ps`
+        // lists, attended or not, and each counts how busy it is.
+        for kernel in [Processes::Folder("/proc".into()), Processes::Listed] {
+            for processes in [kernel.clone(), kernel.unattended()] {
+                let mut given = bare("/nowhere/steer".into(), None);
+                given.processes = processes;
+                let (to_dial, _) = mpsc::unbounded_channel();
+                let (own, _) = Shared::of(
+                    Memory::default(),
+                    (
+                        Realm {
+                            name: "work".to_owned(),
+                            machine: "skiff".to_owned(),
+                        }
+                        .hello(),
+                        "/nowhere/node".into(),
+                    ),
+                    given,
+                    to_dial,
+                );
+                assert!(
+                    own.sources().busy,
+                    "a node on its own kernel counts it: {:?}",
+                    own.processes
+                );
+            }
+        }
     }
 
     #[tokio::test]
