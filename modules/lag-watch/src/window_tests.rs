@@ -72,8 +72,6 @@ fn work_waiting_on_work_is_no_trouble() {
     assert!((mean - 20.0).abs() < 1e-9, "niri's mean wait is {mean} us");
 }
 
-/// A snapshot at `at` with io.cost pacing `device`, `usage_us` used, and
-/// that drive's `reads` and `read_ms`.
 #[test]
 fn a_window_keeps_his_own_apps_stall_beside_the_slices_only_with_app_read() {
     let ends = |at: f64, probe: u64| {
@@ -98,6 +96,8 @@ fn a_window_keeps_his_own_apps_stall_beside_the_slices_only_with_app_read() {
     );
 }
 
+/// A snapshot at `at` with io.cost pacing `device`, `usage_us` used, and
+/// that drive's `reads` and `read_ms`.
 fn on_the_drive(at: f64, device: &str, usage_us: u64, reads: u64, read_ms: u64) -> Snapshot {
     Snapshot {
         at,
