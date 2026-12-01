@@ -75,7 +75,7 @@ in
       description = ''
         How long, in seconds, a card keeps an access point it no longer
         hears. wifid chooses only among the points kept, so one forgotten
-        between looks can't be chosen; it should stay longer than
+        between looks can't be chosen; it must be longer than
         weakLinkLookEvery, or a card on a weak link forgets what it heard
         before it looks again. wifid's journal says each minute which
         points a choice weighed.
@@ -84,6 +84,17 @@ in
   };
 
   config = {
+    assertions = [
+      {
+        assertion = scanning.forgetUnheardAfter > scanning.weakLinkLookEvery;
+        message = ''
+          jitsusama.wpaSupplicant.forgetUnheardAfter (${toString scanning.forgetUnheardAfter})
+          must be longer than weakLinkLookEvery (${toString scanning.weakLinkLookEvery}), or a
+          card on a weak link forgets every other access point before it looks again.
+        '';
+      }
+    ];
+
     # What every card wifid adds starts from. wpa_cli reaches a card through
     # its control socket, for root and the wpa_supplicant group, since it can
     # change any network. Nothing is saved back: wifid owns the networks.

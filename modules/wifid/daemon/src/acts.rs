@@ -133,7 +133,8 @@ fn asking(said: &Value) -> Result<Asking, (&'static str, String)> {
 }
 
 /// How often and how long a `scanning` act says, each whole seconds within
-/// `SCANNING`.
+/// `SCANNING`, forgetting later than it looks: a card forgetting sooner
+/// would hold no other access point to choose between its looks.
 fn scanning(said: &Value) -> Result<Scanning, (&'static str, String)> {
     let seconds = |name: &str| {
         said.get(name)
@@ -145,6 +146,10 @@ fn scanning(said: &Value) -> Result<Scanning, (&'static str, String)> {
     let (Some(every), Some(forget)) = (seconds("every"), seconds("forget")) else {
         return Err(("bad-ask", why.to_owned()));
     };
+    if forget <= every {
+        let why = "say forget longer than every, or a card forgets before it looks";
+        return Err(("bad-ask", why.to_owned()));
+    }
     Ok(Scanning { every, forget })
 }
 
@@ -652,10 +657,26 @@ mod tests {
             json!({"act": "scanning", "every": 120, "forget": 3601}),
             json!({"act": "scanning", "every": 120.5, "forget": 660}),
             json!({"act": "scanning", "every": "120", "forget": 660}),
+            json!({"act": "scanning", "every": 120, "forget": 120}),
+            json!({"act": "scanning", "every": 660, "forget": 120}),
         ] {
             let heard = acted(wrong.clone(), drop).await;
             assert_eq!(heard[0]["error"]["code"], "bad-ask", "{wrong} is refused");
         }
+        let widest = json!({"act": "scanning", "every": 10, "forget": 3600});
+        let heard = acted(widest, |ask| {
+            let Ask::Scanning { scanning, done } = ask else {
+                panic!("asked {ask:?}, not how to look");
+            };
+            let asked = Scanning {
+                every: 10,
+                forget: 3600,
+            };
+            assert_eq!(scanning, asked, "the reach's ends are taken");
+            done.send(Ok(())).expect("answered");
+        })
+        .await;
+        assert_eq!(heard, vec![json!({"id": 7, "done": true})]);
         assert_eq!(
             wanted(&json!({"act": "scanning", "every": 120, "forget": 660})),
             "to look every 120 s on a weak link and forget after 660 s"
