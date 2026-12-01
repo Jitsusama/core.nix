@@ -174,7 +174,7 @@ in
         # boot, until wifid answers Settled. Deleted while wifid runs, the file
         # comes back whole with the next warning, which writes every
         # keep-off wifid holds, so one heard before a restart undoes it.
-        # Beside it, /run/wifid/kept/found-worse-video-in-calls keeps each trusted
+        # Beside it, /run/wifid/kept/found-worse-best-effort keeps each trusted
         # network's access points the chooser found worse, and how often,
         # so a switch's restart doesn't cut a point's next keep-off back to
         # an hour; it's deleted the same way.
