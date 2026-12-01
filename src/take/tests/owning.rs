@@ -31,10 +31,19 @@ fn newer(own: &Path) -> String {
 #[test]
 fn a_node_whose_units_own_build_is_newer_lets_its_link_go_and_ends() {
     let (tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));
+    for root in [pointed::BEFORE, pointed::TAKEN] {
+        std::os::unix::fs::symlink(&path, tern.links().join(root)).expect("held by nix");
+    }
     let Started::LetGo(taken) = started::started(&tern.given) else {
         panic!("it lets its link go");
     };
     assert_eq!(tern.linked(), None, "so its unit starts its own build");
+    let held = |root: &str| std::fs::symlink_metadata(tern.given.links.join(root)).is_ok();
+    assert!(
+        !held(pointed::BEFORE) && !held(pointed::TAKEN),
+        "and nix holds neither the build let go nor the one before it, which no way back \
+         should name"
+    );
     assert_eq!(
         (taken.path.as_path(), taken.ended.as_str(), taken.why),
         (path.as_path(), "let go", Some(newer(&own))),
@@ -59,6 +68,9 @@ fn a_build_on_trial_is_let_go_with_its_trial_for_its_units_newer_build() {
     let trial = tern.build("ooo-mycelium", true);
     pointed::point(&tern.given.links, &trial, None, true).expect("its link is pointed");
     pointed::count(&tern.given.links).expect("its start is counted");
+    for (root, build) in [(pointed::BEFORE, &path), (pointed::TAKEN, &trial)] {
+        std::os::unix::fs::symlink(build, tern.links().join(root)).expect("held by nix");
+    }
     let mut given = tern.given.clone();
     given.runs = trial.join("bin/mycelium");
     let Started::LetGo(taken) = started::started(&given) else {
@@ -75,7 +87,8 @@ fn a_build_on_trial_is_let_go_with_its_trial_for_its_units_newer_build() {
         .collect();
     assert!(
         left.is_empty(),
-        "neither its link nor its trial is left, so no start points back to {}: {left:?}",
+        "neither its link, its trial nor what nix held is left, so nothing leads back to {}: \
+         {left:?}",
         path.display()
     );
 }

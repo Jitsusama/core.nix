@@ -106,7 +106,8 @@ impl Stood {
 /// signed but one naming `unsigned`, each refusing in words of its
 /// own. Its `nix-store` fetches a path naming `slow`, held apart for
 /// its check, only once its fifo `held` has been written and let go,
-/// and roots it after without a wait. Its
+/// and roots it after without a wait; and it refuses to hold a path
+/// naming `unheld` as the build before another. Its
 /// `nix` finds a path naming `stranger` signed by a key it trusts, and
 /// not by the one key it is asked of alone, the node's own. It
 /// describes a path naming `added` as content-addressed, as an older
@@ -124,6 +125,8 @@ fn stood() -> Stood {
              echo 'warning: trying the cache' >&2; \
              echo \"error: path '$last' is required, but there is no substituter that can \
              build it\" >&2; exit 1;; \
+             *mycelium.before*unheld*) \
+             echo \"error: path '$last' can't be held\" >&2; exit 1;; \
              *mycelium.fetched*slow*) cat '{held}' > /dev/null;; esac\n\
              case \"$1\" in --add-root) ln -sfn \"$last\" \"$2\";; esac\n"
         ),

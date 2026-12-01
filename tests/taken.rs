@@ -115,6 +115,67 @@ fn a_node_started_on_a_build_it_took_proves_itself_and_says_it_took() {
     assert!(status.success(), "the node ended {status}: {said}");
 }
 
+// A build that answers its own socket and links with nothing would leave
+// its machine out of reach, so one taken by a node that stood linked has
+// proved itself only once a link is let in and its machine says itself.
+#[test]
+fn a_node_that_stood_linked_proves_itself_only_once_a_link_stands_again() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let state = home.join("s").join("mycelium");
+    let (build, _) = taken_under(home, &state);
+    fs::write(state.join("links").join("mycelium.linked"), "").expect("it stood linked");
+    let said = home.join("said");
+    let node = mycelium(home, &["node"])
+        .env_remove("MYCELIUM_START_COUNTED")
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    let _watching = serving_at(home);
+    // Its socket answers what its health asks, and no link stands.
+    let machines = mycelium(home, &["machines"])
+        .output()
+        .expect("its machines are asked");
+    assert!(
+        machines.status.success(),
+        "its socket answers: {machines:?}"
+    );
+    assert!(
+        !state.join("taken.json").exists(),
+        "a socket that answers proves no build whose node stood linked"
+    );
+
+    // Kestrel's link is let in, and then kestrel says itself.
+    let claims = state.join("claims");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a time since the epoch")
+        .as_millis();
+    fs::write(claims.join("kestrel.admitted"), now.to_string()).expect("let in");
+    let kestrel = mycelium::facts::measure("kestrel", &mycelium::facts::Sources::here());
+    let record = serde_json::to_vec(&kestrel).expect("a machine writes");
+    fs::write(home.join("kestrel.machine"), record).expect("its record is written");
+    fs::rename(home.join("kestrel.machine"), claims.join("kestrel.machine")).expect("and said");
+    made(home, &state.join("taken.json"), PATIENCE);
+
+    let fact = fact(&state);
+    assert_eq!(
+        (&fact["path"], &fact["ended"]),
+        (&serde_json::json!(build), &serde_json::json!("took")),
+        "a link stands again, so the take stands: {fact}"
+    );
+    assert!(
+        fs::symlink_metadata(state.join("links").join("mycelium.linked")).is_err(),
+        "and nothing says its node stood linked"
+    );
+
+    let pid = rustix::process::Pid::from_child(&node);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(status.success(), "the node ended {status}: {said}");
+}
+
 // Only the node that serves is the build on trial: one started by hand
 // beside it is no second start of that build.
 #[test]
@@ -289,27 +350,56 @@ fn a_node_given_an_empty_key_starts_as_one_given_none() {
 
 // A unit starts whichever build its link names, and a build from before
 // takes knows no flag for the key, so the key is read from what every
-// build is started in. One nix would read as two keys shows it is read.
+// build is started in. One nix would read as two keys shows it is read,
+// and a node kept down by it could be mended by no take: it starts, as
+// one given no key, and takes no mycelium.
 #[test]
-fn a_node_reads_the_key_it_takes_mycelium_by_from_its_environment() {
-    let home = tempfile::tempdir().expect("a home");
-    let home = home.path();
-    let said = home.join("said");
-    let node = mycelium(home, &["node"])
-        .env("MYCELIUM_TAKE_KEY", "house-1:a2V5 stranger-1:a2V5")
-        .stderr(fs::File::create(&said).expect("somewhere to say"))
-        .spawn()
-        .expect("the node starts");
-    let status = ended(node);
-    let said = fs::read_to_string(&said).unwrap_or_default();
-    assert!(
-        !status.success(),
-        "it never starts with a key that is two: {said}"
-    );
-    assert!(
-        said.contains("is no key as nix writes one"),
-        "it says why: {said}"
-    );
+fn a_node_given_what_is_no_key_starts_and_takes_no_mycelium() {
+    let two = "house-1:a2V5 stranger-1:a2V5";
+    for by_flag in [false, true] {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(home.join("r"))
+            .expect("its runtime folder is made");
+        let said = home.join("said");
+        let mut node = mycelium(home, &["node", "--machine", "tern"]);
+        if by_flag {
+            node.args(["--take-key", two]);
+        } else {
+            node.env("MYCELIUM_TAKE_KEY", two);
+        }
+        let node = node
+            .stderr(fs::File::create(&said).expect("somewhere to say"))
+            .spawn()
+            .expect("the node starts");
+        let _watching = serving_at(home);
+        let build = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-mycelium";
+        let asked = mycelium(home, &["take", "tern", "mycelium", build])
+            .output()
+            .expect("a take is asked");
+        let answered = format!(
+            "{}{}",
+            String::from_utf8_lossy(&asked.stdout),
+            String::from_utf8_lossy(&asked.stderr)
+        );
+        assert!(
+            answered.contains("was given no key"),
+            "it takes no mycelium, as a node given no key: {answered}"
+        );
+
+        let pid = rustix::process::Pid::from_child(&node);
+        rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+        let status = ended(node);
+        let said = fs::read_to_string(&said).unwrap_or_default();
+        assert!(status.success(), "the node ended {status}: {said}");
+        assert!(
+            said.contains("is no key as nix writes one"),
+            "and its log says why it has none: {said}"
+        );
+    }
 }
 
 // A build taken is started for as long as its link names it, so a node

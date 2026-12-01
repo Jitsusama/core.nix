@@ -88,8 +88,11 @@ The rest of the tests sit beside the code they prove, in `src/`.
   the node that serves leaving a build on trial alone; and a node
   reading the key it takes mycelium by, that its unit counted its
   start and its unit's own build from its environment, and keeping
-  each from what it starts; and one whose unit's own build is newer
-  than the build its link names letting the link go and ending badly
+  each from what it starts; one given what is no key starting all the
+  same and taking no mycelium; one that stood linked proving itself
+  only once a link stands again; and one whose unit's own build is
+  newer than the build its link names letting the link go and ending
+  badly
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`

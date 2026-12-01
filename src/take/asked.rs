@@ -166,6 +166,22 @@ mod tests {
             "at": format!("2026-12-01T{at}:00Z")})
     }
 
+    // Each of these is another part of the node's, so the wait is held
+    // to them here: one of them lengthened lengthens it.
+    #[test]
+    fn the_wait_on_a_fact_outlasts_all_a_take_may_take_to_say_one() {
+        use crate::lend::lender::LENDS_DRAIN_WITHIN;
+        use crate::link::KEEP_EVERY;
+        use crate::take::started::{LINKED_WITHIN, STOPS_WITHIN};
+        let longest = LENDS_DRAIN_WITHIN + LINKED_WITHIN + STOPS_WITHIN + KEEP_EVERY;
+        assert_eq!(
+            BACK_WITHIN,
+            longest + SLACK,
+            "a drain, a linked build's proof, a build that won't stop and a link's next \
+             saying, with what two starts and a dial take"
+        );
+    }
+
     /// A link that dropped once the ask was sent, before its answer.
     fn dropped() -> Unsent {
         Unsent {
