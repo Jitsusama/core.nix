@@ -30,8 +30,9 @@ What the theme module gives a website, on every machine:
   that doesn't link to its home; `looks.js`, run on a live page before
   a deploy and after it, names each look the deploy lost; `pixels.js`
   names a page wider than its window and a shift as it arrives; `floor.js`,
-  beside it, text under its floor; `words.js` faint text; and `names.js` a
-  control named apart from what it shows.
+  beside it, text under its floor; `orphans.js` a block ending on a word
+  alone; `words.js` faint text; and `names.js` a control named apart from
+  what it shows.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
   `gate-escape-test.py` holds it to focus coming back after Escape, on a
@@ -43,8 +44,10 @@ What the theme module gives a website, on every machine:
   `homes-probe-reads-as-the-reader` check runs it, and `looks-test.py`
   holds `looks.js` to its, as `looks-probe-finds-what-a-deploy-lost` does,
   and `pixels-test.py` holds `pixels.js`, `floor.js`, `words.js` and `names.js` to theirs, as
-  `pixels-probe-holds-every-pixel` does; every probe's test reads its pages
-  in the one Chromium `probe_browser.py` opens, and `gate-test.py`,
+  `pixels-probe-holds-every-pixel` does, and `orphans-test.py` holds
+  `orphans.js` to its, as `orphans-probe-finds-a-word-alone` does; every
+  probe's test reads its pages in the one Chromium `probe_browser.py`
+  opens, and `gate-test.py`,
   `layout-test.py` and `svgtext-test.py` read theirs in the tab it gives
   at a desk's width.
   `checks.nix` holds their checks, apart from the theme's own, since they

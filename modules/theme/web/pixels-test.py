@@ -227,6 +227,16 @@ def test_words_for_the_ear_alone_are_no_reading_size(tab: Page) -> None:
     )
 
 
+def test_words_drawn_at_no_size_are_no_reading_size(tab: Page) -> None:
+    """A separator set at 0 px draws nothing to read, so it isn't held to the floor.
+
+    A site's "·" between a stamp's parts, hidden that way at a narrow width, read as
+    text at 0.0 px under the floor on 29 November 2026.
+    """
+    body = '<main><p>Built <span style="font-size: 0">·</span> today</p></main>'
+    assert probed(tab, body) == []
+
+
 def drawing(label: str) -> str:
     """Draw `label`, a text element, in a drawing at its own size."""
     return f'<main><svg width="200" height="60" viewBox="0 0 200 60">{label}</svg></main>'

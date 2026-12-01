@@ -129,6 +129,11 @@
       continue;
     }
     const size = onScreen(element, set);
+    // Text at 0 px on screen draws nothing, so there is nothing to read: a
+    // separator hidden that way is not small text.
+    if (!(size > 0)) {
+      continue;
+    }
     const enlarges = element.closest("svg [data-enlarges], svg[data-enlarges]") !== null;
     const bar = enlarges ? least : floor;
     // A hundredth of a pixel covers a scale's float, and no more: 11.76 px,
