@@ -169,14 +169,25 @@ fn let_go(given: &Given) -> Option<Taken> {
     if newer <= ran {
         return None;
     }
-    if let Err(error) = pointed::let_go(&given.links) {
+    let left = match pointed::let_go(&given.links) {
+        Ok(left) => left,
+        Err(error) => {
+            eprintln!(
+                "mycelium: the link to {} isn't let go for its unit's newer build, {}, so the \
+                 node runs on as it: {error}",
+                path.display(),
+                own.display()
+            );
+            return None;
+        }
+    };
+    // The link is gone, so it is said as let go whatever stays.
+    for (file, error) in left {
         eprintln!(
-            "mycelium: the link to {} isn't let go for its unit's newer build, {}, so the node \
-             runs on as it: {error}",
-            path.display(),
-            own.display()
+            "mycelium: {} isn't removed with the link let go, and stays until a hand removes \
+             it: {error}",
+            file.display()
         );
-        return None;
     }
     let why = format!(
         "its unit's own build, {}, is newer, at revision {newer} to its {ran}, so its link is \

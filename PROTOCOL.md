@@ -3772,7 +3772,8 @@ nix can't root the build the link names, and `links/mycelium.taken`
 names that build, the take is refused, since that root is the one
 about to move and the build the node runs would be held by nothing.
 Where a hand pointed the link at it, nothing held it before, and the
-take goes on. It makes
+take goes on with nothing rooted as `links/mycelium.before`: what an
+older take rooted there is no build the link named. It makes
 `links/mycelium.was` a link to the
 build the link named, or to the build the node runs where there was
 no link, or to `none` where that is no build of the store. Where a
@@ -3791,7 +3792,11 @@ crashed or was stopped first, and is pointed back: the link is made
 to name what `links/mycelium.was` names, or taken away where that is
 no build of the store, with `links/mycelium.before`, which then
 names no build to go back to, and `links/mycelium.was` and
-`links/mycelium.started` are removed. Something must count the start
+`links/mycelium.started` are removed. `links/mycelium.taken` is
+removed too where it names the build pointed back from, by the node
+that points back or, where what starts the node did, by the node it
+starts next; a build that stands `unproved` stays rooted. Something
+must count the start
 for that, with the empty file `links/mycelium.started`. Where a
 unit's own script starts the node it counts before it starts
 anything, so even a build that dies at once is pointed back; it sets
@@ -3847,7 +3852,9 @@ finds its unit's own says a newer revision, removes the link, and
 `links/mycelium.was`, `links/mycelium.started` and
 `links/mycelium.linked` with it, and both of nix's roots, so nothing
 there names a build to go back to; it says so as `let go`, and ends
-badly, to be started as its unit's own. Where the two say the same
+badly, to be started as its unit's own. Once the link is gone it
+says so whatever else couldn't be removed, which it logs. Where the
+two say the same
 revision, or either says none, the link stays. A node told no build
 of its unit's keeps its link until a hand removes it.
 
@@ -3864,7 +3871,12 @@ or its link drops after the ask went, until the machine's `taken`
 fact names the path, differs from the one it said before the ask,
 and ended no earlier than the machine said it restarts, and answers
 that. After ten minutes it refuses instead, saying the fact hasn't
-said how the take ended and says once the machine's link is back. A
+said how the take ended and says once the machine's link is back.
+The ten minutes count the drain a node is given unless told another,
+so a machine whose node was given a longer `--lends-drain-within` may
+say its fact after its asker was refused; and where the link dropped
+before any answer, the refusal says the machine may still be fetching
+the build, which the ten minutes don't cover. A
 machine asked to take mycelium itself answers `restarting` alone.
 
 `"Run"` runs `command` on the machine placement chooses for `work`,

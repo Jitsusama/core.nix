@@ -11,7 +11,9 @@
 //!
 //! The build the link names may be one nix can't hold. Where a hand
 //! pointed the link, nothing held it before either, and the take goes
-//! on. Where it is the build this node took last, the root that holds
+//! on, with no build held as the one before: what an older take held
+//! as that is no build the link named. Where it is the build this node
+//! took last, the root that holds
 //! it is the one about to move to the build taken, so the take is
 //! refused rather than leave the build the node runs, and would be
 //! pointed back to, for nix to collect.
@@ -78,6 +80,15 @@ pub(super) async fn held(given: &Given, path: &Path) -> Result<Were, String> {
             }
             // A link pointed by hand may name what nix can't hold.
             eprintln!("mycelium: {why}; it is taken from all the same");
+            // An older take's build is not the build before this one.
+            if were.before.as_deref() != Some(named.as_path())
+                && let Err(error) = pointed::put_back(links, pointed::BEFORE, None)
+            {
+                eprintln!(
+                    "mycelium: {} names an older build still: {error}",
+                    root.display()
+                );
+            }
         }
     }
     let root = links.join(pointed::TAKEN);

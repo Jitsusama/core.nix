@@ -2928,6 +2928,8 @@ fn on_trial_at_start(
 ) -> io::Result<()> {
     // Watched before the start is counted: a store that can't be
     // watched ends the node, which must not read as a build that crashed.
+    // No test holds this order, since nothing a test can reach makes a
+    // store that opened refuse a watch.
     let told = store.changes()?;
     let began = jiff::Timestamp::now().as_millisecond();
     let proving = proving_at_start(&builds)?;
@@ -3051,10 +3053,11 @@ fn prove_apart(
         };
         let health = async move {
             answers(socket).await?;
-            match linking {
-                Some((told, began)) => linked_again(told, move || stands(began)).await,
-                None => Ok(()),
-            }
+            let Some((told, began)) = linking else {
+                return Ok(());
+            };
+            tell!("mycelium: its socket answers, so it proves itself once a link stands again");
+            linked_again(told, move || stands(began)).await
         };
         let taken = apart.block_on(mycelium::take::started::settle(&builds, &was, health));
         // A health that never answered is still being asked.

@@ -118,7 +118,7 @@ const TAKES_MOST: usize = 128;
 /// How long a link waits before dialling again after it dropped, at first
 /// and at most; each failure in a row doubles the wait.
 const REDIAL_FIRST: Duration = Duration::from_secs(2);
-const REDIAL_MOST: Duration = Duration::from_secs(60);
+pub(crate) const REDIAL_MOST: Duration = Duration::from_secs(60);
 
 /// How lately a link must have dropped for a start naming its machine to
 /// wait for it to link again, and how long that start waits at most,

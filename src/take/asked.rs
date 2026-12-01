@@ -10,8 +10,16 @@
 //! longest each part of a take may be from its answer to its fact, so a
 //! part that lengthens lengthens it: the drain of what the machine
 //! lends, the proof of a build whose node stood linked, a build that
-//! won't stop, and the time between a link's sayings of its machine,
-//! with [`SLACK`] for two starts and a dial.
+//! won't stop, the longest a link waits before it dials again, and the
+//! time between a link's sayings of its machine, with [`SLACK`] for
+//! two starts.
+//!
+//! The drain counted is the one a node is given unless told another.
+//! The far node drains for as long as its own `--lends-drain-within`
+//! says, which this node isn't told, so one told a longer drain may say
+//! its fact after its asker was told it hasn't. Nor does the wait cover
+//! a take whose answer never came: that machine may still be fetching
+//! the build, which has ceilings of its own, and the asker is told so.
 //!
 //! The asking node knows the machine's fact only as its link last said
 //! it, which may be behind. So where the machine said when it restarts,
@@ -29,21 +37,24 @@ use super::{Kind, RESTARTING, Take};
 use crate::lend::lender::LENDS_DRAIN_WITHIN;
 use crate::link::KEEP_EVERY;
 use crate::link::starts::Unsent;
+use crate::node::REDIAL_MOST;
 use crate::wire::{Reply, Response};
 
 /// How long a machine restarting on a build has to say how its take
-/// ended before its asker is told it hasn't.
+/// ended before its asker is told it hasn't. It counts the drain a
+/// node is given unless told another, not the far node's own.
 pub const BACK_WITHIN: Duration = Duration::from_secs(
     LENDS_DRAIN_WITHIN.as_secs()
         + LINKED_WITHIN.as_secs()
         + STOPS_WITHIN.as_secs()
+        + REDIAL_MOST.as_secs()
         + KEEP_EVERY.as_secs()
         + SLACK.as_secs(),
 );
 
-/// What two starts of a node and a dial of its link are allowed within
-/// [`BACK_WITHIN`], beyond the parts that have a ceiling of their own.
-const SLACK: Duration = Duration::from_secs(90);
+/// What two starts of a node are allowed within [`BACK_WITHIN`],
+/// beyond the parts that have a ceiling of their own.
+const SLACK: Duration = Duration::from_secs(30);
 
 /// What the asker of `take` on `machine` is answered, given what the
 /// machine `said` to the ask, its `taken` fact from `before` the ask,
@@ -104,7 +115,8 @@ pub async fn outcome(
         )),
         (Err(_), Some(why)) => Err(format!(
             "{machine} answered nothing ({why}), and its `taken` fact hasn't said whether it \
-             took {path} after {BACK_WITHIN:?}; it says once its link is back"
+             took {path} after {BACK_WITHIN:?}; it may still be fetching it, and says once \
+             its take has ended and its link is back"
         )),
     }
 }
@@ -186,7 +198,6 @@ mod tests {
     // left out of it, fails this.
     #[test]
     fn the_wait_on_a_fact_outlasts_all_a_take_may_take_to_say_one() {
-        use crate::node::REDIAL_MOST;
         use crate::take::started::PROVEN_WITHIN;
         let proof = LINKED_WITHIN.max(PROVEN_WITHIN);
         let longest = LENDS_DRAIN_WITHIN + proof + STOPS_WITHIN + REDIAL_MOST + KEEP_EVERY;

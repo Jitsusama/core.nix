@@ -157,18 +157,25 @@ pub fn proven(links: &Path) -> io::Result<()> {
     gone(&links.join(LINKED))
 }
 
-/// Takes away the link in `links`, what says a take there waits to be
-/// proved, and both of nix's roots, so what starts the node starts its
-/// unit's own build and nothing there names a build to go back to.
+/// Takes away the link in `links`, and then what says a take there
+/// waits to be proved and both of nix's roots, so what starts the node
+/// starts its unit's own build and nothing there names a build to go
+/// back to. Answers what of those couldn't be removed once the link
+/// was gone, each with why, since the link is let go all the same.
 ///
 /// # Errors
 ///
-/// When any of it can't be removed.
-pub fn let_go(links: &Path) -> io::Result<()> {
+/// When the link itself can't be removed, and nothing else is then.
+pub fn let_go(links: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
     gone(&links.join(LINK))?;
-    proven(links)?;
-    gone(&links.join(BEFORE))?;
-    gone(&links.join(TAKEN))
+    let left = [WAS, STARTED, LINKED, BEFORE, TAKEN]
+        .into_iter()
+        .filter_map(|name| {
+            let file = links.join(name);
+            gone(&file).err().map(|error| (file, error))
+        })
+        .collect();
+    Ok(left)
 }
 
 /// Lets go of the root a take held a build by while it checked it,
@@ -197,8 +204,9 @@ pub(super) fn put_back(links: &Path, name: &str, was: Option<&Path>) -> io::Resu
 
 /// Points the link in `links` back at what `was` says it named, or
 /// takes the link away where it named nothing, and with it the root of
-/// a build before, which is then no build to go back to; then lets go
-/// of what says a take waits.
+/// a build before, which is then no build to go back to. Once the link
+/// names the build taken no more, nix's root of that build is let go
+/// ([`untaken`]), and then what says a take waits.
 ///
 /// # Errors
 ///
@@ -210,15 +218,34 @@ pub fn back(links: &Path, was: &Was) -> io::Result<()> {
         gone(&links.join(LINK))?;
         gone(&links.join(BEFORE))?;
     }
+    untaken(links, &was.path)?;
     proven(links)
 }
 
+/// Lets go of nix's root of the build taken in `links` where it names
+/// `path`, a build pointed back from, which no start reads again. One
+/// naming another build is another take's, and stays.
+fn untaken(links: &Path, path: &Path) -> io::Result<()> {
+    let root = links.join(TAKEN);
+    if std::fs::read_link(&root).ok().as_deref() == Some(path) {
+        gone(&root)?;
+    }
+    Ok(())
+}
+
 /// The build on trial that what starts the node pointed back from, if
-/// it left one in `links` to be said, which is then let go.
+/// it left one in `links` to be said, which is then let go, as is
+/// nix's root of that build ([`untaken`]).
 #[must_use]
 pub fn pointed_back(links: &Path) -> Option<PathBuf> {
     let left = links.join(POINTED_BACK);
     let trial = std::fs::read_link(&left).ok()?;
+    if let Err(error) = untaken(links, &trial) {
+        eprintln!(
+            "mycelium: {} is held by nix still, though pointed back from: {error}",
+            trial.display()
+        );
+    }
     if let Err(error) = std::fs::remove_file(&left) {
         eprintln!(
             "mycelium: {} isn't let go, so it is said again at the next start: {error}",
