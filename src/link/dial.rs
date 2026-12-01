@@ -291,7 +291,8 @@ impl Dial for Program {
             // A release given up on ends with its asker, rather than
             // running on beside the one asked after it.
             .kill_on_drop(true);
-        Some(ended(release, RELEASE_SAID_WITHIN).await.and_then(|status| {
+        let ran = ended(release, RELEASE_SAID_WITHIN).await;
+        Some(ran.and_then(|status| {
             if status.success() {
                 Ok(())
             } else {
@@ -320,8 +321,8 @@ async fn ended(
     // Each pipe is read as the link's own error output is; what that
     // reading makes of a refusal means nothing here, so it is let go.
     let saying: Vec<JoinHandle<Option<refused::Said>>> = [
-        child.stdout.take().map(|said| tokio::spawn(refused::turned_away(said))),
-        child.stderr.take().map(|said| tokio::spawn(refused::turned_away(said))),
+        child.stdout.take().map(said_as_it_comes),
+        child.stderr.take().map(said_as_it_comes),
     ]
     .into_iter()
     .flatten()
@@ -334,6 +335,13 @@ async fn ended(
     };
     let _ = tokio::time::timeout(within, all_said).await;
     Ok(status)
+}
+
+/// Says each line `said` holds, escaped, as it comes.
+fn said_as_it_comes(
+    said: impl AsyncRead + Unpin + Send + 'static,
+) -> JoinHandle<Option<refused::Said>> {
+    tokio::spawn(refused::turned_away(said))
 }
 
 /// Any way a node dials, so one node links over SSH and programs at once.
