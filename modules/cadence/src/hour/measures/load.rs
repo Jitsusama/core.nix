@@ -217,13 +217,10 @@ impl Minute {
     }
 }
 
-/// A tally as a float, exact for any a minute holds.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a minute's reads and milliseconds are far below 2^53"
-)]
+/// A tally as a float, exact up to u32's top and held there, far past any
+/// minute's reads or milliseconds; a cast would want a lint turned off.
 fn count(n: u64) -> f64 {
-    n as f64
+    u32::try_from(n).map_or(f64::from(u32::MAX), f64::from)
 }
 
 /// The hour to `now` judged from lag-watch's windows beside `state_home`.
