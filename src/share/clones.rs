@@ -367,6 +367,22 @@ mod tests {
     }
 
     #[test]
+    fn what_git_says_last_is_kept() {
+        // Much said before git's reason, as a banner or a remote's lines
+        // are, cut through a character two bytes wide.
+        let said = format!("{}fatal: the reason\n", "\u{e9}".repeat(3000));
+        let kept = heard(io::Cursor::new(said.into_bytes()))
+            .join()
+            .expect("read");
+        assert!(kept.ends_with("fatal: the reason"), "the reason, last: {kept}");
+        assert!(
+            kept.len() <= usize::try_from(WORDS_KEPT).expect("small") + 2,
+            "and no more than is kept: {}",
+            kept.len()
+        );
+    }
+
+    #[test]
     fn a_clone_is_made_from_its_remote_at_its_branch() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let remote = dir.path().join("remote");

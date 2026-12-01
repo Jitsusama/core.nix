@@ -79,6 +79,15 @@ mod tests {
                 raw.is_empty(),
                 "{file} prints other than through said!: {raw:?}"
             );
+            // A child whose stderr is never set writes to the log, so each
+            // one started sets it to a pipe or to nothing.
+            let started = code.matches("Command::new(").count();
+            let set = code.matches(".stderr(Stdio::piped())").count()
+                + code.matches(".stderr(Stdio::null())").count();
+            assert!(
+                started <= set,
+                "{file} starts {started} children but keeps {set} from the log"
+            );
         }
     }
 
