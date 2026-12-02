@@ -191,11 +191,14 @@ pub fn named(option: &str) -> String {
 
 /// `word` as a shell reads it back whole, a POSIX shell and fish alike,
 /// as SSH hands it to the other machine's login shell and the person
-/// may paste it into their own, either of which may be fish. Inside
-/// single quotes fish reads a backslash before a quote or another
-/// backslash as an escape, which a POSIX shell doesn't, so neither is
-/// left there: a quote is closed around, as `'\''`, and a backslash put
-/// in double quotes, as `'"\\"'`, which each shell reads alike.
+/// may paste it into their own, either of which may be fish. Whole, it
+/// is one word, so nothing in it can end the command and start another
+/// there. Inside single quotes fish reads a backslash before a quote or
+/// another backslash as an escape, which a POSIX shell doesn't, so
+/// neither is left there: a quote is closed around, as `'\''`, and a
+/// backslash too, as `'\\'`, an unquoted `\\` that csh also reads as one
+/// backslash, where it keeps both of a double-quoted `"\\"`. csh still
+/// reads a `!` or a newline its own way, even within single quotes.
 pub(crate) fn quoted(word: &str) -> String {
     let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-_./=:@%+,".contains(&byte);
     if !word.is_empty() && word.bytes().all(plain) {
@@ -205,7 +208,7 @@ pub(crate) fn quoted(word: &str) -> String {
     for letter in word.chars() {
         match letter {
             '\'' => quoted.push_str(r"'\''"),
-            '\\' => quoted.push_str(r#"'"\\"'"#),
+            '\\' => quoted.push_str(r"'\\'"),
             letter => quoted.push(letter),
         }
     }
