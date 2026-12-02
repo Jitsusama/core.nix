@@ -218,6 +218,7 @@
     {
       "name": "solum",
       "about": "Machines: the fleet, this one's disks, devices and desk",
+      "had": ["lan", "wifi", "key"],
       "nouns": [
         {
           "name": "machine",

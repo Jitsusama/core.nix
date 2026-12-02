@@ -1040,7 +1040,14 @@ only an action, `status`, or a noun that is a tool's whole command acts.
   `completion`.
 - **A renamed noun or action answers by its old word**, unlisted, which
   the table keeps as `was`: `omni cell list` is `omni mycelium session
-  list`, and `omni vita call` is `omni vita call-load`.
+  list`, and `omni vita call` is `omni vita call-load`. A part answers
+  the nouns it held before another part took them, as its `had` says,
+  so `omni solum lan show` still runs.
+- **A noun whose words may be private says none back**, nor do its
+  actions, as `unsaid` marks secret: secret-asks keeps its own words
+  unsaid. Since the kit reads the whole tree for one, omni's refusals say
+  no shared flag back, and a misspelt mycelium, which holds secret, is
+  put right to `omni mycelium --help` rather than the whole line.
 - **A noun may share only its own part's name**, as vita and flumen do:
   then the part's help lists that noun's actions beside its other nouns,
   and `omni vita memory` is the noun's action.

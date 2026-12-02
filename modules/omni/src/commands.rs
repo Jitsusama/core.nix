@@ -47,7 +47,7 @@ pub fn help(table: &Table) -> Help {
         .passes("the command's own code, since omni becomes it")
         .subcommand(status_help(table).unlisted());
     for part in &table.parts {
-        root = root.subcommand(part_help(part));
+        root = root.subcommand(part_help(table, part));
     }
     for part in &table.parts {
         for noun in part.nouns.iter().filter(|noun| noun.name != part.name) {
@@ -78,19 +78,22 @@ pub fn help_for(table: &Table, args: &[OsString]) -> Help {
 
 /// A part's help: a group listing its nouns and, where it shares a noun's
 /// name, as vita does, that noun's actions beside them, typed as
-/// `omni vita memory`.
-fn part_help(part: &Part) -> Help {
+/// `omni vita memory`, and each noun it held before, unlisted.
+fn part_help(table: &Table, part: &Part) -> Help {
     let way = format!("omni {}", part.name);
     let mut help = Help::new(&part.name, &part.about).group();
     if let Some(own) = part.noun(&part.name) {
         for action in &own.actions {
-            help = with_action(help, &way, action);
+            help = with_action(help, &way, action, own.unsaid);
         }
         // Reached as `omni vita vita` too, as any noun is through its part.
         help = with_noun(help, &way, own, false);
     }
     for noun in part.nouns.iter().filter(|noun| noun.name != part.name) {
         help = with_noun(help, &way, noun, true);
+    }
+    for noun in part.had.iter().filter_map(|name| table.noun(name)) {
+        help = with_noun(help, &way, noun, false);
     }
     help
 }
@@ -107,11 +110,14 @@ fn with_noun(parent: Help, way: &str, noun: &Noun, listed: bool) -> Help {
 }
 
 /// `parent` holding an action's help, listed, and an unlisted copy by each
-/// word it went by before.
-fn with_action(parent: Help, way: &str, action: &Action) -> Help {
-    let mut parent = parent.subcommand(action_help(way, action, &action.name));
+/// word it went by before; each saying no word back where `unsaid`, as its
+/// noun says none, since the words after a mistyped action are the
+/// command's.
+fn with_action(parent: Help, way: &str, action: &Action, unsaid: bool) -> Help {
+    let said = |help: Help| if unsaid { help.words_unsaid() } else { help };
+    let mut parent = parent.subcommand(said(action_help(way, action, &action.name)));
     for old in &action.was {
-        parent = parent.subcommand(action_help(way, action, old).unlisted());
+        parent = parent.subcommand(said(action_help(way, action, old)).unlisted());
     }
     parent
 }
@@ -149,7 +155,7 @@ fn noun_help(noun: &Noun, way: &str, word: &str) -> Help {
     }
     help = help.group();
     for action in &noun.actions {
-        help = with_action(help, &typed, action);
+        help = with_action(help, &typed, action, noun.unsaid);
     }
     help
 }
@@ -209,7 +215,7 @@ pub fn answer(table: &Table, context: &Context) -> Result<Vec<String>, Failure> 
         [noun] => table.noun(noun).and_then(|noun| noun.whole.as_deref()),
         [part, noun] => table
             .part(part)
-            .and_then(|part| part.noun(noun))
+            .and_then(|part| part.noun(noun).or_else(|| table.held_before(part, noun)))
             .and_then(|noun| noun.whole.as_deref()),
         _ => None,
     };

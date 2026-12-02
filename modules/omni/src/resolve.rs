@@ -40,7 +40,11 @@ pub fn plan(table: &Table, args: &[String]) -> Plan {
         let Some(second) = next(args, &mut at, &mut flags) else {
             return Plan::Kit;
         };
-        match (part.noun(second), part.noun(&part.name)) {
+        // A noun the part held before is still reached through it.
+        let noun = part
+            .noun(second)
+            .or_else(|| table.held_before(part, second));
+        match (noun, part.noun(&part.name)) {
             (Some(noun), _) => (noun, second, None),
             (None, Some(own)) if own.action(second).is_some() => (own, first, Some(second)),
             _ => return Plan::Kit,

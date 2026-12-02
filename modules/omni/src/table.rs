@@ -15,18 +15,24 @@ pub struct Table {
 }
 
 /// A part of Omnipotus, as mycelium or solum, and the nouns it holds.
+/// `had` names the nouns it held before that another part holds now,
+/// still answered under it but never listed, so a line typed through it
+/// before the move keeps working.
 #[derive(Debug)]
 pub struct Part {
     pub name: String,
     pub about: String,
     pub nouns: Vec<Noun>,
+    pub had: Vec<String>,
 }
 
 /// A thing a command acts on. One that runs a whole command, as eero,
 /// hands it every word after its name; any other takes an action. `was`
 /// holds the words it went by before, still answered but never listed,
 /// so a line typed before the rename keeps working; `unsaid` marks one
-/// given words that may be private, which a refusal never says back.
+/// given words that may be private, which a refusal never says back. The
+/// kit, finding one anywhere, says no shared flag back in any refusal, and
+/// puts a misspelt part holding it right to that part's help alone.
 #[derive(Debug)]
 pub struct Noun {
     pub name: String,
@@ -83,14 +89,37 @@ impl Table {
         self.parts.iter().find_map(|part| part.noun(word))
     }
 
+    /// The noun a word names that `part` held before, now another's.
+    pub fn held_before(&self, part: &Part, word: &str) -> Option<&Noun> {
+        self.noun(word).filter(|noun| part.had.contains(&noun.name))
+    }
+
+    /// Refuses a part having held a noun no other part holds now, since
+    /// no line through it could reach one.
+    fn moved(&self, part: &Part) -> Result<(), String> {
+        for word in &part.had {
+            let elsewhere = self
+                .parts
+                .iter()
+                .filter(|other| other.name != part.name)
+                .any(|other| other.nouns.iter().any(|noun| noun.name == *word));
+            if !elsewhere {
+                return Err(format!("{} had {word}, which no other part holds", part.name));
+            }
+        }
+        Ok(())
+    }
+
     /// Refuses a part or noun taking a word omni answers itself; a noun
     /// two parts hold, since typing it alone would reach only one; a noun
     /// named as another part is, which typing alone would never reach; an
-    /// action a noun holds twice; and, under a part that shares a noun's
-    /// name, a noun its own noun's action would hide.
+    /// action a noun holds twice; under a part that shares a noun's name,
+    /// a noun its own noun's action would hide; and a part having held a
+    /// noun no other part holds.
     fn clashes(&self) -> Result<(), String> {
         let mut seen: Vec<(&str, &str)> = Vec::new();
         for part in &self.parts {
+            self.moved(part)?;
             if OWN.contains(&part.name.as_str()) {
                 return Err(format!(
                     "{} is omni's own word, so no part may take it",
@@ -201,6 +230,7 @@ fn part(value: &Value) -> Result<Part, String> {
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Part {
         about: text(value, "about", &name)?,
+        had: words(value, "had", &name)?,
         name,
         nouns,
     })
@@ -235,7 +265,7 @@ fn noun(value: &Value, part: &str) -> Result<Noun, String> {
     };
     Ok(Noun {
         about: text(value, "about", &name)?,
-        was: was(value, &name)?,
+        was: words(value, "was", &name)?,
         name,
         plural,
         unsaid,
@@ -250,18 +280,18 @@ fn action(value: &Value, noun: &str) -> Result<Action, String> {
     Ok(Action {
         runs: runs(&value["runs"], &whose)?,
         about: text(value, "about", &whose)?,
-        was: was(value, &whose)?,
+        was: words(value, "was", &whose)?,
         name,
     })
 }
 
-/// The words a noun or action went by before, none empty; none at all
-/// where it has kept its name.
-fn was(value: &Value, whose: &str) -> Result<Vec<String>, String> {
-    match &value["was"] {
+/// The words a noun or action went by before, or the nouns a part held
+/// before, under `key`: none empty, and none at all where it says none.
+fn words(value: &Value, key: &str, whose: &str) -> Result<Vec<String>, String> {
+    match &value[key] {
         Value::Null => Ok(Vec::new()),
-        _ => runs(&value["was"], whose)
-            .map_err(|_| format!("{whose}'s was holds an empty word or none")),
+        words => runs(words, whose)
+            .map_err(|_| format!("{whose}'s {key} holds an empty word or none")),
     }
 }
 

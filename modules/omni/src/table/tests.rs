@@ -206,6 +206,33 @@ fn a_noun_whose_words_may_be_private_is_read_so() {
 }
 
 #[test]
+fn a_noun_a_part_held_before_is_another_parts() {
+    let lamp = r#"{ "name": "lamp", "about": "the lamp", "runs": ["lamp"] }"#;
+    let had = |words: &str| {
+        parts(DISK, lamp).replace(
+            r#""name": "vita", "about": "how it lives","#,
+            &format!(r#""name": "vita", "about": "how it lives", "had": [{words}],"#),
+        )
+    };
+    let table =
+        Table::read(&had(r#""disk""#)).unwrap_or_else(|why| panic!("refused: {why}"));
+    assert_eq!(
+        table.part("vita").map(|part| part.had.clone()),
+        Some(vec!["disk".to_owned()])
+    );
+    for word in ["lamp", "oven"] {
+        assert_eq!(
+            Table::read(&had(&format!(r#""{word}""#))).err(),
+            Some(format!("vita had {word}, which no other part holds"))
+        );
+    }
+    assert_eq!(
+        Table::read(&had(r#""""#)).err(),
+        Some("vita's had holds an empty word or none".to_owned())
+    );
+}
+
+#[test]
 fn a_noun_with_neither_actions_nor_a_whole_command_is_refused() {
     let empty = table(r#"{ "name": "disk", "about": "the disk" }"#);
     assert_eq!(
