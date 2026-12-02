@@ -35065,6 +35065,39 @@ esac
         );
     }
 
+    // A Linux node leaves pi to fence itself, and so to run as the node's
+    // own account, which opens the node's socket. Where sessions run
+    // apart, as a room's do, a start held strict, as a sprouted lane is,
+    // goes within the launcher that runs it as the worker, as one held
+    // in the agent fence does.
+    #[tokio::test]
+    async fn a_room_whose_pi_fences_itself_starts_a_strict_start_within_its_launcher() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        link.fences_held = false;
+        // Its agent fence opens a forge, so a relay into it stays strict.
+        declares_agent_fence(&link.declared, |doors| {
+            doors.forges.insert("github".to_owned());
+        });
+        let strict = Start {
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Strict,
+                    from: FenceFrom::Spawn,
+                }),
+                ..fenced.work.clone()
+            },
+            command: vec!["pi".to_owned()],
+            ..fenced
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, strict).await,
+            Some("FENCED=strict"),
+            "within the room's launcher, never as the node's account"
+        );
+    }
+
     /// A room in `dir` whose sessions run apart from its node and whose
     /// agent fence opens nothing, its starts fenced through the launcher,
     /// asked over a link a `mycelium link` SSH started; and a start for it
