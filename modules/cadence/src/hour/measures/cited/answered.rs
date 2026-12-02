@@ -14,7 +14,8 @@
 //! question naming one thing is answered only by a message that also
 //! shares one of its words of `WORDY` letters or more, other than the
 //! commonest (`PLAIN`), as "landed" in "Has #7485 landed yet?". A
-//! question with no such word never counts.
+//! name's own letters are no such word, nor is a word joined to another
+//! by a hyphen. A question with no such word never counts.
 //!
 //! A name is a word holding a letter and a digit, as `joel4`, `S5O7Z5` or
 //! a commit, or a number after `#`, as `#7485`; a count with its unit
@@ -168,8 +169,12 @@ fn names(text: &str) -> BTreeSet<String> {
 
 /// The words of `text` saying what it is about, lower case: those of
 /// `WORDY` letters or more, letters alone, other than the `PLAIN` ones.
+/// It is split as [`names`] splits it, so a name's own letters, as
+/// "fresh" in `fresh4`, are no word, or any message naming it would
+/// bring one.
 fn words(text: &str) -> BTreeSet<String> {
-    text.split(|c: char| !c.is_alphabetic())
+    text.split(|c: char| !(c.is_alphanumeric() || matches!(c, '#' | '_' | '-')))
+        .filter(|word| word.chars().all(char::is_alphabetic))
         .filter(|word| word.chars().count() >= WORDY)
         .map(str::to_lowercase)
         .filter(|word| !PLAIN.contains(&word.as_str()))

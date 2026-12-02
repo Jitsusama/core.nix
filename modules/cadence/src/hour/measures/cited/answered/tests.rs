@@ -197,6 +197,28 @@ fn a_questions_only_name_answers_it_only_beside_a_word_of_what_it_asks() {
         Vec::<String>::new(),
         "a word any message holds answered what a question asks"
     );
+    // A name's own letters are no word of what is asked, or any message
+    // naming it would bring one.
+    let gone = heard("9R6RA6", 600, "fyi", "aaaa0008", "fresh4 is gone.");
+    let m = answered(&said("Is fresh4 reachable?"), &[gone], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a name's own letters answered what a question asks"
+    );
+    let back = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa0009",
+        "fresh4 is reachable again.",
+    );
+    let m = answered(&said("Is fresh4 reachable?"), &[back], "WCJQSG");
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a message naming the name and what is asked didn't answer it"
+    );
 }
 
 #[test]
