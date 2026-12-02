@@ -298,8 +298,16 @@ fn a_quiet_build_running_on_says_the_piece_it_is_on_and_for_how_long() {
                 building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
                 copying path '/nix/store/def-zlib-1.3' from 'ssh-ng://lent'...\n\
                 building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n";
-    let piece = building_now(said);
+    let piece = system::building_now(said);
     assert_eq!(piece.as_deref(), Some("linux-6.12 on ssh-ng://lent"));
+    let slow_first = "building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n\
+                      building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
+                      copying path '/nix/store/def-zlib-1.3-dev' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(slow_first).as_deref(),
+        Some("linux-6.12 on ssh-ng://lent"),
+        "a piece copied back since was named over the slow one still building"
+    );
     assert_eq!(
         working_on(
             "building the system on the machine's builders",

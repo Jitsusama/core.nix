@@ -704,7 +704,17 @@ in
       };
       configFile = pkgs.writeText "update-to-main.json" (
         builtins.toJSON (
-          cfg.planWith
+          # Named one by one, not the whole of planWith, so a field a later
+          # change adds there never reaches a config older binaries refuse.
+          {
+            inherit (cfg.planWith)
+              elsewhere
+              builders
+              kept
+              here
+              batches
+              ;
+          }
           // {
             inherit (cfg)
               repository

@@ -85,8 +85,9 @@ pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<Pa
 /// named, the commit changing that setting among them, as each was planned
 /// by the system it replaced. A commit from before them, a flake whose output
 /// names no machine's config, or settings that don't read leave the build
-/// planned by the installed ones, said on the journal. A builders setting
-/// naming a file still reads the installed file.
+/// planned by the installed ones, said on the journal, as do builders
+/// naming a file in the store the commit hasn't built yet. A builders
+/// setting naming a file elsewhere still reads the installed file.
 fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     let Some(attribute) = plan_attribute(flake) else {
         eprintln!("planning by the installed build settings, as {flake} names no machine's config");
@@ -101,6 +102,19 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
                 .map_err(|error| Failure::new(format!("the commit's build settings: {error}")))
         });
     let took = started.elapsed().as_secs();
+    let unbuilt = read.as_ref().ok().and_then(|plan| {
+        [plan.builders.as_deref(), plan.kept.builders.as_deref()]
+            .into_iter()
+            .flatten()
+            .find_map(unbuilt_file)
+    });
+    if let Some(file) = unbuilt {
+        eprintln!(
+            "planning by the installed build settings, as the commit's builders name {file}, \
+             which isn't built here yet"
+        );
+        return installed.clone();
+    }
     match read {
         Ok(plan) => {
             eprintln!(
@@ -114,11 +128,31 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
         Err(failure) => {
             eprintln!(
                 "planning by the installed build settings, as the commit's didn't read: {}",
-                failure.lines.last().unwrap_or(&failure.why)
+                innermost(&failure)
             );
             installed.clone()
         }
     }
+}
+
+/// The file in the store a builders setting names, as `@/nix/store/...`
+/// does, when it isn't there: nix would read a missing file as no builders.
+fn unbuilt_file(builders: &str) -> Option<&str> {
+    let file = builders.strip_prefix('@')?;
+    (file.starts_with("/nix/store/") && !Path::new(file).exists()).then_some(file)
+}
+
+/// The innermost of nix's `error:` lines in `failure`, which says why an
+/// eval failed where the trace and code shown after it don't, or its last
+/// line, or its reason, where it has none.
+fn innermost(failure: &Failure) -> &str {
+    failure
+        .lines
+        .iter()
+        .rev()
+        .find(|line| line.trim_start().starts_with("error:"))
+        .or(failure.lines.last())
+        .unwrap_or(&failure.why)
 }
 
 /// Where in `flake` its system's own update-to-main gives `planWith`: in
@@ -642,6 +676,51 @@ pub(crate) fn built_where(line: &str) -> Option<String> {
         .and_then(|on| on.split_once('\''))
         .map_or("here", |(builder, _)| builder);
     Some(format!("{name} on {place}"))
+}
+
+/// The piece nix last started building and hasn't copied back since, and
+/// where: a small piece started beside a slow one is often done already,
+/// and nix says so with `copying path '/nix/store/<hash>-<name>' from`.
+pub(crate) fn building_now(said: &str) -> Option<String> {
+    let lines: Vec<&str> = said.lines().collect();
+    (0..lines.len())
+        .rev()
+        .filter(|&at| lines[at].starts_with("building '/nix/store/"))
+        .find(|&at| !copied_back(lines[at], &lines[at + 1..]))
+        .and_then(|at| built_where(lines[at]))
+}
+
+/// The outputs a piece's copied path may be named for beside its name.
+const OUTPUT_NAMES: [&str; 7] = ["out", "bin", "dev", "doc", "info", "lib", "man"];
+
+/// Whether a line in `later` says nix copied back an output of the piece
+/// `building` started.
+fn copied_back(building: &str, later: &[&str]) -> bool {
+    let name = |path: &str| {
+        let file = path.rsplit('/').next().unwrap_or(path);
+        file.split_once('-')
+            .map_or(file, |(_, name)| name)
+            .to_owned()
+    };
+    let Some(piece) = building
+        .strip_prefix("building '")
+        .and_then(|rest| rest.split_once(".drv'"))
+        .map(|(path, _)| name(path))
+    else {
+        return false;
+    };
+    later
+        .iter()
+        .filter_map(|line| line.strip_prefix("copying path '"))
+        .filter_map(|rest| rest.split_once("' from '"))
+        .map(|(path, _)| name(path))
+        .any(|copied| {
+            copied == piece
+                || copied
+                    .strip_prefix(&piece)
+                    .and_then(|rest| rest.strip_prefix('-'))
+                    .is_some_and(|output| OUTPUT_NAMES.contains(&output))
+        })
 }
 
 /// Every output of each piece, as Nix builds them.
@@ -1548,6 +1627,50 @@ fn daemons(system: &Path) -> BTreeMap<String, Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plans_fallback_says_nixs_innermost_error_not_the_code_after_it() {
+        let failure = Failure {
+            why: "reading the commit's build settings failed".to_owned(),
+            lines: [
+                "error:",
+                "       ... while evaluating the attribute 'planWith'",
+                "       error: attribute 'planWith' missing",
+                "       at /nix/store/x-source/flake.nix:3:5:",
+                "            3|     planWith = cfg.plan;",
+                "             |     ^",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        };
+        assert_eq!(
+            innermost(&failure).trim(),
+            "error: attribute 'planWith' missing"
+        );
+        assert_eq!(
+            innermost(&Failure::new("no output")),
+            "no output",
+            "a failure with no lines didn't say its reason"
+        );
+    }
+
+    #[test]
+    fn builders_naming_a_store_file_not_built_yet_are_unbuilt() {
+        assert_eq!(
+            unbuilt_file("@/nix/store/00000000000000000000000000000000-not-built"),
+            Some("/nix/store/00000000000000000000000000000000-not-built")
+        );
+        assert_eq!(
+            unbuilt_file("@/etc/kept-builders"),
+            None,
+            "a file outside the store"
+        );
+        assert_eq!(
+            unbuilt_file("ssh://its-own"),
+            None,
+            "builders written inline"
+        );
+    }
 
     #[test]
     fn what_a_dry_run_would_build_is_read_and_what_it_would_fetch_isnt() {

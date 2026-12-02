@@ -4136,6 +4136,25 @@ fn a_followed_input_is_built_at_its_signed_main_past_the_lock() {
 }
 
 #[test]
+fn a_commits_settings_are_read_with_its_followed_input_where_it_is_built() {
+    let mut world = following();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    plans_elsewhere(&world, "ssh://its-own");
+    let pinned = world.core_commit("pinned", true);
+    let newer = world.core_commit("newer", true);
+    let head = world.signed_pinning("one", &pinned);
+    world.system(&head);
+    assert_eq!(world.update().1, following_done(&head, &newer));
+    let planned = world.read("planned");
+    assert!(
+        planned.contains("--override-input core git+file://")
+            && planned.contains(&format!("rev={newer}")),
+        "the commit's settings were read from core as locked, not as it's built: {planned}"
+    );
+}
+
+#[test]
 fn main_where_it_was_with_its_input_moved_on_is_built_again() {
     let world = following();
     let pinned = world.core_commit("pinned", true);
@@ -6622,6 +6641,53 @@ fn a_commit_is_built_where_its_own_settings_say() {
         away.contains("--builders ssh://its-own") && away.contains("/nix/store/b-heavy.drv^*"),
         "the heavy piece wasn't sent to the builders the commit names: {away}"
     );
+}
+
+#[test]
+fn a_commits_own_kept_pieces_go_to_its_own_kept_builders() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    fs::write(
+        world.root.join("plan"),
+        "{\"elsewhere\": true, \"builders\": null, \"kept\": {\"names\": [\"secret*\"], \
+         \"builders\": \"@/etc/its-kept\"}, \"here\": null, \"batches\": null}",
+    )
+    .unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let away = world.read("away");
+    let sent: Vec<&str> = away.lines().collect();
+    assert!(
+        sent.first()
+            .is_some_and(|first| first.contains("--builders @/etc/its-kept")
+                && first.contains("/nix/store/t-secret-tool.drv^*")),
+        "the commit's kept pieces didn't go to its own kept builders: {away}"
+    );
+}
+
+#[test]
+fn a_commit_that_stops_building_elsewhere_sends_nothing_away() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    fs::write(
+        world.root.join("plan"),
+        "{\"elsewhere\": false, \"builders\": null, \"kept\": {\"names\": [], \
+         \"builders\": null}, \"here\": null, \"batches\": null}",
+    )
+    .unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert_eq!(
+        world.read("away"),
+        "",
+        "a commit that builds nothing elsewhere was sent to the installed builders"
+    );
+    assert_eq!(world.builds(), 1, "the commit wasn't built here");
 }
 
 #[test]

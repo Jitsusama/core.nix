@@ -189,13 +189,21 @@ pub struct Batches {
 /// newer commit's settings still plan an older update-to-main's build. A
 /// new field inside `kept`, `here` or `batches` fails the read, which plans
 /// by the installed settings and says so on the journal, as those keep the
-/// installed config's refusal of a field it doesn't know.
+/// installed config's refusal of a field it doesn't know. So does a field
+/// this one reads that the commit leaves out, even one that may be null,
+/// so a renamed field can't read as the daemon's builders or as nothing
+/// built here. Since a top-level field is passed over unread, one that
+/// keeps pieces from builders goes inside `kept`, where an older reader
+/// refuses it and plans by the installed settings, never at the top.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Plan {
     pub elsewhere: bool,
+    #[serde(deserialize_with = "Option::deserialize")]
     pub builders: Option<String>,
     pub kept: Kept,
+    #[serde(deserialize_with = "Option::deserialize")]
     pub here: Option<Here>,
+    #[serde(deserialize_with = "Option::deserialize")]
     pub batches: Option<Batches>,
 }
 
@@ -524,6 +532,55 @@ mod tests {
         let path = dir.path().join("config.json");
         fs::write(&path, text).expect("the config written");
         (dir, path)
+    }
+
+    #[test]
+    fn a_plan_replaces_every_setting_it_gives_and_no_other() {
+        let (_dir, path) = written(&machines_config());
+        let installed = Config::read(&path).expect("a machine's config reads");
+        let plan: Plan = serde_json::from_value(serde_json::json!({
+            "elsewhere": true,
+            "builders": "ssh://its-own",
+            "kept": { "names": ["secret*"], "builders": "@/etc/its-kept" },
+            "here": { "max_jobs": 2, "cores": 3, "busy_at": 12.5 },
+            "batches": { "pieces": 4, "room_mib": 5, "within": 6 },
+        }))
+        .expect("a whole plan reads");
+        let planned = plan.over(&installed);
+        assert!(planned.elsewhere, "the plan's elsewhere wasn't taken");
+        assert_eq!(planned.builders.as_deref(), Some("ssh://its-own"));
+        assert_eq!(planned.kept.names, ["secret*"]);
+        assert_eq!(planned.kept.builders.as_deref(), Some("@/etc/its-kept"));
+        let here = planned.here.as_ref().expect("the plan's here");
+        assert_eq!((here.max_jobs, here.cores, here.busy_at), (2, 3, 12.5));
+        let batches = planned.batches.as_ref().expect("the plan's batches");
+        assert_eq!(
+            (batches.pieces, batches.room_mib, batches.within),
+            (4, 5, 6)
+        );
+        assert_eq!(
+            (planned.repository, planned.branch),
+            (installed.repository, installed.branch),
+            "a setting the plan doesn't give was taken from it"
+        );
+    }
+
+    #[test]
+    fn a_plan_leaving_out_a_field_this_one_reads_doesnt_read() {
+        for left in ["builders", "here", "batches"] {
+            let mut plan = serde_json::json!({
+                "elsewhere": true,
+                "builders": null,
+                "kept": { "names": [], "builders": null },
+                "here": null,
+                "batches": null,
+            });
+            plan.as_object_mut().expect("an object").remove(left);
+            assert!(
+                serde_json::from_value::<Plan>(plan).is_err(),
+                "a plan without {left} read as if it were null"
+            );
+        }
     }
 
     #[test]

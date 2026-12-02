@@ -670,7 +670,8 @@ fn watched(
                 // Its pieces work, or may, so the clock starts again, but
                 // the quiet spell it is in still counts towards the most.
                 working = Some(Instant::now());
-                let piece = building_now(&heard.lock().unwrap_or_else(PoisonError::into_inner).1);
+                let piece =
+                    system::building_now(&heard.lock().unwrap_or_else(PoisonError::into_inner).1);
                 eprintln!(
                     "{}",
                     working_on(
@@ -699,14 +700,6 @@ const COPYING: u32 = 3;
 /// is stopped all the same: an hour for a twelve-minute limit, where a
 /// kernel or a browser says something every few seconds.
 const PATIENT_MOST: u32 = 5;
-
-/// The piece nix last started building, and where, done since or not.
-fn building_now(said: &str) -> Option<String> {
-    said.lines()
-        .rev()
-        .find(|line| is_building(line))
-        .and_then(system::built_where)
-}
 
 /// What a quiet build that runs on says: its piece, how long it has run
 /// and been quiet, as a Mac's 12 quiet minutes on 1 December never said.
