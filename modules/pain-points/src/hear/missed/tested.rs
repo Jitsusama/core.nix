@@ -33,11 +33,12 @@ use std::path::{Path, PathBuf};
 use terminal_kit::{Exit, Failure, Help};
 
 /// The flags `test` takes, each with a value.
-pub const FLAGS: [&str; 9] = [
+pub const FLAGS: [&str; 10] = [
     "--miss",
     "--test",
     "--none",
     "--fixed",
+    "--open",
     "--owner",
     "--what",
     "--fix",
@@ -62,6 +63,10 @@ pub fn help() -> Help {
             "as its owner says a miss was mended with nothing to test",
         )
         .example(
+            "pain-points test --miss AT --open \"closed before its owner said it was fixed\"",
+            "as a miss closed in error is opened again",
+        )
+        .example(
             "pain-points test --miss AT --owner CELL --what \"a search walked his folders\"",
             "as a cell writes a miss of its own that nothing heard",
         )
@@ -69,12 +74,19 @@ pub fn help() -> Help {
             "pain-points test --miss AT --owner CELL",
             "as a miss moves to the cell holding its fix",
         )
-        .option("--miss AT", "the miss's time, as its line has it")
+        .option(
+            "--miss AT",
+            "the miss's time, as its line has it, or its HH:MM as an ask shows it",
+        )
         .option("--test TEST", "its test, as REPO PATH NAME")
         .option("--none WHY", "why it was no miss, in place of a test")
         .option(
             "--fixed HOW",
             "how it was mended with nothing to test, in place of one",
+        )
+        .option(
+            "--open WHY",
+            "why a test, reason or how said of it is taken back",
         )
         .option(
             "--owner CELL",
@@ -93,8 +105,9 @@ pub fn help() -> Help {
         )
         .exit(
             Exit::Usage,
-            "no miss, more than one of a test, why it's none and how it's fixed, or none \
-             of them, a test not REPO PATH NAME, \
+            "no miss, more than one of a test, why it's none, how it's fixed and why it's \
+             open, or none of them, a test not REPO PATH NAME, a miss opened that nothing \
+             closed, \
              a fix not REPO #N, on a heard miss or beside --fixed, \
              a miss its owner writes half said, \
              said none or at a time taken, or an owner the routes never send to",
@@ -105,14 +118,18 @@ pub fn help() -> Help {
 }
 
 /// What an owner says of a miss: the test that would catch it again, why
-/// it was no miss, or how it was mended with nothing to test, and when
-/// either of the last two was said.
+/// it was no miss, how it was mended with nothing to test, or why what
+/// was said of it is taken back, and when each but the first was said.
 #[derive(Debug, Clone, Copy)]
 enum Said<'a> {
     Test(&'a str),
     NoMiss { why: &'a str, at_ms: i64 },
     Fixed { how: &'a str, at_ms: i64 },
+    Open { why: &'a str, at_ms: i64 },
 }
+
+/// What a miss's line may say closes it, each taken back when it's opened.
+const CLOSING: [&str; 5] = ["test", "none", "none_at_ms", "fixed", "fixed_at_ms"];
 
 impl Said<'_> {
     /// Puts this on a miss's `line`, in place of what was said before, and
@@ -120,6 +137,7 @@ impl Said<'_> {
     /// beside it. A reason said again keeps when it was first said.
     fn on(self, line: &mut Value) -> bool {
         let (field, said, rivals) = match self {
+            Said::Open { why, at_ms } => return opened(line, why, at_ms),
             Said::Test(test) => (
                 "test",
                 test,
@@ -134,7 +152,7 @@ impl Said<'_> {
         let timed = match self {
             Said::NoMiss { .. } => line.get("none_at_ms").is_some_and(Value::is_i64),
             Said::Fixed { .. } => line.get("fixed_at_ms").is_some_and(Value::is_i64),
-            Said::Test(_) => true,
+            Said::Test(_) | Said::Open { .. } => true,
         };
         let already = same && timed && rivals.iter().all(|rival| line.get(rival).is_none());
         if !already {
@@ -148,7 +166,7 @@ impl Said<'_> {
                 match self {
                     Said::NoMiss { at_ms, .. } => line["none_at_ms"] = json!(at_ms),
                     Said::Fixed { at_ms, .. } => line["fixed_at_ms"] = json!(at_ms),
-                    Said::Test(_) => {}
+                    Said::Test(_) | Said::Open { .. } => {}
                 }
             }
         }
@@ -161,8 +179,35 @@ impl Said<'_> {
             Said::Test(test) => format!("names its test, {test}"),
             Said::NoMiss { why, .. } => format!("says it was no miss: {why}"),
             Said::Fixed { how, .. } => format!("says it was fixed with nothing to test: {how}"),
+            Said::Open { why, .. } => format!("is open again: {why}"),
         }
     }
+}
+
+/// Opens the miss on `line` again, as `why` says, at `at_ms`: what closed
+/// it is taken off and kept as `reopened_from`, beside why and when, so
+/// nothing said of it is lost. Says whether it was open already for that
+/// reason; one nothing closed is refused before it comes here.
+fn opened(line: &mut Value, why: &str, at_ms: i64) -> bool {
+    let closing: serde_json::Map<String, Value> = CLOSING
+        .iter()
+        .filter_map(|field| {
+            line.get(*field)
+                .map(|was| ((*field).to_owned(), was.clone()))
+        })
+        .collect();
+    if closing.is_empty() {
+        return line["reopened"].as_str() == Some(why);
+    }
+    if let Some(fields) = line.as_object_mut() {
+        for field in CLOSING {
+            fields.remove(field);
+        }
+    }
+    line["reopened"] = json!(why);
+    line["reopened_at_ms"] = json!(at_ms);
+    line["reopened_from"] = Value::Object(closing);
+    false
 }
 
 /// All an owner says of a miss at once: a test or why it was none, the
@@ -274,23 +319,28 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
         )));
     }
     let neither = "give --test, --none with why it was no miss, --fixed with how it was \
-                   mended, --fix, or --owner to move it";
+                   mended, --open with why it's open again, --fix, or --owner to move it";
     let at_ms = crate::millis_now();
     let said = match (
         given.get("--test"),
         given.get("--none"),
         given.get("--fixed"),
+        given.get("--open"),
     ) {
-        (Some(test), None, None) => Some(Said::Test(test.trim())),
-        (None, Some(why), None) => Some(Said::NoMiss {
+        (Some(test), None, None, None) => Some(Said::Test(test.trim())),
+        (None, Some(why), None, None) => Some(Said::NoMiss {
             why: why.trim(),
             at_ms,
         }),
-        (None, None, Some(how)) => Some(Said::Fixed {
+        (None, None, Some(how), None) => Some(Said::Fixed {
             how: how.trim(),
             at_ms,
         }),
-        (None, None, None) => None,
+        (None, None, None, Some(why)) => Some(Said::Open {
+            why: why.trim(),
+            at_ms,
+        }),
+        (None, None, None, None) => None,
         _ => return Err(wrongly(neither)),
     };
     match said {
@@ -304,6 +354,15 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
         }
         Some(Said::Fixed { how, .. }) if !owned::plain(how) => {
             return Err(wrongly("--fixed says how on one line"));
+        }
+        Some(Said::Open { why, .. }) if !owned::plain(why) => {
+            return Err(wrongly("--open says why on one line"));
+        }
+        // A miss opened again is owed its test or reason anew, not a fix.
+        Some(Said::Open { .. }) if fix.is_some() => {
+            return Err(wrongly(
+                "--open takes back what closed it, so it takes no --fix",
+            ));
         }
         // A fix still to merge and run here would close the miss before
         // it mends anything.
@@ -323,6 +382,7 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
         (Some(_), Some(Said::NoMiss { .. })) => Err(wrongly(
             "a miss its owner writes is one; say it was none once it's written",
         )),
+        (Some(_), Some(Said::Open { .. })) => Err(wrongly("a miss its owner writes is open")),
         (Some(miss), _) => owned::own_in(&ledger, at, miss, saying),
         (None, None) if fix.is_none() && owner.is_none() => Err(wrongly(neither)),
         (None, _) => name_in(&ledger, at, saying),
@@ -341,17 +401,80 @@ fn shaped(test: &str) -> bool {
         && name.is_some_and(|name| !name.trim().is_empty())
 }
 
-/// Puts what's `said` on the line of the one miss at `at` in `ledger`. A
-/// fix goes only on a miss its owner wrote: a heard one closes on the
-/// landing pain-points finds, and the keeper's lines name their own.
+/// Puts what's `said` on the line of the one miss at `at` in `ledger`, as
+/// [`name_in_at`] does now.
 fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<String, Failure> {
+    name_in_at(ledger, at, said, crate::millis_now())
+}
+
+/// Whether `at` is a clock time, `HH:MM`, as an ask about a miss shows it.
+fn clock(at: &str) -> bool {
+    let bytes = at.as_bytes();
+    bytes.len() == 5 && bytes[2] == b':' && [0, 1, 3, 4].iter().all(|&i| bytes[i].is_ascii_digit())
+}
+
+/// The times of the misses in `before` at the clock time `at`, in the day
+/// before `now_ms`, as each line's own clock has it: the one an ask about
+/// it showed, as only that day's are asked of.
+fn at_the_clock(before: &str, at: &str, now_ms: i64) -> Vec<String> {
+    let since = now_ms - 24 * 3600 * 1000;
+    before
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter_map(|read| read["at"].as_str().map(str::to_owned))
+        .filter(|stamp| stamp.get(11..16) == Some(at))
+        .filter(|stamp| {
+            stamp
+                .parse::<jiff::Timestamp>()
+                .is_ok_and(|then| (since..=now_ms).contains(&then.as_millisecond()))
+        })
+        .collect()
+}
+
+/// Puts what's `said` on the line of the one miss at `at` in `ledger`: its
+/// time as its line has it, or, as an ask shows it, a clock time, when one
+/// miss alone of the day before `now_ms` is in that minute; two are
+/// refused, naming each, as is none. A fix goes only on a miss its owner
+/// wrote: a heard one closes on the landing pain-points finds, and the
+/// keeper's lines name their own.
+fn name_in_at<'a>(
+    ledger: &Path,
+    at: &str,
+    said: impl Into<Saying<'a>>,
+    now_ms: i64,
+) -> Result<String, Failure> {
     let said = said.into();
     changed_in(ledger, false, |before, name| {
+        let exact = before
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .any(|read| read["at"].as_str() == Some(at));
+        let stamp = if !exact && clock(at) {
+            let stamps = at_the_clock(before, at, now_ms);
+            let [stamp] = &stamps[..] else {
+                let what = if stamps.is_empty() {
+                    format!("no miss in {name} of the last day is at {at}")
+                } else {
+                    format!(
+                        "{} misses in {name} of the last day are at {at}: {}",
+                        stamps.len(),
+                        stamps.join(", ")
+                    )
+                };
+                let failed = Failure::new(Exit::NotFound, what);
+                return Err(failed.try_this("its time whole, as its line has it"));
+            };
+            stamp.clone()
+        } else {
+            at.to_owned()
+        };
+        let at = stamp.as_str();
         let mut found = 0;
         let mut heard = false;
         let mut already = false;
         let mut still = false;
         let mut beside: Option<bool> = None;
+        let mut unclosed = false;
         let mut lines: Vec<String> = before
             .lines()
             .map(|line| {
@@ -363,6 +486,9 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
                 }
                 found += 1;
                 heard = read["heard_by"] != owned::OWNER;
+                unclosed = matches!(said.said, Some(Said::Open { why, .. })
+                    if read["reopened"].as_str() != Some(why))
+                    && CLOSING.iter().all(|field| read.get(*field).is_none());
                 still = said.owner.is_some_and(|owner| {
                     read["owner"]
                         .as_str()
@@ -377,6 +503,13 @@ fn name_in<'a>(ledger: &Path, at: &str, said: impl Into<Saying<'a>>) -> Result<S
             let what = format!("{found} misses in {name} are at {at}, not one");
             let failed = Failure::new(Exit::NotFound, what);
             return Err(failed.try_this("its time as its line has it"));
+        }
+        // Nothing to take back, as for one closed on its landing, would
+        // write nothing and say it was opened.
+        if unclosed {
+            let what = format!("nothing said of the miss at {at} closes it, so none is taken back");
+            let failed = Failure::new(Exit::Usage, what);
+            return Err(failed.try_this("its time, if another miss was meant"));
         }
         if heard && said.fix.is_some() {
             let what = format!("the miss at {at} wasn't written by its owner, so it takes no fix");
@@ -903,6 +1036,136 @@ mod tests {
                 "{what}: the ledger was changed"
             );
         }
+    }
+
+    #[test]
+    fn a_miss_closed_in_error_opens_again_keeping_what_closed_it() {
+        // On 1 December a miss was said fixed before its owner said so,
+        // and only a hand could take it back.
+        let closed = format!(
+            "{{\"at\":\"{AT}\",\"owner\":\"8VBQXO\",\"fixed\":\"a strip\",\"fixed_at_ms\":5}}\n"
+        );
+        let path = ledger("opened", &closed);
+        let why = "closed before its owner said it was fixed";
+        let said = named(&flags(&path, &[("--open", why)])).expect("opened");
+        let line: Value =
+            serde_json::from_str(fs::read_to_string(&path).expect("the ledger").trim())
+                .expect("a line");
+        assert!(
+            line.get("fixed").is_none()
+                && line.get("fixed_at_ms").is_none()
+                && line["reopened"] == why
+                && line["reopened_at_ms"].is_i64()
+                && line["reopened_from"] == json!({"fixed": "a strip", "fixed_at_ms": 5})
+                && said.contains("is open again"),
+            "a miss opened again kept what closed it, or lost it: {line} ({said})"
+        );
+        // Opened again for the same reason, it is open already.
+        let again = named(&flags(&path, &[("--open", why)])).expect("opened again");
+        assert!(
+            again.contains("already"),
+            "an open miss read as opened anew: {again}"
+        );
+        // One nothing closed is refused, the ledger as it was.
+        let open = format!("{{\"at\":\"{AT}\",\"owner\":\"8VBQXO\"}}\n");
+        let path = ledger("unopened", &open);
+        let failed = named(&flags(&path, &[("--open", why)])).expect_err("opened an open miss");
+        assert!(
+            matches!(failed.exit, Exit::Usage)
+                && fs::read_to_string(&path).expect("the ledger") == open,
+            "a miss nothing closed was opened: {}",
+            failed.what
+        );
+        // Nor is it opened beside what would close it, or on two lines; a
+        // miss its owner wrote takes a fix, but not beside an opening.
+        let written = format!(
+            "{{\"at\":\"{AT}\",\"heard_by\":\"{}\",\"test\":\"core a b\"}}\n",
+            owned::OWNER
+        );
+        let path = ledger("opened-with-a-fix", &written);
+        let given = [("--open", why), ("--fix", "core #6470")];
+        let failed = named(&flags(&path, &given)).expect_err("opened with a fix");
+        assert!(
+            matches!(failed.exit, Exit::Usage)
+                && fs::read_to_string(&path).expect("the ledger") == written,
+            "a miss its owner wrote was opened with a fix: {}",
+            failed.what
+        );
+        for given in [
+            &[("--open", why), ("--none", "no pain")][..],
+            &[("--open", why), ("--fix", "core #6470")][..],
+            &[("--open", "a\nb")][..],
+        ] {
+            let path = ledger("opened-wrongly", &closed);
+            let failed = named(&flags(&path, given)).expect_err("opened wrongly");
+            assert!(
+                matches!(failed.exit, Exit::Usage)
+                    && fs::read_to_string(&path).expect("the ledger") == closed,
+                "{given:?} was taken: {}",
+                failed.what
+            );
+        }
+    }
+
+    #[test]
+    fn a_clock_time_names_the_one_miss_of_the_day_in_its_minute() {
+        // On 1 December an owner was refused `--miss 18:05`, the time the
+        // ask showed, as no line's time is a clock time alone.
+        let now_ms = "2026-12-01T20:00:00-05:00"
+            .parse::<jiff::Timestamp>()
+            .expect("a time")
+            .as_millisecond();
+        let line = |at: &str| format!("{{\"at\":\"{at}\",\"owner\":\"IKQ63G\"}}\n");
+        let (that, later, days_ago) = (
+            "2026-12-01T18:05:12-05:00",
+            "2026-12-01T18:08:00-05:00",
+            "2026-11-29T18:05:00-05:00",
+        );
+        let text = [days_ago, that, later].map(line).concat();
+        let path = ledger("clock", &text);
+        let why = Said::NoMiss {
+            why: "a new ruling, not a hurt",
+            at_ms: now_ms,
+        };
+        let said = name_in_at(&path, "18:05", why, now_ms).expect("named by its clock time");
+        let after = fs::read_to_string(&path).expect("the ledger");
+        let none: Vec<(&str, bool)> = after
+            .lines()
+            .map(|line| {
+                let read: Value = serde_json::from_str(line).expect("a line");
+                (
+                    if line.contains(that) { that } else { "other" },
+                    read.get("none").is_some(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            none,
+            [("other", false), (that, true), ("other", false)],
+            "a clock time named another miss than the day's one in its minute: {said}"
+        );
+        assert!(
+            said.contains(that),
+            "what it said didn't name the miss whole: {said}"
+        );
+        // Two of the day in one minute are each named, and none is taken.
+        let twice = format!("{text}{}", line("2026-12-01T18:05:40-05:00"));
+        let path = ledger("clock-twice", &twice);
+        let failed = name_in_at(&path, "18:05", why, now_ms).expect_err("took one of two");
+        assert!(
+            matches!(failed.exit, Exit::NotFound)
+                && failed.what.contains(that)
+                && failed.what.contains("18:05:40")
+                && !failed.what.contains(days_ago)
+                && fs::read_to_string(&path).expect("the ledger") == twice,
+            "two misses in one minute weren't refused naming each: {}",
+            failed.what
+        );
+        let failed = name_in_at(&path, "18:30", why, now_ms).expect_err("named none");
+        assert!(
+            matches!(failed.exit, Exit::NotFound),
+            "a clock time of no miss wasn't refused"
+        );
     }
 
     #[test]
