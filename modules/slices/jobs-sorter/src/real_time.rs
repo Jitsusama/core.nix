@@ -10,7 +10,7 @@
 use std::ffi::{c_int, c_ulong};
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Looked for on every fifth pass. Reading each thread's policy took 7 ms
 /// of CPU for 523 threads, 0.7% of a core at a pass a second; a fifth of
@@ -63,15 +63,21 @@ pub fn is_real_time(policy: u64) -> bool {
 
 /// Every process in a cgroup and in the cgroups below it.
 pub fn processes_under(dir: &Path) -> Vec<u32> {
-    let mut found: Vec<u32> = fs::read_to_string(dir.join("cgroup.procs"))
+    processes_in(dir).into_iter().map(|(pid, _)| pid).collect()
+}
+
+/// Every process in a cgroup and in the cgroups below it, each with the
+/// cgroup it was found in, which saves reading each one's /proc cgroup.
+pub fn processes_in(dir: &Path) -> Vec<(u32, PathBuf)> {
+    let mut found: Vec<(u32, PathBuf)> = fs::read_to_string(dir.join("cgroup.procs"))
         .unwrap_or_default()
         .lines()
-        .filter_map(|pid| pid.parse().ok())
+        .filter_map(|pid| Some((pid.parse().ok()?, dir.to_path_buf())))
         .collect();
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.filter_map(Result::ok) {
             if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                found.extend(processes_under(&entry.path()));
+                found.extend(processes_in(&entry.path()));
             }
         }
     }

@@ -119,6 +119,7 @@ mod hosts;
 mod joins;
 mod keep;
 mod kitty;
+mod known;
 mod low;
 mod oom;
 mod own;
@@ -3732,6 +3733,9 @@ struct Doorway {
     /// What of the ceiling's own reads couldn't be read when last looked
     /// at, so the ceiling standing still, or not rising, is said once.
     ceiling_read: CeilingRead,
+    /// What was read of each process under the door at the last look
+    /// (src/known.rs).
+    known: known::Known,
 }
 
 /// How the ceiling's own reads went at the last look.
@@ -3757,6 +3761,7 @@ impl Doorway {
             unstalled: false,
             unspared: false,
             ceiling_read: CeilingRead::Whole,
+            known: known::Known::default(),
         }
     }
 }
@@ -4045,18 +4050,15 @@ fn watch_door(doorway: &mut Doorway, root: &Path, cgroup: Option<&str>, uptime: 
         calling: doorway.calls.as_mut().is_some_and(|calls| calls.on(now)),
         stalled: stalled.unwrap_or(0.0),
     };
-    let read: Vec<(u32, u64, String, PathBuf)> = real_time::processes_under(&cgroup)
-        .into_iter()
-        .filter_map(|pid| {
-            let stat = parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?;
+    let read = doorway.known.look(
+        real_time::processes_in(&cgroup),
+        uptime,
+        |pid| Some(parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?.start),
+        |pid| {
             let words = fs::read(format!("/proc/{pid}/cmdline")).ok()?;
-            let words = String::from_utf8_lossy(&words).replace('\0', " ");
-            let own = fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
-            let path = own.lines().find_map(|line| line.strip_prefix("0::"))?;
-            let scope = Path::new(CGROUPS).join(path.trim_start_matches('/'));
-            Some((pid, stat.start, words, scope))
-        })
-        .collect();
+            Some(String::from_utf8_lossy(&words).replace('\0', " "))
+        },
+    );
     let blocking = door::blocking(&fs::read_to_string("/proc/locks").unwrap_or_default());
     let coming: Vec<door::Coming> = read
         .iter()
