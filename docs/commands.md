@@ -344,7 +344,8 @@ command's own, with a name given as what it's called, as `ENTRY`. A word
 mistyped above a marked level is the command's own to say back, but where
 the nearest word names that level, or one that holds it, what was typed
 around it was most likely meant for it, so that's left unsaid too, as is a
-line holding an option that a marked level takes, wherever it was typed.
+line holding an option that a marked level takes, wherever it was typed,
+or one no level knows, which may be that option mistyped.
 
 Before, the nearest wasn't offered, and an option's refusal, its first
 line cut here, named a command he hadn't typed; `repos frobnicate` took

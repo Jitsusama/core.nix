@@ -267,7 +267,9 @@ fn hands_any_on(help: &Help) -> bool {
 }
 
 /// Whether the words before `--` hold an option that a level whose words
-/// are unsaid takes, wherever in the line it was typed.
+/// are unsaid takes, wherever in the line it was typed, or, in a tree
+/// with such a level, one no level knows, which may be that option
+/// mistyped with its reason beside it.
 fn names_unsaid_option(root: &Help, args: &[String]) -> bool {
     let mut levels = vec![(root, !root.says_words)];
     let mut flags = Vec::new();
@@ -280,9 +282,12 @@ fn names_unsaid_option(root: &Help, args: &[String]) -> bool {
         let subs = help.subs.iter();
         levels.extend(subs.map(|sub| (sub, unsaid || !sub.says_words)));
     }
-    args.iter()
-        .take_while(|arg| *arg != "--")
-        .any(|arg| flags.contains(&arg.split('=').next().unwrap_or(arg)))
+    let marked = root.keeps_any_unsaid();
+    args.iter().take_while(|arg| *arg != "--").any(|arg| {
+        let name = arg.split('=').next().unwrap_or(arg);
+        let option = name.len() > 1 && name.starts_with('-');
+        flags.contains(&name) || (marked && option && !knows_flag(root, name))
+    })
 }
 
 /// The failure for a word no subcommand at its level answers to: the
@@ -931,6 +936,15 @@ mod tests {
             Some("asks list --help"),
             "a marked level's option was said back beside an unmarked command"
         );
+        // One no level knows may be that option mistyped.
+        for line in ["lits --wyh Hidden", "--wyh=Hidden lits", "lits -y Hidden"] {
+            let failure = walk(&help, &words(line)).expect_err("no such command");
+            let said = format!("{failure:?}");
+            assert!(
+                failure.then.as_deref() == Some("asks list --help") && !said.contains("Hidden"),
+                "{line} had a mistyped option's reason said back: {said}"
+            );
+        }
         let failure = walk(&help, &words("vualt show Hidden --why To")).expect_err("no such");
         assert_eq!(
             (failure.what.as_str(), failure.then.as_deref()),
