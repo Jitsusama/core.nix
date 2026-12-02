@@ -1490,6 +1490,32 @@ mod tests {
             .expect("a line cut short is written");
     }
 
+    // #579's round (F6): the journal's test built its doubts by hand, so
+    // nothing pinned that reading a book cut short says its doubt, nor
+    // that a read finding the same doubt says nothing more.
+    #[test]
+    fn a_book_read_cut_short_says_its_doubt_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = dir.path().join("made.jsonl");
+        let book = Book::at(path.clone()).of_realm("work");
+        let soon = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let wren = made_at("wren", "p2", soon);
+        let whole = serde_json::to_string(&json!({ "at": soon, "made": wren })).expect("a line");
+        let named = whole
+            .find(r#","place""#)
+            .expect("its place follows its name");
+        cut_short(&path, &whole[..named + 4]);
+        let doubt = book.ends().doubt;
+        book.made(&made_at("tern", "p1", soon))
+            .expect("another make is kept");
+        assert_eq!(book.ends().doubt, doubt, "the same doubt, read again");
+        assert_eq!(
+            crate::lines::said(),
+            [book.doubt_said(None, &doubt).expect("a doubt's line")],
+            "said once, as the journal's line says it"
+        );
+    }
+
     #[test]
     fn a_make_cut_short_doubts_only_the_machine_it_still_names() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1720,6 +1746,16 @@ mod tests {
         assert!(
             way_out.contains(r#"("wren\nmade: tern" at "p2 and at p9" and at "p\u{202e}3")"#),
             "each place quoted, its direction mark escaped: {way_out}"
+        );
+        // #703's second round (C): the pieces alone don't pin the line
+        // the journal says, so the whole of it is held too.
+        let book = Book::at("/kept/made.jsonl".into());
+        assert_eq!(
+            book.doubt_said(None, &doubt).as_deref(),
+            Some(
+                r#"/kept/made.jsonl can't say when every machine made ends, as a line cut short may hide a make of "wren\nmade: tern", so no paid machine in doubt is carried to till its end is known; a whole make of each again, or its release where it was made ("wren\nmade: tern" at "p2 and at p9" and at "p\u{202e}3"), ends the doubt, as does mending the line cut short"#
+            ),
+            "the line said, one line, each name quoted where it stands"
         );
     }
 

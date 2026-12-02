@@ -517,8 +517,9 @@ impl Settler {
             .env("MYCELIUM_REALM", &self.settles.realm)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            // What it says beside its lines goes to the node's own log.
-            .stderr(Stdio::inherit())
+            // What it says beside its lines goes to the node's own log,
+            // through its writer, which escapes what it quotes.
+            .stderr(Stdio::piped())
             .spawn();
         // What asked nothing keeps no line, so a node started afresh asks
         // again once pi-carry runs and settles.
@@ -533,6 +534,23 @@ impl Settler {
                 return None;
             }
         };
+        if let Some(beside) = asked.stderr.take() {
+            // Settles run at once, so each line names its session.
+            let session = carry.said("session").to_owned();
+            // Read to its end on a thread of its own, so a full pipe
+            // never stops pi-carry, and nothing waits on it.
+            thread::spawn(move || {
+                let said = said_beside(beside, |line| {
+                    said!("{PI_CARRY} settle of {session} says: {line}");
+                });
+                if let Err(error) = said {
+                    said!(
+                        "{PI_CARRY} settle of {session}: what it says beside couldn't be read \
+                         on, so the rest goes unsaid: {error}"
+                    );
+                }
+            });
+        }
         let out = asked.stdout.take();
         let (told, said) = mpsc::channel();
         thread::spawn(move || {
@@ -661,10 +679,68 @@ impl Settler {
     }
 }
 
+/// The most of one line said beside an answer that is kept, in bytes, so
+/// a line that never ends can't grow the node.
+const BESIDE_MOST: u64 = 4096;
+
+/// Hands `say` each line read from `beside`, what a program writes beside
+/// its answer, without its newline, kept to its first [`BESIDE_MOST`]
+/// bytes, read as UTF-8 at worst, to its end. After a read that fails it
+/// says nothing more but still reads on to the end, so the program never
+/// meets a closed pipe while it runs.
+fn said_beside(beside: impl Read, mut say: impl FnMut(&str)) -> io::Result<()> {
+    use io::BufRead as _;
+    let mut beside = io::BufReader::new(beside);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        let read = match (&mut beside).take(BESIDE_MOST).read_until(b'\n', &mut line) {
+            Ok(read) => read,
+            Err(error) => return Err(drained(&mut beside, error)),
+        };
+        if read == 0 {
+            return Ok(());
+        }
+        let ended = line.last() == Some(&b'\n');
+        if ended {
+            line.pop();
+        }
+        say(&String::from_utf8_lossy(&line));
+        if !ended && let Err(error) = skipped_past_its_end(&mut beside) {
+            return Err(drained(&mut beside, error));
+        }
+    }
+}
+
+/// `error`, once `beside` is read to its end unsaid, so what writes to it
+/// never meets a closed pipe; a reader that fails again ends it there.
+fn drained(beside: &mut impl Read, error: io::Error) -> io::Error {
+    let _ = io::copy(beside, &mut io::sink());
+    error
+}
+
+/// Reads past the rest of a line cut short, through its newline or to
+/// the end.
+fn skipped_past_its_end(beside: &mut impl io::BufRead) -> io::Result<()> {
+    loop {
+        let read = beside.fill_buf()?;
+        if read.is_empty() {
+            return Ok(());
+        }
+        if let Some(end) = read.iter().position(|&byte| byte == b'\n') {
+            beside.consume(end + 1);
+            return Ok(());
+        }
+        let all = read.len();
+        beside.consume(all);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
     use std::fs;
+    use std::io::{self, Read};
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, mpsc};
     use std::time::Duration;
@@ -673,12 +749,103 @@ mod tests {
 
     use super::{
         ANSWERS_WITHIN, FADES_AFTER, Fading, LOOKED_FOR, Outcome, Settler, Settles, came_back, due,
-        fade, fading, judged, newest_each, stands_at, telling, to_look_at,
+        fade, fading, judged, newest_each, said_beside, stands_at, telling, to_look_at,
     };
     use crate::carry::kept::{Kept, State};
 
     /// How long a test waits on a settling before it fails.
     const PATIENCE: Duration = Duration::from_secs(30);
+
+    // #711's round (E): pi-carry's stderr went to the node's log as it
+    // wrote it, so a quest or a session it quoted could start a line of
+    // its own there. Each line it says is now handed on whole, to be said
+    // through the log's writer, which escapes it.
+    #[test]
+    fn each_line_pi_carry_says_beside_is_handed_on_whole() {
+        let beside: &[u8] = b"from ter\xe2\x80\xaen\rwren\nlast, unended\xff";
+        let mut heard = Vec::new();
+        said_beside(beside, |line| heard.push(line.to_owned())).expect("read to its end");
+        assert_eq!(
+            heard,
+            ["from ter\u{202e}n\rwren", "last, unended\u{fffd}"],
+            "a line each, its controls left for the writer to escape"
+        );
+    }
+
+    // #714's round (D): a line pi-carry never ended grew the node without
+    // bound, while the crate's other readers of a far side cap theirs.
+    #[test]
+    fn a_line_said_beside_is_kept_to_its_most() {
+        let most = usize::try_from(super::BESIDE_MOST).expect("a size");
+        let beside = format!("{}tail\nnext\n", "x".repeat(most));
+        let mut heard = Vec::new();
+        said_beside(beside.as_bytes(), |line| heard.push(line.to_owned()))
+            .expect("read to its end");
+        assert_eq!(
+            heard,
+            ["x".repeat(most), "next".to_owned()],
+            "cut, then the next whole"
+        );
+    }
+
+    // #714's second round (A): a read that failed ended the reading and
+    // dropped the pipe, so pi-carry, still settling, could meet a closed
+    // pipe at its next line and end part way.
+    // #714's third round (B): nothing more is said after it, either;
+    // and (C) what failed is handed back, so the log can say so.
+    #[test]
+    fn a_failed_read_beside_reads_on_to_the_end() {
+        let mut beside = Failing::after(b"");
+        let mut heard = Vec::new();
+        let failed = said_beside(&mut beside, |line| heard.push(line.to_owned()));
+        assert!(beside.rest.is_empty(), "read to its end");
+        assert!(heard.is_empty(), "said nothing more: {heard:?}");
+        let failed = failed.expect_err("what failed");
+        assert_eq!(failed.to_string(), "a failed read");
+    }
+
+    // #714's third round (A): a read that failed while reading past a
+    // line cut short still ended the reading and dropped the pipe.
+    #[test]
+    fn a_failed_read_past_a_long_line_reads_on_to_the_end() {
+        let most = usize::try_from(super::BESIDE_MOST).expect("a size");
+        let long = vec![b'x'; most + 100];
+        let mut beside = Failing::after(&long);
+        let mut heard = Vec::new();
+        let _ = said_beside(&mut beside, |line| heard.push(line.len()));
+        assert!(beside.rest.is_empty(), "read to its end");
+        assert_eq!(heard, [most], "its first part said alone");
+    }
+
+    /// A pipe that gives `before`, then fails once, then gives the rest.
+    struct Failing<'a> {
+        before: &'a [u8],
+        failed: bool,
+        rest: &'a [u8],
+    }
+
+    impl<'a> Failing<'a> {
+        fn after(before: &'a [u8]) -> Self {
+            Self {
+                before,
+                failed: false,
+                rest: b"more\nand more\n",
+            }
+        }
+    }
+
+    impl Read for Failing<'_> {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            if !self.before.is_empty() {
+                return self.before.read(into);
+            }
+            if !self.failed {
+                self.failed = true;
+                return Err(io::Error::other("a failed read"));
+            }
+            self.rest.read(into)
+        }
+    }
 
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
     fn carried(hours: i64) -> Kept {

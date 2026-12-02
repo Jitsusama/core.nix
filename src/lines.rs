@@ -273,17 +273,27 @@ mod tests {
     /// Many lines quote what another machine, a provider or a worker
     /// said, so each goes through this module's writer, which escapes it:
     /// none written to stderr another way can draw a line of its own.
-    /// main.rs is a crate of its own, and this module is the writer.
+    /// main.rs is a crate of its own, and this module is the writer. A
+    /// child handed our stderr by name, `Stdio::inherit`, writes there raw
+    /// too, so that fails as well, but for the holder's own line in
+    /// hold/start.rs, whose child is this crate and says its lines
+    /// through here. A child whose stderr is never set inherits it
+    /// unnamed, which this doesn't catch.
     #[test]
     fn no_line_outside_the_tests_reaches_stderr_but_through_here() {
-        let ways = ["eprintln!", "eprint!", "dbg!", "stderr()"];
+        let ways = ["eprintln!", "eprint!", "dbg!", "stderr()", "Stdio::inherit"];
+        let holder = std::path::Path::new("src/hold/start.rs");
         let raw: Vec<String> = sources_before_their_tests()
             .iter()
             .flat_map(|(path, text)| {
+                let own = path.ends_with(holder);
                 text.lines()
                     .enumerate()
                     .filter(|(_, line)| !line.trim_start().starts_with("//"))
-                    .filter(|(_, line)| ways.iter().any(|way| line.contains(way)))
+                    .filter(move |(_, line)| {
+                        ways.iter().any(|way| line.contains(way))
+                            && !(own && line.trim() == "Stdio::inherit()")
+                    })
                     .map(|(at, line)| format!("{}:{}: {}", path.display(), at + 1, line.trim()))
                     .collect::<Vec<_>>()
             })
