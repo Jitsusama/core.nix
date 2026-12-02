@@ -162,8 +162,8 @@ pub(super) fn gone_notice(gone: &[&Tell]) -> Notice {
     let body = match gone {
         [one] => one.notice(),
         many => format!(
-            "This machine's links are down to {}. Whether each still runs isn't known, and \
-             their work waits until each link is back.",
+            "Links from here are down to {}. Whether each still runs isn't known, and their \
+             work waits until each link is back.",
             listed(many)
         ),
     };
@@ -188,7 +188,8 @@ pub(super) fn back_notice(back: &[&Tell], still: &[String], id: u32) -> Notice {
         (back, still) => (
             titled(still.iter().map(String::as_str)),
             format!(
-                "Back: {}. Still can't be reached: {}, and their work waits until they're back.",
+                "Back: {}. Links from here still down: {}, and their work waits until each is \
+                 back.",
                 listed(back),
                 still.join(", ")
             ),

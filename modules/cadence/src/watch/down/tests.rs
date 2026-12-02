@@ -539,8 +539,8 @@ fn a_going_down_is_told_to_joel_the_orchestrator_and_its_owner_each_once() {
     assert_eq!(
         notices.take(),
         [
-            "critical yonder: This machine's link to it has been down for 10 min, and whether \
-             it still runs isn't known. When last read ready a session on it was busy. Their \
+            "critical yonder: The link from here to it has been down for 10 min, and whether \
+             it still runs isn't known. When last read ready a session on it was busy. Its \
              work waits until the link is back."
         ],
         "Joel's notice wasn't as written"

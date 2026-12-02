@@ -182,7 +182,7 @@ fn machines_back_replace_their_shared_notice_naming_any_still_down() {
             && notice
                 .body
                 .contains("alpha after 20 min, beta after 20 min")
-            && notice.body.contains("Still can't be reached: gamma"),
+            && notice.body.contains("Links from here still down: gamma"),
         "the shared notice wasn't kept critical for the machine still down: {notice:?}"
     );
     assert_eq!(

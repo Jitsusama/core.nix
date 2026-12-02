@@ -320,7 +320,9 @@ fn merged(seen: &[Seen]) -> BTreeMap<&str, (Seen, BTreeSet<String>)> {
             (Some(false), Some(false)) => Some(false),
             _ => None,
         };
-        let held = Held::either(kept.held, one.held);
+        // What it held is said only where whether it's busy is, so a realm
+        // that didn't say can't leave a busy machine told as holding none.
+        let held = working.and(Held::either(kept.held, one.held));
         if rank(one.reading) > rank(kept.reading) {
             *kept = one.clone();
         }
@@ -530,8 +532,8 @@ impl Tell {
     pub fn notice(&self) -> String {
         match self {
             Self::Down { minutes, held, .. } => format!(
-                "This machine's link to it has been down for {minutes} min, and whether it still \
-                 runs isn't known. {} Their work waits until the link is back.",
+                "The link from here to it has been down for {minutes} min, and whether it still \
+                 runs isn't known. {} Its work waits until the link is back.",
                 holding(*held)
             ),
             Self::Back {
