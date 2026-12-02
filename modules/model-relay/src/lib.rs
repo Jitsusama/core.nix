@@ -2637,21 +2637,25 @@ impl Relay {
             return NotCarried::Answered(Box::new(said));
         };
         if lends && matches!(why, Unreachable::Unfit) {
-            return self.unfit_again();
+            return self.unfit_again(first);
         }
         self.not_sent_again(was, first, direct, lends)
     }
 
-    /// What the lend is answered for a request reset that met an origin it
-    /// can't carry to on its way again: a 502 now, since alone it would meet
-    /// the same, counted as a reset request that failed.
-    fn unfit_again(&self) -> NotCarried {
+    /// What the lend is answered for a request `first` lost that met an
+    /// origin it can't carry to on its way again: a 502 now, since alone it
+    /// would meet the same, counted as a failed one, and a reset one unless
+    /// its pings lost it.
+    fn unfit_again(&self, first: FirstLost) -> NotCarried {
         self.counts.failed.fetch_add(1, Ordering::Relaxed);
-        self.counts.reset.fetch_add(1, Ordering::Relaxed);
+        if first.counts_as_reset() {
+            self.counts.reset.fetch_add(1, Ordering::Relaxed);
+        }
         // Said as the lend's other 502s are, so cadence counts it with them.
         eprintln!(
-            "model-relay: the lend's request was reset and no connection fit to carry it \
-             again, so it's answered 502"
+            "model-relay: the lend's request was {} and no connection fit to carry it \
+             again, so it's answered 502",
+            first.said()
         );
         NotCarried::Answered(Box::new(Unreachable::Unfit.said_to_the_lend()))
     }

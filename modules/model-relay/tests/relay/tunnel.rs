@@ -231,7 +231,7 @@ async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
     let tls = tls();
     let origin = draining_origin(Drains::FirstGoesDeaf, tls.clone()).await;
     let host = origin.address.to_string();
-    let relay = Relay::start_with(
+    let mut relay = Relay::start_with(
         &format!("https://{host}"),
         &tls.roots,
         1,
@@ -239,12 +239,22 @@ async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
     );
 
     let got = ask(&relay.socket, request(&host, "/echo", b"hello")).await;
+    // Stopped with nothing in hand, it says its last counts as it leaves.
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
 
     let said = relay.said();
     assert_eq!(
         got.status,
         StatusCode::OK,
         "a request lost to an unanswered ping wasn't answered once more: {said}"
+    );
+    assert!(
+        left.is_some()
+            && said.contains(
+                "0 failed, 0 of them reset or left out; 1 reset, left out or lost and sent again;"
+            ),
+        "a request lost to its pings and answered again wasn't counted sent again: {said}"
     );
     assert!(
         said.contains("connection 0.0 stopped answering its pings beneath a request")
