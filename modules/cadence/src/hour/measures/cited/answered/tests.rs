@@ -149,6 +149,146 @@ fn an_answer_names_two_of_the_questions_names_or_its_only_one() {
 }
 
 #[test]
+fn a_questions_only_name_answers_it_only_beside_a_word_of_what_it_asks() {
+    // On 1 December the hour counted the orchestrator's "3. Is IPv6
+    // delivered on request?" answered by a cell's firewall rules, whose
+    // one word in common with it was IPv6.
+    let firewall = heard(
+        "BE5699FB",
+        4 * 3600,
+        "finding",
+        "bf047d76",
+        "Piece 2 pushed: DNAT/SNAT pod address<->guest 169.254.88.2, drops IPv6, a forged \
+         MAC or source (counter forged).",
+    );
+    let m = answered(
+        &said("3. Is IPv6 delivered on request?"),
+        &[firewall],
+        "WCJQSG",
+    );
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a message naming the question's only name, about something else, answered it"
+    );
+    let rebase = heard(
+        "80ECO2",
+        600,
+        "fyi",
+        "aaaa0006",
+        "core.nix#7485 needs a rebase.",
+    );
+    let m = answered(&said("Has #7485 landed yet?"), &[rebase], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a change's rebase answered whether it landed"
+    );
+    let unsure = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa0007",
+        "S5O7Z5: which of these is it?",
+    );
+    let m = answered(&said("Which room is S5O7Z5 in?"), &[unsure], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a word any message holds answered what a question asks"
+    );
+    // Nor are the words that frame an ask, whatever it asks.
+    let framed = [
+        (
+            "Can you please look at #7485?",
+            "#7485: please rebase onto main.",
+        ),
+        (
+            "Is #7485 already in, do you think?",
+            "I think #7485 already needs a rebase.",
+        ),
+        (
+            "Shall I take #7485 ahead?",
+            "Shall I go ahead and rebase #7485?",
+        ),
+    ];
+    for (question, said_before) in framed {
+        let framing = heard("80ECO2", 600, "fyi", "aaaa000b", said_before);
+        let m = answered(&said(question), &[framing], "WCJQSG");
+        assert_eq!(
+            m.behind,
+            Vec::<String>::new(),
+            "a word framing the ask answered {question:?}"
+        );
+    }
+    // A name's own letters are no word of what is asked, or any message
+    // naming it would bring one.
+    let gone = heard("9R6RA6", 600, "fyi", "aaaa0008", "fresh4 is gone.");
+    let m = answered(&said("Is fresh4 reachable?"), &[gone], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a name's own letters answered what a question asks"
+    );
+    // Nor are the letters joined to it, as an address's.
+    let dotted = heard("9R6RA6", 600, "fyi", "aaaa000a", "fresh4.local is gone.");
+    let m = answered(&said("Is fresh4.local reachable?"), &[dotted], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "the letters joined to a name answered what a question asks"
+    );
+    let back = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa0009",
+        "fresh4 is reachable again.",
+    );
+    let m = answered(&said("Is fresh4 reachable?"), &[back], "WCJQSG");
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a message naming the name and what is asked didn't answer it"
+    );
+}
+
+#[test]
+fn a_word_of_what_a_question_asks_has_five_letters_or_more() {
+    // "will" is too short to say what is asked.
+    let short = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa000c",
+        "joel4 will need a rebuild.",
+    );
+    let m = answered(&said("Will joel4 boot?"), &[short], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a word of four letters answered what a question asks"
+    );
+}
+
+#[test]
+fn a_question_naming_two_things_needs_no_word_of_what_it_asks() {
+    let both = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa000d",
+        "joel4 and fresh4 are gone.",
+    );
+    let m = answered(&said(ASKED), &[both], "WCJQSG");
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a message naming both of a question's names didn't answer it"
+    );
+}
+
+#[test]
 fn a_line_asking_nothing_or_naming_nothing_is_no_question_here() {
     let told = said("joel4 and fresh4 are gone.\nShall I go ahead?");
     let m = answered(&told, &[machines_gone(53)], "WCJQSG");
