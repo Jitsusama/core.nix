@@ -2337,6 +2337,10 @@ async fn linking(
     }
 }
 
+/// Says, whole, that a machine is stopped since the time given, on its
+/// provider's words, as [`Keeping`] keeps it.
+type Stops = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
+
 /// Where a machine made from an offer is kept: the book of what was made
 /// and let go, its leaving from the realm's machines once let go, and
 /// its booking, taken away then, so no start is held to a machine that
@@ -2348,7 +2352,7 @@ struct Keeping {
     leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
-    stops: Box<dyn FnOnce(jiff::Timestamp, &str) + Send>,
+    stops: Stops,
     unbook: Box<dyn FnOnce() + Send>,
     /// How it is used now, so a room made for agents is let go once it
     /// has stood empty a while ([`demand::emptied`]).
@@ -16765,7 +16769,7 @@ esac
         let (mut client, _) = Speaking::hello(&socket).await;
         client.ask(json!({"id": 2, "ask": "health"})).await;
         let health = client.next().await;
-        let wrens: Vec<&serde_json::Value> = health["sources"]
+        let wrens: Vec<&Value> = health["sources"]
             .as_array()
             .expect("its sources")
             .iter()
