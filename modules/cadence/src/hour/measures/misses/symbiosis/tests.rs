@@ -852,8 +852,67 @@ fn a_none_said_before_the_role_moved_closes_after_the_outgoing_orchestrators_las
     let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
     assert_eq!(
         (found.len(), hour.orchestrators.past.get("OUT001").copied()),
-        (0, Some(NOW * 1000)),
+        (0, Some(NOW * 1000 - 1)),
         "a None the outgoing orchestrator said before the handoff closed nothing"
+    );
+}
+
+#[test]
+fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    // OUT001 sorts after IN0001, so a tie between them is broken its way.
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [("OUT001".to_owned(), (NOW - 7_200) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    put(&messages, &first, 5_400);
+    let handoff = read(&messages, NOW - 3_600, &kept, Some("IN0001")).expect("the handoff");
+    // Said once the role had moved, it closes nothing.
+    let late = answer(1_800, "OUT001", "OUT001: None: superseded", &first);
+    put(&messages, &late, 1_800);
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let look = read(&messages, NOW, &kept, None).expect("a look");
+    assert_eq!(
+        (
+            handoff.orchestrators.now.as_str(),
+            found.len(),
+            hour.orchestrators.past.get("OUT001").copied(),
+            look.orchestrators.now.as_str()
+        ),
+        ("IN0001", 1, Some((NOW - 3_600) * 1000 - 1), "IN0001"),
+        "the outgoing orchestrator kept the role past the handoff, so a None it said after \
+         closed its finding"
+    );
+}
+
+#[test]
+fn an_orchestrator_tied_for_the_latest_takes_no_handoff() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [
+            ("IN0001".to_owned(), (NOW - 3_600) * 1000),
+            ("OUT001".to_owned(), (NOW - 3_600) * 1000),
+        ]
+        .into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("a reading");
+    assert_eq!(
+        hour.orchestrators.past.get("OUT001").copied(),
+        Some((NOW - 3_600) * 1000),
+        "an orchestrator tied with the one holding the role was handed it again"
     );
 }
 
@@ -870,7 +929,13 @@ fn an_orchestrator_is_remembered_while_a_none_it_said_is_kept() {
     let old = Kept {
         v: VERSION,
         posted: vec![first, none, seen],
-        orchestrators: [("OLD003".to_owned(), (NOW - KEPT_FOR - 400) * 1000)].into(),
+        // P9R1KI holds the role already, so no handoff stamps OLD003 anew:
+        // only the thread keeps it.
+        orchestrators: [
+            ("OLD003".to_owned(), (NOW - KEPT_FOR - 400) * 1000),
+            ("P9R1KI".to_owned(), (NOW - 3_600) * 1000),
+        ]
+        .into(),
         ..Kept::default()
     };
     std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");

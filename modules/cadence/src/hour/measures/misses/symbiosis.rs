@@ -537,13 +537,17 @@ fn read(
     if let Some(address) = orchestrator {
         // The one before held the role until the first hour run under
         // another, so what it said since its own last hour still counts.
-        let before = past
+        // It is held just short of now, so the two never tie and the role
+        // moves only once; one already the latest takes no handoff.
+        let latest = past
             .iter()
             .max_by_key(|(_, last)| **last)
-            .map(|(was, _)| was.clone())
-            .filter(|was| was != address);
-        if let Some(before) = before {
-            past.insert(before, now_ms);
+            .map(|(was, last)| (was.clone(), *last));
+        if let Some((before, last)) = latest {
+            let holds = past.get(address).is_some_and(|&mine| mine >= last);
+            if !holds {
+                past.insert(before, now_ms - 1);
+            }
         }
         past.insert(address.to_owned(), now_ms);
     }
