@@ -318,22 +318,18 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     let presence = session.presence();
     let said = |path| text(presence, path);
     let id = said("/session");
-    let quest = if said("/quest").is_empty() {
-        said("/questInfo/id")
-    } else {
-        said("/quest")
-    };
+    // The quest it has loaded, read as everything else reads it.
+    let quest = session.quest();
     let needs = if quest.is_empty() {
         Vec::new()
     } else {
         (known.needs)(quest)
     };
     let collection = known.spend.filter(|_| !known.sharing);
-    let owned = session.quest();
     let family = collection
         .and_then(|collection| collection.get("families"))
-        .and_then(|families| families.get(owned))
-        .filter(|_| orchestrates && !owned.is_empty());
+        .and_then(|families| families.get(quest))
+        .filter(|_| orchestrates && !quest.is_empty());
     let spent = family.map_or_else(
         || text(collection, &format!("/sessions/{id}")).to_owned(),
         |family| {

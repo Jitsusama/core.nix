@@ -212,6 +212,10 @@ fn reads_a_name_holding_spaces_and_brackets() {
 fn says_only_values_in_the_harness_shape() {
     assert!(quest_shaped(QUEST_ID), "{QUEST_ID} should read as a quest");
     assert!(
+        quest_shaped("H6EDLC"),
+        "a quest minted bare should read as one"
+    );
+    assert!(
         session_shaped(SESSION_ID),
         "{SESSION_ID} should read as a session"
     );
@@ -221,6 +225,9 @@ fn says_only_values_in_the_harness_shape() {
         "QEST-20261110-h6edlc",
         "QEST-20261110-H6EDLC\n",
         "",
+        "h6edlc",
+        "H6EDL",
+        "PLAN-20261110-H6EDLC",
     ] {
         assert!(!quest_shaped(words), "{words:?} read as a quest");
     }

@@ -259,7 +259,7 @@ QtObject {
                 []).address, "OOOOOO");
         expect("on a quest minted bare, where a look names it",
             Looks.cellFor({ cell: "GGGGGG", quest: "F0BKO3" }, cells, [{ address: "OOOOOO",
-                presence: { owns: ["CORE01", "F0BKO3"], quest: "F0BKO3" } }], []).address,
+                presence: { owns: ["CORE01"], quest: "F0BKO3" } }], []).address,
             "OOOOOO");
         expect("its questInfo's before an older quest, never one it owns",
             Looks.questOf({ presence: { owns: ["QEST-2-BBBBBB"],

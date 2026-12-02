@@ -10,7 +10,17 @@ fn a_quest_names_a_folder_and_nothing_more() {
         plain_quest("QEST-20261115-ABC123"),
         "a quest's id was refused"
     );
-    for odd in ["QEST-20261115-ABC12/", "../QEST", "QEST-2026111-ABC123", ""] {
+    assert!(plain_quest("F0BKO3"), "a quest minted bare was refused");
+    for odd in [
+        "QEST-20261115-ABC12/",
+        "../QEST",
+        "QEST-2026111-ABC123",
+        "",
+        "f0bko3",
+        "F0BKO",
+        "PLAN-20261115-ABC123",
+        "..",
+    ] {
         assert!(!plain_quest(odd), "{odd:?} was taken for a quest");
     }
     assert_eq!(
