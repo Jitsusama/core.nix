@@ -7393,7 +7393,10 @@ fn a_lane_kept_for_runs_naming_it_takes_none_of_the_spill() {
 // On 6 November each fresh VM builder's first tests took 65 to 80 minutes
 // building the desktop for themselves, against 2 to 12 once warm, so while
 // a warm VM builder stands, none goes to one that's cold: one warming, or
-// one not yet asked, which is asked for once the warm ones' room runs out.
+// one not yet asked, which is asked for once the warm ones' room runs
+// out, and so that a whole builder's room stands free ahead of the next
+// run, since on 1 December VM runs waited a median of 106 to 168 s a lane
+// for one to be made.
 #[test]
 fn vm_tests_go_to_a_warm_vm_builder_while_one_stands() {
     let rig = TwoVm::new();
@@ -7408,10 +7411,12 @@ fn vm_tests_go_to_a_warm_vm_builder_while_one_stands() {
     assert_eq!(tests_on(&built, "nix-offload-vm"), 8, "{built:?} {said}");
     assert_eq!(tests_on(&built, "nix-offload-vm-more"), 0, "{built:?}");
     assert!(said.contains("so VM tests go to the warm one"), "{said}");
-    assert!(
-        !wants_of(&rig.third).exists(),
-        "the warming one is room enough to come: {said}"
+    assert_eq!(
+        fs::read_dir(wants_of(&rig.third)).unwrap().count(),
+        1,
+        "the warming one takes the two past, so the third stands ahead: {said}"
     );
+    fs::remove_dir_all(wants_of(&rig.third)).unwrap();
 
     let (built, said) = rig.sent(14);
     assert_eq!(tests_on(&built, "nix-offload-vm"), 14, "{built:?} {said}");
@@ -7423,6 +7428,7 @@ fn vm_tests_go_to_a_warm_vm_builder_while_one_stands() {
     );
 
     fs::remove_file(&warming).unwrap();
+    fs::remove_dir_all(wants_of(&rig.third)).unwrap();
     let (built, said) = rig.sent(8);
     assert_eq!(tests_on(&built, "nix-offload-vm"), 6, "{built:?} {said}");
     assert_eq!(
@@ -7431,9 +7437,18 @@ fn vm_tests_go_to_a_warm_vm_builder_while_one_stands() {
         "warm now: {built:?}"
     );
     assert!(
-        !said.contains("warm one"),
-        "a lender with no builder on its way says nothing: {said}"
+        said.contains("and 1 more is asked for"),
+        "with less than a builder's room left, the third stands ahead: {said}"
     );
+    fs::remove_dir_all(wants_of(&rig.third)).unwrap();
+
+    let (built, said) = rig.sent(2);
+    assert_eq!(tests_on(&built, "nix-offload-vm"), 2, "{built:?} {said}");
+    assert!(
+        !said.contains("warm one"),
+        "with a builder's room free, nothing more is asked or said: {said}"
+    );
+    assert!(!wants_of(&rig.third).exists(), "{said}");
 }
 
 // A run sent where others wait for room goes only after them, so those

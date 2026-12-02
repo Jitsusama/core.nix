@@ -5805,10 +5805,21 @@ static HELD_WANTS: std::sync::Mutex<Vec<Want>> = std::sync::Mutex::new(Vec::new(
 
 /// How many cold VM builders to ask for, besides those `coming`, so that
 /// `count` VM tests past the room of the warm builders, which have `busy`
-/// sent to them and run `builds` at once each, find room once those warm.
+/// sent to them and run `builds` at once each, find room once those warm,
+/// and a whole builder's room stands free after them for the next run.
+/// Asked only once a run waited, a builder took 77 to 134 s from asking to
+/// ready on 1 December, and VM runs waited 11.3 hours that day, at a
+/// median of 106 to 168 s a lane: they waited for a lane to be made. An
+/// idle one still goes after 15 minutes, so one stands ahead only while
+/// VM tests run.
 pub fn to_warm(count: usize, busy: &[usize], builds: usize, coming: usize) -> usize {
-    let past = (busy.iter().sum::<usize>() + count).saturating_sub(busy.len() * builds);
-    past.div_ceil(builds.max(1)).saturating_sub(coming)
+    if count == 0 {
+        return 0;
+    }
+    let builds = builds.max(1);
+    let wanted = busy.iter().sum::<usize>() + count + builds;
+    let past = wanted.saturating_sub((busy.len() + coming) * builds);
+    past.div_ceil(builds)
 }
 
 /// Has the lent builder build `installables` for itself, so the VM tests
@@ -11440,12 +11451,17 @@ mod tests {
     }
 
     #[test]
-    fn cold_vm_builders_are_asked_for_as_the_warm_ones_room_runs_out() {
-        assert_eq!(to_warm(6, &[0], 6, 0), 0, "all fit the warm one");
-        assert_eq!(to_warm(7, &[0], 6, 0), 1, "one past it");
-        assert_eq!(to_warm(3, &[5, 6], 6, 0), 1, "two past both");
-        assert_eq!(to_warm(13, &[0], 6, 1), 1, "seven past, one on its way");
-        assert_eq!(to_warm(7, &[0], 6, 2), 0, "more on their way than needed");
+    fn cold_vm_builders_are_asked_for_to_stand_a_room_ahead_of_the_warm_ones() {
+        assert_eq!(to_warm(0, &[0], 6, 0), 0, "nothing sent asks for nothing");
+        assert_eq!(to_warm(0, &[6], 6, 0), 0, "nor while others' runs fill it");
+        assert_eq!(to_warm(1, &[0], 6, 0), 1, "one busies the warm one");
+        assert_eq!(to_warm(6, &[0], 6, 0), 1, "all fit, and one stands ahead");
+        assert_eq!(to_warm(7, &[0], 6, 0), 2, "one past it, and one ahead");
+        assert_eq!(to_warm(3, &[5, 6], 6, 0), 2, "two past both, and one ahead");
+        assert_eq!(to_warm(13, &[0], 6, 1), 2, "seven past, one coming");
+        assert_eq!(to_warm(1, &[0], 6, 1), 0, "the one ahead is on its way");
+        assert_eq!(to_warm(7, &[0], 6, 3), 0, "more on their way than needed");
+        assert_eq!(to_warm(2, &[1, 1], 6, 0), 0, "a room stands free");
     }
 
     #[test]
