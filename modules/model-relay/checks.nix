@@ -218,17 +218,16 @@ onLinux {
         # It holds every agent's key while it carries a request, so it
         # sees no more of the machine than reaching the origin needs.
         && service.ProtectSystem or null == "strict"
-        # Of the runtime folder it sees only systemd's notify socket, the
-        # user manager's own, to ask which process runs its reload, and its
-        # control socket, the latter bound only where it's there, so a
-        # relay started before the control socket existed still starts.
+        # Of the runtime folder it sees only systemd's folder, holding the
+        # notify socket and the user manager's own, to ask which process
+        # runs its reload, and its control socket, the latter bound only
+        # where it's there, so a relay started before the control socket
+        # existed still starts. The folder, not its sockets one by one, as a
+        # bound file keeps the socket a switch's re-execution replaces, and
+        # read-only, so it reaches the sockets but changes nothing there.
         && service.ProtectHome or null == "tmpfs"
-        &&
-          service.BindPaths or null == [
-            "%t/systemd/notify"
-            "%t/systemd/private"
-            "-${controls.ListenStream}"
-          ]
+        && service.BindReadOnlyPaths or null == [ "%t/systemd" ]
+        && service.BindPaths or null == [ "-${controls.ListenStream}" ]
         # It takes a hand-over only from the process the user manager says
         # runs its reload, so it's told the systemctl to ask and its unit.
         && askedBy != null

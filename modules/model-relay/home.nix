@@ -257,26 +257,31 @@ in
         # user namespace of its own, so a kernel refusing unprivileged ones
         # fails the unit, and its socket, after a few tries, refuses pi, who
         # then goes direct. Its sockets come from systemd, so of the runtime
-        # folder it hides it sees only systemd's notify socket, to say a
-        # build it hands over to is the main process now, the user manager's
-        # own socket, to ask it which process runs the reload, and its
-        # control socket, for the reload to ask on. The user manager's socket
-        # lets the relay ask the manager for anything the account may, such
-        # as a unit of its own outside this sandbox; that is taken for now,
-        # as the relay already runs as the account with every agent's key,
-        # until a checker outside the sandbox asks in its place. The control
-        # socket may be missing, as on
-        # the first switch to a build with it, if the reload runs before
-        # its socket starts; the reload then says nothing answers there
-        # and to restart the relay, leaving it on the build it runs, rather
-        # than failing to set up its sandbox.
+        # folder it hides it sees only systemd's folder and its own control
+        # socket, for the reload to ask on. In systemd's folder it needs the
+        # notify socket, to say a build it hands over to is the main process
+        # now, and the user manager's own socket, to ask it which process
+        # runs the reload; the rest of the folder comes with them, read-only.
+        # The two are bound as their folder, never one by one: a bound file
+        # keeps the inode it found as the relay started, and the user
+        # manager, re-executed at every switch, makes its socket anew, so a
+        # relay bound to the file reached a socket nothing listened on and
+        # refused each switch's hand-over. The folder is bound read-only,
+        # which still lets the relay connect and send to its sockets but not
+        # unlink, replace or add anything in it, as two file binds, mount
+        # points, never could either. The user manager's socket lets the
+        # relay ask the manager for anything the account may, such as a unit
+        # of its own outside this sandbox; that is taken for now, as the
+        # relay already runs as the account with every agent's key, until a
+        # checker outside the sandbox asks in its place. The control socket
+        # may be missing, as on the first switch to a build with it, if the
+        # reload runs before its socket starts; the reload then says nothing
+        # answers there and to restart the relay, leaving it on the build it
+        # runs, rather than failing to set up its sandbox.
         ProtectSystem = "strict";
         ProtectHome = "tmpfs";
-        BindPaths = [
-          "%t/systemd/notify"
-          "%t/systemd/private"
-          "-${control}"
-        ];
+        BindReadOnlyPaths = [ "%t/systemd" ];
+        BindPaths = [ "-${control}" ];
         PrivateTmp = true;
         CapabilityBoundingSet = "";
         RestrictNamespaces = true;
