@@ -86,7 +86,8 @@ pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<Pa
 /// by the system it replaced. A commit from before them, a flake whose output
 /// names no machine's config, or settings that don't read leave the build
 /// planned by the installed ones, said on the journal, as do builders
-/// naming a file in the store the commit hasn't built yet. A builders
+/// naming a file in the store the commit hasn't built yet, when it builds
+/// elsewhere (`unbuilt`). A builders
 /// setting naming a file elsewhere still reads the installed file.
 fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     let Some(attribute) = plan_attribute(flake) else {
@@ -102,13 +103,7 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
                 .map_err(|error| Failure::new(format!("the commit's build settings: {error}")))
         });
     let took = started.elapsed().as_secs();
-    let unbuilt = read.as_ref().ok().and_then(|plan| {
-        [plan.builders.as_deref(), plan.kept.builders.as_deref()]
-            .into_iter()
-            .flatten()
-            .find_map(unbuilt_file)
-    });
-    if let Some(file) = unbuilt {
+    if let Some(file) = read.as_ref().ok().and_then(unbuilt) {
         eprintln!(
             "planning by the installed build settings, as the commit's builders name {file}, \
              which isn't built here yet"
@@ -133,6 +128,23 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
             installed.clone()
         }
     }
+}
+
+/// The first file in the store that `plan`'s builders, or its kept
+/// builders where it keeps a name, name and that isn't built here yet,
+/// when the plan builds elsewhere:
+/// building here alone reads neither, so a commit turning elsewhere off
+/// is planned by its own settings whatever its builders name.
+fn unbuilt(plan: &Plan) -> Option<&str> {
+    if !plan.elsewhere {
+        return None;
+    }
+    // Kept builders build only kept names, so with none they're never read.
+    let kept = (!plan.kept.names.is_empty()).then_some(plan.kept.builders.as_deref());
+    [plan.builders.as_deref(), kept.flatten()]
+        .into_iter()
+        .flatten()
+        .find_map(unbuilt_file)
 }
 
 /// The first file in the store a builders setting names, as an
@@ -691,7 +703,8 @@ pub(crate) fn built_where(line: &str) -> Option<String> {
 /// where: a small piece started beside a slow one is often done already,
 /// and nix says so with `copying path '/nix/store/<hash>-<name>' from`.
 /// A piece built here is never copied back, so the last one started here
-/// is named, done or not, and so is one whose name another piece shares.
+/// is named, done or not. Only a copy from the piece's own builder counts,
+/// so one of the same name fetched from a cache or another builder doesn't.
 pub(crate) fn building_now(said: &str) -> Option<String> {
     let lines: Vec<&str> = said.lines().collect();
     (0..lines.len())
@@ -705,7 +718,7 @@ pub(crate) fn building_now(said: &str) -> Option<String> {
 const OUTPUT_NAMES: [&str; 7] = ["out", "bin", "dev", "doc", "info", "lib", "man"];
 
 /// Whether a line in `later` says nix copied back an output of the piece
-/// `building` started.
+/// `building` started, from the builder it started on.
 fn copied_back(building: &str, later: &[&str]) -> bool {
     let name = |path: &str| {
         let file = path.rsplit('/').next().unwrap_or(path);
@@ -713,10 +726,13 @@ fn copied_back(building: &str, later: &[&str]) -> bool {
             .map_or(file, |(_, name)| name)
             .to_owned()
     };
-    let Some(piece) = building
+    let Some((piece, builder)) = building
         .strip_prefix("building '")
         .and_then(|rest| rest.split_once(".drv'"))
-        .map(|(path, _)| name(path))
+        .and_then(|(path, rest)| {
+            let on = rest.strip_prefix(" on '")?.split_once('\'')?.0;
+            Some((name(path), on))
+        })
     else {
         return false;
     };
@@ -724,6 +740,10 @@ fn copied_back(building: &str, later: &[&str]) -> bool {
         .iter()
         .filter_map(|line| line.strip_prefix("copying path '"))
         .filter_map(|rest| rest.split_once("' from '"))
+        .filter(|(_, from)| {
+            from.split_once('\'')
+                .is_some_and(|(from, _)| from == builder)
+        })
         .map(|(path, _)| name(path))
         .any(|copied| {
             copied == piece
@@ -1699,6 +1719,59 @@ mod tests {
             unbuilt_file("@/etc/kept; @/nix/store/00000000000000000000000000000000-not-built"),
             Some("/nix/store/00000000000000000000000000000000-not-built"),
             "a store file among other entries"
+        );
+        assert_eq!(
+            unbuilt_file("ssh://its-own\n@/nix/store/00000000000000000000000000000000-not-built"),
+            Some("/nix/store/00000000000000000000000000000000-not-built"),
+            "a store file on a line of its own"
+        );
+    }
+
+    /// A plan as a commit's planWith gives it, building elsewhere or not,
+    /// with `builders` and `kept` builders as given, keeping a name where
+    /// it has kept builders.
+    fn a_plan(elsewhere: bool, builders: Option<&str>, kept: Option<&str>) -> Plan {
+        let names: Vec<&str> = kept.map(|_| "secret*").into_iter().collect();
+        serde_json::from_value(serde_json::json!({
+            "elsewhere": elsewhere,
+            "builders": builders,
+            "kept": { "names": names, "builders": kept },
+            "here": null,
+            "batches": null,
+        }))
+        .expect("a plan of every field reads")
+    }
+
+    #[test]
+    fn a_plan_naming_an_unbuilt_store_file_is_unbuilt_only_where_it_builds_elsewhere() {
+        let file = "/nix/store/00000000000000000000000000000000-not-built";
+        let named = format!("@{file}");
+        assert_eq!(
+            unbuilt(&a_plan(true, Some(&named), None)),
+            Some(file),
+            "the builders' store file wasn't seen"
+        );
+        assert_eq!(
+            unbuilt(&a_plan(true, None, Some(&named))),
+            Some(file),
+            "the kept builders' store file wasn't seen"
+        );
+        assert_eq!(
+            unbuilt(&a_plan(false, Some(&named), Some(&named))),
+            None,
+            "a plan building here alone fell back over builders it never reads"
+        );
+        let mut keeps_none = a_plan(true, None, Some(&named));
+        keeps_none.kept.names.clear();
+        assert_eq!(
+            unbuilt(&keeps_none),
+            None,
+            "kept builders with no name kept, so never read, held the plan back"
+        );
+        assert_eq!(
+            unbuilt(&a_plan(true, Some("ssh://its-own"), None)),
+            None,
+            "builders written inline were taken for a file"
         );
     }
 

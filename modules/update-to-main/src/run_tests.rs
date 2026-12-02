@@ -308,6 +308,22 @@ fn a_quiet_build_running_on_says_the_piece_it_is_on_and_for_how_long() {
         Some("linux-6.12 on ssh-ng://lent"),
         "a piece copied back since was named over the slow one still building"
     );
+    let fetched_alike = "building '/nix/store/ghi-systemd-257.5.drv' on 'ssh-ng://lent'...\n\
+                         copying path '/nix/store/jkl-systemd-257.5' from 'https://cache.example'...\n\
+                         building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://other'...\n\
+                         copying path '/nix/store/def-zlib-1.3' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(fetched_alike).as_deref(),
+        Some("zlib-1.3 on ssh-ng://other"),
+        "a copy from another builder was taken for the piece's own"
+    );
+    let from_a_cache = "building '/nix/store/ghi-systemd-257.5.drv' on 'ssh-ng://lent'...\n\
+                        copying path '/nix/store/jkl-systemd-257.5' from 'https://cache.example'...\n";
+    assert_eq!(
+        system::building_now(from_a_cache).as_deref(),
+        Some("systemd-257.5 on ssh-ng://lent"),
+        "a same-named piece fetched from a cache was taken for the piece's own"
+    );
     assert_eq!(
         working_on(
             "building the system on the machine's builders",
