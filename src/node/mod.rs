@@ -37838,6 +37838,107 @@ esac
         );
     }
 
+    // #698's round (A): a link the node keeps says its machine as the node
+    // measures it, so the verdict in its room is the node's band's, pinned
+    // here through the link's measure rather than a band of the link's own.
+    #[tokio::test]
+    async fn the_links_a_node_keeps_say_its_bands_verdict_in_the_room_it_measures() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Its host tells it a room, at a pressure each reading sets and
+        // mostly with no verdict, as a host older than the band does, so
+        // the room it measures is known here.
+        let host_says = dir.path().join("osprey.json");
+        let declared = dir.path().join("declared.json");
+        fs::write(
+            &declared,
+            json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let telling = |cpu: f64, saturated: Option<bool>| {
+            let now = jiff::Timestamp::now();
+            let room = crate::room::Room {
+                said_at: now.to_string(),
+                memory_available: 8 << 30,
+                pressure: crate::room::Pressure {
+                    cpu,
+                    memory: 0.0,
+                    io: 0.0,
+                },
+                takes: crate::room::Takes {
+                    builds: 1,
+                    vm_tests: 1,
+                },
+                over: Some(Vec::new()),
+                saturated,
+                cpu_minute: None,
+                memory_full_minute: None,
+                io_full_minute: None,
+            };
+            let said = crate::within::Said {
+                at: now,
+                power: None,
+                room: Some(room),
+            };
+            crate::within::tell(&host_says, &said).expect("told");
+        };
+        // The verdict a link kept by a fresh node says, its measure taken
+        // from a clone of the node, as each task saying it is given one,
+        // so one band must hold across them.
+        let kept = || {
+            let (to_dial, _) = mpsc::unbounded_channel();
+            let skiff = Realm {
+                name: "work".to_owned(),
+                machine: "skiff".to_owned(),
+            };
+            let given = Given {
+                declared: declared.clone(),
+                ..bare("/nowhere/steer".into(), None)
+            };
+            let (shared, _) = Shared::of(
+                Memory::default(),
+                (skiff.hello(), "/nowhere/node".into()),
+                given,
+                to_dial,
+            );
+            let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+            let dial = shared.book_for(&made_by("/nowhere/lend", "kestrel", later));
+            let measure = shared
+                .clone()
+                .starting(&dial, Path::new("/nowhere/node"))
+                .measure
+                .expect("a link the node keeps is given its measure");
+            move || measure().room.and_then(|room| room.saturated)
+        };
+
+        telling(placement::SATURATES_AT + 5.0, None);
+        let said = kept();
+        assert_eq!(said(), Some(true), "a link its node keeps says its verdict");
+        telling(
+            f64::midpoint(placement::UNSATURATES_UNDER, placement::SATURATES_AT),
+            None,
+        );
+        assert_eq!(
+            said(),
+            Some(true),
+            "inside the band, the link holds the verdict the band last judged"
+        );
+        assert_eq!(
+            kept()(),
+            Some(false),
+            "and a band that never saturated holds it free there"
+        );
+        telling(placement::SATURATES_AT + 5.0, Some(false));
+        assert_eq!(
+            said(),
+            Some(false),
+            "a host that says its own verdict is heard, not the band's"
+        );
+    }
+
     #[tokio::test]
     async fn the_links_a_node_keeps_hold_its_machine_saturated_as_it_does() {
         let (to_dial, _) = mpsc::unbounded_channel();
