@@ -133,11 +133,7 @@ pub fn machines(
         return unknown("the node knows of no machine");
     }
     let sessions = health.as_ref().ok().and_then(|said| said.get("sessions"));
-    let stopped: Vec<String> = list
-        .iter()
-        .filter(|said| stands_stopped(said))
-        .map(plain_name)
-        .collect();
+    let stopped = list.iter().filter(|said| stands_stopped(said)).count();
     // The node says this machine first, whose own parts are parts here.
     let mut read: Vec<(Thing, Vec<String>)> = list
         .iter()
@@ -173,7 +169,7 @@ pub fn machines(
         .map(|thing| thing.health)
         .max()
         .unwrap_or(Health::Good);
-    let says = part_said(&things, &stopped, machine_count);
+    let says = part_said(&things, stopped, machine_count);
     let holds = match builder_count {
         0 => count(machine_count as u64, "machine", "machines"),
         _ => format!(
@@ -198,7 +194,7 @@ pub fn machines(
 /// with a few named, since a realm of stopped and lost cloud machines
 /// once named dozens; then how many machines there are and how the rest
 /// stand. A machine stopped on purpose is counted, never named.
-fn part_said(things: &[Thing], stopped: &[String], machines: usize) -> String {
+fn part_said(things: &[Thing], stopped: usize, machines: usize) -> String {
     let away = |thing: &&Thing| {
         thing.kind == "machine" && thing.looks.iter().any(|look| look.side == OUT_OF_REACH)
     };
@@ -223,11 +219,12 @@ fn part_said(things: &[Thing], stopped: &[String], machines: usize) -> String {
         clauses.push(format!("{how_many} {OUT_OF_REACH}: {listed}"));
     }
     let machine_things = things.iter().filter(|thing| thing.kind == "machine");
+    // Told by its own record, never by its name: names needn't be unique.
     let ready = machine_things
-        .filter(|thing| thing.health == Health::Good && !stopped.contains(&thing.name))
+        .filter(|thing| thing.health == Health::Good && thing.ties["reached"] == true)
         .count();
     let total = count(machines as u64, "machine", "machines");
-    clauses.push(match (ready, stopped.len()) {
+    clauses.push(match (ready, stopped) {
         (ready, 0) if ready == machines => format!("{total} ready"),
         (0, 0) => total,
         (ready, 0) => format!("{total}, {} ready", grouped(ready as u64)),
@@ -965,11 +962,15 @@ mod tests {
     #[test]
     fn a_stopped_machine_is_counted_apart_and_wants_no_look() {
         let stopped = |name: &str| json!({"name": name, "state": "stopped"});
+        // A running machine of the same name, since names needn't be unique.
+        let mut running = laptop(&[], "healthy");
+        running["name"] = json!("kite");
         let part = machines(
             &Ok(realm(&[
                 laptop(&[], "healthy"),
                 stopped("kite"),
                 stopped("wren"),
+                running,
             ])),
             &Ok(said_health()),
             None,
@@ -980,13 +981,28 @@ mod tests {
             Health::Good,
             "a machine stopped on purpose is fine"
         );
-        assert_eq!(part.says, "3 machines: 1 ready, 2 stopped");
+        assert_eq!(part.says, "4 machines: 2 ready, 2 stopped");
         assert_eq!(part.side, NO_LOOK);
-        let kite = part.things.iter().find(|thing| thing.name == "kite");
-        assert_eq!(
-            kite.map(|kite| (kite.health, kite.says.as_str())),
-            Some((Health::Good, "is stopped")),
-            "its own line says it's stopped rather than ready"
+        let kites: Vec<(Health, bool, &Value)> = part
+            .things
+            .iter()
+            .filter(|thing| thing.name == "kite")
+            .map(|kite| {
+                (
+                    kite.health,
+                    kite.says == "is stopped",
+                    &kite.ties["reached"],
+                )
+            })
+            .collect();
+        assert!(
+            kites.contains(&(Health::Good, true, &json!(false))),
+            "its own line says it's stopped, and a page sets it apart from those reached: \
+             {kites:?}"
+        );
+        assert!(
+            kites.contains(&(Health::Good, false, &json!(true))),
+            "the running kite stands ready beside it: {kites:?}"
         );
     }
 

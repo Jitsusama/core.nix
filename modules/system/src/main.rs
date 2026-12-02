@@ -103,7 +103,8 @@ fn run(context: &Context) -> Result<(), Failure> {
                     Exit::NotFound,
                     format!("no part lists a machine named {name}"),
                 )
-                .try_this("system"),
+                // The short view names a few machines at most; this, each.
+                .try_this("system machines"),
             };
             if context.format().is_json() {
                 context.answer(&system.machine(name).ok_or_else(missing)?)
