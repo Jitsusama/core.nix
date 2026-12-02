@@ -159,6 +159,13 @@ fn a_fall_kept_unfiled_drops(wait: Option<bool>) {
             "a fall while its change awaited a switch closed the line, left it unred or \
              back, or dropped its word or wait, carried: {carried}"
         );
+        // Nor is it a fall of the run, which a later reply is heard after.
+        assert_eq!(
+            (kept.fell_at, kept.ended.is_none()),
+            (None, true),
+            "a fall while its change awaited a switch was kept as the run's fall or \
+             ended its run, carried: {carried}"
+        );
     }
     file(&mut ledger, &[pains(2.0), red("drift")], day, fell);
     let shown = &ledger[0].shown;
