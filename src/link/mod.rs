@@ -11515,7 +11515,7 @@ mod tests {
             tern.worker = says_it_is;
             tern.held_for = facts::HeldFor::Agents;
             // A machine that answers isn't stopped, whatever it says.
-            tern.state = facts::Readiness::Stopped;
+            tern.state = Readiness::Stopped;
             tern.stopped = Some(facts::Stopped {
                 since: 1,
                 by: "TERMINATED".to_owned(),
@@ -11553,7 +11553,7 @@ mod tests {
                 Some((
                     worker,
                     facts::HeldFor::AsBooked,
-                    facts::Readiness::Ready,
+                    Readiness::Ready,
                     None
                 )),
                 "tern said it was a worker: {says_it_is}, a room and stopped, but the link's \
