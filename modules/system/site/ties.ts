@@ -77,9 +77,12 @@ interface Kept {
 
 /** What ties a machine to the other parts; each tie none when it wasn't read. */
 interface Ties {
-  /** Whether the node reaches it now; one from a daemon that doesn't say is. */
+  /**
+   * Whether the node reaches it now: one from a daemon that doesn't say is,
+   * unless it says the machine was stopped.
+   */
   readonly reached: boolean;
-  /** Whether the node says it was stopped on purpose. */
+  /** Whether the node says it was stopped on purpose, and doesn't reach it. */
   readonly stopped: boolean;
   /** When the node last heard from it, said only of one out of reach. */
   readonly heardAt: string | undefined;
@@ -164,9 +167,13 @@ function tiesOf(value: unknown): Ties {
   const said = isObject(value) ? value : EMPTY;
   const acts = object(said, "acts") ?? EMPTY;
   const kept = object(said, "kept") ?? EMPTY;
+  // A machine is counted once: a stopped one isn't in reach, and a link up
+  // is the last word on one said both.
+  const saidStopped = flag(said, "stopped") ?? false;
+  const reached = flag(said, "reached") ?? !saidStopped;
   return {
-    reached: flag(said, "reached") ?? true,
-    stopped: flag(said, "stopped") ?? false,
+    reached,
+    stopped: saidStopped && !reached,
     heardAt: text(said, "heard_at"),
     cells: cellsOf(object(said, "cells")),
     network: placesOf(said["network"]),

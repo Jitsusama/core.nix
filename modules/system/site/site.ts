@@ -15,7 +15,7 @@ import { Held } from "../../local-sites/kit/records.ts";
 import { clockTime, said, tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { askedOf, landingOf, recordsOf, type Watch } from "./address.ts";
-import { bridgeOf } from "./bridge.ts";
+import { bridgeOfSystem } from "./bridge.ts";
 import { clearOf, cursorOver } from "./cursor.ts";
 import {
   awayOf,
@@ -321,8 +321,7 @@ function draw(): void {
   title.innerHTML = headlineOf(heading);
   drawLooks(system);
   document.title = `${heading.machines}, ${heading.stand}. Your machines, now`;
-  const away = awayOf(system).length;
-  drawnBridge = redraw(bridge, bridgeOf(reachedOf(system), away), drawnBridge, "data-row");
+  drawnBridge = redraw(bridge, bridgeOfSystem(system), drawnBridge, "data-row");
   drawnPlaces = redraw(places, placesOf(system), drawnPlaces, "data-place");
   drawParts(system);
   landAsked(system);

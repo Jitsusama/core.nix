@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { landingOf } from "../address.ts";
-import { bridgeOf } from "../bridge.ts";
+import { bridgeOfSystem } from "../bridge.ts";
 import {
   awayOf,
   MACHINES_DRAWN,
@@ -127,10 +127,8 @@ it("the stopped are named in one quiet line, with no section, row or place", () 
     drawn.indexOf("machines stopped") < drawn.indexOf('id="across"'),
     "after the machines, before the parts across them",
   );
-  const places = placesOf(read);
-  assert.ok(!(places.includes("kite") || places.includes("wren")), places);
-  const bridge = bridgeOf(reachedOf(read), awayOf(read).length);
-  assert.ok(!bridge.includes(">kite<"), "a stopped machine stands no pier");
+  const bridge = bridgeOfSystem(read);
+  assert.ok(bridge.includes("One machine out of reach, named below."), "the stopped not counted");
 });
 
 it("no stopped machine is a look, and one lost beside them still is", () => {
@@ -203,15 +201,14 @@ it("a machine is counted once, stopped or in reach, whatever its record leaves o
   const both = tiesOf({ reached: true, stopped: true });
   assert.deepEqual([both.reached, both.stopped], [true, false], "a link up is the last word");
   const kite = { ...stopped("kite"), ties: alone };
-  assert.deepEqual(
-    machineHeadline(system([reached("plover", "good"), kite])),
-    { machines: "Two machines", stand: "one stopped", health: "good" },
-  );
-  assert.deepEqual(
-    reachedOf(system([kite])).map((thing) => thing.name),
-    [],
-    "no pier for one stopped",
-  );
+  const read = system([reached("plover", "good"), kite]);
+  assert.deepEqual(machineHeadline(read), {
+    machines: "Two machines",
+    stand: "one stopped",
+    health: "good",
+  });
+  assert.ok(!placesOf(read).includes("kite"), "no place for one stopped");
+  assert.ok(!bridgeOfSystem(read).includes(">kite<"), "no pier for one stopped");
 });
 
 it("the stopped line names three or more with commas, and all of 24 with none counted", () => {
