@@ -34837,16 +34837,17 @@ esac
             Some("FENCED=fence"),
             "a room whose pi fences itself starts the agent fence in its launcher"
         );
-        // pi fences itself only by the name the login finds it by, where
-        // every start is strict.
+        // Here sessions run apart from the node, so a bare pi no key
+        // proved, held strict, starts within the strict launcher too,
+        // as the worker, never fencing itself as the node's account.
         let bare = Start {
             command: vec!["pi".to_owned()],
             ..fenced.clone()
         };
         assert_eq!(
             fenced_as(&link, &given, false, bare).await,
-            Some("PI_SANDBOX=strict"),
-            "and a bare pi no key proved strict, fenced by pi itself"
+            Some("FENCED=strict"),
+            "and a bare pi no key proved strict, within its launcher"
         );
         // A session that ran strict here and ended here, as a relayed
         // reopening must have, resumed over a proven link declaring the

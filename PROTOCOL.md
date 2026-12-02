@@ -2276,7 +2276,14 @@ script that is the program alone or the program, `--session` and a
 plain id, word for word. That start, or a carried session's arrival
 word for word, starts with
 `PI_SANDBOX` set to its fence, beside the fence `PI_FENCE_DECLARED=1`,
-so pi fences its commands so. Any other command an agent holds in a
+so pi fences its commands so. Where the node's sessions run as an
+account of its own (`--worker-uid`, The Worker Socket), as a room's
+do, pi fencing itself would run as the node's account, which opens the
+node's socket; so there every start held in a fence its machine
+declares a launcher for, strict as a sprout's or the agent fence,
+starts within that launcher, the person's relayed ones too, and one in
+the strict fence that names no folder is refused as below. Any other
+command an agent holds in a
 fence starts within that fence's launcher, as its runs do, or nowhere
 where none is declared, since through the login shell alone it would
 run as the account does. A start relayed as the person's, as a carried
