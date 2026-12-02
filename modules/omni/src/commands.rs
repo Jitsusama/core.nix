@@ -1,9 +1,10 @@
 //! omni's help, built from its table, and what a line the kit reads asks
-//! for. Each part lists its nouns, each noun its actions, and each
-//! action says the command it runs. A noun also answers alone under the
-//! whole, unlisted, since it's typed alone (docs/commands.md, One
-//! Command); a part sharing a noun's name lists that noun's actions
-//! beside its other nouns.
+//! for. The whole lists every part and every noun with the actions it
+//! takes, so all omni answers is read in one help; each part lists its
+//! nouns, each noun its actions, and each action says the command it
+//! runs. A noun also answers alone under the whole, since it's typed
+//! alone (docs/commands.md, One Command); a part sharing a noun's name
+//! lists that noun's actions beside its other nouns.
 
 use std::ffi::OsString;
 

@@ -81,6 +81,15 @@ fn omnis_help_lists_every_noun_with_the_actions_it_takes() {
     let json: Value = serde_json::from_str(&ending.stdout).expect("omni's help as JSON");
     let listed = json["commands"].as_array().expect("omni's commands");
     for part in &core().parts {
+        assert_eq!(
+            listed
+                .iter()
+                .filter(|entry| entry["name"] == part.name.as_str())
+                .count(),
+            1,
+            "omni's help lists the part {} once: {json}",
+            part.name
+        );
         for noun in &part.nouns {
             let entry = listed
                 .iter()
@@ -108,11 +117,24 @@ fn omnis_help_lists_every_noun_with_the_actions_it_takes() {
 
 #[test]
 fn every_help_of_omnis_says_the_code_it_passes_on_once() {
-    for line in ["--help", "cell --help", "cell list --help", "eero --help"] {
+    // A noun with actions runs nothing of its own, so its help passes no
+    // code on; each that becomes a command says that command's once.
+    for (line, passed) in [
+        ("--help", 1),
+        ("cell --help", 0),
+        ("cell list --help", 1),
+        ("eero --help", 1),
+    ] {
         let ending = helped(line);
         assert!(
             !ending.stdout.contains("N N "),
             "{line} says the passed code twice: {}",
+            ending.stdout
+        );
+        assert_eq!(
+            ending.stdout.matches("own code").count(),
+            passed,
+            "{line} says the code it passes on {passed} times: {}",
             ending.stdout
         );
     }
