@@ -207,6 +207,10 @@ fn a_questions_only_name_answers_it_only_beside_a_word_of_what_it_asks() {
             "Is #7485 already in, do you think?",
             "I think #7485 already needs a rebase.",
         ),
+        (
+            "Shall I take #7485 ahead?",
+            "Shall I go ahead and rebase #7485?",
+        ),
     ];
     for (question, said_before) in framed {
         let framing = heard("80ECO2", 600, "fyi", "aaaa000b", said_before);
