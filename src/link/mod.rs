@@ -9414,9 +9414,23 @@ mod tests {
         start
     }
 
+    // A machine said stopped that said hello, refused for its version,
+    // read stopped still, so the refusal that wants a look was never said.
     #[tokio::test]
     async fn a_machine_refused_for_its_version_is_kept_as_why_until_it_links() {
         let skiff = Memory::default();
+        skiff
+            .put_machine(&Machine {
+                state: Readiness::Stopped,
+                stopped: Some(facts::Stopped {
+                    since: 1_796_180_000,
+                    said: 1_796_180_000,
+                    by: "kestrel is TERMINATED".to_owned(),
+                }),
+                declared: Some(crate::declared::Declared::default()),
+                ..facts::measure("kestrel", &facts::Sources::nowhere())
+            })
+            .expect("kestrel is kept stopped");
         let (near, far) = tokio::io::duplex(1 << 16);
         let skiff_end = end(&skiff, "skiff", near);
         let (_far_reading, mut far_writing) = tokio::io::split(far);
@@ -9435,6 +9449,16 @@ mod tests {
             skiff.link_refused("kestrel"),
             Some(why),
             "the store keeps why, as the link said it"
+        );
+        let kestrel = skiff
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "kestrel")
+            .expect("kestrel stays among the machines");
+        assert_eq!(
+            (kestrel.state, kestrel.stopped),
+            (Readiness::Unreachable, None),
+            "one that said hello runs, so it is no longer stopped"
         );
 
         let kestrel = Memory::default();

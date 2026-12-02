@@ -15736,9 +15736,29 @@ mod tests {
 
     // A machine said stopped that answered its next dial by turning this
     // one away read stopped still, so its refusal, which wants a look,
-    // was never said.
+    // was never said; nor does a dial failing any other way say it is
+    // stopped still.
     #[tokio::test(start_paused = true)]
     async fn a_stopped_machine_that_turns_this_one_away_reads_out_of_reach() {
+        let turned = refused::Said::TurnedAway(
+            "someone@wren: Permission denied (publickey).".to_owned(),
+        );
+        let gone = refused::Said::Gone("mycelium-gone: wren no longer exists".to_owned());
+        for said in [turned, gone] {
+            let why = format!("{said:?}");
+            assert_eq!(
+                stopped_once_dialled_saying(said).await,
+                (Readiness::Unreachable, None),
+                "it reads out of reach, so its refusal is said as any other's is: {why}"
+            );
+        }
+    }
+
+    /// wren's state, and its stop, once a way in to it, stopped, says
+    /// `said` at its next dial.
+    async fn stopped_once_dialled_saying(
+        said: refused::Said,
+    ) -> (Readiness, Option<facts::Stopped>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (dialled, mut dials) = mpsc::unbounded_channel();
         let membership = Realm {
@@ -15766,9 +15786,7 @@ mod tests {
         let keeping = tokio::spawn(keep_linked(
             Arc::new(Saying {
                 named: true,
-                said: refused::Said::TurnedAway(
-                    "someone@wren: Permission denied (publickey).".to_owned(),
-                ),
+                said,
                 ..Saying::gone(dialled, false)
             }),
             store.clone(),
@@ -15785,14 +15803,10 @@ mod tests {
             }
         })
         .await
-        .expect("a machine that turns this one away isn't stopped");
-        let said = kept(&store);
-        assert_eq!(
-            (said.state, said.stopped),
-            (Readiness::Unreachable, None),
-            "it reads out of reach, so its refusal is said as any other's is"
-        );
+        .expect("a machine whose way in says anything but stopped isn't stopped");
         keeping.abort();
+        let said = kept(&store);
+        (said.state, said.stopped)
     }
 
     #[tokio::test]
@@ -16926,6 +16940,54 @@ esac
             wrens.iter().map(|one| &one["state"]).collect::<Vec<_>>(),
             ["refused"],
             "one said stopped only before the start is out of reach: {health}"
+        );
+    }
+
+    // Placement, and a start waiting for a redial, read a machine's record
+    // as it lay, so a stop said before the node began, which may since be
+    // a machine lost, refused work as stopped where health read it out of
+    // reach, and a start that would wait for its redial didn't.
+    #[tokio::test]
+    async fn a_stop_said_before_the_start_places_as_out_of_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let stopped_at = |name: &str, said: i64| {
+            let mut one = fenced(name, &["remote"]);
+            one.state = Readiness::Stopped;
+            one.stopped = Some(facts::Stopped {
+                since: 1_796_180_000,
+                said,
+                by: format!("{name} is TERMINATED"),
+            });
+            store.put_machine(&one).expect("it is kept");
+        };
+        stopped_at("wren", 1_796_180_000);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let _client = Speaking::hello(&socket).await;
+        stopped_at("tern", jiff::Timestamp::now().as_second());
+        let mut because = BTreeMap::new();
+        for name in ["wren", "tern"] {
+            let on = work(vec![Need::Machine(name.to_owned())]);
+            let answer = placement_through(socket.clone(), Request::Place(on)).await;
+            let Placement::Refused { misses } = answer else {
+                panic!("{name} doesn't take it: {answer:?}");
+            };
+            let miss = misses.into_iter().find(|miss| miss.machine == name);
+            because.insert(name, miss.map(|miss| miss.because).unwrap_or_default());
+        }
+        assert!(
+            because["wren"].contains(&placement::Because::Unreachable)
+                && !because["wren"]
+                    .iter()
+                    .any(|why| matches!(why, placement::Because::Stopped(_))),
+            "one said stopped only before the start is out of reach: {because:?}"
+        );
+        assert!(
+            because["tern"]
+                .iter()
+                .any(|why| matches!(why, placement::Because::Stopped(Some(_)))),
+            "one said stopped since the start is stopped: {because:?}"
         );
     }
 
@@ -35511,8 +35573,10 @@ esac
             unnamed.made(made).expect("a make naming no realm is kept");
         }
         let store = Memory::default();
+        // kestrel reads stopped: its provider ended it at its time,
+        // stopped or not, so it leaves as one out of reach does.
         for (name, state, declared) in [
-            ("kestrel", Readiness::Unreachable, true),
+            ("kestrel", Readiness::Stopped, true),
             ("tern", Readiness::Ready, true),
             ("osprey", Readiness::Unreachable, true),
             ("lent", Readiness::Unreachable, true),
