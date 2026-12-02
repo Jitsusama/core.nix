@@ -217,6 +217,21 @@ pub(super) fn upkept_after(
     Some((if again { retry } else { wall }, again))
 }
 
+/// What a whole survey offered, as the holders' check reads it: each
+/// offer's path, its size, and whether a pass would clear it now.
+fn offered(offers: &[Offer]) -> crate::holders::Offers {
+    crate::holders::Offers::new(
+        offers
+            .iter()
+            .map(|offer| crate::holders::Offered {
+                path: offer.candidate.path.clone(),
+                size: offer.candidate.size,
+                now: crate::plan::clears(&offer.candidate),
+            })
+            .collect(),
+    )
+}
+
 impl Guard {
     /// What reads this machine's processes for `me`, vouched for by the
     /// system daemon under every source's roots when there is one.
@@ -260,7 +275,7 @@ impl Guard {
         only: Option<&[PathBuf]>,
     ) -> io::Result<(Scan, Vec<Offer>, Walked)> {
         let walk = Walk::start();
-        let (scan, offers) = self.survey(tick, (part, only))?;
+        let (scan, offers) = self.survey(tick, part, only)?;
         Ok((scan, offers, walk.end()))
     }
 
@@ -269,7 +284,8 @@ impl Guard {
     fn survey(
         &mut self,
         tick: &Tick,
-        (part, only): (Option<&Config>, Option<&[PathBuf]>),
+        part: Option<&Config>,
+        only: Option<&[PathBuf]>,
     ) -> io::Result<(Scan, Vec<Offer>)> {
         let me = std::process::id();
         let mut scan = self.scan(me);
@@ -382,16 +398,7 @@ impl Guard {
             return Ok((scan, offers));
         }
         self.kept = kept;
-        self.offered = Some(crate::holders::Offers::new(
-            offers
-                .iter()
-                .map(|offer| crate::holders::Offered {
-                    path: offer.candidate.path.clone(),
-                    size: offer.candidate.size,
-                    now: crate::plan::clears(&offer.candidate),
-                })
-                .collect(),
-        ));
+        self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
         offers.extend(self.garbage_offers(tick));
         offers.extend(self.asked_offers());
