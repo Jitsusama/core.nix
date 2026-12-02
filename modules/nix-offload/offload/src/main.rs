@@ -1011,8 +1011,8 @@ const GRANTED_AT_MOST: Duration = Duration::from_hours(2);
 /// carries isn't let past. Velocity's ruling of 1 December has a grant
 /// name one run: that morning a hold lifted for one run let another
 /// session's run past it too, which sent a Mac 30 checks no grant covered.
-/// The grant is read only from a folder that is its own ([`grant_folder`])
-/// and never through a link ([`read_grant`]), and says `KEY UNTIL` on its
+/// The grant is read only at the folder found its own ([`grant_folder`]),
+/// never through a link ([`read_grant`]), and says `KEY UNTIL` on its
 /// first line; a short key, another's, one past its time, or a grant
 /// saying anything else, empty included, is refused.
 fn granted_by(
@@ -1029,12 +1029,12 @@ fn granted_by(
                 "{GRANT} isn't a key of {KEY_AT_LEAST} letters and digits at least"
             ))
         })?;
-    match grant_folder(granted) {
-        Ok(true) => {}
-        Ok(false) => return Err(Some(format!("no grant is there for {GRANT}'s key"))),
+    let folder = match grant_folder(granted) {
+        Ok(Some(folder)) => folder,
+        Ok(None) => return Err(Some(format!("no grant is there for {GRANT}'s key"))),
         Err(why) => return Err(Some(format!("the grant's folder {why}"))),
-    }
-    let said = match read_grant(&granted.join(GRANT_FILE)) {
+    };
+    let said = match read_grant(&folder, &granted.join(GRANT_FILE)) {
         Ok(Some(said)) => said,
         Ok(None) => return Err(Some(format!("no grant is there for {GRANT}'s key"))),
         Err(why) => return Err(Some(format!("the grant {why}"))),
@@ -1064,21 +1064,34 @@ fn granted_by(
     Ok(until)
 }
 
-/// Whether `granted` is the grant's own folder, as activation makes it, or
-/// why it can't be: it must be a real folder, not a link, of this
-/// account's, that no other may open (0700). False when it's plainly not
-/// there. 85PKB2's terms of 1 December: the state folder stays writable
+/// The grant's folder `granted`, held open, when it's a real folder, not a
+/// link, of this account's, that no other may open (0700); none when it's
+/// plainly not there, or why it can't be read. It's opened once and judged
+/// open, so the grant is read at the folder judged, not at one swapped in
+/// after. 85PKB2's terms of 1 December: the state folder stays writable
 /// inside a fence, so a fenced command could plant a link here to a
-/// folder it reads, or a folder others may write, before activation
-/// makes the real one.
-fn grant_folder(granted: &Path) -> Result<bool, String> {
-    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+/// folder it reads, or a folder others may write. This refuses those. It
+/// can't tell from activation's own a folder such a command made, being
+/// the same account, nor a link it put in the state folder's path above:
+/// those stand recorded with ISXEG8 as risks to close after.
+fn grant_folder(granted: &Path) -> Result<Option<fs::File>, String> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
     let shown = granted.display();
-    let folder = match fs::symlink_metadata(granted) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(format!("{shown} can't be looked at ({error})")),
-        Ok(folder) => folder,
+    let opened = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_DIRECTORY)
+        .open(granted);
+    let opened = match opened {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if matches!(error.raw_os_error(), Some(libc::ELOOP | libc::ENOTDIR)) => {
+            return Err(format!("{shown} isn't a real folder"));
+        }
+        Err(error) => return Err(format!("{shown} can't be opened ({error})")),
+        Ok(opened) => opened,
     };
+    let folder = opened
+        .metadata()
+        .map_err(|error| format!("{shown} can't be looked at ({error})"))?;
     if !folder.is_dir() {
         return Err(format!("{shown} isn't a real folder"));
     }
@@ -1091,31 +1104,40 @@ fn grant_folder(granted: &Path) -> Result<bool, String> {
     if mode != 0o700 {
         return Err(format!("{shown} is at {mode:o}, not 700"));
     }
-    Ok(true)
+    Ok(Some(opened))
 }
 
-/// What the grant at `path` says, read only so far, or none when it's
-/// plainly not there; or why it can't be read. It's opened without
-/// following a link, and without waiting, so a link or a pipe planted
-/// there is refused rather than read or waited on, and it must be a plain
-/// file once open.
-fn read_grant(path: &Path) -> Result<Option<String>, String> {
+/// What the grant in the open `folder` says, read only so far, or none
+/// when it's plainly not there; or why it can't be read, naming it as
+/// `path`. It's opened at the folder itself, without following a link,
+/// and without waiting, so a link or a pipe planted there is refused
+/// rather than read or waited on, and it must be a plain file once open.
+fn read_grant(folder: &fs::File, path: &Path) -> Result<Option<String>, String> {
     use std::io::Read;
-    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::fd::{AsRawFd, FromRawFd};
     const SAID_AT_MOST: u64 = 4096;
     let shown = path.display();
-    let opened = fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path);
-    let file = match opened {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) if error.raw_os_error() == Some(libc::ELOOP) => {
-            return Err(format!("{shown} is a link"));
-        }
-        Err(error) => return Err(format!("{shown} can't be read ({error})")),
-        Ok(file) => file,
+    let name = std::ffi::CString::new(GRANT_FILE)
+        .map_err(|error| format!("{shown} can't be named ({error})"))?;
+    // SAFETY: openat reads a name ending in NUL, relative to a folder this
+    // run holds open, and the file it opens is owned by what it gives back.
+    let fd = unsafe {
+        libc::openat(
+            folder.as_raw_fd(),
+            name.as_ptr(),
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
+        )
     };
+    if fd < 0 {
+        let error = std::io::Error::last_os_error();
+        return match error.raw_os_error() {
+            _ if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Some(libc::ELOOP) => Err(format!("{shown} is a link")),
+            _ => Err(format!("{shown} can't be read ({error})")),
+        };
+    }
+    // SAFETY: fd was just opened, and nothing else owns it.
+    let file = unsafe { fs::File::from_raw_fd(fd) };
     let plain = file.metadata().map(|said| said.is_file());
     if !plain.map_err(|error| format!("{shown} can't be looked at ({error})"))? {
         return Err(format!("{shown} isn't a plain file"));
@@ -5387,6 +5409,21 @@ mod tests {
             Ok(200),
             "a good grant in its own folder was held"
         );
+
+        // Round -000035's A: the grant is read at the folder judged, so one
+        // swapped in after it's judged isn't read through.
+        let judged = grant_folder(&real).unwrap().unwrap();
+        let away = folder.path().join("away");
+        fs::rename(&real, &away).unwrap();
+        let swapped = grant_folder_in(folder.path());
+        fs::write(swapped.join(GRANT_FILE), "swapped 300\n").unwrap();
+        assert_eq!(
+            read_grant(&judged, &real.join(GRANT_FILE)),
+            Ok(Some(format!("{key} 200\n"))),
+            "the grant was read from a folder swapped in after the one judged"
+        );
+        fs::remove_dir_all(&swapped).unwrap();
+        fs::rename(&away, &real).unwrap();
 
         let linked = folder.path().join("linked");
         std::os::unix::fs::symlink(&real, &linked).unwrap();

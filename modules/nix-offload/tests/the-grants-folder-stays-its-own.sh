@@ -2,7 +2,8 @@
 # Runs keep-granted.sh, $1, over each thing that may stand where the
 # grant's folder goes, and fails unless it leaves a real folder at 0700,
 # removing a link or a file without touching what a link led to, and
-# keeping a real folder's grant.
+# keeping a real folder's grant; and unless a folder it can't make is
+# said rather than failing the switch.
 set -euo pipefail
 
 keep=$1
@@ -49,3 +50,10 @@ printf 'key 200\n' >"${work}/open/nix-offload/granted/grant"
 bash "${keep}" "${work}/open/nix-offload/granted"
 kept_private "${work}/open/nix-offload/granted" open
 [[ -f "${work}/open/nix-offload/granted/grant" ]] || fail "open: its grant is gone"
+
+# A folder that can't be made, under one this account can't write.
+mkdir -p "${work}/shut/nix-offload"
+chmod 0500 "${work}/shut/nix-offload"
+said=$(bash "${keep}" "${work}/shut/nix-offload/granted" 2>&1) || fail "shut: the switch fails"
+chmod 0700 "${work}/shut/nix-offload"
+[[ ${said} == *"can't be made, so no grant"* ]] || fail "shut: it says nothing of the folder"
