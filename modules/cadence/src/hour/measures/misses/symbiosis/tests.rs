@@ -1018,6 +1018,34 @@ fn an_orchestrator_back_in_the_role_closes_nothing_by_what_it_said_while_another
 }
 
 #[test]
+fn a_time_away_from_the_role_is_kept_with_nothing_said_in_it() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [
+            ("QUIET1".to_owned(), (NOW - 9_000) * 1000),
+            ("MID002".to_owned(), (NOW - 7_200) * 1000),
+        ]
+        .into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    read(&messages, NOW - 3_600, &kept, Some("QUIET1")).expect("the return");
+    read(&messages, NOW, &kept, Some("QUIET1")).expect("the hour after");
+    let stored: Kept =
+        serde_json::from_str(&std::fs::read_to_string(&kept).expect("kept")).expect("json");
+    assert_eq!(
+        stored.orchestrators_away.get("QUIET1"),
+        Some(&vec![((NOW - 9_000) * 1000, (NOW - 7_200) * 1000)]),
+        "a time away was forgotten for want of anything said in it, so a None read in it later \
+         would close"
+    );
+}
+
+#[test]
 fn one_naming_no_owner_beneath_a_finding_the_role_closed_waits_for_the_role() {
     let account = tempfile::tempdir().expect("a scratch folder");
     let messages = account.path().join("messages");
@@ -1052,6 +1080,16 @@ fn one_naming_no_owner_beneath_a_finding_the_role_closed_waits_for_the_role() {
     put(&messages, &refills, 7_500);
     let owners = answer(7_350, "A2VLJN", "A2VLJN: None: cleared again", &refills);
     put(&messages, &owners, 7_350);
+    // Beneath another the role closed, one naming none, which IN0001
+    // closes once it holds the role.
+    let slow = finding(9_300, "IKQ63G", "IKQ63G: the hour runs slow");
+    put(&messages, &slow, 9_300);
+    let sped = answer(7_650, "OUT001", "OUT001: None: sped", &slow);
+    put(&messages, &sped, 7_650);
+    let slower = answering(finding(7_450, "IKQ63G", "IKQ63G: slower still"), &slow);
+    put(&messages, &slower, 7_450);
+    let held = answer(5_000, "IN0001", "IN0001: None: sped again", &slower);
+    put(&messages, &held, 5_000);
     read(&messages, NOW - 3_600, &kept, Some("IN0001")).expect("the handoff");
     let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("the hour after");
     let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
@@ -1061,7 +1099,8 @@ fn one_naming_no_owner_beneath_a_finding_the_role_closed_waits_for_the_role() {
         [again.id.as_str()],
         "one naming no owner beneath a finding the role closed was closed by a None said \
          before its sender held the role, or the one above it reopened, or one beneath a \
-         finding its owner closed didn't close by that owner"
+         finding its owner closed didn't close by that owner, or the role, once held, couldn't \
+         close one"
     );
 }
 

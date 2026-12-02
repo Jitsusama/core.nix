@@ -247,7 +247,7 @@ impl Orchestrators {
     /// Forgets, at `now_ms`, each one last seen past what is kept, unless a
     /// thread kept whole in `posted` still holds what it said while it held
     /// the role, which only it closes; a time one was away from the role is
-    /// kept while it is, and only while what it said then is kept too.
+    /// kept while it is, and forgotten as it is.
     fn forget(&mut self, posted: &[Posted], now_ms: i64) {
         self.past.retain(|address, last| {
             *last >= now_ms - KEPT_FOR * 1000
@@ -259,9 +259,10 @@ impl Orchestrators {
         self.from.retain(|address, _| held.contains_key(address));
         self.away.retain(|address, times| {
             times.retain(|&(left, back)| {
-                posted
-                    .iter()
-                    .any(|one| one.from == *address && left < one.written && one.written < back)
+                back >= now_ms - KEPT_FOR * 1000
+                    || posted
+                        .iter()
+                        .any(|one| one.from == *address && left < one.written && one.written < back)
             });
             held.contains_key(address) && !times.is_empty()
         });
