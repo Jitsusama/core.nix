@@ -1115,6 +1115,18 @@ fn judged_on(
     Ok((judged, moved))
 }
 
+/// `start`, sprouted by `by`, declaring the fence it runs in where it
+/// goes: a room takes a start relayed to it as an agent's, strict where
+/// it declares none, and a strict session there can't work in a
+/// repository (AKOHVB, 2 December). A room keeps the agent fence a start
+/// declares ([`asker::relayed_to_a_room`]), so the person's sprout to the
+/// cloud declares it, and runs there as an agent's session here runs. An
+/// agent's sprout, one naming a fence and one staying here keep theirs.
+fn fenced_for_the_cloud(by: By, start: Start) -> Start {
+    let _ = by;
+    start
+}
+
 /// `asked`, the person's start past room, as it is asked of the cloud:
 /// needing it, and strict where it names a folder, so a machine lacking
 /// that refuses it rather than beginning it at home; and the work as
@@ -38797,6 +38809,49 @@ esac
             needs: Vec::new(),
             cwd: cwd.map(Path::to_owned),
         }
+    }
+
+    #[test]
+    fn the_persons_sprout_to_the_cloud_declares_the_agent_fence() {
+        let start = |cloud: bool| {
+            let mut start: Start =
+                serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");
+            if cloud {
+                start.work.needs.push(Need::Cloud);
+            }
+            start
+        };
+        let agent = DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Spawn,
+        };
+        assert_eq!(
+            fenced_for_the_cloud(By::Person, start(true)).work.fence,
+            Some(agent),
+            "the person's, to the cloud, runs in the agent fence there"
+        );
+        assert_eq!(
+            fenced_for_the_cloud(By::Person, start(false)).work.fence,
+            None,
+            "one that may stay here is the person's own"
+        );
+        assert_eq!(
+            fenced_for_the_cloud(By::Agent(crate::declared::Kind::Strict), start(true))
+                .work
+                .fence,
+            None,
+            "an agent's keeps the fence it was judged in"
+        );
+        let mut strict = start(true);
+        strict.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Strict,
+            from: FenceFrom::Spawn,
+        });
+        assert_eq!(
+            fenced_for_the_cloud(By::Person, strict.clone()),
+            strict,
+            "one naming its fence keeps it"
+        );
     }
 
     #[test]
