@@ -174,7 +174,7 @@ struct Kept {
     known: BTreeSet<String>,
     orchestrators: BTreeMap<String, i64>,
     orchestrators_from: BTreeMap<String, i64>,
-    orchestrators_before: BTreeMap<String, Vec<(i64, i64)>>,
+    orchestrators_away: BTreeMap<String, Vec<(i64, i64)>>,
 }
 
 /// Who may close a finding beside its owner: the orchestrator `now`, and
@@ -183,26 +183,23 @@ struct Kept {
 /// another holds it, and one it says after closes nothing. `from` holds
 /// when one new to the role took it, in ms, so what it said before then
 /// closes nothing either; one kept before that was known is taken to have
-/// held it throughout. `before` holds, for one back in the role, each time
-/// it held it before, from and until, so what it said between closes
-/// nothing.
+/// held it throughout. `away` holds, for one back in the role, each time
+/// another held it between, from its own last hour to its return, so what
+/// it said then closes nothing; read without it, as before it was kept,
+/// such a None closes, which reopens nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Orchestrators {
     now: String,
     past: BTreeMap<String, i64>,
     from: BTreeMap<String, i64>,
-    before: BTreeMap<String, Vec<(i64, i64)>>,
+    away: BTreeMap<String, Vec<(i64, i64)>>,
 }
 
 impl Orchestrators {
-    /// Those kept, `past`, `from` and `before`, with the hour's
+    /// Those kept, `past`, `from` and `away`, with the hour's
     /// `orchestrator` taking the role at `now_ms`, or the latest kept for a
     /// look by hand.
-    fn kept(
-        (mut past, mut from, mut before): Held,
-        orchestrator: Option<&str>,
-        now_ms: i64,
-    ) -> Self {
+    fn kept((mut past, mut from, mut away): Held, orchestrator: Option<&str>, now_ms: i64) -> Self {
         let now_one = orchestrator.map(str::to_owned).or_else(|| {
             past.iter()
                 .max_by_key(|(_, last)| **last)
@@ -226,14 +223,13 @@ impl Orchestrators {
                     from.entry(address.to_owned()).or_insert(last);
                 }
                 if !holds {
-                    // One back in the role keeps the time it held it
-                    // before, and holds it anew from the same hour.
+                    // One back in the role was away from its own last
+                    // hour, and holds it anew from the same hour as one
+                    // new to it.
                     if let Some(&mine) = past.get(address) {
-                        let began = from.insert(address.to_owned(), last);
-                        before
-                            .entry(address.to_owned())
+                        away.entry(address.to_owned())
                             .or_default()
-                            .push((began.unwrap_or(i64::MIN), mine));
+                            .push((mine, last));
                     }
                     past.insert(was, now_ms - 1);
                 }
@@ -244,13 +240,13 @@ impl Orchestrators {
             now: now_one.unwrap_or_else(|| ANY_ORCHESTRATOR.to_owned()),
             past,
             from,
-            before,
+            away,
         }
     }
 
     /// Forgets, at `now_ms`, each one last seen past what is kept, unless a
     /// thread kept whole in `posted` still holds what it said while it held
-    /// the role, which only it closes; a time one held the role before is
+    /// the role, which only it closes; a time one was away from the role is
     /// kept while it is, and only while what it said then is kept too.
     fn forget(&mut self, posted: &[Posted], now_ms: i64) {
         self.past.retain(|address, last| {
@@ -261,24 +257,24 @@ impl Orchestrators {
         });
         let held = &self.past;
         self.from.retain(|address, _| held.contains_key(address));
-        self.before.retain(|address, times| {
-            times.retain(|&(from, until)| {
+        self.away.retain(|address, times| {
+            times.retain(|&(left, back)| {
                 posted
                     .iter()
-                    .any(|one| one.from == *address && (from..=until).contains(&one.written))
+                    .any(|one| one.from == *address && left < one.written && one.written < back)
             });
             held.contains_key(address) && !times.is_empty()
         });
     }
 
     /// Whether `one` was said by the orchestrator now, or by one before
-    /// while it was, and not before it took the role, or in a time it held
-    /// the role before.
+    /// while it was, and neither before it took the role nor while it was
+    /// away from it.
     fn said(&self, one: &Posted) -> bool {
-        let held_then = self.before.get(&one.from).is_some_and(|times| {
+        let was_away = self.away.get(&one.from).is_some_and(|times| {
             times
                 .iter()
-                .any(|&(from, until)| (from..=until).contains(&one.written))
+                .any(|&(left, back)| left < one.written && one.written < back)
         });
         let began = self
             .from
@@ -289,12 +285,12 @@ impl Orchestrators {
                 .past
                 .get(&one.from)
                 .is_some_and(|&last| one.written <= last);
-        held_then || (began && holds)
+        !was_away && began && holds
     }
 }
 
 /// The orchestrators kept: each by its last hour, when one new to the role
-/// took it, and when one back in it held it before.
+/// took it, and when one back in it was away.
 type Held = (
     BTreeMap<String, i64>,
     BTreeMap<String, i64>,
@@ -650,7 +646,7 @@ fn read(
         (
             kept.orchestrators,
             kept.orchestrators_from,
-            kept.orchestrators_before,
+            kept.orchestrators_away,
         ),
         orchestrator,
         now_ms,
@@ -668,7 +664,7 @@ fn read(
             known: known.clone(),
             orchestrators: orchestrators.past.clone(),
             orchestrators_from: orchestrators.from.clone(),
-            orchestrators_before: orchestrators.before.clone(),
+            orchestrators_away: orchestrators.away.clone(),
         };
         // Said on the card, as a failure to keep costs the next reading
         // more than its opens: a handoff seen now is seen again then.

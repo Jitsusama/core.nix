@@ -968,17 +968,32 @@ fn an_orchestrator_back_in_the_role_closes_nothing_by_what_it_said_while_another
             ("MID001".to_owned(), (NOW - 7_200) * 1000),
         ]
         .into(),
-        orchestrators_from: [("MID001".to_owned(), (NOW - 9_000) * 1000)].into(),
+        orchestrators_from: [
+            ("BACK01".to_owned(), (NOW - 12_000) * 1000),
+            ("MID001".to_owned(), (NOW - 9_000) * 1000),
+        ]
+        .into(),
         ..Kept::default()
     };
     std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let early = finding(12_800, "IKQ63G", "IKQ63G: the pool drains");
+    let before_first = answer(12_500, "BACK01", "BACK01: None: refilled", &early);
     let first = finding(9_800, "IKQ63G", "IKQ63G: the relay drops a turn");
     let in_first = answer(9_500, "BACK01", "BACK01: None: superseded", &first);
     let between = finding(8_500, "IKQ63G", "IKQ63G: the cache is cold");
     let in_gap = answer(8_000, "BACK01", "BACK01: None: warmed", &between);
     let back = finding(6_000, "IKQ63G", "IKQ63G: the lock drifts");
     let on_return = answer(5_000, "BACK01", "BACK01: None: pinned", &back);
-    for one in [&first, &in_first, &between, &in_gap, &back, &on_return] {
+    for one in [
+        &early,
+        &before_first,
+        &first,
+        &in_first,
+        &between,
+        &in_gap,
+        &back,
+        &on_return,
+    ] {
         put(&messages, one, NOW - one.written / 1000);
     }
     read(&messages, NOW - 3_600, &kept, Some("BACK01")).expect("the return");
@@ -987,9 +1002,18 @@ fn an_orchestrator_back_in_the_role_closes_nothing_by_what_it_said_while_another
     let open: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
     assert_eq!(
         open,
-        [between.id.as_str()],
+        [early.id.as_str(), between.id.as_str()],
         "an orchestrator back in the role closed a finding by a None said while another held \
-         it, or one said in either of its own stints didn't close"
+         it, or before it first took it, or one said in either of its own times didn't close"
+    );
+    // Its first start stays as it was, so a reading that knows nothing of
+    // its time away is only as lenient as before, reopening nothing.
+    let stored: Kept =
+        serde_json::from_str(&std::fs::read_to_string(&kept).expect("kept")).expect("json");
+    assert_eq!(
+        stored.orchestrators_from.get("BACK01").copied(),
+        Some((NOW - 12_000) * 1000),
+        "a return moved when its orchestrator first took the role"
     );
 }
 
@@ -1018,6 +1042,16 @@ fn one_naming_no_owner_beneath_a_finding_the_role_closed_waits_for_the_role() {
     put(&messages, &again, 7_400);
     let early = answer(7_300, "IN0001", "IN0001: None: drained again", &again);
     put(&messages, &early, 7_300);
+    // Naming its owner, closed by it, and beneath it one naming none, which
+    // its parent's owner closes at any time.
+    let disk = finding(9_400, "IKQ63G", "IKQ63G for A2VLJN: the disk fills");
+    put(&messages, &disk, 9_400);
+    let cleared = answer(7_700, "A2VLJN", "A2VLJN: None: cleared", &disk);
+    put(&messages, &cleared, 7_700);
+    let refills = answering(finding(7_500, "IKQ63G", "IKQ63G: it fills again"), &disk);
+    put(&messages, &refills, 7_500);
+    let owners = answer(7_350, "A2VLJN", "A2VLJN: None: cleared again", &refills);
+    put(&messages, &owners, 7_350);
     read(&messages, NOW - 3_600, &kept, Some("IN0001")).expect("the handoff");
     let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("the hour after");
     let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
@@ -1026,7 +1060,8 @@ fn one_naming_no_owner_beneath_a_finding_the_role_closed_waits_for_the_role() {
         open,
         [again.id.as_str()],
         "one naming no owner beneath a finding the role closed was closed by a None said \
-         before its sender held the role, or the one above it reopened"
+         before its sender held the role, or the one above it reopened, or one beneath a \
+         finding its owner closed didn't close by that owner"
     );
 }
 
