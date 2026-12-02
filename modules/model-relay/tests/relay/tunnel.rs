@@ -222,21 +222,31 @@ async fn requests_lost_together_go_direct_on_the_one_dial_since_that_failed() {
 /// its connection is given up on in three seconds rather than a minute.
 const PING_EVERY: &str = "1";
 
-/// What one request through a relay pinging every second, to an origin
-/// that `drains` so, got, and all the relay said once stopped and gone,
-/// its last counts with it.
-async fn asked_once_pinging(drains: Drains) -> (Got, String) {
+/// Whose socket a request is asked on: pi's, or the lend's.
+enum AskedBy {
+    Pi,
+    TheLend,
+}
+
+/// What one request asked `by` pi or the lend through a relay pinging
+/// every second, to an origin that `drains` so, got, and all the relay
+/// said once stopped and gone, its last counts with it.
+async fn asked_once_pinging(drains: Drains, by: AskedBy) -> (Got, String) {
     let tls = tls();
     let origin = draining_origin(drains, tls.clone()).await;
     let host = origin.address.to_string();
-    let mut relay = Relay::start_with(
-        &format!("https://{host}"),
-        &tls.roots,
-        1,
-        &["--ping-every", PING_EVERY],
-    );
+    let origin_url = format!("https://{host}");
+    let pinging = ["--ping-every", PING_EVERY];
+    let (mut relay, socket) = match by {
+        AskedBy::Pi => {
+            let relay = Relay::start_with(&origin_url, &tls.roots, 1, &pinging);
+            let socket = relay.socket.clone();
+            (relay, socket)
+        }
+        AskedBy::TheLend => Relay::start_lending(&origin_url, &tls.roots, 1, &pinging),
+    };
 
-    let got = ask(&relay.socket, request(&host, "/echo", b"hello")).await;
+    let got = ask(&socket, request(&host, "/echo", b"hello")).await;
     relay.stop();
     let left = relay.left_within(LISTENS_WITHIN);
 
@@ -254,7 +264,7 @@ async fn asked_once_pinging(drains: Drains) -> (Got, String) {
 /// uplink full of copies lost 162 requests in an hour so.
 #[tokio::test(flavor = "current_thread")]
 async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
-    let (got, said) = asked_once_pinging(Drains::FirstGoesDeaf).await;
+    let (got, said) = asked_once_pinging(Drains::FirstGoesDeaf, AskedBy::Pi).await;
 
     assert_eq!(
         got.status,
@@ -284,7 +294,7 @@ async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
 /// relay's 421, counted failed but not reset, as nothing reset it.
 #[tokio::test(flavor = "current_thread")]
 async fn a_request_lost_to_its_pings_twice_goes_direct_and_is_no_reset() {
-    let (got, said) = asked_once_pinging(Drains::EveryGoesDeaf).await;
+    let (got, said) = asked_once_pinging(Drains::EveryGoesDeaf, AskedBy::Pi).await;
 
     assert_eq!(
         (got.status, got.body.as_slice()),
@@ -295,5 +305,74 @@ async fn a_request_lost_to_its_pings_twice_goes_direct_and_is_no_reset() {
         said.contains("1 failed, 0 of them reset or left out;")
             && said.contains("a request lost to its pings on connection 0.0 is sent again"),
         "a request lost to its pings twice wasn't counted failed and no reset: {said}"
+    );
+}
+
+/// A request lost to its pings that no connection will take again goes
+/// direct, counted failed but not reset, as nothing reset it.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_lost_to_its_pings_with_no_connection_to_take_it_goes_direct_unreset() {
+    let (got, said) = asked_once_pinging(Drains::FirstGoesDeafThenNoneOpen, AskedBy::Pi).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::MISDIRECTED_REQUEST, CANT_CARRY_WORDS),
+        "a request lost to its pings with no connection to take it didn't go direct: {said}"
+    );
+    assert!(
+        said.contains(
+            "a request lost to its pings on connection 0.0 couldn't be sent again, as no \
+             other connection would take it; pi goes directly"
+        ),
+        "a request lost to its pings and not sent again wasn't said so: {said}"
+    );
+    assert!(
+        said.contains("1 failed, 0 of them reset or left out;"),
+        "a request lost to its pings and not sent again was counted reset: {said}"
+    );
+}
+
+/// The lend's request lost to its pings, meeting no connection fit to
+/// carry it again, is a 502 said as lost to its pings, and no reset.
+#[tokio::test(flavor = "current_thread")]
+async fn the_lends_request_lost_to_its_pings_with_none_fit_is_a_502_and_no_reset() {
+    let (got, said) =
+        asked_once_pinging(Drains::FirstGoesDeafThenUntrusted, AskedBy::TheLend).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (
+            StatusCode::BAD_GATEWAY,
+            b"this relay can't carry a request to its origin\n".as_slice()
+        ),
+        "the lend's request lost to its pings with none fit wasn't a 502: {said}"
+    );
+    assert!(
+        said.contains(
+            "the lend's request was lost to its pings and no connection fit to carry it \
+             again, so it's answered 502"
+        ),
+        "the lend's 502 wasn't said as lost to its pings: {said}"
+    );
+    assert!(
+        said.contains("1 failed, 0 of them reset or left out;"),
+        "the lend's request lost to its pings was counted reset: {said}"
+    );
+}
+
+/// A request lost to its pings whose tunnel resets it as it goes again is
+/// counted with the resets that failed, as a reset ended it.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_lost_to_its_pings_then_reset_by_the_tunnel_counts_as_reset() {
+    let (got, said) = asked_once_pinging(Drains::FirstGoesDeafThenResets, AskedBy::Pi).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::MISDIRECTED_REQUEST, CANT_CARRY_WORDS),
+        "a request lost to its pings, then reset as it went again, didn't go direct: {said}"
+    );
+    assert!(
+        said.contains("1 failed, 1 of them reset or left out;"),
+        "a request the tunnel reset as it went again wasn't counted reset: {said}"
     );
 }
