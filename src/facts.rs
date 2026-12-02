@@ -889,7 +889,7 @@ mod here {
     fn reap(mut child: std::process::Child) {
         let reaping = std::thread::Builder::new().spawn(move || child.wait());
         if let Err(error) = reaping {
-            eprintln!("a killed probe couldn't be reaped beside: {error}");
+            said!("a killed probe couldn't be reaped beside: {error}");
         }
     }
 

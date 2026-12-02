@@ -222,14 +222,14 @@ pub fn back(links: &Path, was: &Was) -> io::Result<()> {
         gone(&links.join(LINK))?;
         let before = links.join(BEFORE);
         if let Err(error) = gone(&before) {
-            eprintln!(
+            said!(
                 "mycelium: {} stays, though no build is gone back to: {error}",
                 before.display()
             );
         }
     }
     if let Err(error) = untaken(links, &was.path) {
-        eprintln!(
+        said!(
             "mycelium: {} is held by nix still, though pointed back from: {error}",
             was.path.display()
         );
@@ -256,13 +256,13 @@ pub fn pointed_back(links: &Path) -> Option<PathBuf> {
     let left = links.join(POINTED_BACK);
     let trial = std::fs::read_link(&left).ok()?;
     if let Err(error) = untaken(links, &trial) {
-        eprintln!(
+        said!(
             "mycelium: {} is held by nix still, though pointed back from: {error}",
             trial.display()
         );
     }
     if let Err(error) = std::fs::remove_file(&left) {
-        eprintln!(
+        said!(
             "mycelium: {} isn't let go, so it is said again at the next start: {error}",
             left.display()
         );

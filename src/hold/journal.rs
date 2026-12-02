@@ -11,7 +11,7 @@
 //! won't take it, it is a line on the holder's standard error, which a
 //! node's holder shares with the node, so it lands on the node's log.
 
-use std::io::{self, Write};
+use std::io;
 use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
@@ -272,16 +272,14 @@ impl Journal for SystemJournal {
             // Nothing is left to say it to when even standard error is
             // gone. Said in one write, as the holder's own lines are
             // (holder.rs's logs), so another holder's can't split it.
-            let _ = io::stderr()
-                .lock()
-                .write_all(said_instead(ended).as_bytes());
+            crate::lines::tell(said_instead(ended).trim_end_matches('\n'));
         }
     }
 
     fn too_often(&self, parked: &TooOften) {
         if self.send(&parked.entry()).is_err() {
             // As with an end, standard error is all that's left.
-            let _ = writeln!(io::stderr(), "mycelium: {}", parked.line());
+            said!("mycelium: {}", parked.line());
         }
     }
 }

@@ -15,6 +15,25 @@ pub fn say(line: &str) {
     said_to(&mut log(), &line);
 }
 
+/// Says `value` as one line of JSON after `prefix`, as [`say`] says a
+/// line, each character it would escape escaped as JSON escapes it
+/// instead, so the line still reads as the JSON it was. Such characters
+/// stand only within its strings, as the rest of JSON is ASCII.
+pub fn say_json(prefix: &str, value: &serde_json::Value) {
+    let mut line = prefix.to_owned();
+    for c in value.to_string().chars() {
+        if crate::declared::escaped(c) {
+            let mut units = [0; 2];
+            for unit in c.encode_utf16(&mut units) {
+                let _ = std::fmt::Write::write_fmt(&mut line, format_args!("\\u{unit:04x}"));
+            }
+        } else {
+            line.push(c);
+        }
+    }
+    say(&line);
+}
+
 /// Writes `line` to stderr, as a command tells whoever ran it, and as the
 /// node's log takes each line: each control and format character escaped
 /// as [`crate::declared::controls_escaped`] does, since most lines quote
@@ -24,6 +43,39 @@ pub fn say(line: &str) {
 /// already escaped is written as it is.
 pub fn tell(line: &str) {
     said_to(&mut log(), &crate::declared::controls_escaped(line));
+}
+
+/// Writes `controls` to stderr as they are, only where it is a terminal:
+/// the escapes that put a terminal back as it was, which no line carries
+/// and nowhere else wants.
+pub fn to_terminal(controls: &str) {
+    use std::io::IsTerminal as _;
+    let mut terminal = std::io::stderr();
+    if terminal.is_terminal() {
+        // A terminal that won't take it has nothing to put back.
+        let _ = terminal.write_all(controls.as_bytes());
+    }
+}
+
+/// A log for code that writes to an [`std::io::Write`]: each whole line
+/// written to it is said as [`say`] says one, escaped and in one write,
+/// and a part line waits for the rest of it.
+#[derive(Default)]
+pub struct Log(Vec<u8>);
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.extend_from_slice(bytes);
+        while let Some(end) = self.0.iter().position(|&byte| byte == b'\n') {
+            let line: Vec<u8> = self.0.drain(..=end).collect();
+            say(&String::from_utf8_lossy(&line[..end]));
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// The node's log: stderr, which the journal keeps.
@@ -113,6 +165,132 @@ mod tests {
             super::WRITTEN.with_borrow(Clone::clone),
             [b"from ter\\nn\\u{1b}[2J\\u{202e}\n"],
             "escaped, as said! escapes a line, with its newline, in one write"
+        );
+    }
+
+    // #711's round (C): a lend's and a push's lines are JSON a reader
+    // parses, and the log's own escapes, such as `\u{2028}`, aren't JSON's,
+    // so a branch or a refusal holding one broke the line.
+    #[test]
+    fn a_json_line_stays_json_with_each_control_escaped() {
+        let value = serde_json::json!({"why": "a\u{2028}b\u{7f}c\u{85}d\u{202e}e\u{e0001}"});
+        super::say_json("mycelium-lend: ", &value);
+        let said = super::said();
+        assert_eq!(
+            said,
+            [r#"mycelium-lend: {"why":"a\u2028b\u007fc\u0085d\u202ee\udb40\udc01"}"#],
+            "each escaped as JSON escapes it"
+        );
+        let read: serde_json::Value =
+            serde_json::from_str(&said[0]["mycelium-lend: ".len()..]).expect("JSON");
+        assert_eq!(read, value, "and it reads back as it was");
+    }
+
+    // #709's round (A) and #711's (A): a command's closing failure went to
+    // stderr as its error read, and the error often quotes a far node's
+    // answer, so a newline in it is escaped as any other control is.
+    #[test]
+    fn a_line_told_keeps_a_newline_it_quotes_within_it() {
+        super::tell("<3>mycelium: from ter\u{202e}n\nwren\r");
+        assert_eq!(
+            super::WRITTEN.with_borrow(Clone::clone),
+            [b"<3>mycelium: from ter\\u{202e}n\\nwren\\r\n"],
+            "one line, escaped, in one write"
+        );
+    }
+
+    // #703's third round (A): the sprout's left-out lines went to a log
+    // that was stderr's own handle, so a seed's words went out raw.
+    #[test]
+    fn a_log_says_each_whole_line_escaped_and_keeps_a_part_for_its_rest() {
+        use std::io::Write as _;
+        let mut log = super::Log::default();
+        write!(log, "left out ter\u{202e}n\nleft ").expect("a log takes it");
+        assert_eq!(super::said(), ["left out ter\\u{202e}n"], "the whole line");
+        writeln!(log, "out wren").expect("a log takes it");
+        assert_eq!(
+            super::said(),
+            ["left out ter\\u{202e}n", "left out wren"],
+            "the part line once its rest came"
+        );
+    }
+
+    /// `text`, a source, as far as its tests, which begin at a line `mod
+    /// tests {` alone at the file's own level, as here: a `mod tests;` or
+    /// `mod tests_more` names other code and goes on, and a test module
+    /// nested in code, as a platform's own is, leaves the code after it.
+    fn before_its_tests(text: &str) -> String {
+        let before: Vec<&str> = text
+            .lines()
+            .take_while(|line| *line != "mod tests {")
+            .collect();
+        before.join("\n")
+    }
+
+    // #711's round (B): a test module nested in code ended the read, so
+    // the code after it went unread.
+    #[test]
+    fn a_sources_tests_begin_only_at_its_own_level() {
+        let source = "fn a() {}\nmod mac {\n    mod tests {\n    }\n    fn b() {}\n}\nmod tests {\n    fn c() {}\n}";
+        assert_eq!(
+            before_its_tests(source),
+            "fn a() {}\nmod mac {\n    mod tests {\n    }\n    fn b() {}\n}",
+            "the code after a nested test module read, the file's own tests not"
+        );
+    }
+
+    /// The crate's sources outside this module, each read as far as its
+    /// tests, as [`before_its_tests`] says.
+    fn sources_before_their_tests() -> Vec<(std::path::PathBuf, String)> {
+        fn walk(folder: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(folder).expect("the crate's sources") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    if path.file_name().is_some_and(|name| name != "tests") {
+                        walk(&path, found);
+                    }
+                } else if path.extension().is_some_and(|ext| ext == "rs")
+                    && path.file_name().is_some_and(|name| name != "tests.rs")
+                {
+                    found.push(path);
+                }
+            }
+        }
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        walk(&src, &mut found);
+        found
+            .into_iter()
+            .filter(|path| *path != src.join("lines.rs") && *path != src.join("main.rs"))
+            .map(|path| {
+                let text = std::fs::read_to_string(&path).expect("a source");
+                let before = before_its_tests(&text);
+                (path, before)
+            })
+            .collect()
+    }
+
+    /// Many lines quote what another machine, a provider or a worker
+    /// said, so each goes through this module's writer, which escapes it:
+    /// none written to stderr another way can draw a line of its own.
+    /// main.rs is a crate of its own, and this module is the writer.
+    #[test]
+    fn no_line_outside_the_tests_reaches_stderr_but_through_here() {
+        let ways = ["eprintln!", "eprint!", "dbg!", "stderr()"];
+        let raw: Vec<String> = sources_before_their_tests()
+            .iter()
+            .flat_map(|(path, text)| {
+                text.lines()
+                    .enumerate()
+                    .filter(|(_, line)| !line.trim_start().starts_with("//"))
+                    .filter(|(_, line)| ways.iter().any(|way| line.contains(way)))
+                    .map(|(at, line)| format!("{}:{}: {}", path.display(), at + 1, line.trim()))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert!(
+            raw.is_empty(),
+            "lines written past the log's writer: {raw:#?}"
         );
     }
 

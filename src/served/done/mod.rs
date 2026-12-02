@@ -286,7 +286,7 @@ async fn run(program: &'static str, words: &[String], reads_output: bool) -> Opt
             let mut said = UNRUN.lock().unwrap_or_else(PoisonError::into_inner);
             if !said.contains(&program) {
                 said.push(program);
-                eprintln!("{program} can't run, so waits that ask it stay: {error}");
+                said!("{program} can't run, so waits that ask it stay: {error}");
             }
             return None;
         }

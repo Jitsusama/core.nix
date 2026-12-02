@@ -427,7 +427,7 @@ pub fn let_go(store: &impl Store, machine: &str, kept: impl Fn(&str) -> bool) {
 pub fn left(store: &impl Store, machine: &str, at: jiff::Timestamp) {
     store.mark_left(machine, at);
     let _claim = store.claim(machine).unwrap_or_else(|error| {
-        eprintln!("couldn't claim {machine} while saying it has left: {error}");
+        said!("couldn't claim {machine} while saying it has left: {error}");
         None
     });
     put_leaving(store, machine, at);
@@ -451,7 +451,7 @@ pub fn left_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp) -> bo
         }
         Ok(None) => false,
         Err(error) => {
-            eprintln!("couldn't claim {machine} to say it has left: {error}");
+            said!("couldn't claim {machine} to say it has left: {error}");
             false
         }
     }
@@ -474,7 +474,7 @@ fn put_leaving(store: &impl Store, machine: &str, at: jiff::Timestamp) {
     }
     said.worker = store.is_worker(machine);
     if let Err(error) = store.put_machine(&said) {
-        eprintln!("couldn't say {machine} has left: {error}");
+        said!("couldn't say {machine} has left: {error}");
     }
 }
 
@@ -489,14 +489,14 @@ pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<
     {
         said.state = Readiness::Unreachable;
         if let Err(error) = store.put_machine(&said) {
-            eprintln!("couldn't mark {machine} out of reach: {error}");
+            said!("couldn't mark {machine} out of reach: {error}");
         }
     }
     for presence in store.presences() {
         if presence.elsewhere.as_deref() == Some(machine)
             && let Err(error) = store.mark_unreachable(&presence.session, machine, since, seen)
         {
-            eprintln!("couldn't mark {} out of reach: {error}", presence.session);
+            said!("couldn't mark {} out of reach: {error}", presence.session);
         }
     }
 }
@@ -518,12 +518,12 @@ pub fn ended_unmarked(store: &impl Store, machine: &str, at: i64) {
                 return;
             }
             if let Err(error) = store.mark_ended(machine, at) {
-                eprintln!("couldn't mark {machine}'s link ended: {error}");
+                said!("couldn't mark {machine}'s link ended: {error}");
             }
             out_of_reach(store, machine, at, Some(at));
         }
         Ok(None) => {}
-        Err(error) => eprintln!("couldn't claim {machine} to mark it out of reach: {error}"),
+        Err(error) => said!("couldn't claim {machine} to mark it out of reach: {error}"),
     }
 }
 
@@ -585,11 +585,11 @@ fn sweep_unclaimed(
                 keep(machine, claim);
             }
             Ok(None) if marked.contains(&machine) => {
-                eprintln!("left {machine}'s marks out of reach to the link that claims it");
+                said!("left {machine}'s marks out of reach to the link that claims it");
             }
             Ok(None) => {}
             Err(error) => {
-                eprintln!("couldn't claim {machine} to mark it out of reach: {error}");
+                said!("couldn't claim {machine} to mark it out of reach: {error}");
                 failed.get_or_insert_with(|| {
                     io::Error::new(error.kind(), format!("couldn't claim {machine}: {error}"))
                 });
@@ -648,16 +648,16 @@ fn put_away_out_of_reach(store: &impl Store, at: i64, held: &mut BTreeMap<String
             Ok(Some(_claim)) => {
                 for (_, session) in each {
                     if let Err(error) = store.put_away_unreachable(session, machine, at) {
-                        eprintln!("couldn't put away {session}'s time out of reach: {error}");
+                        said!("couldn't put away {session}'s time out of reach: {error}");
                     }
                 }
             }
-            Ok(None) => eprintln!(
+            Ok(None) => said!(
                 "left {} of {machine}'s sessions out of reach to the link that claims it",
                 each.len()
             ),
             Err(error) => {
-                eprintln!("couldn't claim {machine} to put its time out of reach away: {error}");
+                said!("couldn't claim {machine} to put its time out of reach away: {error}");
             }
         }
     }

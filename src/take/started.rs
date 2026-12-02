@@ -107,7 +107,7 @@ pub fn started(given: &Given) -> Started {
     // No take checks a build as its node starts.
     pointed::unfetched(&given.links);
     if let Some(trial) = pointed::pointed_back(&given.links) {
-        eprintln!(
+        said!(
             "mycelium: pointed back from {} by what starts this node: {STARTED_TWICE}",
             trial.display()
         );
@@ -132,7 +132,7 @@ pub fn started(given: &Given) -> Started {
              start what its link names",
             given.runs.display()
         );
-        eprintln!("mycelium: pointed back from {}: {why}", was.path.display());
+        said!("mycelium: pointed back from {}: {why}", was.path.display());
         back(given, &was, why);
         return Started::Standing;
     }
@@ -148,7 +148,7 @@ pub fn started(given: &Given) -> Started {
         };
     }
     if let Err(error) = pointed::count(&given.links) {
-        eprintln!(
+        said!(
             "mycelium: this start on {} isn't counted, so a second isn't told from it: {error}",
             was.path.display()
         );
@@ -173,7 +173,7 @@ fn let_go(given: &Given) -> Option<Taken> {
     let left = match pointed::let_go(&given.links) {
         Ok(left) => left,
         Err(error) => {
-            eprintln!(
+            said!(
                 "mycelium: the link to {} isn't let go for its unit's newer build, {}, so the \
                  node runs on as it: {error}",
                 path.display(),
@@ -184,7 +184,7 @@ fn let_go(given: &Given) -> Option<Taken> {
     };
     // The link is gone, so it is said as let go whatever stays.
     for (file, error) in left {
-        eprintln!(
+        said!(
             "mycelium: {} isn't removed with the link let go, and stays until a hand removes \
              it: {error}",
             file.display()
@@ -237,7 +237,7 @@ pub async fn prove(
             return away(given, was);
         }
         if let Err(error) = pointed::proven(&given.links) {
-            eprintln!(
+            said!(
                 "mycelium: the record of the take of {} isn't let go, so its next start \
                  points back: {error}",
                 was.path.display()
@@ -263,12 +263,12 @@ pub async fn settle(
     let path = taken.path.display();
     let why = taken.why.as_deref().unwrap_or_default();
     match taken.ended.as_str() {
-        TOOK => eprintln!("mycelium: took {path}, its health passed"),
+        TOOK => said!("mycelium: took {path}, its health passed"),
         POINTED_BACK => {
-            eprintln!("mycelium: pointing back from {path} and restarting: {why}");
+            said!("mycelium: pointing back from {path} and restarting: {why}");
             (given.restart)();
         }
-        _ => eprintln!("mycelium: {path} stands unproved, and the node runs on as it: {why}"),
+        _ => said!("mycelium: {path} stands unproved, and the node runs on as it: {why}"),
     }
     taken
 }
@@ -346,7 +346,7 @@ fn take_of(was: &pointed::Was) -> Take {
 /// this answers, since the node runs a build its link doesn't name.
 fn away(given: &Given, was: &pointed::Was) -> Taken {
     if let Err(error) = pointed::proven(&given.links) {
-        eprintln!(
+        said!(
             "mycelium: the record of the take of {} isn't let go, so no build is taken after \
              it until it is: {error}",
             was.path.display()
@@ -367,12 +367,12 @@ fn away(given: &Given, was: &pointed::Was) -> Taken {
 fn back(given: &Given, was: &pointed::Was, why: String) -> Taken {
     let path = was.path.display();
     if let Err(error) = pointed::back(&given.links, was) {
-        eprintln!("mycelium: the link isn't pointed back from {path} as it should be: {error}");
+        said!("mycelium: the link isn't pointed back from {path} as it should be: {error}");
     }
     let stays = pointed::named(&given.links).as_deref() == Some(was.path.as_path());
     let taken = if stays {
         if let Err(error) = pointed::proven(&given.links) {
-            eprintln!(
+            said!(
                 "mycelium: the record of the take of {path} isn't let go, so no build is \
                  taken after it until it is: {error}"
             );

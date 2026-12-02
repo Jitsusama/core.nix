@@ -44,7 +44,7 @@ impl Were {
         ];
         for (name, was) in roots {
             if let Err(error) = pointed::put_back(links, name, was.as_deref()) {
-                eprintln!(
+                said!(
                     "mycelium: {} isn't put back as it was before a take that wasn't made: \
                      {error}",
                     links.join(name).display()
@@ -81,12 +81,12 @@ pub(super) async fn held(given: &Given, path: &Path) -> Result<Were, String> {
                 ));
             }
             // A link pointed by hand may name what nix can't hold.
-            eprintln!("mycelium: {why}; it is taken from all the same");
+            said!("mycelium: {why}; it is taken from all the same");
             // An older take's build is not the build before this one.
             if were.before.as_deref() != Some(named.as_path())
                 && let Err(error) = pointed::put_back(links, pointed::BEFORE, None)
             {
-                eprintln!(
+                said!(
                     "mycelium: {} names an older build still: {error}",
                     root.display()
                 );

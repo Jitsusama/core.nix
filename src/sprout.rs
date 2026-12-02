@@ -628,14 +628,16 @@ impl LeftOut {
     }
 
     /// Writes to `log` what [`Self::told`] says, a line each, as the node
-    /// logs it once its start has answered.
+    /// logs it once its start has answered. Each is escaped before it is
+    /// written, since the machine and the held are a far node's words and
+    /// a log takes a newline as a line's end.
     ///
     /// # Errors
     ///
     /// Where `log` can't be written.
     pub fn tell(&self, reply: &Reply, log: &mut (impl Write + ?Sized)) -> io::Result<()> {
         for said in self.told(reply) {
-            writeln!(log, "{said}")?;
+            writeln!(log, "{}", crate::declared::controls_escaped(&said))?;
         }
         Ok(())
     }
@@ -3163,6 +3165,33 @@ pub(crate) mod tests {
             .tell(&Err("no room on tern".to_owned()), &mut log)
             .expect("the log takes it");
         assert!(log.is_empty(), "nothing for a start refused");
+    }
+
+    // #711's round (A): the machine and the held a far node answered are
+    // its words, and the log takes each newline written to it as a line's
+    // end, so a newline in them drew a line of its own.
+    #[test]
+    fn a_far_nodes_newline_stays_within_the_line_told() {
+        let asked = start(
+            Some("tern"),
+            None,
+            &words("make tea"),
+            (Some("QEST-1"), None),
+            ID,
+        );
+        let mut log = Vec::new();
+        asked
+            .left_out
+            .tell(&Ok(started_as("osp\nrey", "5e\u{202e}55")), &mut log)
+            .expect("the log takes it");
+        let log = String::from_utf8(log).expect("words");
+        assert_eq!(log.lines().count(), 1, "one line: {log:?}");
+        assert!(
+            log.starts_with(&format!(
+                "sprout {ID} on osp\\nrey, held as 5e\\u{{202e}}55: "
+            )),
+            "each escaped where it stands: {log:?}"
+        );
     }
 
     /// The seed a start's command gives pi, read back as JSON, or none.

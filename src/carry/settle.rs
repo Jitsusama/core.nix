@@ -455,7 +455,7 @@ impl Settler {
                     settler.settling().remove(&carry.id);
                     told = telling(&carry, before.as_ref(), &outcome);
                 }
-                Some(Err(error)) => eprintln!(
+                Some(Err(error)) => said!(
                     "what settling {}'s carry came to can't be kept ({error}); it is asked \
                      again once the node starts afresh",
                     carry.said("address")
@@ -472,7 +472,7 @@ impl Settler {
     fn stands_yet(carry: &Kept, said: &Value) -> bool {
         let stands = stands_at(said, jiff::Timestamp::now());
         if !stands {
-            eprintln!(
+            said!(
                 "asking {PI_CARRY} again to settle {}'s carry, a day after it kept its \
                          trees: {}",
                 carry.said("address"),
@@ -525,7 +525,7 @@ impl Settler {
         let mut asked = match asked {
             Ok(asked) => asked,
             Err(error) => {
-                eprintln!(
+                said!(
                     "{PI_CARRY} didn't run to settle {}'s carry: {error}; it is asked again once \
                      the node starts afresh",
                     carry.said("address")
@@ -546,7 +546,7 @@ impl Settler {
         });
         let within = self.settles.answers_within;
         let output = said.recv_timeout(within).unwrap_or_else(|_| {
-            eprintln!(
+            said!(
                 "{PI_CARRY} settle hasn't answered for {}'s carry within {within:?}; waiting on it",
                 carry.said("address")
             );
@@ -554,7 +554,7 @@ impl Settler {
             said.recv().unwrap_or_default()
         });
         let Some(code) = asked.wait().ok().and_then(|ended| ended.code()) else {
-            eprintln!(
+            said!(
                 "{PI_CARRY} settle of {}'s carry was ended by a signal; it is asked again once \
                  the node starts afresh",
                 carry.said("address")
@@ -565,7 +565,7 @@ impl Settler {
             // A pi-carry that refuses the form as asked wrongly asked
             // nothing: one from before settling exits 2, and once pi-carry
             // keeps core.nix's exit table it gives 64 for that refusal.
-            eprintln!(
+            said!(
                 "{PI_CARRY} here can't settle {}'s carry: it exited {code}, and is asked \
                  again once the node starts afresh",
                 carry.said("address")
@@ -590,7 +590,7 @@ impl Settler {
     /// says in the log that it can't, to be tried again at the next look.
     fn close_held(&self, carry: &Kept) {
         if let Err(error) = self.keep(&carry.id, &came_back()) {
-            eprintln!(
+            said!(
                 "{}'s carry, its session back here, can't be kept for good ({error}); it is \
                  tried again at the next look",
                 carry.said("address").escape_debug()
@@ -649,8 +649,7 @@ impl Settler {
         drop(keeping);
         if !stuck.is_empty() {
             // Said once the line is kept, and never at its cost.
-            let _ = writeln!(
-                io::stderr(),
+            said!(
                 "{} keeps {} line(s) whose time can't be read or lies more than a fortnight \
                  ahead, so they don't fade; removing them by hand clears this: {}",
                 self.settles.kept.display(),

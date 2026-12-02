@@ -104,7 +104,7 @@ pub async fn keep(declared: PathBuf, record: PathBuf) {
             .unwrap_or_default();
         let reached = probe(&probes).await;
         if let Err(error) = write(&record, &reached, jiff::Timestamp::now().as_second()) {
-            eprintln!("what this machine reaches can't be kept: {error}");
+            said!("what this machine reaches can't be kept: {error}");
         }
         tokio::time::sleep(PROBE_EVERY).await;
     }

@@ -4,7 +4,7 @@
 //! SSH. One dropped link closed 17 windows on 2026-11-16, each on a
 //! session still running on the other machine.
 
-use std::io::{self, IsTerminal as _, Write as _};
+use std::io;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -248,17 +248,13 @@ impl Joining for Over {
     }
 
     fn reset(&mut self) {
-        let mut terminal = io::stderr();
-        if terminal.is_terminal() {
-            // A terminal that won't take it has nothing to put back.
-            let _ = terminal.write_all(RESET.as_bytes());
-        }
+        crate::lines::to_terminal(RESET);
     }
 
     fn say(&mut self, line: &str) {
         // A terminal or pipe nobody reads any more has nothing to tell, and
         // the join still ends with its own code rather than a panic.
-        let _ = writeln!(io::stderr().lock(), "{line}");
+        said!("{line}");
     }
 }
 

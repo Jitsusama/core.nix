@@ -1001,7 +1001,7 @@ impl Store for Folders {
         if let Some(body) = read_in::<Value>(&presence, &file)
             && let Err(error) = self.keep_gone(session, machine, body)
         {
-            eprintln!("couldn't keep {session} from {machine} as gone: {error}");
+            said!("couldn't keep {session} from {machine} as gone: {error}");
         }
         let removed = presence.remove(&file);
         self.wrote(&file);

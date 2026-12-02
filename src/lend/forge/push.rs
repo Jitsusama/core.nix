@@ -118,7 +118,7 @@ pub(super) async fn push<W: AsyncWrite + Unpin>(
         Ok(checked) => checked,
         Err(refusal) => {
             line["outcome"] = json!(format!("refused: {}", refusal.why));
-            eprintln!("mycelium-forge: {line}");
+            crate::lines::say_json("mycelium-forge: ", &line);
             let _ = answer(writing, refusal.status, &json!({"why": refusal.why})).await;
             return;
         }
@@ -149,7 +149,7 @@ pub(super) async fn push<W: AsyncWrite + Unpin>(
                         "let go: its borrower stopped reading, so a push git had begun \
                          may still have landed"
                     );
-                    eprintln!("mycelium-forge: {line}");
+                    crate::lines::say_json("mycelium-forge: ", &line);
                     return;
                 }
             }
@@ -170,7 +170,7 @@ pub(super) async fn push<W: AsyncWrite + Unpin>(
         Pushed::Refused { why } => line["outcome"] = json!(format!("refused: {why}")),
         Pushed::Waiting { .. } => {}
     }
-    eprintln!("mycelium-forge: {line}");
+    crate::lines::say_json("mycelium-forge: ", &line);
     if said(writing, &ended).await.is_ok() {
         let _ = writing.write_all(b"0\r\n\r\n").await;
         let _ = writing.flush().await;

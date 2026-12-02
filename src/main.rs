@@ -1988,14 +1988,14 @@ fn main() -> ExitCode {
             // as it was, marked an error only where stderr is the
             // journal's, which takes the mark off; it ends 1, the shared
             // table's `failed`, or 64, its `usage`, where the words asked
-            // what can't be done.
-            let said = format!("mycelium: {error}\n");
-            let said = if Environment::here().journal {
-                journal_marked(&said)
+            // what can't be done. It is escaped whole, newlines too, since
+            // the error often quotes a far node's answer.
+            let mark = if Environment::here().journal {
+                "<3>"
             } else {
-                said
+                ""
             };
-            let _ = io::stderr().lock().write_all(said.as_bytes());
+            tell!("{mark}mycelium: {error}");
             let exit = if is_asked_wrongly(&error) {
                 Exit::Usage
             } else {

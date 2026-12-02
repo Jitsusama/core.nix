@@ -578,13 +578,13 @@ impl Book {
         if *last != unread {
             match (&unread, &read) {
                 (Some(why), _) => {
-                    eprintln!(
+                    said!(
                         "{} names no rooms, as it can't be read: {why}",
                         path.display()
                     );
                 }
-                (None, Ok(_)) => eprintln!("{} can be read again", path.display()),
-                (None, Err(_)) => eprintln!("{} is gone, so it names no rooms", path.display()),
+                (None, Ok(_)) => said!("{} can be read again", path.display()),
+                (None, Err(_)) => said!("{} is gone, so it names no rooms", path.display()),
             }
             last.clone_from(&unread);
         }
@@ -659,9 +659,9 @@ impl Book {
         }
         let said = named(machine);
         match self.unname_room(machine) {
-            Ok(true) => eprintln!("{said} is a room no longer, since it was released"),
+            Ok(true) => said!("{said} is a room no longer, since it was released"),
             Ok(false) => {}
-            Err(error) => eprintln!("{said} was released, but stays named a room: {error}"),
+            Err(error) => said!("{said} was released, but stays named a room: {error}"),
         }
     }
 
@@ -805,7 +805,7 @@ impl Book {
         };
         let before = last.as_ref().map(|(_, ends)| &ends.doubt);
         if let Some(line) = self.doubt_said(before, &ends.doubt) {
-            eprintln!("{line}");
+            said!("{line}");
         }
         *last = Some((stamp, ends.clone()));
         ends

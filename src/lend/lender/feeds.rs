@@ -116,7 +116,7 @@ impl Feeds {
             Err(why) => {
                 let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
                 if unread.as_ref() != Some(&why) {
-                    eprintln!(
+                    said!(
                         "mycelium: the feeds in {} aren't taken, so none is fed: {why}",
                         self.file.display()
                     );
@@ -224,7 +224,7 @@ impl Feeds {
         let one = held.entry(name.to_owned()).or_default();
         match minted {
             Ok(fed) => {
-                eprintln!(
+                said!(
                     "mycelium: minted the {name} feed, which runs out at {}",
                     stamp(fed.until)
                 );
@@ -233,7 +233,7 @@ impl Feeds {
             }
             Err(why) => {
                 if one.failed.as_ref().is_none_or(|(_, said)| *said != why) {
-                    eprintln!("mycelium: the {name} feed couldn't be minted: {why}");
+                    said!("mycelium: the {name} feed couldn't be minted: {why}");
                 }
                 one.failed = Some((now, why));
             }
@@ -361,9 +361,9 @@ impl Writing {
         };
         match (&why, unwritten.as_ref()) {
             (Some(why), said) if said != Some(why) => {
-                eprintln!("mycelium: what this machine is fed isn't written: {why}");
+                said!("mycelium: what this machine is fed isn't written: {why}");
             }
-            (None, Some(_)) => eprintln!("mycelium: what this machine is fed is written again"),
+            (None, Some(_)) => said!("mycelium: what this machine is fed is written again"),
             _ => {}
         }
         *unwritten = why;
