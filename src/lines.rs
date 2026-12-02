@@ -25,7 +25,7 @@ pub fn say_json(prefix: &str, value: &serde_json::Value) {
         if crate::declared::escaped(c) {
             let mut units = [0; 2];
             for unit in c.encode_utf16(&mut units) {
-                line.push_str(&format!("\\u{unit:04x}"));
+                let _ = std::fmt::Write::write_fmt(&mut line, format_args!("\\u{unit:04x}"));
             }
         } else {
             line.push(c);

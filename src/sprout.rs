@@ -3187,7 +3187,9 @@ pub(crate) mod tests {
         let log = String::from_utf8(log).expect("words");
         assert_eq!(log.lines().count(), 1, "one line: {log:?}");
         assert!(
-            log.starts_with(&format!("sprout {ID} on osp\\nrey, held as 5e\\u{{202e}}55: ")),
+            log.starts_with(&format!(
+                "sprout {ID} on osp\\nrey, held as 5e\\u{{202e}}55: "
+            )),
             "each escaped where it stands: {log:?}"
         );
     }
