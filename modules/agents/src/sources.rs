@@ -253,9 +253,9 @@ impl Inputs {
         at: (Instant, i64),
     ) -> bool {
         let (now, ms) = at;
-        // A wait that ended is a time come due, as a want put off needs
-        // Joel again.
-        let mut moved = said.is_empty();
+        // A wait that ended moves nothing by itself: what came due by then
+        // is weighed below.
+        let mut moved = false;
         for one in said {
             let places = one.moves_places();
             let heard = self.hear(one, paths);
@@ -272,6 +272,7 @@ impl Inputs {
         moved |= self.came_due(ms);
         if moved {
             self.made_on = clock::date_of(ms);
+            self.made_at = ms;
         }
         moved
     }

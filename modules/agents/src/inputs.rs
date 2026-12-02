@@ -58,6 +58,11 @@ const WRITE_AGAIN_MS: u64 = 10_000;
 /// line lost among the day's.
 const SAY_AGAIN_MS: u64 = 3_600_000;
 
+/// How long the rows may go unmade, in ms, however still everything they
+/// read stands: what they read from the disk has no source to say it
+/// moved, and a minute's make of them costs next to nothing.
+const REMADE_WITHIN_MS: i64 = 60_000;
+
 /// How long `ms` lasted, in words: seconds under two minutes, else
 /// whole minutes.
 fn lasted(ms: u64) -> String {
@@ -683,18 +688,26 @@ impl Inputs {
     }
 
     /// Whether a time the rows wait for came due by `ms` on the wall's
-    /// clock: the day they were made on ended, or a landing left its day.
+    /// clock: the day they were made on ended, a landing left its day, a
+    /// want's hour put off ended, or a minute passed since they were made.
+    /// Reopen and Closed read whether a folder is still there, and a
+    /// window its terminal's pid, from the disk, which no source says
+    /// moved, so those are at most a minute old.
     #[must_use]
     pub fn came_due(&self, ms: i64) -> bool {
-        clock::date_of(ms) != self.made_on || self.landed_due(ms) == Some(Duration::ZERO)
+        let wall = |at: i64| u128::try_from(at).unwrap_or(0);
+        clock::date_of(ms) != self.made_on
+            || self.landed_due(ms) == Some(Duration::ZERO)
+            || self.put_off.ended_between(wall(self.made_at), wall(ms))
+            || ms.saturating_sub(self.made_at) >= REMADE_WITHIN_MS
     }
 
     /// How long from `now` until a landing made into Landed's records
     /// leaves the day it asks for, so they're made again then though
     /// nothing else moved; none while none is to.
     ///
-    /// A sleep stops the wait's clock, but whatever moves on waking makes
-    /// them again by the wall's.
+    /// A sleep stops the wait's clock, but the loop waits a minute at
+    /// most, and each wake weighs it by the wall's ([`Self::came_due`]).
     pub fn landed_due(&self, now: i64) -> Option<Duration> {
         let due = self.landed_made.0.borrow().as_ref()?.due?;
         Some(Duration::from_millis(

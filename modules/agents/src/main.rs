@@ -443,18 +443,10 @@ fn follow_windows(windows: &Path, to: &mpsc::Sender<Heard>) {
     );
 }
 
-/// The sooner of two waits, either none.
-fn soonest(one: Option<Duration>, other: Option<Duration>) -> Option<Duration> {
-    match (one, other) {
-        (Some(one), Some(other)) => Some(one.min(other)),
-        (one, other) => one.or(other),
-    }
-}
-
-/// Everything said, at least one, waiting on nothing but what's said
-/// unless something waits for a time, places to be kept once the windows
-/// are still, a want's hour, a landing's day or Joel's day to end; none
-/// once that wait ends, and an error once nothing can be said any more.
+/// Everything said, waiting at most a minute for it, or less where
+/// places are to be kept once the windows are still, or a want's hour, a
+/// landing's day or Joel's day ends ([`clock::wait_for`]); none once
+/// that wait ends, and an error once nothing can be said any more.
 fn hear(
     heard: &mpsc::Receiver<Heard>,
     still: &Still,
@@ -462,16 +454,18 @@ fn hear(
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
     let now = clock::now_ms();
     let ms = i64::try_from(now).unwrap_or(i64::MAX);
-    let wait = soonest(still.wait(Instant::now()), inputs.put_off.wait(now));
-    let wait = soonest(wait, inputs.landed_due(ms));
-    let wait = soonest(wait, clock::day_ends_in(ms));
-    let first = match wait {
-        None => Some(heard.recv().map_err(|_| RecvTimeoutError::Disconnected)?),
-        Some(wait) => match heard.recv_timeout(wait) {
-            Ok(first) => Some(first),
-            Err(RecvTimeoutError::Timeout) => None,
-            Err(gone) => return Err(gone),
-        },
+    let wait = clock::wait_for(
+        still.wait(Instant::now()),
+        &[
+            inputs.put_off.wait(now),
+            inputs.landed_due(ms),
+            clock::day_ends_in(ms),
+        ],
+    );
+    let first = match heard.recv_timeout(wait) {
+        Ok(first) => Some(first),
+        Err(RecvTimeoutError::Timeout) => None,
+        Err(gone) => return Err(gone),
     };
     let mut said: Vec<Heard> = first.into_iter().collect();
     // Everything said meanwhile is taken before the rows are made, so

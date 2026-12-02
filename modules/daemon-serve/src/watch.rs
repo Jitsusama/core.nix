@@ -8,8 +8,11 @@
 //! loop.
 //!
 //! Long because over half of it is its tests, one for each shape a
-//! change on the wire takes; the following itself is under 400 lines,
-//! and changes only with the daemon interface.
+//! change on the wire takes; the following itself is under 400 lines.
+//! It changes with the daemon interface, and with how the node says a
+//! session again as its presence is written (`says_again`), the one
+//! daemon's records read apart, since telling a change from that is
+//! what every daemon following the node's sessions needs.
 
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Write};

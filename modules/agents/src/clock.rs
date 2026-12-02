@@ -158,9 +158,23 @@ pub fn day_ends_in(ms: i64) -> Option<Duration> {
     ))
 }
 
-/// Stands in for how long the loop waits, until it is weighed.
-pub fn wait_for(_still: Option<Duration>, _timed: &[Option<Duration>]) -> Duration {
-    Duration::ZERO
+/// How long the loop waits for something to be said: for the windows to
+/// be still as `still` asks, or else the soonest of the `timed` waits for
+/// a time, each a second at least so one already past can't wake it over
+/// and over. Never past a minute, since a sleep stops the wait's clock
+/// but not the wall's, and each wake weighs what came due by the wall's.
+pub fn wait_for(still: Option<Duration>, timed: &[Option<Duration>]) -> Duration {
+    let timed = timed
+        .iter()
+        .flatten()
+        .map(|wait| (*wait).max(Duration::from_secs(1)))
+        .min();
+    [still, timed]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(Duration::MAX)
+        .min(Duration::from_mins(1))
 }
 
 #[cfg(test)]
