@@ -560,7 +560,9 @@ mod tests {
     }
 
     // Our round on #612 (2026-11-29, F49): the quoting was checked only
-    // against the words it was written to give, never by a shell.
+    // against the words it was written to give, never by a shell. Read
+    // back as the one argument the shell is given (#701's round), so a
+    // word split in two, or an empty one lost, fails too.
     #[test]
     fn a_shell_reads_each_quoted_word_back_whole() {
         for word in [
@@ -574,12 +576,15 @@ mod tests {
             "",
         ] {
             let said = std::process::Command::new("sh")
-                .args(["-c", &format!("printf %s {}", quoted(word))])
+                .args([
+                    "-c",
+                    &format!(r#"set -- {}; printf '%s:%s' "$#" "$1""#, quoted(word)),
+                ])
                 .output()
                 .expect("sh runs");
             assert_eq!(
                 String::from_utf8_lossy(&said.stdout),
-                word,
+                format!("1:{word}"),
                 "read back as given: {}",
                 quoted(word)
             );
