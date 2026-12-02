@@ -400,13 +400,9 @@ OWN_GROUPS = {
 }
 
 
-def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
-    """Node.json's realm with OWN_TITLED titled as the page's own `group`, and LONER."""
+def with_loner() -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with LONER, in no network, on osprey."""
     reading = json.loads((HERE / "node.json").read_text())["kinds"]
-    networks = copy.deepcopy(reading["network"])
-    for network in networks:
-        if network["name"] == OWN_TITLED:
-            network["title"] = group
     on_osprey = next(cell for cell in reading["cell"] if cell["name"] == "GULL01")
     loner = {
         **copy.deepcopy(on_osprey),
@@ -416,7 +412,17 @@ def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
         "networks": [],
         "leads": [],
     }
-    return {**reading, "network": networks, "cell": [*reading["cell"], loner]}
+    return {**reading, "cell": [*reading["cell"], loner]}
+
+
+def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with OWN_TITLED titled as the page's own `group`, and LONER."""
+    reading = with_loner()
+    networks = copy.deepcopy(reading["network"])
+    for network in networks:
+        if network["name"] == OWN_TITLED:
+            network["title"] = group
+    return {**reading, "network": networks}
 
 
 # Sessions in no network that say nothing of themselves but one thing each,
@@ -643,6 +649,15 @@ def own_titled_node(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[
 @pytest.fixture
 def own_titled_served(tmp_path: Path, own_titled_node: StandIn) -> Iterator[Served]:
     yield from serve(tmp_path, own_titled_node)
+
+
+@pytest.fixture
+def loner_served(tmp_path: Path) -> Iterator[Served]:
+    stand_in = StandIn(tmp_path / "loner.sock", "node", with_loner()).start()
+    try:
+        yield from serve(tmp_path, stand_in)
+    finally:
+        stand_in.leave()
 
 
 @pytest.fixture
@@ -3347,6 +3362,40 @@ def test_a_folded_network_of_ties_draws_its_ties_from_its_folds(
             f"(p => p.folded > 0 && p.tiesFromFolds > 0 && p.hung === 1)({PAINTED})",
             timeout=PACE_MS,
         )
+    finally:
+        opened.close()
+
+
+# The loose cells a machine gathers fold as a network does once the map steps out past reading
+# them, so LONER's mark goes, and it comes back once as the map steps in again, never beside a
+# mark the fold left behind.
+def test_a_gathering_of_loose_cells_folds_and_unfolds_its_marks(
+    browser: Browser, loner_served: Served
+) -> None:
+    root, _ = loner_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        mark = page.locator(f'#world circle.cell[data-key="c:{LONER}"]')
+        expect(mark, "the loose cell was never marked").to_have_count(1, timeout=PACE_MS)
+        page.locator("#map-view").focus()
+        page.keyboard.press("0")
+        *_, k = settled(page, "0 didn't fit the whole map")
+        while k * CELL_R >= FOLD_PX:
+            page.keyboard.press("o")
+            *_, further = settled(page, "o didn't step further out")
+            assert further < k, f"the map stopped stepping out at a cell {k * CELL_R:.2f} px round"
+            k = further
+        page.wait_for_function(f"{PAINTED}.folded > 0", timeout=PACE_MS)
+        expect(mark, "the gathering folded and kept its cell's mark").to_have_count(0)
+        while k * CELL_R < FOLD_PX:
+            page.keyboard.press("i")
+            *_, nearer = settled(page, "i didn't step further in")
+            assert nearer > k, f"the map stopped stepping in at a cell {k * CELL_R:.2f} px round"
+            k = nearer
+        page.wait_for_function(f"{PAINTED}.folded === 0", timeout=PACE_MS)
+        expect(mark, "the gathering unfolded its cell's mark twice").to_have_count(1)
     finally:
         opened.close()
 
