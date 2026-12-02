@@ -67,6 +67,13 @@ const PAST: i64 = DAY;
 /// between readings. Opening one again only finds it kept already.
 const SLACK_MS: i64 = 3_600_000;
 
+/// The latest the hour after another's reads, in ms: the timer runs it at
+/// ten past each hour to within 30 s, with a few minutes' room. One
+/// orchestrator handing the role to another held it no later than this past
+/// its own last hour, so a keep that failed at the handoff, leaving the hour
+/// after to hand it off again, can't stretch what it said that counts.
+const NEXT_HOUR_MS: i64 = 3_600_000 + 5 * 60_000;
+
 /// How long after it was written a file that doesn't parse may still be
 /// one being written, in ms. Past that it is no message, said and left
 /// out, so one broken file can't leave the count unjudged, and each hour
@@ -209,8 +216,10 @@ impl Orchestrators {
             // The one before held the role until the first hour run under
             // another, so what it said since its own last hour still
             // counts. It is held just short of now, so the two never tie
-            // and the role moves only once; one already the latest takes no
-            // handoff.
+            // and the role moves only once, and no later than the hour
+            // after its last, in case that hour's keep failed and this one
+            // reads the store from before it; one already the latest takes
+            // no handoff.
             let latest = past
                 .iter()
                 .max_by_key(|(_, last)| **last)
@@ -231,7 +240,7 @@ impl Orchestrators {
                             .or_default()
                             .push((mine, last));
                     }
-                    past.insert(was, now_ms - 1);
+                    past.insert(was, (now_ms - 1).min(last + NEXT_HOUR_MS));
                 }
             }
             past.insert(address.to_owned(), now_ms);
@@ -668,7 +677,7 @@ fn read(
             orchestrators_away: orchestrators.away.clone(),
         };
         // Said on the card, as a failure to keep costs the next reading
-        // more than its opens: a handoff seen now is seen again then.
+        // its opens again, and one that keeps failing a week of them.
         if let Err(error) = serde_json::to_string(&kept)
             .map_err(std::io::Error::from)
             .and_then(|json| write_whole(kept_at, &json))
@@ -678,8 +687,8 @@ fn read(
                 kept_at.display()
             );
             unkept = Some(format!(
-                "not kept, so until it is a past orchestrator's word may count past its \
-                 handoff: {error}"
+                "not kept, so until it is the next reading opens this one's messages \
+                 again: {error}"
             ));
         }
     }

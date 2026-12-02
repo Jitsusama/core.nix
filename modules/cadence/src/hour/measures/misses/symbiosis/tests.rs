@@ -909,6 +909,44 @@ fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
 }
 
 #[test]
+fn a_handoff_kept_by_no_hour_still_ends_the_outgoing_orchestrators_role_an_hour_on() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let store = account.path().join("store");
+    let kept = store.join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    std::fs::create_dir_all(&store).expect("a store");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [("OUT002".to_owned(), (NOW - 7_200) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    put(&messages, &first, 5_400);
+    // The hour that saw IN0002 take the role can't keep it, so the hour
+    // after reads the store from before the handoff.
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o555)).expect("shut");
+    let handoff = read(&messages, NOW - 3_600, &kept, Some("IN0002")).expect("the handoff");
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o755)).expect("open");
+    // Said once the role had moved, it closes nothing.
+    let late = answer(1_800, "OUT002", "OUT002: None: superseded", &first);
+    put(&messages, &late, 1_800);
+    let hour = read(&messages, NOW, &kept, Some("IN0002")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    assert_eq!(
+        (
+            handoff.unkept.is_some(),
+            found.len(),
+            hour.orchestrators.past.get("OUT002").copied()
+        ),
+        (true, 1, Some((NOW - 7_200) * 1000 + NEXT_HOUR_MS)),
+        "a keep failing at the handoff let the outgoing orchestrator hold the role until the \
+         hour after, so a None it said between closed its finding"
+    );
+}
+
+#[test]
 fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
     let account = tempfile::tempdir().expect("a scratch folder");
     let messages = account.path().join("messages");
