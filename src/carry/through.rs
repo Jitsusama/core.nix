@@ -754,52 +754,62 @@ const ERRORS_SAID: usize = 1000;
 
 /// `text`, something `pi-carry` said, as [`failed_why`] quotes it: its
 /// control characters escaped, its newlines among them, so it can't pass
-/// as the node's own words or break the log's one line, then cut to
+/// as the node's own words or break the log's one line, and its
+/// backslashes doubled, so its words can't show an escape, then cut to
 /// `most` characters, so it can't swamp the log. Escaped before it is
 /// cut, so the cut counts what the log is given, and cut between whole
 /// escapes, so a character whose escape the cut would split is left out
 /// whole rather than leaving part of it, which could read as another.
 fn escaped_and_cut(text: &str, most: usize) -> String {
-    let each = escaped_each(text);
-    if each.iter().map(|one| one.chars().count()).sum::<usize>() <= most {
-        return each.concat();
+    let (each, whole) = fitting(text.chars(), most);
+    if whole {
+        each.concat()
+    } else {
+        format!("{}...", each.concat())
     }
-    format!("{}...", fitting(each.iter(), most).concat())
 }
 
 /// `text` as [`escaped_and_cut`] quotes it, but cut from its middle: the
 /// first half of `most` characters and the last, with `...` between, so
 /// a trace keeps what was running as it began and the cause it ends on.
 fn escaped_and_cut_between(text: &str, most: usize) -> String {
-    let each = escaped_each(text);
-    if each.iter().map(|one| one.chars().count()).sum::<usize>() <= most {
+    let (each, whole) = fitting(text.chars(), most);
+    if whole {
         return each.concat();
     }
-    let head = fitting(each.iter(), most / 2).concat();
-    let mut tail = fitting(each.iter().rev(), most - most / 2);
+    let head = fitting(text.chars(), most / 2).0.concat();
+    let mut tail = fitting(text.chars().rev(), most - most / 2).0;
     tail.reverse();
     format!("{head}...{}", tail.concat())
 }
 
-/// Each character of `text` as it is escaped for the log, so a cut can
-/// fall only between them.
-fn escaped_each(text: &str) -> Vec<String> {
-    text.chars()
-        .map(|c| crate::declared::controls_escaped(c.encode_utf8(&mut [0; 4])))
-        .collect()
+/// One character `pi-carry` said as it is escaped for the log, so a cut
+/// can fall only between them.
+fn escaped(said: char) -> String {
+    if said == '\\' {
+        r"\\".to_owned()
+    } else {
+        crate::declared::controls_escaped(said.encode_utf8(&mut [0; 4]))
+    }
 }
 
-/// As many of `each`, in the order given, as fit in `most` characters.
-fn fitting<'a>(each: impl Iterator<Item = &'a String>, most: usize) -> Vec<&'a str> {
+/// As many of `chars`, in the order given, as fit in `most` characters
+/// once [`escaped`], and whether that was all of them. Escaped one at a
+/// time and only as far as the cut, so however much `pi-carry` said, a
+/// quote of it costs no more than `most`.
+fn fitting(chars: impl Iterator<Item = char>, most: usize) -> (Vec<String>, bool) {
     let mut room = most;
-    each.map_while(|one| {
+    let mut each = Vec::new();
+    for said in chars {
+        let one = escaped(said);
         let count = one.chars().count();
-        (count <= room).then(|| {
-            room -= count;
-            one.as_str()
-        })
-    })
-    .collect()
+        if count > room {
+            return (each, false);
+        }
+        room -= count;
+        each.push(one);
+    }
+    (each, true)
 }
 
 /// Whether the node's `answer` to `"Takes"` finds the starts taken: only
