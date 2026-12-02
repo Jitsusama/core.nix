@@ -2860,6 +2860,15 @@ fn starter_here() -> io::Result<Starter> {
     })
 }
 
+/// The folders `--feeds-dir` gives each feed, or none when it isn't
+/// given, so what a worker is fed is written nowhere.
+fn feeds_to(given: &[String]) -> io::Result<Option<mycelium::lend::lender::feeds::Folders>> {
+    (!given.is_empty())
+        .then(|| mycelium::lend::lender::feeds::Folders::parse(given))
+        .transpose()
+        .map_err(|why| io::Error::other(format!("--feeds-dir isn't taken: {why}")))
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -2937,10 +2946,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         eases: node.easing.given(&state),
         settles: Some(settles_kept(&state, &membership.name)),
         lends_from: node.lends_from,
-        feeds_to: (!node.feeds_dir.is_empty())
-            .then(|| mycelium::lend::lender::feeds::Folders::parse(&node.feeds_dir))
-            .transpose()
-            .map_err(|why| io::Error::other(format!("--feeds-dir isn't taken: {why}")))?,
+        feeds_to: feeds_to(&node.feeds_dir)?,
         // Read below, sealed by the declarers its runs trust.
         lend: None,
         worker: worker_given(node.worker_socket, node.worker_uid),
