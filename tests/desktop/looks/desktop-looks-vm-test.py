@@ -739,6 +739,8 @@ def record_of(address: str, under: str | None, stands: str, landings: list[Json]
         "busy": stands == "working",
         "state": "busy" if stands == "working" else stands,
         "owns": [f"QEST-20261022-{address}"],
+        # The quest it has loaded, which the agents daemon reads, never its owns (85PKB2).
+        "quest": f"QEST-20261022-{address}",
         "orchestratedBy": under,
         # The orchestrator's record names its repository, which its drawer's eyebrow says as
         # it's written.

@@ -4,6 +4,7 @@
 // pkexec's, systemctl's), where a bare action could say only which program
 // owns it. tests/polkit.qml says what each ask reads, in Qt's own engine.
 .pragma library
+.import "QuestId.js" as QuestId
 
 // The longest command said whole. Past it, its middle gives way, keeping
 // its start and its end, as a path does (docs/design.md, Space Available).
@@ -210,8 +211,6 @@ function asker(cmdline, actionId) {
     return command(words(cmdline)) || owner(actionId);
 }
 
-// A quest's id as the harness gives it.
-const questShape = /^QEST-\d{8}-[A-Z0-9]{6}$/u;
 // What the line says before the quest's title.
 const saidFor = "It says it's for ";
 // The small words a cut never ends on, so it reads as a cut, not as a
@@ -272,7 +271,7 @@ function says(answer, fits) {
         return "";
     }
     const title = typeof said?.title === "string" ? said.title.trim() : "";
-    if (!questShape.test(said?.quest ?? "") || title === "") {
+    if (!QuestId.shaped(said?.quest) || title === "") {
         return "";
     }
     return titled(title, fits);

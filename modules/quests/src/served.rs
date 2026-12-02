@@ -218,7 +218,7 @@ mod tests {
         assert_eq!(
             b["held"]["session"],
             Value::Null,
-            "a session owning no quest id holds none"
+            "a session only owning a quest's id holds none"
         );
     }
 
@@ -233,7 +233,7 @@ mod tests {
             &json!({"kind": "ended-quest", "status": "concluded", "updated": "2025-01-05"}),
         )];
         let sessions = [json!({"key": "session:S", "standing": "running",
-            "presence": {"addresses": ["S"], "owns": ["QEST-A"]}})];
+            "presence": {"addresses": ["S"], "owns": ["QEST-A"], "quest": "QEST-A"}})];
         let (rows, said) = making(&open, &ended, &sessions);
         assert_eq!(said, "1 open");
         assert_eq!(rows[0]["side"], json!([{"said": "bench"}, {"said": "S"}]));

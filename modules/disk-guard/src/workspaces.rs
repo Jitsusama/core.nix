@@ -24,8 +24,11 @@ pub struct Workspace {
     pub born: f64,
 }
 
+// A quest's id: `QEST-20261023-Y2YBTS`, or its short id alone, as every
+// hypha is minted from 9 Dec 2026 (85PKB2). Its README still has to say
+// the quest is over before its workspace is taken.
 static QUEST_ID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^QEST-\d{8}-[0-9A-Z]{6}$").unwrap());
+    LazyLock::new(|| Regex::new(r"^(?:QEST-\d{8}-)?[0-9A-Z]{6}$").unwrap());
 static FIELD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^(status|updated|priority):[ \t]*(\S+)[ \t]*$").unwrap());
 static DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4})-(\d{2})-(\d{2})$").unwrap());

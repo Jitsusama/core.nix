@@ -45,21 +45,18 @@ impl<'a> Session<'a> {
     }
 
     /// Whether it goes by `name`: one of its addresses, or the short id
-    /// ending a quest it owns, as the mesh reaches a quest's session by.
+    /// of the quest it has loaded, as the mesh reaches a quest's session by.
     pub fn goes_by(self, name: &str) -> bool {
-        let listed = |field: &str| {
-            self.presence()
-                .and_then(|presence| presence.get(field))
+        !name.is_empty()
+            && (self
+                .presence()
+                .and_then(|presence| presence.get("addresses"))
                 .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
-        };
-        !name.is_empty()
-            && (listed("addresses").any(|address| address == name)
-                || listed("owns").any(|owned| {
-                    owned.starts_with("QEST-") && owned.rsplit('-').next() == Some(name)
-                }))
+                .any(|address| address == name)
+                || short_id(self.quest()) == name)
     }
 
     /// The address of the session orchestrating it, or none. One standing
@@ -102,15 +99,19 @@ impl<'a> Session<'a> {
         self.said("session").unwrap_or("")
     }
 
-    /// The quest it owns, the first of its names that is one.
+    /// The quest it has loaded: its questInfo's id, else the older
+    /// `quest` its presence names. Never one of its `owns`, which also
+    /// names its folder, its repositories and its groups, so a session
+    /// started in a folder called CORE01, or in another quest's scratch
+    /// folder, would read as on that quest (85PKB2, 2026-12-01).
     pub fn quest(self) -> &'a str {
         self.presence()
-            .and_then(|presence| presence.get("owns"))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .find(|owned| owned.starts_with("QEST-"))
+            .and_then(|presence| {
+                presence
+                    .pointer("/questInfo/id")
+                    .and_then(Value::as_str)
+                    .or_else(|| presence.get("quest")?.as_str())
+            })
             .unwrap_or("")
     }
 
@@ -273,6 +274,13 @@ fn labelled(title: &str) -> (String, String) {
     }
 }
 
+/// A quest's short id, the address its session goes by: the last part of
+/// a `QEST-20261023-Y2YBTS`, or the id itself where the hypha was minted
+/// bare, as every one is from 9 Dec 2026 (85PKB2).
+fn short_id(quest: &str) -> &str {
+    quest.rsplit('-').next().unwrap_or(quest)
+}
+
 /// Who has something Joel can do now, by every name a session's presence
 /// might give them: a quest, or a session's own address (Waiting.standing).
 #[derive(Debug, Default)]
@@ -429,24 +437,41 @@ mod tests {
     #[test]
     fn a_session_goes_by_its_addresses_and_its_quests_short_id() {
         let record = json!({"presence": {"addresses": ["P", "Q"],
-            "owns": ["reef", "QEST-20261106-LAMPLT"]}});
+            "owns": ["reef", "CORE01", "QEST-20261025-OTHERS"],
+            "quest": "QEST-20261106-LAMPLT"}});
         let session = Session(&record);
         for name in ["P", "Q", "LAMPLT"] {
             assert!(session.goes_by(name), "it goes by {name}");
         }
-        for name in ["", "reef", "20261106", "O"] {
+        for name in ["", "reef", "20261106", "O", "CORE01", "OTHERS"] {
             assert!(!session.goes_by(name), "it doesn't go by {name:?}");
         }
+        let bare = json!({"presence": {"addresses": ["P"], "quest": "F0BKO3"}});
+        assert!(
+            Session(&bare).goes_by("F0BKO3"),
+            "it goes by a quest minted bare"
+        );
+        let none = json!({"presence": {"addresses": ["P"]}});
+        assert!(!Session(&none).goes_by(""), "no quest names nothing");
     }
 
     #[test]
     fn a_record_says_its_address_quest_and_orchestrator() {
         let record = json!({"presence": {"addresses": ["P", "Q"], "orchestratedBy": "O",
-            "owns": ["8IDU4E", "QEST-20261106-AAAAAA"], "session": "s-1"}});
+            "owns": ["8IDU4E", "QEST-20261025-OTHERS"], "session": "s-1",
+            "questInfo": {"id": "QEST-20261106-AAAAAA"}, "quest": "QEST-20261001-OLDOLD"}});
         let session = Session(&record);
         assert_eq!(session.address(), "P");
         assert_eq!(session.under(), "O");
-        assert_eq!(session.quest(), "QEST-20261106-AAAAAA");
+        assert_eq!(
+            session.quest(),
+            "QEST-20261106-AAAAAA",
+            "its questInfo's, before an older quest and anything it owns"
+        );
+        let older = json!({"presence": {"owns": ["QEST-20261025-OTHERS"], "quest": "F0BKO3"}});
+        assert_eq!(Session(&older).quest(), "F0BKO3", "its quest, minted bare");
+        let owning = json!({"presence": {"owns": ["QEST-20261025-OTHERS"]}});
+        assert_eq!(Session(&owning).quest(), "", "what it owns names no quest");
         assert_eq!(session.id(), "s-1");
         assert_eq!(
             Session(&json!({})).address(),

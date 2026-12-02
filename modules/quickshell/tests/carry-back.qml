@@ -36,6 +36,9 @@ QtObject {
             CarryBack.asked({ ask: "carry", quest: "QEST-20261115-HARBOR", to: "skiff",
                 checked: true, by: "KELP01" }),
             { ask: "carry", quest: "QEST-20261115-HARBOR", to: "skiff" });
+        Expect.same("a quest minted bare is carried too",
+            CarryBack.asked({ ask: "carry", quest: "HARBOR", to: "skiff" }),
+            { ask: "carry", quest: "HARBOR", to: "skiff" });
         Expect.same("any other ask of the node is never sent",
             CarryBack.asked({ ask: "update", quest: "QEST-20261115-HARBOR", to: "skiff" }), null);
         Expect.same("nor one naming no quest",

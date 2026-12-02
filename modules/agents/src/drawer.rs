@@ -693,7 +693,7 @@ mod tests {
 
     #[test]
     fn an_orchestrator_says_its_whole_orchestration_and_its_hours_on_its_own() {
-        let presence = json!({"addresses": ["O"], "session": "s-o", "owns": ["QEST-O"]});
+        let presence = json!({"addresses": ["O"], "session": "s-o", "quest": "QEST-O"});
         let spend = json!({"sessions": {"s-o": "$3.10"},
             "families": {"QEST-O": {"all": "$14.20", "own": "$3.10", "under": "$11.10"}},
             "sessionsToday": {"s-o": {"graph": {"shape": "spark", "values": [1]}}}});
@@ -747,7 +747,7 @@ mod tests {
 
     #[test]
     fn sharing_the_screen_says_no_amount() {
-        let presence = json!({"addresses": ["O"], "session": "s-o", "owns": ["QEST-O"]});
+        let presence = json!({"addresses": ["O"], "session": "s-o", "quest": "QEST-O"});
         let spend = json!({"sessions": {"s-o": "$3.10"},
             "helpers": {"s-o": [{"on": "councils", "spent": "$4.00"}]},
             "families": {"QEST-O": {"all": "$14.20"}},

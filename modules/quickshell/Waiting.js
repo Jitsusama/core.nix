@@ -14,13 +14,13 @@
 // (tests/waiting-on-you.qml).
 .pragma library
 .import "PiSource.js" as Pi
+.import "QuestId.js" as QuestId
 
 // A quest's status that means it's over, so nothing of it waits.
 const ENDED = ["concluded", "retired"];
 
-// A quest's id, which the harness's index of quests stands behind; an
-// item of anything else, as Slack's sign-in is, has no quest to end.
-const QUEST = /^QEST-/;
+// A quest's id (QuestId.shaped), which the harness's index of quests stands
+// behind; an item of anything else, as Slack's sign-in is, has no quest to end.
 // The front of each kind's keys, as the node gives them (mycelium's
 // PROTOCOL.md, The Daemon Interface): `waiting:<quest>:<id>`, a folder's
 // file keying its records by its `quest`, and by the title of one with
@@ -270,7 +270,7 @@ function sorted(items, known, settled, verdicts) {
     const found = verdicts?.items ?? {};
     items.forEach((one, listed) => {
         const verdict = found[identity(one)] ?? null;
-        const gone = (QUEST.test(one.quest) && ended(known, one.quest))
+        const gone = (QuestId.shaped(one.quest) && ended(known, one.quest))
             || done[identity(one)] !== undefined || verdict?.state === "done";
         if (gone) {
             return;
@@ -301,7 +301,7 @@ function quests(items) {
     for (const item of items) {
         named[item.quest] = true;
     }
-    return Object.keys(named).filter(quest => QUEST.test(quest)).sort();
+    return Object.keys(named).filter(quest => QuestId.shaped(quest)).sort();
 }
 
 // Who has something Joel can do now, by every name a session's presence

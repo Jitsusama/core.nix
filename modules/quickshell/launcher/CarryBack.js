@@ -1,5 +1,6 @@
 .pragma library
 .import "KeysServed.js" as KeysServed
+.import "../QuestId.js" as QuestId
 
 // Carry Back on a carry Agents lists under Carried, which an orchestrator
 // made in Joel's stead: one act, asked of the realm's node by the shell
@@ -12,7 +13,6 @@
 // own shape is sent, rebuilt from its parts, so a row can never have the
 // shell ask the node anything else: `carry`, a quest's id, and a machine's
 // name.
-const QUEST = /^QEST-[0-9]{8}-[A-Z0-9]{6}$/u;
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
 // The key a carried row reads as carrying back under, and has its refusal
@@ -61,7 +61,7 @@ function carry(served, said, shell) {
 function asked(served) {
     const quest = String(served?.quest ?? "");
     const to = String(served?.to ?? "");
-    if (served?.ask !== "carry" || !QUEST.test(quest) || !MACHINE.test(to)) {
+    if (served?.ask !== "carry" || !QuestId.shaped(quest) || !MACHINE.test(to)) {
         return null;
     }
     return { ask: "carry", quest, to };

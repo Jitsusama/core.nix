@@ -57,6 +57,7 @@
     "MarkSize.js"
     "Pixels.js"
   ];
+  "Polkit.js" = [ "QuestId.js" ];
   "PolkitCard.qml" = [ "Polkit.js" ];
   "Prompt.qml" = [
     "Bands.js"
@@ -114,7 +115,10 @@
     "launcher/Thread.js"
     "launcher/Trials.js"
   ];
-  "Waiting.js" = [ "PiSource.js" ];
+  "Waiting.js" = [
+    "PiSource.js"
+    "QuestId.js"
+  ];
   "launcher/Accessories.qml" = [
     "Devices.js"
     "Fuzzy.js"
@@ -164,7 +168,10 @@
     "When.js"
     "launcher/Recent.js"
   ];
-  "launcher/CarryBack.js" = [ "launcher/KeysServed.js" ];
+  "launcher/CarryBack.js" = [
+    "QuestId.js"
+    "launcher/KeysServed.js"
+  ];
   "launcher/ChangesPresented.js" = [ "launcher/Presented.js" ];
   "launcher/Characters.qml" = [ "launcher/Characters.js" ];
   "launcher/Clocks.qml" = [

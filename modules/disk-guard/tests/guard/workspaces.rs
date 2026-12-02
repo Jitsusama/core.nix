@@ -70,6 +70,22 @@ fn each_workspace_is_read_with_what_its_quest_says() {
 }
 
 #[test]
+fn a_quest_minted_bare_has_its_workspace_read_too() {
+    let root = tempfile::tempdir().unwrap();
+    let (spaces, quests) = (root.path().join("ws"), root.path().join("quests"));
+    quest(&quests, "F0BKO3", "status: retired\nupdated: 2026-12-10\n");
+    quest(&quests, "Q0BKO3", "status: retired\nupdated: 2026-12-10\n");
+    // Q0BKO3's workspace isn't a directory, and lowercase isn't an id.
+    fs::create_dir_all(spaces.join("F0BKO3")).unwrap();
+    fs::create_dir_all(spaces.join("f0bko3")).unwrap();
+    fs::write(spaces.join("Q0BKO3"), "").unwrap();
+    let found = find(&spaces, &quests);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].path, spaces.join("F0BKO3"));
+    assert_eq!(found[0].status, "retired");
+}
+
+#[test]
 fn a_concluded_quests_workspace_is_idle_from_its_last_write_not_its_day() {
     // A README dates only the day it was last updated, so keeping from
     // that day's end kept a quest concluded this morning until midnight.

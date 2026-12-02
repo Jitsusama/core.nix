@@ -31,23 +31,6 @@ fn live(one: Session) -> bool {
     matches!(one.lives(), Lives::Running | Lives::Parked)
 }
 
-/// The quest it works on: the one it owns, else the one its presence
-/// names, its questInfo's before its `quest`, as Recent reads a presence.
-fn quest_of(one: Session<'_>) -> &str {
-    let owned = one.quest();
-    if !owned.is_empty() {
-        return owned;
-    }
-    one.presence()
-        .and_then(|presence| {
-            presence
-                .pointer("/questInfo/id")
-                .and_then(Value::as_str)
-                .or_else(|| presence.get("quest")?.as_str())
-        })
-        .unwrap_or("")
-}
-
 /// Every name it goes by: its addresses, the first first.
 fn names(one: Session<'_>) -> impl Iterator<Item = &str> {
     one.presence()
@@ -82,7 +65,7 @@ fn successor<'a>(on: &HashMap<&str, Vec<Session<'a>>>, quest: &str) -> Option<Se
 /// on none, which no other shares. The least wins.
 fn claim(one: Session<'_>, name: &str, owner: Option<&str>) -> u8 {
     let own = one.address() == name;
-    if !own && owner.is_some_and(|quest| quest.is_empty() || quest != quest_of(one)) {
+    if !own && owner.is_some_and(|quest| quest.is_empty() || quest != one.quest()) {
         return 4;
     }
     let own = u8::from(!own);
@@ -95,21 +78,21 @@ fn claim(one: Session<'_>, name: &str, owner: Option<&str>) -> u8 {
 pub fn records(sessions: &[Session<'_>]) -> Vec<Value> {
     let mut on: HashMap<&str, Vec<Session>> = HashMap::new();
     for one in sessions.iter().copied().filter(|one| live(*one)) {
-        on.entry(quest_of(one)).or_default().push(one);
+        on.entry(one.quest()).or_default().push(one);
     }
     // The quest of the session each name is now, a live one's first.
     let mut owners: HashMap<&str, &str> = HashMap::new();
     for one in sessions.iter().copied() {
         let name = one.address();
         if !name.is_empty() && (live(one) || !owners.contains_key(name)) {
-            owners.insert(name, quest_of(one));
+            owners.insert(name, one.quest());
         }
     }
     // Each name only listed: the one quest its listers share, or none,
     // which listers on no quest never share.
     let mut listed: HashMap<&str, Option<&str>> = HashMap::new();
     for one in sessions.iter().copied() {
-        let quest = quest_of(one);
+        let quest = one.quest();
         for name in names(one).filter(|name| !owners.contains_key(name)) {
             listed
                 .entry(name)
@@ -127,7 +110,7 @@ pub fn records(sessions: &[Session<'_>]) -> Vec<Value> {
         let goes = if live(one) {
             Some(one)
         } else {
-            successor(&on, quest_of(one))
+            successor(&on, one.quest())
         };
         let goes = goes
             .map(Session::address)
@@ -168,7 +151,7 @@ mod tests {
 
     fn session(address: &str, standing: &str, quest: &str) -> Value {
         json!({"key": format!("session:{address}"), "standing": standing,
-            "presence": {"addresses": [address], "owns": [quest]}})
+            "presence": {"addresses": [address], "quest": quest}})
     }
 
     fn goes(sessions: &[Value]) -> Vec<String> {
@@ -223,12 +206,27 @@ mod tests {
     #[test]
     fn an_ended_cell_found_by_its_presences_quest_too() {
         let mut ended = session("E", "passedOver", "");
-        ended["presence"]["owns"] = json!([]);
         ended["presence"]["questInfo"] = json!({"id": "QEST-20261120-EEEEEE"});
-        let mut on = session("R", "running", "");
-        on["presence"]["owns"] = json!([]);
-        on["presence"]["quest"] = json!("QEST-20261120-EEEEEE");
+        let on = session("R", "running", "QEST-20261120-EEEEEE");
         assert_eq!(goes(&[ended, on])[0], "E>\"R\"");
+    }
+
+    #[test]
+    fn an_ended_cell_goes_on_where_its_quest_is_loaded_not_owned() {
+        let quest = "QEST-20261120-ENDEDQ";
+        let mut owning = session("S", "running", "F0BKO4");
+        // Started in the ended quest's scratch folder, it owns that
+        // folder's name, but it works on the quest it has loaded.
+        owning["presence"]["owns"] = json!([quest]);
+        assert_eq!(
+            goes(&[
+                session("E", "closed", quest),
+                owning,
+                session("R", "parked", quest),
+            ])[0],
+            "E>\"R\"",
+            "the one with its quest loaded, never one that only owns its name"
+        );
     }
 
     #[test]

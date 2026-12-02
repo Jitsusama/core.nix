@@ -42,6 +42,7 @@ import QtQuick
 import KeyTimes
 import "../Fuzzy.js" as Fuzzy
 import "../Places.js" as Places
+import "../QuestId.js" as QuestId
 import "../SessionTalks.js" as Said
 import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
@@ -344,8 +345,7 @@ Provider {
                 return top.actsNamed(provider.drawerOf(address), steps ? [] : acts, null);
             },
             operands: () => {
-                const owns = provider.sessionAt(address)?.presence?.owns ?? [];
-                const quest = owns.find(owned => /^QEST-/u.test(owned)) ?? "";
+                const quest = QuestId.of(provider.sessionAt(address));
                 return [quest !== "" ? provider.copyOperand("fact:agent:quest", quest)
                     : provider.copyOperand("fact:agent:address", address)];
             }
@@ -1002,8 +1002,7 @@ Provider {
     function sessionRow(session, served) {
         const held = served.held ?? {};
         const presence = session.presence;
-        const quest = presence && presence.owns
-            ? presence.owns.find(owned => /^QEST-/.test(owned)) ?? "" : "";
+        const quest = QuestId.of(session);
         const place = { depth: served.depth, orchestrates: !!held.orchestrates };
         const said = items => (items ?? []).map(item => item.said).join(" \u00b7 ");
         const returning = String(held.returns ?? "").replace(/^verb:agent:/, "");

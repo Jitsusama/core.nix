@@ -1,9 +1,10 @@
 //! The session that has each quest loaded, from the node's sessions
 //! (mycelium's `session` kind), as the launcher's `Quests.qml` found it in
-//! `Sessions.qml`'s running and parked: the first of a session's names
-//! that is a quest is the quest it has loaded; one running stands before
-//! one parked, and of those alike, this machine's before another's, then
-//! the one that changed last.
+//! `Sessions.qml`'s running and parked: the quest its presence says it has
+//! loaded, its questInfo's id before its older `quest`; one running stands
+//! before one parked, and of those alike, this machine's before another's,
+//! then the one that changed last. Never one of its `owns`, which also
+//! names its folder, its repositories and its groups (85PKB2, 2026-12-01).
 
 use std::collections::BTreeMap;
 
@@ -27,11 +28,10 @@ fn held(record: &Value) -> Option<(String, Holder, bool, i64)> {
     };
     let presence = record.get("presence")?;
     let quest = presence
-        .get("owns")?
-        .as_array()?
-        .iter()
-        .filter_map(Value::as_str)
-        .find(|owned| owned.starts_with("QEST-"))?;
+        .pointer("/questInfo/id")
+        .and_then(Value::as_str)
+        .or_else(|| presence.get("quest")?.as_str())
+        .filter(|quest| !quest.is_empty())?;
     let address = presence.get("addresses")?.get(0)?.as_str()?;
     let here = record.get("here").and_then(Value::as_bool).unwrap_or(true);
     let changed = record.get("changed").and_then(Value::as_i64).unwrap_or(0);
@@ -65,19 +65,19 @@ mod tests {
 
     use super::*;
 
-    fn session(address: &str, standing: &str, owns: &[&str], changed: i64) -> Value {
+    fn session(address: &str, standing: &str, quest: &str, changed: i64) -> Value {
         json!({"key": format!("session:{address}"), "standing": standing, "changed": changed,
-            "presence": {"addresses": [address], "owns": owns}})
+            "presence": {"addresses": [address], "owns": ["mesh"], "quest": quest}})
     }
 
     #[test]
     fn one_running_holds_its_quest_before_one_parked() {
         let sessions = [
-            session("P", "parked", &["QEST-A"], 9),
-            session("R", "running", &["mesh", "QEST-A"], 1),
-            session("S", "parked", &["QEST-B"], 1),
-            session("C", "closed", &["QEST-C"], 1),
-            session("N", "running", &["mesh"], 1),
+            session("P", "parked", "QEST-A", 9),
+            session("R", "running", "QEST-A", 1),
+            session("S", "parked", "QEST-B", 1),
+            session("C", "closed", "QEST-C", 1),
+            session("N", "running", "", 1),
         ];
         let by = holders(sessions.iter());
         assert_eq!(by.len(), 2, "only running and parked sessions hold");
@@ -94,9 +94,33 @@ mod tests {
     #[test]
     fn of_two_running_the_one_changed_last_holds_it() {
         let sessions = [
-            session("OLD", "running", &["QEST-A"], 1),
-            session("NEW", "running", &["QEST-A"], 5),
+            session("OLD", "running", "QEST-A", 1),
+            session("NEW", "running", "QEST-A", 5),
         ];
         assert_eq!(holders(sessions.iter())["QEST-A"].address, "NEW");
+    }
+
+    #[test]
+    fn a_session_holds_the_quest_it_has_loaded_bare_or_whole_not_one_it_owns() {
+        let mut scratch = session("S", "running", "F0BKO3", 9);
+        // Started in another quest's scratch folder, it owns that folder's
+        // name, but the quest it has loaded is its own.
+        scratch["presence"]["owns"] = json!(["QEST-20261025-85PKB2"]);
+        let mut info = session("I", "running", "QEST-20261001-OLDOLD", 1);
+        info["presence"]["questInfo"] = json!({"id": "QEST-20261201-NEWNEW"});
+        let by = holders([scratch, info].iter());
+        assert_eq!(by["F0BKO3"].address, "S", "a bare quest is held");
+        assert!(
+            !by.contains_key("QEST-20261025-85PKB2"),
+            "a quest only owned isn't held"
+        );
+        assert_eq!(
+            by["QEST-20261201-NEWNEW"].address, "I",
+            "its questInfo's quest, before an older one it names"
+        );
+        assert!(
+            !by.contains_key("QEST-20261001-OLDOLD"),
+            "the older isn't held"
+        );
     }
 }
