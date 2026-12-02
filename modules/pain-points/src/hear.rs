@@ -560,7 +560,7 @@ pub fn hear_putting(
         .unwrap_or_default();
     let heard_at = ears.state.join("heard.jsonl");
     let mut kept = still_kept(&heard_at, ears, &routes);
-    let cells = route::cells(cells_printed);
+    let (cells, idless) = (route::cells(cells_printed), route::unnamed(cells_printed));
     let let_out = mark_apart(&mut kept, &cells, &routes, ears.at);
     let apart = |h: &Heard| is_apart(h, &cells, &routes);
     let withheld = |h: &Heard| apart(h) || unplaced(h, &cells, &routes, ears.at);
@@ -632,7 +632,7 @@ pub fn hear_putting(
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
     }
-    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, &cells);
+    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, (&cells, &idless));
     let mut hour = hour_of(&kept, ears.at);
     hour.unclosed = stood.unclosed;
     hour.cellless_since = cellless(ears, cells.is_empty() && waiting);
@@ -825,13 +825,13 @@ fn ledger_misses(
     ledgers: &[heard::Line],
     kept: &[Heard],
     apart: &dyn Fn(&Heard) -> bool,
-    cells: &BTreeMap<String, Cell>,
+    (cells, unnamed): (&BTreeMap<String, Cell>, &BTreeSet<String>),
 ) -> Vec<String> {
     if !routes.sends() {
         return Vec::new();
     }
     let mut owning = missed::owning(ledgers, routes);
-    owning.renamed = route::renamed(cells, routes);
+    owning.renamed = route::renamed(cells, unnamed, routes);
     owning.apart = kept
         .iter()
         .filter(|h| apart(h))

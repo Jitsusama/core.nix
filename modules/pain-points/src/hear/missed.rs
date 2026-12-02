@@ -218,7 +218,7 @@ fn torn_key(line: &str) -> Option<String> {
 /// it, for one whose carrying lines name none; and the pains said in a
 /// cell kept apart, by key, which the ledger gains no line of; and the
 /// address each live cell has now, by one it went by before (`renamed`
-/// in route.rs), which an open miss of its moves to.
+/// in route.rs), which a miss of its still owed moves to.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Owning {
     pub lines: Vec<Line>,
@@ -308,7 +308,7 @@ fn locked(lock: &File, name: &str) -> Result<(), String> {
 }
 
 /// What the ledger `text` becomes for `owed`: the whole of it, when a line
-/// of a pain closed or carried since says so, or a miss still open is a
+/// of a pain closed or carried since says so, or a miss still owed is a
 /// cell's by an address it no longer goes by, and the lines of pains it
 /// holds none of, to add at its end. A pain said in a cell kept apart
 /// gains no line, as the ledger doesn't hold that cell's work, though a
@@ -368,15 +368,12 @@ fn written(
     (whole, added)
 }
 
-/// Moves the miss on `line`, still open, to the address its owner's cell
-/// has now, where `renamed` names one for the address it has, keeping
-/// whose it was, and says whether it moved. One closed keeps the owner it
-/// closed under.
+/// Moves the miss on `line`, still owed by its owner, to the address its
+/// owner's cell has now, where `renamed` names one for the address it
+/// has, keeping whose it was, and says whether it moved. One settled keeps
+/// the owner it was settled under.
 fn renamed(line: &mut Value, renamed: &BTreeMap<String, String>) -> bool {
-    let open = tested::CLOSING
-        .iter()
-        .chain([&"closed_by"])
-        .all(|field| line.get(*field).is_none());
+    let open = !settled(line);
     let now = line["owner"]
         .as_str()
         .and_then(|owner| renamed.get(&owner.to_uppercase()))
@@ -385,6 +382,19 @@ fn renamed(line: &mut Value, renamed: &BTreeMap<String, String>) -> bool {
         Some(now) if open => !tested::moved_to(line, &now),
         _ => false,
     }
+}
+
+/// Whether the miss on `line` asks nothing more of its owner, as cadence
+/// reads one: its owner said, with when, that it was none, or fixed with
+/// no check to run. Any other is asked after for a test that runs here,
+/// one its landing closed among them, so it is still owed, as is a word
+/// said with no time, which cadence holds open.
+fn settled(line: &Value) -> bool {
+    let said = |field: &str, at: &str| {
+        line[field].as_str().is_some_and(|w| !w.trim().is_empty()) && line[at].is_i64()
+    };
+    let checked = line.get("check").is_some_and(|check| !check.is_null());
+    said("none", "none_at_ms") || (said("fixed", "fixed_at_ms") && !checked)
 }
 
 /// A pain's line, as the keeper writes a miss: when he said it, his words

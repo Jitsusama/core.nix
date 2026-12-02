@@ -483,9 +483,54 @@ fn an_open_miss_moves_to_the_address_its_cell_has_now() {
             (json!("8VBQXO"), json!(["IHHRPH"])),
             (json!("8VBQXO"), json!(["ihhrph"])),
             (json!("IHHRPH"), Value::Null),
-            (json!("IHHRPH"), Value::Null),
+            (json!("8VBQXO"), json!(["IHHRPH"])),
             (json!("KP0L6A"), Value::Null),
         ],
-        "an open miss stayed with an address its cell no longer goes by, or a closed one moved"
+        "a miss its cell is still asked a test of, one its landing closed among them, stayed \
+         with an address the cell no longer goes by, or one said none moved"
+    );
+}
+
+#[test]
+fn a_miss_still_asked_of_its_owner_moves_with_its_cell_and_one_settled_stays() {
+    // A test named, or a check, is asked after until it runs, so its ask
+    // went to an address the cell no longer went by (#7877's rounds).
+    let ledger = folder("renamed-owed").join("misses.jsonl");
+    let lines = [
+        r#"{"at":"a","owner":"IHHRPH","test":"core m/x.rs a_test"}"#,
+        r#"{"at":"b","owner":"IHHRPH","check":"core #1"}"#,
+        r#"{"at":"c","owner":"IHHRPH","none":"no pain"}"#,
+        r#"{"at":"d","owner":"IHHRPH","fixed":"a page says so","fixed_at_ms":1}"#,
+        r#"{"at":"e","owner":"IHHRPH","pain":"s/e1"}"#,
+        r#"{"at":"f","owner":"IHHRPH","pain":"s/e2"}"#,
+        r#"{"at":"g","owner":"IHHRPH","fixed":"x","fixed_at_ms":1,"check":"core #2"}"#,
+        r#"{"at":"h","owner":"IHHRPH","none":"  ","none_at_ms":1}"#,
+        r#"{"at":"i","owner":"IHHRPH","none":"no pain","none_at_ms":"1"}"#,
+        r#"{"at":"j","owner":"IHHRPH","none":"no pain","none_at_ms":1}"#,
+    ];
+    fs::write(&ledger, lines.join("\n") + "\n").expect("a ledger");
+    let owning = Owning {
+        renamed: BTreeMap::from([("IHHRPH".to_owned(), "8VBQXO".to_owned())]),
+        ..Owning::default()
+    };
+    // The first pain is owed with nothing new of it, and the second closes
+    // on its landing as its miss moves.
+    let kept = [sent("e1", "the bar"), closed(sent("e2", "the clock"))];
+    write(&ledger, &kept, &owning, OFFSET, AT).expect("written");
+    let read = read(&ledger);
+    let owners: Vec<&Value> = read.iter().map(|line| &line["owner"]).collect();
+    let moved = json!("8VBQXO");
+    let stayed = json!("IHHRPH");
+    assert_eq!(
+        owners,
+        [
+            &moved, &moved, &moved, &stayed, &moved, &moved, &moved, &moved, &moved, &stayed
+        ],
+        "a miss still asked of its owner stayed behind, or a settled one moved: {read:?}"
+    );
+    assert_eq!(
+        (read.len(), &read[5]["closed_by"]),
+        (10, &json!("255494bb414c")),
+        "a moved miss closing now lost its check, or gained a line: {read:?}"
     );
 }

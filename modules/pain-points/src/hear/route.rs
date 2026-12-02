@@ -44,33 +44,46 @@ pub struct Cell {
 
 /// The address each live cell went by before, read whatever its case, to
 /// the one it has now: none another cell has now, ended or not, since its
-/// misses are that cell's, nor one two cells went by, since a quest's
-/// short taken up again names a new cell, nor to one the `routes` say
-/// never to send to, as no pain goes there.
+/// misses are that cell's, nor one of the sessions `unnamed` holds, nor
+/// one two cells went by, an ended one among them, since a quest's short
+/// taken up again names a new cell, nor to one the `routes` say never to
+/// send to, as no pain goes there.
 #[must_use]
-pub fn renamed(cells: &BTreeMap<String, Cell>, routes: &Routes) -> BTreeMap<String, String> {
-    let live = || cells.values().filter(|cell| cell.live);
+pub fn renamed(
+    cells: &BTreeMap<String, Cell>,
+    unnamed: &BTreeSet<String>,
+    routes: &Routes,
+) -> BTreeMap<String, String> {
     let now: BTreeSet<String> = cells
         .values()
         .map(|cell| cell.address.to_uppercase())
+        .chain(unnamed.iter().map(|address| address.to_uppercase()))
         .collect();
-    let mut to: BTreeMap<String, Option<String>> = BTreeMap::new();
-    for cell in live() {
+    // Each address a cell has now, and whether any session at it is live,
+    // so sessions at one address are one cell, ended or not.
+    let mut live_at: BTreeMap<&str, bool> = BTreeMap::new();
+    for cell in cells.values() {
+        *live_at.entry(cell.address.as_str()).or_default() |= cell.live;
+    }
+    // Each address gone by, to the one cell that went by it, or none for
+    // two.
+    let mut to: BTreeMap<String, Option<&str>> = BTreeMap::new();
+    for cell in cells.values() {
         for was in cell.before.iter().map(|was| was.to_uppercase()) {
             if now.contains(&was) {
                 continue;
             }
             to.entry(was)
                 .and_modify(|at| {
-                    if at.as_deref() != Some(&*cell.address) {
+                    if *at != Some(cell.address.as_str()) {
                         *at = None;
                     }
                 })
-                .or_insert_with(|| Some(cell.address.clone()));
+                .or_insert(Some(cell.address.as_str()));
         }
     }
     to.into_iter()
-        .filter_map(|(was, at)| Some((was, at?)))
+        .filter_map(|(was, at)| at.filter(|at| live_at[at]).map(|at| (was, at.to_owned())))
         .filter(|(_, at)| !routes.refuses(at))
         .collect()
 }
@@ -181,9 +194,9 @@ impl Routes {
     }
 }
 
-/// Each session the mycelium knows, by its id, from what
-/// `mycelium sessions` prints.
-pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
+/// Each session `mycelium sessions` prints, read on its own, so one in a
+/// shape this doesn't know leaves the others known.
+fn sessions(printed: &str) -> Vec<serde_json::Value> {
     #[derive(Deserialize)]
     struct Printed {
         #[serde(rename = "Ok")]
@@ -191,47 +204,64 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
     }
     #[derive(Deserialize)]
     struct Known {
-        // Each session is read on its own, so one the mycelium prints in
-        // a shape this doesn't know leaves the others' cells known.
         #[serde(rename = "Sessions")]
         sessions: Vec<serde_json::Value>,
     }
-    // Its id and address alone are read whole; the rest as they come, so
-    // an odd state or purpose leaves its cell, and its address, known.
-    #[derive(Deserialize)]
-    struct Session {
-        id: String,
-        address: String,
-    }
-    let text = |one: &serde_json::Value, key: &str| {
-        one.get(key)
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_owned)
-    };
     serde_json::from_str::<Printed>(printed)
         .map(|p| p.ok.sessions)
         .unwrap_or_default()
+}
+
+/// What a session's `key` says, where it is words.
+fn text(one: &serde_json::Value, key: &str) -> Option<String> {
+    one.get(key)
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+}
+
+/// Each address a session's presence says it went by, read as they come,
+/// any not words left out.
+fn went_by(one: &serde_json::Value) -> impl Iterator<Item = &str> {
+    one.pointer("/presence/addresses")
+        .and_then(serde_json::Value::as_array)
         .into_iter()
-        .filter_map(|one| {
-            let s = Session::deserialize(&one).ok()?;
-            Some((s, one))
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+}
+
+/// Each address a session `printed` with no id or address to read has, or
+/// went by: no cell, as no pain's session can be found by it, but one a
+/// cell has now, or a second that went by it, so `renamed` gives it to no
+/// other.
+pub fn unnamed(printed: &str) -> BTreeSet<String> {
+    sessions(printed)
+        .iter()
+        .filter(|one| text(one, "id").is_none() || text(one, "address").is_none())
+        .flat_map(|one| {
+            let had = went_by(one).map(str::to_owned);
+            text(one, "address").into_iter().chain(had)
         })
-        .map(|(s, one)| {
+        .collect()
+}
+
+/// Each session the mycelium knows, by its id, from what
+/// `mycelium sessions` prints.
+pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
+    // Its id and address alone are read whole; the rest as they come, so
+    // an odd state or purpose leaves its cell, and its address, known.
+    sessions(printed)
+        .into_iter()
+        .filter_map(|one| Some((text(&one, "id")?, text(&one, "address")?, one)))
+        .map(|(id, address, one)| {
             let live = text(&one, "state").as_deref() != Some("ended");
-            // Its addresses are read as they come, any not words left out.
-            let before = one
-                .pointer("/presence/addresses")
-                .and_then(serde_json::Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(serde_json::Value::as_str)
-                .filter(|was| !was.eq_ignore_ascii_case(&s.address))
+            let before = went_by(&one)
+                .filter(|was| !was.eq_ignore_ascii_case(&address))
                 .map(str::to_owned)
                 .collect();
             (
-                s.id,
+                id,
                 Cell {
-                    address: s.address,
+                    address,
                     live,
                     purpose: text(&one, "working_on").filter(|p| !p.trim().is_empty()),
                     before,

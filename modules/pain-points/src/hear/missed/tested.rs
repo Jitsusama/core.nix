@@ -1250,6 +1250,20 @@ mod tests {
             matches!(failed.exit, Exit::NotFound),
             "a clock time of no miss wasn't refused"
         );
+        // A line whose time is that clock time alone, as a hand may write
+        // one, is named by it whole before the day's in its minute.
+        let path = ledger("clock-exact", &format!("{text}{}", line("18:05")));
+        name_in_at(&path, "18:05", why, now_ms).expect("named its line");
+        let none: Vec<bool> = fs::read_to_string(&path)
+            .expect("the ledger")
+            .lines()
+            .map(|line| line.contains("\"none\""))
+            .collect();
+        assert_eq!(
+            none,
+            [false, false, false, true],
+            "a clock time named the day's miss over the line at that time whole"
+        );
     }
 
     #[test]
