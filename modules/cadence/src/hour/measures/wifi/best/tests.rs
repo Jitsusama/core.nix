@@ -159,6 +159,28 @@ fn a_slow_minute_wifid_waited_on_the_cpu_in_or_just_before_is_set_aside() {
             .contains("(1 slow judged with wifid's wait unread)"),
         "a slow minute whose minute before went unread wasn't said unguarded"
     );
+    assert!(
+        slow_measure(&entry(0, &slow("0.0 ms")))
+            .says
+            .contains("(1 slow judged with wifid's wait unread)"),
+        "a slow minute with no minute before it in the read wasn't said unguarded"
+    );
+}
+
+#[test]
+fn the_shortest_minute_head_is_longer_than_an_ssid_can_hold_after_a_newline() {
+    let shortest = "a on 00:00:00:00:00:00: gateway ";
+    assert!(
+        super::super::headed(shortest).is_some(),
+        "the shortest head wifid could write wasn't read"
+    );
+    // An SSID is at most 32 bytes, and a forged record needs a newline
+    // before the head, so a head of 32 bytes can't ride in one.
+    assert_eq!(shortest.len(), 32, "the shortest head's length moved");
+    assert!(
+        super::super::headed("on 00:00:00:00:00:00: gateway ").is_none(),
+        "a head with no card was read"
+    );
 }
 
 #[test]

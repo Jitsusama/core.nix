@@ -125,8 +125,8 @@ fn minute(entry: &Value) -> Option<Minute> {
 /// card's own traffic slowed it, or where wifid waited on the CPU past
 /// `STARVED_MS` in it or in the card's minute before, as its figures reach
 /// back two minutes. A slow minute judged with its own wait or the minute
-/// before's unread, so with nothing to show it wasn't starved, is counted
-/// beside the figure.
+/// before's unread, or with no minute before it here, so with nothing to
+/// show it wasn't starved, is counted beside the figure.
 /// Behind the figure, each access point with slow minutes, most first,
 /// with its worst. An hour judging under half its Wi-Fi minutes, or
 /// under `ENOUGH`, still shows what those held, but is held to no target,
@@ -221,8 +221,9 @@ struct Sorted<'a> {
     own: usize,
     starved: usize,
     /// Of those judged, the slow ones whose own wait, or their card's
-    /// minute before's, went unread, so nothing shows wifid wasn't starved
-    /// in the two minutes their figures reach back over.
+    /// minute before's, went unread or wasn't read here, so nothing shows
+    /// wifid wasn't starved in the two minutes their figures reach back
+    /// over.
     unguarded: usize,
 }
 
@@ -247,8 +248,10 @@ fn sorted(minutes: &[Minute]) -> Sorted<'_> {
         } else if m.slow() && (m.starved() || before.is_some_and(Minute::starved)) {
             sorted.starved += 1;
         } else {
+            // A minute with no neighbour before it in the read, as the
+            // hour's first, reaches back over a wait none of this saw.
             let unread = |b: &Minute| b.wait.is_none();
-            if m.slow() && (unread(m) || before.is_some_and(unread)) {
+            if m.slow() && (unread(m) || before.is_none_or(unread)) {
                 sorted.unguarded += 1;
             }
             sorted.judged.push(m);
