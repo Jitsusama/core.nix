@@ -15,10 +15,11 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use rustix::fs::{Mode, OFlags};
 use rustix::process::{Pid, Signal};
 use serde::{Deserialize, Serialize};
 
-use super::{again, gone, held, next, reached, socket, steers, wake};
+use super::{again, ending, gone, held, next, reached, socket, steers, wake};
 
 /// How long a held program and its holder have, once told to end, to
 /// save what they hold and go before they are killed.
@@ -170,6 +171,10 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
     let holder = pid(one.holder);
     // A parked program runs no process.
     let program = if one.parked { None } else { pid(one.pid) };
+    // Marked first, so the holder, which hears its program end before it
+    // is told itself, keeps the end as asked rather than as a signal.
+    // Where it can't be, the hold still ends, kept as the signal it was.
+    mark(dir, id, program);
     tell(None, program, Signal::TERM);
     let gently = gone_within(None, program, grace);
     if gently {
@@ -189,6 +194,28 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
     };
     take_away(dir, id)?;
     Ok(ending)
+}
+
+/// Marks the end of the hold `id` in `dir` as asked, naming the `program`
+/// it tells, or none where it's parked, so a mark another run left isn't
+/// taken for this one's. Nothing waits on what is there: a pipe in its
+/// place is passed over, never written to, and a link isn't followed.
+fn mark(dir: &Path, id: &str, program: Option<Pid>) {
+    let marking = OFlags::WRONLY
+        | OFlags::CREATE
+        | OFlags::TRUNC
+        | OFlags::NOFOLLOW
+        | OFlags::NONBLOCK
+        | OFlags::CLOEXEC;
+    let Ok(file) = rustix::fs::open(ending(dir, id), marking, Mode::RUSR | Mode::WUSR) else {
+        return;
+    };
+    let regular = rustix::fs::fstat(&file).is_ok_and(|stat| {
+        rustix::fs::FileType::from_raw_mode(stat.st_mode) == rustix::fs::FileType::RegularFile
+    });
+    if regular && let Some(program) = program {
+        let _ = rustix::io::write(&file, program.as_raw_nonzero().to_string().as_bytes());
+    }
 }
 
 /// Whether a hold no holder runs for left its record or socket as `id`
@@ -215,6 +242,7 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         steers(dir, id),
         gone(dir, id),
         reached(dir, id),
+        ending(dir, id),
     ]
     .iter()
     .filter_map(|left| match fs::remove_file(left) {
@@ -409,6 +437,60 @@ mod tests {
                 && !dir.path().join("ending1.json").exists()
                 && !socket(dir.path(), "ending1").exists(),
             "its record and socket are taken away"
+        );
+    }
+
+    // Round council-20261202T074457221-000004: the program's own signal
+    // reached its holder before the holder was told, so a hold ended as
+    // asked was kept as killed by signal 15.
+    #[test]
+    fn a_hold_told_to_end_is_marked_as_asked_before_its_program_is_told() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let told = dir.path().join("told");
+        let marked = ending(dir.path(), "ending2");
+        let program = program(&format!(
+            "trap 'cat {} > {}; exit 0' TERM; echo ready; \
+             while :; do sleep 0.05; done",
+            marked.display(),
+            told.display()
+        ));
+        let holding = holder();
+        let (holder, program) = (holding.pid(), program.pid());
+        let _answers = holds(dir.path(), "ending2", holder, program);
+
+        end(dir.path(), "ending2", GRACE).expect("it ends");
+        // Round council-20261202T130025555-000013: the mark names the
+        // run it ends, so one left from another run isn't taken for it.
+        assert_eq!(
+            fs::read_to_string(&told).unwrap_or_default().trim(),
+            program.to_string(),
+            "the end was marked, naming its program, before the program was told"
+        );
+    }
+
+    // Round council-20261202T130025555-000013: a pipe where the mark goes
+    // held its end, and the node's thread running it, waiting forever.
+    #[test]
+    fn a_pipe_where_the_mark_goes_holds_no_end_back() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let made = Command::new("mkfifo")
+            .arg(ending(dir.path(), "ending3"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the pipe is made");
+        let program = program("echo ready; while :; do sleep 0.05; done");
+        let holding = holder();
+        let (holder, program) = (holding.pid(), program.pid());
+        let _answers = holds(dir.path(), "ending3", holder, program);
+        let (ended, ending) = std::sync::mpsc::channel();
+        let folder = dir.path().to_owned();
+        std::thread::spawn(move || {
+            let _ = ended.send(end(&folder, "ending3", GRACE).is_ok());
+        });
+        assert_eq!(
+            ending.recv_timeout(Duration::from_secs(30)),
+            Ok(true),
+            "it ends, passing the pipe over"
         );
     }
 

@@ -27,11 +27,12 @@ use tokio::task::JoinSet;
 use super::environment::{Environment, keeping_path};
 use super::journal::{Ended, How, Journal, TooOften};
 use super::modes::Modes;
+use super::outcome::{self, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::{
-    GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, gone, next, parked,
-    reached, socket, steers, turn, wake,
+    GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, ending, gone, next,
+    parked, reached, socket, steers, turn, wake,
 };
 use crate::node;
 use crate::record::Window;
@@ -402,6 +403,8 @@ struct Files {
     parked: PathBuf,
     /// Where it says its pi host's socket is here, kept from run to run.
     reached: PathBuf,
+    /// Where an end asked for is marked just before the program is told.
+    ending: PathBuf,
 }
 
 impl Files {
@@ -416,9 +419,25 @@ impl Files {
             gone: gone(dir, id),
             parked: parked(dir, id),
             reached: reached(dir, id),
+            ending: ending(dir, id),
         };
         files.take_away();
         files
+    }
+
+    /// Whether an end asked for was marked for the run of `pid`, or for
+    /// none, as one parked or waiting for its turn runs, where `pid` is 0,
+    /// taking the mark away either way: one naming another run was left
+    /// from it, or planted, and says nothing of this one.
+    fn marked_for(&self, pid: u32) -> bool {
+        let said = super::read_small(&self.ending);
+        let _ = fs::remove_file(&self.ending);
+        let run = if pid == 0 {
+            String::new()
+        } else {
+            pid.to_string()
+        };
+        said.is_some_and(|said| said.trim() == run)
     }
 
     /// Takes every file away, as each says nothing once the program is
@@ -433,6 +452,7 @@ impl Files {
             &self.gone,
             &self.parked,
             &self.reached,
+            &self.ending,
         ] {
             let _ = fs::remove_file(left);
         }
@@ -571,6 +591,8 @@ pub async fn hold(
     // ends it as well, rather than the holder alone.
     let mut told = Told::listening(holding.ending)?;
     let socket = node::bind(&socket(holding.dir, holding.id))?;
+    // How an earlier hold as this id ended says nothing of this one.
+    outcome::forget(holding.dir, holding.id);
     let files = Files::fresh(holding.dir, holding.id);
     let (pty, end, starts) = ChildEnd::open(FIRST_SIZE)?;
     // The holder keeps the terminal's other end, so a parked program's
@@ -629,6 +651,7 @@ pub async fn hold(
         saying: Mutex::new(None),
         log: logs,
         drew: watch::Sender::new(0),
+        tail: Mutex::new(Tail::default()),
     });
     // Said before the program's output is read, so it comes first.
     if first.is_some() {
@@ -652,6 +675,22 @@ pub async fn hold(
                         Err(error) => {
                             resuming.finished("start");
                             times_resume(holding, &command, resuming, None);
+                            // Kept, as nothing else says why a hold the
+                            // node started went.
+                            keeps(
+                                holding,
+                                &Outcome {
+                                    id: holding.id.to_owned(),
+                                    command: command.clone(),
+                                    since: held.since.clone(),
+                                    at: jiff::Timestamp::now().to_string(),
+                                    code: None,
+                                    signal: None,
+                                    tail: vec![error.to_string()],
+                                    asked: false,
+                                    typed: false,
+                                },
+                            );
                             return Err(error);
                         }
                     };
@@ -667,14 +706,15 @@ pub async fn hold(
         (None, None) => None,
     };
     // Told to end as it waited, it ends having started nothing.
-    let code = if let Some(mut child) = first {
+    let last = if let Some(mut child) = first {
         // How many runs in a row have ended with their pi host gone, and
         // when the latest began, which comes with each child started.
         let mut gone_runs = 0u32;
         let mut began = Instant::now();
         // When each recent run that quit unasked ended.
         let mut unasked = Vec::new();
-        let status = 'held: loop {
+        // How its program last ended, and whether as asked.
+        let ended_as = 'held: loop {
             let pid = child.id().unwrap_or_default();
             let run = told.before(child.wait());
             let (status, telling) = match joining_until(run, &socket, &mut joined, &serving).await {
@@ -714,9 +754,14 @@ pub async fn hold(
             let said_parked = fs::remove_file(&files.parked).is_ok();
             let parking = said_parked || status.code() == Some(PARKED);
             let quit_unasked = !gone && !parking && ended_unasked(status);
+            // An end asked for tells the program before its holder, so its
+            // mark says so, and only its mark: a terminate signal or a
+            // hang-up, as a machine shutting down sends, wasn't asked.
+            let marked = files.marked_for(pid);
+            let telling = marked || telling;
             // Told to end, a program that parked as it saved stays down.
             if telling || (!gone && !parking && !quit_unasked) {
-                break status;
+                break (status, marked);
             }
             // One quitting as it starts is parked, saying why, rather than
             // started again forever; its window stays, so the person sees
@@ -765,7 +810,7 @@ pub async fn hold(
                     // to end then ends only the holder.
                     let Some(woken) = joining_until(woke, &socket, &mut joined, &serving).await
                     else {
-                        break 'held status;
+                        break 'held (status, files.marked_for(0));
                     };
                     // What stood until now no longer does, so it isn't drawn
                     // over what the program shows as it starts.
@@ -801,10 +846,26 @@ pub async fn hold(
             };
             record.runs(child.id().unwrap_or_default(), &command);
         };
-        status.code()
+        Some(ended_as)
     } else {
         None
     };
+    let code = last.and_then(|(status, _)| status.code());
+    let mut ended = Outcome {
+        id: holding.id.to_owned(),
+        command,
+        since: held.since,
+        at: jiff::Timestamp::now().to_string(),
+        code,
+        signal: last.and_then(|(status, _)| status.signal()),
+        tail: shown.last_words(),
+        asked: asked_of(last, last.is_none() && files.marked_for(0)),
+        typed: shown.typed_in(),
+    };
+    // Kept before the record goes, so nobody asking after the hold finds
+    // neither, and again once its last output is read, with its last
+    // words among it.
+    keeps(holding, &ended);
     // The terminal's other end goes with the program, so its last output
     // ends as it did, then whoever is joined is let go.
     drop(end);
@@ -815,6 +876,19 @@ pub async fn hold(
     drop(files);
     if tokio::time::timeout(LAST_WORDS, &mut reader).await.is_err() {
         reader.abort();
+    }
+    let first = ended.clone();
+    ended.tail = shown.last_words();
+    ended.typed = shown.typed_in();
+    // Only over what it kept first, as a hold started again as its id
+    // since keeps its own.
+    if ended != first
+        && let Err(error) = outcome::rewrite(holding.dir, &first, &ended)
+    {
+        logs(&format!(
+            "mycelium: {} ended, but its last words weren't kept: {error}",
+            holding.id.as_bytes().escape_ascii(),
+        ));
     }
     // Each window holds what is shown as long as it's joined, so it is
     // told the program is over rather than left to find out, which it
@@ -827,6 +901,24 @@ pub async fn hold(
     })
     .await;
     Ok(code)
+}
+
+/// Whether a hold whose program last ended as `last`, with whether an
+/// end asked for was marked for it then, ended as asked: marked as it
+/// ran or was parked, or, `marked` saying so, before its program ever
+/// started.
+fn asked_of(last: Option<(ExitStatus, bool)>, marked: bool) -> bool {
+    last.map_or(marked, |(_, asked)| asked)
+}
+
+/// Keeps how the hold `holding` ended, saying on its log where it can't.
+fn keeps(holding: &Holding<'_>, ended: &Outcome) {
+    if let Err(error) = outcome::write(holding.dir, ended) {
+        logs(&format!(
+            "mycelium: {} ended, but how wasn't kept: {error}",
+            holding.id.as_bytes().escape_ascii(),
+        ));
+    }
 }
 
 /// Waits until the node at `node` gives `session` its turn, or a key typed
@@ -1449,6 +1541,9 @@ struct Shown {
     /// was typed, so a resume is timed to its first drawing and never to
     /// a line of the holder's own.
     drew: watch::Sender<u64>,
+    /// The last of the program's output, kept so how its hold ended can
+    /// say what it showed last ([`outcome`]).
+    tail: Mutex<Tail>,
 }
 
 /// The most of what took [`STARTING_LINE`] away that the log quotes.
@@ -1489,6 +1584,23 @@ impl Shown {
         self.over.send_replace(true);
     }
 
+    /// Whether a key was typed in it, after which nothing it showed is
+    /// kept.
+    fn typed_in(&self) -> bool {
+        self.tail
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .was_typed()
+    }
+
+    /// The last lines the program showed, as a terminal shows them.
+    fn last_words(&self) -> Vec<String> {
+        self.tail
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .lines()
+    }
+
     /// Passes `bytes` to every joined terminal, reading them for modes
     /// and a title. While a line stands, it is passed again after them,
     /// with focus reporting on: the ended run's last output may be read
@@ -1499,6 +1611,18 @@ impl Shown {
     /// Whether any of `bytes` was more than the echo of what was typed,
     /// which, of the program's output, is it drawing.
     fn show(&self, bytes: &[u8]) -> bool {
+        self.shows(bytes, false)
+    }
+
+    /// Shows `bytes` the program wrote, as [`Self::show`] does, keeping
+    /// what it drew among its last words, the echo of what was typed left
+    /// out, as the log leaves it out.
+    fn showed(&self, bytes: &[u8]) -> bool {
+        self.shows(bytes, true)
+    }
+
+    /// Shows `bytes`, kept among the program's last words where `its`.
+    fn shows(&self, bytes: &[u8], its: bool) -> bool {
         // Past the bound, what came is the echo of what was typed, which
         // `unsays_start` never quotes, as a key was typed to be echoed:
         // it alone decides what the log quotes.
@@ -1509,6 +1633,12 @@ impl Shown {
         // A read that is only echo leaves the line standing.
         let drew = echo == 0 || echo < bytes.len();
         if drew {
+            if its {
+                self.tail
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .keep(&bytes[echo..]);
+            }
             self.unsays_start(why, Some(&bytes[echo..]));
             self.passes(&bytes[echo..], None);
         }
@@ -1551,6 +1681,13 @@ impl Shown {
     /// Keeps what a window gave the program while [`STARTING_LINE`]
     /// stands, so the terminal's echo of it is told apart from drawing.
     fn keeps_typed(&self, given: &[u8]) {
+        if !given.is_empty() {
+            // Its echo, or the program's drawing of it, may follow.
+            self.tail
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .typed();
+        }
         let modes = self.modes.lock().unwrap_or_else(PoisonError::into_inner);
         let said = *self.said.lock().unwrap_or_else(PoisonError::into_inner);
         if said == Some(STARTING_LINE) {
@@ -1846,7 +1983,7 @@ async fn read_output(mut reading: Reading, shown: Arc<Shown>, starts: impl Again
     loop {
         match reading.read(&mut buffer).await {
             Ok(read) if read > 0 => {
-                if shown.show(&buffer[..read]) {
+                if shown.showed(&buffer[..read]) {
                     shown.drew.send_modify(|drawings| *drawings += 1);
                 }
             }
@@ -3286,6 +3423,7 @@ mod tests {
             saying: Mutex::new(None),
             log: logged,
             drew: watch::Sender::new(0),
+            tail: Mutex::new(Tail::default()),
         }
     }
 
@@ -4329,12 +4467,14 @@ mod tests {
         assert_eq!(ended, Some(3), "the named command ran");
     }
 
-    /// The names of what is left in `dir` of the hold `id`.
+    /// The names of what is left in `dir` of the hold `id`, but the word
+    /// of how it ended, which is kept past it on purpose ([`outcome`]).
     fn left_of(dir: &Path, id: &str) -> Vec<String> {
         fs::read_dir(dir)
             .expect("the folder reads")
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
             .filter(|name| name.trim_start_matches('.').starts_with(id))
+            .filter(|name| *name != format!("{id}.ended"))
             .collect()
     }
 
@@ -4895,5 +5035,310 @@ mod tests {
                 && entry.contains("was killed by signal 9 (KILL)"),
             "a kill is said with its signal: {entry:?}"
         );
+    }
+
+    // A hold that dies as it starts, as one whose launcher can't find its
+    // program does, said only "nothing is held" to whoever asked after it
+    // (1 December, a strict start on a room ending 127 at once).
+    #[tokio::test]
+    async fn a_hold_that_ends_keeps_how_and_the_last_its_program_showed() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        let script = "echo starting; echo 'sh: pi: not found' >&2; exit 127";
+        let command = ["sh", "-c", script].map(str::to_owned);
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "ends2",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        assert_eq!(said.ok().flatten(), Some(127), "it answers its code");
+        let kept = outcome::read(&dir, "ends2")
+            .expect("it reads")
+            .expect("how it ended is kept");
+        assert_eq!(
+            (kept.id.as_str(), kept.code, kept.signal, &kept.command[..]),
+            ("ends2", Some(127), None, &command[..]),
+            "its code and program are kept"
+        );
+        assert_eq!(
+            kept.tail,
+            vec!["starting", "sh: pi: not found"],
+            "and the last it showed, its errors among it"
+        );
+        assert!(
+            kept.at.parse::<jiff::Timestamp>().is_ok()
+                && kept.since.parse::<jiff::Timestamp>().is_ok(),
+            "with when it began and ended: {kept:?}"
+        );
+        assert!(!kept.asked, "it ended on its own");
+    }
+
+    // Round council-20261202T074457221-000004: one ended as it waited for
+    // its turn, as only being told ends that wait, was kept as unasked.
+    #[test]
+    fn a_hold_ended_before_its_program_started_ended_as_asked() {
+        let status = ExitStatus::from_raw(0);
+        assert!(asked_of(None, true), "an end marked as it waited");
+        assert!(asked_of(Some((status, true)), false), "marked as it ran");
+        assert!(!asked_of(Some((status, false)), true), "ended on its own");
+    }
+
+    // Round council-20261202T130025555-000013: any terminate signal or
+    // hang-up, as a machine shutting down sends, was kept as an end asked
+    // for, though only `holds <id> end` marks one.
+    #[test]
+    fn a_hold_told_to_end_with_no_mark_isnt_ended_as_asked() {
+        assert!(!asked_of(None, false), "told as it waited, unmarked");
+    }
+
+    // Round council-20261202T074457221-000004: an end asked for reaches
+    // the program first, so its holder saw only a signal it didn't send.
+    #[tokio::test]
+    async fn a_program_ended_as_its_end_was_asked_is_kept_as_asked() {
+        use std::os::unix::fs::DirBuilderExt as _;
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&dir)
+            .expect("the held folder");
+        // As `holds ID end` does: the mark, then the program's signal.
+        let marked = ending(&dir, "asked1");
+        let command = ["sh", "-c", r#"echo $$ > "$0"; kill -TERM $$"#].map(str::to_owned);
+        let command = [&command[..], &[marked.display().to_string()]].concat();
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "asked1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let _ = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        let kept = outcome::read(&dir, "asked1")
+            .expect("it reads")
+            .expect("how it ended is kept");
+        assert_eq!(kept.how(), "was ended as asked", "{kept:?}");
+        assert!(!marked.exists(), "and the mark is spent");
+    }
+
+    // Round council-20261202T130025555-000013: a mark an end that failed
+    // left behind, or any process of the login planted, turned a later
+    // run's own exit into an end for good, kept as asked.
+    #[tokio::test]
+    async fn a_mark_naming_another_run_ends_nothing_of_it() {
+        use std::os::unix::fs::DirBuilderExt as _;
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&dir)
+            .expect("the held folder");
+        // A mark naming a process other than the run's, as one left from
+        // an earlier run does.
+        let marked = ending(&dir, "stale1");
+        let command = ["sh", "-c", r#"echo 1 > "$0"; exit 3"#].map(str::to_owned);
+        let command = [&command[..], &[marked.display().to_string()]].concat();
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "stale1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let _ = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        let kept = outcome::read(&dir, "stale1")
+            .expect("it reads")
+            .expect("how it ended is kept");
+        assert_eq!(kept.how(), "exited 3", "{kept:?}");
+    }
+
+    /// Whether `id` is listed as held in `dir`.
+    fn listed_now(dir: &Path, id: &str) -> bool {
+        listed(dir).iter().any(|one| one.id == id)
+    }
+
+    // Round council-20261202T074457221-000004: nothing showed how a hold
+    // ended is kept before it stops being listed, so nobody asking
+    // between finds neither.
+    #[tokio::test]
+    async fn how_a_hold_ended_is_kept_before_it_stops_being_listed() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        let command = ["sh", "-c", "sleep 0.3; exit 3"].map(str::to_owned);
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "order1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let watching = async {
+            let mut seen = false;
+            loop {
+                let now = listed_now(&dir, "order1");
+                if seen && !now {
+                    return outcome::read(&dir, "order1");
+                }
+                seen |= now;
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+        };
+        let (kept, _) = tokio::time::timeout(PATIENCE, async {
+            tokio::join!(watching, hold(&holding, |_| Ok(())))
+        })
+        .await
+        .expect("the hold ends");
+        let kept = kept
+            .expect("it reads")
+            .expect("kept by the time it stopped being listed");
+        assert_eq!(kept.code, Some(3));
+    }
+
+    // Round council-20261202T074457221-000004: a resumed program that
+    // couldn't start left no word of why.
+    #[tokio::test]
+    async fn a_resumed_program_that_cant_start_keeps_why() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        // No node answers here, so its turn comes at once.
+        let node = root.path().join("no-node.sock");
+        let command = ["/no/such/pi", "--session", "s-1"].map(str::to_owned);
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "unstarted1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: Some(&node),
+            timed: None,
+        };
+        let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the hold ends");
+        assert!(said.is_err(), "it couldn't start");
+        let kept = outcome::read(&dir, "unstarted1")
+            .expect("it reads")
+            .expect("how it ended is kept");
+        assert_eq!((kept.code, kept.signal), (None, None), "no run ended");
+        assert!(
+            kept.tail.iter().any(|line| line.contains("No such file")),
+            "why it couldn't start is its last words: {kept:?}"
+        );
+    }
+
+    // Round council-20261202T074457221-000004: what came after a key was
+    // typed was kept, its echo among it, where only the first was held.
+    #[test]
+    fn nothing_is_kept_of_what_shows_once_a_key_is_typed() {
+        let shown = shown();
+        let _ = shown.shows(b"before\r\n", true);
+        shown.keeps_typed(b"hunter2");
+        let _ = shown.shows(b"hunter2\r\n", true);
+        // What came before the key isn't the program's last words either,
+        // which may come days on, so it is let go of too.
+        assert!(
+            shown.last_words().is_empty(),
+            "nothing is kept once a key is typed: {:?}",
+            shown.last_words()
+        );
+        assert!(shown.typed_in(), "and the key is said to have been typed");
+    }
+
+    // Round council-20261202T024058544-000007: nothing showed a hold taken
+    // again as an id forgets how the last one ended.
+    #[tokio::test]
+    async fn a_hold_taken_again_as_an_id_forgets_how_the_last_ended() {
+        use std::os::unix::fs::DirBuilderExt as _;
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&dir)
+            .expect("the held folder");
+        let earlier = Outcome {
+            id: "again1".to_owned(),
+            command: vec!["pi".to_owned()],
+            since: "2026-12-01T19:00:00Z".to_owned(),
+            at: "2026-12-01T19:00:01Z".to_owned(),
+            code: Some(127),
+            signal: None,
+            tail: Vec::new(),
+            asked: false,
+            typed: false,
+        };
+        outcome::write(&dir, &earlier).expect("the earlier one is kept");
+        // It exits 0 only where the earlier word is gone as it runs.
+        let kept = outcome::path(&dir, "again1");
+        let script = r#"test ! -e "$0""#;
+        let command = ["sh", "-c", script].map(str::to_owned);
+        let command = [&command[..], &[kept.display().to_string()]].concat();
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "again1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        assert_eq!(
+            said.ok().flatten(),
+            Some(0),
+            "the earlier word is gone while the new hold runs"
+        );
+    }
+
+    // Round council-20261202T024058544-000007: the holder's own lines, as
+    // the one saying it parked, were kept as its program's last words.
+    #[test]
+    fn a_programs_last_words_are_its_own() {
+        let shown = shown();
+        shown.showed(b"the program said this\r\n");
+        shown.show(b"\r\nParked, its memory given back. A key or a message wakes it.\r\n");
+        assert_eq!(shown.last_words(), vec!["the program said this"]);
     }
 }

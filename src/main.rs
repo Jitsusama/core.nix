@@ -2587,14 +2587,14 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::Holds => hold::held(&held).iter().try_for_each(print_line),
         Tree::Held(id) => match hold::held(&held).into_iter().find(|one| one.id == id) {
             Some(one) => print_line(&one),
-            None => Err(not_held(&id)),
+            None => Err(not_held(&held, &id)),
         },
         Tree::Hold {
             folder,
             detached,
             command,
         } => hold(realm, folder, detached, &command),
-        Tree::Attach(id) => attach(&held, &id),
+        Tree::Attach(id) => attach(&held, &id, Joining::Here),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
@@ -2685,12 +2685,39 @@ fn builders_of(socket: &Path) -> Option<Vec<Builder>> {
     }
 }
 
-/// That nothing is held as `id`, and where to look for what is.
-fn not_held(id: &str) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::NotFound,
-        format!("nothing is held as {id}; `mycelium holds` lists what is"),
-    )
+/// That nothing is held as `id` in `dir`: how it ended and the last its
+/// program showed when its holder kept them, else where to look for what
+/// is held.
+fn not_held(dir: &Path, id: &str) -> io::Error {
+    let said = match hold::outcome::read(dir, id) {
+        Err(error) => format!("nothing is held as {id}: it ended, but how can't be read: {error}"),
+        Ok(None) => format!("nothing is held as {id}; `mycelium holds` lists what is"),
+        // What a program typed in shows may hold what was typed.
+        Ok(Some(ended)) if ended.typed && ended.tail.is_empty() => format!(
+            "nothing is held as {id}: it {} at {}; what it showed isn't kept, as a key \
+             was typed in it",
+            ended.how(),
+            ended.at,
+        ),
+        Ok(Some(ended)) if ended.tail.is_empty() => format!(
+            "nothing is held as {id}: it {} at {}, showing nothing",
+            ended.how(),
+            ended.at,
+        ),
+        // One line, as every line said is, each of its words quoted.
+        Ok(Some(ended)) => format!(
+            "nothing is held as {id}: it {} at {}, its last words: {}",
+            ended.how(),
+            ended.at,
+            ended
+                .tail
+                .iter()
+                .map(|line| format!("{line:?}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
+    };
+    io::Error::new(io::ErrorKind::NotFound, said)
 }
 
 /// Prints what the node says of `groups` as it says it, after the
@@ -3315,7 +3342,9 @@ fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Re
     let original = std::env::var("SSH_ORIGINAL_COMMAND").ok();
     match mycelium::ssh::asked(original.as_deref(), &realm) {
         Ok(KeyAsked::Link) => run_link(here, realm, socket, Some(from)).map(|()| ExitCode::SUCCESS),
-        Ok(KeyAsked::Attach(id)) => attach(&place::held(&realm), &id).map(|()| ExitCode::SUCCESS),
+        Ok(KeyAsked::Attach(id)) => {
+            attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
+        }
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(&realm, &host, &session),
         Err(why) => {
             let state = here.state.unwrap_or_else(place::state);
@@ -4439,7 +4468,7 @@ fn hold(
     if detached {
         writeln!(io::stdout().lock(), "{id}")
     } else {
-        attach(&place::held(realm), &id)
+        attach(&place::held(realm), &id, Joining::Here)
     }
 }
 
@@ -4546,20 +4575,71 @@ fn be_holder(holding: &hold::holder::Holding<'_>) -> io::Result<()> {
     held.map(|_| ())
 }
 
+/// Who joins a hold, which decides what they are told once it has ended.
+#[derive(Clone, Copy)]
+enum Joining {
+    /// This login, from a terminal here: told how it ended and its last
+    /// words, which are its own.
+    Here,
+    /// A machine through its link key: told only that nothing is held,
+    /// since what the program last showed is this login's.
+    OverALink,
+}
+
+/// That nothing is held as `id` in `dir`, said as `joining` is told it.
+fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
+    match joining {
+        Joining::Here => not_held(dir, id),
+        Joining::OverALink => io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("nothing is held as {id}; `mycelium holds` lists what is"),
+        ),
+    }
+}
+
 /// Joins the session held as `id` from this terminal until it ends.
-fn attach(dir: &Path, id: &str) -> io::Result<()> {
+fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
     let socket = hold::socket(dir, id);
     if !socket.exists() {
-        return Err(not_held(id));
+        return Err(ended_for(dir, id, joining));
     }
     let runtime = runtime()?;
     let joined = runtime.block_on(hold::attach::join_here(&socket));
     // Typing is read on a thread of its own, waiting on a key nobody will
     // press now.
     runtime.shutdown_background();
-    joined?;
-    tell!("mycelium: the session held as {id} has ended");
+    match joined {
+        Err(error) if gone_before_joining(&error) => return Err(ended_for(dir, id, joining)),
+        joined => joined?,
+    }
+    let kept = match joining {
+        Joining::Here => hold::outcome::read(dir, id),
+        Joining::OverALink => Ok(None),
+    };
+    tell!("{}", ended_line(id, kept));
     Ok(())
+}
+
+/// Whether joining a hold failed as `error` says because it ended between
+/// its socket being found and joined: its socket gone, or no longer
+/// answered.
+fn gone_before_joining(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+    )
+}
+
+/// What attach says once the session held as `id` has ended, with how,
+/// where its holder `kept` it.
+fn ended_line(id: &str, kept: io::Result<Option<hold::outcome::Outcome>>) -> String {
+    match kept {
+        Ok(Some(ended)) => format!(
+            "mycelium: the session held as {id} has ended: it {}",
+            ended.how()
+        ),
+        _ => format!("mycelium: the session held as {id} has ended"),
+    }
 }
 
 /// Joins `session` through the pi host `host` of `realm` on this machine
@@ -4970,10 +5050,66 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, demand_given, held_through, in_place, is_asked_wrongly, journal_marked,
-        kept_as_asked, kit, mistake, need, orchestrates, processes_here, reader_left, said_text,
-        swarm_asked, tree, width, within, write_line,
+        asked_wrongly_by, demand_given, ended_line, gone_before_joining, held_through, in_place,
+        is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
+        orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width, within,
+        write_line,
     };
+
+    // Round council-20261202T074457221-000004: an attach said only that
+    // the session ended, and one whose hold ended as it joined failed
+    // with the socket's error rather than how it ended.
+    #[test]
+    fn an_attach_says_how_the_session_it_joined_ended() {
+        let ended = mycelium::hold::outcome::Outcome {
+            id: "a1".to_owned(),
+            command: vec!["pi".to_owned()],
+            since: "2026-12-01T19:00:00Z".to_owned(),
+            at: "2026-12-01T19:00:01Z".to_owned(),
+            code: Some(3),
+            signal: None,
+            tail: Vec::new(),
+            asked: false,
+            typed: false,
+        };
+        assert_eq!(
+            ended_line("a1", Ok(Some(ended))),
+            "mycelium: the session held as a1 has ended: it exited 3"
+        );
+        assert_eq!(
+            ended_line("a1", Ok(None)),
+            "mycelium: the session held as a1 has ended",
+            "where nothing was kept"
+        );
+        for gone in [io::ErrorKind::NotFound, io::ErrorKind::ConnectionRefused] {
+            assert!(gone_before_joining(&io::Error::from(gone)), "{gone:?}");
+        }
+        assert!(!gone_before_joining(&io::Error::other("its window went")));
+    }
+
+    // Round council-20261202T130025555-000013: a hold typed in said it
+    // showed nothing, or gave lines from before the key as its last.
+    #[test]
+    fn a_hold_typed_in_says_its_last_words_werent_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ended = mycelium::hold::outcome::Outcome {
+            id: "t1".to_owned(),
+            command: vec!["pi".to_owned()],
+            since: "2026-12-01T19:00:00Z".to_owned(),
+            at: "2026-12-01T19:00:01Z".to_owned(),
+            code: Some(3),
+            signal: None,
+            tail: Vec::new(),
+            asked: false,
+            typed: true,
+        };
+        mycelium::hold::outcome::write(dir.path(), &ended).expect("it is kept");
+        assert_eq!(
+            not_held(dir.path(), "t1").to_string(),
+            "nothing is held as t1: it exited 3 at 2026-12-01T19:00:01Z; what it showed \
+             isn't kept, as a key was typed in it"
+        );
+    }
 
     #[test]
     fn a_via_marks_naming_no_via_is_asked_wrongly() {

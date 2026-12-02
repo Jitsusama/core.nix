@@ -36,6 +36,8 @@
 //! - [`environment`]: the person's environment as it is now, which each
 //!   start of a held program is given
 //! - [`journal`]: where a holder says how each run of its program ended
+//! - [`outcome`]: how a hold ended, and the last its program showed, kept
+//!   once it is gone as `<id>.ended`
 //! - [`steering`]: the steers a parked program wakes for
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
 //!
@@ -50,6 +52,7 @@ pub mod holder;
 pub mod journal;
 pub mod kept_path;
 pub mod modes;
+pub mod outcome;
 pub mod start;
 pub mod steering;
 pub mod title;
@@ -282,6 +285,15 @@ pub const GONE_SAID: &str = "MYCELIUM_GONE";
 #[must_use]
 pub fn parked(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.parked"))
+}
+
+/// The file an end asked for writes for the hold `id` in `dir` just
+/// before it tells the program to end, so its holder keeps the end as
+/// asked, though the program's own signal reaches the holder before the
+/// holder is told.
+#[must_use]
+pub fn ending(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.ending"))
 }
 
 /// What a held program is told the path of [`parked`] in.
