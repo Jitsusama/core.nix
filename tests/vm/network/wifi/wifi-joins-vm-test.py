@@ -264,9 +264,8 @@ def test_and_measures_how_well_lanterns_access_point_carries(machine: BaseMachin
     machine.wait_until_succeeds(
         "journalctl -o cat _PID=$(systemctl show -P MainPID wifid)"
         f" | grep -qE '^wlan2 on {point}: gateway [0-9.]+ ms at p50, [0-9.]+ ms at p95, "
-        "[0-9.]+% of [0-9]+ echoes lost; video [0-9.]+ ms at p95, "
-        "[0-9.]+% of [0-9]+ echoes answered past 1 s, [0-9]+ unanswered; [^;]+; "
-        "wifid waited on the CPU [0-9.]+ ms of the minute'",
+        "[0-9.]+% of [0-9]+ echoes lost; video [0-9.]+ ms at p95, [0-9.]+% of [0-9]+ echoes "
+        "answered past 1 s, [0-9]+ unanswered; [^;]+; wifid waited on the CPU [0-9.]+ ms'",
         timeout=timedelta(seconds=90),
     )
     for chain, what in [("input", "echo"), ("output", "answer")]:
