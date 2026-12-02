@@ -10860,8 +10860,10 @@ impl<S: Store> Shared<S> {
         // the strictest it ran in here, and a new one ran nowhere; one pi
         // opened any other way, or any program but pi, which may run pi
         // itself, can't be told, so its start keeps no looser fence than
-        // strict.
-        let told = starts::tells_what_it_opens(&asked.command);
+        // strict. A new session of a bare pi, as a sprout or a harness's
+        // held spawn opens one, reopens nothing, so it is told too.
+        let told =
+            starts::tells_what_it_opens(&asked.command) || starts::opens_a_new_pi(&asked.command);
         let opens_nothing = self.opens_nothing();
         let room = unattended && proven && speaks && told && opens_nothing;
         let declares_looser = asked.work.fence.is_some_and(|fence| {

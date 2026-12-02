@@ -453,8 +453,54 @@ pub fn tells_what_it_opens(command: &[String]) -> bool {
 /// sessions find pi first in the node's kit, which they can't change.
 #[must_use]
 pub fn opens_a_new_pi(command: &[String]) -> bool {
-    let _ = command;
-    false
+    if crate::sprout::is_a_sprouts(command) {
+        return true;
+    }
+    let run = match command {
+        [env, rest @ ..] if env == "env" => {
+            let set = rest
+                .iter()
+                .take_while(|word| set_for_a_new_pi(word))
+                .count();
+            &rest[set..]
+        }
+        _ => command,
+    };
+    match run {
+        [program] => program == PI,
+        [sh, c, script] => sh == "sh" && c == "-c" && script == PI,
+        _ => false,
+    }
+}
+
+/// Whether `word` sets a variable a harness gives a new pi: its sandbox
+/// and the mark that keeps it, its first text where that reads as a
+/// prompt, and any other of the quest workflow's own, such as the quest
+/// it loads, to a plain word. Anything else, such as `PATH` or
+/// `NODE_OPTIONS`, could load code into pi, or point it at a session.
+fn set_for_a_new_pi(word: &str) -> bool {
+    let plain = |value: &str| {
+        !value.is_empty()
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+    };
+    match word.split_once('=') {
+        Some(("PI_SANDBOX", value)) => matches!(value, "none" | "fence" | "strict"),
+        Some(("PI_FENCE_DECLARED", value)) => value == "1",
+        Some(("QUEST_WORKFLOW_FIRST_TEXT", value)) => {
+            !value.is_empty() && !value.starts_with(['-', '@', '!', '/'])
+        }
+        Some((name, value)) => {
+            name.strip_prefix("QUEST_WORKFLOW_").is_some_and(|rest| {
+                !rest.is_empty()
+                    && rest
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+            }) && plain(value)
+        }
+        None => false,
+    }
 }
 
 /// A start let go ahead, held as counted till it is kept.

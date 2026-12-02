@@ -703,8 +703,20 @@ pub fn command(first_words: &str, seed: Option<&str>) -> Vec<String> {
 /// prompt, and its seed where there is one.
 #[must_use]
 pub fn is_a_sprouts(asked: &[String]) -> bool {
-    let _ = asked;
-    false
+    let (first, seed) = match asked {
+        [.., first, last] if last == "pi" && !first.starts_with(SEED_VARIABLE) => (first, None),
+        [.., first, seed, last] if last == "pi" => (first, Some(seed)),
+        _ => return false,
+    };
+    let Some(words) = first.strip_prefix(FIRST_TEXT) else {
+        return false;
+    };
+    let seed = match seed.map(|seed| seed.strip_prefix(SEED_VARIABLE)?.strip_prefix('=')) {
+        Some(None) => return false,
+        Some(Some(seed)) => Some(seed),
+        None => None,
+    };
+    !words.is_empty() && !words.starts_with(['!', '/']) && asked == command(words, seed)
 }
 
 /// What the sprout `asked` starts, asked from `cwd` by someone whose home

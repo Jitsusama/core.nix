@@ -418,10 +418,14 @@ same code, each line a JSON value:
    its value, or reopening one by a bare `--session` and its id, which
    comes back no looser than the strictest fence it was seen to run in
    there or the node's book says a start there ran it in, and strict
-   where it was never seen. A bare `pi` starts strict, since the login
-   finds it on a path a session there may write: so on a cloud room
-   whose pi lies on the worker's own PATH, outside the profiles, where
-   `~/.pi/agent/bin` comes first, every relay starts strict. First
+   where it was never seen. A bare `pi` opening a new session is told
+   too, as a sprout's own command word for word or a harness's held
+   spawn opens one: `pi` alone or `sh -c pi`, after at most `env` and
+   `PI_SANDBOX`, `PI_FENCE_DECLARED=1`, a `QUEST_WORKFLOW_FIRST_TEXT`
+   reading as a prompt, and other `QUEST_WORKFLOW_` variables set to a
+   plain word. It reopens nothing, so no strict run of a session can
+   come back looser through it; any other bare `pi` starts strict,
+   since the login finds it on a path a session there may write. First
    words beginning `@`, `/` or `!`, past any space, or only spaces,
    which pi may read as a file, a command or a shell line, any other
    flag, such as `-e`, `--session=`, `-c` or `--continue`, a pi by any
@@ -3512,10 +3516,15 @@ work says them, such as `"cloud"`, a machine that costs money
 (`mycelium sprout --need cloud`), which it must meet; and all but
 `words` may be left out. The person's sprout needing `cloud`, which
 names no fence, declares the agent fence, `{"kind": "fence", "from":
-"spawn"}`: a room takes a start relayed to it as an agent's, strict
-where it declares none, and keeps the agent fence one declares, so the
-person's session there can work in a repository as an agent's here
-does. With no `on`, a sprout with `needs` is placed
+"spawn"}`. A room takes the start relayed to it as an agent's, and
+keeps the agent fence it declares only where the room's rules for an
+agent's relay hold (`"Relayed"`, [A Link](#a-link)): a proven link, sessions
+running as an account of their own, an agent fence opening nothing of
+the person's, and a told command, which a sprout's is. There the
+person's session starts within the agent fence's launcher as the
+room's own account, and can work in a repository as an agent's here
+does; anywhere else it starts strict, as before. With no `on`, a
+sprout with `needs` is placed
 by them, wherever its folder is, and is never placed again here. With
 no `on` or `needs`, a sprout whose folder is in a repository's own checkout
 where the person keeps them, `~/src/<repo>` or
