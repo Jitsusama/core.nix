@@ -162,8 +162,8 @@ pub(super) fn gone_notice(gone: &[&Tell]) -> Notice {
     let body = match gone {
         [one] => one.notice(),
         many => format!(
-            "Can't be reached: {}. Their work waits until they're back. Check they're awake \
-             and online.",
+            "This machine's links are down to {}. Whether each still runs isn't known, and \
+             their work waits until each link is back.",
             listed(many)
         ),
     };
@@ -221,8 +221,14 @@ fn listed(tells: &[&Tell]) -> String {
         .iter()
         .map(|one| match one {
             Tell::Down {
-                machine, minutes, ..
-            } => format!("{machine} for {minutes} min"),
+                machine,
+                minutes,
+                held,
+                ..
+            } => match held {
+                Some(held) => format!("{machine} for {minutes} min ({})", held.said()),
+                None => format!("{machine} for {minutes} min"),
+            },
             Tell::Back {
                 machine,
                 minutes,
@@ -250,7 +256,15 @@ fn gone_finding(gone: &[&Tell], noticed: bool) -> String {
                 machine,
                 realm,
                 minutes,
-            } => Some(format!("{machine} in the {realm} realm for {minutes} min")),
+                held,
+            } => Some(match held {
+                Some(held) => format!(
+                    "{machine} in the {realm} realm for {minutes} min, holding {} when last \
+                     read ready",
+                    held.said()
+                ),
+                None => format!("{machine} in the {realm} realm for {minutes} min"),
+            }),
             Tell::Back { .. } => None,
         })
         .collect();
@@ -260,8 +274,10 @@ fn gone_finding(gone: &[&Tell], noticed: bool) -> String {
         "Joel's notice of them couldn't be shown."
     };
     format!(
-        "Cadence alarm: {} machines have read unreachable, each after reading ready within \
-         the hour before, with no battery and a session on it busy: {}. {joel}",
+        "Cadence alarm: this machine's links to {} machines have read unreachable, each after \
+         reading ready within the hour before, with no battery and a session on it busy. \
+         Whether each itself runs isn't known, as a node reads a machine stopped, lost or cut \
+         off alike: {}. {joel}",
         gone.len(),
         each.join("; ")
     )

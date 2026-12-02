@@ -91,7 +91,7 @@ fn machines_gone_down_at_once_are_one_notice_and_one_finding_for_each() {
     assert!(
         findings[1]
             .1
-            .starts_with("Cadence alarm: beta has read unreachable")
+            .starts_with("Cadence alarm: this machine's link to beta has read unreachable")
             && !findings[1].1.contains("alpha"),
         "an owner was told of a machine not theirs: {}",
         findings[1].1
@@ -114,6 +114,7 @@ fn groups_gone_down_apart_are_titled_apart_so_neither_folds_the_other() {
                 machine: (*machine).to_owned(),
                 realm: "work".to_owned(),
                 minutes: 10,
+                held: None,
             })
             .collect()
     };

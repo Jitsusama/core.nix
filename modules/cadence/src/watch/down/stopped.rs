@@ -102,6 +102,7 @@ mod tests {
             working: Some(true),
             battery: Some(false),
             heard: Some(NOW),
+            held: None,
         }
     }
 
