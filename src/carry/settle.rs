@@ -716,6 +716,17 @@ mod tests {
         );
     }
 
+    // #714's round (D): a line pi-carry never ended grew the node without
+    // bound, while the crate's other readers of a far side cap theirs.
+    #[test]
+    fn a_line_said_beside_is_kept_to_its_most() {
+        let most = usize::try_from(super::BESIDE_MOST).expect("a size");
+        let beside = format!("{}tail\nnext\n", "x".repeat(most));
+        let mut heard = Vec::new();
+        said_beside(beside.as_bytes(), |line| heard.push(line.to_owned()));
+        assert_eq!(heard, ["x".repeat(most), "next".to_owned()], "cut, then the next whole");
+    }
+
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
     fn carried(hours: i64) -> Kept {
         let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
