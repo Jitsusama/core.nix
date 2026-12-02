@@ -30,8 +30,6 @@ pub enum Command {
     /// What a bare run shows, having no state of its own to show.
     Brief,
     Keys,
-    /// zsh's completion itself.
-    Completion,
 }
 
 /// The commands that reached an entry or a secret through the daemon's
@@ -48,6 +46,9 @@ const GONE: [&str; 10] = [
 /// The commands that are gone are declared unlisted and taking any
 /// words, so the kit hands them to `parse` whole, which refuses each by
 /// name: the kit's own refusal of a word too many would say it back.
+/// The kit answers Tab and `passwords completion zsh` from the same
+/// declaration, offering only what this help lists, so no command that's
+/// gone and no word typed.
 pub fn help() -> Help {
     let help = Help::new(
         "passwords",
@@ -72,12 +73,6 @@ pub fn help() -> Help {
         .exit(Exit::Unavailable, "1Password's SSH agent isn't answering"),
     )
     .subcommand(
-        Help::new("completion", "zsh's completion")
-            .argument("zsh", "the shell it's written for, the only one")
-            .example("passwords completion zsh", "the completion zsh loads")
-            .exit(Exit::Usage, "asked for a shell but zsh"),
-    )
-    .subcommand(
         Help::new(
             "daemon",
             "the daemon holding each entry, which the shell runs as its own child",
@@ -93,7 +88,8 @@ pub fn help() -> Help {
         )
         .exit(Exit::Failed, "it couldn't keep its memory to itself")
         .exit(Exit::Config, "the managers can't be read"),
-    );
+    )
+    .completes();
     GONE.iter()
         .fold(help, |help, command| help.subcommand(gone_help(command)))
         .exit(Exit::Failed, "the agent didn't list its keys")
@@ -169,12 +165,6 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
             }
         },
         "keys" => none(Command::Keys)?,
-        "completion" => match rest {
-            ["zsh"] => Command::Completion,
-            _ => {
-                return Err(asked("completion is written for zsh alone").because("it takes zsh"));
-            }
-        },
         other if GONE.contains(&other) => return Err(gone(other)),
         other => {
             let help = help();
@@ -200,7 +190,6 @@ fn written(said: io::Result<()>) -> Result<(), Failure> {
 pub fn run(context: &Context, command: &Command) -> Result<(), Failure> {
     match command {
         Command::Brief => written(context.say(&help().brief(&context.out, context.room))),
-        Command::Completion => written(context.say(include_str!("completion.zsh"))),
         Command::Keys => keys::run(context),
         Command::Daemon { .. } => Err(Failure::new(
             Exit::Bug,
@@ -233,7 +222,6 @@ mod tests {
     fn each_command_is_read_with_what_it_takes() {
         assert_eq!(command(""), Command::Brief);
         assert_eq!(command("keys"), Command::Keys);
-        assert_eq!(command("completion zsh"), Command::Completion);
         assert_eq!(
             command("daemon managers.json"),
             Command::Daemon {
@@ -293,7 +281,6 @@ mod tests {
             ("dance", "no command called dance"),
             ("kyes", "no command called kyes"),
             ("keys everything", "keys takes nothing after it"),
-            ("completion bash", "zsh alone"),
             ("daemon", "daemon needs"),
             ("daemon a b c", "daemon needs"),
         ] {

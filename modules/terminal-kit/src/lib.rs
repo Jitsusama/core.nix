@@ -20,6 +20,7 @@
 //! time, `local` reads it through the C library, the one copy of its
 //! `struct tm` every command shares.
 
+mod completing;
 pub mod environment;
 pub mod failure;
 pub mod flags;
@@ -239,6 +240,11 @@ pub fn run_question(
     args: Vec<String>,
     body: impl FnOnce(&Context) -> Result<bool, Failure>,
 ) -> Ending {
+    // Tab's asking is answered before anything reads the line, since
+    // its words are a line half typed, not one to run.
+    if let Some(offers) = completing::answered(help, &args) {
+        return printed(offers);
+    }
     let forms: Vec<&str> = help.forms.iter().map(String::as_str).collect();
     let cuts = tree::Cuts::typed_in(environment);
     let (ours, theirs, helped) = handing::split(help, args, cuts);
@@ -276,20 +282,18 @@ pub fn run_question(
         } else {
             shown.text(&context.out, context.room)
         };
-        return Ending {
-            exit: Exit::Done,
-            stdout,
-            stderr: String::new(),
-            passed: None,
-        };
+        return printed(stdout);
     }
     if context.shared.version {
-        return Ending {
-            exit: Exit::Done,
-            stdout: format!("{} {version}\n", help.name),
-            stderr: String::new(),
-            passed: None,
-        };
+        return printed(format!("{} {version}\n", help.name));
+    }
+    let script = walked
+        .as_ref()
+        .and_then(|walked| completing::script(help, walked));
+    match script {
+        Some(Ok(script)) => return printed(script),
+        Some(Err(failure)) => return failed(&context, environment, &failure),
+        None => {}
     }
     if let Some(walked) = walked {
         context.args = walked.words;
@@ -298,6 +302,17 @@ pub fn run_question(
         Ok(true) => ended(&context, (Exit::Done, None), "done", String::new()),
         Ok(false) => ended(&context, (Exit::Failed, None), "no", String::new()),
         Err(failure) => failed(&context, environment, &failure),
+    }
+}
+
+/// A run that ends done having printed only what the kit itself answers:
+/// help, the version, a completion script or what Tab offers.
+fn printed(stdout: String) -> Ending {
+    Ending {
+        exit: Exit::Done,
+        stdout,
+        stderr: String::new(),
+        passed: None,
     }
 }
 

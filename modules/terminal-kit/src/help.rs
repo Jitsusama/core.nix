@@ -87,6 +87,10 @@ pub struct Help {
     /// (`Walked::shown`): the options every command takes are listed in
     /// that command's own help, and a level's names where they are.
     pub whole: Option<String>,
+    /// Whether it answers Tab: its `completion` leaf prints the script a
+    /// shell reads, and the script asks it what to offer
+    /// (`Help::completes`).
+    pub completes: bool,
 }
 
 /// The widest a name's column grows before a long name's words go on the
@@ -139,7 +143,23 @@ impl Help {
             heading: None,
             usage: None,
             whole: None,
+            completes: false,
         }
+    }
+
+    /// The same, answering Tab, for a command whose subcommands are all
+    /// declared here: it gains a `completion` leaf, listed where this is
+    /// called, that prints the script a shell reads, and the script asks
+    /// the command itself what to offer, so Tab and help are one
+    /// declaration (docs/commands.md, Tab). Called on the command's own
+    /// help, after its subcommands.
+    #[must_use]
+    pub fn completes(mut self) -> Self {
+        let leaf = crate::completing::leaf(&self.name);
+        self.subs.retain(|sub| sub.name != leaf.name);
+        self.subs.push(leaf);
+        self.completes = true;
+        self
     }
 
     /// The same, as a group: only the commands under it act, so typed

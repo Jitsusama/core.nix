@@ -434,6 +434,13 @@ declaration its help is, so the two can't differ.
   the script never evaluates one: each goes to the shell's own completing
   function, which quotes it as it's put on the line, as zsh's `compadd`
   does, or is quoted by the script where the shell's doesn't, as in bash.
+- **The script holds no words of its own.** On Tab it gives the command
+  the line as far as the word being typed, and offers what the command
+  answers: what help lists there, in help's order, so an old word that
+  still answers is never offered. No word typed is said back.
+- **A word cut short before the cursor is read** as it will be when the
+  line is entered, since a person typed it, wherever the script runs:
+  `omni so <Tab>` offers what `omni solum <Tab>` does.
 
 Before, omni had none, and `omni completion` was refused. After:
 
@@ -512,10 +519,12 @@ each put right in the change that makes its rule true:
 - [Short Words][short]: a command that reads its own words, as those
   [the waiting list][waiting] names under `wrong` do, where the kit reads
   a cut only at a level whose subcommands are declared to it;
-- [Tab][tab]: the kit writes no completion, so each command's is written
-  by hand. Tab asks the command for a value off a terminal, with the line
-  as it stands, cut words and all, so the change that teaches the kit to
-  write one says how a cut is read there;
+- [Tab][tab]: the kit completes a command whose help asks it to, in zsh
+  alone, and only passwords does yet: every other command's completion is
+  still written by hand, or it has none. No value is asked of a command
+  yet, so Tab offers only the words its declaration spells out. A command
+  that is its own leaf gets none from the kit, and each module still
+  installs its command's script itself;
 - [Subcommands](#subcommands): a thing spelt as a plural that lists when
   typed bare, by [Groups][groups] and [Only a Leaf Acts][leaf];
 - [One Command](#one-command): a noun that is a tool's whole command
@@ -1186,7 +1195,11 @@ It gives:
   group's bare run answered with it, and the same declaration as JSON for
   the check;
 - the walk down the words a command declares, which refuses a wrong one
-  with the nearest and the line put right before the command starts;
+  with the nearest and the line put right before the command starts, and
+  reads one cut short at a terminal;
+- Tab, for a command whose help asks for it (`Help::completes`): a
+  `completion` leaf that prints zsh's script, and the answer to the
+  script's asking, which is what help lists where the line stands;
 - tables and lists set to How It Reads, fitting the width and giving way;
 - words drawn without their control characters, as Only the command's
   escapes says, `layout::drawn` and `layout::one_line` for a command

@@ -59,6 +59,9 @@ pub struct Walked<'a> {
     pub(crate) left: bool,
     /// Whether words follow a `--`, which only a leaf reads.
     pub(crate) past: bool,
+    /// How many names the deepest level took, so what its next word may
+    /// be is known (`completing.rs`).
+    pub(crate) filled: usize,
 }
 
 impl Walked<'_> {
@@ -152,7 +155,7 @@ pub(crate) fn knows_flag(root: &Help, word: &str) -> bool {
 
 /// The flags an option's name gives, as `-h` and `--help` from
 /// `-h, --help`, or `--since` from `--since WHEN`.
-fn flag_names(name: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn flag_names(name: &str) -> impl Iterator<Item = &str> {
     name.split(", ")
         .filter_map(|variant| variant.split(' ').next())
 }
@@ -160,7 +163,7 @@ fn flag_names(name: &str) -> impl Iterator<Item = &str> {
 /// Whether a level's only argument is any number of words that may be
 /// left out, which its subcommands' names answer before. Taken as names
 /// first, those words would leave every subcommand beside them unreached.
-fn searches(help: &Help) -> bool {
+pub(crate) fn searches(help: &Help) -> bool {
     matches!(
         help.arguments.as_slice(),
         [only] if only.name.starts_with('[') && only.name.trim_end_matches(']').ends_with("...")
@@ -170,7 +173,7 @@ fn searches(help: &Help) -> bool {
 /// Whether a level takes another word as a name, having taken `filled`.
 /// A last argument takes any number when its name ends in `...`, inside
 /// its optional brackets or outside them (`[why...]` or `[why]...`).
-fn takes_name(help: &Help, filled: usize) -> bool {
+pub(crate) fn takes_name(help: &Help, filled: usize) -> bool {
     filled < help.arguments.len()
         || help
             .arguments
@@ -532,6 +535,7 @@ pub(crate) fn walk_formed<'a>(
         handed: None,
         left: false,
         past: false,
+        filled: 0,
     };
     let mut filled = 0;
     let mut value_next = false;
@@ -631,6 +635,7 @@ pub(crate) fn walk_formed<'a>(
         }
         return Err(left_over(&stray, &walked.path(), typed, unsaid));
     }
+    walked.filled = filled;
     Ok(walked)
 }
 
