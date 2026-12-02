@@ -698,6 +698,38 @@ pub fn command(first_words: &str, seed: Option<&str>) -> Vec<String> {
     said
 }
 
+/// Whether `text`, given pi as its first words, reads as a prompt alone
+/// once the spaces before it are let go, as the node judges a word of a
+/// command that tells what it opens: not empty, and not a flag (`-`), a
+/// file to read in (`@`), a shell command (`!`) or one of pi's own
+/// commands (`/`).
+#[must_use]
+pub fn reads_as_a_prompt(text: &str) -> bool {
+    let text = text.trim_start();
+    !text.is_empty() && !text.starts_with(['-', '@', '!', '/'])
+}
+
+/// Whether `asked` is a sprout's own command, as [`command`] makes it,
+/// word for word: the guard, then pi told first words that read as a
+/// prompt, and its seed where there is one.
+#[must_use]
+pub fn is_a_sprouts(asked: &[String]) -> bool {
+    let (first, seed) = match asked {
+        [.., first, last] if last == "pi" && !first.starts_with(SEED_VARIABLE) => (first, None),
+        [.., first, seed, last] if last == "pi" => (first, Some(seed)),
+        _ => return false,
+    };
+    let Some(words) = first.strip_prefix(FIRST_TEXT) else {
+        return false;
+    };
+    let seed = match seed.map(|seed| seed.strip_prefix(SEED_VARIABLE)?.strip_prefix('=')) {
+        Some(None) => return false,
+        Some(Some(seed)) => Some(seed),
+        None => None,
+    };
+    reads_as_a_prompt(words) && asked == command(words, seed)
+}
+
 /// What the sprout `asked` starts, asked from `cwd` by someone whose home
 /// is `home`, its folders found on `disk`: on the machine it names, else
 /// where placement chooses, as a start naming no machine is placed, so
@@ -2877,6 +2909,40 @@ pub(crate) mod tests {
                 Code::NotHere,
                 "/home/kestrel/src/gone isn't a folder here"
             ))
+        );
+    }
+
+    #[test]
+    fn a_sprouts_own_command_is_told_word_for_word() {
+        assert!(is_a_sprouts(&command("hello there", None)));
+        assert!(is_a_sprouts(&command("hello", Some(r#"{"v":1}"#))));
+        let mut told = command("hello", None);
+        tell_too(&mut told, "and more");
+        assert!(is_a_sprouts(&told), "told more, as a placed sprout is");
+        let mut longer = command("hello", None);
+        longer.push("--session".to_owned());
+        assert!(!is_a_sprouts(&longer), "a word past pi");
+        let mut other = command("hello", None);
+        other[2] = "exec \"$@\"".to_owned();
+        assert!(!is_a_sprouts(&other), "another guard");
+        let mut program = command("hello", None);
+        *program.last_mut().expect("it ends in pi") = "/tmp/pi".to_owned();
+        assert!(!is_a_sprouts(&program), "another program");
+        assert!(
+            !is_a_sprouts(&command("!sh", None)),
+            "first words a shell runs"
+        );
+        assert!(
+            !is_a_sprouts(&command("/reload", None)),
+            "first words pi runs"
+        );
+        assert!(
+            !is_a_sprouts(&command("  /reload", None)),
+            "first words pi runs, behind spaces"
+        );
+        assert!(
+            !is_a_sprouts(&command("   ", None)),
+            "first words of spaces alone"
         );
     }
 

@@ -1115,6 +1115,24 @@ fn judged_on(
     Ok((judged, moved))
 }
 
+/// `start`, sprouted by `by`, declaring the fence it runs in where it
+/// goes: a room takes a start relayed to it as an agent's, strict where
+/// it declares none, and a strict session there can't work in a
+/// repository (AKOHVB, 2 December). A room keeps the agent fence a start
+/// declares ([`asker::relayed_to_a_room`]), so the person's sprout to the
+/// cloud declares it, and runs there as an agent's session here runs. An
+/// agent's sprout, one naming a fence and one staying here keep theirs.
+fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
+    let cloud = start.work.needs.contains(&Need::Cloud);
+    if by == By::Person && cloud && start.work.fence.is_none() {
+        start.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Spawn,
+        });
+    }
+    start
+}
+
 /// `asked`, the person's start past room, as it is asked of the cloud:
 /// needing it, and strict where it names a folder, so a machine lacking
 /// that refuses it rather than beginning it at home; and the work as
@@ -9845,7 +9863,7 @@ impl<S: Store> Shared<S> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
         }
-        let reply = self.start(start).await;
+        let reply = self.start(fenced_for_the_cloud(by, start)).await;
         let mut log = self
             .log
             .lock()
@@ -10842,8 +10860,10 @@ impl<S: Store> Shared<S> {
         // the strictest it ran in here, and a new one ran nowhere; one pi
         // opened any other way, or any program but pi, which may run pi
         // itself, can't be told, so its start keeps no looser fence than
-        // strict.
-        let told = starts::tells_what_it_opens(&asked.command);
+        // strict. A new session of a bare pi, as a sprout or a harness's
+        // held spawn opens one, reopens nothing, so it is told too.
+        let told =
+            starts::tells_what_it_opens(&asked.command) || starts::opens_a_new_pi(&asked.command);
         let opens_nothing = self.opens_nothing();
         let room = unattended && proven && speaks && told && opens_nothing;
         let declares_looser = asked.work.fence.is_some_and(|fence| {
@@ -34858,6 +34878,42 @@ esac
             .expect("this machine's declaration is written");
     }
 
+    // The person's sprout to the cloud, and a harness's held spawn, each
+    // open a new session of a bare pi, as a room's kit finds it: over a
+    // proven link, the room keeps the agent fence each declares, rather
+    // than starting it strict for a command it couldn't tell.
+    #[tokio::test]
+    async fn a_room_keeps_the_agent_fence_a_new_pi_relayed_to_it_declares() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        let sprout = Start {
+            command: sprout::command("hello", None),
+            ..fenced.clone()
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, sprout.clone()).await,
+            Some("FENCED=fence"),
+            "a sprout over a proven link, in the agent fence"
+        );
+        assert_eq!(
+            fenced_as(&link, &given, false, sprout).await,
+            Some("FENCED=strict"),
+            "over one no key proved, strict"
+        );
+        let spawn = Start {
+            command: ["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "sh", "-c", "pi"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..fenced
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, spawn).await,
+            Some("FENCED=fence"),
+            "a held spawn over a proven link, in the agent fence"
+        );
+    }
+
     // ISXEG8's ruling of 27 November [4b97ff55], (c): a room whose agent
     // fence opens no forge and no secret of the person's takes the fence
     // a start relayed over a link its key proved declares, never looser
@@ -38797,6 +38853,49 @@ esac
             needs: Vec::new(),
             cwd: cwd.map(Path::to_owned),
         }
+    }
+
+    #[test]
+    fn the_persons_sprout_to_the_cloud_declares_the_agent_fence() {
+        let start = |cloud: bool| {
+            let mut start: Start =
+                serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");
+            if cloud {
+                start.work.needs.push(Need::Cloud);
+            }
+            start
+        };
+        let agent = DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Spawn,
+        };
+        assert_eq!(
+            fenced_for_the_cloud(By::Person, start(true)).work.fence,
+            Some(agent),
+            "the person's, to the cloud, runs in the agent fence there"
+        );
+        assert_eq!(
+            fenced_for_the_cloud(By::Person, start(false)).work.fence,
+            None,
+            "one that may stay here is the person's own"
+        );
+        assert_eq!(
+            fenced_for_the_cloud(By::Agent(crate::declared::Kind::Strict), start(true))
+                .work
+                .fence,
+            None,
+            "an agent's keeps the fence it was judged in"
+        );
+        let mut strict = start(true);
+        strict.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Strict,
+            from: FenceFrom::Spawn,
+        });
+        assert_eq!(
+            fenced_for_the_cloud(By::Person, strict.clone()),
+            strict,
+            "one naming its fence keeps it"
+        );
     }
 
     #[test]
