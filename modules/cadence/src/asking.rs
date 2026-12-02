@@ -1,8 +1,9 @@
 //! Whom cadence asks about the targets `watch.rs` finds missed, and what
 //! it remembers between ticks so each is asked once: the session keeping
 //! the cycle fast, or the one switching the machine for an alarm only a
-//! switch answers, and the orchestrator above them when the one asked
-//! doesn't answer or isn't there. A budget nearing its allowance is told
+//! switch answers, or the one watching Joel slowed for what he uses
+//! waiting on the processor, and the orchestrator above them when the one
+//! asked doesn't answer or isn't there. A budget nearing its allowance is told
 //! to the orchestrator alone, as a finding nothing waits on.
 
 mod budgets;
@@ -11,6 +12,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::hour::measures::load::MACHINE_OWNER;
 use crate::watch::Snapshot;
 use budgets::{budgeting, standing};
 
@@ -69,6 +71,10 @@ pub enum To {
     /// Whoever sent the hold the net is held by, for an alarm only ending
     /// that hold answers.
     Holder,
+    /// Whoever watches Joel slowed, for what he uses waiting on the
+    /// processor: on 2 December one went to the watcher, which keeps no
+    /// part of the machine's load and could only pass it on.
+    Machine,
     Orchestrator,
 }
 
@@ -81,7 +87,7 @@ impl To {
     #[must_use]
     pub fn intent(self) -> &'static str {
         match self {
-            To::Watcher | To::Switcher | To::Holder => "question",
+            To::Watcher | To::Switcher | To::Holder | To::Machine => "question",
             To::Orchestrator => "finding",
         }
     }
@@ -104,6 +110,7 @@ impl To {
                 .net_held_since
                 .as_ref()
                 .and_then(|held| held.from.as_deref()),
+            To::Machine => Some(MACHINE_OWNER),
             To::Orchestrator => return (orchestrator, None),
         };
         (named.unwrap_or(watcher), named)
@@ -183,6 +190,7 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
             Some(by) if holding(&key) => {
                 format!("{by}, which sent the hold the net is held by,")
             }
+            Some(by) if machine(&key) => format!("{by}, which watches Joel slowed,"),
             Some(by) => format!("{by}, the session that switches the machine,"),
             None if s.watcher_alive => "The session keeping the delivery cycle fast".to_owned(),
             _ => continue,
@@ -205,6 +213,8 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
                 To::Holder
             } else if s.switcher.is_some() && switching(&key) {
                 To::Switcher
+            } else if machine(&key) {
+                To::Machine
             } else if budgeting(&key) {
                 To::Orchestrator
             } else {
@@ -286,6 +296,12 @@ fn switching(key: &str) -> bool {
     ]
     .iter()
     .any(|alarm| key.starts_with(alarm))
+}
+
+/// Whether an alarm's key says what Joel uses waits on the processor,
+/// which the one watching him slowed answers.
+fn machine(key: &str) -> bool {
+    key.starts_with("alarm:cpu:")
 }
 
 /// Whether an alarm's key says the net is held by a hold on the machine,
@@ -380,6 +396,36 @@ mod tests {
         s.switcher = Some("SWITCH".into());
         let asked = tick(&s, &mut State::default());
         assert_eq!(asked[0].to, To::Switcher, "the switcher named");
+    }
+
+    #[test]
+    fn what_joel_uses_waiting_on_the_cpu_is_asked_of_who_watches_him_slowed() {
+        let mut s = calm(100_000);
+        s.joel_cpu_avg300 = Some(11.0);
+        let mut state = State::default();
+        let asked = tick(&s, &mut state);
+        assert_eq!(
+            told_whom(&asked),
+            [(To::Machine, true)],
+            "asked of the delivery cycle's watcher, which can only pass it on: {asked:?}"
+        );
+        assert_eq!(To::Machine.intent(), "question", "waited on");
+        assert_eq!(
+            To::Machine.addressed(&s, "WATCH", "@ORCH"),
+            (MACHINE_OWNER, Some(MACHINE_OWNER)),
+            "asked by name, so its silence is said as its own"
+        );
+        assert!(!machine("alarm:noton:6a811d78d19a"), "a merge not on");
+
+        let key = asked[0].key.clone().expect("waited on");
+        state.asked_as(&key, "1-CADENCE-1-cc", 100_000, "hot.", Some(MACHINE_OWNER));
+        let later = calm(100_000 + ANSWER_WITHIN + 60);
+        let told = tick(&later, &mut state);
+        let named = format!("{MACHINE_OWNER}, which watches Joel slowed, hasn't answered");
+        assert!(
+            told.iter().any(|q| q.text.starts_with(&named)),
+            "its silence wasn't said as the machine's watcher's: {told:?}"
+        );
     }
 
     pub(in crate::asking) fn told_whom(questions: &[Question]) -> Vec<(To, bool)> {

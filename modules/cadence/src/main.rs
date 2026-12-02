@@ -366,7 +366,9 @@ fn run(args: &Args) -> io::Result<()> {
     for question in asking::tick(&snapshot, &mut state) {
         let (to, by) = question.to.addressed(&snapshot, watcher, orchestrator);
         let text = match question.to {
-            To::Watcher | To::Switcher | To::Holder => asked_to_answer(&question.text),
+            To::Watcher | To::Switcher | To::Holder | To::Machine => {
+                asked_to_answer(&question.text)
+            }
             To::Orchestrator => question.text.clone(),
         };
         let message = message(to, question.to.intent(), text);

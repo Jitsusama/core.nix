@@ -68,7 +68,7 @@ const DRIVE_FEWEST: usize = 2;
 
 /// Who watches Joel slowed and the drive: 16V6F4, which said yes on 30
 /// November.
-const MACHINE_OWNER: &str = "16V6F4";
+pub const MACHINE_OWNER: &str = "16V6F4";
 
 /// Who answers for the work held with room: the jobs queue's keeper, who
 /// took it on 30 November.
