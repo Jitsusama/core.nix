@@ -2027,7 +2027,7 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
     if unheard {
         return Some(why);
     }
-    eprintln!(
+    said!(
         "{described} said it turned this machine away ({why}), but its link came up, \
          so that was said there and it is dialled again"
     );
@@ -2053,7 +2053,7 @@ async fn keep_linked(
     tokio::select! {
         linked = linking(dial, store, membership, carries, &whose, kept) => linked,
         () = named.unnamed() => {
-            eprintln!("nothing names {described} now, so its link ends");
+            said!("nothing names {described} now, so its link ends");
             // The link was dropped mid-run, so it never marked itself
             // left, and its machine would stand ready with nothing
             // carrying it; the claim it held went with it.
@@ -2065,7 +2065,7 @@ async fn keep_linked(
                 let at = jiff::Timestamp::now();
                 store::ended_unmarked(&marking, &machine, at.as_millisecond());
                 if store::left_unheld(&marking, &machine, at) {
-                    eprintln!("{machine} leaves the realm, as nothing names it to come back");
+                    said!("{machine} leaves the realm, as nothing names it to come back");
                 }
             }
             Linked::Unnamed
@@ -2092,7 +2092,7 @@ async fn linking(
 ) -> Linked {
     let words = dial.there(&[]);
     if refusals.stands(&words) {
-        eprintln!(
+        said!(
             "{} turned this machine away before, so it isn't dialled {}",
             dial.describe(),
             until_withdrawn(&refusals, &words),
@@ -2126,20 +2126,20 @@ async fn linking(
         // said may be the far machine's own words, quoting anything.
         let unheard = matches!(&ended, Err(error) if link::closed_unheard(error));
         if let Some(why) = refusal(&dial.describe(), said.as_ref(), unheard) {
-            eprintln!(
+            said!(
                 "{} turned this machine away ({why}), so it isn't dialled again {}",
                 dial.describe(),
                 until_withdrawn(&refusals, &words),
             );
             if let Err(error) = refusals.remember(&words, why) {
-                eprintln!("its refusal isn't remembered past this node: {error}");
+                said!("its refusal isn't remembered past this node: {error}");
             }
             refusals.withdrawn(&words).await;
             wait = REDIAL_FIRST;
             continue;
         }
         if let Err(error) = refusals.forget(&words) {
-            eprintln!("a refusal of {} wasn't forgotten: {error}", dial.describe());
+            said!("a refusal of {} wasn't forgotten: {error}", dial.describe());
         }
         match heeded(&dial.describe(), said, unheard, whose) {
             Heeded::Ends(linked) => return linked,
@@ -2151,30 +2151,27 @@ async fn linking(
             Heeded::Redials => {}
         }
         match ended {
-            Ok(link::Ending::HandedOver) if kept() => eprintln!(
+            Ok(link::Ending::HandedOver) if kept() => said!(
                 "the machine over {} handed over, but it is a room cells may still come to, \
                  so it is kept till it stands empty a while",
                 dial.describe()
             ),
             Ok(link::Ending::HandedOver) => match released_whole(&dial, whose).await {
                 Some(Ok(())) => {
-                    eprintln!(
-                        "the machine over {} handed over and was released",
-                        dial.describe()
-                    );
+                    said!("the machine over {} handed over and was released", dial.describe());
                     return Linked::HandedOver;
                 }
-                Some(Err(error)) => eprintln!(
+                Some(Err(error)) => said!(
                     "the machine over {} handed over, but wasn't released: {error}",
                     dial.describe()
                 ),
-                None => eprintln!(
+                None => said!(
                     "the machine over {} handed over, but nothing here releases it",
                     dial.describe()
                 ),
             },
-            Ok(link::Ending::Left) => eprintln!("the link over {} ended", dial.describe()),
-            Err(error) => eprintln!(
+            Ok(link::Ending::Left) => said!("the link over {} ended", dial.describe()),
+            Err(error) => said!(
                 "the link over {} failed: {}",
                 dial.describe(),
                 link::failure_said(&error)
@@ -2527,12 +2524,12 @@ async fn stood_aside(dial: &impl Dial, store: &impl Store, whose: &Whose, write:
     };
     match dial.machine() {
         Some(machine) if store::left_unheld(store, &machine, jiff::Timestamp::now()) => {
-            eprintln!("{machine} leaves the realm while it is stopped");
+            said!("{machine} leaves the realm while it is stopped");
         }
         Some(machine) => {
-            eprintln!("{machine} is said stopped, but another link holds it, so it stays");
+            said!("{machine} is said stopped, but another link holds it, so it stays");
         }
-        None => eprintln!(
+        None => said!(
             "{} is said stopped, but no link has named its machine, so it reads as it did",
             dial.describe()
         ),
@@ -11863,7 +11860,7 @@ impl<S: Store> Shared<S> {
             if let_go_unstarted(&made) {
                 unwanted.notify_one();
             } else {
-                eprintln!(
+                said!(
                     "nothing started on {}, but it is kept for the person, so it stands \
                      until they release it or its time is up",
                     made.machine
