@@ -12271,13 +12271,13 @@ impl<S: Store> Shared<S> {
         // So an agent fence there, the one a room loosens a relayed start
         // to, starts within that launcher, never by pi alone (D53A5A27).
         // A machine declaring none for it starts it as before, since
-        // `opens_nothing` loosens nothing there.
+        // `opens_nothing` loosens nothing there. A start held strict, as
+        // a lane sprouted there is, goes within its launcher just so.
         let pi_fences_itself = declared
             .as_ref()
             .is_some_and(|declared| declared.pi_fences_itself);
         let dropped = self.starts_apart
-            && fence == Some(crate::declared::Kind::Fence)
-            && self.launches(crate::declared::Kind::Fence);
+            && fence.is_some_and(|kind| kind > crate::declared::Kind::None && self.launches(kind));
         let fences = (self.fences_held && !pi_fences_itself) || dropped;
         // Whether it runs within the launcher this machine declares, which
         // may run it as another account than the node's.
