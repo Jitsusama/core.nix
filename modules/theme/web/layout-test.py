@@ -7,9 +7,11 @@ so a phone would take them one to a row. The first case is the miss that
 made this test: on 1 December 2026 a guide's "On this page" row, a
 wrapping flex list of links, was called squeezed at 250 px each, though
 each link held its words on one line at its own width and nothing was
-squeezed. A cell is squeezed when its text sits on more than one line,
-stacked parts included, or when what it holds is cut or spills wider
-than its box; that rule is pinned from both sides, and at its edge. The
+squeezed. A cell is squeezed when what it shows sits on more than one
+line, stacked parts and a picture over its caption included, or when what
+it holds is cut or spills wider than its box; text kept for a screen
+reader alone is no part of it. That rule is pinned from both sides, and
+at its edge. The
 probe's path comes from WEB_SKILL, as the check running this sets it, and
 its browser and tab from probe_browser.py, loaded as a plugin.
 """
@@ -23,6 +25,9 @@ if TYPE_CHECKING:
 
 PROBE = (Path(os.environ["WEB_SKILL"]) / "layout.js").read_text()
 ORIGIN = "http://layout.test/"
+# The probe takes an element as a cell only when it holds 30 characters
+# or more (layout.js's `shown`), so every case's cell holds more.
+CELL_FLOOR = 30
 # A link's words of 31 characters, as the guide's own, set at 14 px so the
 # link stays under 256 px in any face the sandbox falls back to.
 LINK = "Sign-In Only on the Night Fleet"
@@ -46,7 +51,10 @@ def probed(tab: Page, body: str) -> list[str]:
     """
     page = (
         "<!doctype html><head><style>body { margin: 0; font: 16px/1.5 sans-serif; }"
-        " ul { list-style: none; margin: 0; padding: 0; }</style></head>"
+        " ul { list-style: none; margin: 0; padding: 0; }"
+        # The kit's own rule for words kept for a screen reader (base.css).
+        " .sr:not(:focus, :focus-within) { position: absolute; width: 1px; height: 1px;"
+        " overflow: hidden; clip-path: inset(50%); white-space: nowrap; }</style></head>"
         f"<body><main>{body}</main></body>"
     )
     sent = "text/html; charset=utf-8"
@@ -88,10 +96,35 @@ def test_the_same_row_of_links_is_named_once_its_words_wrap(tab: Page) -> None:
     assert found[0].startswith("3 side by side at 120 px each"), found
 
 
+# A link whose one line is four pieces of text: plain, bold, italic and code.
+PIECES = 'Sign-In <b>Only</b> on the <i>Night</i> <code>Fleet</code>'
+
+
 def test_one_line_set_in_several_pieces_of_text_is_not_squeezed(tab: Page) -> None:
-    """A link whose one line is several text boxes, in other faces, answers nothing."""
-    link = '<a href="#a">Sign-In <b>Only</b> on the <i>Night</i> <code>Fleet</code></a>'
-    links = "".join(f"<li>{link}</li>" for _ in range(3))
+    """A link whose one line is several text boxes, bold and code among them, answers nothing."""
+    links = "".join(f'<li><a href="#a">{PIECES}</a></li>' for _ in range(3))
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    widths = tab_widths(tab, row, "li")
+    assert all(width < SQUEEZE_BELOW for width in widths), widths
+    assert [line for line in probed(tab, row) if SQUEEZED in line] == []
+
+
+def test_the_same_pieces_of_text_are_named_once_they_wrap(tab: Page) -> None:
+    """The case above's row is a row the probe measures: held to 120 px, it is named."""
+    links = "".join(f'<li style="width: 120px"><a href="#a">{PIECES}</a></li>' for _ in range(3))
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    found = [line for line in probed(tab, row) if SQUEEZED in line]
+    assert len(found) == 1, found
+
+
+def test_one_line_links_holding_words_for_a_screen_reader_are_not_squeezed(tab: Page) -> None:
+    """Links each on one line, holding the kit's .sr words, answer nothing.
+
+    The .sr words are cut to a pixel on purpose, so they are neither a
+    spill nor a line of what the cell shows.
+    """
+    sr = '<span class="sr"> (opens the issue tracker in a new tab)</span>'
+    links = "".join(f'<li><a href="#a{at}">{LINK}{sr}</a></li>' for at in range(3))
     row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
     widths = tab_widths(tab, row, "li")
     assert all(width < SQUEEZE_BELOW for width in widths), widths
@@ -101,12 +134,31 @@ def test_one_line_set_in_several_pieces_of_text_is_not_squeezed(tab: Page) -> No
 def test_narrow_cells_holding_two_parts_stacked_are_squeezed(tab: Page) -> None:
     """Cells each holding a one-line name over a one-line note are named.
 
-    Each cell holds words enough (30 characters) for the probe to take it
-    as a cell, set at 14 px so each part stays on one line at 200 px.
+    Each cell holds 34 characters, past the probe's floor, set at 14 px so
+    each part stays on one line at 200 px; the case checks each part holds
+    one line, so only the stacking can name it.
     """
     parts = "<p>Night fleet</p><p>Reached the cache alone</p>"
     cells = "".join(f'<div style="font-size: 14px">{parts}</div>' for _ in range(3))
     row = grid("repeat(3, 200px)", cells)
+    assert len("Night fleet" + "Reached the cache alone") > CELL_FLOOR
+    found = [line for line in probed(tab, row) if SQUEEZED in line]
+    heights = list(tab.eval_on_selector_all("main p", "all => all.map(e => e.offsetHeight)"))
+    assert len(heights) == 6, heights
+    assert all(height <= 14 * 1.5 + 1 for height in heights), heights
+    assert len(found) == 1, found
+
+
+def test_a_narrow_picture_over_a_one_line_caption_is_squeezed(tab: Page) -> None:
+    """Cards of a picture over a one-line caption, 240 px wide, are named.
+
+    A picture is a line of what a cell shows, so a card is a column, as
+    craft.md calls one under 256 px.
+    """
+    picture = '<svg width="200" height="80" style="display: block"></svg>'
+    card = f'{picture}<p style="margin: 0; font-size: 12px">{LINK}</p>'
+    cells = "".join(f"<div>{card}</div>" for _ in range(2))
+    row = grid("repeat(2, 240px)", cells)
     found = [line for line in probed(tab, row) if SQUEEZED in line]
     assert len(found) == 1, found
 
@@ -115,6 +167,32 @@ def test_narrow_cells_cut_to_one_line_are_squeezed(tab: Page) -> None:
     """Cells whose words are cut short by an ellipsis, on one line, are named."""
     cut = "white-space: nowrap; overflow: hidden; text-overflow: ellipsis"
     cells = "".join(f'<p style="{cut}">{WORDS}</p>' for _ in range(3))
+    row = grid("repeat(3, 200px)", cells)
+    found = [line for line in probed(tab, row) if SQUEEZED in line]
+    assert len(found) == 1, found
+
+
+def test_narrow_cells_holding_a_part_cut_to_one_line_are_squeezed(tab: Page) -> None:
+    """Cells that fit, holding a part cut short by an ellipsis, are named.
+
+    The cut is on a part inside the cell, not the cell itself, so the case
+    pins that the probe reads every part a cell holds.
+    """
+    cut = "display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"
+    cells = "".join(f'<div><span style="{cut}">{WORDS}</span></div>' for _ in range(3))
+    row = grid("repeat(3, 200px)", cells)
+    found = [line for line in probed(tab, row) if SQUEEZED in line]
+    assert len(found) == 1, found
+
+
+def test_narrow_cells_whose_lines_are_set_tight_are_squeezed(tab: Page) -> None:
+    """Wrapped words with lines closer than their text's height are named.
+
+    At a line height of 0.75 each line's box starts above the foot of the
+    one before it, so a rule reading a box's top alone would call them one
+    line; the probe reads each box's middle.
+    """
+    cells = "".join(f'<p style="line-height: 0.75">{WORDS}</p>' for _ in range(3))
     row = grid("repeat(3, 200px)", cells)
     found = [line for line in probed(tab, row) if SQUEEZED in line]
     assert len(found) == 1, found

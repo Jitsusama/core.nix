@@ -92,29 +92,51 @@
         return cells.length > 1 && alike && apart(cells);
       });
   };
-  // A cell is squeezed when its text is set on more than one line, or when
-  // what it holds is wider than its box, cut or spilling rather than
-  // wrapped. Only a cell whose text all sits on one line, and fits, is let
-  // through. Each piece of text gives a box per line, and a box whose middle
-  // sits below another's foot is on a later line, however tight the lines
-  // are set or their faces and sizes differ. Parts stacked one under
-  // another count as lines too: a narrow cell holding two of them is as
-  // squeezed as one whose words wrap.
+  // A cell is squeezed when what it shows is set on more than one line, or
+  // when what it holds is wider than its box, cut or spilling rather than
+  // wrapped. Only a cell whose words all sit on one line, and fit, is let
+  // through. Each piece of text gives a box per line, and so does each
+  // picture, and a box whose middle sits below another's foot is on a later
+  // line, however tight the lines are set or their faces and sizes differ.
+  // Parts stacked one under another count as lines too: a narrow cell
+  // holding two of them, or a picture over its caption, is as squeezed as
+  // one whose words wrap. Text kept for a screen reader alone (the kit's
+  // .sr, a box of a pixel or less) is no part of what a cell shows, so its
+  // being cut to that pixel is never a spill.
+  const pictures = "img, svg, picture, video, canvas, iframe";
+  const unseen = (part) => {
+    const box = part.getBoundingClientRect();
+    return box.width <= 1 && box.height <= 1;
+  };
+  const shown = (cell, node) => {
+    for (let part = node; part !== null && part !== cell; part = part.parentElement) {
+      if (part.nodeType === Node.ELEMENT_NODE && unseen(part)) {
+        return false;
+      }
+    }
+    return true;
+  };
   const spills = (cell) =>
-    [cell, ...cell.querySelectorAll("*")].some((part) => part.scrollWidth > part.clientWidth + 1);
+    [cell, ...cell.querySelectorAll("*")].some(
+      (part) => shown(cell, part) && part.scrollWidth > part.clientWidth + 1,
+    );
   const wraps = (cell) => {
     const walker = page.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     const lines = [];
     const range = page.createRange();
     while (walker.nextNode()) {
-      range.selectNodeContents(walker.currentNode);
-      for (const box of range.getClientRects()) {
-        if (box.width > 0 && box.height > 0) {
-          lines.push(box);
-        }
+      if (shown(cell, walker.currentNode.parentElement)) {
+        range.selectNodeContents(walker.currentNode);
+        lines.push(...range.getClientRects());
       }
     }
-    return lines.some((box) => lines.some((other) => other.top + other.height / 2 > box.bottom));
+    for (const picture of cell.querySelectorAll(pictures)) {
+      if (shown(cell, picture) && picture.parentElement.closest(pictures) === null) {
+        lines.push(picture.getBoundingClientRect());
+      }
+    }
+    const drawn = lines.filter((box) => box.width > 0 && box.height > 0);
+    return drawn.some((box) => drawn.some((other) => other.top + other.height / 2 > box.bottom));
   };
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
   const rows = [main, ...main.querySelectorAll("*")]
@@ -147,8 +169,8 @@
         );
       }
     }
-    const squeezed = cells.find((cell) => wraps(cell) || spills(cell));
-    if (widest < 256 && squeezed !== undefined) {
+    const squeezed = widest < 256 ? cells.find((cell) => wraps(cell) || spills(cell)) : undefined;
+    if (squeezed !== undefined) {
       uneven.add(
         `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(squeezed)}"),` +
           " squeezed under 256 px: drop a column, one to a row on a phone",
