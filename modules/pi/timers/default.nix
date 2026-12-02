@@ -298,8 +298,8 @@ in
         # last one's end. The room's wait judges a skip by the next quarter
         # hour, when the timer next runs it.
         OnCalendar = "*:0/15";
-        # An hour the machine was off or logged out through runs once it's
-        # back, as waking already does for a realtime timer.
+        # A quarter the machine was off or logged out through runs once
+        # it's back, as waking already does for a realtime timer.
         Persistent = true;
       };
       Install.WantedBy = [ "timers.target" ];

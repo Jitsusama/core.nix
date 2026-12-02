@@ -14,8 +14,9 @@ failed=0
 unset INVOCATION_ID
 
 # Set the local clock, by its offset from UTC, `$1` seconds short of the
-# top of an hour, and so of a quarter hour, now. A POSIX offset needs no zone files, and the
-# stamp's age, by seconds since the epoch, stays as it is.
+# top of an hour, now, and so `$1` modulo 900 seconds short of the next
+# quarter hour. A POSIX offset needs no zone files, and the stamp's age,
+# by seconds since the epoch, stays as it is.
 clock() {
   local offset
   offset=$((($(date +%s) + $1) % 3600))
@@ -166,7 +167,7 @@ judge "" "$?" "" "a wait that can't write"
 "$program" "$here" "$here/meminfo" 0 x "$here/stamp" > /dev/null 2>&1
 judge "" "$?" "" "a wait that fails in bash"
 # Being asked wrongly still says so, and under a unit lets the sweep
-# start rather than skip every hour unheard.
+# start rather than skip every run unheard.
 "$program" "$here" > /dev/null 2>&1
 judge "" "$?" "" "a wait asked wrongly" 64
 INVOCATION_ID=0 "$program" "$here" > /dev/null 2> "$here/said"

@@ -86,7 +86,7 @@ onLinux {
       );
 
   # Ended sessions' work trees are swept in a unit of their own, among
-  # agents' commands, at the top of each hour, rather than on a pi host's
+  # agents' commands, each quarter hour, rather than on a pi host's
   # one thread; a Mac, with no systemd, gets none yet. That the
   # hosts stand down after it is the harness's to prove, in its tests.
   pi-sweeps-work-trees-in-a-unit-of-its-own =
