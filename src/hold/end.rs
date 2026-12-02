@@ -428,7 +428,7 @@ mod tests {
         let told = dir.path().join("told");
         let marked = ending(dir.path(), "ending2");
         let program = program(&format!(
-            "trap 'test -e {} && echo asked > {}; exit 0' TERM; echo ready; \
+            "trap 'cat {} > {}; exit 0' TERM; echo ready; \
              while :; do sleep 0.05; done",
             marked.display(),
             told.display()
@@ -438,10 +438,12 @@ mod tests {
         let _answers = holds(dir.path(), "ending2", holder, program);
 
         end(dir.path(), "ending2", GRACE).expect("it ends");
+        // Round council-20261202T130025555-000013: the mark names the
+        // run it ends, so one left from another run isn't taken for it.
         assert_eq!(
             fs::read_to_string(&told).unwrap_or_default().trim(),
-            "asked",
-            "the end was marked asked before the program was told"
+            program.to_string(),
+            "the end was marked, naming its program, before the program was told"
         );
     }
 

@@ -5088,7 +5088,7 @@ mod tests {
             .expect("the held folder");
         // As `holds ID end` does: the mark, then the program's signal.
         let marked = ending(&dir, "asked1");
-        let command = ["sh", "-c", r#"touch "$0"; kill -TERM $$"#].map(str::to_owned);
+        let command = ["sh", "-c", r#"echo $$ > "$0"; kill -TERM $$"#].map(str::to_owned);
         let command = [&command[..], &[marked.display().to_string()]].concat();
         let holding = Holding {
             dir: &dir,
@@ -5114,10 +5114,10 @@ mod tests {
     }
 
     // Round council-20261202T130025555-000013: a mark an end that failed
-    // left behind turned a later run's own exit into an end for good,
-    // kept as asked.
+    // left behind, or any process of the login planted, turned a later
+    // run's own exit into an end for good, kept as asked.
     #[tokio::test]
-    async fn a_mark_left_from_before_a_run_ends_nothing_of_it() {
+    async fn a_mark_naming_another_run_ends_nothing_of_it() {
         use std::os::unix::fs::DirBuilderExt as _;
         let root = tempfile::tempdir().expect("a temporary folder");
         let dir = root.path().join("held");
@@ -5125,8 +5125,11 @@ mod tests {
             .mode(0o700)
             .create(&dir)
             .expect("the held folder");
-        fs::write(ending(&dir, "stale1"), b"").expect("a mark left behind");
-        let command = ["sh", "-c", "exit 3"].map(str::to_owned);
+        // A mark naming a process other than the run's, as one left from
+        // an earlier run does.
+        let marked = ending(&dir, "stale1");
+        let command = ["sh", "-c", r#"echo 1 > "$0"; exit 3"#].map(str::to_owned);
+        let command = [&command[..], &[marked.display().to_string()]].concat();
         let holding = Holding {
             dir: &dir,
             realm: "harbour",
