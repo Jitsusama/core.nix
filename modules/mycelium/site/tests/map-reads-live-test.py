@@ -2965,9 +2965,12 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         drawn, took = round(drew["at"]), round(drew["took"])
         # The builders are watched apart, and their first answer lays the map out again, so
         # the keys are counted only once m has shown them standing on it and hidden them again.
-        # Of the kinds the site watches apart, only the builders are in what the layout hangs
-        # on (layout.ts's layoutKeyOf), so no other late answer can lay it out again. Each m
-        # lays out all ten thousand cells, so it waits with the twin's patience.
+        # Of the kinds the site watches apart, the builders and the forages both move what the
+        # layout hangs on (layout.ts's layoutKeyOf, the forages through a hub's within and the
+        # starters' homes), and the twin serves no forage, as node.json holds none. So once m
+        # has settled the builders, no late answer can lay the map out again. A twin that
+        # serves a forage has to settle it the same way. Each m lays out all ten thousand
+        # cells, so it waits with the twin's patience.
         page.locator("#map-view").focus()
         builders = page.locator(".labels .t-builder")
         page.keyboard.press("m")
