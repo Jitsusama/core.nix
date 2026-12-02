@@ -130,6 +130,27 @@ impl Uses {
         *last = last.max(at);
     }
 
+    /// Files an open of `path` the watch heard at `at`, `workspaces` being
+    /// the folders holding quests' workspaces. One in a quest's scratch
+    /// dates its entry there. Scratch is dated by its entry alone, so a
+    /// busy quest adds no line a file, unless a build's folder there was
+    /// marked too, or the open came deeper than the scratch marks reach,
+    /// through a build's mark: either dates the file as a build's.
+    pub fn heard_opened(&mut self, workspaces: &[PathBuf], path: &Path, at: f64) {
+        let heard = crate::scratch::heard_open(workspaces, path);
+        if let Some((entry, _)) = &heard {
+            self.opened_scratch(entry, at);
+        }
+        let alone = heard.is_some_and(|(_, alone)| alone);
+        let built = || {
+            path.parent()
+                .is_some_and(|dir| self.heard.contains_key(dir))
+        };
+        if !alone || built() {
+            self.opened(path, at);
+        }
+    }
+
     /// When anything in the scratch `entry` was last heard opened or run.
     /// Nothing when nothing was heard: a lost event, or a folder too deep
     /// to mark, leaves the entry dated by its writes, as before.

@@ -184,24 +184,7 @@ impl Guard {
                     let mut uses = uses.lock().unwrap_or_else(PoisonError::into_inner);
                     for seen in seen {
                         match seen {
-                            Seen::Opened(path) => {
-                                let heard = crate::scratch::heard_open(&scratch, &path);
-                                if let Some((entry, _)) = &heard {
-                                    uses.opened_scratch(entry, now);
-                                }
-                                // Scratch is dated by its entry alone, so a
-                                // busy quest adds no line a file, unless a
-                                // build's folder there was marked too, or
-                                // the open came through a build's mark.
-                                let built = || {
-                                    path.parent()
-                                        .is_some_and(|dir| uses.heard.contains_key(dir))
-                                };
-                                let alone = heard.as_ref().is_some_and(|(_, alone)| *alone);
-                                if !alone || built() {
-                                    uses.opened(&path, now);
-                                }
-                            }
+                            Seen::Opened(path) => uses.heard_opened(&scratch, &path, now),
                             Seen::Lost => uses.lost(now),
                         }
                     }
