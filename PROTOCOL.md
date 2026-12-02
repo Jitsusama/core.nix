@@ -3510,7 +3510,12 @@ become the session's first words; `from` the address of the cell it
 comes from; `on` the machine; `needs`, a list of needs as a `"Start"`'s
 work says them, such as `"cloud"`, a machine that costs money
 (`mycelium sprout --need cloud`), which it must meet; and all but
-`words` may be left out. With no `on`, a sprout with `needs` is placed
+`words` may be left out. The person's sprout needing `cloud`, which
+names no fence, declares the agent fence, `{"kind": "fence", "from":
+"spawn"}`: a room takes a start relayed to it as an agent's, strict
+where it declares none, and keeps the agent fence one declares, so the
+person's session there can work in a repository as an agent's here
+does. With no `on`, a sprout with `needs` is placed
 by them, wherever its folder is, and is never placed again here. With
 no `on` or `needs`, a sprout whose folder is in a repository's own checkout
 where the person keeps them, `~/src/<repo>` or

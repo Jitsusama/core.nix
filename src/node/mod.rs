@@ -1122,8 +1122,14 @@ fn judged_on(
 /// declares ([`asker::relayed_to_a_room`]), so the person's sprout to the
 /// cloud declares it, and runs there as an agent's session here runs. An
 /// agent's sprout, one naming a fence and one staying here keep theirs.
-fn fenced_for_the_cloud(by: By, start: Start) -> Start {
-    let _ = by;
+fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
+    let cloud = start.work.needs.contains(&Need::Cloud);
+    if by == By::Person && cloud && start.work.fence.is_none() {
+        start.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Spawn,
+        });
+    }
     start
 }
 
@@ -9857,7 +9863,7 @@ impl<S: Store> Shared<S> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
         }
-        let reply = self.start(start).await;
+        let reply = self.start(fenced_for_the_cloud(by, start)).await;
         let mut log = self
             .log
             .lock()
