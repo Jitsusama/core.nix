@@ -135,22 +135,31 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     }
 }
 
-/// The file in the store a builders setting names, as `@/nix/store/...`
-/// does, when it isn't there: nix would read a missing file as no builders.
+/// The first file in the store a builders setting names, as an
+/// `@/nix/store/...` entry among those `;` or a new line part does, when it
+/// isn't there: nix would read a missing file as no builders.
 fn unbuilt_file(builders: &str) -> Option<&str> {
-    let file = builders.strip_prefix('@')?;
-    (file.starts_with("/nix/store/") && !Path::new(file).exists()).then_some(file)
+    builders
+        .split([';', '\n'])
+        .filter_map(|entry| entry.trim().strip_prefix('@'))
+        .find(|file| file.starts_with("/nix/store/") && !Path::new(file).exists())
 }
 
-/// The innermost of nix's `error:` lines in `failure`, which says why an
-/// eval failed where the trace and code shown after it don't, or its last
-/// line, or its reason, where it has none.
+/// The innermost of nix's `error:` lines in `failure` that says something
+/// past `error:`, which says why an eval failed where the trace and code
+/// shown after it don't, or its last line, or its reason, where it has
+/// none. The failure keeps 20 lines from nix's first error, so a trace
+/// longer than that leaves only its opening `error:`.
 fn innermost(failure: &Failure) -> &str {
     failure
         .lines
         .iter()
         .rev()
-        .find(|line| line.trim_start().starts_with("error:"))
+        .find(|line| {
+            line.trim_start()
+                .strip_prefix("error:")
+                .is_some_and(|why| !why.trim().is_empty())
+        })
         .or(failure.lines.last())
         .unwrap_or(&failure.why)
 }
@@ -681,6 +690,8 @@ pub(crate) fn built_where(line: &str) -> Option<String> {
 /// The piece nix last started building and hasn't copied back since, and
 /// where: a small piece started beside a slow one is often done already,
 /// and nix says so with `copying path '/nix/store/<hash>-<name>' from`.
+/// A piece built here is never copied back, so the last one started here
+/// is named, done or not, and so is one whose name another piece shares.
 pub(crate) fn building_now(said: &str) -> Option<String> {
     let lines: Vec<&str> = said.lines().collect();
     (0..lines.len())
@@ -1652,6 +1663,20 @@ mod tests {
             "no output",
             "a failure with no lines didn't say its reason"
         );
+        let cut = Failure {
+            why: "reading the commit's build settings failed".to_owned(),
+            lines: [
+                "error:",
+                "       ... while evaluating the attribute 'planWith'",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        };
+        assert_eq!(
+            innermost(&cut).trim(),
+            "... while evaluating the attribute 'planWith'",
+            "a bare error: was said over the trace after it"
+        );
     }
 
     #[test]
@@ -1669,6 +1694,11 @@ mod tests {
             unbuilt_file("ssh://its-own"),
             None,
             "builders written inline"
+        );
+        assert_eq!(
+            unbuilt_file("@/etc/kept; @/nix/store/00000000000000000000000000000000-not-built"),
+            Some("/nix/store/00000000000000000000000000000000-not-built"),
+            "a store file among other entries"
         );
     }
 

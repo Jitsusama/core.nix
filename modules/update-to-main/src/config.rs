@@ -152,7 +152,9 @@ pub struct Kept {
     /// for any run of characters.
     pub names: Vec<String>,
     /// The builders they go to, as Nix's `builders` setting takes them;
-    /// none to build none of them, so an update needing one fails.
+    /// none to build none of them, so an update needing one fails. Given
+    /// always, if only as null, so a renamed field can't read as none.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub builders: Option<String>,
 }
 
@@ -566,6 +568,44 @@ mod tests {
     }
 
     #[test]
+    fn a_plans_nulls_replace_settings_the_installed_one_gives() {
+        let (_dir, path) = written(&machines_config());
+        let mut installed = Config::read(&path).expect("a machine's config reads");
+        installed.builders = Some("ssh://installed".to_owned());
+        installed.kept.builders = Some("@/etc/installed-kept".to_owned());
+        let plan: Plan = serde_json::from_value(serde_json::json!({
+            "elsewhere": false,
+            "builders": null,
+            "kept": { "names": [], "builders": null },
+            "here": null,
+            "batches": null,
+        }))
+        .expect("a plan of nulls reads");
+        let planned = plan.over(&installed);
+        assert_eq!(
+            (planned.builders, planned.kept.builders),
+            (None, None),
+            "the installed builders were kept over the plan's null"
+        );
+        assert!(planned.here.is_none() && planned.batches.is_none());
+    }
+
+    #[test]
+    fn a_plan_with_a_field_inside_kept_this_one_lacks_doesnt_read() {
+        let plan = serde_json::json!({
+            "elsewhere": true,
+            "builders": null,
+            "kept": { "names": [], "builders": null, "never_to": ["ssh://x"] },
+            "here": null,
+            "batches": null,
+        });
+        assert!(
+            serde_json::from_value::<Plan>(plan).is_err(),
+            "a field inside kept this one doesn't know was passed over"
+        );
+    }
+
+    #[test]
     fn a_plan_leaving_out_a_field_this_one_reads_doesnt_read() {
         for left in ["builders", "here", "batches"] {
             let mut plan = serde_json::json!({
@@ -581,6 +621,17 @@ mod tests {
                 "a plan without {left} read as if it were null"
             );
         }
+        let no_kept_builders = serde_json::json!({
+            "elsewhere": true,
+            "builders": null,
+            "kept": { "names": [] },
+            "here": null,
+            "batches": null,
+        });
+        assert!(
+            serde_json::from_value::<Plan>(no_kept_builders).is_err(),
+            "a plan without kept's builders read as if they were null"
+        );
     }
 
     #[test]

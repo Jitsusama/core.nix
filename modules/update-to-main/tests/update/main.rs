@@ -6691,6 +6691,26 @@ fn a_commit_that_stops_building_elsewhere_sends_nothing_away() {
 }
 
 #[test]
+fn a_commit_naming_builders_in_a_store_file_not_built_yet_is_built_where_the_installed_ones_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    plans_elsewhere(
+        &world,
+        "@/nix/store/00000000000000000000000000000000-machines-not-built",
+    );
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed") && !away.contains("not-built"),
+        "a commit's unbuilt builders file wasn't passed over for the installed builders: {away}"
+    );
+}
+
+#[test]
 fn a_commit_giving_no_settings_is_built_where_the_installed_ones_say() {
     let mut world = World::new();
     world.config.output = "machines.m.config.system.build.toplevel".to_owned();
