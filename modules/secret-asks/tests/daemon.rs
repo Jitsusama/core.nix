@@ -919,7 +919,9 @@ fn an_ask_from_another_machine_is_refused_unseen_by_a_daemon_that_runs_in_its_tr
     let other = "0f".repeat(16);
     said["id"] = json!(other);
     said["from"] = json!("room-8");
-    said.as_object_mut().expect("the ask is an object").remove("tree");
+    said.as_object_mut()
+        .expect("the ask is an object")
+        .remove("tree");
     let aside = setting.folder.join("asks").join(".elsewhere.writing");
     std::fs::write(&aside, said.to_string()).expect("the ask is written");
     std::fs::rename(
