@@ -1429,6 +1429,58 @@ fn a_kept_rest_reading_longer_than_it_was_holds_nothing() {
     );
 }
 
+#[test]
+fn a_rest_kept_without_its_length_holds_a_disk_six_hours_at_most() {
+    // A guard from before the length was kept leaves only the rest's end,
+    // and one past six hours ahead, as a clock set back leaves it, mustn't
+    // hold a filling disk past the six an emptied disk rests at most.
+    rest_ending_past_six_hours_holds_nothing(None);
+}
+
+#[test]
+fn a_rest_kept_as_longer_than_six_hours_holds_a_disk_six_at_most() {
+    // A length kept past six hours, as a damaged memory could leave it,
+    // is held to the six an emptied disk rests at most.
+    rest_ending_past_six_hours_holds_nothing(Some(40_000.0));
+}
+
+/// Has a first guard empty the disk, then dates its kept rest to end
+/// 70 s past six hours from the second guard's start, with its length
+/// taken out when `kept_for` is none and set to it when some, and has the
+/// second guard pass at once: a bound 70 s or more past six hours would
+/// rest instead.
+fn rest_ending_past_six_hours_holds_nothing(kept_for: Option<f64>) {
+    let home = Home::new();
+    let (begun, at) = emptied_by_a_first_guard(&home);
+    assert_eq!(passes(&home), 2, "a first guard didn't pass twice");
+    let mut kept = home.memory();
+    let emptied = kept["emptied"].as_object_mut().unwrap();
+    assert!(!emptied.is_empty(), "the first guard kept no emptied rest");
+    // The second guard starts 130 s on, so 21,600 s of rest from then
+    // ends at 21,730.
+    for until in emptied.values_mut() {
+        *until = serde_json::json!(begun + 21_800.0);
+    }
+    match kept_for {
+        None => {
+            kept.as_object_mut().unwrap().remove("emptied_for");
+        }
+        Some(seconds) => {
+            for length in kept["emptied_for"].as_object_mut().unwrap().values_mut() {
+                *length = serde_json::json!(seconds);
+            }
+        }
+    }
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    let mut next = home.guard(home.config("100%", "100%"));
+    next.step(&at(130.0, 3730.0), &CALM).unwrap();
+    assert_eq!(
+        passes(&home),
+        3,
+        "a kept rest ending past six hours held a filling disk (length kept: {kept_for:?})"
+    );
+}
+
 /// Has the guard remember a whole survey that ended at `ended` and walked
 /// `seconds`, as an earlier guard's would.
 pub(crate) fn surveyed_before(home: &Home, ended: f64, seconds: f64) {

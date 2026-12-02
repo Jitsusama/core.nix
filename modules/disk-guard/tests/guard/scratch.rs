@@ -112,6 +112,60 @@ fn an_open_deeper_than_the_scratch_marks_reach_dates_a_build_too() {
     );
 }
 
+// The listener files each open it hears through `heard_opened`, and a
+// quest's open dates a file of its own only when it came deeper than the
+// scratch marks reach or a build's folder there is marked too; anything
+// else adds a line a file a busy quest opens.
+#[test]
+fn a_heard_open_dates_a_file_only_as_a_builds() {
+    let roots = [PathBuf::from("/workspaces")];
+    let quest = roots[0].join("QEST-20200101-ABCDEF");
+    // A build's folder right in tmp/, which the scratch marks cover too.
+    let marked = quest.join("tmp/lab");
+    let mut uses = disk_guard::replaced::Uses::default();
+    uses.marked(&marked, 10.0, vec![1]);
+    let cases = [
+        (
+            quest.join("tmp/run.sh"),
+            Some(quest.join("tmp/run.sh")),
+            false,
+        ),
+        (
+            quest.join("relay/bin/on.sh"),
+            Some(quest.join("relay")),
+            true,
+        ),
+        (marked.join("run.sh"), Some(marked.clone()), true),
+        (PathBuf::from("/elsewhere/deps/libx.rlib"), None, true),
+    ];
+    for (opened, _, _) in &cases {
+        uses.heard_opened(&roots, opened, 20.0);
+    }
+    for (opened, entry, dated) in cases {
+        assert_eq!(
+            uses.opened.contains_key(&opened),
+            dated,
+            "an open of {} {} as a file of its own",
+            opened.display(),
+            if dated { "wasn't dated" } else { "was dated" }
+        );
+        if let Some(entry) = entry {
+            assert_eq!(
+                uses.scratch_opened(&entry),
+                Some(20.0),
+                "an open of {} didn't date its scratch entry {}",
+                opened.display(),
+                entry.display()
+            );
+        }
+    }
+    assert_eq!(
+        uses.scratch.len(),
+        3,
+        "an open outside every workspace dated a scratch entry"
+    );
+}
+
 // What a link in tmp/ points at is no quest's scratch, so nothing is
 // heard through it.
 #[test]
