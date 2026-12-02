@@ -166,7 +166,10 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
     // on past its caller on 2 December. Inside their subshells `$$` is
     // still the run's shell, which leads the session they sweep. The clock
     // says why it ended the run before it sweeps, since the sweep's second
-    // look comes after the follower has read the status and gone.
+    // look comes after the follower has read the status and gone. The
+    // sweep's TERM cuts the shell's `wait` on the clock short, so it waits
+    // until the clock is gone, or the sweep's second look would end the
+    // status's write and the checkout's removal that follow.
     let apart = format!(
         "run=$1; leaves=$2; \
          (trap '' TERM; while sleep 2; do [ -d \"$run\" ] || exit 0; \
@@ -182,7 +185,8 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
          {SESSION_ENDED}) \
          </dev/null >/dev/null & clock=$!; trap : TERM; \
          WORK_RUNS_ELSEWHERE=1 {}; \
-         ended=$?; kill $clock 2>/dev/null; wait $clock 2>/dev/null; \
+         ended=$?; kill $clock 2>/dev/null; \
+         while kill -0 $clock 2>/dev/null; do wait $clock 2>/dev/null; done; \
          if [ $ended = 255 ]; then \
          echo 'nix-offload: the command ended 255, which ssh says of a lost builder, \
          so it ends 254' >&2; ended=254; fi; \
