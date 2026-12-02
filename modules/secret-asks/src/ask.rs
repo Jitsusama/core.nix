@@ -297,7 +297,7 @@ mod tests {
         for machine in [
             json!(""),
             json!("room 8"),
-            json!("room-8 \u{b7} optimus"),
+            json!("room-8 \u{b7} S1"),
             json!("-room"),
             json!("room."),
             json!("r\u{43e}om"),

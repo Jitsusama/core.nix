@@ -4,6 +4,7 @@
 //! the folder goes once it's answered, and no yes to it stands, nor does
 //! one standing cover it.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -37,14 +38,12 @@ fn put_up_from(running: &Running, tree: &Path, id: &str, argv: &[&str]) {
     std::fs::rename(&aside, asks.join(format!("{id}.ask.json"))).unwrap();
 }
 
-/// What a row's drawer says under the fact named `name`, if it has one.
-fn fact(row: &Value, name: &str) -> Option<Value> {
-    row["drawer"]["facts"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|fact| fact["name"] == name)
-        .map(|fact| fact["said"].clone())
+/// The names of the facts a row's drawer says, with what each says.
+fn facts(row: &Value) -> BTreeMap<&str, &Value> {
+    let said = row["drawer"]["facts"].as_array().unwrap();
+    said.iter()
+        .map(|fact| (fact["name"].as_str().unwrap(), &fact["said"]))
+        .collect()
 }
 
 #[test]
@@ -72,13 +71,12 @@ fn an_ask_from_another_machine_runs_apart_with_the_home_emptied_whole() {
         "the line doesn't open with the machine: {row}"
     );
     assert_eq!(
-        fact(&row, "In"),
-        Some(json!("an empty folder, your home out of reach")),
+        facts(&row).get("In"),
+        Some(&&json!("an empty folder, your home out of reach")),
         "where it runs: {row}"
     );
-    assert_eq!(
-        fact(&row, "Also Runs"),
-        None,
+    assert!(
+        !facts(&row).contains_key("Also Runs"),
         "a tree's code was said to run: {row}"
     );
     client.ask(&yes(&row, 812));
@@ -183,9 +181,8 @@ fn no_yes_stands_for_an_ask_from_another_machine() {
         row["state"], "waiting",
         "a standing yes let another machine's ask through: {row}"
     );
-    assert_eq!(
-        fact(&row, "Yes Lasts"),
-        None,
+    assert!(
+        !facts(&row).contains_key("Yes Lasts"),
         "its yes was said to last: {row}"
     );
     // And a yes to it makes none: the same ask from that machine waits
