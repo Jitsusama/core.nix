@@ -286,6 +286,10 @@ enum Serves {
     /// It answers all, and each it lets fall ends in a reset rather than
     /// a close, as WARP's tunnel resets every flow through it.
     AllEndingInResets,
+    /// It answers the first, which ends in a reset as `AllEndingInResets`
+    /// does, and holds every later one as `TheFirst` does: a tunnel that
+    /// reset and then let no new connection through in time.
+    TheFirstEndingInResets,
 }
 
 /// Starts an origin answering HTTP/2 alone, as the model's proxy does.
@@ -348,14 +352,19 @@ fn origin_on(listener: TcpListener, answering: Serves, tls: Tls) -> Origin {
         let mut silent = Vec::new();
         while let Ok((stream, _)) = listener.accept().await {
             let connection = counted.fetch_add(1, Ordering::SeqCst);
-            if connection > 0 && answering == Serves::TheFirst {
+            if connection > 0
+                && matches!(answering, Serves::TheFirst | Serves::TheFirstEndingInResets)
+            {
                 silent.push(stream);
                 continue;
             }
             // A connection let fall ends in a reset for an origin made to
             // end them so, and otherwise in a close the relay reads as one,
             // through a second handle on its socket.
-            let beneath = if answering == Serves::AllEndingInResets {
+            let beneath = if matches!(
+                answering,
+                Serves::AllEndingInResets | Serves::TheFirstEndingInResets
+            ) {
                 socket2::SockRef::from(&stream)
                     .set_linger(Some(Duration::ZERO))
                     .expect("a connection that ends in a reset");

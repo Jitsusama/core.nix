@@ -14,8 +14,8 @@ use hyper::StatusCode;
 use tokio::net::TcpListener;
 
 use super::{
-    CANT_CARRY_WORDS, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay, Serves, ask, handed_to, origin_on,
-    pi_asks, request, tls,
+    CANT_CARRY_WORDS, CONNECT_WITHIN, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay, Serves, ask,
+    handed_to, origin_on, pi_asks, request, tls,
 };
 
 /// An origin whose every connection it lets fall ends in a reset.
@@ -174,4 +174,39 @@ async fn a_request_whose_connection_was_reset_twice_goes_direct() {
         said.contains("couldn't be carried again, so pi goes directly"),
         "a request lost as it went again wasn't said as sent direct: {said}"
     );
+}
+
+/// A dial begun since the loss that fails says the origin is out of reach
+/// to every request lost beside the one that began it, so each goes direct
+/// on hearing it rather than waiting out a dial of its own.
+#[tokio::test(flavor = "current_thread")]
+async fn requests_lost_together_go_direct_on_the_one_dial_since_that_failed() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+    let origin = origin_on(listener, Serves::TheFirstEndingInResets, tls());
+    let host = origin.address.to_string();
+    let relay = Relay::start_with(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--connect-within", CONNECT_WITHIN],
+    );
+
+    let (first, second) = tokio::join!(
+        ask(&relay.socket, request(&host, "/drop-at-two", b"one")),
+        ask(&relay.socket, request(&host, "/drop-at-two", b"two")),
+    );
+
+    for got in [first, second] {
+        assert_eq!(
+            (got.status, got.body.as_slice()),
+            (StatusCode::MISDIRECTED_REQUEST, CANT_CARRY_WORDS),
+            "a request lost with another, whose dial since failed, wasn't sent direct"
+        );
+    }
+    assert_eq!(
+        origin.connections.load(Ordering::SeqCst),
+        2,
+        "requests lost together dialled apart after the one dial since failed"
+    );
+    drop(relay.said());
 }
