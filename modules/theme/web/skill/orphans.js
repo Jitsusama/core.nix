@@ -106,7 +106,7 @@
     const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
       const at = text.parentElement;
-      if (text.data.trim() !== "" && shown(at) && !faded(at, block)) {
+      if (text.data.trim() !== "" && shown(at) && !forEarsOnly(at) && !faded(at, block)) {
         return true;
       }
     }
