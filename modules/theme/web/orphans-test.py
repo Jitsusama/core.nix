@@ -478,6 +478,11 @@ def test_an_inline_box_drawn_on_two_lines_draws_lines_of_its_own(tab: Page) -> N
     block = '<span style="display: block">{}</span>'
     stacked = block.format(row(*FIVE)) + block.format(row("and", "more", "words", "here"))
     named(tab, f'<p>Intro <span style="display: inline-block">{stacked}</span></p>', "alone")
+    # Every word waiting to fade in, as a word-by-word reveal sets them, is judged where it lands.
+    fading = stacked.replace('class="w"', 'class="w" style="opacity: 0"')
+    intro = '<span style="opacity: 0">Intro</span>'
+    unit = f'<span style="display: inline-block">{fading}</span>'
+    named(tab, f"<p>{intro} {unit}</p>", "alone")
 
 
 def test_a_pill_keeps_its_run_whatever_it_holds_out_of_a_readers_sight(tab: Page) -> None:
@@ -520,10 +525,19 @@ def test_a_box_drawn_on_two_lines_beside_the_last_word_keeps_it_company(tab: Pag
     """
     named(tab, f"<p>{row(*FIVE)}</p>", "alone")
     piece = '<span style="display: block">{}</span>'
-    for display in ("inline-flex", "inline-block", "inline-table"):
-        column = f'<a href="#" style="display: {display}; flex-direction: column">'
-        pieces = column + piece.format("Two") + piece.format("weaker") + "</a>"
+    tops = "[...document.querySelectorAll('main a > span')].map((p) => p.offsetTop)"
+    for display in ("inline-flex; flex-direction: column", "inline-block", "inline-table"):
+        pieces = f'<a href="#" style="display: {display}">{piece.format("Two")}'
+        pieces += piece.format("weaker") + "</a>"
         assert probed(tab, f"<p>{row(*FIVE)} {pieces}</p>") == [], display
+        assert len(set(tab.evaluate(tops))) == 2, f"the {display} column's pieces didn't stack"
+    # A word-by-word reveal waits with every word at 0, the column's own pieces too.
+    fading = '<span class="w" style="opacity: 0">{}</span>'
+    words = " ".join(fading.format(word) for word in FIVE)
+    faded = '<span style="opacity: 0">{}</span>'
+    column = f"{faded.format('Two')}{faded.format('weaker')}"
+    pieces = f'<a href="#" style="display: inline-flex; flex-direction: column">{column}</a>'
+    assert probed(tab, f"<p>{words} {pieces}</p>") == []
 
 
 def test_a_judged_block_in_an_inline_block_keeps_its_fields_company(tab: Page) -> None:
@@ -600,6 +614,20 @@ def test_what_waits_at_no_opacity_inside_a_block_is_no_company(tab: Page) -> Non
     named(tab, f"<p>{row(*FIVE)} {ghost}</p>", "alone")
     field = '<input aria-label="Name" style="width: 120px; opacity: 0">'
     named(tab, f"<p>{row(*FIVE[:4])} {field} <kbd>↵</kbd></p>", "↵")
+    # Nor does a chip whose words wait for a hover, as one line or as a column.
+    chip = '<span style="display: {}"><span style="opacity: 0">copied</span>{}</span>'
+    column = ("inline-flex; flex-direction: column", '<span style="opacity: 0">link</span>')
+    for display, more in (("inline-block", ""), column):
+        named(tab, f"<p>{row(*FIVE)} {chip.format(display, more)}</p>", "alone")
+
+
+def test_a_quoted_word_keeps_none_of_the_pages_quote_marks_or_controls(tab: Page) -> None:
+    """A page's words are quoted as data: a quote mark turns single, and a control goes.
+
+    A double quote would end the quote early, and a bidi override would redraw the line.
+    """
+    word = 'a"\u202eb\u2066c\u2069'
+    named(tab, f'<p>{row(*FIVE[:4])} <span class="w wide">{word}</span></p>', "a'bc")
 
 
 def test_a_field_fading_in_with_its_whole_block_keeps_company(tab: Page) -> None:

@@ -142,18 +142,19 @@
     }
     return false;
   };
-  // Whether `element` sits in its line as one unit: an inline block, table, flex or grid box
-  // whose seen words share one line, none starting below another's middle and ending past its
-  // foot, however tall. A wrap or a column draws lines; words unseen or set apart don't.
+  // Whether `element` sits in its line as one unit: an inline box whose seen words share one
+  // line, none starting below another's middle and ending past its foot, however tall. A column
+  // draws lines; words unseen, set apart or faded beside drawn ones don't (all faded, they land).
   const units = new Map();
   const unit = (element) => {
     if (!units.has(element)) {
       const rects = [];
       const inline = inlineBoxes.has(getComputedStyle(element).display);
+      const onHover = inline && drawnNow(element) ? faded : () => false;
       const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let text = inline ? texts.nextNode() : null; text !== null; text = texts.nextNode()) {
         const at = text.parentElement;
-        const unseen = !shown(at) || forEarsOnly(at) || apart(at, element) || faded(at, element);
+        const unseen = !shown(at) || forEarsOnly(at) || apart(at, element) || onHover(at, element);
         if (text.data.trim() !== "" && !unseen) {
           rects.push(...drawn(text, 0, text.length));
         }
@@ -299,17 +300,15 @@
     // A field or a named picture, or a judged box or any inline box drawn inline: such a box
     // reads its words in lines or pieces of its own, yet sits in this line as one unit.
     const kept = [...scope.querySelectorAll("*")].some((part) => {
+      if (lone.nodes.some((at) => part.contains(at)) || !crosses(part.getBoundingClientRect())) {
+        return false;
+      }
       const { display } = getComputedStyle(part);
       const whole = part.matches(judged) || inlineBoxes.has(display);
       const counts = part.matches(company)
         ? named(part)
         : whole && display.startsWith("inline-") && seen(part, someDrawn);
-      return (
-        counts &&
-        !lone.nodes.some((node) => part.contains(node)) &&
-        beside(part, part.parentElement) &&
-        crosses(part.getBoundingClientRect())
-      );
+      return counts && beside(part, part.parentElement);
     });
     if (kept) {
       return null;
