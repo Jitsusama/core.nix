@@ -1781,8 +1781,8 @@ async fn a_request_the_origin_resets_twice_goes_direct_and_retires_its_connectio
     // saved.
     assert!(
         said.contains(
-            "3 asked, 0 refused, 1 failed, 1 of them reset or left out; 0 reset or left out \
-             and sent again; pi cancelled 0"
+            "3 asked, 0 refused, 1 failed, 1 of them reset or left out; 0 reset, left out or \
+             lost and sent again; pi cancelled 0"
         ),
         "a resend reset again wasn't counted as failed: {said}"
     );
@@ -2033,8 +2033,8 @@ async fn a_burst_reset_on_one_connection_shares_the_one_opened_for_it() {
     let said = relay.said();
     assert!(
         said.contains(
-            "4 asked, 0 refused, 0 failed, 0 of them reset or left out; 4 reset or left out \
-             and sent again; pi cancelled 0"
+            "4 asked, 0 refused, 0 failed, 0 of them reset or left out; 4 reset, left out or \
+             lost and sent again; pi cancelled 0"
         ),
         "the burst wasn't each reset and sent again once, by the counts: {said}"
     );
@@ -2090,8 +2090,8 @@ async fn a_burst_reset_while_no_connection_opens_waits_on_one_attempt() {
     );
     assert!(
         said.contains(
-            "3 asked, 0 refused, 3 failed, 3 of them reset or left out; 0 reset or left out \
-             and sent again; pi cancelled 0"
+            "3 asked, 0 refused, 3 failed, 3 of them reset or left out; 0 reset, left out or \
+             lost and sent again; pi cancelled 0"
         ),
         "a request reset and not sent again was counted as sent: {said}"
     );
@@ -2233,6 +2233,8 @@ enum Drains {
     /// answering no ping and no request, as an uplink too full to carry
     /// a ping's answer back looks to the relay; every later one answers.
     FirstGoesDeaf,
+    /// None, and every connection goes deaf, as `FirstGoesDeaf`'s first.
+    EveryGoesDeaf,
     /// Every other, the first of each pair, as rotations crossing each
     /// request's first try would.
     EveryOther,
@@ -2269,7 +2271,8 @@ async fn draining_origin(drains: Drains, tls: Tls) -> Draining {
         while let Ok((stream, _)) = listener.accept().await {
             let acceptor = tls.acceptor.clone();
             let (asked, left_out) = (Arc::clone(&counted), Arc::clone(&dropped));
-            let deaf = matches!(drains, Drains::FirstGoesDeaf) && accepted == 0;
+            let deaf = matches!(drains, Drains::EveryGoesDeaf)
+                || (matches!(drains, Drains::FirstGoesDeaf) && accepted == 0);
             accepted += 1;
             tokio::spawn(async move {
                 if let Ok(mut stream) = acceptor.accept(stream).await {

@@ -248,11 +248,49 @@ async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
     );
     assert!(
         said.contains("connection 0.0 stopped answering its pings beneath a request")
-            && said.contains("a request reset on connection 0.0 is sent again on connection 0.1"),
+            && said.contains(
+                "a request lost to its pings on connection 0.0 is sent again on connection 0.1"
+            ),
         "a request lost to an unanswered ping wasn't said lost and sent again: {said}"
     );
     assert!(
         !said.contains("answered 502") && !said.contains("the origin reset"),
         "a request lost to an unanswered ping was said as a 502 or the origin's reset: {said}"
+    );
+}
+
+/// A request lost to its pings, then lost so again, goes direct with the
+/// relay's 421, counted failed but not reset, as nothing reset it.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_lost_to_its_pings_twice_goes_direct_and_is_no_reset() {
+    let tls = tls();
+    let origin = draining_origin(Drains::EveryGoesDeaf, tls.clone()).await;
+    let host = origin.address.to_string();
+    let mut relay = Relay::start_with(
+        &format!("https://{host}"),
+        &tls.roots,
+        1,
+        &["--ping-every", PING_EVERY],
+    );
+
+    let got = ask(&relay.socket, request(&host, "/echo", b"hello")).await;
+    // Stopped with nothing in hand, it says its last counts as it leaves.
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
+
+    let said = relay.said();
+    assert!(
+        left.is_some(),
+        "the relay didn't leave once stopped with nothing in hand: {said}"
+    );
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::MISDIRECTED_REQUEST, CANT_CARRY_WORDS),
+        "a request lost to its pings twice didn't go direct: {said}"
+    );
+    assert!(
+        said.contains("1 failed, 0 of them reset or left out;")
+            && said.contains("a request lost to its pings on connection 0.0 is sent again"),
+        "a request lost to its pings twice wasn't counted failed and no reset: {said}"
     );
 }
