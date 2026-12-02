@@ -188,9 +188,32 @@ mod tests {
         );
     }
 
+    /// `text`, a source, as far as its tests, which begin at a line `mod
+    /// tests {` alone at the file's own level, as here: a `mod tests;` or
+    /// `mod tests_more` names other code and goes on, and a test module
+    /// nested in code, as a platform's own is, leaves the code after it.
+    fn before_its_tests(text: &str) -> String {
+        let before: Vec<&str> = text
+            .lines()
+            .take_while(|line| *line != "mod tests {")
+            .collect();
+        before.join("\n")
+    }
+
+    // #711's round (B): a test module nested in code ended the read, so
+    // the code after it went unread.
+    #[test]
+    fn a_sources_tests_begin_only_at_its_own_level() {
+        let source = "fn a() {}\nmod mac {\n    mod tests {\n    }\n    fn b() {}\n}\nmod tests {\n    fn c() {}\n}";
+        assert_eq!(
+            before_its_tests(source),
+            "fn a() {}\nmod mac {\n    mod tests {\n    }\n    fn b() {}\n}",
+            "the code after a nested test module read, the file's own tests not"
+        );
+    }
+
     /// The crate's sources outside this module, each read as far as its
-    /// tests, which begin at a line `mod tests {` alone, as here: a
-    /// `mod tests;` or `mod tests_more` names other code and goes on.
+    /// tests, as [`before_its_tests`] says.
     fn sources_before_their_tests() -> Vec<(std::path::PathBuf, String)> {
         fn walk(folder: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
             for entry in std::fs::read_dir(folder).expect("the crate's sources") {
@@ -214,11 +237,8 @@ mod tests {
             .filter(|path| *path != src.join("lines.rs") && *path != src.join("main.rs"))
             .map(|path| {
                 let text = std::fs::read_to_string(&path).expect("a source");
-                let before: Vec<&str> = text
-                    .lines()
-                    .take_while(|line| line.trim() != "mod tests {")
-                    .collect();
-                (path, before.join("\n"))
+                let before = before_its_tests(&text);
+                (path, before)
             })
             .collect()
     }
