@@ -46,6 +46,7 @@ fn system_typed_bare_says_its_help_and_nothing_else() {
         String::from_utf8_lossy(&bare.stdout).contains("system status"),
         "and leads to the report"
     );
+    assert!(bare.stderr.is_empty(), "and notes nothing beside it");
 }
 
 #[test]
