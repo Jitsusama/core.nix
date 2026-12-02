@@ -536,6 +536,24 @@ mod tests {
     /// How long a test waits on a run before failing.
     const PATIENCE: Duration = Duration::from_secs(10);
 
+    // #711's round (C2): a run's line in the log is JSON a reader parses,
+    // and the log's own escapes, such as `\u{2028}`, aren't JSON's, so a
+    // command holding one broke the line.
+    #[test]
+    fn a_run_line_said_stays_json() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let line = serde_json::json!({"command": ["echo", "a\u{2028}b\u{7f}c\u{202e}d"]});
+        journal(&dir.path().join("runs.jsonl"), &line);
+        let said = crate::lines::said();
+        let read: Value = serde_json::from_str(
+            said[0]
+                .strip_prefix("run: ")
+                .unwrap_or_else(|| panic!("a run's line: {said:?}")),
+        )
+        .unwrap_or_else(|error| panic!("JSON: {error}: {said:?}"));
+        assert_eq!(read, line, "it reads back as it was");
+    }
+
     #[test]
     fn a_long_word_is_kept_by_its_start_length_and_hash() {
         // Two bytes a character after the first, so the bound falls
