@@ -197,17 +197,17 @@ in
         ];
         # At systemd's weight of 100 for the disk, level with a unit
         # started beside it in jobs-work.slice for no quest, rather than
-        # under every agent's work. A quest's commands sit in tier slices
-        # beside it, the first at 640 and each after it half the one
-        # before (modules/slices/tiers.nix), so it sits under the first
-        # three tiers and over the rest: the trees a sweep takes are what
-        # every tier's work waits on once the disk fills, and its read
-        # cap below keeps it from taking the disk from them. At
-        # a weight of 1, on 2 December, io.cost held its git children so
-        # that the unit stalled on the disk 44% of the time, about 9 s a
-        # tree judged, while each read only about 5 MB; raised to 100 in
-        # the same run, it stalled under 5%, and took 52 trees in the six
-        # minutes after, where the run before took 31 in 81 minutes.
+        # under every agent's work. On a machine that names tiers, a
+        # quest's commands sit in tier slices beside it, the first at 640
+        # and each after it half the one before (modules/slices/tiers.nix),
+        # so it sits under the first three tiers and over the rest: the
+        # trees a sweep takes are what every tier's work waits on once the
+        # disk fills, and the cap below bounds its reads. At a weight of
+        # 1, on 2 December, io.cost held its git children so that the
+        # unit stalled on the disk 44% of the time, about 9 s a tree
+        # judged, while each read only about 5 MB, and an idle tree took
+        # about 71 s. Raised to 100 in the next run, it stalled under 5%,
+        # and took idle trees about three a minute.
         # A weight counts only where the disk is shared by weight, by BFQ
         # or io.cost; elsewhere only a cap holds a sweep back, so its
         # reads are capped too: on 27 November a sweep read 107 MB/s,
