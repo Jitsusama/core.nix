@@ -297,7 +297,8 @@ fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
 fn state(state: Readiness) -> &'static str {
     match state {
         Readiness::Ready => "ready",
-        Readiness::Unreachable | Readiness::Stopped => "unreachable",
+        Readiness::Unreachable => "unreachable",
+        Readiness::Stopped => "stopped",
     }
 }
 

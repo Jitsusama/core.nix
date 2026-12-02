@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use crate::facts::{Machine, Readiness};
+use crate::facts::{Machine, Readiness, Stopped};
 use crate::link::tally::Tally;
 
 /// A session's presence, as the store holds it.
@@ -466,8 +466,18 @@ pub fn left_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp) -> bo
 /// holding its claim is that machine's, let in already, so it is left as
 /// that link says.
 pub fn stopped_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) -> bool {
-    let _ = by;
-    left_unheld(store, machine, at)
+    match store.claim(machine) {
+        Ok(Some(_claim)) => {
+            put_stopped(store, machine, at, by);
+            let_go(store, machine, |_| false);
+            true
+        }
+        Ok(None) => false,
+        Err(error) => {
+            eprintln!("couldn't claim {machine} to say it is stopped: {error}");
+            false
+        }
+    }
 }
 
 /// Marks `machine`, one made for work, stopped since `at` on `by`, as
@@ -475,8 +485,38 @@ pub fn stopped_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp, by
 /// comes up. The claim is only tried, as [`left`] tries it, so a make's
 /// end may say it under the bookings' lock.
 pub fn stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) {
-    let _ = by;
-    left(store, machine, at);
+    // No mark of the node's, unlike a leaving: one kept would read the
+    // machine left still once it is started and dialled again.
+    let _claim = store.claim(machine).unwrap_or_else(|error| {
+        eprintln!("couldn't claim {machine} while saying it is stopped: {error}");
+        None
+    });
+    put_stopped(store, machine, at, by);
+    let_go(store, machine, |_| false);
+}
+
+/// Puts `machine`'s record back as stopped since `at` on `by`, and a
+/// worker as its last link said; one that declared nothing is put out of
+/// reach instead, as [`put_leaving`] puts it.
+fn put_stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) {
+    let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine) else {
+        return;
+    };
+    if said.declared.is_some() {
+        said.state = Readiness::Stopped;
+        said.stopped = Some(Stopped {
+            since: at.as_second(),
+            by: by.to_owned(),
+        });
+    } else if said.state == Readiness::Unreachable {
+        return;
+    } else {
+        said.state = Readiness::Unreachable;
+    }
+    said.worker = store.is_worker(machine);
+    if let Err(error) = store.put_machine(&said) {
+        eprintln!("couldn't say {machine} is stopped: {error}");
+    }
 }
 
 /// Puts `machine`'s record back as leaving at `at`, or at the sooner
@@ -506,8 +546,9 @@ fn put_leaving(store: &impl Store, machine: &str, at: jiff::Timestamp) {
 /// to that machine comes back and says which do.
 pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<i64>) {
     // What it said it is stays, as of when a link last carried it.
+    // One said stopped stays so: a link dropping says nothing new of it.
     if let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine)
-        && said.state != Readiness::Unreachable
+        && said.state == Readiness::Ready
     {
         said.state = Readiness::Unreachable;
         if let Err(error) = store.put_machine(&said) {
@@ -553,7 +594,7 @@ pub fn ended_unmarked(store: &impl Store, machine: &str, at: i64) {
             let stood = store
                 .machines()
                 .iter()
-                .any(|one| one.name == machine && one.state != Readiness::Unreachable);
+                .any(|one| one.name == machine && one.state == Readiness::Ready);
             if !stood {
                 return;
             }

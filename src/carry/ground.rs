@@ -58,10 +58,16 @@ pub fn firm(
     let there = there.ok_or_else(|| {
         format!("{to} isn't one of this realm's machines, so nothing is carried there")
     })?;
-    if there.state == Readiness::Unreachable {
-        return Err(format!(
-            "{to} is out of reach, so nothing is carried there now"
-        ));
+    match there.state {
+        Readiness::Ready => {}
+        Readiness::Unreachable => {
+            return Err(format!(
+                "{to} is out of reach, so nothing is carried there now"
+            ));
+        }
+        Readiness::Stopped => {
+            return Err(format!("{to} is stopped, so nothing is carried there now"));
+        }
     }
     worker_takes(kind, to, there)?;
     stands(kind, here, to, there.declared.as_ref())

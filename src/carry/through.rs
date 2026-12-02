@@ -166,9 +166,7 @@ impl Through {
 /// be told; one whose link dropped after it spoke this run is known as it
 /// was.
 fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
-    linked.is_some_and(|one| {
-        one.state == crate::facts::Readiness::Unreachable && one.heard.is_unheard()
-    })
+    linked.is_some_and(|one| one.state != crate::facts::Readiness::Ready && one.heard.is_unheard())
 }
 
 impl Hands for Through {

@@ -2242,7 +2242,14 @@ placed by: its `name`, `measured_at`, `state` (`ready` for a node answering
 for itself or a machine a link carries, `unreachable` for one no link
 reaches now, as of when one last did, and in a node's `"Machines"`
 answer for one no link has spoken of since that node began, whatever
-its record says), `os`, `system` (`linux` or
+its record says, or `stopped` for one its way in said is stopped on
+purpose, as a cloud machine someone stopped, which work and carries
+never go to, as for one out of reach, but which nothing reads as
+lost; a reader too old to know `stopped` fails to read the answer),
+`stopped` beside a `stopped` state (`since`, in whole seconds since
+the epoch, and `by`, its provider's own words; cleared only once a
+link to it comes up, never by a timer, and never said by the machine
+itself), `os`, `system` (`linux` or
 `macos`, `null` from a node too old to say it), `arch`, `model` (a
 Mac's is its identifier, such as `Mac14,2`), `model_name`, its kind in
 words (`MacBook Air`, absent from a node too old to say it), `cpu`
@@ -5138,7 +5145,7 @@ in milliseconds.
 | `list` with `kind`, and `limit` and `fields` | `records`, every one of the kind |
 | `watch` with `kind`, and `keys`, `when` and `deep` | `records` whole, then `changed` and `gone` |
 | `unwatch` | nothing; the watch with that `id` ends |
-| `health` | `state`, and each linked machine and served file, and the lend, as a source |
+| `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
 | `carry` with `quest` and `to` | `carried`, where its sessions went, as `mycelium carry` says it |

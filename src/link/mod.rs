@@ -3441,6 +3441,9 @@ impl<S: Store> End<S> {
             return;
         }
         said.state = Readiness::Ready;
+        // Stopped is said by this node's way in to it, never by the
+        // machine, and a link up says it isn't.
+        said.stopped = None;
         // Whether it is a worker is this end's to say: a worker saying it
         // isn't one, or a peer saying it is, changes nothing.
         said.worker = self.worker;

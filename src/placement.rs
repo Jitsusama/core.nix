@@ -1540,7 +1540,8 @@ fn judge(
     weights: &Weights,
 ) -> Judged {
     let mut hard = Vec::new();
-    if machine.state == Readiness::Unreachable {
+    // A machine stopped on purpose is no more reached than one lost.
+    if machine.state != Readiness::Ready {
         hard.push(Because::Unreachable);
     }
     if let Some(leaves) = machine.declared.as_ref().and_then(|said| said.leaves_at) {

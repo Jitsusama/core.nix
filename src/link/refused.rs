@@ -85,6 +85,13 @@ const GONE: &str = "mycelium-gone:";
 /// go; it is dialled again once it is named afresh.
 const STOPPED: &str = "mycelium-stopped:";
 
+/// What a way in's `line` saying its machine is stopped says without the
+/// mark that told it, as its provider's own words read where it is told.
+#[must_use]
+pub fn stopped_by(line: &str) -> &str {
+    line.strip_prefix(STOPPED).unwrap_or(line).trim()
+}
+
 /// What a way in said of the other machine as it ended, beyond its being
 /// out of reach.
 #[derive(Debug, Clone, PartialEq, Eq)]

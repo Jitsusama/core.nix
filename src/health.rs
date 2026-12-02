@@ -89,7 +89,20 @@ where
                     }
                     return link;
                 }
-                Readiness::Unreachable | Readiness::Stopped => {}
+                // Stopped on purpose, it is said so, since when and why,
+                // rather than as a link down that wants a look.
+                Readiness::Stopped => {
+                    let (since, by) = machine
+                        .stopped
+                        .as_ref()
+                        .map(|stopped| (stopped.since, stopped.by.as_str()))
+                        .unzip();
+                    return json!({
+                        "machine": machine.name, "state": "stopped",
+                        "since": since, "by": by, "ended24h": ended,
+                    });
+                }
+                Readiness::Unreachable => {}
             }
             // A mark ahead of the read, as a clock stepped back leaves
             // it, reads as down no time rather than a time to come.
