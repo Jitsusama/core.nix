@@ -62,7 +62,11 @@ fn system_status_reports_each_part_and_says_its_record_as_json() {
     let report = system("status", &["status"]);
     let help = system("status", &["--help"]);
     let stderr = String::from_utf8_lossy(&report.stderr);
-    assert_eq!(report.status.code(), Some(0), "the report ends well: {stderr}");
+    assert_eq!(
+        report.status.code(),
+        Some(0),
+        "the report ends well: {stderr}"
+    );
     assert_ne!(
         report.stdout, help.stdout,
         "status says the report, not the help"
@@ -70,7 +74,11 @@ fn system_status_reports_each_part_and_says_its_record_as_json() {
 
     let record = system("status", &["status", "--json"]);
     let stderr = String::from_utf8_lossy(&record.stderr);
-    assert_eq!(record.status.code(), Some(0), "the record ends well: {stderr}");
+    assert_eq!(
+        record.status.code(),
+        Some(0),
+        "the record ends well: {stderr}"
+    );
     let record: Value = serde_json::from_slice(&record.stdout).expect("the record is JSON");
     assert_eq!(record["schema"], "system.view/1", "it is the view's record");
     assert_eq!(
