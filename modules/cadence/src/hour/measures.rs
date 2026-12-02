@@ -51,6 +51,7 @@ pub mod unbilled;
 pub mod unproven;
 pub mod unresolved;
 pub mod way_out;
+pub mod wear;
 pub mod wifi;
 
 pub use balanced::balanced;
@@ -183,7 +184,10 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// else drags. Nor does a count the card marks as asked of no one, slipped
 /// dates or dates at risk or misses while their asks are off: leading, it
 /// would name an owner and ask the orchestrator to steer a line no one is
-/// asked of.
+/// asked of. Nor does a drive worn past its target: the share used only
+/// rises, so it stays red on the card until the drive is replaced, months
+/// off, and leading each hour it would push out every line a writer can
+/// move. The day's writes, which a writer can, still lead.
 #[must_use]
 pub fn drag(measures: &[Measure]) -> Option<&Measure> {
     worst(measures, 1).into_iter().next()
@@ -203,7 +207,7 @@ pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
         .iter()
         .filter(|m| !apart.iter().any(|key| m.key.starts_with(key)))
         .filter(|m| m.key != super::falling::KEY && m.key != causes::KEY)
-        .filter(|m| m.key != super::stuck::A_WEEK_KEY)
+        .filter(|m| m.key != super::stuck::A_WEEK_KEY && m.key != wear::WORN)
         .filter(|m| m.key != unproven::KEY && !way_out::on_the_way(&m.key))
         .filter(|m| m.class != Class::Queues)
         .filter(|m| !spared::unasked(m))
@@ -786,6 +790,28 @@ mod tests {
             drag(&measures[2..]),
             None,
             "nothing past its target is no drag"
+        );
+    }
+
+    #[test]
+    fn a_worn_drive_never_leads_and_a_days_writes_past_still_do() {
+        let measures = [
+            // Further past than the day's writes, so only leaving it out
+            // lets them lead.
+            measure(wear::WORN, Class::Functional, 200.0, Some(80.0)),
+            measure(wear::WRITTEN, Class::Functional, 1.2, Some(0.9)),
+            measure("far", Class::Clean, 30.0, Some(10.0)),
+        ];
+        assert_eq!(
+            drag(&measures).map(|m| m.key.as_str()),
+            Some(wear::WRITTEN),
+            "a worn drive, which no one can move but by replacing it, led the hour, \
+             or the day's writes didn't"
+        );
+        assert_eq!(
+            drag(&[measures[0].clone(), measures[2].clone()]).map(|m| m.key.as_str()),
+            Some("far"),
+            "a worn drive led the hour"
         );
     }
 

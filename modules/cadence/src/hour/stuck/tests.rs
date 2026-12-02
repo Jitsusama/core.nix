@@ -136,6 +136,21 @@ fn kept_runs(runs: &[(&str, i64)], from: Option<i64>) -> Kept {
 }
 
 #[test]
+fn a_worn_drive_out_a_week_holds_none_of_the_weeks_five() {
+    let week = NOW - 7 * DAY;
+    let measures = [
+        measure(wear::WORN, Class::Functional, 95.0, Some(80.0)),
+        measure("a", Class::Ship, 9.0, Some(2.0)),
+    ];
+    let kept = kept_runs(&[(wear::WORN, week), ("a", week)], Some(week - DAY));
+    let counted = a_week(&kept, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        counted.now, 1.0,
+        "a worn drive, red until it's replaced, held one of the week's five: {counted:?}"
+    );
+}
+
+#[test]
 fn measures_out_a_whole_week_are_counted_against_at_most_five_once_each() {
     let week = NOW - 7 * DAY;
     let measures: Vec<Measure> = ["a", "b", "c", "d", "e", "f", "young", "back"]
@@ -370,6 +385,13 @@ fn the_card_names_each_measure_out_three_days_with_its_owner() {
         named(&out, &measures[1..], NOW, &TimeZone::UTC),
         "",
         "named a line with no measure out three days"
+    );
+    let worn = [measure(wear::WORN, Class::Functional, 95.0, Some(80.0))];
+    let worn_out = BTreeMap::from([(wear::WORN.to_owned(), run(NOW - 5 * DAY))]);
+    assert_eq!(
+        named(&worn_out, &worn, NOW, &TimeZone::UTC),
+        "",
+        "named a worn drive, which no one is asked of, as out three days"
     );
 }
 

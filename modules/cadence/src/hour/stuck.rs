@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::card::{Kept, owner_or_none};
 use super::lines::figure;
-use super::measures::{Class, FINDINGS, Measure, count};
+use super::measures::{Class, FINDINGS, Measure, count, wear};
 use super::owing::by_owner;
 use crate::DAY;
 
@@ -114,7 +114,12 @@ pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Mea
     // week is judged on last hour's before `daily` carries them on
     // (#7498's second round, F26).
     let gone = unseen(kept, now);
-    for m in measures.iter().filter(|m| m.key != A_WEEK_KEY && !gone) {
+    // A worn drive stays red until it's replaced, so it would hold one of
+    // the week's few for good.
+    for m in measures
+        .iter()
+        .filter(|m| m.key != A_WEEK_KEY && m.key != wear::WORN && !gone)
+    {
         let (Some(target), Some(_)) = (m.target, m.past()) else {
             continue;
         };
@@ -192,12 +197,13 @@ fn date(at: i64, tz: &TimeZone) -> String {
 
 /// The card's lines naming each measure judged out this hour that has
 /// been out three days running, with its owner, or none when no measure
-/// has. Dates are the day each run began, where `tz` says.
+/// has. Dates are the day each run began, where `tz` says. A worn drive
+/// isn't named, as only replacing it moves it and no one is asked of it.
 #[must_use]
 pub fn named(out: &BTreeMap<String, Out>, measures: &[Measure], now: i64, tz: &TimeZone) -> String {
     let mut lines = String::new();
     let due = now - RUNNING + SLACK;
-    for m in measures {
+    for m in measures.iter().filter(|m| m.key != wear::WORN) {
         let (Some(target), Some(_)) = (m.target, m.past()) else {
             continue;
         };
