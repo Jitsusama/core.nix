@@ -173,27 +173,80 @@ struct Kept {
     posted: Vec<Posted>,
     known: BTreeSet<String>,
     orchestrators: BTreeMap<String, i64>,
+    orchestrators_from: BTreeMap<String, i64>,
 }
 
 /// Who may close a finding beside its owner: the orchestrator `now`, and
 /// each one the hour has run under, by the last time it did, in ms, so a
 /// None it said while it held the role still closes what it closed once
-/// another holds it, and one it says after closes nothing.
+/// another holds it, and one it says after closes nothing. `from` holds
+/// when one new to the role took it, in ms, so what it said before then
+/// closes nothing either; one kept before that was known is taken to have
+/// held it throughout.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Orchestrators {
     now: String,
     past: BTreeMap<String, i64>,
+    from: BTreeMap<String, i64>,
 }
 
 impl Orchestrators {
+    /// Those kept, `past` and `from`, with the hour's `orchestrator` taking
+    /// the role at `now_ms`, or the latest kept for a look by hand.
+    fn kept(
+        mut past: BTreeMap<String, i64>,
+        mut from: BTreeMap<String, i64>,
+        orchestrator: Option<&str>,
+        now_ms: i64,
+    ) -> Self {
+        let now_one = orchestrator.map(str::to_owned).or_else(|| {
+            past.iter()
+                .max_by_key(|(_, last)| **last)
+                .map(|(address, _)| address.clone())
+        });
+        if let Some(address) = orchestrator {
+            // The one before held the role until the first hour run under
+            // another, so what it said since its own last hour still
+            // counts. It is held just short of now, so the two never tie
+            // and the role moves only once; one already the latest takes no
+            // handoff.
+            let latest = past
+                .iter()
+                .max_by_key(|(_, last)| **last)
+                .map(|(was, last)| (was.clone(), *last));
+            if let Some((before, last)) = latest {
+                let holds = past.get(address).is_some_and(|&mine| mine >= last);
+                // One new to the role took it at some time after the last
+                // hour run under another, so what it said since counts.
+                if !past.contains_key(address) {
+                    from.entry(address.to_owned()).or_insert(last);
+                }
+                if !holds {
+                    past.insert(before, now_ms - 1);
+                }
+            }
+            past.insert(address.to_owned(), now_ms);
+        }
+        Self {
+            now: now_one.unwrap_or_else(|| ANY_ORCHESTRATOR.to_owned()),
+            past,
+            from,
+        }
+    }
+
     /// Whether `one` was said by the orchestrator now, or by one before
-    /// while it was.
+    /// while it was, and not before it took the role.
     fn said(&self, one: &Posted) -> bool {
-        one.from == self.now
-            || self
-                .past
-                .get(&one.from)
-                .is_some_and(|&last| one.written <= last)
+        let began = self
+            .from
+            .get(&one.from)
+            .is_none_or(|&first| one.written >= first);
+        began
+            && (one.from == self.now
+                || self
+                    .past
+                    .get(&one.from)
+                    .is_some_and(|&last| one.written <= last))
     }
 }
 
@@ -201,7 +254,7 @@ impl From<&str> for Orchestrators {
     fn from(now: &str) -> Self {
         Self {
             now: now.to_owned(),
-            past: BTreeMap::new(),
+            ..Self::default()
         }
     }
 }
@@ -227,6 +280,7 @@ pub struct Findings {
     found: Vec<Finding>,
     text: String,
     unread: Option<String>,
+    unkept: Option<String>,
     orchestrator: String,
 }
 
@@ -266,6 +320,7 @@ pub fn findings(
                 found,
                 unread: (read.unread > 0)
                     .then(|| format!("{} of the mesh's messages unreadable", read.unread)),
+                unkept: read.unkept,
                 orchestrator: read.orchestrators.now,
             }
         }
@@ -273,6 +328,7 @@ pub fn findings(
             found: Vec::new(),
             text: String::new(),
             unread: Some(why),
+            unkept: None,
             orchestrator: orchestrator.unwrap_or(ANY_ORCHESTRATOR).to_owned(),
         },
     })
@@ -307,7 +363,11 @@ impl Findings {
             behind: Vec::new(),
         };
         if let Some(why) = &self.unread {
-            measure.says = format!("{SAYS} ({why}, so none judged)");
+            let unkept = self
+                .unkept
+                .as_ref()
+                .map_or_else(String::new, |unkept| format!("; {unkept}"));
+            measure.says = format!("{SAYS} ({why}, so none judged){unkept}");
             return measure;
         }
         let all = open_misses(&self.text, repos, judged);
@@ -383,6 +443,9 @@ impl Findings {
                 .map(|(owner, (open, old))| format!("{owner} {open} ({old} past a day)"))
                 .collect();
             measure.says = format!("{}; open: {}", measure.says, each.join(", "));
+        }
+        if let Some(why) = &self.unkept {
+            measure.says = format!("{}; {why}", measure.says);
         }
         measure.now = count(
             measure
@@ -462,6 +525,10 @@ struct Read {
     known: BTreeSet<String>,
     unread: usize,
     orchestrators: Orchestrators,
+    /// Why the reading wasn't kept, where it wasn't: the next then opens
+    /// again what this did, and dates a handoff this hour saw from its own
+    /// hour, so the one before is taken to hold the role an hour longer.
+    unkept: Option<String>,
 }
 
 /// A message file listed: where it is, its name, and when this machine
@@ -528,33 +595,12 @@ fn read(
     let (listed, mut known) = listed(messages, from_ms, now_ms - WITHIN * 1000)
         .map_err(|error| format!("the mesh's messages can't be listed: {error}"))?;
     known.extend(kept.known);
-    let mut past = kept.orchestrators;
-    let now_one = orchestrator.map(str::to_owned).or_else(|| {
-        past.iter()
-            .max_by_key(|(_, last)| **last)
-            .map(|(address, _)| address.clone())
-    });
-    if let Some(address) = orchestrator {
-        // The one before held the role until the first hour run under
-        // another, so what it said since its own last hour still counts.
-        // It is held just short of now, so the two never tie and the role
-        // moves only once; one already the latest takes no handoff.
-        let latest = past
-            .iter()
-            .max_by_key(|(_, last)| **last)
-            .map(|(was, last)| (was.clone(), *last));
-        if let Some((before, last)) = latest {
-            let holds = past.get(address).is_some_and(|&mine| mine >= last);
-            if !holds {
-                past.insert(before, now_ms - 1);
-            }
-        }
-        past.insert(address.to_owned(), now_ms);
-    }
-    let mut orchestrators = Orchestrators {
-        now: now_one.unwrap_or_else(|| ANY_ORCHESTRATOR.to_owned()),
-        past,
-    };
+    let mut orchestrators = Orchestrators::kept(
+        kept.orchestrators,
+        kept.orchestrators_from,
+        orchestrator,
+        now_ms,
+    );
     let opened = opened(listed, now_ms, mark);
     let posted = kept_beside(kept.posted, opened.posted, now_ms, &known, &orchestrators);
     // One last seen past what is kept is forgotten, unless a thread kept
@@ -566,7 +612,12 @@ fn read(
                 .iter()
                 .any(|one| one.from == *address && one.written <= *last)
     });
+    let held = &orchestrators.past;
+    orchestrators
+        .from
+        .retain(|address, _| held.contains_key(address));
     known.extend(posted.iter().map(|one| one.from.clone()));
+    let mut unkept = None;
     if orchestrator.is_some() {
         let kept = Kept {
             v: VERSION,
@@ -574,8 +625,10 @@ fn read(
             posted: posted.clone(),
             known: known.clone(),
             orchestrators: orchestrators.past.clone(),
+            orchestrators_from: orchestrators.from.clone(),
         };
-        // A failure to keep only costs the next reading its opens.
+        // Said on the card, as a failure to keep costs the next reading
+        // more than its opens: a handoff seen now is seen again then.
         if let Err(error) = serde_json::to_string(&kept)
             .map_err(std::io::Error::from)
             .and_then(|json| write_whole(kept_at, &json))
@@ -584,6 +637,10 @@ fn read(
                 "cadence: keeping #v2-symbiosis in {}: {error}",
                 kept_at.display()
             );
+            unkept = Some(format!(
+                "not kept, so until it is a past orchestrator's word may count past its \
+                 handoff: {error}"
+            ));
         }
     }
     Ok(Read {
@@ -591,6 +648,7 @@ fn read(
         known,
         unread: opened.unread,
         orchestrators,
+        unkept,
     })
 }
 
@@ -987,6 +1045,9 @@ fn open_findings(
     let mut counted_as: BTreeMap<&str, usize> = BTreeMap::new();
     // Each finding closed by a None, with when and whose it was.
     let mut closed: BTreeMap<&str, (i64, String)> = BTreeMap::new();
+    // The threads, by their first, counted against the orchestrator for
+    // naming no owner.
+    let mut by_role_only: BTreeSet<usize> = BTreeSet::new();
     for one in ordered {
         let (thread, under) = nearest(&by_id, one, &counted_as, &closed);
         // A landing note beneath a finding a None closed lands nothing, but
@@ -998,8 +1059,16 @@ fn open_findings(
                 continue;
             }
             // Counted against the owner it names, else its thread's first's,
-            // else the orchestrator, who alone of the rest may close it.
-            let counted = owner(one, known).unwrap_or_else(|| match (thread, &under) {
+            // else the orchestrator, who alone of the rest may close it, and
+            // only as the orchestrator, from when it took the role.
+            let named = owner(one, known);
+            let by_role = named.is_none()
+                && match (thread, &under) {
+                    (Some(at), _) => by_role_only.contains(&found[at].root),
+                    (None, Some(_)) => false,
+                    (None, None) => true,
+                };
+            let counted = named.unwrap_or_else(|| match (thread, &under) {
                 (Some(at), _) => found[found[at].root].owner.clone(),
                 (None, Some((_, owner))) => owner.clone(),
                 (None, None) => orchestrators.now.clone(),
@@ -1023,7 +1092,8 @@ fn open_findings(
             };
             // Only one counting on its own is closed by a None; one added to
             // another closes with it.
-            if let Some(at) = said_none(posted, one, &counted, orchestrators) {
+            let owning = (!by_role).then_some(counted.as_str());
+            if let Some(at) = said_none(posted, one, owning, orchestrators) {
                 closed.insert(&one.id, (at, counted));
                 continue;
             }
@@ -1036,6 +1106,9 @@ fn open_findings(
                         counted_as.entry(id).or_insert(found.len());
                     }
                 }
+            }
+            if by_role && root == found.len() {
+                by_role_only.insert(root);
             }
             counted_as.insert(&one.id, found.len());
             found.push(Finding {
@@ -1129,11 +1202,13 @@ fn withdrawn(posted: &[Posted], finding: &Posted) -> bool {
 }
 
 /// When `owner`, or one of the `orchestrators` while it was, first
-/// answered `finding` that it needs none, if either did.
+/// answered `finding` that it needs none, if either did. A finding counted
+/// against the orchestrator only for naming no owner has no `owner`, so
+/// the orchestrator closes it as such, from when it took the role.
 fn said_none(
     posted: &[Posted],
     finding: &Posted,
-    owner: &str,
+    owner: Option<&str>,
     orchestrators: &Orchestrators,
 ) -> Option<i64> {
     posted
@@ -1141,7 +1216,7 @@ fn said_none(
         .filter(|one| {
             one.re.as_deref() == Some(finding.id.as_str())
                 && !one.from.is_empty()
-                && (one.from == owner || orchestrators.said(one))
+                && (owner.is_some_and(|owner| one.from == owner) || orchestrators.said(one))
                 && says_none(one)
         })
         .map(|one| one.written)

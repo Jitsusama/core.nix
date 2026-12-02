@@ -300,6 +300,36 @@ fn a_day_answers_a_question_asking_when() {
 }
 
 #[test]
+fn a_day_alone_answers_only_a_question_asking_when() {
+    let aside = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa0010",
+        "joel4's logs: I read them tomorrow.",
+    );
+    let m = answered(&said("Will joel4 restart tomorrow?"), &[aside], "WCJQSG");
+    let reply = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa0011",
+        "joel4 goes down tomorrow.",
+    );
+    let when = answered(
+        &said("When does joel4 restart, tomorrow?"),
+        &[reply],
+        "WCJQSG",
+    );
+    assert_eq!(
+        (m.behind.len(), when.behind.len()),
+        (0, 1),
+        "a message sharing a name and a day answered a question that asked no when, or \
+         didn't answer one that did"
+    );
+}
+
+#[test]
 fn a_question_naming_two_things_needs_no_word_of_what_it_asks() {
     let both = heard(
         "9R6RA6",

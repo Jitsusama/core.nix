@@ -125,6 +125,26 @@ const PLAIN: &[&str] = &[
     "yours",
 ];
 
+/// The days a message may say, which answer a question only when it asks
+/// when: by its own word, or by naming two of them to choose between.
+const DAYS: &[&str] = &["today", "tonight", "tomorrow", "yesterday"];
+
+/// The words of a question's `line` that say what it asks: a day among
+/// them only when it asks when, or any message naming its name and that
+/// day would answer it.
+fn asked_of(line: &str) -> BTreeSet<String> {
+    let mut asked = words(line);
+    let lower = line.to_lowercase();
+    let days = DAYS.iter().filter(|day| asked.contains(**day)).count();
+    let when = lower
+        .split(|c: char| !c.is_alphabetic())
+        .any(|word| word == "when");
+    if !when && days < 2 {
+        asked.retain(|word| !DAYS.contains(&word.as_str()));
+    }
+    asked
+}
+
 /// Each line in `said` ending in a question that one of `heard` answered,
 /// by the rule above, with `writer` answering for the count.
 #[must_use]
@@ -139,7 +159,7 @@ pub fn answered(said: &[Said], heard: &[Message], writer: &str) -> Measure {
             let needed = named.len().min(SHARED);
             // A lone name needs a word of what is asked beside it.
             let asked = if named.len() < SHARED {
-                Some(words(line))
+                Some(asked_of(line))
             } else {
                 None
             };

@@ -35,6 +35,17 @@ fn written(one: &Posted, ago: i64) -> Posted {
     }
 }
 
+/// The `found` findings as the hour reads them under `orchestrator`.
+fn findings_of(found: Vec<Finding>, orchestrator: &str) -> Findings {
+    Findings {
+        text: as_misses(&found),
+        found,
+        unread: None,
+        unkept: None,
+        orchestrator: orchestrator.to_owned(),
+    }
+}
+
 /// A finding `from` sent to the group `ago` seconds before `NOW`.
 fn finding(ago: i64, from: &str, text: &str) -> Posted {
     sent(ago, from, "finding", &[GROUP], text)
@@ -286,12 +297,7 @@ fn a_follow_up_after_a_landing_note_waits_on_that_fix_and_counts_once_it_runs() 
         repo: "core".to_owned(),
         number,
     };
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "P9R1KI".to_owned(),
-    };
+    let findings = findings_of(found, "P9R1KI");
     let merged = BTreeSet::from([core(6000), core(6010)]);
     let waiting = BTreeMap::from([(core(6010), "the last switch doesn't carry it")]);
     let none = BTreeSet::new();
@@ -767,6 +773,7 @@ fn a_past_orchestrators_none_closes_only_what_it_said_while_it_held_the_role() {
     let orchestrators = Orchestrators {
         now: "KP0L6A".to_owned(),
         past: [("P9R1KI".to_owned(), (NOW - 100) * 1000)].into(),
+        from: BTreeMap::new(),
     };
     let posted = [then, said_then, since.clone(), said_since, now, said_now];
     let open: Vec<(String, String)> = super::open_findings(&posted, &orchestrators, &known())
@@ -898,6 +905,52 @@ fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
         ),
         "the outgoing orchestrator kept the role past the handoff, so a None it said after \
          closed its finding"
+    );
+}
+
+#[test]
+fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [("OUT001".to_owned(), (NOW - 7_200) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    // Each names its owner, so the orchestrator closes it only as that.
+    let early = finding(9_000, "IKQ63G", "IKQ63G for A2VLJN: the relay drops a turn");
+    put(&messages, &early, 9_000);
+    // Said while OUT001 still held the role, before IN0001 took it.
+    let before = answer(8_000, "IN0001", "IN0001: None: superseded", &early);
+    put(&messages, &before, 8_000);
+    // Naming none, it counts against IN0001 once IN0001 holds the role,
+    // which closes it only as the orchestrator, from when it took the role.
+    let unowned = finding(8_500, "IKQ63G", "IKQ63G: the cache is cold");
+    put(&messages, &unowned, 8_500);
+    let early_none = answer(8_200, "IN0001", "IN0001: None: warmed", &unowned);
+    put(&messages, &early_none, 8_200);
+    // Naming IN0001, it is IN0001's own, which its owner closes at any time.
+    let its_own = finding(8_400, "A2VLJN", "A2VLJN for IN0001: the drive fills");
+    put(&messages, &its_own, 8_400);
+    let owners_none = answer(8_300, "IN0001", "IN0001: None: rotated", &its_own);
+    put(&messages, &owners_none, 8_300);
+    let gap = finding(6_000, "A2VLJN", "A2VLJN for IKQ63G: the lock drifts");
+    put(&messages, &gap, 6_000);
+    // Said after OUT001's last hour, as the role moved, it still closes.
+    let moving = answer(5_000, "IN0001", "IN0001: None: the lock is pinned", &gap);
+    put(&messages, &moving, 5_000);
+    read(&messages, NOW - 3_600, &kept, Some("IN0001")).expect("the handoff");
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let open: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
+    assert_eq!(
+        open,
+        [early.id.as_str(), unowned.id.as_str()],
+        "a None said before its sender held the role closed a finding, owned or not, or one \
+         said as it took the role or by the finding's own owner didn't"
     );
 }
 
@@ -1276,6 +1329,7 @@ fn a_finding_open_past_a_day_is_filed_with_its_owner_until_its_fix_runs_here() {
         found,
         text,
         unread: None,
+        unkept: None,
         orchestrator: "P9R1KI".to_owned(),
     };
     let judged = Judged {
@@ -1314,14 +1368,32 @@ fn a_finding_open_past_a_day_is_filed_with_its_owner_until_its_fix_runs_here() {
         "each owner's open count wasn't said, or the findings held unseen weren't: {}",
         measure.says
     );
-    let unread = Findings {
-        unread: Some("the mesh's messages can't be listed".to_owned()),
-        ..findings
-    };
+    said_beside(&findings, &measure, &|one| {
+        one.measured(&repos, &judged, NOW)
+    });
+}
+
+/// Asserts that `findings`, as `measure` read them, say a reading not kept
+/// last on the card, counting as before, and judge none of a mesh unread.
+fn said_beside(findings: &Findings, measure: &Measure, measured: &dyn Fn(&Findings) -> Measure) {
+    let unkept = measured(&Findings {
+        unkept: Some("not kept: shut".to_owned()),
+        ..findings.clone()
+    });
     assert_eq!(
-        unread.measured(&repos, &judged, NOW).target,
-        None,
-        "a mesh that couldn't be read was judged"
+        (unkept.says, unkept.now),
+        (format!("{}; not kept: shut", measure.says), measure.now),
+        "a reading not kept wasn't said last on the card, or changed the count"
+    );
+    let unread = measured(&Findings {
+        unread: Some("the mesh's messages can't be listed".to_owned()),
+        unkept: Some("not kept: shut".to_owned()),
+        ..findings.clone()
+    });
+    assert!(
+        unread.target.is_none() && unread.says.ends_with("so none judged); not kept: shut"),
+        "a mesh that couldn't be read was judged, or a reading not kept went unsaid: {}",
+        unread.says
     );
 }
 
@@ -1354,12 +1426,7 @@ fn a_finding_held_by_a_main_unread_or_a_change_unreadable_is_kept_apart() {
         answer(DAY, "A2VLJN", "Landed #6003.", &bare),
     ];
     let found = open_findings(&posted, "P9R1KI", &known());
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "P9R1KI".to_owned(),
-    };
+    let findings = findings_of(found, "P9R1KI");
     let repos = Checkouts::from([("core".to_owned(), "/nowhere".into())]);
     let judged = Judged {
         merged: &BTreeSet::new(),
@@ -1425,12 +1492,7 @@ fn a_findings_own_words_never_read_as_the_hours_blindness() {
         "IKQ63G finding for KP0L6A: x, though its check core #1 merged, but cadence can't",
     );
     let found = open_findings(&[quoting, merged], "P9R1KI", &known());
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "P9R1KI".to_owned(),
-    };
+    let findings = findings_of(found, "P9R1KI");
     let judged = Judged {
         merged: &BTreeSet::new(),
         unread: &BTreeSet::new(),
@@ -1457,12 +1519,7 @@ fn a_look_counts_a_finding_naming_no_owner_as_the_orchestrators() {
     let unowned = finding(2 * DAY, "IKQ63G", "IKQ63G: the relay drops a turn");
     let note = answer(DAY, "A2VLJN", "Landed core #6000.", &unowned);
     let found = open_findings(&[unowned, note], "the orchestrator", &known());
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "the orchestrator".to_owned(),
-    };
+    let findings = findings_of(found, "the orchestrator");
     let judged = Judged {
         merged: &BTreeSet::new(),
         unread: &BTreeSet::new(),
@@ -1547,12 +1604,7 @@ fn a_regression_beneath_a_finding_held_as_the_hours_blindness_counts() {
         ),
     ];
     let found = open_findings(&posted, "P9R1KI", &known());
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "P9R1KI".to_owned(),
-    };
+    let findings = findings_of(found, "P9R1KI");
     let judged = Judged {
         merged: &BTreeSet::new(),
         unread: &BTreeSet::new(),
@@ -1588,12 +1640,7 @@ fn a_follow_up_beneath_a_fix_the_hour_cant_look_at_stays_folded() {
         ),
     ];
     let found = open_findings(&posted, "P9R1KI", &known());
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "P9R1KI".to_owned(),
-    };
+    let findings = findings_of(found, "P9R1KI");
     let repos = Checkouts::from([("core".to_owned(), "/nowhere".into())]);
     let fix = Named {
         repo: "core".to_owned(),
@@ -1670,12 +1717,7 @@ fn a_regression_beneath_a_fix_no_reading_shows_running_counts() {
         ),
     ];
     let found = open_findings(&posted, "P9R1KI", &known());
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "P9R1KI".to_owned(),
-    };
+    let findings = findings_of(found, "P9R1KI");
     let fix = Named {
         repo: "core".to_owned(),
         number: 6000,
@@ -1725,12 +1767,7 @@ fn a_lasting_part_holds_no_finding_while_the_rest_of_its_fix_waits() {
         ),
     ];
     let found = open_findings(&posted, "P9R1KI", &known());
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "P9R1KI".to_owned(),
-    };
+    let findings = findings_of(found, "P9R1KI");
     let repos = Checkouts::from([("core".to_owned(), "/nowhere".into())]);
     let lasting = "cadence can't tell what a pi host loads";
     let blind = "cadence can't list the pi hosts";
@@ -1881,12 +1918,7 @@ fn a_findings_landing_note_is_walked_for_and_held_while_its_main_is_unread() {
         answer(DAY, "A2VLJN", "Landed core #6000.", &first),
     ];
     let found = open_findings(&posted, "P9R1KI", &known());
-    let findings = Findings {
-        text: as_misses(&found),
-        found,
-        unread: None,
-        orchestrator: "P9R1KI".to_owned(),
-    };
+    let findings = findings_of(found, "P9R1KI");
     // No core mirror is kept here, so the walk the note asks for fails.
     let (_, measure) = super::super::checked_beside("", root.path(), &[], "", Some(&findings), NOW)
         .expect("judged");
@@ -1971,6 +2003,23 @@ fn a_file_moved_away_holds_the_mark_and_one_unreadable_holds_the_count() {
         (shut.unread, shut.through_ms),
         (1, (NOW - 30) * 1000),
         "a file that can't be opened wasn't counted unread and held to"
+    );
+}
+
+#[test]
+fn a_reading_not_kept_is_said_in_the_hours_findings() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let messages = root.path().join("mesh-workflow/messages");
+    put(&messages, &finding(60, "IKQ63G", "IKQ63G: unkept"), 60);
+    let shut = root.path().join("shut");
+    std::fs::create_dir_all(&shut).expect("a folder");
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o555)).expect("shut");
+    let unkept = findings(root.path(), &shut, NOW, Some("P9R1KI")).and_then(|one| one.unkept);
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).expect("opened");
+    let kept = findings(root.path(), &shut, NOW, Some("P9R1KI")).and_then(|one| one.unkept);
+    assert!(
+        unkept.is_some_and(|why| why.starts_with("not kept, so until it is")) && kept.is_none(),
+        "a reading that couldn't be kept didn't say so, or one kept said it wasn't"
     );
 }
 
