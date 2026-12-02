@@ -926,6 +926,12 @@ fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
     // Said while OUT001 still held the role, before IN0001 took it.
     let before = answer(8_000, "IN0001", "IN0001: None: superseded", &early);
     put(&messages, &before, 8_000);
+    // Naming none, it counts against IN0001 once IN0001 holds the role,
+    // which closes it only as the orchestrator, from when it took the role.
+    let unowned = finding(8_500, "IKQ63G", "IKQ63G: the cache is cold");
+    put(&messages, &unowned, 8_500);
+    let early_none = answer(8_200, "IN0001", "IN0001: None: warmed", &unowned);
+    put(&messages, &early_none, 8_200);
     let gap = finding(6_000, "A2VLJN", "A2VLJN for IKQ63G: the lock drifts");
     put(&messages, &gap, 6_000);
     // Said after OUT001's last hour, as the role moved, it still closes.
@@ -937,9 +943,9 @@ fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
     let open: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
     assert_eq!(
         open,
-        [early.id.as_str()],
-        "a None said before its sender held the role closed a finding, or one said as it \
-         took the role didn't"
+        [early.id.as_str(), unowned.id.as_str()],
+        "a None said before its sender held the role closed a finding, owned or not, or one \
+         said as it took the role didn't"
     );
 }
 
@@ -1374,14 +1380,15 @@ fn said_beside(findings: &Findings, measure: &Measure, measured: &dyn Fn(&Findin
         (format!("{}; not kept: shut", measure.says), measure.now),
         "a reading not kept wasn't said last on the card, or changed the count"
     );
-    let unread = Findings {
+    let unread = measured(&Findings {
         unread: Some("the mesh's messages can't be listed".to_owned()),
+        unkept: Some("not kept: shut".to_owned()),
         ..findings.clone()
-    };
-    assert_eq!(
-        measured(&unread).target,
-        None,
-        "a mesh that couldn't be read was judged"
+    });
+    assert!(
+        unread.target.is_none() && unread.says.ends_with("so none judged); not kept: shut"),
+        "a mesh that couldn't be read was judged, or a reading not kept went unsaid: {}",
+        unread.says
     );
 }
 
@@ -1995,22 +2002,18 @@ fn a_file_moved_away_holds_the_mark_and_one_unreadable_holds_the_count() {
 }
 
 #[test]
-fn a_reading_not_kept_says_so_as_the_next_hands_off_again() {
+fn a_reading_not_kept_is_said_in_the_hours_findings() {
     let root = tempfile::tempdir().expect("a scratch folder");
-    let messages = root.path().join("messages");
+    let messages = root.path().join("mesh-workflow/messages");
     put(&messages, &finding(60, "IKQ63G", "IKQ63G: unkept"), 60);
     let shut = root.path().join("shut");
     std::fs::create_dir_all(&shut).expect("a folder");
     std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o555)).expect("shut");
-    let unkept = read(&messages, NOW, &shut.join("symbiosis.json"), Some("P9R1KI"))
-        .expect("a reading")
-        .unkept;
+    let unkept = findings(root.path(), &shut, NOW, Some("P9R1KI")).and_then(|one| one.unkept);
     std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).expect("opened");
-    let kept = read(&messages, NOW, &shut.join("symbiosis.json"), Some("P9R1KI"))
-        .expect("a reading")
-        .unkept;
+    let kept = findings(root.path(), &shut, NOW, Some("P9R1KI")).and_then(|one| one.unkept);
     assert!(
-        unkept.is_some_and(|why| why.starts_with("not kept, so the next hour")) && kept.is_none(),
+        unkept.is_some_and(|why| why.starts_with("not kept, so until it is")) && kept.is_none(),
         "a reading that couldn't be kept didn't say so, or one kept said it wasn't"
     );
 }

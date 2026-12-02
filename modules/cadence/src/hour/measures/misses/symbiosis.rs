@@ -363,7 +363,11 @@ impl Findings {
             behind: Vec::new(),
         };
         if let Some(why) = &self.unread {
-            measure.says = format!("{SAYS} ({why}, so none judged)");
+            let unkept = self
+                .unkept
+                .as_ref()
+                .map_or_else(String::new, |unkept| format!("; {unkept}"));
+            measure.says = format!("{SAYS} ({why}, so none judged){unkept}");
             return measure;
         }
         let all = open_misses(&self.text, repos, judged);
@@ -634,8 +638,8 @@ fn read(
                 kept_at.display()
             );
             unkept = Some(format!(
-                "not kept, so the next hour may count a past orchestrator's word an hour \
-                 long: {error}"
+                "not kept, so until it is a past orchestrator's word may count past its \
+                 handoff: {error}"
             ));
         }
     }
@@ -1195,7 +1199,10 @@ fn said_none(
         .filter(|one| {
             one.re.as_deref() == Some(finding.id.as_str())
                 && !one.from.is_empty()
-                && (one.from == owner || orchestrators.said(one))
+                // An owner that is the orchestrator now, as one naming none
+                // counts against, closes it as the orchestrator, from when it
+                // took the role.
+                && ((one.from == owner && owner != orchestrators.now) || orchestrators.said(one))
                 && says_none(one)
         })
         .map(|one| one.written)
