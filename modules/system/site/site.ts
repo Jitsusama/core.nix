@@ -30,7 +30,7 @@ import {
   reachedOf,
   stoppedOf,
 } from "./draw.ts";
-import { keptOf, looksOf } from "./looks.ts";
+import { keptOf, looksOf, sectionOf } from "./looks.ts";
 import { machineHeadline, whenSaid } from "./machine.ts";
 import { allTold, type System, systemOf, thingsHeld } from "./model.ts";
 
@@ -106,9 +106,6 @@ let askedSince = 0;
 
 /** A minute's milliseconds, how often the ties' times are said again. */
 const MINUTE = 60_000;
-
-/** A look's link to a machine drawn here, or to those out of reach, its section's id caught. */
-const MACHINE_HERE = /^#(machine-\d+|away)$/u;
 
 /** A time as the ties say it, from now. */
 function when(at: string): string {
@@ -489,7 +486,7 @@ list.addEventListener("focusin", focusedRow);
 // the cursor there, rather than only scrolling the page to it.
 looks.addEventListener("click", (event) => {
   const link = event.target instanceof Element ? event.target.closest("a[data-row]") : null;
-  const id = link?.getAttribute("href")?.match(MACHINE_HERE)?.[1];
+  const id = sectionOf(link?.getAttribute("href") ?? "");
   if (id === undefined) {
     return;
   }

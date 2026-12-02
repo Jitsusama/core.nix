@@ -316,5 +316,16 @@ function looksOf(system: System, drawn: number): Looks {
   };
 }
 
+/** A look's link to a machine drawn here, or to those out of reach, its section's id caught. */
+const MACHINE_HERE = /^#(machine-\d+|away)$/u;
+
+/**
+ * The section a look's `href` leads to on this page, where a click puts
+ * the cursor; none where it leads elsewhere, as to the map.
+ */
+function sectionOf(href: string): string | undefined {
+  return href.match(MACHINE_HERE)?.[1];
+}
+
 export type { Look, Looks };
-export { keptOf, LOOKS_LISTED, looksOf };
+export { keptOf, LOOKS_LISTED, looksOf, sectionOf };
