@@ -206,6 +206,14 @@ fn a_questions_only_name_answers_it_only_beside_a_word_of_what_it_asks() {
         Vec::<String>::new(),
         "a name's own letters answered what a question asks"
     );
+    // Nor are the letters joined to it, as an address's.
+    let dotted = heard("9R6RA6", 600, "fyi", "aaaa000a", "fresh4.local is gone.");
+    let m = answered(&said("Is fresh4.local reachable?"), &[dotted], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "the letters joined to a name answered what a question asks"
+    );
     let back = heard(
         "9R6RA6",
         600,
