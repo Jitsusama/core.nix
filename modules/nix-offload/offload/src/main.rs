@@ -1489,9 +1489,10 @@ fn overflowed(vm: Option<there::Asked>, vm_dirs: &[PathBuf]) -> Vec<Option<there
 /// Of the VM builders `lending`, by index into `vm_dirs`, those `part`'s
 /// VM tests may go to: the warm ones while any stands, else all of them,
 /// since a cold one's first tests build for an hour what a warm one holds.
-/// Where the warm ones' room runs out, cold ones that aren't on their way
-/// are asked for, to warm for the runs after, less the `vetting` ones
-/// standing as root vets them, which are on their way too.
+/// Where the warm ones' room runs out, or less than a builder's room would
+/// stand free after these, cold ones that aren't on their way are asked
+/// for, to warm for the runs after ([`there::to_warm`]), less the `vetting`
+/// ones standing as root vets them, which are on their way too.
 fn warm_of(
     part: &there::Asked,
     lending: Vec<usize>,

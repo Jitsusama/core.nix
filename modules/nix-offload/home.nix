@@ -133,8 +133,10 @@ let
   # looks in, all three reading offload/last-vm-lane.txt: on 9 November
   # eight were full for twenty minutes, and VM runs waited a median of 7
   # minutes for them, and at 06:12 on 22 November 55 of sixteen builders'
-  # 64 VM tests ran while six runs waited. One lent past those busy costs
-  # nothing, since it's lent only while they're full and goes once idle.
+  # 64 VM tests ran while six runs waited. Each is lent once those before
+  # it would have less than a builder's room free after a run's tests
+  # (`there::to_warm`), so one stands ahead while VM tests run, and goes
+  # once idle.
   extraVmLenders = lib.toInt (lib.fileContents ./offload/last-vm-lane.txt) - 2;
   # The lender of the VM builder numbered `number`, from 3, while
   # vmTests.extra has one for it.
@@ -146,7 +148,7 @@ let
     in
     lib.mkIf (cfg.helper != null && lends) {
       Unit = {
-        Description = "Lends another builder for VM tests while those before it are full";
+        Description = "Lends another builder for VM tests while those before it are nearly full";
       }
       // reloaded;
       Service = {
@@ -695,7 +697,7 @@ in
         lib.mkIf (cfg.helper != null && cfg.vmTests.more or null != null)
           {
             Unit = {
-              Description = "Lends a second builder for VM tests while the first is full";
+              Description = "Lends a second builder for VM tests while the first is nearly full";
             }
             // reloaded;
             Service = {
