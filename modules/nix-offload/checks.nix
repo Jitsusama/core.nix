@@ -34,7 +34,8 @@ onLinux {
   # What a switch leaves where a grant for the machines nearby is read,
   # from each thing that may stand there (tests/ says each case).
   the-grants-folder-stays-its-own = pkgs.runCommandLocal "the-grants-folder-stays-its-own" { } ''
-    ${lib.getExe pkgs.bash} ${./tests/the-grants-folder-stays-its-own.sh} ${./keep-granted.sh}
+    PATH=${lib.makeBinPath [ pkgs.fakeroot ]}:$PATH \
+      ${lib.getExe pkgs.bash} ${./tests/the-grants-folder-stays-its-own.sh} ${./keep-granted.sh}
     touch $out
   '';
 

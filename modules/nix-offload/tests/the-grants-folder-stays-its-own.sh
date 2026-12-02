@@ -52,10 +52,14 @@ kept_private "${work}/open/nix-offload/granted" open
 [[ -f "${work}/open/nix-offload/granted/grant" ]] || fail "open: its grant is gone"
 
 # A real folder carrying setgid, which nix-offload refuses as not 700.
+# Nix's build sandbox refuses to set setgid at all, so the folder carries
+# it in fakeroot's record alone, which GNU chmod reads and writes as it
+# would the folder's own.
 mkdir -p "${work}/setgid/nix-offload/granted"
-chmod 2700 "${work}/setgid/nix-offload/granted"
-bash "${keep}" "${work}/setgid/nix-offload/granted"
-kept_private "${work}/setgid/nix-offload/granted" setgid
+# shellcheck disable=SC2016 # The script is for the inner bash to expand.
+mode=$(fakeroot -- bash -c 'chmod 2700 "$2" && bash "$1" "$2" && stat -c %a -- "$2"' \
+  _ "${keep}" "${work}/setgid/nix-offload/granted")
+[[ ${mode} == 700 ]] || fail "setgid: the folder is at ${mode}, not 700"
 
 # A folder that can't be made, under one this account can't write.
 mkdir -p "${work}/shut/nix-offload"
