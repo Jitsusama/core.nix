@@ -1674,11 +1674,11 @@ pub struct Given {
     /// Named on the node's own command line; with none, a lend asked
     /// here is refused, so a lender's own node hands on no lend.
     pub lends_from: Option<String>,
-    /// The folder this machine writes the tokens the machine it borrows
-    /// from feeds it into, if it takes any (`lend::lender::feeds`): its
-    /// set-group bit gives each file the folder's group, whose members
-    /// alone read them.
-    pub feeds_to: Option<PathBuf>,
+    /// The folders this machine writes the tokens the machine it borrows
+    /// from feeds it into, if it takes any (`lend::lender::feeds`): each
+    /// one's set-group bit gives each file the folder's group, whose
+    /// members alone read them.
+    pub feeds_to: Option<crate::lend::lender::feeds::Folders>,
     /// What this machine lends the machines it made, as its sealed file
     /// says, if it lends any (`lend::lender`): their links' ends answer
     /// each lend they ask by it, and refuse every one without it. Made
@@ -25209,7 +25209,7 @@ esac
         let folder = tempfile::tempdir().expect("a temporary folder");
         let given = Given {
             lends_from: Some("osprey".to_owned()),
-            feeds_to: Some(folder.path().to_owned()),
+            feeds_to: Some(folder.path().to_owned().into()),
             ..bare("/nowhere/steer".into(), None)
         };
         let (shared, _) = Shared::of(

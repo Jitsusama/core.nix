@@ -4473,19 +4473,24 @@ read, such as a forge's for their git, minted where the lender holds
 what mints them. Its node names them with `--feeds FILE`, sealed as
 the lend file is, since it names commands the node runs, and read
 afresh each time a token is asked for:
-`{NAME: {"command": [PROGRAM, ARG...]}}`. A name is lower-case
-letters, digits and hyphens, at most 32, starting with a letter; a
-program is named whole, and prints the token alone on one line within
-30 s. The token must be a JSON web token whose claims say `exp`, as
-whole seconds since the epoch: one that says none, or has run out, is
-never fed, so no time is made up for it. A file not taken feeds
+`{NAME: {"command": [PROGRAM, ARG...], "every_s"?}}`. A name is
+lower-case letters, digits and hyphens, at most 32, starting with a
+letter; a program is named whole, and prints the token alone on one
+line within 30 s. A token that is a JSON web token whose claims say
+`exp`, as whole seconds since the epoch, stands until then, whatever
+`every_s` says. One that says none stands for twice its feed's
+`every_s`, a whole number of seconds more than none, and is minted
+again once `every_s` has passed since its mint; with no `every_s` it
+is never fed, so no time is made up for it. One run out is never
+fed. A file not taken feeds
 nothing and says why in the log once a change. Feeds ride a lend, so
 a node given `--feeds` and no `--lend` feeds nothing and says so as
 it starts, and nothing is fed while the lend file can't be read.
 
 Each `"Hands"` the lender says to a worker its lend file names and
 that isn't cut off, a budget or a take-back alike, carries `"feeds":
-[{"name", "token", "until"}]`, `until` the token's `exp`. One to a
+[{"name", "token", "until"}]`, `until` when the token stands to,
+as above. One to a
 machine cut off, or one the lend file doesn't name, carries none, so
 a cut stops its tokens as it stops its calls; so does one to an end
 that isn't a worker, and an end of an older build reads none. Feeds
@@ -4508,8 +4513,13 @@ mint failed with none standing, and `answering` otherwise.
 
 A worker takes them only as it takes a hand, from the machine
 `--lends-from` names and by the paths above, and writes each standing
-one into the folder `--feeds-dir DIR` names, as the file NAME holding
-the token alone. It writes `.NAME.new` beside it, made anew with mode
+one into its folder, as the file NAME holding the token alone:
+`--feeds-dir NAME=DIR`, given once for each feed it names, gives the
+feed NAME the folder DIR of its own, so a program let read one
+feed's folder reads no other, and `--feeds-dir DIR` is the folder
+for every feed not named so. A NAME is one a feed may take; anything
+else is a DIR. A feed no folder takes is said in the log as not
+written. It writes `.NAME.new` beside it, made anew with mode
 0640, and renames it into place, so a reader never meets half a
 token, and leaves a file already holding the token in the folder's
 group as it is. The node never makes the folder or changes a file's
@@ -4517,10 +4527,16 @@ group: the folder needs its set-group bit, as mode 2750 gives it, so
 each file takes the folder's group, whose members alone read it. One
 that would take another group is never put in place, and what was
 beside it is removed, said in the log as not written. One feed not
-written never stops the rest, and hands are written one at a time. A
-hand with no feeds writes nothing, so a token written runs out on its
-own once its lender stops feeding it. Without `--feeds-dir` nothing
-is written, and the log says so once.
+written never stops the rest, and hands are written one at a time.
+The log says each feed written anew, with its folder and when it
+stands to, never its token. Each folder holds feeds alone: once a
+hand is written, each plain file in them named as a feed may be and
+not written there by that hand, as one the hand no longer carries,
+is taken away, and the log says so; a folder, a link or a hidden
+file never is. So a hand with no feeds, as one to a machine cut off,
+takes every token written away at once, rather than leaving it to
+run out. Without `--feeds-dir` nothing is written, and the log says
+so once.
 
 #### What a Model's Lend May Spend
 
