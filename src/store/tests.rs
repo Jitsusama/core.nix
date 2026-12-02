@@ -240,6 +240,104 @@ fn a_machine_that_declared_nothing_stays_out_of_reach_when_it_leaves() {
     );
 }
 
+/// The sessions `store` holds as carried here by `machine`.
+fn carried_by(store: &memory::Memory, machine: &str) -> usize {
+    store
+        .presences()
+        .into_iter()
+        .filter(|one| one.elsewhere.as_deref() == Some(machine))
+        .count()
+}
+
+/// `tern`, declaring where `declares`, ready, with a session it carried.
+fn tern_carrying(store: &memory::Memory, declares: bool) -> Machine {
+    let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    tern.declared = declares.then(crate::declared::Declared::default);
+    tern.state = Readiness::Ready;
+    store.put_machine(&tern).expect("kept");
+    let at = jiff::Timestamp::now().to_string();
+    let session = serde_json::json!({"session": "s-tern", "addresses": ["TERNSS"],
+                                     "groups": [], "busy": true, "state": "working",
+                                     "at": at});
+    store
+        .put_presence("s-tern", "tern", &session)
+        .expect("its session is kept");
+    tern
+}
+
+/// A given machine whose line went, or whose provider said it is
+/// stopped, leaves with its sessions, but with no mark of the node's, so
+/// a line put back, whose link puts its record as it describes itself,
+/// brings it back; a mark would hold it left until the node restarts.
+#[test]
+fn a_machine_left_unheld_leaves_with_no_mark_so_its_next_link_brings_it_back() {
+    let store = memory::Memory::default();
+    let tern = tern_carrying(&store, true);
+    let leaves = |store: &memory::Memory| {
+        store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "tern")
+            .and_then(|one| one.declared)
+            .and_then(|one| one.leaves_at)
+    };
+    let at = jiff::Timestamp::now();
+
+    assert!(left_unheld(&store, "tern", at), "no link holds it");
+    assert_eq!(leaves(&store), Some(at), "it leaves");
+    assert_eq!(carried_by(&store, "tern"), 0, "its sessions with it");
+    assert_eq!(store.left_at("tern"), None, "with no mark of the node's");
+    store.put_machine(&tern).expect("its next link puts it back");
+    assert_eq!(leaves(&store), None, "so its next link's word stands");
+}
+
+/// A link holding the machine's claim is that machine's, as one it
+/// dialled in on is, so the machine stays as that link says.
+#[test]
+fn a_machine_left_unheld_while_a_link_holds_its_claim_stays_as_that_link_says() {
+    let store = memory::Memory::default();
+    tern_carrying(&store, true);
+    let claim = store
+        .claim("tern")
+        .expect("claimed")
+        .expect("free to claim");
+
+    assert!(
+        !left_unheld(&store, "tern", jiff::Timestamp::now()),
+        "its link holds it"
+    );
+    let tern = store.machines().into_iter().find(|one| one.name == "tern");
+    assert_eq!(
+        tern.and_then(|one| one.declared).and_then(|one| one.leaves_at),
+        None,
+        "it doesn't leave"
+    );
+    assert_eq!(carried_by(&store, "tern"), 1, "and keeps its session");
+    assert_eq!(store.left_at("tern"), None, "and no mark is kept");
+    drop(claim);
+}
+
+/// One that declared nothing has no `leaves_at` to leave by, so it reads
+/// out of reach, its sessions let go, until its next link says otherwise.
+#[test]
+fn a_machine_left_unheld_that_declared_nothing_is_out_of_reach_till_linked_again() {
+    let store = memory::Memory::default();
+    let tern = tern_carrying(&store, false);
+    let state = |store: &memory::Memory| {
+        store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "tern")
+            .map(|one| one.state)
+    };
+
+    assert!(left_unheld(&store, "tern", jiff::Timestamp::now()));
+    assert_eq!(state(&store), Some(Readiness::Unreachable), "out of reach");
+    assert_eq!(carried_by(&store, "tern"), 0, "its sessions let go");
+    store.put_machine(&tern).expect("its next link puts it back");
+    assert_eq!(state(&store), Some(Readiness::Ready), "which brings it back");
+}
+
 /// A worker's mark that moves is told as its machine's change, as a put
 /// is, so a watch of the machines sees an admission that says nothing
 /// more; one that moves nothing tells nothing.

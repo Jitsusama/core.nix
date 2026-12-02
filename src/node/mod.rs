@@ -15070,6 +15070,18 @@ mod tests {
         store
             .put_presence("s-wren", "wren", &wrens)
             .expect("wren's session is kept");
+        let mut wren = fenced("wren", &["remote"]);
+        wren.declared = Some(crate::declared::Declared::default());
+        wren.state = Readiness::Ready;
+        store.put_machine(&wren).expect("wren is kept");
+        let leaves = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|one| one.name == "wren")
+                .and_then(|one| one.declared)
+                .and_then(|one| one.leaves_at)
+        };
         let (naming, named) = link::discovery::naming(1);
         let keeping = tokio::spawn(keep_linked(
             Arc::new(Saying {
@@ -15085,7 +15097,7 @@ mod tests {
 
         dials.recv().await.expect("the link is dialled");
         tokio::time::timeout(PATIENCE, async {
-            while store.left_at("wren").is_none() {
+            while leaves(&store).is_none() {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         })
@@ -15096,20 +15108,15 @@ mod tests {
             0,
             "and the sessions it carried here go with it"
         );
-        let first = store.left_at("wren");
+        // A mark of the node's would hold it left past its next link,
+        // which puts its record as it describes itself.
+        assert_eq!(store.left_at("wren"), None, "with no mark of the node's");
 
         naming.afresh(2);
         tokio::time::timeout(PATIENCE, dials.recv())
             .await
             .expect("named afresh, it is dialled again")
             .expect("the link is kept");
-        // The store keeps the earliest word of leaving, and this way in says
-        // stopped each time, so a mark let go reads as none or a later one.
-        assert_ne!(
-            store.left_at("wren"),
-            first,
-            "named afresh, its word of leaving is let go, to stand as its link says"
-        );
         keeping.abort();
     }
 
@@ -15209,6 +15216,20 @@ mod tests {
         })
         .await
         .expect("the link says kestrel is ready");
+        let carried = |store: &Memory| {
+            store
+                .presences()
+                .into_iter()
+                .filter(|one| one.elsewhere.as_deref() == Some("kestrel"))
+                .count()
+        };
+        let at = jiff::Timestamp::now().to_string();
+        let kestrels = json!({"session": "s-kestrel", "addresses": ["KESTRL"],
+                              "groups": [], "busy": true, "state": "working", "at": at});
+        near_store
+            .put_presence("s-kestrel", "kestrel", &kestrels)
+            .expect("a session kestrel carried here is kept");
+        assert_eq!(carried(&near_store), 1, "kestrel carries a session here");
 
         naming.unname();
         let linked = tokio::time::timeout(PATIENCE, keeping)
@@ -15227,18 +15248,17 @@ mod tests {
             1,
             "and its link counts as ended"
         );
-        assert!(
-            near_store.left_at("kestrel").is_some(),
-            "and it leaves the realm, since nothing names it to come back"
-        );
         assert_eq!(
-            near_store
-                .presences()
-                .into_iter()
-                .filter(|one| one.elsewhere.as_deref() == Some("kestrel"))
-                .count(),
+            carried(&near_store),
             0,
-            "and the sessions it carried here go with it"
+            "and it leaves the realm, the sessions it carried here with it"
+        );
+        // A line put back links it again, whose word of it a mark of the
+        // node's would hold left until the node restarts.
+        assert_eq!(
+            near_store.left_at("kestrel"),
+            None,
+            "with no mark of the node's"
         );
     }
 

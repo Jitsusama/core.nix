@@ -442,6 +442,13 @@ pub fn left(store: &impl Store, machine: &str, at: jiff::Timestamp) {
     let_go(store, machine, |_| false);
 }
 
+/// Has `machine` leave the realm `at` where no link holds its claim, with
+/// no mark of the node's; whether it did.
+pub fn left_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp) -> bool {
+    let _ = (store, machine, at);
+    false
+}
+
 /// Marks every session `machine` carried here out of reach since `since`,
 /// as this running node saw at `seen`, if it runs to see it: a link that
 /// drops says nothing of whether they still run, so they stay until a link
