@@ -105,7 +105,7 @@ def test_and_keeps_the_card_on_it_off_the_frequencies_nix_avoids(machine: BaseMa
 
 def test_wifid_finds_the_inn_wants_a_sign_in_and_where(wifid: Wifid) -> None:
     """The Inn is found to want a sign-in, and where."""
-    wifid.says("Roadside Inn on wlan2 wants a sign-in at http://front-desk.inn/sign-in")
+    wifid.says('"Roadside Inn" on wlan2 wants a sign-in at http://front-desk.inn/sign-in')
 
 
 def test_and_tells_the_shell_which_only_an_account_of_the_machines_may_ask(
@@ -249,7 +249,7 @@ def test_a_network_saved_from_the_launcher_is_laid_over_the_defaults_and_chosen_
 
 def test_and_finds_lantern_reaches_beyond_itself(wifid: Wifid) -> None:
     """And finds Lantern reaches beyond itself."""
-    wifid.says("Lantern on wlan2 reaches beyond itself")
+    wifid.says('"Lantern" on wlan2 reaches beyond itself')
 
 
 @pytest.mark.usefixtures("wifid")
@@ -330,7 +330,7 @@ def test_and_keeps_the_channel_it_joined_lantern_on_and_nothing_of_where(
 def test_and_asks_lantern_again_as_the_session_it_gave_ends(wifid: Wifid) -> None:
     """And asks Lantern again as the session it gave ends."""
     wifid.says(
-        "Lantern on wlan2 wants a sign-in at https://router.lantern/renew",
+        '"Lantern" on wlan2 wants a sign-in at https://router.lantern/renew',
         timeout=timedelta(seconds=45),
     )
 

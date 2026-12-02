@@ -27,7 +27,7 @@ def wifid(machine: BaseMachine) -> Wifid:
     """Give wifid once the card is on the Inn, which wants a sign-in."""
     wifid = booted(machine)
     wifid.joined("Roadside Inn")
-    wifid.says("Roadside Inn on wlan2 wants a sign-in at http://front-desk.inn/sign-in")
+    wifid.says('"Roadside Inn" on wlan2 wants a sign-in at http://front-desk.inn/sign-in')
     return wifid
 
 
@@ -66,7 +66,7 @@ def test_signing_in_at_the_inn_is_noticed_when_asked_and_the_shell_told(
     machine.succeed("curl -sf --interface wlan2 http://front-desk.inn/sign-in")
     wifid.ask("Check")
     # Well before the half-minute the Inn would otherwise wait.
-    wifid.says("Roadside Inn on wlan2 reaches beyond itself", timeout=timedelta(seconds=15))
+    wifid.says('"Roadside Inn" on wlan2 reaches beyond itself', timeout=timedelta(seconds=15))
     machine.wait_until_succeeds(
         'tail -n1 /tmp/described | grep -qF \'"reach":"online"\'', timeout=timedelta(seconds=10)
     )
@@ -77,7 +77,7 @@ def test_a_network_letting_only_the_plain_check_through_reaches_no_further(
 ) -> None:
     """A network letting only the plain check through reaches no further."""
     machine.succeed("systemctl restart wifid")
-    wifid.says("Roadside Inn on wlan2 reaches no further")
+    wifid.says('"Roadside Inn" on wlan2 reaches no further')
 
 
 def test_joining_lantern_from_the_launcher_with_the_wrong_password_saves_nothing(
