@@ -83,6 +83,11 @@ pub struct Memory {
     /// every disk's again.
     #[serde(default)]
     pub spent_due: bool,
+    /// The trees whose owners ended since the last look, whose builds no
+    /// pass of their own has judged yet. Kept, so a guard restarted first
+    /// still takes them within a minute, as it would have.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub ended: BTreeSet<PathBuf>,
     /// What a newer guard wrote that this one doesn't know.
     #[serde(flatten)]
     pub rest: serde_json::Map<String, serde_json::Value>,
@@ -107,6 +112,7 @@ impl Default for Memory {
             emptied: std::collections::BTreeMap::new(),
             emptied_for: std::collections::BTreeMap::new(),
             spent_due: false,
+            ended: BTreeSet::new(),
             rest: serde_json::Map::new(),
         }
     }

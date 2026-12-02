@@ -248,16 +248,28 @@ impl Guard {
         tick: &Tick,
         part: Option<&Config>,
     ) -> io::Result<(Scan, Vec<Offer>, Walked)> {
-        let walk = Walk::start();
-        let (scan, offers) = self.survey(tick, part)?;
-        Ok((scan, offers, walk.end()))
+        self.offers_within(tick, part, None)
     }
 
-    /// What `offers` answers, untimed.
-    pub(super) fn survey(
+    /// What `offers` answers, but with `only`, each root walked only
+    /// within those folders, as a tree's end surveys just that tree.
+    pub(super) fn offers_within(
         &mut self,
         tick: &Tick,
         part: Option<&Config>,
+        only: Option<&[PathBuf]>,
+    ) -> io::Result<(Scan, Vec<Offer>, Walked)> {
+        let walk = Walk::start();
+        let (scan, offers) = self.survey(tick, part, only)?;
+        Ok((scan, offers, walk.end()))
+    }
+
+    /// What `offers_within` answers, untimed.
+    fn survey(
+        &mut self,
+        tick: &Tick,
+        part: Option<&Config>,
+        only: Option<&[PathBuf]>,
     ) -> io::Result<(Scan, Vec<Offer>)> {
         let me = std::process::id();
         let mut scan = self.scan(me);
@@ -328,8 +340,10 @@ impl Guard {
             counted: std::cell::RefCell::default(),
             sizes: std::cell::RefCell::new(std::mem::take(&mut self.sizes)),
             walked: 0,
+            only,
             // Every walk that finished is whole, in a survey of part of
-            // the sources or one a stop ended later, so all are kept.
+            // the sources or one a stop ended later, so all are kept; but
+            // one walked within `only`, which keeps none.
             marks: &mut self.marks,
             stop: &*self.stop,
         };

@@ -313,7 +313,8 @@ impl Guard {
         self.collects(tick);
         let asked = self.clear_asked(tick)?;
         let produced = self.produce(tick)?;
-        let passed = asked || produced || !due.is_empty();
+        let ended = self.clear_ended(tick, spare_moment)?;
+        let passed = asked || produced || ended || !due.is_empty();
         if passed {
             // So a pass's heartbeat starts from what the disks are now. A
             // disk too full to hold the status is the one the pass is for,

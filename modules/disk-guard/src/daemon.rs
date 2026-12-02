@@ -405,8 +405,8 @@ enum Why {
     /// Free space short of the target, or forecast to be; a forecast's line
     /// shows the band it reaches for, not the one the disk is in.
     Reach,
-    /// A healthy disk's routine: every six hours, and at once when an
-    /// owner ends, a new boot or guard binary starts, a snapshot's build
+    /// A healthy disk's routine: every six hours, and at once when a new
+    /// boot or guard binary starts, a snapshot's build
     /// goes an hour unused, a builds disk passes its budget, or a garbage
     /// listing finds some to let go; again ten minutes after one that kept
     /// what only an unheard system daemon could vouch for, and at the next
@@ -422,6 +422,8 @@ enum Why {
     Garbage,
     /// Producers whose watched files said something new.
     Producers,
+    /// The trees whose last holder or quest ended, surveyed alone.
+    Ended,
     /// What Joel asked cleared.
     Clear,
     /// The system's share of the store, asked for by a user daemon.
@@ -435,6 +437,7 @@ impl Why {
             Why::Upkeep => "upkeep",
             Why::Garbage => "garbage",
             Why::Producers => "producers",
+            Why::Ended => "ended",
             Why::Clear => "clear",
             Why::Collect => "collect",
         }

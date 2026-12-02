@@ -129,6 +129,19 @@ impl Guard {
             say!("disk-guard: writing the status before a producer: {error}");
         }
         let (mut scan, offers, surveyed) = self.offers(tick, Some(&producers))?;
+        self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan)?;
+        Ok(true)
+    }
+
+    /// A pass over `offers` on each filesystem they span, planned as
+    /// upkeep would, for `why`, from the survey `surveyed`.
+    fn produce_on(
+        &mut self,
+        tick: &Tick,
+        offers: &[Offer],
+        (why, surveyed): (Why, Walked),
+        scan: &mut Scan,
+    ) -> io::Result<()> {
         let devices: BTreeSet<u64> = offers.iter().map(|offer| offer.device).collect();
         for device in devices {
             let Some(watched) = self.watched.get(&device) else {
@@ -144,11 +157,55 @@ impl Guard {
             let aim = Aim {
                 band: Band::Healthy,
                 goal: Goal::Produce,
-                why: Why::Producers,
+                why,
                 surveyed: Some(surveyed),
             };
-            self.pass_on(tick, device, &here, aim, thresholds, &mut scan);
+            self.pass_on(tick, device, &here, aim, thresholds, scan);
         }
+        Ok(())
+    }
+
+    /// Takes what the trees whose owners ended since the last look left,
+    /// at a spare moment, saying whether any were there. Only those trees
+    /// are surveyed, each root walked within them: on 2 December each
+    /// session's end brought a survey of every source, 12 GB read in
+    /// minutes to free nothing, six of them in three hours, and kept
+    /// optimus's disk busy beside everything Joel ran. Like a producer's
+    /// pass, it plans as upkeep would and leaves upkeep due when it was.
+    pub(super) fn clear_ended(&mut self, tick: &Tick, spare: bool) -> io::Result<bool> {
+        if self.memory.ended.is_empty() || self.writers_held || !spare {
+            return Ok(false);
+        }
+        // A tree gone since its owner ended holds nothing more to take.
+        let trees: Vec<PathBuf> = std::mem::take(&mut self.memory.ended)
+            .iter()
+            .filter_map(|tree| fs::canonicalize(tree).ok())
+            .collect();
+        if trees.is_empty() {
+            return Ok(false);
+        }
+        let part = crate::survey::inside(&self.config, &trees);
+        if let Err(error) = self.write_status(tick.wall) {
+            say!("disk-guard: writing the status before an ended tree's pass: {error}");
+        }
+        let (mut scan, offers, surveyed) = self
+            .offers_within(tick, Some(&part), Some(&trees))
+            .inspect_err(|_| self.memory.ended.extend(trees.iter().cloned()))?;
+        // A survey a stop cut short leaves them for the next guard, which
+        // reads them from memory.
+        if (self.stop)() {
+            self.memory.ended.extend(trees);
+            return Ok(true);
+        }
+        let inside: Vec<Offer> = offers
+            .into_iter()
+            .filter(|offer| {
+                let path = &offer.candidate.path;
+                let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+                trees.iter().any(|tree| resolved.starts_with(tree))
+            })
+            .collect();
+        self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan)?;
         Ok(true)
     }
 

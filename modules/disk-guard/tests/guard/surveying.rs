@@ -77,9 +77,10 @@ fn with_scratch(mut config: Config, path: &Path) -> Config {
 }
 
 #[test]
-fn a_disk_resting_while_another_judged_what_an_owner_left_still_judges_its_own() {
-    // An owner's builds may lie on any disk, and a pass is offered only
-    // what lies on its own, so another disk's pass judged none of these.
+fn a_disk_resting_while_another_judged_what_was_spent_still_judges_its_own() {
+    // What a boot or an unused snapshot spent may lie on any disk, and a
+    // pass is offered only what lies on its own, so another disk's pass
+    // judged none of it.
     let (first, second) = two_disks();
     let scratch = first.path().join("scratch");
     let home = Home::within(second);
@@ -97,39 +98,39 @@ fn a_disk_resting_while_another_judged_what_an_owner_left_still_judges_its_own()
         let mut first = home.guard(config.clone());
         first.step(&after(start, 0.0), &CALM).unwrap();
     }
-    // A walk of an hour spaces the next three, so the owner's end below
-    // doesn't end the emptied disk's rest, as it would once they're spaced.
+    // A walk of an hour spaces the next three, so what was spent doesn't
+    // end the emptied disk's rest, as it would once they're spaced.
     remember(&home, |memory| {
         memory.surveyed = Some((start, 3600.0));
+        memory.spent_due = true;
     });
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
     let mut guard = home.guard(config.clone());
     guard.step(&after(start, 61.0), &CALM).unwrap();
-    assert!(
-        built.exists(),
-        "the builds' disk rests while the other passes"
-    );
     assert_eq!(
         home.memory()["spent_due"],
         true,
-        "a pass on the other disk judged the builds an owner left on a resting one"
+        "a pass on the other disk judged what was spent on a resting one"
     );
     drop(guard);
+    // Its holder ended unseen, so only what was spent can take the build,
+    // rather than a pass over a tree whose end the guard saw.
     remember(&home, |memory| {
         memory.surveyed = Some((start + 61.0, 3600.0));
+        memory.owners = None;
     });
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
     let mut again = home.guard(config);
     again.step(&after(start, 130.0), &CALM).unwrap();
     assert!(
         !built.exists(),
-        "the builds an owner left waited out the spacing once their disk's rest ended"
+        "what was spent waited out the spacing once its disk's rest ended"
     );
 }
 
 #[test]
-fn a_producers_pass_leaves_what_an_owner_left_to_be_judged() {
+fn a_producers_pass_leaves_what_a_boot_spent_to_be_judged() {
     // A producer's news walks only its own sources, so its pass is
-    // offered nothing an owner left.
+    // offered nothing a new boot spent.
     let home = Home::new();
     let built = held_tree(&home, 400);
     let stamp = home.root.join("stamp");
@@ -149,9 +150,12 @@ fn a_producers_pass_leaves_what_an_owner_left_to_be_judged() {
     let start = wall();
     let mut guard = home.guard(config);
     guard.step(&after(start, 0.0), &CALM).unwrap();
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
     fs::write(&stamp, "a version").unwrap();
-    guard.step(&after(start, 61.0), &DRAINED).unwrap();
+    let booted = Tick {
+        boot: "another".into(),
+        ..after(start, 61.0)
+    };
+    guard.step(&booted, &DRAINED).unwrap();
     let journal = home.journal();
     let last = journal.iter().rfind(|line| line["event"] == "pass");
     assert_eq!(
@@ -163,14 +167,14 @@ fn a_producers_pass_leaves_what_an_owner_left_to_be_judged() {
     assert_eq!(
         home.memory()["spent_due"],
         true,
-        "a producers' pass judged the builds an owner left"
+        "a producers' pass judged what a boot spent"
     );
 }
 
 #[test]
-fn a_reach_that_met_its_band_first_leaves_what_an_owner_left_to_be_judged() {
-    // A reach stops once free space reaches its target, so what an owner
-    // left past what it took is left to the upkeep it brings.
+fn a_reach_that_met_its_band_first_leaves_what_a_boot_spent_to_be_judged() {
+    // A reach stops once free space reaches its target, so what a new boot
+    // spent past what it took is left to the upkeep it brings.
     let _held = writes_a_share();
     let home = on_shm();
     held_tree(&home, 400);
@@ -197,8 +201,11 @@ fn a_reach_that_met_its_band_first_leaves_what_an_owner_left_to_be_judged() {
     fs::remove_file(&filler).unwrap();
     touch(&entry.join("out"), 1_000_000_000);
     touch(&entry, 1_000_000_000);
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    guard.step(&after(start, 61.0), &CALM).unwrap();
+    let booted = Tick {
+        boot: "another".into(),
+        ..after(start, 61.0)
+    };
+    guard.step(&booted, &CALM).unwrap();
     let journal = home.journal();
     let last = journal.iter().rfind(|line| line["event"] == "pass");
     assert_eq!(
@@ -209,7 +216,7 @@ fn a_reach_that_met_its_band_first_leaves_what_an_owner_left_to_be_judged() {
     assert_eq!(
         home.memory()["spent_due"],
         true,
-        "a reach that met its band judged the builds an owner left"
+        "a reach that met its band judged what a boot spent"
     );
 }
 
