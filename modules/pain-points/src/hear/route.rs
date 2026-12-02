@@ -37,6 +37,36 @@ pub struct Cell {
     pub live: bool,
     /// What its session works on, as its forage names it, where it says.
     pub purpose: Option<String>,
+    /// The addresses it went by before, as its presence lists them after
+    /// the one it has now.
+    pub before: Vec<String>,
+}
+
+/// The address each live cell went by before, read whatever its case, to
+/// the one it has now: none another live cell has now, nor one two cells
+/// went by, since a quest's short taken up again names a new cell.
+#[must_use]
+pub fn renamed(cells: &BTreeMap<String, Cell>) -> BTreeMap<String, String> {
+    let live = || cells.values().filter(|cell| cell.live);
+    let now: BTreeSet<String> = live().map(|cell| cell.address.to_uppercase()).collect();
+    let mut to: BTreeMap<String, Option<String>> = BTreeMap::new();
+    for cell in live() {
+        for was in cell.before.iter().map(|was| was.to_uppercase()) {
+            if now.contains(&was) {
+                continue;
+            }
+            to.entry(was)
+                .and_modify(|at| {
+                    if at.as_deref() != Some(&*cell.address) {
+                        *at = None;
+                    }
+                })
+                .or_insert_with(|| Some(cell.address.clone()));
+        }
+    }
+    to.into_iter()
+        .filter_map(|(was, at)| Some((was, at?)))
+        .collect()
 }
 
 /// What the routes file, beside the listener's state, says: who findings
@@ -166,6 +196,13 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
         state: String,
         #[serde(default)]
         working_on: Option<String>,
+        #[serde(default)]
+        presence: Presence,
+    }
+    #[derive(Deserialize, Default)]
+    struct Presence {
+        #[serde(default)]
+        addresses: Vec<String>,
     }
     serde_json::from_str::<Printed>(printed)
         .map(|p| p.ok.sessions)
@@ -173,12 +210,19 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
         .into_iter()
         .map(|s| {
             let live = s.state != "ended";
+            let before = s
+                .presence
+                .addresses
+                .into_iter()
+                .filter(|was| !was.eq_ignore_ascii_case(&s.address))
+                .collect();
             (
                 s.id,
                 Cell {
                     address: s.address,
                     live,
                     purpose: s.working_on.filter(|p| !p.trim().is_empty()),
+                    before,
                 },
             )
         })

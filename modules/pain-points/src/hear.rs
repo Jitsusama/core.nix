@@ -632,7 +632,7 @@ pub fn hear_putting(
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
     }
-    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld);
+    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, &cells);
     let mut hour = hour_of(&kept, ears.at);
     hour.unclosed = stood.unclosed;
     hour.cellless_since = cellless(ears, cells.is_empty() && waiting);
@@ -825,11 +825,13 @@ fn ledger_misses(
     ledgers: &[heard::Line],
     kept: &[Heard],
     apart: &dyn Fn(&Heard) -> bool,
+    cells: &BTreeMap<String, Cell>,
 ) -> Vec<String> {
     if !routes.sends() {
         return Vec::new();
     }
     let mut owning = missed::owning(ledgers, routes);
+    owning.renamed = route::renamed(cells);
     owning.apart = kept
         .iter()
         .filter(|h| apart(h))

@@ -129,7 +129,7 @@ enum Said<'a> {
 }
 
 /// What a miss's line may say closes it, each taken back when it's opened.
-const CLOSING: [&str; 5] = ["test", "none", "none_at_ms", "fixed", "fixed_at_ms"];
+pub(super) const CLOSING: [&str; 5] = ["test", "none", "none_at_ms", "fixed", "fixed_at_ms"];
 
 impl Said<'_> {
     /// Puts this on a miss's `line`, in place of what was said before, and
@@ -253,7 +253,7 @@ impl Saying<'_> {
 /// `owned_before`, and says whether it was `owner`'s already: a cell's
 /// address read whatever its case, as the mesh reads it, so a move to the
 /// same cell typed in small letters moves nothing.
-fn moved_to(line: &mut Value, owner: &str) -> bool {
+pub(super) fn moved_to(line: &mut Value, owner: &str) -> bool {
     let was = line["owner"].as_str().map(str::to_owned);
     if was
         .as_deref()

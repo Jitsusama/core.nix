@@ -69,6 +69,36 @@ fn routes() -> Routes {
 }
 
 #[test]
+fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
+    // On 1 December Joel's words in a cell gone by IHHRPH were a miss of
+    // IHHRPH's, though the cell was 8VBQXO by then.
+    let printed = r#"{"Ok":{"Sessions":[
+        {"id":"s-moved","address":"8VBQXO","state":"busy",
+         "presence":{"addresses":["8VBQXO","IHHRPH","7DAD4CD8"]}},
+        {"id":"s-taken","address":"OLD001","state":"idle"},
+        {"id":"s-was","address":"NEW001","state":"idle",
+         "presence":{"addresses":["NEW001","old001","twice1"]}},
+        {"id":"s-also","address":"NEW002","state":"idle",
+         "presence":{"addresses":["NEW002","TWICE1"]}},
+        {"id":"s-gone","address":"NEW003","state":"ended",
+         "presence":{"addresses":["NEW003","GONE01"]}}]}}"#;
+    let cells = cells(printed);
+    assert_eq!(
+        cells.get("s-moved").map(|c| c.before.clone()),
+        Some(vec!["IHHRPH".to_owned(), "7DAD4CD8".to_owned()])
+    );
+    let renamed = renamed(&cells);
+    assert_eq!(
+        renamed,
+        BTreeMap::from([
+            ("7DAD4CD8".to_owned(), "8VBQXO".to_owned()),
+            ("IHHRPH".to_owned(), "8VBQXO".to_owned()),
+        ]),
+        "an address another cell has now, two cells went by, or an ended one did moved"
+    );
+}
+
+#[test]
 fn the_mycelium_names_each_sessions_cell() {
     let cells = cells(SESSIONS);
     assert_eq!(
@@ -77,6 +107,7 @@ fn the_mycelium_names_each_sessions_cell() {
             address: "ABC123".into(),
             live: true,
             purpose: None,
+            before: Vec::new(),
         })
     );
     assert_eq!(cells.get("s-ended").map(|c| c.live), Some(false));

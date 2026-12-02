@@ -15,6 +15,7 @@ const NOBODY: Owning = Owning {
     lines: Vec::new(),
     keeper: None,
     apart: BTreeSet::new(),
+    renamed: BTreeMap::new(),
 };
 
 fn sent(entry: &str, words: &str) -> Heard {
@@ -255,6 +256,7 @@ fn only_a_named_owner_the_routes_allow_owns_a_miss() {
             lines: lines(&[("d", "Y2YBTS")]),
             keeper: Some("ORCH01".into()),
             apart: BTreeSet::new(),
+            renamed: BTreeMap::new(),
         },
         "a blank or refused owner was kept, or a named one or the keeper wasn't trimmed"
     );
@@ -277,6 +279,7 @@ fn a_pain_carried_before_it_was_sent_is_written_to_the_owner_its_carrying_line_n
         ]),
         keeper: None,
         apart: BTreeSet::new(),
+        renamed: BTreeMap::new(),
     };
     let mut early = carried_unsent("e0", "the launcher is slow to open again");
     early.at = AT - 1;
@@ -450,4 +453,39 @@ fn a_ledger_gives_its_keys_only_where_no_line_unseen_could_hold_a_miss() {
     );
     fs::write(&ledger, ledger_of(&written("b"))).expect("a ledger");
     assert_eq!(torn_trouble(&ledger), None, "a whole ledger was said torn");
+}
+
+#[test]
+fn an_open_miss_moves_to_the_address_its_cell_has_now() {
+    // On 1 December Joel's words in 8VBQXO's cell stayed a miss of
+    // IHHRPH's, the address it went by when they were heard.
+    let ledger = folder("renamed").join("misses.jsonl");
+    let lines = [
+        r#"{"at":"a","owner":"IHHRPH","pain":"s/e1"}"#,
+        r#"{"at":"b","owner":"ihhrph"}"#,
+        r#"{"at":"c","owner":"IHHRPH","none":"no pain","none_at_ms":1}"#,
+        r#"{"at":"d","owner":"IHHRPH","check":"core #1","closed_by":"abc"}"#,
+        r#"{"at":"e","owner":"KP0L6A"}"#,
+    ];
+    fs::write(&ledger, lines.join("\n") + "\n").expect("a ledger");
+    let owning = Owning {
+        renamed: BTreeMap::from([("IHHRPH".to_owned(), "8VBQXO".to_owned())]),
+        ..Owning::default()
+    };
+    write(&ledger, &[], &owning, OFFSET, AT).expect("written");
+    let owners: Vec<(Value, Value)> = read(&ledger)
+        .into_iter()
+        .map(|line| (line["owner"].clone(), line["owned_before"].clone()))
+        .collect();
+    assert_eq!(
+        owners,
+        [
+            (json!("8VBQXO"), json!(["IHHRPH"])),
+            (json!("8VBQXO"), json!(["ihhrph"])),
+            (json!("IHHRPH"), Value::Null),
+            (json!("IHHRPH"), Value::Null),
+            (json!("KP0L6A"), Value::Null),
+        ],
+        "an open miss stayed with an address its cell no longer goes by, or a closed one moved"
+    );
 }
