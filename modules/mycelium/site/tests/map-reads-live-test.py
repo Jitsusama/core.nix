@@ -2874,13 +2874,15 @@ KEY_PAINTED = """async (pace) => {
 # tree are written whole by design, so only the map is watched. A network that unfolds adds its
 # cells' marks to the layer already there (view.js's refoldMarks), while making the map again
 # writes the layer whole with every hub in it, so the hubs say a remake whatever a key unfolds,
-# and the count of elements says how much else a key made. Every mark carries its data-key, and
-# the keys taken out and put in are kept too: a fold takes a network's marks out and an unfold
-# puts new ones in, but no correct key takes a mark out and puts the same one back, which is
-# what writing marks again does, however few or many and however the view has folded.
+# and the count of elements says how much else a key made. Every mark carries its data-key, so
+# the keys put in are kept too, beside those the map held when the count began: a fold takes a
+# network's marks out and an unfold puts in marks the map didn't hold, but a mark written again,
+# in place of the old one or beside it, puts in a key the map already held, however few.
 COUNT_MADE = """() => {
   window.made = { elements: 0, hubs: 0 };
-  window.marksOut = new Set();
+  window.marksHeld = () =>
+    new Set([...document.querySelectorAll("#world [data-key]")].map((mark) => mark.dataset.key));
+  window.marksBefore = window.marksHeld();
   window.marksIn = new Set();
   const remade = ".hub, g.nodes";
   const keysOf = (node, into) => {
@@ -2894,9 +2896,6 @@ COUNT_MADE = """() => {
         window.made.elements += 1 + node.getElementsByTagName("*").length;
         window.made.hubs += (node.matches(remade) ? 1 : 0) + node.querySelectorAll(remade).length;
         keysOf(node, window.marksIn);
-      }
-      for (const node of change.removedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) keysOf(node, window.marksOut);
       }
     }
   };
@@ -2930,10 +2929,10 @@ MADE_SINCE = (
     + SETTLED
     + """)(patience);
   window.tallyMade(window.madeWatch.takeRecords());
-  const rewritten = [...window.marksIn].filter((key) => window.marksOut.has(key)).length;
+  const rewritten = [...window.marksIn].filter((key) => window.marksBefore.has(key)).length;
   const made = { ...window.made, rewritten };
   window.made = { elements: 0, hubs: 0 };
-  window.marksOut = new Set();
+  window.marksBefore = window.marksHeld();
   window.marksIn = new Set();
   return made;
 }"""
@@ -3051,7 +3050,9 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         # A key could also write marks again without making the map again, which the hubs can't
         # see and no count of elements can tell from a correct unfold: opening a cell centres it,
         # and a pan may rightly unfold what comes into view. So each key is judged by whether it
-        # took a mark out and put the same one back.
+        # put in a mark the map already held. Two moves in one window (j and Return) that folded a
+        # network and then unfolded it again would read as a rewrite too; neither folds anything
+        # in the twin, which their count of no elements shows.
         for keys, count in made:
             assert count["rewritten"] == 0, f"{keys} wrote marks again: {count} of its {marks}"
         # Showing the machines lays the map out anew (view.js draws again whole when the
