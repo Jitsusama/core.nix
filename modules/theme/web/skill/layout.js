@@ -103,14 +103,20 @@
   // Parts stacked one under another count as lines too: a narrow cell
   // holding two of them, or a picture over its caption, is as squeezed as
   // one whose words wrap. Text kept for a screen reader alone (the kit's
-  // .sr, a box of a pixel or less) is no part of what a cell shows, so its
-  // being cut to that pixel is never a spill. A box set as its contents
-  // draws no box of its own, so it's never taken for one cut to a pixel.
+  // .sr, a box of a pixel or less that cuts what overflows it) and text set
+  // hidden are no part of what a cell shows, so neither is a line or a
+  // spill. A box set as its contents draws no box of its own, and one that
+  // lets its overflow show draws its words, so neither is taken for .sr.
   const pictures = "img, svg, picture, video, canvas, iframe";
   const unseen = (part) => {
     const box = part.getBoundingClientRect();
+    const style = getComputedStyle(part);
     return (
-      getComputedStyle(part).display !== "contents" && box.width <= 1 && box.height <= 1
+      style.visibility === "hidden" ||
+      (style.display !== "contents" &&
+        style.overflow !== "visible" &&
+        box.width <= 1 &&
+        box.height <= 1)
     );
   };
   const inSight = (cell, node) => {

@@ -143,6 +143,30 @@ def test_words_set_as_their_wrappers_contents_are_still_read(tab: Page) -> None:
     assert len(found) == 1, found
 
 
+def test_words_drawn_out_of_a_box_of_no_size_are_still_read(tab: Page) -> None:
+    """Wrapped words drawn from a box of no size that lets them show are named.
+
+    Only a box that cuts what overflows it hides its words as .sr does.
+    """
+    holder = f'<div style="width: 0; height: 0"><div style="width: 200px">{WORDS}</div></div>'
+    cells = "".join(f"<div>{holder}</div>" for _ in range(3))
+    found = [line for line in probed(tab, grid("repeat(3, 200px)", cells)) if SQUEEZED in line]
+    assert len(found) == 1, found
+
+
+def test_one_line_links_over_a_hidden_tip_are_not_squeezed(tab: Page) -> None:
+    """Links each on one line, over a tip set hidden until hover, answer nothing.
+
+    The tip isn't drawn, so it is neither a later line nor a spill.
+    """
+    tip = f'<span style="display: block; width: 120px; visibility: hidden">{WORDS}</span>'
+    links = "".join(f'<li><a href="#a{at}">{LINK}</a>{tip}</li>' for at in range(3))
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    assert [line for line in probed(tab, row) if SQUEEZED in line] == []
+    shown = row.replace("visibility: hidden", "visibility: visible")
+    assert len([line for line in probed(tab, shown) if SQUEEZED in line]) == 1
+
+
 def test_one_line_links_beside_a_tall_icon_set_at_the_top_are_not_squeezed(tab: Page) -> None:
     """Links each on one line, led by an icon taller than the line, answer nothing.
 
