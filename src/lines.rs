@@ -218,7 +218,10 @@ mod tests {
                     .collect::<Vec<_>>()
             })
             .collect();
-        assert!(raw.is_empty(), "lines written past the log's writer: {raw:#?}");
+        assert!(
+            raw.is_empty(),
+            "lines written past the log's writer: {raw:#?}"
+        );
     }
 
     /// A log that refuses every write, as a journal gone away does.
