@@ -248,28 +248,38 @@ impl Inputs {
         paths: &Paths,
         at: (Instant, i64),
     ) -> bool {
-        let (now, _) = at;
+        let (now, ms) = at;
+        // A wait that ended is a time come due, as a want put off needs
+        // Joel again.
         let mut moved = said.is_empty();
         for one in said {
-            if one.moves_places() {
+            let places = one.moves_places();
+            let heard = self.hear(one, paths);
+            // Only windows that moved are waited on to be still, or every
+            // session said again would make the rows once they were.
+            if places && heard {
                 still.moved(now);
             }
-            moved |= self.hear(one, paths);
+            moved |= heard;
         }
-        moved | self.keep_when_still(still, paths, now)
+        moved |= self.keep_when_still(still, paths, now);
+        // The wait's clock stops in a sleep, but the sessions said again
+        // on waking weigh the wall's.
+        moved |= self.came_due(ms);
+        if moved {
+            self.made_on = clock::date_of(ms);
+        }
+        moved
     }
 
     /// Takes what a source said into the part of the inputs it changes,
     /// saying whether anything the rows read may have moved: a watch's
     /// answer only once a record reads otherwise, and a session said again
-    /// only when when it was said isn't all that moved.
+    /// only when it moved by more than when it was said.
     pub fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
         let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
         match heard {
-            Heard::Sessions(answer) => {
-                let again = self.sessions.says_again(&answer);
-                return watched(&mut self.sessions, &answer) && !again;
-            }
+            Heard::Sessions(answer) => return self.sessions.took_moving(&answer),
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
             Heard::Landings(answer) => return watched(&mut self.landings, &answer),
             Heard::Quests(answer) => return watched(&mut self.quests, &answer),

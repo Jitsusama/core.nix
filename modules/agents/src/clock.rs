@@ -141,8 +141,21 @@ pub fn date_of(ms: i64) -> String {
 /// How long from `ms` since 1970 until the day where Joel is ends, as a
 /// session's figures start over; none where the C library can't say.
 pub fn day_ends_in(ms: i64) -> Option<Duration> {
-    let _ = ms;
-    None
+    let today = terminal_kit::local::at(ms.div_euclid(1000))?;
+    let whole = |value: u32| i32::try_from(value).ok();
+    // Day 32 of a month is the next one's first, as mktime reads it.
+    let next = terminal_kit::local::moment(
+        today.year,
+        whole(today.month)?,
+        whole(today.day)?.checked_add(1)?,
+        0,
+        0,
+        0,
+    )?;
+    let ends = next.checked_mul(1000)?;
+    Some(Duration::from_millis(
+        u64::try_from(ends.saturating_sub(ms)).unwrap_or(0),
+    ))
 }
 
 #[cfg(test)]

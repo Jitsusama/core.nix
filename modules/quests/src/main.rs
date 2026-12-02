@@ -471,10 +471,7 @@ fn serve_quests(args: &Args) -> Result<(), Failure> {
                 Heard::Ended(answer) => !ended.took(&answer).is_empty(),
                 // A session said again with only its times new moves no
                 // row, as none reads when a session was heard or said.
-                Heard::Sessions(answer) => {
-                    let again = sessions.says_again(&answer);
-                    !sessions.took(&answer).is_empty() && !again
-                }
+                Heard::Sessions(answer) => sessions.took_moving(&answer),
                 Heard::Asks(now) => {
                     first_shown(&seen, &now, looked_at, &mut baseline);
                     std::mem::replace(&mut asks, now) != asks

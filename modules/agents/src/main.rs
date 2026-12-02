@@ -453,19 +453,18 @@ fn soonest(one: Option<Duration>, other: Option<Duration>) -> Option<Duration> {
 
 /// Everything said, at least one, waiting on nothing but what's said
 /// unless something waits for a time, places to be kept once the windows
-/// are still, a want's hour or a landing's day to end; none once that wait
-/// ends, and an error once nothing can be said any more.
+/// are still, a want's hour, a landing's day or Joel's day to end; none
+/// once that wait ends, and an error once nothing can be said any more.
 fn hear(
     heard: &mpsc::Receiver<Heard>,
     still: &Still,
     inputs: &Inputs,
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
     let now = clock::now_ms();
+    let ms = i64::try_from(now).unwrap_or(i64::MAX);
     let wait = soonest(still.wait(Instant::now()), inputs.put_off.wait(now));
-    let wait = soonest(
-        wait,
-        inputs.landed_due(i64::try_from(now).unwrap_or(i64::MAX)),
-    );
+    let wait = soonest(wait, inputs.landed_due(ms));
+    let wait = soonest(wait, clock::day_ends_in(ms));
     let first = match wait {
         None => Some(heard.recv().map_err(|_| RecvTimeoutError::Disconnected)?),
         Some(wait) => match heard.recv_timeout(wait) {
@@ -618,15 +617,8 @@ fn serve(args: Args) -> Result<(), Failure> {
         // the node says each live session again as its presence is
         // written, and making them at each kept the daemon at 57 to 85%
         // of a core (perf, 2026-12-02).
-        let mut moved = said.is_empty();
-        for one in said {
-            if one.moves_places() {
-                still.moved(Instant::now());
-            }
-            moved |= inputs.hear(one, &paths);
-        }
-        moved |= inputs.keep_when_still(&mut still, &paths, Instant::now());
-        if !moved {
+        let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
+        if !inputs.heard_all(said, &mut still, &paths, (Instant::now(), ms)) {
             continue;
         }
         let moved = served.take(inputs.made());

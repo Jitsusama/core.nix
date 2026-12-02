@@ -21,7 +21,7 @@ use serde_json::{Map, Value, json};
 #[derive(Debug, Default)]
 pub struct Held {
     records: BTreeMap<String, Value>,
-    /// How many answers named a record or took one away, so a daemon
+    /// How many answers moved a record or took one away, so a daemon
     /// making something of what's held knows by one number whether it may
     /// need making again.
     taken: u64,
@@ -98,12 +98,12 @@ impl Held {
             let (Some(key), Some(fields)) = (key_of(change), change.as_object()) else {
                 continue;
             };
-            let new = !self.records.contains_key(key);
+            // A record new here moves, as its change names its key.
             let record = self
                 .records
                 .entry(key.to_owned())
                 .or_insert_with(|| json!({}));
-            if mend(record, fields) || new {
+            if mend(record, fields) {
                 moved.changed.push(key.to_owned());
             }
         }
@@ -155,9 +155,11 @@ impl Held {
     }
 
     /// Takes an answer to a node's watch of its sessions, saying whether
-    /// it moved a session by more than saying it again.
+    /// it moved a session by more than saying it again: weighed before
+    /// it's taken, as once taken every session reads as held already.
     pub fn took_moving(&mut self, answer: &Value) -> bool {
-        !self.took(answer).is_empty()
+        let again = self.says_again(answer);
+        !self.took(answer).is_empty() && !again
     }
 }
 

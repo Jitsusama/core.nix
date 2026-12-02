@@ -655,14 +655,21 @@ impl Inputs {
         }
         let (records, held) = self.landed_from(&live, now);
         let (records, held) = (Rc::new(records), Rc::new(held));
+        // A live session's own landings leave the day as the node's do.
+        let carried = live
+            .iter()
+            .filter_map(|one| one.presence()?["landings"].as_array())
+            .flatten();
         let due = self
             .landings
             .records()
-            .filter_map(|(_, one)| clock::ms_of(&one["at"]))
-            .map(|at| at + landed::TRY_FOR_MS)
+            .map(|(_, one)| one)
+            .chain(carried)
+            .filter_map(|one| clock::ms_of(&one["at"]))
+            .map(|at| at.saturating_add(landed::TRY_FOR_MS))
             .filter(|leaves| *leaves > now)
             .min()
-            .map(|leaves| (leaves + 59_999).div_euclid(60_000) * 60_000);
+            .map(|leaves| leaves.saturating_add(59_999).div_euclid(60_000) * 60_000);
         *made = Some(LandedMade {
             from,
             records: Rc::clone(&records),
@@ -676,8 +683,7 @@ impl Inputs {
     /// clock: the day they were made on ended, or a landing left its day.
     #[must_use]
     pub fn came_due(&self, ms: i64) -> bool {
-        let _ = ms;
-        false
+        clock::date_of(ms) != self.made_on || self.landed_due(ms) == Some(Duration::ZERO)
     }
 
     /// How long from `now` until a landing made into Landed's records
@@ -688,7 +694,9 @@ impl Inputs {
     /// them again by the wall's.
     pub fn landed_due(&self, now: i64) -> Option<Duration> {
         let due = self.landed_made.0.borrow().as_ref()?.due?;
-        Some(Duration::from_millis(u64::try_from(due - now).unwrap_or(0)))
+        Some(Duration::from_millis(
+            u64::try_from(due.saturating_sub(now)).unwrap_or(0),
+        ))
     }
 
     fn landed_from(&self, live: &[Session], now: i64) -> (Vec<Value>, HashSet<String>) {
