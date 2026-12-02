@@ -12535,7 +12535,10 @@ impl<S: Store> Shared<S> {
                     if self.untold.first(why) {
                         // A reason may hold what a record says, so
                         // it is escaped, as the spawner's is.
-                        said!("a run asked here is told no session: {}", why.escape_debug());
+                        said!(
+                            "a run asked here is told no session: {}",
+                            why.escape_debug()
+                        );
                     }
                     started["untold"] = serde_json::Value::from(why.as_str());
                 })
