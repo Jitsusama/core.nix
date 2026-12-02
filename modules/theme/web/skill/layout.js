@@ -102,54 +102,66 @@
   // starts with them, on their line.
   // Parts stacked one under another count as lines too: a narrow cell
   // holding two of them, or a picture over its caption, is as squeezed as
-  // one whose words wrap. Text kept for a screen reader alone (the kit's
-  // .sr, a box of a pixel or less that cuts what overflows it) and text set
-  // hidden are no part of what a cell shows, so neither is a line or a
-  // spill. A box set as its contents draws no box of its own, and one that
-  // lets its overflow show draws its words, so neither is taken for .sr.
+  // one whose words wrap. A picture is one line whatever it draws inside,
+  // so its own labels and pictures are no lines of the cell's. Text kept
+  // for a screen reader alone (the kit's .sr), text in a panel shut to no
+  // height, and text not set visible are no part of what a cell shows, so
+  // none is a line or a spill: a box a pixel or less across or tall that
+  // cuts what overflows it hides what it holds, and visibility is read off
+  // the text's own box, since a part set visible shows inside a hidden one.
+  // A box set as its contents draws no box of its own, and one that lets
+  // its overflow show draws its words, so neither hides them. What spills
+  // is read from where the shown words are drawn, past the cell's edges,
+  // so a hidden tip wider than the cell spills nothing.
   const pictures = "img, svg, picture, video, canvas, iframe";
-  const unseen = (part) => {
+  const cutsAway = (part) => {
     const box = part.getBoundingClientRect();
     const style = getComputedStyle(part);
     return (
-      style.visibility === "hidden" ||
-      (style.display !== "contents" &&
-        style.overflow !== "visible" &&
-        box.width <= 1 &&
-        box.height <= 1)
+      style.display !== "contents" &&
+      style.overflow !== "visible" &&
+      (box.width <= 1 || box.height <= 1)
     );
   };
-  const inSight = (cell, node) => {
-    for (let part = node; part !== null && part !== cell; part = part.parentElement) {
-      if (part.nodeType === Node.ELEMENT_NODE && unseen(part)) {
+  const inSight = (cell, element) => {
+    if (getComputedStyle(element).visibility !== "visible") {
+      return false;
+    }
+    for (let part = element; part !== null && part !== cell; part = part.parentElement) {
+      if (cutsAway(part)) {
         return false;
       }
     }
     return true;
   };
-  const spills = (cell) =>
-    [cell, ...cell.querySelectorAll("*")].some(
-      (part) => inSight(cell, part) && part.scrollWidth > part.clientWidth + 1,
-    );
-  const wraps = (cell) => {
+  const shownBoxes = (cell) => {
     const walker = page.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-    const lines = [];
+    const drawnBoxes = [];
     const range = page.createRange();
     while (walker.nextNode()) {
-      if (inSight(cell, walker.currentNode.parentElement)) {
+      const holder = walker.currentNode.parentElement;
+      if (holder.closest(pictures) === null && inSight(cell, holder)) {
         range.selectNodeContents(walker.currentNode);
-        lines.push(...range.getClientRects());
+        drawnBoxes.push(...range.getClientRects());
       }
     }
     for (const picture of cell.querySelectorAll(pictures)) {
-      if (inSight(cell, picture) && picture.parentElement.closest(pictures) === null) {
-        lines.push(picture.getBoundingClientRect());
+      if (picture.parentElement.closest(pictures) === null && inSight(cell, picture)) {
+        drawnBoxes.push(picture.getBoundingClientRect());
       }
     }
-    const drawn = lines.filter((box) => box.width > 0 && box.height > 0);
-    const middle = (box) => box.top + box.height / 2;
-    return drawn.some((box) =>
-      drawn.some((other) => other.top >= middle(box) && middle(other) > box.bottom),
+    return drawnBoxes.filter((box) => box.width > 0 && box.height > 0);
+  };
+  const middle = (box) => box.top + box.height / 2;
+  const squeezes = (cell) => {
+    const drawn = shownBoxes(cell);
+    const edges = cell.getBoundingClientRect();
+    const spills = drawn.some((box) => box.left < edges.left - 1 || box.right > edges.right + 1);
+    return (
+      spills ||
+      drawn.some((box) =>
+        drawn.some((other) => other.top >= middle(box) && middle(other) > box.bottom),
+      )
     );
   };
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
@@ -183,7 +195,7 @@
         );
       }
     }
-    const squeezed = widest < 256 ? cells.find((cell) => wraps(cell) || spills(cell)) : undefined;
+    const squeezed = widest < 256 ? cells.find(squeezes) : undefined;
     if (squeezed !== undefined) {
       uneven.add(
         `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(squeezed)}"),` +

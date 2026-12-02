@@ -20,6 +20,8 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
+
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
@@ -135,9 +137,11 @@ def test_words_set_as_their_wrappers_contents_are_still_read(tab: Page) -> None:
     """Wrapped words inside a box set as its contents are named.
 
     Such a box draws nothing of its own, so its empty box is not the .sr
-    pixel, and the words it holds are read where they wrap.
+    pixel, and the words it holds are read where they wrap. It cuts what
+    overflows it, so only its being set as its contents keeps it from
+    being taken for .sr.
     """
-    wrapper = f'<span style="display: contents">{WORDS}</span>'
+    wrapper = f'<span style="display: contents; overflow: hidden">{WORDS}</span>'
     cells = "".join(f"<p>{wrapper}</p>" for _ in range(3))
     found = [line for line in probed(tab, grid("repeat(3, 200px)", cells)) if SQUEEZED in line]
     assert len(found) == 1, found
@@ -147,11 +151,40 @@ def test_words_drawn_out_of_a_box_of_no_size_are_still_read(tab: Page) -> None:
     """Wrapped words drawn from a box of no size that lets them show are named.
 
     Only a box that cuts what overflows it hides its words as .sr does.
+    The same box holding one line that fits answers nothing, so the words
+    are named for wrapping, not for leaving a box of no size.
     """
     holder = f'<div style="width: 0; height: 0"><div style="width: 200px">{WORDS}</div></div>'
     cells = "".join(f"<div>{holder}</div>" for _ in range(3))
     found = [line for line in probed(tab, grid("repeat(3, 200px)", cells)) if SQUEEZED in line]
     assert len(found) == 1, found
+    fits = holder.replace(WORDS, f'<span style="font-size: 12px">{LINK}</span>')
+    cells = "".join(f"<div>{fits}</div>" for _ in range(3))
+    assert probed(tab, grid("repeat(3, 200px)", cells)) == []
+
+
+def test_wrapped_words_set_visible_inside_a_hidden_part_are_read(tab: Page) -> None:
+    """Wrapped words set visible inside a part set hidden are named.
+
+    A reader sees them, so they are read by their own visibility, not
+    their holder's.
+    """
+    shown = f'<div style="visibility: hidden"><p style="visibility: visible">{WORDS}</p></div>'
+    cells = "".join(f"<div>{shown}</div>" for _ in range(3))
+    found = [line for line in probed(tab, grid("repeat(3, 200px)", cells)) if SQUEEZED in line]
+    assert len(found) == 1, found
+
+
+def test_words_in_a_panel_shut_to_no_height_are_not_read(tab: Page) -> None:
+    """Cells of one shown line over a panel shut to no height answer nothing.
+
+    The panel cuts its wrapped words away, though it is as wide as its
+    cell, so they are no lines of what the cell shows.
+    """
+    panel = f'<div style="height: 0; overflow: hidden">{WORDS}</div>'
+    card = f'<p style="margin: 0; font-size: 12px">{LINK}</p>{panel}'
+    cells = "".join(f"<div>{card}</div>" for _ in range(3))
+    assert probed(tab, grid("repeat(3, 200px)", cells)) == []
 
 
 def test_one_line_links_over_a_hidden_tip_are_not_squeezed(tab: Page) -> None:
@@ -167,13 +200,52 @@ def test_one_line_links_over_a_hidden_tip_are_not_squeezed(tab: Page) -> None:
     assert len([line for line in probed(tab, shown) if SQUEEZED in line]) == 1
 
 
-def test_one_line_links_beside_a_tall_icon_set_at_the_top_are_not_squeezed(tab: Page) -> None:
+def test_one_line_links_over_a_hidden_tip_wider_than_them_are_not_squeezed(tab: Page) -> None:
+    """Links each on one line, over a hidden tip set out of the flow and wider, answer nothing.
+
+    The tip widens what its link holds, but isn't drawn, so it spills
+    nothing; set visible, its words are drawn past the link's edge and spill.
+    """
+    tip = (
+        '<span style="position: absolute; left: 0; white-space: nowrap; visibility: hidden">'
+        f"{WORDS}</span>"
+    )
+    links = "".join(
+        f'<li style="position: relative"><a href="#a{at}">{LINK}</a>{tip}</li>' for at in range(3)
+    )
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    assert [line for line in probed(tab, row) if SQUEEZED in line] == []
+    shown = row.replace("visibility: hidden", "visibility: visible")
+    assert len([line for line in probed(tab, shown) if SQUEEZED in line]) == 1
+
+
+def test_one_line_links_led_by_a_drawing_with_labels_of_its_own_are_not_squeezed(
+    tab: Page,
+) -> None:
+    """Links each on one line, led by a drawing with a label and a drawing below, answer nothing.
+
+    A drawing is one line of what its cell shows, whatever it draws
+    inside, so neither its label nor the drawing inside it is a line.
+    """
+    inner = '<svg y="60" width="16" height="16"></svg>'
+    icon = f'<svg width="16" height="16" overflow="visible"><text y="60">Night</text>{inner}</svg>'
+    links = "".join(f'<li><a href="#a{at}">{icon}{LINK}</a></li>' for at in range(3))
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    widths = tab_widths(tab, row, "li")
+    assert all(width < SQUEEZE_BELOW for width in widths), widths
+    assert [line for line in probed(tab, row) if SQUEEZED in line] == []
+
+
+@pytest.mark.parametrize("alignment", ["top", "baseline"])
+def test_one_line_links_beside_a_tall_icon_are_not_squeezed(tab: Page, alignment: str) -> None:
     """Links each on one line, led by an icon taller than the line, answer nothing.
 
-    The icon is set top-aligned, so its middle sits below the words' foot;
-    it starts where they do, so it is on their line, not one of its own.
+    Set top-aligned, the icon's middle sits below the words' foot, but it
+    starts where they do; set on the baseline, it starts far above them,
+    but the words' middle sits above its foot. Either way it is on their
+    line, not one of its own.
     """
-    icon = '<svg width="16" height="40" style="vertical-align: top"></svg>'
+    icon = f'<svg width="16" height="40" style="vertical-align: {alignment}"></svg>'
     links = "".join(f'<li><a href="#a{at}">{icon}{LINK}</a></li>' for at in range(3))
     row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
     widths = tab_widths(tab, row, "li")
@@ -211,6 +283,8 @@ def test_a_narrow_picture_over_a_one_line_caption_is_squeezed(tab: Page) -> None
     cells = "".join(f"<div>{card}</div>" for _ in range(2))
     row = grid("repeat(2, 240px)", cells)
     found = [line for line in probed(tab, row) if SQUEEZED in line]
+    heights = list(tab.eval_on_selector_all("main p", "all => all.map(e => e.offsetHeight)"))
+    assert all(height <= 12 * 1.5 + 1 for height in heights), heights
     assert len(found) == 1, found
 
 
