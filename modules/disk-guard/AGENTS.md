@@ -182,6 +182,7 @@ or launchd, and [`home.nix`][2] the account's.
   works in it: a quest at work may come back for what it left, but on one
   laptop those folders held 124 GiB, a quarter of it a week unwritten.
   What such a quest keeps beside its `tmp/`, its labs, clones and runs,
+  dated by the later of its writes and what was last heard opened in it,
   goes the same way after a week, two days once the disk is nearly full
   and twelve hours once it's critically full, but for its handover and a
   folder of GC roots, whose links keep what running programs read. A
@@ -373,10 +374,13 @@ or launchd, and [`home.nix`][2] the account's.
 - **Replaced builds.** The account's guard marks every target's `deps` with
   fanotify and keeps when each artifact was last opened in `uses.json`, since
   under noatime nothing on disk says. It marks each quest's `tmp/` and the
-  folders right in it too, filing what opens there under the entry a survey
-  offers, so a live quest's script a timer runs is dated by its runs, not
-  only its writes. A group per Btrfs subvolume is needed, up to half of what
-  the account may hold (the machine module raises that to 2,048), and
+  folders right in it too, then each quest's own folder and the folders
+  right in it, filing what opens there under the entry a survey offers, so
+  a script a timer runs, or a lab's run from a session elsewhere, is dated
+  by its runs, not only its writes. An open deeper than those folders came
+  through a build's mark, so it dates that build as well. A group per
+  Btrfs subvolume is needed, up to half of what the account may hold (the
+  machine module raises that to 2,048), and
   scratch claims groups only within half of the watch's, so builds keep the
   rest. Quests claim them newest first across every workspaces root, each
   dated by the newest entry right in its `tmp/`, since the folder's own

@@ -127,16 +127,6 @@ pub const LIVE_SURVEY_BUDGET: usize = 1_000_000;
 /// `tmp/`, across all the roots: a root's idle quests come after another
 /// root's quest at work, as they do within one.
 pub fn heard_folders(workspaces: &[PathBuf]) -> Vec<PathBuf> {
-    let folders = |dir: &Path| -> Vec<PathBuf> {
-        let Ok(listing) = fs::read_dir(dir) else {
-            return Vec::new();
-        };
-        listing
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-            .map(|entry| entry.path())
-            .collect()
-    };
     // Newest written first: the groups a watch may claim run out before
     // its marks do, and go in this order, so a quest at work now claims
     // one before a quest left for days. A quest is as new as the newest
@@ -165,6 +155,38 @@ pub fn heard_folders(workspaces: &[PathBuf]) -> Vec<PathBuf> {
     heard
 }
 
+/// The folders whose opens date what quests left beside their `tmp/`
+/// under every one of `workspaces`: each quest's own folder and the
+/// folders right in it but `tmp/`, never through a link. On a disk mounted
+/// without access times, on 2 December, with it nearly full, a lab's
+/// scripts beside a quest's `tmp/`, run by every upload but never written,
+/// went as two days unwritten.
+pub fn heard_beside(workspaces: &[PathBuf]) -> Vec<PathBuf> {
+    let mut heard = Vec::new();
+    for quest in workspaces.iter().flat_map(|root| folders(root)) {
+        heard.extend(
+            folders(&quest)
+                .into_iter()
+                .filter(|dir| !dir.ends_with("tmp")),
+        );
+        heard.push(quest);
+    }
+    heard
+}
+
+/// The folders right in `dir`, never through a link; none when it can't be
+/// listed, as one gone since it was found.
+fn folders(dir: &Path) -> Vec<PathBuf> {
+    let Ok(listing) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    listing
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .collect()
+}
+
 /// When the newest entry right in `tmp/` was written, never through a
 /// link; nothing when it holds none whose time can be read.
 fn newest_entry(tmp: &Path) -> Option<std::time::SystemTime> {
@@ -179,18 +201,43 @@ fn newest_entry(tmp: &Path) -> Option<std::time::SystemTime> {
         .max()
 }
 
-/// The entry of a quest's `tmp/` under `workspaces` that `opened` lies in,
-/// as a survey names it: `<workspaces>/<quest>/tmp/<entry>`. Nothing for a
-/// path in no quest's `tmp/`, or `tmp/` itself.
+/// The entry of a quest's workspace under `workspaces` that `opened` lies
+/// in, as a survey names it: `<workspaces>/<quest>/tmp/<entry>` in its
+/// `tmp/`, and `<workspaces>/<quest>/<entry>` beside it. Nothing for a path
+/// in no quest's workspace, a quest's folder, or its `tmp/` itself.
 pub fn heard_entry(workspaces: &Path, opened: &Path) -> Option<PathBuf> {
     let mut parts = opened.strip_prefix(workspaces).ok()?.components();
-    let quest = parts.next()?;
-    let tmp = parts.next()?;
-    if tmp.as_os_str() != "tmp" {
-        return None;
-    }
+    let quest = workspaces.join(parts.next()?);
     let entry = parts.next()?;
-    Some(workspaces.join(quest).join(tmp).join(entry))
+    if entry.as_os_str() != "tmp" {
+        return Some(quest.join(entry));
+    }
+    Some(quest.join(entry).join(parts.next()?))
+}
+
+/// The scratch entry under any of `workspaces` that an open of `opened`
+/// dates, and whether it dates that entry alone: only an open right in a
+/// folder the scratch marks cover does, as one deeper can only have come
+/// through a build's mark, so it dates that build too.
+pub fn heard_open(workspaces: &[PathBuf], opened: &Path) -> Option<(PathBuf, bool)> {
+    workspaces.iter().find_map(|root| {
+        let entry = heard_entry(root, opened)?;
+        Some((entry, heard_through_scratch(root, opened)))
+    })
+}
+
+/// Whether `opened` lies right in a folder the scratch marks cover: a
+/// quest's own, one right in it, or one right in its `tmp/`.
+fn heard_through_scratch(workspaces: &Path, opened: &Path) -> bool {
+    let Some(Ok(folder)) = opened.parent().map(|dir| dir.strip_prefix(workspaces)) else {
+        return false;
+    };
+    let parts: Vec<_> = folder.components().collect();
+    match parts.as_slice() {
+        [_] | [_, _] => true,
+        [_, tmp, _] => tmp.as_os_str() == "tmp",
+        _ => false,
+    }
 }
 
 /// What a whole walk of a live quest's `tmp/` entry found.

@@ -65,6 +65,7 @@ mod pool;
 mod procargs;
 #[cfg(target_os = "linux")]
 mod procs;
+mod quest_heard;
 mod quest_temp;
 mod reclaim;
 mod replaced;

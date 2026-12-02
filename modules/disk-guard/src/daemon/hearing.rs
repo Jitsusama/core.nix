@@ -185,20 +185,20 @@ impl Guard {
                     for seen in seen {
                         match seen {
                             Seen::Opened(path) => {
-                                let entry = scratch
-                                    .iter()
-                                    .find_map(|root| crate::scratch::heard_entry(root, &path));
-                                if let Some(entry) = &entry {
+                                let heard = crate::scratch::heard_open(&scratch, &path);
+                                if let Some((entry, _)) = &heard {
                                     uses.opened_scratch(entry, now);
                                 }
                                 // Scratch is dated by its entry alone, so a
-                                // busy tmp/ adds no line a file, unless a
-                                // build's folder there was marked too.
+                                // busy quest adds no line a file, unless a
+                                // build's folder there was marked too, or
+                                // the open came through a build's mark.
                                 let built = || {
                                     path.parent()
                                         .is_some_and(|dir| uses.heard.contains_key(dir))
                                 };
-                                if entry.is_none() || built() {
+                                let alone = heard.as_ref().is_some_and(|(_, alone)| *alone);
+                                if !alone || built() {
                                     uses.opened(&path, now);
                                 }
                             }
@@ -361,8 +361,9 @@ impl Guard {
             .collect()
     }
 
-    /// Marks each quest's `tmp/` and the folders right in it, so what a
-    /// timer opens or runs there for seconds a minute dates its entry, as
+    /// Marks each quest's `tmp/` and the folders right in it, then each
+    /// quest's own folder and the folders right in it, so what a timer or
+    /// a lab opens or runs there for seconds a minute dates its entry, as
     /// its writes alone could not. A listing of a few hundred folders, not
     /// a walk, so it journals none. One that can't be marked leaves its
     /// entries dated by their writes, as before.
@@ -376,7 +377,14 @@ impl Guard {
         let mut unmarked = 0_usize;
         let mut why = None;
         let share = crate::opens::Watch::most() / 2;
-        for dir in crate::scratch::heard_folders(&self.scratch_roots()) {
+        let roots = self.scratch_roots();
+        // Beside tmp/ after it: a quest at work keeps all it left there, so
+        // only what an idle quest left needs the date.
+        let beside = crate::scratch::heard_beside(&roots);
+        for dir in crate::scratch::heard_folders(&roots)
+            .into_iter()
+            .chain(beside)
+        {
             // One gone since it was listed has nothing left to date.
             if let Err(error) = watch.watch_within(&dir, share)
                 && dir.is_dir()

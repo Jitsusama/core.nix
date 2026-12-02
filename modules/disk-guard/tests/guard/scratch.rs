@@ -1,6 +1,8 @@
 use disk_guard::clock::Awake;
 use disk_guard::plan::Class;
-use disk_guard::scratch::{Entry, candidate, entries, heard_entry, heard_folders};
+use disk_guard::scratch::{
+    Entry, candidate, entries, heard_beside, heard_entry, heard_folders, heard_open,
+};
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -56,9 +58,17 @@ fn what_is_opened_in_a_quests_tmp_is_filed_under_the_entry_a_survey_offers() {
         Some(lab.clone())
     );
     assert_eq!(heard_entry(workspaces, &lab), Some(lab));
+    assert_eq!(
+        heard_entry(workspaces, &quest.join("relay/on.sh")),
+        Some(quest.join("relay")),
+        "what is opened beside tmp/ isn't filed under its entry there"
+    );
+    assert_eq!(
+        heard_entry(workspaces, &quest.join("lend.sh")),
+        Some(quest.join("lend.sh"))
+    );
     for elsewhere in [
         quest.join("tmp"),
-        quest.join("bin/run.sh"),
         quest.clone(),
         PathBuf::from("/elsewhere/QEST-20200101-ABCDEF/tmp/lab"),
     ] {
@@ -69,6 +79,37 @@ fn what_is_opened_in_a_quests_tmp_is_filed_under_the_entry_a_survey_offers() {
             elsewhere.display()
         );
     }
+}
+
+// A checkout in a quest's workspace holds builds, whose own marks hear
+// opens deep within it; those date the build as well as the scratch entry,
+// and only an open right in a folder the scratch marks cover dates the
+// entry alone.
+#[test]
+fn an_open_deeper_than_the_scratch_marks_reach_dates_a_build_too() {
+    let roots = [PathBuf::from("/other"), PathBuf::from("/workspaces")];
+    let quest = roots[1].join("QEST-20200101-ABCDEF");
+    let cases = [
+        ("lend.sh", "lend.sh", true),
+        ("relay/on.sh", "relay", true),
+        ("tmp/run.sh", "tmp/run.sh", true),
+        ("tmp/lab/run.sh", "tmp/lab", true),
+        ("core.nix/target/debug/guard", "core.nix", false),
+        ("relay/bin/on.sh", "relay", false),
+        ("tmp/lab/bin/run.sh", "tmp/lab", false),
+    ];
+    for (opened, entry, alone) in cases {
+        assert_eq!(
+            heard_open(&roots, &quest.join(opened)),
+            Some((quest.join(entry), alone)),
+            "an open of {opened} wasn't filed under {entry}, dating it {}",
+            if alone { "alone" } else { "and its build" }
+        );
+    }
+    assert_eq!(
+        heard_open(&roots, Path::new("/elsewhere/QEST-20200101-ABCDEF/lend.sh")),
+        None
+    );
 }
 
 // What a link in tmp/ points at is no quest's scratch, so nothing is
@@ -90,6 +131,29 @@ fn a_quests_tmp_and_the_folders_right_in_it_are_heard_never_through_a_link() {
     let mut heard = heard_folders(std::slice::from_ref(&workspaces));
     heard.sort();
     assert_eq!(heard, [tmp.clone(), tmp.join("lab")]);
+}
+
+// A lab's scripts beside tmp/ are run but never written, so the folders
+// holding them are heard too; what a link there points at is no quest's.
+#[test]
+fn a_quests_own_folder_and_the_folders_beside_its_tmp_are_heard_never_through_a_link() {
+    let root = tempfile::tempdir().unwrap();
+    let workspaces = root.path().join("workspaces");
+    let quest = workspaces.join("QEST-20200101-ABCDEF");
+    fs::create_dir_all(quest.join("tmp/lab")).unwrap();
+    fs::create_dir_all(quest.join("relay/deeper")).unwrap();
+    fs::write(quest.join("lend.sh"), "x").unwrap();
+    let elsewhere = root.path().join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, quest.join("pointer")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, workspaces.join("QEST-20200101-LINKED")).unwrap();
+    let mut heard = heard_beside(std::slice::from_ref(&workspaces));
+    heard.sort();
+    assert_eq!(
+        heard,
+        [quest.clone(), quest.join("relay")],
+        "a quest's folder and those beside its tmp/ weren't heard alone"
+    );
 }
 
 // Fanotify groups run out before marks do, and the share goes to folders in

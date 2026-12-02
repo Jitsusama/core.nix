@@ -411,7 +411,7 @@ fn a_quest_a_live_session_works_on_keeps_what_it_left_lately() {
 }
 
 /// Ages a folder and all within it, so none of it counts as written lately.
-fn aged_all(path: &Path, seconds: f64) {
+pub(crate) fn aged_all(path: &Path, seconds: f64) {
     if path.is_dir() && !path.is_symlink() {
         for entry in std::fs::read_dir(path).unwrap() {
             aged_all(&entry.unwrap().path(), seconds);
@@ -706,50 +706,6 @@ fn what_a_live_quest_opens_or_runs_in_its_tmp_is_dated_by_that_as_a_write() {
     assert!(
         matches!(&find(&found, &spent).action, Action::LiveEntry { .. }),
         "a live quest's entry isn't read again before it goes"
-    );
-}
-
-#[test]
-fn what_a_quest_at_work_opens_in_its_tmp_stays_though_long_unwritten() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let quests = dir(&home.join("quests"));
-    let id = "QEST-20200101-HEARDB";
-    file(
-        &quests.join(format!("{id}/README.md")),
-        &format!("---\nid: {id}\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n"),
-    );
-    let workspaces = dir(&home.join("workspaces"));
-    let tmp = dir(&workspaces.join(format!("{id}/tmp")));
-    let heard = tmp.join("splice.sh");
-    let unheard = tmp.join("old.sh");
-    for script in [&heard, &unheard] {
-        file(script, "x");
-        written_ago(script, 8.0 * DAY);
-    }
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
-        workspaces.display(),
-        quests.display()
-    ));
-    let at = now();
-    let mut uses = Uses::default();
-    uses.opened_scratch(&heard, at - HOUR);
-    let ran = BTreeMap::new();
-    let found = surveyed(
-        &config,
-        &[],
-        &|_| false,
-        &ran,
-        &uses,
-        (at, Sizes::default()),
-    )
-    .0;
-    let offered: Vec<_> = found.iter().map(|offer| &offer.candidate.path).collect();
-    assert_eq!(
-        offered,
-        [&unheard],
-        "the script heard run an hour ago was offered"
     );
 }
 
