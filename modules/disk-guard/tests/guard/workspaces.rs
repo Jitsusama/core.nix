@@ -75,11 +75,12 @@ fn a_quest_minted_bare_has_its_workspace_read_too() {
     let (spaces, quests) = (root.path().join("ws"), root.path().join("quests"));
     quest(&quests, "F0BKO3", "status: retired\nupdated: 2026-12-10\n");
     quest(&quests, "Q0BKO3", "status: retired\nupdated: 2026-12-10\n");
-    quest(&quests, "f0bko3", "status: retired\nupdated: 2026-12-10\n");
+    quest(&quests, "g0bko3", "status: retired\nupdated: 2026-12-10\n");
     // Q0BKO3's workspace isn't a directory, and lowercase isn't an id,
-    // though a README says it ended.
+    // though a README says it ended: g0bko3, which no other folder's name
+    // folds to on a disk that ignores case.
     fs::create_dir_all(spaces.join("F0BKO3")).unwrap();
-    fs::create_dir_all(spaces.join("f0bko3")).unwrap();
+    fs::create_dir_all(spaces.join("g0bko3")).unwrap();
     fs::write(spaces.join("Q0BKO3"), "").unwrap();
     let found = find(&spaces, &quests);
     assert_eq!(found.len(), 1, "{found:?}");
