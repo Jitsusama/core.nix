@@ -14,23 +14,36 @@ src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
 - helps: run with `--help --format json`, it answers help/1 under its own
   name on stdout, says nothing on stderr and exits 0, within a few seconds
   and so without starting anything; and `--version` answers one line;
+- usage: its `--help`, as a person reads it, opens with `Usage:` and the
+  line to type (docs/commands.md, Help at Every Level);
 - fits: its `--help`, set in a terminal 60, 80, 100 and 140 columns wide,
   runs no line past the edge, keeps each line's inset when it wraps, never
   parts a figure from its unit across lines, and reads past 80 as at 80;
   and each of its views, what it answers a person from a machine's state,
   is set at those widths from stand-in state, exits 0, and fits as its help
   does, short of reading past 80 as at 80, since a table may use the room;
+- screen: the help of each level that lists commands, set 80 columns wide,
+  is at most 24 lines, a screen, so what's under it is found without
+  scrolling (docs/commands.md, Groups);
 - subcommands: each subcommand its help lists answers help of its own, at
   every depth: `PROG SUB --help --format json` and `PROG help SUB --format
   json` both answer help/1 named `PROG SUB`, with an example and its exits,
   unlike its parent's; `PROG SUB -h` reads unlike its parent's; and a word
   no subcommand answers to is refused with 64 where no name could stand
   (docs/commands.md, Subcommands);
+- bare: each level that lists commands is a group, its help/1 saying so,
+  and typed bare it answers its help on stdout, says nothing on stderr and
+  exits 0, so only a leaf acts (docs/commands.md, Only a Leaf Acts);
+- wrong: a word one letter off a listed subcommand, where no name could
+  stand, is refused with 64 and a try line that is the line put right,
+  never its help (docs/commands.md, A Wrong Word);
 - tables: its source pads no word to a width by hand, as `{:<10}` or
   `{name:>width$}` do, since columns padded so line up only while what's
   in them stays short and never fit the terminal; the kit's tables align
   them and give way to the width. A zero fill, as `{:0<3}`, sets a
-  figure's digits rather than a column, so it's left alone.
+  figure's digits rather than a column, so it's left alone;
+- quick: its `--help` answers within a second, at its best of three runs,
+  so asking what a command does never waits (docs/commands.md, Quick).
 
 A script is a command too: a program a Nix file outside the tests builds
 with writeShellApplication or writeShellScriptBin, named by the wrapper, or
@@ -42,7 +55,8 @@ hand, since the kit is Rust, and agrees when:
 - inks: it spells no escape sequence and sets no colour with tput;
 - helps: run with `--help`, it opens its answer on stdout with its own name,
   says nothing on stderr and exits 0, within a few seconds;
-- fits: its `--help` fits each width as a crate's must.
+- fits: its `--help` fits each width as a crate's must;
+- quick: its `--help` answers as soon as a crate's must.
 
 RUNS is JSON naming, for each command the check is given built, the program
 to run; a command on the kit has to be given, since its help is only proven
@@ -59,7 +73,8 @@ each @NOW@ in it the time it's set, in seconds since the epoch, and each
 says happened a while ago reads that way; @ISO@ and @ISO-N@ say the same
 times in RFC 3339, as a log does. A view may name steps to run first, in
 the same state, as a history is imported before it's read. Every failure is printed before
-the check exits 1, and the last line says how many agree.
+the check exits 1, then the waiting list that would hold what broke, for a
+repository meeting a point new to it, and the last line says how many agree.
 """
 
 import fcntl
@@ -83,11 +98,24 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-POINTS = ("kit", "exits", "inks", "helps", "fits", "subcommands", "tables")
+POINTS = (
+    "kit",
+    "exits",
+    "inks",
+    "helps",
+    "usage",
+    "fits",
+    "screen",
+    "subcommands",
+    "bare",
+    "wrong",
+    "tables",
+    "quick",
+)
 
 # The points a script is held to: the kit is a Rust crate, so it keeps the
 # rest by hand.
-SCRIPT_POINTS = ("exits", "inks", "helps", "fits")
+SCRIPT_POINTS = ("exits", "inks", "helps", "fits", "quick")
 
 # What each point asks of a command that breaks it.
 FIXES = {
@@ -95,9 +123,14 @@ FIXES = {
     "exits": "end it by returning from terminal_kit::main, with a Failure's Exit",
     "inks": "draw it with the kit's Pen, which reads the theme's roles and marks",
     "helps": "declare its help with terminal_kit::Help and give the check its package",
+    "usage": "set its help with the kit's Help, which opens with the line to type",
     "fits": "set its words with the kit's Help and layout, which fit the width",
+    "screen": "put what it lists under fewer words, with Help::group and Help::heading",
     "subcommands": "declare each subcommand with Help::subcommand, its own help in it",
+    "bare": "mark the level with Help::group, and give what it did bare a leaf of its own",
+    "wrong": "declare each subcommand with Help::subcommand, so the kit puts the line right",
     "tables": "set its columns with the kit's layout::table_in, which aligns and fits them",
+    "quick": "answer its help before it reads or starts anything",
 }
 
 # The code a word no command answers to is refused with.
@@ -113,6 +146,7 @@ SCRIPT_FIXES = {
     "inks": "leave colour to a command on the kit, or draw none",
     "helps": "answer --help with its name first, and give the check its package",
     "fits": "set its help in lines of at most 60 cells, each wrap keeping its inset",
+    "quick": "answer --help before it reads or starts anything",
 }
 
 # Every code docs/commands.md's table gives a meaning.
@@ -121,6 +155,25 @@ TABLE = frozenset({0, 1, 64, 65, 66, 69, 70, 75, 77, 78, 130})
 # How long a command may take to answer its help: one that takes longer is
 # doing something, which help never starts.
 HELP_SECONDS = 10
+
+# How long a command may take to answer its help and still read as quick,
+# and how many runs it's given to, since a builder busy with other work
+# slows any one of them.
+QUICK_SECONDS = 1.0
+QUICK_RUNS = 3
+
+# What a help a person reads opens with, before the line to type.
+USAGE_OPENS = "Usage:"
+
+# The lines a screen holds, 80 columns wide: a help that lists commands is
+# found in at a glance only where it fits one.
+SCREEN = 24
+
+# How many of a command's levels a failure names before it counts the rest.
+LEVELS_NAMED = 3
+
+# What opens the line of a failure that says what to type instead.
+TRY = "try "
 
 # The widths a terminal is opened at, from a split beside an editor to a
 # whole wide screen (docs/commands.md, Width and What Gives Way).
@@ -567,6 +620,20 @@ def spelled_breaks(text: str, whose: str) -> dict[str, list[str]]:
     return out
 
 
+def quick(program: str) -> list[str]:
+    """Say how long a command's help takes at its best, where that's too long."""
+    best = float(HELP_SECONDS)
+    for _ in range(QUICK_RUNS):
+        began = time.monotonic()
+        # One that never answers is the helps point's to say.
+        if ran(program, "--help") is None:
+            return []
+        best = min(best, time.monotonic() - began)
+        if best <= QUICK_SECONDS:
+            return []
+    return [f"--help took {best:.1f} s at its best of {QUICK_RUNS} runs, over {QUICK_SECONDS:g}"]
+
+
 def script_broken(command: Command, runs: dict[str, Run]) -> dict[str, list[str]]:
     """Give the points a script breaks, each with what was seen."""
     out = spelled_breaks(command.text or "", "it")
@@ -578,6 +645,9 @@ def script_broken(command: Command, runs: dict[str, Run]) -> dict[str, list[str]
         unfitting = fits(run.program, run.views)
         if unfitting:
             out["fits"] = unfitting
+        slow = quick(run.program)
+        if slow:
+            out["quick"] = slow
     else:
         out["helps"] = ["the check isn't given it to run"]
     return out
@@ -605,6 +675,15 @@ def helps(name: str, program: str) -> list[str]:
     if version is None or version.returncode != 0 or len(version.stdout.splitlines()) != 1:
         wrong.append("--version didn't answer one line")
     return wrong
+
+
+def usage(program: str) -> list[str]:
+    """Say whether a command's help, as a person reads it, opens with the line to type."""
+    said = ran(program, "--help")
+    # One that never answers is the helps point's to say.
+    if said is None or said.stdout.lstrip().startswith(USAGE_OPENS):
+        return []
+    return [f"--help didn't open with {USAGE_OPENS} and the line to type"]
 
 
 def answered(program: str, *args: str) -> dict[str, Any] | None:
@@ -656,16 +735,24 @@ def subcommand(
     return wrong, answer
 
 
-def subcommands(name: str, program: str) -> list[str]:
-    """Say which subcommands answer no help of their own, at every depth."""
+# A level of a command's tree: the words that lead to it, and its help/1.
+Level = tuple[tuple[str, ...], dict[str, Any]]
+
+
+def subcommands(name: str, program: str) -> tuple[list[str], list[Level]]:
+    """Say which subcommands answer no help of their own, and give each level that does."""
     wrong: list[str] = []
+    met: list[Level] = []
 
     def walk(path: tuple[str, ...], parent: dict[str, Any]) -> None:
         words = listed(parent)
         for word in words:
             seen, answer = subcommand(name, program, (*path, word), parent)
             wrong.extend(seen)
-            if answer is not None and len(path) < DEPTH and not answer.get("arguments"):
+            if answer is None:
+                continue
+            met.append(((*path, word), answer))
+            if len(path) < DEPTH and not answer.get("arguments"):
                 walk((*path, word), answer)
         # Where the level takes a name, any word could be one, so only a
         # level without one can refuse a word.
@@ -677,16 +764,77 @@ def subcommands(name: str, program: str) -> list[str]:
 
     root = answered(program, "--help", "--format", "json")
     if root is not None:
+        met.append(((), root))
         walk((), root)
-    return wrong
+    return wrong, met
+
+
+def some(seen: list[str]) -> list[str]:
+    """Give what was seen at the first few levels, and how many more saw the same."""
+    more = len(seen) - LEVELS_NAMED
+    return [*seen[:LEVELS_NAMED], f"and {more} more"] if more > 0 else seen
+
+
+def screen(name: str, program: str, levels: list[Level]) -> list[str]:
+    """Say which levels that list commands set a help longer than a screen."""
+    wrong = []
+    for path, answer in levels:
+        said = ran(program, *path, "--help") if listed(answer) else None
+        lines = len(said.stdout.rstrip("\n").split("\n")) if said is not None else 0
+        if lines > SCREEN:
+            wrong.append(f"{' '.join((name, *path))} --help is {lines} lines, over {SCREEN}")
+    return some(wrong)
+
+
+def bare(name: str, program: str, levels: list[Level]) -> list[str]:
+    """Say which levels that list commands act, or say anything but their help, typed bare."""
+    wrong = []
+    for path, answer in levels:
+        if not listed(answer):
+            continue
+        typed = " ".join((name, *path))
+        # One that isn't a group is never run bare: it would start what it does.
+        if answer.get("group") is not True:
+            wrong.append(f"{typed} lists commands and isn't a group")
+            continue
+        said, helped = ran(program, *path), ran(program, *path, "--help")
+        if said is None or helped is None:
+            wrong.append(f"{typed} typed bare took over {HELP_SECONDS} seconds")
+        elif said.returncode != 0 or said.stderr or said.stdout != helped.stdout:
+            wrong.append(f"{typed} typed bare didn't answer its help alone, ending 0")
+    return some(wrong)
+
+
+def mistyped(name: str, program: str, levels: list[Level]) -> list[str]:
+    """Say which levels refuse a word one letter off a subcommand without the line put right."""
+    wrong = []
+    for path, answer in levels:
+        words = listed(answer)
+        # Where the level takes a name, any word could be one.
+        if not words or answer.get("arguments"):
+            continue
+        said = ran(program, *path, f"{words[0]}x")
+        lines = [line.strip() for line in said.stderr.splitlines()] if said is not None else []
+        tries = [line.removeprefix(TRY).split() for line in lines if line.startswith(TRY)]
+        put_right = any(words[0] in line and line[-1] != "--help" for line in tries)
+        if said is None or said.returncode != USAGE or not put_right:
+            typed = " ".join((name, *path, f"{words[0]}x"))
+            wrong.append(f"{typed} wasn't refused with {USAGE} and the line put right")
+    return some(wrong)
 
 
 def run_breaks(name: str, run: Run) -> dict[str, list[str]]:
     """Give the points a command breaks when it's run, each with what was seen."""
+    lost, levels = subcommands(name, run.program)
     out = {
         "helps": helps(name, run.program),
+        "usage": usage(run.program),
         "fits": fits(run.program, run.views),
-        "subcommands": subcommands(name, run.program),
+        "screen": screen(name, run.program, levels),
+        "subcommands": lost,
+        "bare": bare(name, run.program, levels),
+        "wrong": mistyped(name, run.program, levels),
+        "quick": quick(run.program),
     }
     return {point: seen for point, seen in out.items() if seen}
 
@@ -718,6 +866,21 @@ def broken(command: Command, runs: dict[str, Run]) -> dict[str, list[str]]:
     return out
 
 
+def would_wait(broke: dict[str, list[str]], waiting: dict[str, list[str]]) -> list[str]:
+    """Give the waiting list that would hold every point broken, where any is unlisted.
+
+    A repository built on core meets a point new to it when it takes a newer
+    core, and the commands that broke the point before the rule are its to
+    list, so the whole list is said once rather than worked out by hand.
+    """
+    unlisted = {
+        name: points for name, points in broke.items() if set(points) - set(waiting.get(name, []))
+    }
+    if not unlisted:
+        return []
+    return [f"Each waiting on all it breaks, these would be listed as: {json.dumps(unlisted)}"]
+
+
 def judged(
     found: list[Command], runs: dict[str, Run], waiting: dict[str, list[str]], tree: Path
 ) -> tuple[list[str], int]:
@@ -725,8 +888,10 @@ def judged(
     out = []
     agree = 0
     names = {command.name for command in found}
+    broke: dict[str, list[str]] = {}
     for command in found:
         breaks = broken(command, runs)
+        broke[command.name] = sorted(breaks, key=POINTS.index)
         waits = set(waiting.get(command.name, []))
         where = (command.manifest if command.is_script else command.manifest.parent).relative_to(
             tree
@@ -758,6 +923,7 @@ def judged(
         unknown = sorted(set(points) - set(POINTS))
         if unknown:
             out.append(f"{name} waits on {', '.join(unknown)}, which no point is called.")
+    out.extend(would_wait(broke, waiting))
     return out, agree
 
 
