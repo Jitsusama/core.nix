@@ -43,7 +43,9 @@ differ, his wins, and the rule says so.
 
 Each rule has what a command of ours printed on the night he said it, and
 what the rule asks instead. Machine names in them are made up; line counts,
-sizes and timings are as measured.
+sizes and timings are as measured. A Before stays as he saw it that night,
+though some are put right since, as omni's help is, which now lists every
+noun.
 
 ### Only a Leaf Acts
 
@@ -57,7 +59,14 @@ has a leaf of its own, `status`.
 - **A bare run a program reads keeps its answer until every reader types
   the leaf.** `system` reads `repos --json` and `net --json` today. The
   `status` leaf lands first, each reader moves to it, and the bare run
-  turns to help last, each change naming the readers it moves.
+  turns to help last, each change naming the readers it moves. The last
+  one moves the check's view of the bare run to the leaf, so the view
+  still proves an answer rather than passing on help.
+- **A bare run asked for a machine's form is never help.** Typed bare with
+  `--json`, or a `--format` other than text, a command with words under it
+  is refused with 64, naming its help. A reader that was missed then fails
+  loudly rather than taking help for a record. Help itself is still asked
+  in a machine's form, as `--help --format json`.
 
 Before, 209 lines and 19 KB in up to 2.8 s, two of its lines 2,002 and
 1,183 characters long, cut here at 80:
@@ -70,7 +79,7 @@ system · read on desk
 ✕ mycelium  bad    the link to cloud-7, cloud-8, cloud-9, cloud-10, cloud-11, cl
 ```
 
-After, 24 lines at once, and `omni status` for how things stand:
+After, 25 lines at once, and `omni status` for how things stand:
 
 ```text
 $ omni
@@ -94,6 +103,7 @@ Global Options:
       --json           Print JSON instead of text
       --format FORMAT  Print as text, json or jsonl (default text)
       --color WHEN     Colour the output: auto, always or never (default auto)
+  -v, --verbose        Say more, as a failure's causes
   -h, --help           Show help
       --version        Show the version
 
@@ -118,9 +128,14 @@ what can be done to it, as `ip link show` and `docker container ls` read.
   typed, never implied by the noun alone, which is where his rule and
   Heroku's guide differ.
 - **One word, one thing**, across a whole tree, so a typo has one answer.
-- **What was typed before keeps working**, unlisted, so no script breaks.
-  The one exception is a bare run, which [Only a Leaf Acts][leaf] turns to
-  help once its readers have moved.
+- **What was typed before keeps working**, unlisted, so no script breaks,
+  with two exceptions. A bare run is turned to help by
+  [Only a Leaf Acts][leaf] once its readers have moved. And the word after
+  a noun is only ever read as an action, never as a name, so a name someone
+  else chose, as a device's on the network is, can't run one.
+  `eero device Pixel` shows a device today; it's refused once `device`
+  takes actions, in the change that names its readers, and a device called
+  `list` is reached as `eero device show list`.
 
 Before, `mycelium --help` listed 43 commands in one run of 88 lines, and
 `omni --help` named six parts and none of the 46 nouns under them:
@@ -171,21 +186,24 @@ and `help` with the same layout, docker's, in this order:
 3. `Commands:`, then `Groups:` or headings that name what each set holds, a
    line each, in Sentence case with no full stop: the word, then what it
    does.
-4. `Examples:`, lines that run as written, where the usage line isn't enough.
+4. `Examples:`, lines that run as written. A leaf has at least one; a level
+   that lists commands has them where its lines don't say enough.
 5. `Options:`, the command's own, then at the root `Global Options:`, the
    ones every command takes. "global options and command specific options
    are useful."
 6. One closing line naming the next help to run.
 
-- **One screen:** 24 lines of 80 columns for any level that lists commands.
-  One that outgrows it sheds its examples first, then is split into groups.
-  A leaf's help may run longer, never wider.
+- **One screen:** 24 lines of 80 columns for any level that lists commands,
+  and 32 for the root, which alone carries the global options. One that
+  outgrows it sheds its examples first, then sets its commands under groups
+  of its own. A leaf's help may run longer, never wider.
 - **An option's words say what it does**, as a sentence would: "Print JSON
   instead of text", "Show help". A value is a capital word, and its choices
   and its default are in the words.
-- **Global options are taken wherever they stand**, before the leaf or
-  after it, as kubectl's are. Help lists them once, at the root, and a
-  leaf's help closes by naming the root's.
+- **Global options are taken wherever they stand before a `--`**, ahead of
+  the leaf or after it, as kubectl's are; what follows a `--` is the
+  leaf's own. Help lists them once, at the root, and a leaf's help closes
+  by naming the root's.
 - **Exit codes leave the text**, and stay in `--help --format json` for
   scripts. A person reads what went wrong in a failure's own three lines,
   and looks a code up in [Exit Codes](#exit-codes)' table.
@@ -248,7 +266,7 @@ of JSON on two lines:
   cloud-7 code           not read from here
 ```
 
-After:
+After, set here without the mark and colour a terminal gives each state:
 
 ```text
 $ omni solum machine list
@@ -261,16 +279,20 @@ laptop   ready        1     2         48           177
 
 ### A Run
 
-A command that does something says each thing as it's done, in a plain
-line on stderr, and closes with one line summing up, as ping does. The
-closing line is the answer, so it goes to stdout. A step that fails ends
-the run with a failure in its three parts; the closing line still counts
-what was done and what failed, and the exit is the failure's. One that
-changes more than one thing says what it will change before it does, as
-terraform does: `--dry-run` prints that and stops.
+A command that does something says each thing as it's done, a line each,
+and closes with one line summing up, as ping does. Every line of it, the
+closing one too, goes to stderr, where [The Convention](#the-convention)
+puts what's said on the way and what changed; stdout stays for an answer
+that was asked for, as the record `--json` gives. On a terminal each line
+wears the mark [Colour and Marks](#colour-and-marks) gives it. A step that
+fails ends the run with a failure in its three parts; the closing line
+still counts what was done, what failed and what was left untried, so he
+knows what to run again, and the exit is the failure's. One that changes
+more than one thing says what it will change before it does, as terraform
+does: `--dry-run` prints that and stops.
 
 Before, `cadence axes` and bare `spend-watch` each said nothing for 45 s.
-After:
+After, as it reads through a pipe:
 
 ```text
 $ omni solum machine update
@@ -291,9 +313,15 @@ starts, with exit 64, in the three parts every failure has: his own word
 and where it was read, the nearest word there is or else the words there
 are, and the corrected line to run. Only a word help lists is offered as
 nearest. It's looked for at that level first, then through the whole
-tree; with none near, the last line is the help to run. Where a command's
-words may be private, as the name of a password's entry is, the refusal
-says neither the word nor what followed it.
+tree; with none near, the last line is the help to run.
+
+The corrected line says back what he typed, each word quoted so that a
+shell pasting it runs nothing more. So a command whose words may be
+private, as a password's entry or a reason given to an option is, is marked
+so, and its refusal says back nothing that was typed: not the word, not a
+name before it, not what followed it, not an option's value. The nearest
+word is still offered, being the command's own, and the corrected line
+stops at it, with a name given as what it's called, as `ENTRY`.
 
 Before, the nearest wasn't offered, and an option's refusal, its first
 line cut here, named a command he hadn't typed; `repos frobnicate` took
@@ -330,8 +358,10 @@ Any word help lists may be cut short while it stays the only listed word
 it begins, as `ip a` is `ip address`. A whole word always wins, listed or
 not, so `show` is never read as a cut of `shows`. A cut that fits several
 is refused, naming each. Only the tree's words are cut, never an option or
-a name, and a script or a page spells every word whole, since a new
-command can end a cut's fit and a renamed one can move it.
+a name. A cut is for a person at a terminal: where stdin isn't one it's
+refused, naming the whole word, so no script or agent comes to depend on a
+cut that a new command can end or a renamed one can move. A page spells
+every word whole too.
 
 Before:
 
@@ -353,16 +383,21 @@ $ omni s
 
 ### Tab
 
-"tab completion is vital." Every command has a `completion` leaf that takes
-the shell's name, as kubectl's does: `omni completion zsh` prints its zsh
-completion, which its module installs. It's written from the same
+"tab completion is vital." Every command with words under it has a
+`completion` leaf that takes the shell's name, as kubectl's does:
+`omni completion zsh` prints its zsh completion, which its module installs.
+A command that is its own leaf gains no word: its completion is written as
+it's built, and installed the same way. Either is written from the
 declaration its help is, so the two can't differ.
 
 - **Words and options come from the declaration**, each with its meaning.
   They read no state, so they're offered within 100 ms.
 - **A value is asked of the command**: a machine, a session, a device. It
-  answers from what it holds within a second, or offers nothing, and what
-  it offers is plain words, quoted for the shell.
+  answers from what it holds within a second, or offers nothing. It gives
+  one value a line, leaving out any that holds a control character, and
+  the script never evaluates one: each goes to the shell's own completing
+  function, which quotes it as it's put on the line, as zsh's `compadd`
+  does, or is quoted by the script where the shell's doesn't, as in bash.
 
 Before, omni had none, and `omni completion` was refused. After:
 
@@ -403,10 +438,13 @@ is a line naming what it counts.
 "it needs to be light and quick." Help, a refusal and Tab's words read no
 state, so on his machine they answer within 100 ms. A `status` leaf answers
 within a second on his machine at rest, and names a source that's late
-rather than wait for it. Any other leaf answers within a second, or says
-within 100 ms what it's waiting on. A shared builder is slower than his
-machine, so the bar a check can hold there is a second for help, at its
-best of three.
+rather than wait for it, with what that source last gave and how old it is
+where one is kept. A source too slow ever to answer inside the second is
+read on its own time, by a daemon or a timer that keeps its last answer,
+since a run that ended it each time would never hear from it. Any other
+leaf answers within a second, or says within 100 ms what it's waiting on.
+A shared builder is slower than his machine, so the bar a check can hold
+there is a second for help, at its best of three.
 
 Before, bare `system` took 23 s, bare `repos` 12 s and bare `omni` up to
 2.8 s. After, each is help, at once, and the `status` leaf under each keeps
@@ -418,30 +456,41 @@ The rules were written on 2 December 2026, ahead of the commands, so the
 sections below still say what the kit and omni do. These are the passages a
 rule overrides, each rewritten in the change that makes its rule true:
 
-- [Help](#help): its layout, its examples first and its EXIT group, by
-  [Help at Every Level][helps];
+- [Help](#help): its layout, its examples first and its EXIT group, and a
+  bare command showing what's true now, by [Help at Every Level][helps]
+  and [Only a Leaf Acts][leaf];
 - [Subcommands](#subcommands): a thing spelt as a plural that lists when
   typed bare, by [Groups][groups] and [Only a Leaf Acts][leaf];
 - [One Command](#one-command): omni's bare run, and what a bare part or
-  noun does, by [Only a Leaf Acts][leaf];
+  noun does, by [Only a Leaf Acts][leaf]; a noun that shares its part's
+  name, and one two parts hold, by [Groups][groups]' one word, one thing;
+  and omni becoming the command it runs before a leaf's option is read, so
+  that the command refuses it under its own name, by [A Wrong Word][wrong];
 - [Exit Codes](#exit-codes): a command listing its codes in its help's
   EXIT group, by [Help at Every Level][helps];
 - [How It Reads](#how-it-reads): the Label row's headings in capitals,
   USAGE and EXAMPLES, by [Help at Every Level][helps]. A column's label
-  stays in capitals.
+  stays in capitals;
+- [When a Command Doesn't Agree Yet](#when-a-command-doesnt-agree-yet):
+  the check's `helps` and `subcommands` points asking an example at every
+  level, by [Help at Every Level][helps], which asks one of a leaf alone.
 
 Until then a new command is built on the kit as it draws today, and keeps
 the check's points from its first commit. By itself, now, it keeps the
 rules that ask nothing of the kit: [Only a Leaf Acts][leaf],
-[Groups][groups], [Lists][lists], [A Run][run],
-[Every Line Is an Answer](#every-line-is-an-answer) and [Quick](#quick).
+[Groups][groups] but for its headings in help, [Lists][lists],
+[A Run][run], [Every Line Is an Answer](#every-line-is-an-answer) and
+[Quick](#quick). No check holds those six yet, so they're held at review:
+a change that adds a command says how it keeps each.
 [Help at Every Level][helps], [A Wrong Word][wrong], [Short Words][short]
 and [Tab][tab] reach it in the change that teaches the kit each.
 
 The `commands-agree` check holds
 [the points it lists](#when-a-command-doesnt-agree-yet) and none of the
-rules yet. Each rule joins the check as the kit learns it. The commands
-that break it then go on [the waiting list][waiting] by name, once, in
+rules yet. A rule joins the check, as a point, where a command's own run
+can show it kept, and stays at review where only a reader can judge it, as
+[Every Line Is an Answer](#every-line-is-an-answer) does. The commands
+that break a new point go on [the waiting list][waiting] by name, once, in
 that change, and after it the list only shrinks. When every rule is held
 and every passage rewritten, this section goes.
 
@@ -839,7 +888,8 @@ EXIT
 This is how the kit's commands spell a thing today. [Groups][groups]
 replaces it: a thing is a singular noun and what's done to it is the word
 after, so `eero devices` becomes `eero device list`, and today's spelling
-stays as one a caller still types.
+stays as one a caller still types, but for the singular followed by a
+name, which [Groups][groups] ends.
 
 A command with subcommands answers help for each alone, at every depth:
 `eero devices --help`, `eero devices -h` and `eero help devices` all give
@@ -1172,7 +1222,10 @@ Commands written before this page wait in
 it still breaks. The list only shrinks: a command that keeps a point takes
 it off, and a new command keeps every point from its first commit. A point
 that joins the check lists the commands that break it once, in the change
-that adds it, and shrinks from there.
+that adds it, and shrinks from there. A repository built on core meets a
+new point when it takes that core: its own check fails then on its
+commands that break it, and they go on its own waiting list in the change
+that takes the core.
 
 [design]: design.md
 [leaf]: #only-a-leaf-acts
