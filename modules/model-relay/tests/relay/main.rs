@@ -2727,8 +2727,8 @@ async fn a_body_pi_leaves_unfinished_is_counted_as_a_cancel() {
     let said = relay.said();
     assert!(
         said.contains(
-            "1 asked, 0 refused, 0 failed, 0 of them reset or left out; 0 reset or left out and \
-             sent again; pi cancelled 1"
+            "1 asked, 0 refused, 0 failed, 0 of them reset or left out; 0 reset, left out or \
+             lost and sent again; pi cancelled 1"
         ),
         "a body pi left unfinished wasn't counted as its cancel: {said}"
     );
