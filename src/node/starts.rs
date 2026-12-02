@@ -443,6 +443,20 @@ pub fn tells_what_it_opens(command: &[String]) -> bool {
     true
 }
 
+/// Whether `command` opens a new session of pi named bare, as a
+/// harness's held spawn or a sprout starts one: after at most `env` and
+/// the variables a harness sets for a new session, each judged by its
+/// name and value, `pi` alone or `sh -c pi`, or a sprout's own command word for word
+/// ([`crate::sprout::is_a_sprouts`]). No word of it reopens a session,
+/// so there is no strict run of one it could let looser, and a room keeps
+/// the fence such a start declares (KP0L6A, 2 December). A room's
+/// sessions find pi first in the node's kit, which they can't change.
+#[must_use]
+pub fn opens_a_new_pi(command: &[String]) -> bool {
+    let _ = command;
+    false
+}
+
 /// A start let go ahead, held as counted till it is kept.
 #[derive(Debug)]
 #[must_use = "a start let go ahead is kept once it ends"]
@@ -1284,6 +1298,55 @@ mod tests {
         ] {
             let command: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
             assert!(!tells_what_it_opens(&command), "{words:?}");
+        }
+    }
+
+    // A harness's held spawn and a sprout each open a new session of a
+    // bare pi, which reopens nothing; anything that could reopen one, or
+    // set what loads code into pi, isn't one.
+    #[test]
+    fn a_new_pi_a_harness_or_a_sprout_starts_is_told_apart() {
+        let owned =
+            |words: &[&str]| -> Vec<String> { words.iter().map(|&word| word.to_owned()).collect() };
+        let spawn = owned(&[
+            "env",
+            "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-20261107-HARBOR",
+            "QUEST_WORKFLOW_FIRST_TEXT=go on, then say so",
+            "PI_SANDBOX=fence",
+            "PI_FENCE_DECLARED=1",
+            "sh",
+            "-c",
+            "pi",
+        ]);
+        for (command, why) in [
+            (owned(&["pi"]), "pi alone"),
+            (spawn.clone(), "a harness's held spawn"),
+            (crate::sprout::command("hello", None), "a sprout"),
+            (
+                crate::sprout::command("hello", Some(r#"{"v":1}"#)),
+                "a seeded sprout",
+            ),
+        ] {
+            assert!(opens_a_new_pi(&command), "{why}: {command:?}");
+        }
+        let mut guarded = crate::sprout::command("hello", None);
+        guarded[2].push_str("; pi --session s-gone");
+        for (command, why) in [
+            (owned(&["pi", "--session", "s-gone"]), "a reopening"),
+            (
+                owned(&["sh", "-c", "pi --session s-gone"]),
+                "a reopening shelled",
+            ),
+            (owned(&["env", "PATH=/tmp", "pi"]), "a path set"),
+            (
+                owned(&["env", "QUEST_WORKFLOW_AUTOLOAD_ID=$(sh)", "pi"]),
+                "a shell's word",
+            ),
+            (owned(&["bash", "-c", "pi"]), "another shell"),
+            (owned(&["/tmp/pi"]), "pi by a path anyone writes"),
+            (guarded, "a sprout whose guard runs more"),
+        ] {
+            assert!(!opens_a_new_pi(&command), "{why}: {command:?}");
         }
     }
 

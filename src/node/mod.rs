@@ -34876,6 +34876,42 @@ esac
             .expect("this machine's declaration is written");
     }
 
+    // The person's sprout to the cloud, and a harness's held spawn, each
+    // open a new session of a bare pi, as a room's kit finds it: over a
+    // proven link, the room keeps the agent fence each declares, rather
+    // than starting it strict for a command it couldn't tell.
+    #[tokio::test]
+    async fn a_room_keeps_the_agent_fence_a_new_pi_relayed_to_it_declares() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        let sprout = Start {
+            command: crate::sprout::command("hello", None),
+            ..fenced.clone()
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, sprout.clone()).await,
+            Some("FENCED=fence"),
+            "a sprout over a proven link, in the agent fence"
+        );
+        assert_eq!(
+            fenced_as(&link, &given, false, sprout).await,
+            Some("FENCED=strict"),
+            "over one no key proved, strict"
+        );
+        let spawn = Start {
+            command: ["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "sh", "-c", "pi"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..fenced
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, spawn).await,
+            Some("FENCED=fence"),
+            "a held spawn over a proven link, in the agent fence"
+        );
+    }
+
     // ISXEG8's ruling of 27 November [4b97ff55], (c): a room whose agent
     // fence opens no forge and no secret of the person's takes the fence
     // a start relayed over a link its key proved declares, never looser
