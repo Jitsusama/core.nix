@@ -3649,7 +3649,7 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
          held=; for caller in $(ls \"$claims\" 2>/dev/null); do \
          if kill -0 \"$caller\" 2>/dev/null; then held=1; else rm -f \"$claims/$caller\"; fi; \
          done; if [ -n \"$held\" ]; then gone=0; else gone=$((gone + 1)); fi; done; \
-         {unnamed}rmdir \"$claims\" 2>/dev/null; kill -TERM 0) \
+         {unnamed}rmdir \"$claims\" 2>/dev/null; {SESSION_ENDED} kill -TERM 0) \
          </dev/null >/dev/null 2>&1 & \
          {ROOM_SAID} saying=$!; \
          nix_offload_given() {{ kill $saying 2>/dev/null; {unnamed}rm -f \"$claims/$PPID\"; rmdir \"$claims\" 2>/dev/null; }}; \
@@ -3793,6 +3793,16 @@ fn in_one_of_turns(command: &str, at_once: u32) -> String {
          own bounds them\" >&2; fi; {command}"
     )
 }
+
+/// What `far`'s watch ends beside its shell's group, where that shell leads
+/// a session of its own, as sshd starts it: the whole session, so a command
+/// that put itself in a group of its own, as coreutils' timeout does, ends
+/// with its run. On 2 December a home zone's `nix flake check` under
+/// `timeout` went on past its gate's caller on a lent builder, seen 66
+/// minutes in and holding 16.7 GB. A shell leading no session, as in a
+/// test, and a Mac, which has no /proc, keep to the group.
+const SESSION_ENDED: &str = "[ \"$(cut -d' ' -f6 /proc/$$/stat 2>/dev/null)\" = \"$$\" ] \
+     && pkill -TERM -s $$ 2>/dev/null;";
 
 /// What a run sent far says every `NIX_OFFLOAD_ROOM_EVERY` seconds, 300 by
 /// default, while its builder runs as many builds as it runs at once, so a
@@ -8537,6 +8547,41 @@ mod tests {
             "the run outlived its caller"
         );
         assert!(cleaned.exists(), "it cleaned up as it ended");
+    }
+
+    #[test]
+    fn a_run_ends_what_left_its_group_once_its_caller_is_gone() {
+        // The run leads a session of its own, as sshd starts it, and its
+        // command moves itself to a group of its own, as coreutils'
+        // timeout does. The run's output closes only once that command
+        // has ended too.
+        let folder = tempfile::tempdir().unwrap();
+        let run = far("echo started; timeout 120 sleep 120");
+        let mut caller = Command::new("sh")
+            .args(["-c", "setsid sh -c \"$1\" & read -r line", "caller", &run])
+            .env("TMPDIR", folder.path())
+            .env("NIX_OFFLOAD_GRACE", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let mut said = BufReader::new(caller.stdout.take().unwrap());
+        let mut line = String::new();
+        said.read_line(&mut line).unwrap();
+        assert_eq!(line, "started\n");
+        drop(caller.stdin.take());
+        caller.wait().unwrap();
+        let (ended, closed) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut rest = String::new();
+            let _ = std::io::Read::read_to_string(&mut said, &mut rest);
+            let _ = ended.send(());
+        });
+        assert!(
+            closed.recv_timeout(Duration::from_secs(30)).is_ok(),
+            "a command in a group of its own outlived its run's caller"
+        );
     }
 
     /// A caller standing in for an ssh session: it starts `run` in a
