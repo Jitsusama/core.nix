@@ -278,3 +278,89 @@ fn a_holder_outlives_the_hangup_of_the_terminal_it_was_started_from() {
         .expect("the window types");
     sees(&mut window, "got again");
 }
+
+/// A holder told to start `program` exactly in `folder`, as a node starts
+/// a lane a session sprouted, run as a machine whose runtime folder is
+/// under `home`.
+fn held_exactly(home: &Path, folder: &Path, program: &str) -> Command {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let mut holder = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    holder
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
+        .args([
+            "--realm",
+            "harbour",
+            "holder",
+            "--id",
+            "exactly1",
+            "--exactly",
+        ])
+        .arg("--folder")
+        .arg(folder)
+        .args(["--", "sh", "-c", program])
+        .stdin(Stdio::null());
+    holder
+}
+
+// The node judges the folder a session sprouts a lane in, and the holder
+// enters it after: a link put where that folder was in between, by the
+// session that writes its tree, leads into another's, so it's refused
+// rather than followed (ISXEG8, a sprout's third must).
+#[test]
+fn a_holder_told_to_start_exactly_refuses_a_folder_that_leads_elsewhere() {
+    let home = tempfile::tempdir().expect("a temporary home");
+    let home = fs::canonicalize(home.path()).expect("the home is there");
+    let elsewhere = home.join("elsewhere");
+    fs::create_dir(&elsewhere).expect("another's tree");
+    let judged = home.join("judged");
+    std::os::unix::fs::symlink(&elsewhere, &judged).expect("a link where the folder was");
+    let program = "pwd -P > here; read nothing";
+
+    let refused = held_exactly(&home, &judged, program)
+        .output()
+        .expect("the holder runs");
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert!(!refused.status.success(), "nothing is held: {said}");
+    assert!(
+        said.contains("isn't where it was judged"),
+        "the holder says why: {said}"
+    );
+    assert!(
+        !elsewhere.join("here").exists(),
+        "nothing ran where the link led"
+    );
+
+    let mut holder = held_exactly(&home, &elsewhere, program)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the holder starts");
+    let mut said = String::new();
+    BufReader::new(holder.stdout.take().expect("its standard output"))
+        .read_line(&mut said)
+        .expect("the holder says how it went");
+    let _holder = Running(holder);
+    assert_eq!(said.trim(), "held", "a folder as it was judged is held");
+    let here = elsewhere.join("here");
+    let begun = Instant::now();
+    let mut ran = String::new();
+    while !ran.ends_with('\n') {
+        assert!(
+            begun.elapsed() < PATIENCE,
+            "its program never said where it ran"
+        );
+        ran = fs::read_to_string(&here).unwrap_or_default();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(
+        Path::new(ran.trim()),
+        elsewhere,
+        "its program begins where it was judged to"
+    );
+}
