@@ -8,7 +8,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::measures::{Class, Measure, count, rounds};
+use super::measures::{Class, Measure, count, rounds, wear};
 use crate::DAY;
 
 /// The measure's key, from one hour to the next.
@@ -50,10 +50,16 @@ pub struct Hour {
 const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 
 /// This hour's count at `now`, in seconds, of `measures`, this one left
-/// out, since it can't count itself.
+/// out, since it can't count itself, and a worn drive left out, since it
+/// stays red until it's replaced and would keep the count from ever
+/// reaching none.
 #[must_use]
 pub fn hour(measures: &[Measure], now: i64) -> Hour {
-    let others = || measures.iter().filter(|m| m.key != KEY);
+    let others = || {
+        measures
+            .iter()
+            .filter(|m| m.key != KEY && m.key != wear::WORN)
+    };
     Hour {
         at: now,
         red: others().filter(|m| m.past().is_some()).count(),
@@ -275,6 +281,11 @@ mod tests {
         let mut unjudged = past("c");
         unjudged.target = None;
         let fruitless = past(&format!("{}core.nix#1", rounds::FRUITLESS));
+        assert_eq!(
+            hour(&[past(wear::WORN)], NOW).red,
+            0,
+            "a worn drive, red until it's replaced, counted as a red line to fall"
+        );
         let measures = [past("a"), past("b"), past(KEY), unjudged, fruitless];
         let this = hour(&measures, NOW);
         assert_eq!(

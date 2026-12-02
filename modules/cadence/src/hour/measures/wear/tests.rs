@@ -164,15 +164,40 @@ fn two_built_in_drives() -> String {
     .to_string()
 }
 
-#[test]
-fn a_drive_behind_a_port_the_kernel_calls_removable_isnt_the_machines() {
+/// The enclosure's bridge under its port, below the kernel's devices.
+const BRIDGE: &str = "devices/pci0000:00/0000:00:07.0/0000:05:00.0";
+
+/// A kernel's devices under a scratch folder holding the machine's own
+/// drive, `nvme0n1`, under a fixed port.
+fn the_machines_devices() -> tempfile::TempDir {
     let sys = tempfile::tempdir().expect("a scratch folder");
-    let sys = sys.path();
     a_block_device(
-        sys,
+        sys.path(),
         "nvme0n1",
         "pci0000:00/0000:00:06.0/0000:01:00.0/nvme/nvme0",
     );
+    sys
+}
+
+/// The serials of the drives read as the machine's, with `sys`'s devices.
+fn serials(sys: &Path) -> Vec<String> {
+    controllers_in(&two_built_in_drives(), sys)
+        .expect("the objects read")
+        .into_iter()
+        .map(|(_, serial, _)| serial)
+        .collect()
+}
+
+/// The enclosure's bridge said removable, as a Thunderbolt enclosure's is.
+fn the_bridge_removable(sys: &Path) {
+    fs::write(sys.join(BRIDGE).join("removable"), "removable\n")
+        .expect("the enclosure's bridge removable");
+}
+
+#[test]
+fn a_drive_behind_a_port_the_kernel_calls_removable_isnt_the_machines() {
+    let devices = the_machines_devices();
+    let sys = devices.path();
     let port = sys.join("devices/pci0000:00/0000:00:07.0");
     a_block_device(
         sys,
@@ -180,23 +205,12 @@ fn a_drive_behind_a_port_the_kernel_calls_removable_isnt_the_machines() {
         "pci0000:00/0000:00:07.0/0000:05:00.0/0000:06:00.0/nvme/nvme1",
     );
     fs::write(port.join("removable"), "fixed\n").expect("the port fixed");
-    let serials = |sys: &Path| -> Vec<String> {
-        controllers_in(&two_built_in_drives(), sys)
-            .expect("the objects read")
-            .into_iter()
-            .map(|(_, serial, _)| serial)
-            .collect()
-    };
     assert_eq!(
         serials(sys),
         ["SERIAL-ENCLOSED", SERIAL],
         "a drive behind a port the kernel calls fixed was left out"
     );
-    fs::write(
-        sys.join("devices/pci0000:00/0000:00:07.0/0000:05:00.0/removable"),
-        "removable\n",
-    )
-    .expect("the enclosure's bridge removable");
+    the_bridge_removable(sys);
     assert_eq!(
         serials(sys),
         [SERIAL],
@@ -207,6 +221,34 @@ fn a_drive_behind_a_port_the_kernel_calls_removable_isnt_the_machines() {
         serials(&sys.join("nowhere")),
         ["SERIAL-ENCLOSED", SERIAL],
         "with no kernel devices to read, a drive was left out"
+    );
+}
+
+/// Under NVMe's own multipath the namespace sits in its subsystem's virtual
+/// folder, with only a link there to the controller under the port.
+#[test]
+fn a_multipath_namespace_behind_a_removable_port_isnt_the_machines() {
+    let devices = the_machines_devices();
+    let sys = devices.path();
+    a_block_device(sys, "nvme1n1", "virtual/nvme-subsystem/nvme-subsys1");
+    let controller = sys.join(BRIDGE).join("0000:06:00.0/nvme/nvme1");
+    fs::create_dir_all(&controller).expect("the enclosure's controller");
+    std::os::unix::fs::symlink(
+        &controller,
+        sys.join("devices/virtual/nvme-subsystem/nvme-subsys1/nvme1"),
+    )
+    .expect("the subsystem names its controller");
+    assert_eq!(
+        serials(sys),
+        ["SERIAL-ENCLOSED", SERIAL],
+        "a multipath drive with no removable port above its controller was left out"
+    );
+    the_bridge_removable(sys);
+    assert_eq!(
+        serials(sys),
+        [SERIAL],
+        "a multipath drive whose controller is behind a removable port was read as \
+         the machine's"
     );
 }
 

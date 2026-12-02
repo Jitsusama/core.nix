@@ -377,6 +377,9 @@ fn block_devices(objects: &serde_json::Map<String, Value>) -> BTreeMap<&str, Str
 /// device can be plugged into and taken from, as it does for a Thunderbolt
 /// enclosure's PCI Express: such a device's `removable` reads `removable`. UDisks2
 /// reads one as built in, and the machine's own drive has none above it.
+/// Under NVMe's own multipath a namespace can sit in its subsystem's
+/// virtual folder, beside links to its controllers, so the walk goes up
+/// from each controller there too.
 fn behind_a_removable_port(sys: &Path, device: &str) -> bool {
     let (Ok(sys), Ok(at)) = (
         fs::canonicalize(sys),
@@ -384,14 +387,34 @@ fn behind_a_removable_port(sys: &Path, device: &str) -> bool {
     ) else {
         return false;
     };
-    at.ancestors()
-        .take_while(|dir| dir.starts_with(&sys) && *dir != sys)
-        .any(|dir| {
-            // Most folders on the way up carry no removable file: the kernel
-            // writes one only for a device it can say it of, so none is a
-            // port it doesn't call removable.
-            fs::read_to_string(dir.join("removable")).is_ok_and(|said| said.trim() == "removable")
+    // A folder that can't be listed has no controllers beside the namespace
+    // to walk from, as one under its own controller has none either.
+    let beside = at.parent().and_then(|folder| fs::read_dir(folder).ok());
+    let controllers = beside
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .and_then(|name| name.strip_prefix("nvme"))
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
         })
+        // A link to a controller that has gone leads nowhere to walk from.
+        .filter_map(|entry| fs::canonicalize(entry.path()).ok());
+    std::iter::once(at).chain(controllers).any(|start| {
+        start
+            .ancestors()
+            .take_while(|dir| dir.starts_with(&sys) && *dir != sys)
+            .any(|dir| {
+                // Most folders on the way up carry no removable file: the
+                // kernel writes one only for a device it can say it of, so
+                // none is a port it doesn't call removable.
+                fs::read_to_string(dir.join("removable"))
+                    .is_ok_and(|said| said.trim() == "removable")
+            })
+    })
 }
 
 /// Whether UDisks2 says a drive can be taken away, or sits on a bus

@@ -197,12 +197,13 @@ fn date(at: i64, tz: &TimeZone) -> String {
 
 /// The card's lines naming each measure judged out this hour that has
 /// been out three days running, with its owner, or none when no measure
-/// has. Dates are the day each run began, where `tz` says.
+/// has. Dates are the day each run began, where `tz` says. A worn drive
+/// isn't named, as only replacing it moves it and no one is asked of it.
 #[must_use]
 pub fn named(out: &BTreeMap<String, Out>, measures: &[Measure], now: i64, tz: &TimeZone) -> String {
     let mut lines = String::new();
     let due = now - RUNNING + SLACK;
-    for m in measures {
+    for m in measures.iter().filter(|m| m.key != wear::WORN) {
         let (Some(target), Some(_)) = (m.target, m.past()) else {
             continue;
         };

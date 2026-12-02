@@ -386,6 +386,13 @@ fn the_card_names_each_measure_out_three_days_with_its_owner() {
         "",
         "named a line with no measure out three days"
     );
+    let worn = [measure(wear::WORN, Class::Functional, 95.0, Some(80.0))];
+    let worn_out = BTreeMap::from([(wear::WORN.to_owned(), run(NOW - 5 * DAY))]);
+    assert_eq!(
+        named(&worn_out, &worn, NOW, &TimeZone::UTC),
+        "",
+        "named a worn drive, which no one is asked of, as out three days"
+    );
 }
 
 /// A slips measure is filed to each date's owner, so its run is named by
