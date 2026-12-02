@@ -188,20 +188,24 @@ impl Guard {
             say!("disk-guard: writing the status before an ended tree's pass: {error}");
         }
         let cleared = self.clear_inside(tick, &trees);
-        // A pass a stop or a failure cut short leaves them noted, for the
-        // next spare moment or the next guard, which reads them from
-        // memory, saved now as a stop ends the step before it saves. A
-        // failure is said rather than ending the step, so the passes the
-        // bands ask for still come.
-        if cleared.is_err() || (self.stop)() {
+        // A pass a stop cut short leaves them noted for the next guard,
+        // which reads them from memory, saved now as a stop ends the step
+        // before it saves; not over a damaged one, which the next full save
+        // sets aside first.
+        if (self.stop)() {
             self.memory.ended.extend(trees);
-            if let Err(error) = crate::state::save(&self.memory_path, &self.memory) {
+            if !self.damaged
+                && let Err(error) = crate::state::save(&self.memory_path, &self.memory)
+            {
                 say!("disk-guard: saving the trees whose owners ended: {error}");
             }
         }
+        // A failure is said rather than ending the step, so the passes the
+        // bands ask for still come, and leaves the trees to upkeep, as one
+        // that lasts would otherwise survey them again every step.
         match cleared {
             Err(error) if error.kind() != io::ErrorKind::Interrupted => {
-                say!("disk-guard: clearing the trees whose owners ended: {error}");
+                say!("disk-guard: clearing the trees whose owners ended, left to upkeep: {error}");
                 Ok(false)
             }
             cleared => cleared.map(|()| true),
