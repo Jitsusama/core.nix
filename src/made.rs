@@ -1679,6 +1679,34 @@ mod tests {
         );
     }
 
+    // PR 579's review, F4/F9: a provider's program says the machine and
+    // the place, so neither may draw a line of its own in the journal or
+    // read as more places to release it at.
+    #[test]
+    fn the_journal_quotes_each_name_a_provider_said_that_isn_t_plain() {
+        let mut doubt = Doubt::Of {
+            machines: BTreeMap::from([(
+                "wren\nmade: tern".to_owned(),
+                BTreeSet::from([
+                    Some("p2 and at p9".to_owned()),
+                    Some("p\u{202e}3".to_owned()),
+                ]),
+            )]),
+            why: String::new(),
+        };
+        doubt.say_of();
+        assert_eq!(
+            doubt.why(),
+            Some(r#"a line cut short may hide a make of "wren\nmade: tern""#),
+            "the machine quoted, its newline escaped"
+        );
+        let way_out = doubt.way_out();
+        assert!(
+            way_out.contains(r#"("wren\nmade: tern" at "p2 and at p9" and at "p\u{202e}3")"#),
+            "each place quoted, its direction mark escaped: {way_out}"
+        );
+    }
+
     // PR 579's review, F15: the way out names places, which the why
     // doesn't, so a release at one of two places changes what the
     // journal says though the machines in doubt are the same.
