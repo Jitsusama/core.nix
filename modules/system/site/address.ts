@@ -81,6 +81,16 @@ function askedOf(hash: string): string | undefined {
   }
 }
 
+/** Where an address naming `name`, a machine stopped on purpose, lands: the line naming them. */
+function stoppedLanding(name: string): Landing {
+  return {
+    row: STOPPED_ROW,
+    note: SAYABLE.test(name)
+      ? `${name} is stopped on purpose, so it is only named here; the map has it.`
+      : "That machine is stopped on purpose, so it is only named here; the map has it.",
+  };
+}
+
 /**
  * Where the cursor lands for `name`, among `machines` in reach in the order
  * they are drawn, or `away`, those out of reach, each a row of its own, or
@@ -103,12 +113,7 @@ function landingOf(
     [...away, ...stopped, ...machines].some((thing) => thing.key === each);
   const key = keys.find(known) ?? keyOf("machine", name);
   if (stopped.some((thing) => thing.key === key)) {
-    return {
-      row: STOPPED_ROW,
-      note: SAYABLE.test(name)
-        ? `${name} is stopped on purpose, so it is only named here; the map has it.`
-        : "That machine is stopped on purpose, so it is only named here; the map has it.",
-    };
+    return stoppedLanding(name);
   }
   const gone = away.findIndex((thing) => thing.key === key);
   if (gone >= AWAY_NAMED) {
