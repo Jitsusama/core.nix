@@ -151,7 +151,7 @@ let
     in
     lib.mkIf (cfg.helper != null && lends) {
       Unit = {
-        Description = "Lends another builder for VM tests, to warm ahead or take overflow";
+        Description = "Lends another builder for VM tests, to stand warm or take overflow";
       }
       // reloaded;
       Service = {
@@ -401,7 +401,8 @@ in
       default = null;
       description = ''
         A second builder, lent by the same helper only while a `nix-offload
-        there` build waits on it, that takes the VM tests such a build names,
+        there` build asks for it, to send it VM tests or to have it warm
+        ahead of the next run, that takes the VM tests such a build names,
         so they never share a builder with big builds. Without it, they go to
         the one lent.
       '';
@@ -659,8 +660,8 @@ in
         {
           assertion = cfg.vmTests == null || cfg.vmTests.more == null || cfg.vmTests.builds != null;
           message = ''
-            jitsusama.nix-offload.vmTests.more takes the VM tests past the first's
-            room, so vmTests.builds must say how many it runs at once.
+            jitsusama.nix-offload.vmTests.more is lent by the room of the builders
+            before it, so vmTests.builds must say how many each runs at once.
           '';
         }
         {
@@ -686,7 +687,7 @@ in
 
       systemd.user.services.nix-offload-vm = lib.mkIf (cfg.helper != null && cfg.vmTests != null) {
         Unit = {
-          Description = "Lends a builder for VM tests alone while a build sent there waits on one";
+          Description = "Lends a builder for VM tests alone while a build sent there asks for one";
         }
         // reloaded;
         Service = {
@@ -709,7 +710,7 @@ in
         lib.mkIf (cfg.helper != null && cfg.vmTests.more or null != null)
           {
             Unit = {
-              Description = "Lends a second builder for VM tests, to warm ahead or take overflow";
+              Description = "Lends a second builder for VM tests, to stand warm or take overflow";
             }
             // reloaded;
             Service = {

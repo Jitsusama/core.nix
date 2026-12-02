@@ -109,7 +109,8 @@
 //! A second lender may run beside it for VM tests alone: `--dir` gives it
 //! a folder of its own, such as /run/nix-offload-vm, whose files nothing
 //! but `there` reads, and its lock and journal are named for that folder;
-//! `--only-there` has it lend only while a `there` build waits on it. A
+//! `--only-there` has it lend only while a `there` build asks for it, to
+//! send it VM tests or to have it warm ahead of the next run. A
 //! `there` build sends its VM tests to that lender's builder alone, so they
 //! never share one with big builds: the attributes the patterns in XDG's
 //! config folder, `nix-offload/vm-tests`, describe, and the derivations
@@ -119,13 +120,15 @@
 //! builder (`there --changed`) names what changed there first meanwhile,
 //! builds all but the VM tests there, and sends those the same way.
 //! Another such lender, in /run/nix-offload-vm-more, lends a second VM
-//! builder, which takes the VM tests past the first's room: as many as
+//! builder, which, while none stands warm, takes the VM tests past the
+//! first's room: as many as
 //! `nix-offload/vm-builds` says it runs at once, else 4 (as both VM
 //! lenders' helpers are told in `OFFLOAD_MAX_JOBS`), counting those runs
 //! still going have sent it, each saying so in its folder's `sending`.
 //! Lenders in /run/nix-offload-vm-3 to the last lane, which `last-vm-lane.txt`
 //! names for nixos.nix and home.nix too, lend more, each taking what's
-//! past the room of those before it. Past every builder's room, a run's
+//! past the room of those before it while none stands warm. Past every
+//! builder's room, a run's
 //! VM tests wait for room, in the order runs came, since Nix bounds each
 //! run's build alone. A run's parts go at once, each to its own builder,
 //! and each journals in `waited` how long it waited for room and for its
@@ -135,7 +138,9 @@
 //! installables for itself first, saying so in its folder's `warming`,
 //! since a fresh builder's first VM tests build the desktop for an hour.
 //! While a warm VM builder stands, a run's VM tests go only to warm ones,
-//! and a cold one not on its way is asked for once their room runs out.
+//! whichever they are, and a cold one not on its way is asked for, to
+//! warm, once the warm ones and those still coming would have less than a
+//! builder's room free after the run's tests (`there::to_warm`).
 //!
 //! Builders always there, such as other machines at home, are named in
 //! the file `--standing` gives, and join the machines file while they
