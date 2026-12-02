@@ -33,8 +33,9 @@ let
   # The door nix-offload opens for agents' builds, where the machine lends
   # builders (modules/nix-offload/nixos.nix), or null. Twice on
   # 30 November an agent's build ran on this machine, at load 64 to 80.
-  # The door opens to nix-offload's own account alone, and as an untrusted
-  # caller's, so it takes back what a builder built only signed: another
+  # The door opens to nix-offload's own account alone, and takes its caller
+  # as untrusted, so what `nix-offload there` copies back through it must be
+  # signed, where the daemon takes it unchecked from a trusted caller: another
   # account, or builders that sign with no key, keep the daemon.
   offload = osConfig.jitsusama.nix-offload or { };
   agentsDoor =

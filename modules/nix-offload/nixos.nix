@@ -37,7 +37,8 @@
 # agent's build from his only by the socket it comes through. The pi
 # hosts point their conversations at it, by NIX_REMOTE, through
 # `agentsDoor` (modules/pi/host.nix); a fenced command goes through the
-# sandboxes' door as before. A build goes to a lent builder while one
+# sandboxes' door, since the harness's fence clears NIX_REMOTE and names
+# that door in its place. A build goes to a lent builder while one
 # has room, and runs here as before while none is lent or all are full,
 # since Nix builds here what its builders decline. A caller with
 # `NIX_CONFIG='max-jobs = 0'` never builds here: with no builder lent,
