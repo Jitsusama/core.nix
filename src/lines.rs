@@ -149,6 +149,18 @@ mod tests {
         );
     }
 
+    // #709's round (A): a command's closing failure went to stderr as its
+    // error read, and the error often quotes a far node's answer.
+    #[test]
+    fn each_line_told_is_escaped_and_marked_in_one_write() {
+        super::tell_each("mycelium: from ter\u{202e}n\nwren\r", "<3>");
+        assert_eq!(
+            super::WRITTEN.with_borrow(Clone::clone),
+            [b"<3>mycelium: from ter\\u{202e}n\n<3>wren\\r\n"],
+            "each line escaped and marked, all in one write"
+        );
+    }
+
     // #703's third round (A): the sprout's left-out lines went to a log
     // that was stderr's own handle, so a seed's words went out raw.
     #[test]
