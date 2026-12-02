@@ -1946,6 +1946,19 @@ def settled(page: Page, why: str) -> tuple[float, float, float]:
     return viewed(page)
 
 
+def stepped_out_past_cells(page: Page) -> float:
+    """Fit the map whole, step out until a cell is too small to read, and say the scale."""
+    page.locator("#map-view").focus()
+    page.keyboard.press("0")
+    *_, k = settled(page, "0 didn't fit the whole map")
+    while k * CELL_R >= FOLD_PX:
+        page.keyboard.press("o")
+        *_, further = settled(page, "o didn't step further out")
+        assert further < k, f"the map stopped stepping out at a cell {k * CELL_R:.2f} px round"
+        k = further
+    return k
+
+
 def pivot(before: tuple[float, float, float], after: tuple[float, float, float]) -> float:
     """Read the height a zoom from `before` to `after` kept in place from how it moved."""
     by = after[2] / before[2]
@@ -3350,14 +3363,7 @@ def test_a_folded_network_of_ties_draws_its_ties_from_its_folds(
         the_map_stands(page, "live")
         page.wait_for_function(f"{PAINTED}.ties >= {len(WOVEN_CELLS) - 1}", timeout=PACE_MS)
         assert page.evaluate(f"{PAINTED}.tiesFromFolds") == 0, "a tie ran from a fold unfolded"
-        page.locator("#map-view").focus()
-        page.keyboard.press("0")
-        *_, k = settled(page, "0 didn't fit the whole map")
-        while k * CELL_R >= FOLD_PX:
-            page.keyboard.press("o")
-            *_, further = settled(page, "o didn't step further out")
-            assert further < k, f"the map stopped stepping out at a cell {k * CELL_R:.2f} px round"
-            k = further
+        stepped_out_past_cells(page)
         page.wait_for_function(
             f"(p => p.folded > 0 && p.tiesFromFolds > 0 && p.hung === 1)({PAINTED})",
             timeout=PACE_MS,
@@ -3379,14 +3385,7 @@ def test_a_gathering_of_loose_cells_folds_and_unfolds_its_marks(
         the_map_stands(page, "live")
         mark = page.locator(f'#world circle.cell[data-key="c:{LONER}"]')
         expect(mark, "the loose cell was never marked").to_have_count(1, timeout=PACE_MS)
-        page.locator("#map-view").focus()
-        page.keyboard.press("0")
-        *_, k = settled(page, "0 didn't fit the whole map")
-        while k * CELL_R >= FOLD_PX:
-            page.keyboard.press("o")
-            *_, further = settled(page, "o didn't step further out")
-            assert further < k, f"the map stopped stepping out at a cell {k * CELL_R:.2f} px round"
-            k = further
+        k = stepped_out_past_cells(page)
         page.wait_for_function(f"{PAINTED}.folded > 0", timeout=PACE_MS)
         expect(mark, "the gathering folded and kept its cell's mark").to_have_count(0)
         while k * CELL_R < FOLD_PX:
