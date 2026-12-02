@@ -223,13 +223,11 @@ onLinux {
         # runs its reload, and its control socket, the latter bound only
         # where it's there, so a relay started before the control socket
         # existed still starts. The folder, not its sockets one by one, as a
-        # bound file keeps the socket a switch's re-execution replaces.
+        # bound file keeps the socket a switch's re-execution replaces, and
+        # read-only, so it reaches the sockets but changes nothing there.
         && service.ProtectHome or null == "tmpfs"
-        &&
-          service.BindPaths or null == [
-            "%t/systemd"
-            "-${controls.ListenStream}"
-          ]
+        && service.BindReadOnlyPaths or null == [ "%t/systemd" ]
+        && service.BindPaths or null == [ "-${controls.ListenStream}" ]
         # It takes a hand-over only from the process the user manager says
         # runs its reload, so it's told the systemctl to ask and its unit.
         && askedBy != null

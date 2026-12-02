@@ -265,8 +265,10 @@ in
         # found as the relay started, and the user manager, re-executed at
         # every switch, makes its socket anew, so a relay bound to the file
         # reached a socket nothing listened on and refused each switch's
-        # hand-over. The folder holds nothing the user manager's socket
-        # doesn't already give the relay. The user manager's socket
+        # hand-over. The folder is bound read-only, which still lets the
+        # relay connect and send to its sockets but not unlink, replace or
+        # add anything in it, as two file binds, mount points, never could
+        # either. The user manager's socket
         # lets the relay ask the manager for anything the account may, such
         # as a unit of its own outside this sandbox; that is taken for now,
         # as the relay already runs as the account with every agent's key,
@@ -278,10 +280,8 @@ in
         # than failing to set up its sandbox.
         ProtectSystem = "strict";
         ProtectHome = "tmpfs";
-        BindPaths = [
-          "%t/systemd"
-          "-${control}"
-        ];
+        BindReadOnlyPaths = [ "%t/systemd" ];
+        BindPaths = [ "-${control}" ];
         PrivateTmp = true;
         CapabilityBoundingSet = "";
         RestrictNamespaces = true;
