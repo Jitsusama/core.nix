@@ -274,8 +274,11 @@ mod tests {
     /// said, so each goes through this module's writer, which escapes it:
     /// none written to stderr another way can draw a line of its own.
     /// main.rs is a crate of its own, and this module is the writer. A
-    /// child left our stderr writes there raw too, but for the holder,
-    /// which is this crate and says its lines through here.
+    /// child handed our stderr by name, `Stdio::inherit`, writes there raw
+    /// too, so that fails as well, but for the holder's own line in
+    /// hold/start.rs, whose child is this crate and says its lines
+    /// through here. A child whose stderr is never set inherits it
+    /// unnamed, which this doesn't catch.
     #[test]
     fn no_line_outside_the_tests_reaches_stderr_but_through_here() {
         let ways = ["eprintln!", "eprint!", "dbg!", "stderr()", "Stdio::inherit"];

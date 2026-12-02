@@ -669,15 +669,50 @@ impl Settler {
     }
 }
 
+/// The most of one line said beside an answer that is kept, in bytes, so
+/// a line that never ends can't grow the node.
+const BESIDE_MOST: u64 = 4096;
+
 /// Hands `say` each line read from `beside`, what a program writes beside
-/// its answer, without its newline, its bytes read as UTF-8 at worst, to
-/// its end or until it can't be read.
+/// its answer, without its newline, kept to its first [`BESIDE_MOST`]
+/// bytes, read as UTF-8 at worst, to its end or until it can't be read.
 fn said_beside(beside: impl Read, mut say: impl FnMut(&str)) {
-    for line in io::BufRead::split(io::BufReader::new(beside), b'\n') {
-        let Ok(line) = line else {
+    use io::BufRead as _;
+    let mut beside = io::BufReader::new(beside);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        let Ok(read) = (&mut beside).take(BESIDE_MOST).read_until(b'\n', &mut line) else {
             return;
         };
+        if read == 0 {
+            return;
+        }
+        let ended = line.last() == Some(&b'\n');
+        if ended {
+            line.pop();
+        }
         say(&String::from_utf8_lossy(&line));
+        if !ended && skipped_past_its_end(&mut beside).is_err() {
+            return;
+        }
+    }
+}
+
+/// Reads past the rest of a line cut short, through its newline or to
+/// the end.
+fn skipped_past_its_end(beside: &mut impl io::BufRead) -> io::Result<()> {
+    loop {
+        let read = beside.fill_buf()?;
+        if read.is_empty() {
+            return Ok(());
+        }
+        if let Some(end) = read.iter().position(|&byte| byte == b'\n') {
+            beside.consume(end + 1);
+            return Ok(());
+        }
+        let all = read.len();
+        beside.consume(all);
     }
 }
 
