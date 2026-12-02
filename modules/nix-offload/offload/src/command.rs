@@ -169,7 +169,11 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
     // look comes after the follower has read the status and gone. The
     // sweep's TERM cuts the shell's `wait` on the clock short, so it waits
     // until the clock is gone, or the sweep's second look would end the
-    // status's write and the checkout's removal that follow.
+    // status's write and the checkout's removal that follow. It waits at
+    // most ten times: each TERM cuts one wait short and the clock and the
+    // watch send three each, while a pid the clock left and another took
+    // would keep `kill -0` true, and bash answers a second wait on it at
+    // once with the status it kept.
     let apart = format!(
         "run=$1; leaves=$2; \
          (trap '' TERM; while sleep 2; do [ -d \"$run\" ] || exit 0; \
@@ -186,7 +190,8 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
          </dev/null >/dev/null & clock=$!; trap : TERM; \
          WORK_RUNS_ELSEWHERE=1 {}; \
          ended=$?; kill $clock 2>/dev/null; \
-         while kill -0 $clock 2>/dev/null; do wait $clock 2>/dev/null; done; \
+         waits=0; while [ $waits -lt 10 ] && kill -0 $clock 2>/dev/null; do \
+         wait $clock 2>/dev/null; waits=$((waits + 1)); done; \
          if [ $ended = 255 ]; then \
          echo 'nix-offload: the command ended 255, which ssh says of a lost builder, \
          so it ends 254' >&2; ended=254; fi; \
