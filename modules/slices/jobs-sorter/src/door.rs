@@ -120,6 +120,12 @@ pub const STALLED: f64 = 5.0;
 /// ticks.
 pub const YOUNG: u64 = 500;
 
+/// Whether a process that began at `start` is still [`YOUNG`] at `uptime`,
+/// both in clock ticks since boot.
+pub fn young(uptime: u64, start: u64) -> bool {
+    uptime.saturating_sub(start) <= YOUNG
+}
+
 /// How long a clock tick is, in milliseconds.
 const MS_PER_TICK: u64 = 10;
 
@@ -456,8 +462,7 @@ impl Door {
             if self.seen.contains(&(it.pid, it.start)) {
                 continue;
             }
-            let young = uptime.saturating_sub(it.start) <= YOUNG;
-            let weighed = young && heavy(&it.words);
+            let weighed = young(uptime, it.start) && heavy(&it.words);
             // Work runs a second where it was written before the sorter
             // splits it into a scope of its own, so a young heavy start is
             // looked at again until it's there.

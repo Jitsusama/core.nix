@@ -7,17 +7,28 @@
 //!
 //! A process's start never changes, and its cgroup is where the walk that
 //! found it found it, so neither is read again. Its command line changes
-//! only when it execs, and the door weighs a command only while its
-//! process is young ([`door::YOUNG`]), so a young one's is read on each
-//! look and an older one's is kept as it was last read. A pid seen on the
-//! last look is the same process on this one: the kernel hands pids out in
-//! turn up to `pid_max`, millions on every 64-bit Linux, so none comes
-//! round again within a second.
+//! only when it execs, so it's read on each look while the process is
+//! [`door::young`], when the door decides whether to hold it, and while
+//! what was last read is heavy, since the sorter weighs heavy work's scope
+//! at any age and a `nix develop` that execs its shell must stop counting
+//! as heavy. A light command older than that is kept as it was last read,
+//! so one that execs heavy work after its first five seconds isn't taken
+//! for heavy, just as the door already lets it by unheld.
+//!
+//! A pid seen on the last look is the same process on this one: the kernel
+//! hands pids out in turn up to `pid_max`, which systemd raises to
+//! 4,194,304 on 64-bit machines, so a pid comes round again only after
+//! millions of other starts, far more than any machine makes between two
+//! looks, even looks slowed to several seconds apart.
+//!
+//! A walk that races a move between cgroups can list a pid twice; the first
+//! is taken and the second left out, and the next look finds it where it
+//! went.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use crate::door;
+use crate::door::{self, heavy};
 
 /// One process as the door weighs it: its pid, its start in ticks since
 /// boot, its command line's words joined by spaces, and its cgroup.
@@ -33,7 +44,8 @@ impl Known {
     /// The processes `found` by the walk, each with its cgroup, as the door
     /// weighs them at `uptime`. `start` reads a process's start and `words`
     /// its command line; either gives none for a process gone since the
-    /// walk, which is left out. What isn't found is forgotten.
+    /// walk, which is left out when it had to be read. What isn't found is
+    /// forgotten.
     pub fn look(
         &mut self,
         found: Vec<(u32, PathBuf)>,
@@ -44,6 +56,9 @@ impl Known {
         let mut now = HashMap::with_capacity(found.len());
         let mut seen = Vec::with_capacity(found.len());
         for (pid, scope) in found {
+            if now.contains_key(&pid) {
+                continue;
+            }
             let began = match self.last.get(&pid) {
                 Some((began, _)) => Some(*began),
                 None => start(pid),
@@ -51,9 +66,10 @@ impl Known {
             let Some(began) = began else {
                 continue;
             };
-            let young = uptime.saturating_sub(began) <= door::YOUNG;
             let read = match self.last.remove(&pid) {
-                Some((_, said)) if !young => Some(said),
+                Some((_, said)) if !door::young(uptime, began) && !weighs_heavy(&said) => {
+                    Some(said)
+                }
                 _ => words(pid),
             };
             let Some(read) = read else {
@@ -65,6 +81,11 @@ impl Known {
         self.last = now;
         seen
     }
+}
+
+/// Whether a command line, its words joined by spaces, is heavy work.
+fn weighs_heavy(said: &str) -> bool {
+    heavy(&said.split_whitespace().collect::<Vec<_>>())
 }
 
 #[cfg(test)]
@@ -137,6 +158,71 @@ mod tests {
         let (seen, starts, lines) = look(&mut known, &[7], young, 100, "nix eval .#x");
         assert_eq!(seen[0].2, "nix eval .#x");
         assert_eq!((starts, lines), (vec![], vec![7]));
+    }
+
+    #[test]
+    fn a_process_growing_old_keeps_its_last_young_command() {
+        let mut known = Known::default();
+        look(&mut known, &[7], 100 + door::YOUNG, 100, "bash");
+        look(&mut known, &[7], 100 + door::YOUNG, 100, "sleep 600");
+        let (seen, starts, lines) = look(&mut known, &[7], 101 + door::YOUNG, 100, "later");
+        assert_eq!(seen[0].2, "sleep 600");
+        assert_eq!((starts, lines), (vec![], vec![]));
+    }
+
+    #[test]
+    fn an_old_heavy_command_is_read_again_so_an_exec_out_of_it_is_seen() {
+        let mut known = Known::default();
+        look(&mut known, &[7], 10_000, 100, "nix develop");
+        let (seen, _, lines) = look(&mut known, &[7], 10_100, 100, "bash");
+        assert_eq!(seen[0].2, "bash");
+        assert_eq!(lines, vec![7]);
+        let (seen, _, lines) = look(&mut known, &[7], 10_200, 100, "nix build");
+        assert_eq!(seen[0].2, "bash");
+        assert_eq!(lines, Vec::<u32>::new());
+    }
+
+    #[test]
+    fn each_pid_keeps_its_own_start_and_command() {
+        let mut known = Known::default();
+        let first = known.look(
+            vec![(7, scope("a.scope")), (8, scope("b.scope"))],
+            10_000,
+            |pid| Some(u64::from(pid) * 10),
+            |pid| Some(format!("sleep {pid}")),
+        );
+        let again = known.look(
+            vec![(8, scope("b.scope")), (7, scope("a.scope"))],
+            10_100,
+            |_| None,
+            |_| None,
+        );
+        assert_eq!(
+            first,
+            vec![
+                (7, 70, "sleep 7".to_owned(), scope("a.scope")),
+                (8, 80, "sleep 8".to_owned(), scope("b.scope")),
+            ]
+        );
+        assert_eq!(
+            again,
+            vec![
+                (8, 80, "sleep 8".to_owned(), scope("b.scope")),
+                (7, 70, "sleep 7".to_owned(), scope("a.scope")),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_pid_listed_twice_by_a_racing_walk_is_taken_once() {
+        let mut known = Known::default();
+        let seen = known.look(
+            vec![(7, scope("a.scope")), (7, scope("b.scope"))],
+            10_000,
+            |_| Some(100),
+            |_| Some("sleep 9".to_owned()),
+        );
+        assert_eq!(seen, vec![(7, 100, "sleep 9".to_owned(), scope("a.scope"))]);
     }
 
     #[test]
