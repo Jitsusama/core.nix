@@ -74,6 +74,10 @@ pub struct Outcome {
     /// it, which says nothing of a failure.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub asked: bool,
+    /// Whether a key was typed in it, after which nothing it showed is
+    /// kept, so its tail is empty for that rather than for showing nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub typed: bool,
 }
 
 impl Outcome {
@@ -372,6 +376,7 @@ mod tests {
             signal: None,
             tail: vec!["sh: pi: command not found".to_owned()],
             asked: false,
+            typed: false,
         }
     }
 
@@ -523,7 +528,35 @@ mod tests {
         tail.keep(b"before\n");
         tail.typed();
         tail.keep(b"hunter2\n");
-        assert_eq!(tail.lines(), vec!["before"], "only what came before it");
+        // Round council-20261202T130025555-000013: what came before was
+        // kept, and shown at the hold's end as its last words, though days
+        // of the program's work may have followed it.
+        assert!(
+            tail.lines().is_empty(),
+            "nothing, not even what came before it, which isn't its last: {:?}",
+            tail.lines()
+        );
+    }
+
+    // Round council-20261202T130025555-000013: an escape left open took
+    // every line after it, the ones saying why among them.
+    #[test]
+    fn an_escape_left_open_ends_with_its_line() {
+        assert_eq!(
+            plain(b"first\n\x1b]0;a title\nwhy it failed\n"),
+            vec!["first", "why it failed"]
+        );
+        assert_eq!(
+            plain(b"first\n\x1b[12\nwhy it failed\n"),
+            vec!["first", "why it failed"]
+        );
+    }
+
+    // Round council-20261202T130025555-000013: the Arabic letter mark
+    // reorders a line as the others taken out do.
+    #[test]
+    fn the_arabic_letter_mark_is_taken_out() {
+        assert_eq!(plain("a\u{061c}b".as_bytes()), vec!["ab"]);
     }
 
     // Round council-20261202T074457221-000004: a long last line cut short
@@ -543,11 +576,14 @@ mod tests {
     fn an_outcome_of_a_long_command_reads_back() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut long = ended("long1");
-        long.command = vec!["x".repeat(40 * 1024); 4];
+        // Round council-20261202T130025555-000013: past the most words
+        // kept, so dropping that cap fails.
+        long.command = vec!["x".repeat(40 * 1024); WORDS_MOST * 2];
         write(dir.path(), &long).expect("it is kept");
         let kept = read(dir.path(), "long1")
             .expect("it reads")
             .expect("it is there");
+        assert_eq!(kept.command.len(), WORDS_MOST, "its words are cut short");
         assert!(
             kept.command
                 .iter()

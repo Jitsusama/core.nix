@@ -5038,8 +5038,9 @@ mod tests {
     use super::{
         Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
         asked_wrongly_by, demand_given, ended_line, gone_before_joining, held_through, in_place,
-        is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, orchestrates,
-        processes_here, reader_left, said_text, swarm_asked, tree, width, within, write_line,
+        is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
+        orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width, within,
+        write_line,
     };
 
     // Round council-20261202T074457221-000004: an attach said only that
@@ -5056,6 +5057,7 @@ mod tests {
             signal: None,
             tail: Vec::new(),
             asked: false,
+            typed: false,
         };
         assert_eq!(
             ended_line("a1", Ok(Some(ended))),
@@ -5070,6 +5072,30 @@ mod tests {
             assert!(gone_before_joining(&io::Error::from(gone)), "{gone:?}");
         }
         assert!(!gone_before_joining(&io::Error::other("its window went")));
+    }
+
+    // Round council-20261202T130025555-000013: a hold typed in said it
+    // showed nothing, or gave lines from before the key as its last.
+    #[test]
+    fn a_hold_typed_in_says_its_last_words_werent_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ended = mycelium::hold::outcome::Outcome {
+            id: "t1".to_owned(),
+            command: vec!["pi".to_owned()],
+            since: "2026-12-01T19:00:00Z".to_owned(),
+            at: "2026-12-01T19:00:01Z".to_owned(),
+            code: Some(3),
+            signal: None,
+            tail: Vec::new(),
+            asked: false,
+            typed: true,
+        };
+        mycelium::hold::outcome::write(dir.path(), &ended).expect("it is kept");
+        assert_eq!(
+            not_held(dir.path(), "t1").to_string(),
+            "nothing is held as t1: it exited 3 at 2026-12-01T19:00:01Z; what it showed \
+             isn't kept, as a key was typed in it"
+        );
     }
 
     #[test]

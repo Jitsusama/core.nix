@@ -673,6 +673,7 @@ pub async fn hold(
                                     signal: None,
                                     tail: vec![error.to_string()],
                                     asked: false,
+                                    typed: false,
                                 },
                             );
                             return Err(error);
@@ -841,7 +842,8 @@ pub async fn hold(
         code,
         signal: last.and_then(|(status, _)| status.signal()),
         tail: shown.last_words(),
-        asked: asked_of(last),
+        asked: asked_of(last, false),
+        typed: false,
     };
     // Kept before the record goes, so nobody asking after the hold finds
     // neither, and again once its last output is read, with its last
@@ -887,7 +889,7 @@ pub async fn hold(
 /// holder was told to end then, ended as asked: told as it ran or was
 /// parked, or before its program ever started, as only being told ends
 /// a wait for its turn.
-fn asked_of(last: Option<(ExitStatus, bool)>) -> bool {
+fn asked_of(last: Option<(ExitStatus, bool)>, _marked: bool) -> bool {
     last.is_none_or(|(_, asked)| asked)
 }
 
@@ -5060,9 +5062,17 @@ mod tests {
     #[test]
     fn a_hold_ended_before_its_program_started_ended_as_asked() {
         let status = ExitStatus::from_raw(0);
-        assert!(asked_of(None), "only being told ends a wait for a turn");
-        assert!(asked_of(Some((status, true))), "told as it ran");
-        assert!(!asked_of(Some((status, false))), "ended on its own");
+        assert!(asked_of(None, true), "an end marked as it waited");
+        assert!(asked_of(Some((status, true)), false), "marked as it ran");
+        assert!(!asked_of(Some((status, false)), true), "ended on its own");
+    }
+
+    // Round council-20261202T130025555-000013: any terminate signal or
+    // hang-up, as a machine shutting down sends, was kept as an end asked
+    // for, though only `holds <id> end` marks one.
+    #[test]
+    fn a_hold_told_to_end_with_no_mark_isnt_ended_as_asked() {
+        assert!(!asked_of(None, false), "told as it waited, unmarked");
     }
 
     // Round council-20261202T074457221-000004: an end asked for reaches
@@ -5101,6 +5111,42 @@ mod tests {
             .expect("how it ended is kept");
         assert_eq!(kept.how(), "was ended as asked", "{kept:?}");
         assert!(!marked.exists(), "and the mark is spent");
+    }
+
+    // Round council-20261202T130025555-000013: a mark an end that failed
+    // left behind turned a later run's own exit into an end for good,
+    // kept as asked.
+    #[tokio::test]
+    async fn a_mark_left_from_before_a_run_ends_nothing_of_it() {
+        use std::os::unix::fs::DirBuilderExt as _;
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&dir)
+            .expect("the held folder");
+        fs::write(ending(&dir, "stale1"), b"").expect("a mark left behind");
+        let command = ["sh", "-c", "exit 3"].map(str::to_owned);
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "stale1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let _ = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        let kept = outcome::read(&dir, "stale1")
+            .expect("it reads")
+            .expect("how it ended is kept");
+        assert_eq!(kept.how(), "exited 3", "{kept:?}");
     }
 
     /// Whether `id` is listed as held in `dir`.
@@ -5218,6 +5264,7 @@ mod tests {
             signal: None,
             tail: Vec::new(),
             asked: false,
+            typed: false,
         };
         outcome::write(&dir, &earlier).expect("the earlier one is kept");
         // It exits 0 only where the earlier word is gone as it runs.

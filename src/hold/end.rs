@@ -445,6 +445,32 @@ mod tests {
         );
     }
 
+    // Round council-20261202T130025555-000013: a pipe where the mark goes
+    // held its end, and the node's thread running it, waiting forever.
+    #[test]
+    fn a_pipe_where_the_mark_goes_holds_no_end_back() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let made = Command::new("mkfifo")
+            .arg(ending(dir.path(), "ending3"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the pipe is made");
+        let program = program("echo ready; while :; do sleep 0.05; done");
+        let holding = holder();
+        let (holder, program) = (holding.pid(), program.pid());
+        let _answers = holds(dir.path(), "ending3", holder, program);
+        let (ended, ending) = std::sync::mpsc::channel();
+        let folder = dir.path().to_owned();
+        std::thread::spawn(move || {
+            let _ = ended.send(end(&folder, "ending3", GRACE).is_ok());
+        });
+        assert_eq!(
+            ending.recv_timeout(Duration::from_secs(30)),
+            Ok(true),
+            "it ends, passing the pipe over"
+        );
+    }
+
     #[test]
     fn a_program_that_wont_end_is_killed_past_its_grace() {
         let dir = tempfile::tempdir().expect("a folder");
