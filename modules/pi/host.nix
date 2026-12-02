@@ -267,7 +267,9 @@ let
           # door itself is down, as a fenced command's Nix does at its own
           # door. The fence hands a fenced command that door in this one's
           # place. A session a window holds isn't a host's and keeps the
-          # daemon.
+          # daemon. Since a switch keeps a running host, a machine that
+          # stops lending leaves it naming the gone door until it starts
+          # again.
           NIX_REMOTE = "unix://${agentsDoor}";
         }
       ) own

@@ -99,8 +99,9 @@ let
   # here is the caller's to say: a daemon takes each caller's max-jobs over
   # its own, trusted or not. On 30 November a door given `max-jobs 0`
   # still built a caller's derivation here, and a caller's own
-  # `max-jobs = 0` refused it. So an agent comes through it with
-  # `max-jobs = 0`, and anything no lent builder takes is refused.
+  # `max-jobs = 0` refused it. So a caller coming through it with
+  # `max-jobs = 0` has anything no lent builder takes refused, and one
+  # without, as the pi hosts' conversations come for now, builds it here.
   agentsDoor = "/run/nix-offload-agents.sock";
   impureNames = config.jitsusama.nix-daemon.untrustedImpureEnvNames or [ ];
   agentsDoorCommand = doorNaming [ "--option builders @${linesFolder}/${forAnyWork}" ];
