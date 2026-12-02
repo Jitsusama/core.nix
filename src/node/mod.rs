@@ -3992,12 +3992,13 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 }
                 // Stopped on purpose, nothing is wrong: "refused" is read as
                 // broken, which told a person a stopped machine was lost.
-                Readiness::Stopped => serde_json::json!({
+                // Only where the stop stands, as the machines list says it.
+                Readiness::Stopped if self.stop_stands(&machine) => serde_json::json!({
                     "name": machine.name,
                     "state": "stopped",
                     "why": machine.stopped.map(|stopped| stopped.by).unwrap_or_default(),
                 }),
-                Readiness::Unreachable => serde_json::json!({
+                Readiness::Stopped | Readiness::Unreachable => serde_json::json!({
                     "name": machine.name,
                     "state": "refused",
                     // Why its last link was refused, as for another version,
@@ -6845,26 +6846,30 @@ impl<S: Store> Shared<S> {
     /// record outlives the node, and a session may write it ready. The
     /// marks lie beside the claims, where a session of this machine could
     /// write one too, so they keep out a stale record, not a session set on
-    /// faking a link.
+    /// faking a link. One stopped stays so only where [`Shared::stop_stands`].
     fn as_heard(&self, mut machines: Vec<facts::Machine>) -> Vec<facts::Machine> {
         for one in machines.iter_mut().filter(|one| one.name != self.machine) {
             one.heard = store::last_linked(&self.store, &one.name)
                 .is_some_and(|at| at >= self.began)
                 .into();
-            // A stopped record stands only where this node's own way in
-            // said so since it began; one left from before, or written
-            // by a session, would read a lost machine as well.
-            let said_here = one
-                .stopped
-                .as_ref()
-                .is_some_and(|stopped| stopped.said >= self.began.div_euclid(1000));
-            let stands = one.state == Readiness::Stopped && said_here;
-            if one.heard.is_unheard() && !stands {
+            if one.heard.is_unheard() && !self.stop_stands(one) {
                 one.state = Readiness::Unreachable;
                 one.stopped = None;
             }
         }
         machines
+    }
+
+    /// Whether `one` reads stopped on this node's word: a stopped record
+    /// stands only where this node's own way in said so since it began,
+    /// since one left from before, or written by a session, would read a
+    /// lost machine as well.
+    fn stop_stands(&self, one: &facts::Machine) -> bool {
+        one.state == Readiness::Stopped
+            && one
+                .stopped
+                .as_ref()
+                .is_some_and(|stopped| stopped.said >= self.began.div_euclid(1000))
     }
 
     /// `machines`, each this node booked for an agent's make marked a
