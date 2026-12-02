@@ -20,12 +20,24 @@ fn tern(store: &memory::Memory) -> crate::facts::Machine {
 
 /// A given machine said stopped stays, read as stopped since then on its
 /// provider's word, with no leaving said for it; its sessions go, and its
-/// next link puts it back as it describes itself.
+/// next link puts it back as it describes itself. While a link holds its
+/// claim, that link is the machine's, so it stays as that link says.
+/// Each guard rides here rather than in a test of its own, since alone it
+/// would pass on the code before the stop and so prove nothing of it.
 #[test]
 fn a_given_machine_said_stopped_stays_stopped_till_its_link_comes_up() {
     let store = memory::Memory::default();
     let linked = tern_carrying(&store, true);
     let at = jiff::Timestamp::from_second(1_796_180_000).expect("a time");
+
+    let claim = store
+        .claim("tern")
+        .expect("claimed")
+        .expect("free to claim");
+    assert!(!stopped_unheld(&store, "tern", at, BY), "its link holds it");
+    assert_eq!(tern(&store).state, Readiness::Ready, "it stands ready");
+    assert_eq!(carried_by(&store, "tern"), 1, "and keeps its session");
+    drop(claim);
 
     assert!(stopped_unheld(&store, "tern", at, BY), "no link holds it");
     let said = tern(&store);
@@ -58,7 +70,10 @@ fn a_given_machine_said_stopped_stays_stopped_till_its_link_comes_up() {
 }
 
 /// A link dropping says nothing new of a machine already said stopped,
-/// so it stays stopped rather than reading as lost.
+/// so it stays stopped rather than reading as lost. One that declared
+/// nothing, though, stays out of reach when said stopped, as a machine
+/// left unheld that declared nothing does; that guard rides here, since
+/// alone it would pass on the code before the stop.
 #[test]
 fn a_stopped_machine_whose_link_drops_stays_stopped() {
     let store = memory::Memory::default();
@@ -68,42 +83,16 @@ fn a_stopped_machine_whose_link_drops_stays_stopped() {
 
     out_of_reach(&store, "tern", at.as_millisecond(), None);
     assert_eq!(tern(&store).state, Readiness::Stopped, "it stays stopped");
-}
 
-/// One that declared nothing stays out of reach, as a machine left
-/// unheld that declared nothing does.
-#[test]
-fn a_given_machine_that_declared_nothing_said_stopped_is_out_of_reach() {
-    let store = memory::Memory::default();
-    tern_carrying(&store, false);
-
-    assert!(stopped_unheld(&store, "tern", jiff::Timestamp::now(), BY));
-    let said = tern(&store);
+    let unsaid = memory::Memory::default();
+    tern_carrying(&unsaid, false);
+    assert!(stopped_unheld(&unsaid, "tern", at, BY));
+    let said = tern(&unsaid);
     assert_eq!(
         (said.state, said.stopped),
         (Readiness::Unreachable, None),
-        "out of reach, with nothing said of a stop"
+        "one that declared nothing is out of reach, with nothing said of a stop"
     );
-}
-
-/// A link holding the machine's claim is that machine's, so the machine
-/// stays as that link says.
-#[test]
-fn a_given_machine_said_stopped_while_a_link_holds_it_stays_as_that_link_says() {
-    let store = memory::Memory::default();
-    tern_carrying(&store, true);
-    let claim = store
-        .claim("tern")
-        .expect("claimed")
-        .expect("free to claim");
-
-    assert!(
-        !stopped_unheld(&store, "tern", jiff::Timestamp::now(), BY),
-        "its link holds it"
-    );
-    assert_eq!(tern(&store).state, Readiness::Ready, "it stands ready");
-    assert_eq!(carried_by(&store, "tern"), 1, "and keeps its session");
-    drop(claim);
 }
 
 /// A made machine said stopped reads stopped too, rather than leaving.
