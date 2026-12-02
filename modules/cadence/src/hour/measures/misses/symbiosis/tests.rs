@@ -649,8 +649,19 @@ fn a_none_names_a_finding_the_mesh_let_go_by_its_short_id() {
     let whole = finding(9 * DAY + 3, "IKQ63G", "IKQ63G finding for WCJQSG: c");
     let mut opened = opened;
     opened.push(say(30, "WCJQSG", &whole.id));
+    // And by its short id in capitals, as a mesh id's hex may be copied.
+    let mut capital = finding(9 * DAY + 4, "IKQ63G", "IKQ63G finding for WCJQSG: d");
+    capital.id = format!("{}-ikq63g-1-ab12cd34", (NOW - 9 * DAY - 4) * 1000);
+    opened.push(say(20, "WCJQSG", "AB12CD34"));
     let ids = open_once_kept(
-        vec![gone, other.clone(), twin.clone(), twin_too.clone(), whole],
+        vec![
+            gone,
+            other.clone(),
+            twin.clone(),
+            twin_too.clone(),
+            whole,
+            capital,
+        ],
         opened,
     );
     assert_eq!(

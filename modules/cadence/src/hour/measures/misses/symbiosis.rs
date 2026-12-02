@@ -1189,7 +1189,9 @@ fn named_by_none(one: &Posted, posted: &BTreeMap<String, Posted>) -> Option<Stri
         .next()?
         .trim_matches(|c: char| !c.is_ascii_alphanumeric());
     let mut named = posted.values().filter(|it| {
-        is_finding(it) && it.written <= one.written && (it.id == name || short_of(&it.id) == name)
+        is_finding(it)
+            && it.written <= one.written
+            && (it.id.eq_ignore_ascii_case(name) || short_of(&it.id).eq_ignore_ascii_case(name))
     });
     let found = named.next()?;
     named.next().is_none().then(|| found.id.clone())
