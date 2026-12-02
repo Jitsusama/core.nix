@@ -76,6 +76,45 @@ fn every_action_answers_help_under_its_path_saying_what_it_runs() {
 }
 
 #[test]
+fn omnis_help_lists_every_noun_with_the_actions_it_takes() {
+    let ending = helped("--help --format json");
+    let json: Value = serde_json::from_str(&ending.stdout).expect("omni's help as JSON");
+    let listed = json["commands"].as_array().expect("omni's commands");
+    for part in &core().parts {
+        for noun in &part.nouns {
+            let entry = listed
+                .iter()
+                .find(|entry| entry["name"] == noun.name.as_str())
+                .unwrap_or_else(|| panic!("omni's help lists no {}: {json}", noun.name));
+            let words = entry["words"].as_str().unwrap_or_default();
+            let takes: Vec<&str> = match &noun.whole {
+                Some(whole) => vec![whole[0].as_str()],
+                None => noun.actions.iter().map(|action| action.name.as_str()).collect(),
+            };
+            for word in takes {
+                assert!(
+                    words.split([',', ' ']).any(|said| said == word),
+                    "{} is listed without {word}: {words:?}",
+                    noun.name
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn every_help_of_omnis_says_the_code_it_passes_on_once() {
+    for line in ["--help", "cell --help", "cell list --help", "eero --help"] {
+        let ending = helped(line);
+        assert!(
+            !ending.stdout.contains("N N "),
+            "{line} says the passed code twice: {}",
+            ending.stdout
+        );
+    }
+}
+
+#[test]
 fn a_word_that_isnt_one_of_a_nouns_actions_is_refused_with_the_nearest() {
     let ending = helped("cell lst");
     assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
