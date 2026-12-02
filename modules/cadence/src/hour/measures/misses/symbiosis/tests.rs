@@ -402,6 +402,269 @@ fn only_its_sender_withdraws_a_finding_and_only_by_saying_so() {
     );
 }
 
+#[test]
+fn its_owner_or_the_orchestrator_closes_a_finding_by_saying_none_is_needed() {
+    let owned = finding(
+        9_000,
+        "IKQ63G",
+        "IKQ63G finding for WCJQSG: the Mac can't reach",
+    );
+    let closed = answer(
+        8_900,
+        "WCJQSG",
+        "WCJQSG: None: it reaches cells through the node since",
+        &owned,
+    );
+    let unowned = finding(8_800, "CIJMZQ", "CIJMZQ: the host restarted for heap");
+    // Sent as a finding, a None is still no finding of its own.
+    let by_orchestrator = answering(
+        finding(8_700, "P9R1KI", "P9R1KI: none: one night's event"),
+        &unowned,
+    );
+    let strayed = finding(
+        8_600,
+        "IKQ63G",
+        "IKQ63G finding for A2VLJN: pressure is back",
+    );
+    let stranger = answer(8_500, "CIJMZQ", "CIJMZQ: None: not mine to say", &strayed);
+    let hedged = answer(8_450, "A2VLJN", "A2VLJN: None of the fixes held", &strayed);
+    let asked = answer(8_400, "A2VLJN", "A2VLJN: None: is it gone?", &strayed);
+    let posted = [
+        owned,
+        closed,
+        unowned,
+        by_orchestrator,
+        strayed.clone(),
+        stranger,
+        hedged,
+        asked,
+    ];
+    let found = open_findings(&posted, "P9R1KI", &known());
+    let ids: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [strayed.id.as_str()],
+        "its owner's or the orchestrator's None left a finding open, or a None counted as a \
+         finding, or another's None, a None without its colon or one asking closed one"
+    );
+}
+
+#[test]
+fn a_none_closes_for_whom_its_finding_counts_against_or_the_orchestrator() {
+    let owned = finding(9_000, "IKQ63G", "IKQ63G finding for A2VLJN: the slots");
+    let by_orchestrator = answer(8_900, "P9R1KI", "P9R1KI: None: superseded", &owned);
+    // A follow-up naming no owner counts against its thread's first's.
+    let first = finding(8_800, "IKQ63G", "IKQ63G finding for OSPHT4: y");
+    let fix = answer(8_700, "OSPHT4", "Landed core #6001.", &first);
+    let back = answering(finding(8_600, "IKQ63G", "IKQ63G: y is back"), &first);
+    let by_its_owner = answer(8_500, "OSPHT4", "OSPHT4: None: a one-off", &back);
+    // Sent as a finding, answering one aged out, a None is still none.
+    let aged = Posted {
+        re: Some("1794000000000-IKQ63G-1-gone".to_owned()),
+        ..finding(8_400, "WCJQSG", "WCJQSG: None: superseded")
+    };
+    let posted = [
+        owned,
+        by_orchestrator,
+        first.clone(),
+        fix,
+        back,
+        by_its_owner,
+        aged,
+    ];
+    let ids: Vec<String> = open_findings(&posted, "P9R1KI", &known())
+        .into_iter()
+        .map(|one| one.posted.id)
+        .collect();
+    assert_eq!(
+        ids,
+        [first.id],
+        "the orchestrator's None left an owned finding open, the owner a follow-up counts \
+         against couldn't close it, or a None answering one aged out counted as a finding"
+    );
+}
+
+#[test]
+fn a_none_closes_what_was_said_beneath_it_before_and_not_after() {
+    let first = finding(9_000, "IKQ63G", "IKQ63G finding for OSPHT4: the slots");
+    let before = answering(finding(8_900, "CIJMZQ", "CIJMZQ: seen here too"), &first);
+    let none = answer(8_800, "OSPHT4", "OSPHT4: None: a one-off", &first);
+    let after = answering(finding(8_700, "CIJMZQ", "CIJMZQ: it's back"), &before);
+    let posted = [first, before, none, after.clone()];
+    let found = open_findings(&posted, "P9R1KI", &known());
+    let open: Vec<(&str, &str)> = found
+        .iter()
+        .map(|one| (one.posted.id.as_str(), one.owner.as_str()))
+        .collect();
+    assert_eq!(
+        open,
+        [(after.id.as_str(), "OSPHT4")],
+        "a None left a finding said beneath it before open, or one said after it closed, or \
+         counted against another than the thread's owner"
+    );
+}
+
+#[test]
+fn a_none_on_a_follow_up_added_to_its_thread_closes_nothing_and_a_landing_under_one_is_none() {
+    let first = finding(9_000, "IKQ63G", "IKQ63G finding for OSPHT4: the slots");
+    let added = answering(finding(8_900, "CIJMZQ", "CIJMZQ: seen here too"), &first);
+    let none = answer(8_800, "OSPHT4", "OSPHT4: None: a one-off", &added);
+    let later = answering(finding(8_700, "CIJMZQ", "CIJMZQ: and again"), &added);
+    let other = finding(8_600, "IKQ63G", "IKQ63G finding for OSPHT4: the pool");
+    let ruled = answer(8_500, "OSPHT4", "OSPHT4: None: superseded", &other);
+    let landing = finding(8_400, "CIJMZQ", "CIJMZQ: Landed core #6001.");
+    let landing = answering(landing, &other);
+    let posted = [first.clone(), added, none, later, other, ruled, landing];
+    let found = open_findings(&posted, "P9R1KI", &known());
+    let open: Vec<(&str, usize)> = found
+        .iter()
+        .map(|one| (one.posted.id.as_str(), one.root))
+        .collect();
+    assert_eq!(
+        open,
+        [(first.id.as_str(), 0)],
+        "a None on a follow-up added to its thread cut the thread, or a landing note sent as \
+         a finding beneath a closed one counted"
+    );
+}
+
+#[test]
+fn a_none_closes_only_with_a_reason_and_only_what_it_answers_or_names() {
+    let a = finding(9_000, "IKQ63G", "IKQ63G finding for WCJQSG: a");
+    let b = finding(8_990, "IKQ63G", "IKQ63G finding for WCJQSG: b");
+    // By re to a, naming b first: a closes and b stays.
+    let on_a = answer(
+        8_900,
+        "WCJQSG",
+        &format!("WCJQSG: None: {} covers it", short_of(&b.id)),
+        &a,
+    );
+    let bare = finding(8_800, "IKQ63G", "IKQ63G finding for WCJQSG: c");
+    let unsaid = answer(8_700, "WCJQSG", "WCJQSG: None:", &bare);
+    let gone = finding(8_600, "IKQ63G", "IKQ63G finding for WCJQSG: d");
+    let no_why = sent(
+        8_500,
+        "WCJQSG",
+        "fyi",
+        &[GROUP],
+        &format!("WCJQSG: None: {}", short_of(&gone.id)),
+    );
+    // An address is no reason, nor is a whole id, small letters and all,
+    // nor an id's end all in letters.
+    let addressed = format!("WCJQSG: None: {} WCJQSG", short_of(&gone.id));
+    let addressed = sent(8_490, "WCJQSG", "fyi", &[GROUP], &addressed);
+    let whole = finding(8_550, "ikq63g", "ikq63g finding for WCJQSG: f");
+    let whole_bare = answer(
+        8_450,
+        "WCJQSG",
+        &format!("WCJQSG: None: {}", whole.id),
+        &whole,
+    );
+    let hexed = answer(8_440, "WCJQSG", "WCJQSG: None: deadbeef", &bare);
+    // A None naming a finding said only after it names nothing.
+    let early = sent(
+        8_400,
+        "WCJQSG",
+        "fyi",
+        &[GROUP],
+        "WCJQSG: None: 8300, superseded",
+    );
+    let late = finding(8_300, "IKQ63G", "IKQ63G finding for WCJQSG: e");
+    // Sent as a finding and tied to nothing, a None is still none.
+    let loose = finding(8_200, "WCJQSG", "WCJQSG: None: ffff, superseded");
+    let ids = open_once_kept(
+        vec![
+            a,
+            b.clone(),
+            on_a,
+            bare.clone(),
+            unsaid,
+            gone.clone(),
+            whole.clone(),
+        ],
+        vec![
+            no_why,
+            addressed,
+            whole_bare,
+            hexed,
+            early,
+            late.clone(),
+            loose,
+        ],
+    );
+    assert_eq!(
+        ids,
+        [b.id, bare.id, gone.id, whole.id, late.id],
+        "a None closed what it named rather than what it answered, closed with no reason, \
+         named a finding said after it, or a loose None counted as a finding"
+    );
+}
+
+/// The ids of the findings open once `opened` is kept beside `kept`, now.
+fn open_once_kept(kept: Vec<Posted>, opened: Vec<Posted>) -> Vec<String> {
+    let posted = kept_beside(kept, opened, NOW * 1000, &known(), "P9R1KI");
+    open_findings(&posted, "P9R1KI", &known())
+        .into_iter()
+        .map(|one| one.posted.id)
+        .collect()
+}
+
+#[test]
+fn a_none_names_a_finding_the_mesh_let_go_by_its_short_id() {
+    // Kept here past the mesh's week, so nothing can answer them.
+    let gone = finding(
+        9 * DAY,
+        "IKQ63G",
+        "IKQ63G finding for WCJQSG: the Mac can't reach",
+    );
+    let other = finding(9 * DAY + 1, "IKQ63G", "IKQ63G finding for A2VLJN: pressure");
+    let twin = finding(9 * DAY + 2, "IKQ63G", "IKQ63G finding for WCJQSG: a");
+    let twin_too = finding(9 * DAY + 2, "CIJMZQ", "CIJMZQ finding for WCJQSG: b");
+    let say = |ago: i64, from: &str, short: &str| {
+        let text = format!("{from}: None: {short}, superseded");
+        sent(ago, from, "fyi", &[GROUP], &text)
+    };
+    let opened = vec![
+        say(60, "WCJQSG", &short_of(&gone.id)),
+        say(50, "CIJMZQ", &short_of(&other.id)),
+        say(40, "WCJQSG", &short_of(&twin.id)),
+    ];
+    let ids = open_once_kept(
+        vec![gone, other.clone(), twin.clone(), twin_too.clone()],
+        opened,
+    );
+    assert_eq!(
+        ids,
+        [twin_too.id, twin.id, other.id],
+        "its owner's None naming a finding the mesh let go left it open, or another's None \
+         closed one, or a name two findings share closed either"
+    );
+}
+
+#[test]
+fn a_finding_closed_by_none_ages_out_as_a_landed_one_does() {
+    let old = finding(30 * DAY, "IKQ63G", "IKQ63G finding for WCJQSG: x");
+    let closed = answer(29 * DAY, "WCJQSG", "WCJQSG: None: superseded", &old);
+    let open = finding(30 * DAY - 1, "IKQ63G", "IKQ63G finding for A2VLJN: y");
+    let stranger = answer(29 * DAY, "CIJMZQ", "CIJMZQ: None: not mine", &open);
+    // Owned by the orchestrator, as one naming no owner is.
+    let unowned = finding(30 * DAY - 2, "IKQ63G", "IKQ63G: z");
+    let ruled = answer(29 * DAY, "P9R1KI", "P9R1KI: None: superseded", &unowned);
+    let posted = kept_beside(
+        vec![old, closed, open.clone(), stranger.clone(), unowned, ruled],
+        Vec::new(),
+        NOW * 1000,
+        &known(),
+        "P9R1KI",
+    );
+    assert_eq!(
+        posted,
+        [open, stranger],
+        "a finding closed by its owner's None was kept past four weeks, or one another's None \
+         left open was let go"
+    );
+}
+
 /// Writes `one` into `folder`, as the file it names, written `ago` seconds
 /// before `NOW`.
 fn put(folder: &Path, one: &Posted, ago: i64) {
@@ -428,7 +691,7 @@ fn put_as(folder: &Path, name: &str, text: &str, ago: i64) {
 
 /// What a reading of `messages` at `NOW` kept at `kept` holds.
 fn read_at(messages: &Path, kept: &Path, keeps: bool) -> Read {
-    read(messages, NOW, kept, keeps).expect("a reading")
+    read(messages, NOW, kept, keeps, "P9R1KI").expect("a reading")
 }
 
 #[test]
@@ -553,7 +816,7 @@ fn a_reading_that_cant_read_a_file_says_so_and_reads_it_again() {
     let messages = root.path().join("messages");
     let kept = root.path().join("symbiosis.json");
     assert!(
-        read(&messages, NOW, &kept, true).is_err(),
+        read(&messages, NOW, &kept, true, "P9R1KI").is_err(),
         "a mesh that can't be listed read as one with no findings"
     );
     // Torn before the newest, so the next reading reads it again.
@@ -587,7 +850,7 @@ fn a_days_folder_that_cant_be_listed_is_an_error() {
     let day = messages.join("2026-11-20");
     put(&day, &finding(60, "IKQ63G", "IKQ63G: filed in a day"), 60);
     std::fs::set_permissions(&day, std::fs::Permissions::from_mode(0o000)).expect("shut");
-    let reading = read(&messages, NOW, &kept, true);
+    let reading = read(&messages, NOW, &kept, true, "P9R1KI");
     std::fs::set_permissions(&day, std::fs::Permissions::from_mode(0o755)).expect("opened");
     assert!(
         reading.is_err(),
@@ -638,7 +901,7 @@ fn a_finding_is_kept_past_the_mesh_while_its_messages_age_out() {
         slip.clone(),
         taken.clone(),
     ];
-    let posted = kept_beside(kept, Vec::new(), NOW * 1000);
+    let posted = kept_beside(kept, Vec::new(), NOW * 1000, &known(), "P9R1KI");
     assert_eq!(
         posted,
         [
@@ -1295,7 +1558,7 @@ fn a_kept_reading_that_wont_parse_judges_none_and_an_older_one_keeps_its_finding
     let kept = root.path().join("symbiosis.json");
     std::fs::write(&kept, r#"{"v":2,"posted":["#).expect("a torn reading");
     assert!(
-        read(&messages, NOW, &kept, true).is_err(),
+        read(&messages, NOW, &kept, true, "P9R1KI").is_err(),
         "a torn reading was read anew, dropping what only it held"
     );
     // Older than the mesh's week, a finding only the kept reading holds.
@@ -1445,7 +1708,7 @@ fn a_file_unread_holds_the_mark_back_behind_a_newer_one_read() {
 fn a_file_dated_ahead_ages_from_when_it_was_first_written_here() {
     let one = finding(0, "IKQ63G", "IKQ63G finding for A2VLJN: x");
     let kept = vec![written(&one, 3_600)];
-    let posted = kept_beside(kept, vec![written(&one, 0)], NOW * 1000);
+    let posted = kept_beside(kept, vec![written(&one, 0)], NOW * 1000, &known(), "P9R1KI");
     assert_eq!(
         posted,
         [written(&one, 3_600)],
@@ -1461,7 +1724,7 @@ fn a_kept_reading_that_cant_be_read_is_an_error() {
     let kept = root.path().join("symbiosis.json");
     std::fs::create_dir(&kept).expect("a folder where the reading goes");
     assert!(
-        read(&messages, NOW, &kept, true).is_err(),
+        read(&messages, NOW, &kept, true, "P9R1KI").is_err(),
         "a kept reading that couldn't be read was taken for none"
     );
 }

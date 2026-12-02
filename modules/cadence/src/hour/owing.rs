@@ -242,7 +242,10 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
                  change with its repository, as `core #6000 and core #6001`; a note naming no \
                  change, or answering this ask, closes nothing, nor does one whose first line \
                  says still, but, though, although, however, yet, broken, fails, failing or \
-                 failed, so say what it fixed on the lines after."
+                 failed, so say what it fixed on the lines after. One needing no change \
+                 closes once you, or the orchestrator, send #v2-symbiosis a new note, not \
+                 a reply, opening `None: {short}` and then why; a close on the ledger alone \
+                 is filed again."
             );
             // One whose fix merged and waits to run has its cause and fix
             // said already, so only when it runs is asked, as for a miss.

@@ -249,7 +249,8 @@ holding a space, as one broken across two lines does, is counted too.
 ## Work-System Findings
 
 - Measures: `symbiosis-findings`
-- Target: 0 findings open past a day with no fix running.
+- Target: 0 findings open past a day with no fix running, one its owner or the orchestrator
+  answers with "None:" and why counting as closed.
 - Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
   constant improvement loop. nothing can be out of spec for this."
 - Over costs him: a fault in his agents' system that someone found and nobody fixed.
