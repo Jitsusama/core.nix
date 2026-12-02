@@ -462,7 +462,10 @@ fn hear(
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
     let now = clock::now_ms();
     let wait = soonest(still.wait(Instant::now()), inputs.put_off.wait(now));
-    let wait = soonest(wait, inputs.landed_due(i64::try_from(now).unwrap_or(i64::MAX)));
+    let wait = soonest(
+        wait,
+        inputs.landed_due(i64::try_from(now).unwrap_or(i64::MAX)),
+    );
     let first = match wait {
         None => Some(heard.recv().map_err(|_| RecvTimeoutError::Disconnected)?),
         Some(wait) => match heard.recv_timeout(wait) {
