@@ -11523,7 +11523,7 @@ mod tests {
             });
             // Its way in said it stopped before, so its link coming up
             // is what clears that.
-            let said = facts::Machine {
+            let said = Machine {
                 worker,
                 ..tern.clone()
             };

@@ -274,6 +274,9 @@ pub enum Because {
     Ranked,
     /// No link reaches it now.
     Unreachable,
+    /// It is stopped on purpose, since this time where it says one, so
+    /// no link reaches it until someone starts it.
+    Stopped(Option<jiff::Timestamp>),
     /// It leaves at this time, before the work would end.
     LeavesFirst(jiff::Timestamp),
     /// One made would live only this long, ending before the work would.
@@ -311,6 +314,8 @@ impl fmt::Display for Because {
             Because::RatherNot(taint) => write!(f, "would rather not: {}", taint.why),
             Because::Ranked => write!(f, "ranked lower"),
             Because::Unreachable => write!(f, "is out of reach"),
+            Because::Stopped(Some(since)) => write!(f, "is stopped, since {since}"),
+            Because::Stopped(None) => write!(f, "is stopped"),
             Because::LeavesFirst(at) => write!(f, "leaves at {at}, before the work ends"),
             Because::LivesOnly(lives) => {
                 write!(f, "would live only {lives:#}, ending before the work")
@@ -1540,9 +1545,16 @@ fn judge(
     weights: &Weights,
 ) -> Judged {
     let mut hard = Vec::new();
-    // A machine stopped on purpose is no more reached than one lost.
-    if machine.state != Readiness::Ready {
-        hard.push(Because::Unreachable);
+    match machine.state {
+        Readiness::Ready => {}
+        Readiness::Unreachable => hard.push(Because::Unreachable),
+        // No more reached than one lost, but said as stopped, so a start
+        // refused there isn't read as a machine out of reach.
+        Readiness::Stopped => {
+            let since = machine.stopped.as_ref().map(|stopped| stopped.since);
+            let since = since.and_then(|at| jiff::Timestamp::from_second(at).ok());
+            hard.push(Because::Stopped(since));
+        }
     }
     if let Some(leaves) = machine.declared.as_ref().and_then(|said| said.leaves_at) {
         // Work lasting longer than time can say outlasts every machine
@@ -3542,7 +3554,7 @@ pub(crate) mod tests {
     fn work_never_goes_to_a_machine_said_stopped() {
         let mut tern = machine("tern", "linux", 12, &["home"]);
         tern.state = Readiness::Stopped;
-        tern.stopped = Some(crate::facts::Stopped {
+        tern.stopped = Some(facts::Stopped {
             since: 1_796_180_000,
             said: 1_796_180_000,
             by: "TERMINATED".to_owned(),

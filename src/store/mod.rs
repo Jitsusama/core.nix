@@ -438,10 +438,11 @@ pub fn left(store: &impl Store, machine: &str, at: jiff::Timestamp) {
 /// does, where no link holds its claim, and answers whether it did. It
 /// keeps no mark of the node's ([`Store::mark_left`]), so a link that
 /// lets the machine in again puts it back as it describes itself: this
-/// is for a machine the node was given, whose line went or whose
-/// provider said it is stopped, and whose line put back, or start, links
-/// it again. A link holding its claim is that machine's, let in already,
-/// as one it dialled in on is, so the machine is left as that link says.
+/// is for a machine the node was given whose line went, and whose line
+/// put back, or start, links it again; one whose provider said it is
+/// stopped is said so instead ([`stopped_unheld`]). A link holding its
+/// claim is that machine's, let in already, as one it dialled in on is,
+/// so the machine is left as that link says.
 pub fn left_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp) -> bool {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
@@ -457,65 +458,124 @@ pub fn left_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp) -> bo
     }
 }
 
+/// What saying a machine stopped did with its record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopSaid {
+    /// It reads as this now: stopped, or out of reach for one that
+    /// declared nothing.
+    Reads(Readiness),
+    /// A link holds its claim, so it stays as that link says.
+    Held,
+    /// Its record wasn't there, or couldn't be put back, as the log says.
+    Unkept,
+}
+
 /// Marks `machine`, one the node was given, stopped since `at` on `by`,
 /// its way in's own words, and lets go of its sessions, where no link
-/// holds its claim, answering whether it did. It stays one of the
-/// machines, read as [`Readiness::Stopped`], until a link to it comes
-/// up and puts it back as it describes itself. One that declared nothing
-/// is put out of reach instead, as [`left_unheld`] puts it. A link
-/// holding its claim is that machine's, let in already, so it is left as
-/// that link says.
-pub fn stopped_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) -> bool {
+/// holds its claim, answering what it did. It stays one of the machines,
+/// read as [`Readiness::Stopped`], until a link to it comes up and puts
+/// it back as it describes itself, or its way in says anything else of it
+/// ([`no_longer_stopped`]). One that declared nothing is put out of reach
+/// instead, as [`left_unheld`] puts it. A link holding its claim is that
+/// machine's, let in already, so it is left as that link says.
+pub fn stopped_unheld(
+    store: &impl Store,
+    machine: &str,
+    at: jiff::Timestamp,
+    by: &str,
+) -> StopSaid {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
-            put_stopped(store, machine, at, by);
+            let said = put_stopped(store, machine, at, by);
             let_go(store, machine, |_| false);
-            true
+            said
         }
-        Ok(None) => false,
+        Ok(None) => StopSaid::Held,
         Err(error) => {
             eprintln!("couldn't claim {machine} to say it is stopped: {error}");
-            false
+            StopSaid::Unkept
         }
     }
 }
 
 /// Marks `machine`, one made for work, stopped since `at` on `by`, as
 /// [`stopped_unheld`] does, until its book lets it go or a link to it
-/// comes up. The claim is only tried, as [`left`] tries it, so a make's
-/// end may say it under the bookings' lock.
-pub fn stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) {
+/// comes up, and answers what it did. The claim is only tried, as
+/// [`left`] tries it, so a make's end may say it under the bookings'
+/// lock; one a link holds is that link's, so it is left as the link says.
+pub fn stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) -> StopSaid {
     // No mark of the node's, unlike a leaving: one kept would read the
     // machine left still once it is started and dialled again.
-    let _claim = store.claim(machine).unwrap_or_else(|error| {
-        eprintln!("couldn't claim {machine} while saying it is stopped: {error}");
-        None
-    });
-    put_stopped(store, machine, at, by);
+    let _claim = match store.claim(machine) {
+        Ok(Some(claim)) => Some(claim),
+        Ok(None) => return StopSaid::Held,
+        Err(error) => {
+            eprintln!("couldn't claim {machine} while saying it is stopped: {error}");
+            None
+        }
+    };
+    let said = put_stopped(store, machine, at, by);
     let_go(store, machine, |_| false);
+    said
 }
 
-/// Puts `machine`'s record back as stopped since `at` on `by`, and a
-/// worker as its last link said; one that declared nothing is put out of
-/// reach instead, as [`put_leaving`] puts it.
-fn put_stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) {
+/// Puts `machine`'s record back as stopped since `at` on `by`, or since
+/// it first read stopped where it already does, so a word said again, as
+/// by a restart or a links file changed, doesn't move when it stopped,
+/// and a worker as its last link said; one that declared nothing is put
+/// out of reach instead, as [`put_leaving`] puts it. Answers what it
+/// reads as now.
+fn put_stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) -> StopSaid {
     let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine) else {
-        return;
+        return StopSaid::Unkept;
     };
     if said.declared.is_some() {
+        let since = said
+            .stopped
+            .as_ref()
+            .filter(|_| said.state == Readiness::Stopped)
+            .map_or(at.as_second(), |stopped| stopped.since);
         said.state = Readiness::Stopped;
         said.stopped = Some(Stopped {
-            since: at.as_second(),
+            since,
+            said: at.as_second(),
             by: by.to_owned(),
         });
     } else if said.state == Readiness::Unreachable {
-        return;
+        return StopSaid::Reads(Readiness::Unreachable);
     } else {
         said.state = Readiness::Unreachable;
     }
     said.worker = store.is_worker(machine);
+    match store.put_machine(&said) {
+        Ok(()) => StopSaid::Reads(said.state),
+        Err(error) => {
+            eprintln!("couldn't say {machine} is stopped: {error}");
+            StopSaid::Unkept
+        }
+    }
+}
+
+/// Puts `machine` out of reach where it reads stopped and no link holds
+/// its claim, as once its way in says anything of it but that it is
+/// stopped: one that turns this machine away, or whose dial fails for any
+/// other reason, is no longer known to be stopped, and read so it would
+/// read as well for good. A link holding its claim says what it is.
+pub fn no_longer_stopped(store: &impl Store, machine: &str) {
+    let Ok(Some(_claim)) = store.claim(machine) else {
+        return;
+    };
+    let Some(mut said) = store
+        .machines()
+        .into_iter()
+        .find(|one| one.name == machine && one.state == Readiness::Stopped)
+    else {
+        return;
+    };
+    said.state = Readiness::Unreachable;
+    said.stopped = None;
     if let Err(error) = store.put_machine(&said) {
-        eprintln!("couldn't say {machine} is stopped: {error}");
+        eprintln!("couldn't say {machine} is no longer known to be stopped: {error}");
     }
 }
 

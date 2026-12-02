@@ -2246,10 +2246,13 @@ its record says, or `stopped` for one its way in said is stopped on
 purpose, as a cloud machine someone stopped, which work and carries
 never go to, as for one out of reach, but which nothing reads as
 lost; a reader too old to know `stopped` fails to read the answer),
-`stopped` beside a `stopped` state (`since`, in whole seconds since
-the epoch, and `by`, its provider's own words; cleared only once a
-link to it comes up, never by a timer, and never said by the machine
-itself), `os`, `system` (`linux` or
+`stopped` beside a `stopped` state (`since`, when it was first said
+stopped, `said`, when its way in last said so, each in whole seconds
+since the epoch, and `by`, its provider's own words; never said by the
+machine itself, nor cleared by a timer, but cleared once a link to it
+comes up or its way in says anything else of it, as turning this
+machine away; a node reads it only where its own way in said so since
+it began, and reads any other out of reach), `os`, `system` (`linux` or
 `macos`, `null` from a node too old to say it), `arch`, `model` (a
 Mac's is its identifier, such as `Mac14,2`), `model_name`, its kind in
 words (`MacBook Air`, absent from a node too old to say it), `cpu`
@@ -2798,6 +2801,8 @@ only a machine out of reach would do and the work may wait, or
 `{"refused": {"misses"}}`; each miss names a `machine` and `because`:
 `{"lacks": need}`, `{"unknown": need}`, `{"refuses": taint}`,
 `{"rather_not": taint}`, `"ranked"`, `"unreachable"`,
+`{"stopped": since}` (stopped on purpose, since a time or `null`,
+which work that may wait never waits for, since no dial mends it),
 `{"leaves_first": time}`, `"unheard"` (its room unknown or said too
 long ago), `{"full": most}` (it holds the `sessions_at_most` its own
 `declared` gives, or, where that gives none, the one the offer it was

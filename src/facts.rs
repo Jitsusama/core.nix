@@ -405,8 +405,15 @@ pub enum Readiness {
 /// Since when, and on whose word, a machine reads [`Readiness::Stopped`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stopped {
-    /// When it was said stopped, in whole seconds since the epoch.
+    /// When it was first said stopped, in whole seconds since the epoch,
+    /// kept while each later word says so again.
     pub since: i64,
+    /// When its way in last said so, in whole seconds since the epoch, so
+    /// a node reads it stopped only where its own way in said so since
+    /// it began, not on a record left from before or written by a session;
+    /// one that doesn't say reads as said at the epoch, before any began.
+    #[serde(default)]
+    pub said: i64,
     /// What its way in said, as its provider's own words.
     pub by: String,
 }

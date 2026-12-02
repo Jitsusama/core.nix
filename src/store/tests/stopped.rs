@@ -175,7 +175,11 @@ fn a_made_machine_said_stopped_stays_stopped() {
         .claim("tern")
         .expect("claimed")
         .expect("free to claim");
-    assert_eq!(stopped(&store, "tern", at, BY), StopSaid::Held, "a link holds it");
+    assert_eq!(
+        stopped(&store, "tern", at, BY),
+        StopSaid::Held,
+        "a link holds it"
+    );
     assert_eq!(tern(&store).state, Readiness::Ready, "it stands ready");
     assert_eq!(carried_by(&store, "tern"), 1, "and keeps its session");
     drop(claim);
