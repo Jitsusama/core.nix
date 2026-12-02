@@ -66,20 +66,32 @@ fn system_asked_for_json_bare_refuses_and_names_the_line_that_answers() {
 #[test]
 fn system_status_reports_each_part_and_says_its_record_as_json() {
     let report = system("status", &["status"]);
-    let help = system("status", &["--help"]);
     ended(&report, 0, "the report ends well");
-    assert_ne!(
-        report.stdout, help.stdout,
-        "status says the report, not the help"
-    );
+    let report = String::from_utf8_lossy(&report.stdout).into_owned();
 
     let record = system("status", &["status", "--json"]);
     ended(&record, 0, "the record ends well");
     let record: Value = serde_json::from_slice(&record.stdout).expect("the record is JSON");
     assert_eq!(record["schema"], "system.view/1", "it is the view's record");
+    let parts: Vec<&str> = record["parts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|part| part["part"].as_str())
+        .collect();
     assert_eq!(
-        record["parts"].as_array().map(Vec::len),
-        Some(4),
+        parts,
+        ["machines", "mycelium", "network", "code"],
         "with a part for each owner: {record}"
     );
+    // A part's line opens with its health's mark and then its name, so its
+    // name among a line's first two words is its own line.
+    for part in parts {
+        assert!(
+            report
+                .lines()
+                .any(|line| line.split_whitespace().take(2).any(|word| word == part)),
+            "the report gives {part} a line of its own: {report}"
+        );
+    }
 }
