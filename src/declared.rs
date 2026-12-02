@@ -784,13 +784,19 @@ pub fn kit_said_at_start(kit: &Kit) -> String {
 pub(crate) fn controls_escaped(text: &str) -> String {
     text.chars()
         .map(|c| {
-            if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || formatting(c) {
+            if escaped(c) {
                 c.escape_debug().to_string()
             } else {
                 c.to_string()
             }
         })
         .collect()
+}
+
+/// Whether [`controls_escaped`] escapes `c`: a control, a line or
+/// paragraph separator, or a format character.
+pub(crate) fn escaped(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || formatting(c)
 }
 
 /// Whether `c` is a format character, Unicode's category Cf: unseen, it

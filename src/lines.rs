@@ -15,6 +15,25 @@ pub fn say(line: &str) {
     said_to(&mut log(), &line);
 }
 
+/// Says `value` as one line of JSON after `prefix`, as [`say`] says a
+/// line, each character it would escape escaped as JSON escapes it
+/// instead, so the line still reads as the JSON it was. Such characters
+/// stand only within its strings, as the rest of JSON is ASCII.
+pub fn say_json(prefix: &str, value: &serde_json::Value) {
+    let mut line = prefix.to_owned();
+    for c in value.to_string().chars() {
+        if crate::declared::escaped(c) {
+            let mut units = [0; 2];
+            for unit in c.encode_utf16(&mut units) {
+                line.push_str(&format!("\\u{unit:04x}"));
+            }
+        } else {
+            line.push(c);
+        }
+    }
+    say(&line);
+}
+
 /// Writes `line` to stderr, as a command tells whoever ran it, and as the
 /// node's log takes each line: each control and format character escaped
 /// as [`crate::declared::controls_escaped`] does, since most lines quote

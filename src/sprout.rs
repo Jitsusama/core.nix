@@ -628,14 +628,16 @@ impl LeftOut {
     }
 
     /// Writes to `log` what [`Self::told`] says, a line each, as the node
-    /// logs it once its start has answered.
+    /// logs it once its start has answered. Each is escaped before it is
+    /// written, since the machine and the held are a far node's words and
+    /// a log takes a newline as a line's end.
     ///
     /// # Errors
     ///
     /// Where `log` can't be written.
     pub fn tell(&self, reply: &Reply, log: &mut (impl Write + ?Sized)) -> io::Result<()> {
         for said in self.told(reply) {
-            writeln!(log, "{said}")?;
+            writeln!(log, "{}", crate::declared::controls_escaped(&said))?;
         }
         Ok(())
     }

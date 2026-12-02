@@ -1988,14 +1988,14 @@ fn main() -> ExitCode {
             // as it was, marked an error only where stderr is the
             // journal's, which takes the mark off; it ends 1, the shared
             // table's `failed`, or 64, its `usage`, where the words asked
-            // what can't be done. Each line is escaped, since the error
-            // often quotes a far node's answer.
+            // what can't be done. It is escaped whole, newlines too, since
+            // the error often quotes a far node's answer.
             let mark = if Environment::here().journal {
                 "<3>"
             } else {
                 ""
             };
-            mycelium::lines::tell_each(&format!("mycelium: {error}"), mark);
+            tell!("{mark}mycelium: {error}");
             let exit = if is_asked_wrongly(&error) {
                 Exit::Usage
             } else {

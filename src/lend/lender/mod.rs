@@ -1186,7 +1186,7 @@ fn say(machine: &str, used: &Used, took: Duration, outcome: &str) {
         "duration_ms": u64::try_from(took.as_millis()).unwrap_or(u64::MAX),
         "outcome": outcome,
     });
-    said!("mycelium-lend: {line}");
+    crate::lines::say_json("mycelium-lend: ", &line);
 }
 
 /// Carries `lend` for `machine`, as far as it goes, sending its answer
