@@ -465,9 +465,10 @@ fn released_at(machine: &str, places: &BTreeSet<Option<String>>) -> String {
 /// `name`, a machine or a place as a provider's program said it, as the
 /// journal says it: as it is where it is plain, and otherwise quoted with
 /// each control, separator and direction mark escaped, so it can't draw a
-/// line of its own, turn the line round or read as several names.
+/// line of its own, turn the line round or read as several names. A comma
+/// isn't plain, since the names in doubt are said joined by one.
 fn named(name: &str) -> String {
-    let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_.:@/+=,%".contains(letter);
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_.:@/+=%".contains(letter);
     if !name.is_empty() && name.chars().all(plain) {
         name.to_owned()
     } else {
