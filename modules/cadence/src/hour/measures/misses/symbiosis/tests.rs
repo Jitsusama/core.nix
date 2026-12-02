@@ -1046,6 +1046,48 @@ fn a_time_away_from_the_role_is_kept_with_nothing_said_in_it() {
 }
 
 #[test]
+fn a_time_away_past_what_is_kept_stays_while_a_none_said_in_it_is_kept() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    // AWAY01 held the role, then MID003, both ended past what is kept; a
+    // finding naming none, and AWAY01's None on it while MID003 held it,
+    // are kept as a thread still open.
+    let stuck = finding(38 * DAY, "IKQ63G", "IKQ63G: the drain is stuck");
+    let unstuck = answer(35 * DAY, "AWAY01", "AWAY01: None: unstuck", &stuck);
+    let old = Kept {
+        v: VERSION,
+        posted: vec![stuck.clone(), unstuck],
+        known: known(),
+        orchestrators: [
+            ("AWAY01".to_owned(), (NOW - 40 * DAY) * 1000),
+            ("MID003".to_owned(), (NOW - 30 * DAY) * 1000),
+        ]
+        .into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    read(&messages, NOW - 3_600, &kept, Some("AWAY01")).expect("the return");
+    let hour = read(&messages, NOW, &kept, Some("AWAY01")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let open: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
+    assert_eq!(
+        open,
+        [stuck.id.as_str()],
+        "a time away past what is kept was forgotten while a None said in it was kept, so the \
+         None closed its finding"
+    );
+    let stored: Kept =
+        serde_json::from_str(&std::fs::read_to_string(&kept).expect("kept")).expect("json");
+    assert_eq!(
+        stored.orchestrators_away.get("AWAY01"),
+        Some(&vec![((NOW - 40 * DAY) * 1000, (NOW - 30 * DAY) * 1000)]),
+        "a time away was forgotten while a None said in it was kept"
+    );
+}
+
+#[test]
 fn one_naming_no_owner_beneath_a_finding_the_role_closed_waits_for_the_role() {
     let account = tempfile::tempdir().expect("a scratch folder");
     let messages = account.path().join("messages");
