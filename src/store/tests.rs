@@ -287,7 +287,9 @@ fn a_machine_left_unheld_leaves_with_no_mark_so_its_next_link_brings_it_back() {
     assert_eq!(leaves(&store), Some(at), "it leaves");
     assert_eq!(carried_by(&store, "tern"), 0, "its sessions with it");
     assert_eq!(store.left_at("tern"), None, "with no mark of the node's");
-    store.put_machine(&tern).expect("its next link puts it back");
+    store
+        .put_machine(&tern)
+        .expect("its next link puts it back");
     assert_eq!(leaves(&store), None, "so its next link's word stands");
 }
 
@@ -308,7 +310,8 @@ fn a_machine_left_unheld_while_a_link_holds_its_claim_stays_as_that_link_says() 
     );
     let tern = store.machines().into_iter().find(|one| one.name == "tern");
     assert_eq!(
-        tern.and_then(|one| one.declared).and_then(|one| one.leaves_at),
+        tern.and_then(|one| one.declared)
+            .and_then(|one| one.leaves_at),
         None,
         "it doesn't leave"
     );
@@ -334,8 +337,14 @@ fn a_machine_left_unheld_that_declared_nothing_is_out_of_reach_till_linked_again
     assert!(left_unheld(&store, "tern", jiff::Timestamp::now()));
     assert_eq!(state(&store), Some(Readiness::Unreachable), "out of reach");
     assert_eq!(carried_by(&store, "tern"), 0, "its sessions let go");
-    store.put_machine(&tern).expect("its next link puts it back");
-    assert_eq!(state(&store), Some(Readiness::Ready), "which brings it back");
+    store
+        .put_machine(&tern)
+        .expect("its next link puts it back");
+    assert_eq!(
+        state(&store),
+        Some(Readiness::Ready),
+        "which brings it back"
+    );
 }
 
 /// A worker's mark that moves is told as its machine's change, as a put

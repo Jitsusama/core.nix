@@ -2059,11 +2059,14 @@ async fn keep_linked(
             // carrying it; the claim it held went with it.
             // Nothing names it to come back, so it leaves the realm, as
             // one the node made does, and the sessions it carried go
-            // with it rather than reading out of reach.
+            // with it rather than reading out of reach; with no mark of
+            // the node's, so a line put back links it again as it says.
             if let Some(machine) = ending.machine() {
                 let at = jiff::Timestamp::now();
                 store::ended_unmarked(&marking, &machine, at.as_millisecond());
-                store::left(&marking, &machine, at);
+                if store::left_unheld(&marking, &machine, at) {
+                    eprintln!("{machine} leaves the realm, as nothing names it to come back");
+                }
             }
             Linked::Unnamed
         }
@@ -2512,22 +2515,28 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
 /// `dial` says is stopped, until what names it names it afresh since
 /// `write`. Meanwhile it is out of the realm, as a stopped machine the
 /// node made is ([`unlinked`]), and the sessions it carried here are let
-/// go, so nothing reads a machine stopped on purpose as one out of reach;
-/// named afresh, the node's word that it left is let go, so its next
-/// link's word of it stands. One whose name no link has said since the
-/// node started can't be said by name, so it reads as it last did.
+/// go, so nothing reads a machine stopped on purpose as one out of reach,
+/// with no mark of the node's, so its next link's word of it stands
+/// ([`store::left_unheld`]). One another link holds, as one that dialled
+/// in, stays as that link says; one whose name no link has said since
+/// the node started can't be said by name, so it reads as it last did.
 async fn stood_aside(dial: &impl Dial, store: &impl Store, whose: &Whose, write: u64) {
     let Whose::Given(named) = whose else {
         return;
     };
-    let machine = dial.machine();
-    if let Some(machine) = &machine {
-        store::left(store, machine, jiff::Timestamp::now());
+    match dial.machine() {
+        Some(machine) if store::left_unheld(store, &machine, jiff::Timestamp::now()) => {
+            eprintln!("{machine} leaves the realm while it is stopped");
+        }
+        Some(machine) => {
+            eprintln!("{machine} is said stopped, but another link holds it, so it stays");
+        }
+        None => eprintln!(
+            "{} is said stopped, but no link has named its machine, so it reads as it did",
+            dial.describe()
+        ),
     }
     named.afresh(write).await;
-    if let Some(machine) = &machine {
-        store.forget_left(machine);
-    }
 }
 
 /// What `dial` says of releasing its machine as its work hands over. For

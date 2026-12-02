@@ -430,23 +430,52 @@ pub fn left(store: &impl Store, machine: &str, at: jiff::Timestamp) {
         eprintln!("couldn't claim {machine} while saying it has left: {error}");
         None
     });
-    if let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine)
-        && let Some(declared) = said.declared.as_mut()
-    {
-        declared.leaves_at = Some(declared.leaves_at.map_or(at, |leaves| leaves.min(at)));
-        said.worker = store.is_worker(machine);
-        if let Err(error) = store.put_machine(&said) {
-            eprintln!("couldn't say {machine} has left: {error}");
-        }
-    }
+    put_leaving(store, machine, at);
     let_go(store, machine, |_| false);
 }
 
-/// Has `machine` leave the realm `at` where no link holds its claim, with
-/// no mark of the node's; whether it did.
+/// Has `machine` leave the realm `at`, its sessions with it, as [`left`]
+/// does, where no link holds its claim, and answers whether it did. It
+/// keeps no mark of the node's ([`Store::mark_left`]), so a link that
+/// lets the machine in again puts it back as it describes itself: this
+/// is for a machine the node was given, whose line went or whose
+/// provider said it is stopped, and whose line put back, or start, links
+/// it again. A link holding its claim is that machine's, let in already,
+/// as one it dialled in on is, so the machine is left as that link says.
 pub fn left_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp) -> bool {
-    let _ = (store, machine, at);
-    false
+    match store.claim(machine) {
+        Ok(Some(_claim)) => {
+            put_leaving(store, machine, at);
+            let_go(store, machine, |_| false);
+            true
+        }
+        Ok(None) => false,
+        Err(error) => {
+            eprintln!("couldn't claim {machine} to say it has left: {error}");
+            false
+        }
+    }
+}
+
+/// Puts `machine`'s record back as leaving at `at`, or at the sooner
+/// leaving it says, and a worker as its last link said; one that
+/// declared nothing has no `leaves_at` to say it by, so it is put out
+/// of reach instead.
+fn put_leaving(store: &impl Store, machine: &str, at: jiff::Timestamp) {
+    let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine) else {
+        return;
+    };
+    match said.declared.as_mut() {
+        Some(declared) => {
+            declared.leaves_at = Some(declared.leaves_at.map_or(at, |leaves| leaves.min(at)));
+        }
+        None if said.state == Readiness::Unreachable => return,
+        None => said.state = Readiness::Unreachable,
+    }
+    said.worker = store.is_worker(machine);
+    if let Err(error) = store.put_machine(&said) {
+        eprintln!("couldn't say {machine} has left: {error}");
+    }
 }
 
 /// Marks every session `machine` carried here out of reach since `since`,
