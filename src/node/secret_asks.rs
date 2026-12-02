@@ -63,7 +63,6 @@ impl Ask {
 /// that hasn't ended. A session out of reach still asks, since its want
 /// stands until it says otherwise.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Vec<Ask> {
-    todo!("the asks");
     sessions
         .iter()
         .filter(|session| session.machine != here && session.state != State::Ended)
@@ -86,14 +85,12 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Vec<Ask> {
 /// The answer a session is steered with for its want `want`, from the
 /// machine, carrying `line` as the person's own words would be.
 pub(super) fn answer(want: &str, line: &str) -> Value {
-    todo!("the answer");
     json!({"act": "answer", "want": want, "other": line, "from": "machine", "by": "mycelium"})
 }
 
 /// The line a session is answered with when the command gave none, as
 /// the command's own lines say how it ended.
 pub(super) fn unasked(why: &str) -> String {
-    todo!("the unasked line");
     json!({"state": "unasked", "why": why}).to_string()
 }
 
@@ -118,7 +115,6 @@ impl Asking {
     /// stop, and the asks still running that `asked` no longer holds told
     /// to stop.
     pub(super) fn moved(&self, asked: &[Ask]) -> Vec<(Ask, oneshot::Receiver<()>)> {
-        todo!("what moved");
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let standing: HashSet<String> = asked.iter().map(Ask::key).collect();
         for (key, stop) in kept.iter_mut() {
@@ -150,7 +146,6 @@ impl Asking {
     /// The words run for `ask`: the command's own, then the room, the
     /// session and the quest it works on, where it says one.
     pub(super) fn words(&self, ask: &Ask) -> Vec<String> {
-        todo!("the words");
         let mut words = self.command.clone();
         words.extend(["--from".to_owned(), ask.machine.clone()]);
         words.extend(["--session".to_owned(), ask.address.clone()]);
@@ -175,7 +170,6 @@ pub(super) async fn run(
     asked: &str,
     stop: oneshot::Receiver<()>,
 ) -> Result<Option<String>, String> {
-    todo!("the run");
     let (program, rest) = words
         .split_first()
         .ok_or_else(|| "no command is given for a secret ask".to_owned())?;

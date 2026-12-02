@@ -1104,7 +1104,6 @@ type Words = Vec<String>;
 
 /// The words of a command, from a JSON list of them, the program first.
 fn words_of(said: &str) -> Result<Words, String> {
-    todo!("the words");
     let words: Words = serde_json::from_str(said)
         .map_err(|error| format!("a command is a JSON list of its words: {error}"))?;
     if words
