@@ -547,11 +547,40 @@ mod tests {
             r"'it'\''s $HOME'",
             "a quote closed around"
         );
+        // Our round on #612 (2026-11-29, F39): csh keeps both backslashes
+        // of a double-quoted `"\\"`, where an unquoted `\\` is one to each.
         assert_eq!(
             quoted(r"C:\ends\"),
-            r#"'C:'"\\"'ends'"\\"''"#,
-            "a backslash in double quotes, never inside single ones"
+            r"'C:'\\'ends'\\''",
+            "a backslash escaped outside the quotes, never inside them"
         );
+    }
+
+    // Our round on #612 (2026-11-29, F49): the quoting was checked only
+    // against the words it was written to give, never by a shell.
+    #[test]
+    fn a_shell_reads_each_quoted_word_back_whole() {
+        for word in [
+            "it's $HOME",
+            r"C:\ends\",
+            r"\'",
+            r"'\",
+            "`id` $(id) \"; id",
+            "a\nb\tc",
+            "caf\u{e9} \u{2603}",
+            "",
+        ] {
+            let said = std::process::Command::new("sh")
+                .args(["-c", &format!("printf %s {}", quoted(word))])
+                .output()
+                .expect("sh runs");
+            assert_eq!(
+                String::from_utf8_lossy(&said.stdout),
+                word,
+                "read back as given: {}",
+                quoted(word)
+            );
+        }
     }
 
     #[test]
