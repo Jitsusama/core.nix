@@ -494,7 +494,10 @@ enum Action {
     /// held, in no window, and this says how to join it; with --join this
     /// terminal becomes its window, and closing that leaves it running.
     /// A link alone is its seed, and words after -- may start with a
-    /// dash.
+    /// dash. A session running as a worker's account, which can't reach
+    /// the node's own socket, sprouts through the worker socket instead:
+    /// a strict lane on its own machine below its own hold, in its tree
+    /// or a folder within it, taking its words and --in alone.
     #[command(after_help = "Example:\n  mycelium sprout --in ~/src/repo make the launcher faster")]
     Sprout(Sprouting),
     /// Forks a session of this machine into a new one.
@@ -3966,6 +3969,14 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
 fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
     use mycelium::sprout;
     use std::io::IsTerminal as _;
+    // A worker's session can't open the node's own socket, so it asks the
+    // worker socket its node told it, where one is told and the node's
+    // own isn't there.
+    if !socket.exists()
+        && let Some(worker) = std::env::var_os(hold::start::WORKER_SOCKET_SAID)
+    {
+        return sprout_below(Path::new(&worker), asked);
+    }
     let cwd = std::env::current_dir()?;
     // A place's name goes to the node as said, since made whole it would
     // name a folder here rather than the place.
@@ -4652,6 +4663,34 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// Asks the node whose worker socket this command was told to end the
 /// hold the command runs in, and prints its answer, failing where it
 /// refuses. The node judges the ask by the process the kernel names alone.
+/// Sprouts `asked` through the worker socket at `worker`, below the hold
+/// this process runs in: only its words and folder go, so a machine,
+/// needs, a cell or a join named is refused here rather than dropped. A
+/// folder named is made whole here, where its asker stands.
+fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
+    use std::io::BufRead as _;
+    if asked.on.is_some() || !asked.needs.is_empty() || asked.from.is_some() || asked.join {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a worker's session sprouts only below its own hold, on its own machine, from its \
+             own cell: name its words and --in alone",
+        ));
+    }
+    let folder = asked.folder.map(std::path::absolute).transpose()?;
+    let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
+    let ask = serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}});
+    let mut line = ask.to_string();
+    line.push('\n');
+    stream.write_all(line.as_bytes())?;
+    let mut answer = String::new();
+    io::BufReader::new(&stream).read_line(&mut answer)?;
+    let answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
+    match answer.get("Err").and_then(serde_json::Value::as_str) {
+        Some(why) if !asked.output.json() => Err(io::Error::other(why.to_owned())),
+        _ => print_line(&answer),
+    }
+}
+
 fn end_own() -> io::Result<()> {
     use std::io::BufRead as _;
     let socket = std::env::var_os(hold::start::WORKER_SOCKET_SAID).ok_or_else(|| {

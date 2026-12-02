@@ -1,6 +1,3 @@
-use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -10,16 +7,6 @@ use super::super::tests::{Client, presence, worker_within};
 use super::*;
 use crate::hold::start::{self, Starter};
 use crate::store::memory::Memory;
-
-/// Stands in for the folder a sprout begins in, until it is judged.
-fn folder_within(_tree: &Path, _asked: Option<&Path>) -> Result<PathBuf, String> {
-    Err("not judged yet".to_owned())
-}
-
-/// Stands in for the sprouted holds that end, until they are found.
-fn orphans(_sprouted: &BTreeMap<String, String>, _held: &BTreeSet<String>) -> Vec<String> {
-    Vec::new()
-}
 
 #[test]
 fn a_sprout_begins_in_its_holds_tree_or_below_it_and_nowhere_else() {

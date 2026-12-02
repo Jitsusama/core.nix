@@ -1954,6 +1954,10 @@ where
     // However the node ends, dropped mid-step as by its runtime ending
     // too, what it carries on in the background hears it.
     let _stops = Stops(shared.stopped.clone());
+    // Lanes sprouted below a hold that went while the node was down end
+    // at once; later ones as what is held changes, or with the minute.
+    let sweeping = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    worker::end_orphans(&shared, &sweeping);
     let result = loop {
         tokio::select! {
             () = &mut stop => break Ok(()),
@@ -1982,7 +1986,10 @@ where
                 let keeping = shared.keeping(&made);
                 links.spawn(keep_made(dial, made, keeping, unwanted, linked));
             }
-            Some(()) = held.recv() => drop(shared.judge_sessions_apart()),
+            Some(()) = held.recv() => {
+                worker::end_orphans(&shared, &sweeping);
+                drop(shared.judge_sessions_apart());
+            }
             () = shared.rejudge.notified() => drop(shared.judge_sessions_apart()),
             Some(working) = judged.recv() => {
                 // A session seen arriving where it was carried may let the
@@ -1998,7 +2005,10 @@ where
             Ok(()) = health.changed() => shared.keep_health(health.borrow_and_update().clone()),
             // A holder that ended without letting its session go says
             // nothing, so what is held is looked at each minute too.
-            _ = leaving.tick() => power = shared.each_minute(),
+            _ = leaving.tick() => {
+                worker::end_orphans(&shared, &sweeping);
+                power = shared.each_minute();
+            }
             () = changed(&mut quests_told) => shared.said.ended_moved(),
             gathered = changes.gathered() => {
                 let Some(gathered) = gathered else {
@@ -3003,7 +3013,9 @@ fn told_with(
 
 /// Who asked a carry of itself, as the node judged them while they ran,
 /// which the node's own asks carrying it on are judged as, since by then
-/// the session and the command below it have ended.
+/// the session and the command below it have ended; or who asked a
+/// sprout on the worker socket, as the kernel and the node's own listing
+/// named them, since that ask reaches no client the node could judge.
 struct Vouched {
     /// Who asked, as [`asker::judge`] told it.
     by: By,
@@ -3012,6 +3024,9 @@ struct Vouched {
     /// The sessions claiming it, each with its quest, where it was shown
     /// unfenced, as [`Shared::unfenced_asking`] says.
     unfenced: Option<Vec<(String, serde_json::Value)>>,
+    /// The hold here whose session sprouted the start, which the book
+    /// keeps, so the start ends once that hold is gone.
+    sprouted_from: Option<String>,
 }
 
 /// The machine a rooms ask names, trimmed, where it reads as a machine's
@@ -9104,6 +9119,7 @@ impl<S: Store> Shared<S> {
                 by,
                 charged,
                 unfenced,
+                sprouted_from: None,
             },
         )))
     }
@@ -9318,6 +9334,7 @@ impl<S: Store> Shared<S> {
                 by,
                 charged,
                 unfenced,
+                sprouted_from: None,
             },
         );
         Ok(Response::Steered {
@@ -10329,6 +10346,10 @@ impl<S: Store> Shared<S> {
             again: again.is_some(),
             relayed_from: relayed_from.map(str::to_owned),
             quest,
+            sprouted_from: self
+                .vouched
+                .as_ref()
+                .and_then(|vouched| vouched.sprouted_from.clone()),
             ..starts::Kept::asked(at, by, &asked)
         };
         // After the join, so an ask again under its name is answered the
@@ -32806,6 +32827,7 @@ esac
             by: By::Person,
             charged: None,
             unfenced: None,
+            sprouted_from: None,
         }));
         let taken = shared.asks.taking_a_run("osprey");
         let (machine, ran) = tokio::time::timeout(PATIENCE, shared.run(run_of("osprey", "true")))
@@ -35608,6 +35630,7 @@ esac
             by: By::Person,
             charged: None,
             unfenced: None,
+            sprouted_from: None,
         }));
         let (began_at, release) = (dir.path().join("began"), dir.path().join("release"));
         crate::stand_in::program(
@@ -36286,6 +36309,7 @@ esac
             by,
             charged: None,
             unfenced: None,
+            sprouted_from: None,
         }));
         skiff.logs = dir.join("sessions");
         skiff.held = dir.join("held");
@@ -37732,6 +37756,7 @@ esac
             by: By::Agent(Kind::None),
             charged: Some("s-harbour".to_owned()),
             unfenced: Some(vec![("s-harbour".to_owned(), quest.clone())]),
+            sprouted_from: None,
         }));
         assert_eq!(
             shared.judged_charging().await,

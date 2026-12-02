@@ -3361,8 +3361,10 @@ write there could lift it, as it could stop the node. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "machine", "held",
-"relayed_from", "failed", "refused", "title", "owner", "quest"}`: `at`
-in milliseconds,
+"relayed_from", "failed", "refused", "title", "owner", "quest",
+"sprouted_from"}`: `at` in milliseconds, `sprouted_from` the hold
+here whose session sprouted it through the worker socket (The Worker
+Socket),
 `started_by` null for the person's, `relayed_from` the machine whose
 link relayed an agent's start counted here, which alone may end it
 for its starter, `resumes` the id of the session it brings back
@@ -4720,6 +4722,35 @@ and none otherwise; `since` keeps those after it, by time then id, so
 one the node doesn't hold starts from its time. The watch ends at
 its next event once the session's presence has, or when the client
 says anything more.
+
+A connection may open with `{"Sprout": {"words", "folder"?}}`, a
+lane sprouted below the hold the kernel shows the connection's
+process below here, as `mycelium sprout` asks where the node's own
+socket isn't there and `MYCELIUM_WORKER_SOCKET` is told. It carries
+the words, joined by spaces and at most 8 KiB, and at most a folder;
+any other field refuses it, so it names no machine, fence, model,
+variable or setting. It is refused where the process runs in no
+hold here or in more than one, where the node lists no session or
+more than one in that hold, or where the folder, named from the
+hold's tree or whole and every link followed, isn't that tree or a
+folder within it; none names the tree. Otherwise the node starts a
+bare `pi` told those words as a peer's, in the strict fence on this
+machine, through its own start as any agent's, counted toward the
+session in that hold and its quest, waiting for no room, so the
+person's stop, agents' limits and the machine's most sessions refuse
+it at once. It answers `{"Ok": {"Sprouted": {"machine", "held"}}}`
+or `{"Err": "why"}`, one line. Its line in `starts.jsonl` names the
+hold it sprouted from as `sprouted_from`, and the node's log says
+who asked, in which hold and folder, never the words. A sprout on a
+connection holding a presence is refused.
+
+Once a hold a sprout came from is gone here, the node ends the hold
+sprouted from it, and each sprouted from that in turn, as what is
+held changes and each minute after, as the person's own end does.
+Ending the session that asked, its quest or its orchestration ends
+its hold, so this one rule ends their sprouts too. A book line past
+the 2,048 the node holds no longer names its hold's parent, so that
+hold outlives its parent's end.
 
 ### A Worker's Gate
 

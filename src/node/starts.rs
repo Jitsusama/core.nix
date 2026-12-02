@@ -213,6 +213,12 @@ pub struct Kept {
     /// session's presence said: none where no session was proven to ask.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
+    /// The hold on this machine whose session sprouted it through the
+    /// worker socket, as the kernel named the asker's process: once that
+    /// hold is gone, the one this start held ends too, with whatever it
+    /// sprouted in turn ([`Starts::sprouted`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sprouted_from: Option<String>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -251,6 +257,7 @@ impl Kept {
             title: asked.title.clone(),
             owner: asked.owner.clone(),
             quest: None,
+            sprouted_from: None,
         }
     }
 
@@ -1059,6 +1066,29 @@ impl Starts {
         Named(named)
     }
 
+    /// Each hold on `machine` the book keeps as sprouted below another,
+    /// by its held id, with the hold it sprouted from: the newest line
+    /// for each held id, as [`Self::named`] reads them, so a hold started
+    /// again under the same id by anything but a sprout is no longer one.
+    /// A refused start held nothing, so it says nothing.
+    #[must_use]
+    pub fn sprouted(&self, machine: &str) -> BTreeMap<String, String> {
+        let mut sprouted = BTreeMap::new();
+        for one in &self.lock().kept {
+            let Some(held) = one.held.as_ref().filter(|_| one.refused.is_none()) else {
+                continue;
+            };
+            if one.machine.as_deref() != Some(machine) {
+                continue;
+            }
+            match &one.sprouted_from {
+                Some(parent) => sprouted.insert(held.clone(), parent.clone()),
+                None => sprouted.remove(held),
+            };
+        }
+        sprouted
+    }
+
     /// The machine that relayed the newest start the book keeps as `held`
     /// landed on `here`, where it let that start go ahead as relayed from
     /// there, an agent's or the person's: none for one refused, one that
@@ -1492,6 +1522,7 @@ mod tests {
             title: None,
             owner: None,
             quest: None,
+            sprouted_from: None,
         }
     }
 
