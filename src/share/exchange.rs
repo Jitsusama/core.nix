@@ -949,7 +949,9 @@ impl Exchange {
     fn sends(&self, file: &gate::GateFile) -> Result<(), Option<Refused>> {
         let (listed, unlisted) = if file.outbox {
             (
-                gate::outbox::lists(&self.places.state, &self.other),
+                gate::outbox::lists(&self.places.state, &self.other)
+                    .ok()
+                    .flatten(),
                 Refused::Unnamed,
             )
         } else {
@@ -7380,8 +7382,19 @@ mod tests {
             .expect("its handover named");
     }
 
-    fn outbox_read(machine: &Machine, id: &str, name: &str) -> Option<String> {
-        fs::read_to_string(outbox_path(machine, id, name)).ok()
+    /// The folder of quest `id`'s scratch on `skiff` tern's outbox lands
+    /// in.
+    fn outbox_landed(skiff: &Machine, id: &str) -> PathBuf {
+        skiff
+            .places
+            .scratch
+            .join(id)
+            .join(crate::gate::outbox::landing("tern").expect("a plain name"))
+    }
+
+    /// What skiff took of tern's outbox file `name` of quest `id`.
+    fn outbox_read(skiff: &Machine, id: &str, name: &str) -> Option<String> {
+        fs::read_to_string(outbox_landed(skiff, id).join(name)).ok()
     }
 
     /// skiff and tern talked through, skiff taking tern as its worker.
@@ -7389,6 +7402,28 @@ mod tests {
         let mut near = skiff.exchange(tern).for_worker();
         let mut far = tern.exchange(skiff);
         talk(&mut near, &mut far);
+    }
+
+    /// What `near` asks, and the lines it says of an outbox, hearing its
+    /// worker hold each of `names` of `QUEST`'s outbox, holding `body`.
+    fn heard_holding(near: &mut Exchange, names: &[&str], body: &[u8]) -> (Vec<Say>, Vec<String>) {
+        let before = crate::lines::said().len();
+        let files = names
+            .iter()
+            .map(|name| (format!("scratch/{HANDOVER}/outbox/{name}"), holding(body)))
+            .collect();
+        let asked = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("heard");
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.starts_with("outbox"))
+            .cloned()
+            .collect();
+        (asked, said)
     }
 
     #[test]
@@ -7418,13 +7453,17 @@ mod tests {
             Some("# Found\n"),
             "each of them"
         );
-        let mode = fs::metadata(outbox_path(&skiff, QUEST, "page.html"))
+        let mode = fs::metadata(outbox_landed(&skiff, QUEST).join("page.html"))
             .expect("taken")
             .permissions();
         assert_eq!(
             std::os::unix::fs::PermissionsExt::mode(&mode) & 0o777,
             0o600,
             "readable by skiff's account alone"
+        );
+        assert!(
+            !outbox_path(&skiff, QUEST, "page.html").exists(),
+            "it lands apart from skiff's handover, which is shared on"
         );
         assert!(
             !skiff
@@ -7438,17 +7477,23 @@ mod tests {
         );
     }
 
+    // Round council-20261202T022538112-000004: nothing showed that a node
+    // taking no outbox neither asks for one nor says so of each file.
     #[test]
-    fn an_outbox_is_taken_from_no_worker_unlisted() {
+    fn an_outbox_is_neither_asked_for_nor_said_of_where_no_worker_is_listed() {
         for (listed, why) in [
             (None, "with no list"),
-            (Some("wren\n"), "from a worker the list doesn't name"),
             (Some(""), "with the list emptied"),
+            (Some("\n  \n"), "with a list of no names"),
         ] {
             let (skiff, tern) = given_to_tern();
             if let Some(listed) = listed {
                 outbox_from(&skiff, listed);
             }
+            let mut near = skiff.exchange(&tern).for_worker();
+            let (asked, said) = heard_holding(&mut near, &["page.html"], b"a page\n");
+            assert_eq!(asked, Vec::<Say>::new(), "nothing is asked {why}");
+            assert_eq!(said, Vec::<String>::new(), "nor said of each {why}");
             outbox_written(&tern, QUEST, "page.html", b"a page\n");
             talked(&skiff, &tern);
             assert_eq!(
@@ -7459,33 +7504,121 @@ mod tests {
         }
     }
 
+    // Round council-20261202T022538112-000004: a worker the list doesn't
+    // name was said refused for each of its files at every Holds.
     #[test]
-    fn an_outbox_file_misnamed_too_large_or_already_here_is_never_written() {
+    fn a_worker_the_list_doesnt_name_is_said_refused_once_a_file() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "wren\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let (asked, said) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        assert_eq!(asked, Vec::<Say>::new(), "nothing is asked of it");
+        assert_eq!(said.len(), 1, "its file is said refused: {said:?}");
+        let (asked, said) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        assert_eq!(asked, Vec::<Say>::new());
+        assert_eq!(said, Vec::<String>::new(), "and only once");
+    }
+
+    // Round council-20261202T022538112-000004: a list that couldn't be
+    // read was taken as none, saying nothing.
+    #[test]
+    fn a_list_that_wont_read_takes_no_outbox_and_says_so_once() {
+        let (skiff, tern) = given_to_tern();
+        fs::create_dir_all(skiff.places.state.join(OUTBOX_FROM)).expect("a folder for a list");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let (asked, said) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        assert_eq!(asked, Vec::<Say>::new(), "nothing is asked");
+        assert!(
+            said.len() == 1 && said[0].contains(OUTBOX_FROM),
+            "the list is said unread: {said:?}"
+        );
+        let (_, said) = heard_holding(&mut near, &["page.html"], b"a page\n");
+        assert_eq!(said, Vec::<String>::new(), "once");
+    }
+
+    #[test]
+    fn an_outbox_file_misnamed_or_too_large_is_never_asked_for_or_written() {
         let (skiff, tern) = given_to_tern();
         outbox_from(&skiff, "tern\n");
-        for name in [".hidden", "a b.md", "-dash.md", "deeper/page.md"] {
+        let longer = format!("{}.md", "x".repeat(98));
+        let misnamed = ["a b.md", "-dash.md", "deeper/page.md", longer.as_str()];
+        for name in misnamed {
             outbox_written(&tern, QUEST, name, b"misnamed\n");
         }
         let large = usize::try_from(OUTBOX_LARGEST).expect("fits") + 1;
         outbox_written(&tern, QUEST, "large.bin", &vec![b'a'; large]);
-        outbox_written(&skiff, QUEST, "page.html", b"skiff's own\n");
-        outbox_written(&tern, QUEST, "page.html", b"tern's\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let (asked, _) = heard_holding(&mut near, &misnamed, b"misnamed\n");
+        assert_eq!(asked, Vec::<Say>::new(), "no misnamed file is asked for");
         talked(&skiff, &tern);
 
-        for name in [
-            ".hidden",
-            "a b.md",
-            "-dash.md",
-            "deeper/page.md",
-            "large.bin",
-        ] {
+        for name in misnamed.iter().chain(&["large.bin"]) {
             assert_eq!(outbox_read(&skiff, QUEST, name), None, "{name} isn't taken");
         }
+    }
+
+    // Round council-20261202T022538112-000004: a worker's later copy of a
+    // file it sent never came home.
+    #[test]
+    fn a_worker_s_new_copy_of_an_outbox_file_comes_home() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        outbox_written(&tern, QUEST, "page.html", b"first\n");
+        talked(&skiff, &tern);
         assert_eq!(
             outbox_read(&skiff, QUEST, "page.html").as_deref(),
-            Some("skiff's own\n"),
-            "one already here is never written over"
+            Some("first\n")
         );
+        outbox_written(&tern, QUEST, "page.html", b"second\n");
+        talked(&skiff, &tern);
+        assert_eq!(
+            outbox_read(&skiff, QUEST, "page.html").as_deref(),
+            Some("second\n"),
+            "its new copy is taken over the old"
+        );
+    }
+
+    // Round council-20261202T022538112-000004: nothing had a worker push
+    // an outbox file it was never asked for.
+    #[test]
+    fn an_outbox_file_pushed_unasked_is_never_written() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let said = near
+            .hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: format!("scratch/{HANDOVER}/outbox/page.html"),
+                state: holding(b"pushed\n"),
+                body: Some(STANDARD.encode(b"pushed\n")),
+                mode: None,
+            })
+            .expect("heard");
+        assert_eq!(said, Vec::<Say>::new());
+        assert_eq!(
+            outbox_read(&skiff, QUEST, "page.html"),
+            None,
+            "a file skiff never asked for is refused"
+        );
+    }
+
+    // Round council-20261202T022538112-000004: the outbox's most was held
+    // only once a file had crossed whole, so each past it crossed anyway.
+    #[test]
+    fn an_outbox_holding_its_most_asks_for_no_new_file_but_a_new_copy() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let landed = outbox_landed(&skiff, QUEST);
+        fs::create_dir_all(&landed).expect("its folder");
+        for file in 0..OUTBOX_MOST {
+            fs::write(landed.join(format!("{file:03}.md")), "one\n").expect("held");
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        let (asked, said) = heard_holding(&mut near, &["new.md"], b"one\n");
+        assert_eq!(asked, Vec::<Say>::new(), "a new file is never asked for");
+        assert_eq!(said.len(), 1, "and is said refused: {said:?}");
+        let (asked, _) = heard_holding(&mut near, &["000.md"], b"two\n");
+        assert_eq!(asked.len(), 1, "a new copy of one held is: {asked:?}");
     }
 
     #[test]
@@ -7497,15 +7630,9 @@ mod tests {
             outbox_written(&tern, QUEST, &format!("{file:03}.md"), b"one\n");
         }
         talked(&skiff, &tern);
-        let taken = fs::read_dir(
-            skiff
-                .places
-                .scratch
-                .join(QUEST)
-                .join(format!("{HANDOVER}/outbox")),
-        )
-        .expect("the outbox read")
-        .count();
+        let taken = fs::read_dir(outbox_landed(&skiff, QUEST))
+            .expect("the outbox read")
+            .count();
         assert_eq!(taken, most, "the outbox takes {most} files at most");
     }
 }

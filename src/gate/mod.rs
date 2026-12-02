@@ -46,7 +46,7 @@ use rustix::process::{Pid, Signal};
 use crate::share::ledger::is_quest;
 use crate::wire::Start;
 
-pub use take::take;
+pub use take::{take, take_from};
 
 /// How many answers run on this machine at once.
 pub const AT_ONCE: usize = 2;
@@ -458,6 +458,21 @@ pub fn sent(key: &str) -> Result<GateFile, Refused> {
         largest,
         outbox: false,
     })
+}
+
+/// The file `key` names, as [`sent`] takes it, from `worker`: an
+/// outbox's lands in a folder of the worker's own ([`outbox::landing`]),
+/// apart from the quest's handover, so it is never shared on.
+///
+/// # Errors
+///
+/// When `key` names any other file, or `worker` is no plain name.
+pub fn sent_by(key: &str, worker: &str) -> Result<GateFile, Refused> {
+    let mut file = sent(key)?;
+    if file.outbox {
+        file.folders = vec![outbox::landing(worker)?];
+    }
+    Ok(file)
 }
 
 /// The word a journal's line about the file `key` opens with: `outbox`

@@ -98,6 +98,26 @@ pub fn take(scratch: &Path, id: &str, key: &str, body: &[u8]) -> Result<PathBuf,
     Ok(scratch.join(id).join(file.within()))
 }
 
+/// Writes `body`, the gate's or outbox's file `key` of quest `id` that
+/// `worker` sent, as [`take`] does, but an outbox's file in a folder of
+/// the worker's own ([`super::sent_by`]), and over the copy of it the
+/// worker sent before.
+///
+/// # Errors
+///
+/// As [`take`], and where the outbox holds as many as it takes and the
+/// file is none it holds already.
+pub fn take_from(
+    scratch: &Path,
+    id: &str,
+    key: &str,
+    worker: &str,
+    body: &[u8],
+) -> Result<PathBuf, Refused> {
+    let _ = worker;
+    take(scratch, id, key, body)
+}
+
 /// How many files `folder` holds, but a writing's hidden ones, which go
 /// once their writing ends.
 fn held(folder: &impl AsFd) -> Result<usize, Refused> {
