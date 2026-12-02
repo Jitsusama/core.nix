@@ -4,6 +4,12 @@
 //! or wasn't typed by him at all.
 //! Each answer is a flag; no word or length of the text leaves here.
 
+mod brief;
+
+#[cfg(test)]
+pub use brief::written;
+pub use brief::{Brief, brief};
+
 /// How alike two messages must be, by their letter pairs, to be one said
 /// again.
 pub const ALIKE: f64 = 0.6;
@@ -175,26 +181,40 @@ fn meaning(text: &str) -> std::collections::BTreeSet<String> {
 /// sprouted session's brief, which quotes the ask it was sprouted from.
 /// Such a message opens no turn, so what answers it isn't timed as his
 /// wait either. The sprout openings are the harness's two fixed briefs,
-/// whole, so his own words opening the same way are still heard.
+/// whole, so his own words opening the same way are still heard. The
+/// node's own brief is a cell's when a cell asked for it; one he started
+/// himself is his, as `heard` reads it.
 pub fn automated(text: &str) -> bool {
     let text = text.trim_start();
-    [
-        "[",
-        "<",
-        "Mesh message",
-        "Reloaded",
-        "At a glance",
-        "The conversation history",
-        "Carry on",
-        "Continue",
-        "You are ",
-        "Your ",
-        "Woken by ",
-        "This session was sprouted, and quest ",
-        "This session was sprouted for quest ",
-    ]
-    .iter()
-    .any(|opening| text.starts_with(opening))
+    brief(text) == Some(Brief::Asked)
+        || [
+            "[",
+            "<",
+            "Mesh message",
+            "Reloaded",
+            "At a glance",
+            "The conversation history",
+            "Carry on",
+            "Continue",
+            "You are ",
+            "Your ",
+            "Woken by ",
+            "This session was sprouted, and quest ",
+            "This session was sprouted for quest ",
+        ]
+        .iter()
+        .any(|opening| text.starts_with(opening))
+}
+
+/// His words in a user message, or none when someone else's: from a brief
+/// the node opened a session with that he started, the words or link he
+/// started it from.
+pub fn heard(text: &str) -> Option<&str> {
+    match brief(text) {
+        Some(Brief::Typed(started)) => Some(started),
+        Some(Brief::Asked) => None,
+        None => (!automated(text)).then_some(text),
+    }
 }
 
 fn lowered(text: &str) -> String {
@@ -322,6 +342,41 @@ mod tests {
         ] {
             assert!(!automated(text), "his own words about a sprout: {text}");
         }
+    }
+
+    #[test]
+    fn a_cells_sprout_is_no_ones_and_his_own_start_is_his_words() {
+        // Copied whole from what mycelium's first_words wrote at 379d2bfc,
+        // a cell's sprout quoting a swear of his, then the same unasked.
+        let asked = "The person sprouted this session from their words: \"Joel said: \
+            this damn plan broke again\". Make them a quest of its own now: call quest \
+            create with kind quest, priority driving, a title of your own drawn from them, \
+            and note set to their words as they said them. No quest is loaded here, so it \
+            is made at the top of the tree and loaded. Once it exists, tie it on the map \
+            to the cell it came from: mycelium web <its id> tie <its id> IKQ63G --how \
+            sprouted-from. The whole quest is yours: plan it, build it, merge what passes \
+            its checks, and tell the person what it needs from them as it comes, each line \
+            saying the work, why it exists, where it stands and what you ask. Nobody else \
+            loads it.";
+        let typed = asked.replace(
+            " Once it exists, tie it on the map to the cell it came from: mycelium web \
+             <its id> tie <its id> IKQ63G --how sprouted-from.",
+            "",
+        );
+        assert!(automated(asked), "a cell's sprout was heard as his");
+        assert_eq!(heard(asked), None, "a cell's sprout was heard as his");
+        assert!(!automated(&typed), "his own start was dropped");
+        assert_eq!(
+            heard(&typed),
+            Some("Joel said: this damn plan broke again"),
+            "his own start wasn't heard as the words he typed"
+        );
+        assert_eq!(
+            heard("why is this slow"),
+            Some("why is this slow"),
+            "his words"
+        );
+        assert_eq!(heard("Mesh message [a] (fyi)"), None, "a peer's");
     }
 
     #[test]

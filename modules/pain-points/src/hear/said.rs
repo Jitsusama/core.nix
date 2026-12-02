@@ -15,7 +15,7 @@
 //! retries or splits across runs beside it.
 
 use crate::pi::iso_ms;
-use crate::words::automated;
+use crate::words::{Brief, automated, brief};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -114,9 +114,13 @@ impl Carried {
 }
 
 /// His words in a user message's text, and the window attached, or none
-/// when someone else sent it.
+/// when someone else sent it: of a session he started himself through the
+/// node's sprout, the words he started it from.
 pub fn his(text: &str) -> Option<(String, Option<String>)> {
     let text = text.trim();
+    if let Some(Brief::Typed(started)) = brief(text) {
+        return Some((started.trim().to_owned(), None)).filter(|(words, _)| !words.is_empty());
+    }
     if others(text) {
         return None;
     }
@@ -372,6 +376,8 @@ mod tests {
         .to_string()
     }
 
+    use crate::words::written;
+
     #[test]
     fn what_he_typed_is_his_and_what_the_harness_sent_is_not() {
         assert_eq!(
@@ -386,6 +392,26 @@ mod tests {
             "an agent asking from outside isn't him"
         );
         assert_eq!(his("   "), None, "nothing said is nothing of his");
+    }
+
+    #[test]
+    fn a_cells_sprout_is_not_his_and_his_own_start_is_its_words() {
+        let words = "this damn plan broke again";
+        assert_eq!(
+            his(&written(words, false, Some("IKQ63G"), None)),
+            None,
+            "a cell's sprout quoting him"
+        );
+        assert_eq!(
+            his(&written(words, false, None, None)),
+            Some((words.into(), None)),
+            "his own start"
+        );
+        assert_eq!(
+            his(&written("  ", false, None, None)),
+            None,
+            "a start with no words"
+        );
     }
 
     #[test]
