@@ -1721,6 +1721,16 @@ mod tests {
             way_out.contains(r#"("wren\nmade: tern" at "p2 and at p9" and at "p\u{202e}3")"#),
             "each place quoted, its direction mark escaped: {way_out}"
         );
+        // #703's second round (C): the pieces alone don't pin the line
+        // the journal says, so the whole of it is held too.
+        let book = Book::at("/kept/made.jsonl".into());
+        assert_eq!(
+            book.doubt_said(None, &doubt).as_deref(),
+            Some(
+                r#"/kept/made.jsonl can't say when every machine made ends, as a line cut short may hide a make of "wren\nmade: tern", so no paid machine in doubt is carried to till its end is known; a whole make of each again, or its release where it was made ("wren\nmade: tern" at "p2 and at p9" and at "p\u{202e}3"), ends the doubt, as does mending the line cut short"#
+            ),
+            "the line said, one line, each name quoted where it stands"
+        );
     }
 
     // #703's round (B): the names in doubt are said joined by ", ", so a
