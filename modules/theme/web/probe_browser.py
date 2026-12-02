@@ -6,7 +6,7 @@ Python's path as its check sets it, and takes the `browser` fixture it
 gives, so the browser is opened one way, once per test file, and the `tab`
 fixture, a fresh tab at a desk's width for each case. A test reading its
 pages at another width gives a `tab` of its own, as pixels-test.py does at a
-phone's.
+phone's, or sets this one's size, as orphans-test.py does.
 """
 
 from typing import TYPE_CHECKING

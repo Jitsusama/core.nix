@@ -82,6 +82,14 @@ onLinux {
       {
         FONTCONFIG_FILE = noFonts;
       };
+  # The orphans probe (orphans-test.py), at a phone's width: a run of
+  # words wrapping onto one word is named, and two words, a short run, a
+  # forced break, a broken word's tail, a flex box's piece and a keycap
+  # beside its field pass, the last three from what a site's gate read on
+  # 30 November 2026.
+  orphans-probe-finds-a-word-alone = probed "orphans-probe-finds-a-word-alone" ./orphans-test.py {
+    FONTCONFIG_FILE = noFonts;
+  };
   # The pixels probe (pixels-test.py), over small pages at a phone's width:
   # a page wider than its window, a part arriving that shifts the words,
   # text under 12 px and a drawing's label under 9 px, faint text, and a
