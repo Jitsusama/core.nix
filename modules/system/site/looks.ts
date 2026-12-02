@@ -21,6 +21,7 @@ import {
   type ThingLook,
   thingsOf,
 } from "./model.ts";
+import { lost } from "./ties.ts";
 
 /** The most looks listed, so a bad night keeps the list a glance. */
 const LOOKS_LISTED = 8;
@@ -142,7 +143,8 @@ function keptOf(system: System): string {
  * them drawn. Those out of reach are one look between them, in the place
  * after those in reach, so many gone at once read as one thing to know and
  * leave room for the few that need Joel; anything else their sides say
- * stays a look of its own. A builder, which has no section here, leads to
+ * stays a look of its own. One stopped on purpose wants nothing of Joel,
+ * so it is no look at all. A builder, which has no section here, leads to
  * itself on the map after the machines in reach. Whatever leads to the map
  * goes by the name the map knows it by, the node's own. One the node named
  * none has no place there, so a builder's leads to the builders' card here,
@@ -151,7 +153,7 @@ function keptOf(system: System): string {
 function thingLooks(part: Part, drawn: number): readonly Look[] {
   const machines = thingsOf(part, "machine");
   const reached = machines.filter((thing) => thing.ties.reached);
-  const away = machines.filter((thing) => !thing.ties.reached);
+  const away = machines.filter((thing) => lost(thing.ties));
   const onTheMap = (thing: Thing, nameless: string): string => {
     const name = mapName(thing);
     return name === undefined ? nameless : `../mycelium/#${thing.kind}=${encodeURIComponent(name)}`;

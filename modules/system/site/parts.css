@@ -427,6 +427,13 @@ span.mark {
   font-style: italic;
 }
 
+/* The machines stopped on purpose are named quietly, nothing on them
+   being wrong. */
+.parts > .more.stopped {
+  border-block-start: 0;
+  color: var(--muted);
+}
+
 /* ---- The foot: each mark's word, once. ---- */
 
 .note {
