@@ -28,6 +28,7 @@ import {
   partsOf,
   placesOf,
   reachedOf,
+  stoppedOf,
 } from "./draw.ts";
 import { keptOf, looksOf } from "./looks.ts";
 import { machineHeadline, whenSaid } from "./machine.ts";
@@ -282,7 +283,7 @@ function landAsked(read: System, overdue = Date.now() - askedSince >= PATIENCE):
     return;
   }
   const records = recordsOf(read, machineWatch(), overdue);
-  const landing = landingOf(reachedOf(read), asked, records, awayOf(read));
+  const landing = landingOf(reachedOf(read), asked, records, awayOf(read), stoppedOf(read));
   if (landing.waits) {
     return;
   }

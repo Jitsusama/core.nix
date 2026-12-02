@@ -143,8 +143,10 @@ function keptOf(system: System): string {
  * them drawn. Those out of reach are one look between them, in the place
  * after those in reach, so many gone at once read as one thing to know and
  * leave room for the few that need Joel; anything else their sides say
- * stays a look of its own. One stopped is none. A builder, which has no section here, leads to
- * itself on the map after the machines in reach. Whatever leads to the map
+ * stays a look of its own. Being stopped is no look, but anything else a
+ * stopped machine's side says is, last, leading to the line naming those
+ * stopped. A builder, which has no section here, leads to itself on the
+ * map after the machines in reach. Whatever leads to the map
  * goes by the name the map knows it by, the node's own. One the node named
  * none has no place there, so a builder's leads to the builders' card here,
  * and a machine's past those drawn to the map whole.
@@ -153,6 +155,7 @@ function thingLooks(part: Part, drawn: number): readonly Look[] {
   const machines = thingsOf(part, "machine");
   const reached = machines.filter((thing) => thing.ties.reached);
   const away = machines.filter((thing) => lost(thing.ties));
+  const stopped = machines.filter((thing) => thing.ties.stopped);
   const onTheMap = (thing: Thing, nameless: string): string => {
     const name = mapName(thing);
     return name === undefined ? nameless : `../mycelium/#${thing.kind}=${encodeURIComponent(name)}`;
@@ -160,6 +163,10 @@ function thingLooks(part: Part, drawn: number): readonly Look[] {
   const hrefOf = (thing: Thing): string => {
     if (thing.kind !== "machine") {
       return onTheMap(thing, "#across");
+    }
+    // The line naming those stopped, as "#away" is the section of those lost.
+    if (thing.ties.stopped) {
+      return "#stopped";
     }
     const at = reached.indexOf(thing);
     if (at < 0) {
@@ -197,6 +204,7 @@ function thingLooks(part: Part, drawn: number): readonly Look[] {
     ...part.things.filter((thing) => thing.kind !== "machine").flatMap(own),
     ...(away.length === 0 ? [] : [awayLook(away)]),
     ...away.flatMap(own),
+    ...stopped.flatMap(own),
   ];
 }
 

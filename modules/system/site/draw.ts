@@ -57,6 +57,9 @@ const AWAY = "away";
 /** The row the machines out of reach past those named are reached by. */
 const AWAY_MORE_ROW = `${AWAY}:more`;
 
+/** The id of the line naming the machines stopped, and the row it is, leading to the map. */
+const STOPPED_ROW = "stopped";
+
 /** The other parts, said across the machines, in the order they are drawn. */
 const ACROSS = ["mycelium", "network", "code"] as const;
 
@@ -366,7 +369,11 @@ function awaySection(system: System, when: (at: string) => string): string {
 </section>`;
 }
 
-/** The machines stopped on purpose, named in one quiet line, since nothing on them is wrong. */
+/**
+ * The machines stopped on purpose, named in one quiet line, since being
+ * stopped is nothing wrong. It is a row leading to the map, so an address
+ * naming one lands on it, and those past what it names are found there.
+ */
 function stoppedLine(system: System): string {
   const stopped = stoppedOf(system);
   if (stopped.length === 0) {
@@ -381,7 +388,7 @@ function stoppedLine(system: System): string {
         ? (names[0] ?? "")
         : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
   const count = `${capital(numbered(stopped.length))} ${stopped.length === 1 ? "machine" : "machines"} stopped`;
-  return `<p class="more stopped">${escaped(count)}: <span translate="no">${escaped(listed)}</span>.</p>`;
+  return `<p class="more stopped" id="${STOPPED_ROW}"><a class="row" data-row="${STOPPED_ROW}" href="../mycelium/">${escaped(count)}: <span translate="no">${escaped(listed)}</span>.</a></p>`;
 }
 
 /**
@@ -544,5 +551,6 @@ export {
   partsOf,
   placesOf,
   reachedOf,
+  STOPPED_ROW,
   stoppedOf,
 };

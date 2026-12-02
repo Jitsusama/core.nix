@@ -2,7 +2,7 @@
 // the launcher and the map link to: the machine it names, and the row the
 // cursor lands on for it once the page is drawn.
 
-import { AWAY_MORE_ROW, AWAY_NAMED, MACHINES_DRAWN, MORE_ROW } from "./draw.ts";
+import { AWAY_MORE_ROW, AWAY_NAMED, MACHINES_DRAWN, MORE_ROW, STOPPED_ROW } from "./draw.ts";
 import { keyOf, type System, type Thing } from "./model.ts";
 
 /** A machine as a landing finds it: by its key, which its row is drawn under. */
@@ -83,8 +83,9 @@ function askedOf(hash: string): string | undefined {
 
 /**
  * Where the cursor lands for `name`, among `machines` in reach in the order
- * they are drawn, or `away`, those out of reach, each a row of its own, as
- * the `records` that may name it stand. The name is the node's own, as the
+ * they are drawn, or `away`, those out of reach, each a row of its own, or
+ * `stopped`, those stopped on purpose, named together in one row, as the
+ * `records` that may name it stand. The name is the node's own, as the
  * map and the launcher link by, so it finds the machine by its key: one
  * shown alike, by the same plain name or unnamed, is never taken for it.
  * Failing that, the name is taken as a key past its kind, as the home of
@@ -95,10 +96,20 @@ function landingOf(
   name: string,
   records: Records,
   away: readonly Keyed[] = [],
+  stopped: readonly Keyed[] = [],
 ): Landing {
   const keys = [keyOf("machine", name), `machine:${name}`];
-  const known = (each: string) => [...away, ...machines].some((thing) => thing.key === each);
+  const known = (each: string) =>
+    [...away, ...stopped, ...machines].some((thing) => thing.key === each);
   const key = keys.find(known) ?? keyOf("machine", name);
+  if (stopped.some((thing) => thing.key === key)) {
+    return {
+      row: STOPPED_ROW,
+      note: SAYABLE.test(name)
+        ? `${name} is stopped on purpose, so it is only named here; the map has it.`
+        : "That machine is stopped on purpose, so it is only named here; the map has it.",
+    };
+  }
   const gone = away.findIndex((thing) => thing.key === key);
   if (gone >= AWAY_NAMED) {
     return {
