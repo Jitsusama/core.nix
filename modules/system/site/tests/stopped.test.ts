@@ -17,7 +17,7 @@ import {
   STOPPED_ROW,
   stoppedOf,
 } from "../draw.ts";
-import { looksOf } from "../looks.ts";
+import { looksOf, sectionOf } from "../looks.ts";
 import { machineHeadline } from "../machine.ts";
 import { keyOf, type System, type Thing } from "../model.ts";
 import { tiesOf } from "../ties.ts";
@@ -167,6 +167,7 @@ it("a stopped machine's own looks stay, leading to the line naming it, and colou
     "a stopped machine with a fault isn't called good",
   );
   assert.ok(partsOf(read, when).includes('id="stopped"'), "the line its look leads to");
+  assert.equal(sectionOf("#stopped"), STOPPED_ROW, "where a click on it puts the cursor");
 });
 
 it("an address naming a stopped machine lands on the line naming it, saying so", () => {
@@ -179,6 +180,16 @@ it("an address naming a stopped machine lands on the line naming it, saying so",
   assert.ok(
     partsOf(read, when).includes(`data-row="${STOPPED_ROW}" href="../mycelium/"`),
     "a row the cursor lands on, leading to the map, where those past the named are",
+  );
+  const fleet = system(Array.from({ length: 27 }, (_, at) => stopped(`cloud-${at + 1}`)));
+  const many = { away: awayOf(fleet), stopped: stoppedOf(fleet) };
+  assert.deepEqual(
+    ["cloud-24", "cloud-25"].map((name) => landingOf(reachedOf(fleet), name, "in", many).note),
+    [
+      "cloud-24 is stopped on purpose, so it is only named here; the map has it.",
+      "cloud-25 is stopped on purpose, so it is only counted here; the map has it.",
+    ],
+    "one past those the line names is said to be counted, not named",
   );
 });
 
