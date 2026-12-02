@@ -117,6 +117,11 @@ const DOUBTS: &[&str] = &[
 
 /// What a finding's line says when a landing note names no change cadence
 /// reads, so only cadence's blindness holds it.
+/// Whom a look by hand says a finding naming no owner counts against
+/// where no hour has run under an orchestrator yet: the orchestrator, by
+/// role, rather than nobody.
+const ANY_ORCHESTRATOR: &str = "the orchestrator";
+
 const UNNAMED: &str = ", though cadence can't read a change its landing notes name";
 
 /// A message as far as the count reads one.
@@ -167,6 +172,38 @@ struct Kept {
     through_ms: i64,
     posted: Vec<Posted>,
     known: BTreeSet<String>,
+    orchestrators: BTreeMap<String, i64>,
+}
+
+/// Who may close a finding beside its owner: the orchestrator `now`, and
+/// each one the hour has run under, by the last time it did, in ms, so a
+/// None it said while it held the role still closes what it closed once
+/// another holds it, and one it says after closes nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Orchestrators {
+    now: String,
+    past: BTreeMap<String, i64>,
+}
+
+impl Orchestrators {
+    /// Whether `one` was said by the orchestrator now, or by one before
+    /// while it was.
+    fn said(&self, one: &Posted) -> bool {
+        one.from == self.now
+            || self
+                .past
+                .get(&one.from)
+                .is_some_and(|&last| one.written <= last)
+    }
+}
+
+impl From<&str> for Orchestrators {
+    fn from(now: &str) -> Self {
+        Self {
+            now: now.to_owned(),
+            past: BTreeMap::new(),
+        }
+    }
 }
 
 /// A finding counted, its owner, the first line of each landing note
@@ -196,7 +233,8 @@ pub struct Findings {
 /// The findings in `#v2-symbiosis` as of `now`, in seconds, read under the
 /// harness's state `root` and kept in `folder`. A finding naming no owner
 /// counts against `orchestrator`, which assigns it; a look by hand names
-/// none and keeps no reading. `None` where no orchestrator is told and no
+/// none and keeps no reading, so it counts against the one the hour last
+/// ran under, as the hour does. `None` where no orchestrator is told and no
 /// reading was kept within `KEPT_FRESH`: nobody would be asked, and the
 /// reading would open a week of the mesh.
 #[must_use]
@@ -219,26 +257,23 @@ pub fn findings(
     if !keeps && !fresh() {
         return None;
     }
-    // A look names no orchestrator, so one naming no owner is said as the
-    // orchestrator's rather than as nobody's.
-    let orchestrator = orchestrator.unwrap_or("the orchestrator").to_owned();
     let messages = root.join("mesh-workflow/messages");
-    Some(match read(&messages, now, &kept_at, keeps, &orchestrator) {
+    Some(match read(&messages, now, &kept_at, orchestrator) {
         Ok(read) => {
-            let found = open_findings(&read.posted, &orchestrator, &read.known);
+            let found = open_findings(&read.posted, &read.orchestrators, &read.known);
             Findings {
                 text: as_misses(&found),
                 found,
                 unread: (read.unread > 0)
                     .then(|| format!("{} of the mesh's messages unreadable", read.unread)),
-                orchestrator,
+                orchestrator: read.orchestrators.now,
             }
         }
         Err(why) => Findings {
             found: Vec::new(),
             text: String::new(),
             unread: Some(why),
-            orchestrator,
+            orchestrator: orchestrator.unwrap_or(ANY_ORCHESTRATOR).to_owned(),
         },
     })
 }
@@ -426,6 +461,7 @@ struct Read {
     posted: Vec<Posted>,
     known: BTreeSet<String>,
     unread: usize,
+    orchestrators: Orchestrators,
 }
 
 /// A message file listed: where it is, its name, and when this machine
@@ -435,8 +471,9 @@ pub(in crate::hour::measures) type Listed = (PathBuf, String, i64);
 /// The messages under `messages` of the last `WITHIN` before `now` that
 /// went to the group or answer or withdraw one that did, oldest first,
 /// opening only the files written since the reading kept at `kept_at`,
-/// which it `keeps` for the next, a finding naming no owner counting
-/// against `orchestrator`. A folder, an entry, a file's time or a
+/// which it keeps for the next where an `orchestrator` is named, a finding
+/// naming no owner counting against it, or, on a look by hand naming none,
+/// against the one the hour last ran under. A folder, an entry, a file's time or a
 /// kept reading that can't be read or doesn't parse is an error, since
 /// reading none would drop each finding only it holds past the mesh's week
 /// and read them as fixed; one of another version keeps its messages and
@@ -445,8 +482,7 @@ fn read(
     messages: &Path,
     now: i64,
     kept_at: &Path,
-    keeps: bool,
-    orchestrator: &str,
+    orchestrator: Option<&str>,
 ) -> Result<Read, String> {
     let kept: Kept = match std::fs::read(kept_at) {
         Ok(json) => match serde_json::from_slice::<Kept>(&json) {
@@ -492,15 +528,52 @@ fn read(
     let (listed, mut known) = listed(messages, from_ms, now_ms - WITHIN * 1000)
         .map_err(|error| format!("the mesh's messages can't be listed: {error}"))?;
     known.extend(kept.known);
+    let mut past = kept.orchestrators;
+    let now_one = orchestrator.map(str::to_owned).or_else(|| {
+        past.iter()
+            .max_by_key(|(_, last)| **last)
+            .map(|(address, _)| address.clone())
+    });
+    if let Some(address) = orchestrator {
+        // The one before held the role until the first hour run under
+        // another, so what it said since its own last hour still counts.
+        // It is held just short of now, so the two never tie and the role
+        // moves only once; one already the latest takes no handoff.
+        let latest = past
+            .iter()
+            .max_by_key(|(_, last)| **last)
+            .map(|(was, last)| (was.clone(), *last));
+        if let Some((before, last)) = latest {
+            let holds = past.get(address).is_some_and(|&mine| mine >= last);
+            if !holds {
+                past.insert(before, now_ms - 1);
+            }
+        }
+        past.insert(address.to_owned(), now_ms);
+    }
+    let mut orchestrators = Orchestrators {
+        now: now_one.unwrap_or_else(|| ANY_ORCHESTRATOR.to_owned()),
+        past,
+    };
     let opened = opened(listed, now_ms, mark);
-    let posted = kept_beside(kept.posted, opened.posted, now_ms, &known, orchestrator);
+    let posted = kept_beside(kept.posted, opened.posted, now_ms, &known, &orchestrators);
+    // One last seen past what is kept is forgotten, unless a thread kept
+    // whole still holds what it said while it held the role, which only it
+    // closes.
+    orchestrators.past.retain(|address, last| {
+        *last >= now_ms - KEPT_FOR * 1000
+            || posted
+                .iter()
+                .any(|one| one.from == *address && one.written <= *last)
+    });
     known.extend(posted.iter().map(|one| one.from.clone()));
-    if keeps {
+    if orchestrator.is_some() {
         let kept = Kept {
             v: VERSION,
             through_ms: opened.through_ms,
             posted: posted.clone(),
             known: known.clone(),
+            orchestrators: orchestrators.past.clone(),
         };
         // A failure to keep only costs the next reading its opens.
         if let Err(error) = serde_json::to_string(&kept)
@@ -517,6 +590,7 @@ fn read(
         posted,
         known,
         unread: opened.unread,
+        orchestrators,
     })
 }
 
@@ -729,14 +803,17 @@ fn genuine(one: &Posted, name: &str) -> bool {
 /// stays withdrawn. One sent
 /// off the group that may land or withdraw is kept whether or not what it
 /// answers is yet, so one written here before the finding it answers
-/// still counts once that comes. Who closes a finding is read as the count
-/// reads it: its owner among the `known` addresses, else `orchestrator`.
+/// still counts once that comes. A thread is kept whole while any of it is,
+/// so a finding a None or a landing note closed never leaves what was said
+/// beneath it to count on its own. Who closes a finding is read as the
+/// count reads it: its owner among the `known` addresses, else the
+/// `orchestrators`.
 fn kept_beside(
     kept: Vec<Posted>,
     opened: Vec<Posted>,
     now_ms: i64,
     known: &BTreeSet<String>,
-    orchestrator: &str,
+    orchestrators: &Orchestrators,
 ) -> Vec<Posted> {
     let mut posted: BTreeMap<String, Posted> =
         kept.into_iter().map(|one| (one.id.clone(), one)).collect();
@@ -777,13 +854,20 @@ fn kept_beside(
         .collect();
     let mut known = known.clone();
     known.extend(posted.values().map(|one| one.from.clone()));
-    let held = unlanded(&posted, &known, orchestrator);
+    let held = unlanded(&posted, &known, orchestrators);
+    let stays = |one: &Posted| {
+        (one.written >= now_ms - KEPT_FOR * 1000 || held.contains(&one.id))
+            && (one.written >= now_ms - WITHIN * 1000 || threaded.contains(&one.id))
+    };
+    let staying: BTreeSet<String> = posted
+        .values()
+        .filter(|one| stays(one))
+        .map(|one| root_of(&posted, one))
+        .collect();
     let mut posted: Vec<Posted> = posted
-        .into_values()
-        .filter(|one| {
-            (one.written >= now_ms - KEPT_FOR * 1000 || held.contains(&one.id))
-                && (one.written >= now_ms - WITHIN * 1000 || threaded.contains(&one.id))
-        })
+        .values()
+        .filter(|one| stays(one) || staying.contains(&root_of(&posted, one)))
+        .cloned()
         .collect();
     posted.sort_by(by_written);
     posted
@@ -794,29 +878,31 @@ fn kept_beside(
 /// any landing note on one before it stay beside it. Nothing could have
 /// closed one, so it is kept however old, since a finding closes on its
 /// owner's fix, never on how long it was quiet. Its owners are read from
-/// `known` and `orchestrator`, as the count reads them.
+/// `known` and the `orchestrators`, as the count reads them.
 fn unlanded(
     posted: &BTreeMap<String, Posted>,
     known: &BTreeSet<String>,
-    orchestrator: &str,
+    orchestrators: &Orchestrators,
 ) -> BTreeSet<String> {
     let all: Vec<Posted> = posted.values().cloned().collect();
-    let root = |one: &Posted| {
-        ancestors(posted, one)
-            .last()
-            .unwrap_or(one.id.as_str())
-            .to_owned()
-    };
-    let roots: BTreeSet<String> = open_findings(&all, orchestrator, known)
+    let roots: BTreeSet<String> = open_findings(&all, orchestrators, known)
         .iter()
         .filter(|finding| finding.landed.is_empty())
-        .map(|finding| root(&finding.posted))
+        .map(|finding| root_of(posted, &finding.posted))
         .collect();
     posted
         .values()
-        .filter(|one| roots.contains(&root(one)))
+        .filter(|one| roots.contains(&root_of(posted, one)))
         .map(|one| one.id.clone())
         .collect()
+}
+
+/// The first message of `one`'s thread that `posted` holds.
+fn root_of(posted: &BTreeMap<String, Posted>, one: &Posted) -> String {
+    ancestors(posted, one)
+        .last()
+        .unwrap_or(one.id.as_str())
+        .to_owned()
 }
 
 /// `one`'s own id, the messages it answers, and the one it supersedes with
@@ -864,10 +950,16 @@ fn is_finding(one: &Posted) -> bool {
 /// answers and every one counted in its thread since, so a note on the
 /// first closes a regression said beneath it too. A finding is withdrawn
 /// by its sender superseding it, or answering it with a withdrawal, and
-/// closed by the owner it counts against, or `orchestrator`, answering it
-/// with "None:" and why; that closes each finding said beneath it before
-/// the None too, as a landing note does, and one said after counts anew.
-fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>) -> Vec<Finding> {
+/// closed by the owner it counts against, or one of the `orchestrators`,
+/// answering it with "None:" and why; that closes each finding said
+/// beneath it before the None too, as a landing note does, and one said
+/// after counts anew, as the latest of the thread, so a landing note on
+/// the closed one reaches it.
+fn open_findings(
+    posted: &[Posted],
+    orchestrators: &Orchestrators,
+    known: &BTreeSet<String>,
+) -> Vec<Finding> {
     let by_id: BTreeMap<String, Posted> = posted
         .iter()
         .map(|one| (one.id.clone(), one.clone()))
@@ -910,7 +1002,7 @@ fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>
             let counted = owner(one, known).unwrap_or_else(|| match (thread, &under) {
                 (Some(at), _) => found[found[at].root].owner.clone(),
                 (None, Some((_, owner))) => owner.clone(),
-                (None, None) => orchestrator.to_owned(),
+                (None, None) => orchestrators.now.clone(),
             });
             if withdrawn(posted, one) {
                 continue;
@@ -931,11 +1023,20 @@ fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>
             };
             // Only one counting on its own is closed by a None; one added to
             // another closes with it.
-            if let Some(at) = said_none(posted, one, &counted, orchestrator) {
+            if let Some(at) = said_none(posted, one, &counted, orchestrators) {
                 closed.insert(&one.id, (at, counted));
                 continue;
             }
             let root = follows.map_or(found.len(), |latest| found[latest].root);
+            // One counted anew beneath a closed finding is that thread's
+            // latest, so what answers the closed one reaches it.
+            if thread.is_none() && under.is_some() {
+                for id in ancestors(&by_id, one) {
+                    if closed.contains_key(id) {
+                        counted_as.entry(id).or_insert(found.len());
+                    }
+                }
+            }
             counted_as.insert(&one.id, found.len());
             found.push(Finding {
                 posted: one.clone(),
@@ -1027,15 +1128,20 @@ fn withdrawn(posted: &[Posted], finding: &Posted) -> bool {
     })
 }
 
-/// When `owner`, or `orchestrator`, first answered `finding` that it
-/// needs none, if either did.
-fn said_none(posted: &[Posted], finding: &Posted, owner: &str, orchestrator: &str) -> Option<i64> {
+/// When `owner`, or one of the `orchestrators` while it was, first
+/// answered `finding` that it needs none, if either did.
+fn said_none(
+    posted: &[Posted],
+    finding: &Posted,
+    owner: &str,
+    orchestrators: &Orchestrators,
+) -> Option<i64> {
     posted
         .iter()
         .filter(|one| {
             one.re.as_deref() == Some(finding.id.as_str())
                 && !one.from.is_empty()
-                && (one.from == owner || one.from == orchestrator)
+                && (one.from == owner || orchestrators.said(one))
                 && says_none(one)
         })
         .map(|one| one.written)
@@ -1104,7 +1210,9 @@ fn named_by_none(one: &Posted, posted: &BTreeMap<String, Posted>) -> Option<Stri
         .next()?
         .trim_matches(|c: char| !c.is_ascii_alphanumeric());
     let mut named = posted.values().filter(|it| {
-        is_finding(it) && it.written <= one.written && (it.id == name || short_of(&it.id) == name)
+        is_finding(it)
+            && it.written <= one.written
+            && (it.id.eq_ignore_ascii_case(name) || short_of(&it.id).eq_ignore_ascii_case(name))
     });
     let found = named.next()?;
     named.next().is_none().then(|| found.id.clone())

@@ -42,15 +42,19 @@ fn started(name: &str, body: &str) -> Daemon {
     // at, so the measure can't drift from the socket the daemon binds.
     let named = |tail: &str| PathBuf::from(format!("cadence-spec-{name}-{tail}"));
     let temp = std::env::temp_dir();
-    let folder = temp.join(named(&format!("{id}-{nanos}")));
+    let made = named(&format!("{id}-{nanos}"));
+    let folder = temp.join(&made);
     let socket = folder.join("cadence-spec.sock");
     // A Mac's socket path holds 104 bytes with its closing nul, so a name
     // that could pass them fails here, naming why, rather than as a daemon
     // that won't bind on some run. It is measured at its widest, under the
     // longer of this temp folder and a Mac's, so a name too long fails on
     // every run and every machine, not only one whose pid runs long. Its
-    // bytes are counted, so a path that isn't UTF-8 counts in full too.
-    let here = temp.components().as_path().as_os_str().len();
+    // bytes are counted, so a path that isn't UTF-8 counts in full too. The
+    // temp folder is measured as the joined path holds it, less the name
+    // and the one separator a join adds, since a closing "/." stays in it
+    // while a path's own components drop it.
+    let here = folder.as_os_str().len() - made.as_os_str().len() - 1;
     let widest = here.max(MAC_TEMP)
         + Path::new("/")
             .join(named(WIDEST))

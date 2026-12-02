@@ -96,11 +96,12 @@ fn a_fall_kept_unfiled_drops_a_disproved_fix_and_keeps_one_awaiting_a_switch() {
     }
 }
 
-/// A fall kept unfiled on a line whose fix holds `wait`, within the two
-/// days and after them. `wait` is none for a fix said with `cadence owe
-/// --done`, which holds no wait, so a word the fall failed to drop would
-/// close the line back in; otherwise it says whether a merged change's
-/// wait was carried.
+/// A fall kept unfiled on a line whose fix holds `wait`. `wait` is none
+/// for a fix said with `cadence owe --done`, which holds no wait, so a word
+/// the fall failed to drop would close the line back in, and that fall
+/// comes within the two days. Otherwise it says whether a merged change's
+/// wait was carried, and a fall within the two days keeps the wait while
+/// one after them ends it.
 fn a_fall_kept_unfiled_from(wait: Option<bool>) {
     let pains = |past: f64| measure("pains-open", Class::Pains, past, Some(0.0));
     let mut ledger = Vec::new();

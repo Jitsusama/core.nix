@@ -53,7 +53,8 @@ const WORDY: usize = 5;
 
 /// Words of `WORDY` letters or more that say nothing of what a question
 /// asks, as any message may hold them: the words that point, join, hedge
-/// or frame an ask, as "please", "already" or "think".
+/// or frame an ask, as "please", "already" or "think". A day, as
+/// "tomorrow", is none of them, since it answers a question asking when.
 const PLAIN: &[&str] = &[
     "about",
     "above",
@@ -113,9 +114,6 @@ const PLAIN: &[&str] = &[
     "those",
     "though",
     "through",
-    "today",
-    "tomorrow",
-    "tonight",
     "under",
     "until",
     "where",
@@ -124,7 +122,6 @@ const PLAIN: &[&str] = &[
     "while",
     "without",
     "would",
-    "yesterday",
     "yours",
 ];
 

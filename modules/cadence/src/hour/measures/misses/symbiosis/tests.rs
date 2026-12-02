@@ -67,6 +67,22 @@ fn owned(one: &Posted) -> String {
     super::owner(one, &known()).unwrap_or_else(|| "P9R1KI".to_owned())
 }
 
+/// The findings open in `posted` under `orchestrator` alone.
+fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>) -> Vec<Finding> {
+    super::open_findings(posted, &orchestrator.into(), known)
+}
+
+/// What is kept of `kept` and `opened` under `orchestrator` alone.
+fn kept_beside(
+    kept: Vec<Posted>,
+    opened: Vec<Posted>,
+    now_ms: i64,
+    known: &BTreeSet<String>,
+    orchestrator: &str,
+) -> Vec<Posted> {
+    super::kept_beside(kept, opened, now_ms, known, &orchestrator.into())
+}
+
 #[test]
 fn a_finding_counts_against_the_owner_its_opening_names() {
     let cases = [
@@ -629,8 +645,23 @@ fn a_none_names_a_finding_the_mesh_let_go_by_its_short_id() {
         say(50, "CIJMZQ", &short_of(&other.id)),
         say(40, "WCJQSG", &short_of(&twin.id)),
     ];
+    // Named by its whole id, as its owner may copy it.
+    let whole = finding(9 * DAY + 3, "IKQ63G", "IKQ63G finding for WCJQSG: c");
+    let mut opened = opened;
+    opened.push(say(30, "WCJQSG", &whole.id));
+    // And by its short id in capitals, as a mesh id's hex may be copied.
+    let mut capital = finding(9 * DAY + 4, "IKQ63G", "IKQ63G finding for WCJQSG: d");
+    capital.id = format!("{}-ikq63g-1-ab12cd34", (NOW - 9 * DAY - 4) * 1000);
+    opened.push(say(20, "WCJQSG", "AB12CD34"));
     let ids = open_once_kept(
-        vec![gone, other.clone(), twin.clone(), twin_too.clone()],
+        vec![
+            gone,
+            other.clone(),
+            twin.clone(),
+            twin_too.clone(),
+            whole,
+            capital,
+        ],
         opened,
     );
     assert_eq!(
@@ -665,6 +696,275 @@ fn a_finding_closed_by_none_ages_out_as_a_landed_one_does() {
     );
 }
 
+#[test]
+fn a_thread_a_none_or_a_landing_note_closed_is_kept_whole_while_any_of_it_is() {
+    let first = finding(KEPT_FOR + 300, "IKQ63G", "IKQ63G finding for OSPHT4: x");
+    let beneath = answering(
+        finding(KEPT_FOR - 300, "CIJMZQ", "CIJMZQ: seen here too"),
+        &first,
+    );
+    let none = answer(KEPT_FOR - 400, "OSPHT4", "OSPHT4: None: a one-off", &first);
+    let landed = finding(KEPT_FOR + 310, "IKQ63G", "IKQ63G finding for A2VLJN: y");
+    let added = answering(
+        finding(KEPT_FOR - 310, "CIJMZQ", "CIJMZQ: here too"),
+        &landed,
+    );
+    let fix = answer(KEPT_FOR - 410, "A2VLJN", "Landed core #6001.", &landed);
+    let ids = open_once_kept(
+        vec![first, beneath, none, landed.clone(), added, fix],
+        Vec::new(),
+    );
+    assert_eq!(
+        ids,
+        [landed.id],
+        "a closed finding aged out from under what was said beneath it, which then counted \
+         on its own"
+    );
+}
+
+#[test]
+fn a_landing_note_on_a_finding_a_none_closed_reaches_a_regression_beneath_it() {
+    let first = finding(9_000, "IKQ63G", "IKQ63G finding for OSPHT4: the slots");
+    let none = answer(8_900, "OSPHT4", "OSPHT4: None: a one-off", &first);
+    let back = answering(finding(8_800, "CIJMZQ", "CIJMZQ: it's back"), &first);
+    let fix = answer(8_700, "OSPHT4", "Landed core #6001.", &first);
+    let again = answering(finding(8_600, "CIJMZQ", "CIJMZQ: and again"), &first);
+    let found = open_findings(
+        &[first, none, back.clone(), fix, again.clone()],
+        "P9R1KI",
+        &known(),
+    );
+    let open: Vec<(&str, usize, Option<usize>, usize)> = found
+        .iter()
+        .map(|one| {
+            (
+                one.posted.id.as_str(),
+                one.landed.len(),
+                one.follows,
+                one.root,
+            )
+        })
+        .collect();
+    assert_eq!(
+        open,
+        [
+            (back.id.as_str(), 1, None, 0),
+            (again.id.as_str(), 0, Some(0), 0)
+        ],
+        "a landing note on a finding a None closed missed the regression said beneath it, or \
+         one said after that fix counted apart from its thread"
+    );
+}
+
+#[test]
+fn a_past_orchestrators_none_closes_only_what_it_said_while_it_held_the_role() {
+    let then = finding(9_000, "IKQ63G", "IKQ63G: the relay drops a turn");
+    let said_then = answer(200, "P9R1KI", "P9R1KI: None: superseded", &then);
+    let since = finding(8_000, "IKQ63G", "IKQ63G: the pool");
+    let said_since = answer(50, "P9R1KI", "P9R1KI: None: superseded", &since);
+    let now = finding(7_000, "IKQ63G", "IKQ63G: the slots");
+    let said_now = answer(40, "KP0L6A", "KP0L6A: None: superseded", &now);
+    let orchestrators = Orchestrators {
+        now: "KP0L6A".to_owned(),
+        past: [("P9R1KI".to_owned(), (NOW - 100) * 1000)].into(),
+    };
+    let posted = [then, said_then, since.clone(), said_since, now, said_now];
+    let open: Vec<(String, String)> = super::open_findings(&posted, &orchestrators, &known())
+        .into_iter()
+        .map(|one| (one.posted.id, one.owner))
+        .collect();
+    assert_eq!(
+        open,
+        [(since.id, "KP0L6A".to_owned())],
+        "a past orchestrator's None said while it held the role left its finding open, one \
+         it said after closed one, or the orchestrator now couldn't close one"
+    );
+}
+
+#[test]
+fn a_look_counts_and_closes_as_the_orchestrator_the_hour_last_ran_under() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    let ruled = finding(9_000, "IKQ63G", "IKQ63G: the relay drops a turn");
+    let open = finding(8_000, "IKQ63G", "IKQ63G: the pool");
+    let none = answer(7_000, "P9R1KI", "P9R1KI: None: superseded", &ruled);
+    for (one, ago) in [(&ruled, 9_000), (&open, 8_000), (&none, 7_000)] {
+        put(&messages, one, ago);
+    }
+    read_at(&messages, &kept, true);
+    let look = read(&messages, NOW, &kept, None).expect("a look");
+    let found: Vec<(String, String)> =
+        super::open_findings(&look.posted, &look.orchestrators, &look.known)
+            .into_iter()
+            .map(|one| (one.posted.id, one.owner))
+            .collect();
+    assert_eq!(
+        (look.orchestrators.now.as_str(), found),
+        ("P9R1KI", vec![(open.id, "P9R1KI".to_owned())]),
+        "a look counted a finding naming no owner against another than the orchestrator the \
+         hour last ran under, or left one it closed open"
+    );
+}
+
+#[test]
+fn an_orchestrator_past_what_is_kept_is_forgotten() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [
+            ("OLD001".to_owned(), (NOW - KEPT_FOR - 100) * 1000),
+            ("OLD002".to_owned(), (NOW - KEPT_FOR + 100) * 1000),
+        ]
+        .into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let look = read(&messages, NOW, &kept, None).expect("a look");
+    let past: Vec<&str> = look.orchestrators.past.keys().map(String::as_str).collect();
+    assert_eq!(
+        (look.orchestrators.now.as_str(), past),
+        ("OLD002", vec!["OLD002"]),
+        "an orchestrator last seen before anything kept was remembered, or one since forgotten"
+    );
+}
+
+#[test]
+fn a_none_said_before_the_role_moved_closes_after_the_outgoing_orchestrators_last_hour() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    // Said after its last hour, before the next ran under another.
+    let none = answer(1_800, "OUT001", "OUT001: None: superseded", &first);
+    let old = Kept {
+        v: VERSION,
+        posted: vec![first, none],
+        orchestrators: [("OUT001".to_owned(), (NOW - 3_600) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("a reading");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    assert_eq!(
+        (found.len(), hour.orchestrators.past.get("OUT001").copied()),
+        (0, Some(NOW * 1000 - 1)),
+        "a None the outgoing orchestrator said before the handoff closed nothing"
+    );
+}
+
+#[test]
+fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    // OUT001 sorts after IN0001, so a tie between them is broken its way.
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [("OUT001".to_owned(), (NOW - 7_200) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    put(&messages, &first, 5_400);
+    let handoff = read(&messages, NOW - 3_600, &kept, Some("IN0001")).expect("the handoff");
+    // Looked at by hand before the next hour, the two must not tie.
+    let between = read(&messages, NOW - 3_000, &kept, None).expect("a look");
+    // Said once the role had moved, it closes nothing.
+    let late = answer(1_800, "OUT001", "OUT001: None: superseded", &first);
+    put(&messages, &late, 1_800);
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let look = read(&messages, NOW, &kept, None).expect("a look");
+    assert_eq!(
+        (
+            handoff.orchestrators.now.as_str(),
+            between.orchestrators.now.as_str(),
+            found.len(),
+            hour.orchestrators.past.get("OUT001").copied(),
+            look.orchestrators.now.as_str()
+        ),
+        (
+            "IN0001",
+            "IN0001",
+            1,
+            Some((NOW - 3_600) * 1000 - 1),
+            "IN0001"
+        ),
+        "the outgoing orchestrator kept the role past the handoff, so a None it said after \
+         closed its finding"
+    );
+}
+
+#[test]
+fn an_orchestrator_tied_for_the_latest_takes_no_handoff() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [
+            ("IN0001".to_owned(), (NOW - 3_600) * 1000),
+            ("OUT001".to_owned(), (NOW - 3_600) * 1000),
+        ]
+        .into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("a reading");
+    assert_eq!(
+        hour.orchestrators.past.get("OUT001").copied(),
+        Some((NOW - 3_600) * 1000),
+        "an orchestrator tied with the one holding the role was handed it again"
+    );
+}
+
+#[test]
+fn an_orchestrator_is_remembered_while_a_none_it_said_is_kept() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let first = finding(KEPT_FOR + 600, "IKQ63G", "IKQ63G: the relay drops a turn");
+    let none = answer(KEPT_FOR + 500, "OLD003", "OLD003: None: superseded", &first);
+    // Said since, it keeps the whole thread, the None with it.
+    let seen = answer(100, "CIJMZQ", "CIJMZQ: seen, thanks", &first);
+    let old = Kept {
+        v: VERSION,
+        posted: vec![first, none, seen],
+        // P9R1KI holds the role already, so no handoff stamps OLD003 anew:
+        // only the thread keeps it.
+        orchestrators: [
+            ("OLD003".to_owned(), (NOW - KEPT_FOR - 400) * 1000),
+            ("P9R1KI".to_owned(), (NOW - 3_600) * 1000),
+        ]
+        .into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let hour = read_at(&messages, &kept, true);
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let again = read_at(&messages, &kept, true);
+    let past: Vec<&str> = again
+        .orchestrators
+        .past
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        (hour.posted.len(), found.len(), past),
+        (3, 0, vec!["OLD003", "P9R1KI"]),
+        "a past orchestrator was forgotten while a None it said was kept, opening its finding \
+         again"
+    );
+}
+
 /// Writes `one` into `folder`, as the file it names, written `ago` seconds
 /// before `NOW`.
 fn put(folder: &Path, one: &Posted, ago: i64) {
@@ -691,7 +991,7 @@ fn put_as(folder: &Path, name: &str, text: &str, ago: i64) {
 
 /// What a reading of `messages` at `NOW` kept at `kept` holds.
 fn read_at(messages: &Path, kept: &Path, keeps: bool) -> Read {
-    read(messages, NOW, kept, keeps, "P9R1KI").expect("a reading")
+    read(messages, NOW, kept, keeps.then_some("P9R1KI")).expect("a reading")
 }
 
 #[test]
@@ -816,7 +1116,7 @@ fn a_reading_that_cant_read_a_file_says_so_and_reads_it_again() {
     let messages = root.path().join("messages");
     let kept = root.path().join("symbiosis.json");
     assert!(
-        read(&messages, NOW, &kept, true, "P9R1KI").is_err(),
+        read(&messages, NOW, &kept, Some("P9R1KI")).is_err(),
         "a mesh that can't be listed read as one with no findings"
     );
     // Torn before the newest, so the next reading reads it again.
@@ -850,7 +1150,7 @@ fn a_days_folder_that_cant_be_listed_is_an_error() {
     let day = messages.join("2026-11-20");
     put(&day, &finding(60, "IKQ63G", "IKQ63G: filed in a day"), 60);
     std::fs::set_permissions(&day, std::fs::Permissions::from_mode(0o000)).expect("shut");
-    let reading = read(&messages, NOW, &kept, true, "P9R1KI");
+    let reading = read(&messages, NOW, &kept, Some("P9R1KI"));
     std::fs::set_permissions(&day, std::fs::Permissions::from_mode(0o755)).expect("opened");
     assert!(
         reading.is_err(),
@@ -1558,7 +1858,7 @@ fn a_kept_reading_that_wont_parse_judges_none_and_an_older_one_keeps_its_finding
     let kept = root.path().join("symbiosis.json");
     std::fs::write(&kept, r#"{"v":2,"posted":["#).expect("a torn reading");
     assert!(
-        read(&messages, NOW, &kept, true, "P9R1KI").is_err(),
+        read(&messages, NOW, &kept, Some("P9R1KI")).is_err(),
         "a torn reading was read anew, dropping what only it held"
     );
     // Older than the mesh's week, a finding only the kept reading holds.
@@ -1724,7 +2024,7 @@ fn a_kept_reading_that_cant_be_read_is_an_error() {
     let kept = root.path().join("symbiosis.json");
     std::fs::create_dir(&kept).expect("a folder where the reading goes");
     assert!(
-        read(&messages, NOW, &kept, true, "P9R1KI").is_err(),
+        read(&messages, NOW, &kept, Some("P9R1KI")).is_err(),
         "a kept reading that couldn't be read was taken for none"
     );
 }

@@ -110,6 +110,11 @@ pub struct Entry {
     /// the next hour from the cases the fix came after.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closed: Option<i64>,
+    /// When the hour last moved an open line to the new owner its measure
+    /// named, in seconds, so an owner read that flaps moves it, and asks
+    /// again, at most once a day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<i64>,
     /// What a line the hour holds to a fix shown has heard of its fix,
     /// and how the hour closed it.
     #[serde(default, skip_serializing_if = "shown::Shown::is_empty")]
@@ -373,6 +378,7 @@ pub fn update(
                 names: BTreeMap::new(),
                 red: false,
                 closed: None,
+                moved: None,
                 shown: shown::Shown::default(),
             });
         }
