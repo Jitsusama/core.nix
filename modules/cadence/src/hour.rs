@@ -76,6 +76,11 @@ const NET_RULES: &str = "80ECO2";
 const NET: &str = "D5QEKR";
 const BUMPS: &str = "0FX11G";
 
+/// Who moves a machine's crowding onto one with room: the node that places
+/// sessions, since sessions and their checkouts are what fill a machine,
+/// not the net's builds, which go to lent builders (80ECO2, 1 December).
+const PLACEMENT: &str = "KP0L6A";
+
 /// Where the machine's switches are kept, under the state folder, named
 /// here alone so the hour and its measures read the one record.
 const SWITCHES: &str = "integration/switches.jsonl";
@@ -343,7 +348,7 @@ fn read_realms(
         .iter()
         .filter_map(|realm| command("mycelium", &["--realm", realm, "machines"]).ok())
         .collect();
-    measures.push(measures::crowded(&answers, NET_RULES));
+    measures.push(measures::crowded(&answers, PLACEMENT));
     // The cells are the orchestrator's to move where no orchestration
     // or parent owns one; a look by hand names no orchestrator.
     // A realm whose node doesn't answer is kept, unread, so the cells
