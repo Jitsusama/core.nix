@@ -260,7 +260,13 @@ in
         # folder it hides it sees only systemd's notify socket, to say a
         # build it hands over to is the main process now, the user manager's
         # own socket, to ask it which process runs the reload, and its
-        # control socket, for the reload to ask on. The user manager's socket
+        # control socket, for the reload to ask on. The first two are bound
+        # as their folder, never one by one: a bound file keeps the inode it
+        # found as the relay started, and the user manager, re-executed at
+        # every switch, makes its socket anew, so a relay bound to the file
+        # reached a socket nothing listened on and refused each switch's
+        # hand-over. The folder holds nothing the user manager's socket
+        # doesn't already give the relay. The user manager's socket
         # lets the relay ask the manager for anything the account may, such
         # as a unit of its own outside this sandbox; that is taken for now,
         # as the relay already runs as the account with every agent's key,
@@ -273,8 +279,7 @@ in
         ProtectSystem = "strict";
         ProtectHome = "tmpfs";
         BindPaths = [
-          "%t/systemd/notify"
-          "%t/systemd/private"
+          "%t/systemd"
           "-${control}"
         ];
         PrivateTmp = true;
