@@ -324,6 +324,38 @@ fn a_quiet_build_running_on_says_the_piece_it_is_on_and_for_how_long() {
         Some("systemd-257.5 on ssh-ng://lent"),
         "a same-named piece fetched from a cache was taken for the piece's own"
     );
+    // As nix 2.34 says them: the building line names the builder with its
+    // settings, the copy back without.
+    let with_settings = "building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://hook@lent?compress=true'...\n\
+                         building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://hook@lent?compress=true'...\n\
+                         copying path '/nix/store/def-zlib-1.3' from 'ssh-ng://hook@lent'...\n";
+    assert_eq!(
+        system::building_now(with_settings).as_deref(),
+        Some("linux-6.12 on ssh-ng://hook@lent?compress=true"),
+        "a copy back from a builder named with its settings wasn't taken for the piece's own"
+    );
+    let an_output = "building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n\
+                     building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
+                     copying path '/nix/store/def-zlib-1.3-man' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(an_output).as_deref(),
+        Some("linux-6.12 on ssh-ng://lent"),
+        "a piece's man output copied back wasn't taken for the piece"
+    );
+    let another_piece = "building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
+                         copying path '/nix/store/def-zlib-1.3-extras' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(another_piece).as_deref(),
+        Some("zlib-1.3 on ssh-ng://lent"),
+        "a piece named past this one's name, not for an output, was taken for it"
+    );
+    let all_back = "building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n\
+                    copying path '/nix/store/jkl-linux-6.12' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(all_back),
+        None,
+        "a piece copied back was named as still building"
+    );
     assert_eq!(
         working_on(
             "building the system on the machine's builders",

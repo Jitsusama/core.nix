@@ -573,6 +573,16 @@ mod tests {
         let mut installed = Config::read(&path).expect("a machine's config reads");
         installed.builders = Some("ssh://installed".to_owned());
         installed.kept.builders = Some("@/etc/installed-kept".to_owned());
+        installed.here = Some(Here {
+            max_jobs: 2,
+            cores: 4,
+            busy_at: 50.0,
+        });
+        installed.batches = Some(Batches {
+            pieces: 40,
+            room_mib: 4096,
+            within: 600,
+        });
         let plan: Plan = serde_json::from_value(serde_json::json!({
             "elsewhere": false,
             "builders": null,

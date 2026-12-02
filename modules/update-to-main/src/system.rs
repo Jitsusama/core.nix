@@ -87,8 +87,9 @@ pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<Pa
 /// names no machine's config, or settings that don't read leave the build
 /// planned by the installed ones, said on the journal, as do builders
 /// naming a file in the store the commit hasn't built yet, when it builds
-/// elsewhere (`unbuilt`). A builders
-/// setting naming a file elsewhere still reads the installed file.
+/// elsewhere (`unbuilt`). A builders setting naming a file elsewhere still
+/// reads the installed file. An update stopped while the settings are read
+/// says so rather than that they didn't read, and stops at its next command.
 fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     let Some(attribute) = plan_attribute(flake) else {
         eprintln!("planning by the installed build settings, as {flake} names no machine's config");
@@ -119,6 +120,10 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
                 plan.builders.as_deref().unwrap_or("the daemon's")
             );
             plan.over(installed)
+        }
+        Err(_) if run::stopping() => {
+            eprintln!("the update was stopped while reading the commit's build settings");
+            installed.clone()
         }
         Err(failure) => {
             eprintln!(
@@ -705,6 +710,9 @@ pub(crate) fn built_where(line: &str) -> Option<String> {
 /// A piece built here is never copied back, so the last one started here
 /// is named, done or not. Only a copy from the piece's own builder counts,
 /// so one of the same name fetched from a cache or another builder doesn't.
+/// Nix names the builder with its settings when it starts a piece there,
+/// `ssh-ng://hook@lent?compress=true`, but without them when it copies
+/// back, `ssh-ng://hook@lent`, so the two are matched without them.
 pub(crate) fn building_now(said: &str) -> Option<String> {
     let lines: Vec<&str> = said.lines().collect();
     (0..lines.len())
@@ -714,8 +722,14 @@ pub(crate) fn building_now(said: &str) -> Option<String> {
         .and_then(|at| built_where(lines[at]))
 }
 
-/// The outputs a piece's copied path may be named for beside its name.
-const OUTPUT_NAMES: [&str; 7] = ["out", "bin", "dev", "doc", "info", "lib", "man"];
+/// The outputs a piece's copied path may be named for beside its name: its
+/// default output, `out`, is named for the piece alone.
+const OUTPUT_NAMES: [&str; 6] = ["bin", "dev", "doc", "info", "lib", "man"];
+
+/// A store's address without its settings, the `?` and what follows.
+fn without_settings(store: &str) -> &str {
+    store.split_once('?').map_or(store, |(address, _)| address)
+}
 
 /// Whether a line in `later` says nix copied back an output of the piece
 /// `building` started, from the builder it started on.
@@ -742,7 +756,7 @@ fn copied_back(building: &str, later: &[&str]) -> bool {
         .filter_map(|rest| rest.split_once("' from '"))
         .filter(|(_, from)| {
             from.split_once('\'')
-                .is_some_and(|(from, _)| from == builder)
+                .is_some_and(|(from, _)| without_settings(from) == without_settings(builder))
         })
         .map(|(path, _)| name(path))
         .any(|copied| {
