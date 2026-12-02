@@ -205,6 +205,22 @@ mod tests {
     }
 
     #[test]
+    fn each_process_is_found_with_the_cgroup_that_lists_it() {
+        let root = std::env::temp_dir().join(format!("real-time-in-{}", std::process::id()));
+        let below = root.join("work-1.scope");
+        fs::create_dir_all(&below).unwrap();
+        fs::write(root.join("cgroup.procs"), "7\n").unwrap();
+        fs::write(below.join("cgroup.procs"), "8\n9\n").unwrap();
+        let mut found = processes_in(&root);
+        fs::remove_dir_all(&root).unwrap();
+        found.sort();
+        assert_eq!(
+            found,
+            vec![(7, root.clone()), (8, below.clone()), (9, below)]
+        );
+    }
+
+    #[test]
     fn its_own_policy_reads_back_from_proc() {
         let line = fs::read_to_string("/proc/thread-self/stat").unwrap();
         assert_eq!(policy_of(&line).map(is_real_time), Some(false));

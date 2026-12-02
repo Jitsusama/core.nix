@@ -141,11 +141,11 @@ mod tests {
     #[test]
     fn an_old_process_seen_again_is_read_not_at_all() {
         let mut known = Known::default();
-        look(&mut known, &[7], 10_000, 100, "nix build");
+        look(&mut known, &[7], 10_000, 100, "sleep 9");
         let (seen, starts, lines) = look(&mut known, &[7], 10_100, 100, "changed");
         assert_eq!(
             seen,
-            vec![(7, 100, "nix build".to_owned(), scope("work-1.scope"))]
+            vec![(7, 100, "sleep 9".to_owned(), scope("work-1.scope"))]
         );
         assert_eq!((starts, lines), (vec![], vec![]));
     }
