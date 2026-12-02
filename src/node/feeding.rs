@@ -110,7 +110,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     };
                     self.speak(&draft)
                         .map_err(|why| {
-                            eprintln!("mycelium: {} couldn't be said: {why}", draft.from);
+                            said!("mycelium: {} couldn't be said: {why}", draft.from);
                         })
                         .is_ok()
                 });

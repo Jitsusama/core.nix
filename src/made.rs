@@ -442,7 +442,7 @@ impl Doubt {
     /// Says why again, once the machines in doubt change.
     fn say_of(&mut self) {
         if let Self::Of { machines, why } = self {
-            let names: Vec<&str> = machines.keys().map(String::as_str).collect();
+            let names: Vec<String> = machines.keys().map(|machine| named(machine)).collect();
             *why = format!("a line cut short may hide a make of {}", names.join(", "));
         }
     }
@@ -453,11 +453,26 @@ impl Doubt {
 /// makes cut short at its own place and those that say none; and, where
 /// none says one, at a place that can't be told.
 fn released_at(machine: &str, places: &BTreeSet<Option<String>>) -> String {
-    let said: Vec<&str> = places.iter().flatten().map(String::as_str).collect();
+    let machine = named(machine);
+    let said: Vec<String> = places.iter().flatten().map(|place| named(place)).collect();
     if said.is_empty() {
         format!("{machine} at a place no line cut short still says")
     } else {
         format!("{machine} at {}", said.join(" and at "))
+    }
+}
+
+/// `name`, a machine or a place as a provider's program said it, as the
+/// journal says it: as it is where it is plain, and otherwise quoted with
+/// each control, separator and direction mark escaped, so it can't draw a
+/// line of its own, turn the line round or read as several names. A comma
+/// isn't plain, since the names in doubt are said joined by one.
+fn named(name: &str) -> String {
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_.:@/+=%".contains(letter);
+    if !name.is_empty() && name.chars().all(plain) {
+        name.to_owned()
+    } else {
+        format!("{name:?}")
     }
 }
 
@@ -642,10 +657,11 @@ impl Book {
         if std::fs::symlink_metadata(&rooms).is_err() {
             return;
         }
+        let said = named(machine);
         match self.unname_room(machine) {
-            Ok(true) => eprintln!("{machine} is a room no longer, since it was released"),
+            Ok(true) => eprintln!("{said} is a room no longer, since it was released"),
             Ok(false) => {}
-            Err(error) => eprintln!("{machine} was released, but stays named a room: {error}"),
+            Err(error) => eprintln!("{said} was released, but stays named a room: {error}"),
         }
     }
 
@@ -1676,6 +1692,79 @@ mod tests {
              a place no line cut short still says), ends the doubt, as does mending \
              the line cut short",
             "and saying its place can't be told where its line was cut before it"
+        );
+    }
+
+    // PR 579's review, F4/F9: a provider's program says the machine and
+    // the place, so neither may draw a line of its own in the journal or
+    // read as more places to release it at.
+    #[test]
+    fn the_journal_quotes_each_name_a_provider_said_that_isn_t_plain() {
+        let mut doubt = Doubt::Of {
+            machines: BTreeMap::from([(
+                "wren\nmade: tern".to_owned(),
+                BTreeSet::from([
+                    Some("p2 and at p9".to_owned()),
+                    Some("p\u{202e}3".to_owned()),
+                ]),
+            )]),
+            why: String::new(),
+        };
+        doubt.say_of();
+        assert_eq!(
+            doubt.why(),
+            Some(r#"a line cut short may hide a make of "wren\nmade: tern""#),
+            "the machine quoted, its newline escaped"
+        );
+        let way_out = doubt.way_out();
+        assert!(
+            way_out.contains(r#"("wren\nmade: tern" at "p2 and at p9" and at "p\u{202e}3")"#),
+            "each place quoted, its direction mark escaped: {way_out}"
+        );
+    }
+
+    // #703's round (B): the names in doubt are said joined by ", ", so a
+    // name holding a comma read as two machines.
+    #[test]
+    fn a_name_in_doubt_holding_a_comma_is_quoted_as_one() {
+        let mut doubt = Doubt::Of {
+            machines: BTreeMap::from([("wren,tern".to_owned(), BTreeSet::from([None]))]),
+            why: String::new(),
+        };
+        doubt.say_of();
+        assert_eq!(
+            doubt.why(),
+            Some(r#"a line cut short may hide a make of "wren,tern""#),
+            "one machine, quoted"
+        );
+        assert_eq!(named("wren,tern"), r#""wren,tern""#, "by name too");
+    }
+
+    // PR 579's review, F16: several machines, several places, and a make
+    // cut short before its place beside ones that say theirs.
+    #[test]
+    fn the_way_out_names_every_machine_and_each_place_it_still_says() {
+        let mut doubt = Doubt::Of {
+            machines: BTreeMap::from([
+                ("tern".to_owned(), BTreeSet::from([None])),
+                (
+                    "wren".to_owned(),
+                    BTreeSet::from([None, Some("p2".to_owned()), Some("p9".to_owned())]),
+                ),
+            ]),
+            why: String::new(),
+        };
+        doubt.say_of();
+        assert_eq!(
+            doubt.why(),
+            Some("a line cut short may hide a make of tern, wren"),
+            "each machine in doubt named"
+        );
+        let way_out = doubt.way_out();
+        assert!(
+            way_out
+                .contains("(tern at a place no line cut short still says; wren at p2 and at p9)"),
+            "a release at either place lifts the make that says none too: {way_out}"
         );
     }
 

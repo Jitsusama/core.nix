@@ -467,10 +467,11 @@ impl Reserved {
         let Err(error) = book.made(made) else {
             return;
         };
-        eprintln!(
+        said!(
             "{} was made, but the book doesn't say so, so it counts against the budget \
              till its make ends at {}: {error}",
-            made.machine, made.until
+            made.machine,
+            made.until
         );
         let left = Duration::try_from(now.duration_until(made.until)).unwrap_or_default();
         tokio::spawn(async move {
@@ -721,8 +722,8 @@ impl Makes {
         let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
         if said.as_deref() != why {
             match why {
-                Some(why) => eprintln!("{why}"),
-                None => eprintln!("machines made are held to a budget again"),
+                Some(why) => said!("{why}"),
+                None => said!("machines made are held to a budget again"),
             }
             *said = why.map(str::to_owned);
         }

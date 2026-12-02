@@ -79,7 +79,7 @@ impl Formed {
             },
             Err(error) if error.kind() == io::ErrorKind::NotFound => (BTreeMap::new(), true),
             Err(error) => {
-                eprintln!(
+                said!(
                     "{} can't be read ({error}); no network is formed from it, and it is \
                      left as it is, so what forms is kept only while the node runs",
                     file.display()
@@ -149,7 +149,7 @@ impl Formed {
             && self.keeps
             && let Err(error) = keep(&self.file, &held)
         {
-            eprintln!(
+            said!(
                 "{} can't be kept ({error}); a restart forgets what formed or faded since",
                 self.file.display()
             );
@@ -205,7 +205,7 @@ fn set_aside(file: &Path, why: &str) -> bool {
         |aside| fs::rename(file, &aside).map(|()| aside),
     ) {
         Ok(aside) => {
-            eprintln!(
+            said!(
                 "{} can't be read ({why}); no network is formed from it, and it is kept as {}",
                 file.display(),
                 aside.display()
@@ -213,7 +213,7 @@ fn set_aside(file: &Path, why: &str) -> bool {
             true
         }
         Err(error) => {
-            eprintln!(
+            said!(
                 "{} can't be read ({why}); no network is formed from it, and it can't be \
                  kept aside ({error}), so it is left as it is and what forms is kept only \
                  while the node runs",

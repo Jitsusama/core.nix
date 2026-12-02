@@ -336,7 +336,7 @@ fn accept_passes(error: &io::Error) -> bool {
 /// where it failed.
 fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
     if let Err(error) = ended {
-        eprintln!("the messages the store holds couldn't all be read: {error}");
+        said!("the messages the store holds couldn't all be read: {error}");
     }
 }
 
@@ -382,7 +382,7 @@ async fn take_clients<S: Store>(
         if !accept_passes(&error) {
             return Err(error);
         }
-        eprintln!("a {taken} couldn't be taken, so the node rests before taking more: {error}");
+        said!("a {taken} couldn't be taken, so the node rests before taking more: {error}");
         tokio::time::sleep(ACCEPT_REST).await;
     }
 }
@@ -618,7 +618,7 @@ fn continuing<Say: Fn(&str)>(
 
 /// Says `line` in the node's log.
 fn logged(line: &str) {
-    eprintln!("{line}");
+    said!("{line}");
 }
 
 /// Says what became of each claim in `lapsed` in the node's log, where
@@ -628,7 +628,7 @@ fn logged(line: &str) {
 /// until the logs can tell.
 fn said_lapsed(lapsed: &[chain::Lapsed], kept: bool, unreadable: &through::Unreadable) {
     for line in lapsed_lines(lapsed, kept, unreadable) {
-        eprintln!("{line}");
+        said!("{line}");
     }
 }
 
@@ -1739,7 +1739,7 @@ fn tell_hosted(here: &facts::Machine) {
     };
     for hosted in hosts {
         if let Err(error) = within::tell(&hosted.file, &said) {
-            eprintln!(
+            said!(
                 "{} wasn't told this machine's power and room: {error}",
                 hosted.machine
             );
@@ -1795,7 +1795,7 @@ where
     // it fails: a mark left unseen is timed from its drop, and lets its
     // lanes go, so the node runs on rather than refusing the realm.
     if let Err(error) = store::out_of_reach_of_unclaimed(&store, began) {
-        eprintln!("the start's sweep of machines out of reach failed: {error}");
+        said!("the start's sweep of machines out of reach failed: {error}");
     }
     // A worker socket that can't be put in place, as where its folder
     // is missing, costs only the workers' sessions, said as it fails: the
@@ -1804,7 +1804,7 @@ where
     let (serving, workers) = match serve_workers(given.worker.clone()) {
         Ok(served) => served.unzip(),
         Err(said) => {
-            eprintln!("{said}");
+            said!("{said}");
             (None, None)
         }
     };
@@ -1971,7 +1971,7 @@ where
     drop(socket);
     drop(workers);
     // A stop's time is the service manager's to bound, so each is said.
-    eprintln!(
+    said!(
         "stopped: its links ended in {} ms, and what they carried was let go in {} ms more",
         ended.as_millis(),
         letting_go.elapsed().as_millis(),
@@ -2027,7 +2027,7 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
     if unheard {
         return Some(why);
     }
-    eprintln!(
+    said!(
         "{described} said it turned this machine away ({why}), but its link came up, \
          so that was said there and it is dialled again"
     );
@@ -2053,7 +2053,7 @@ async fn keep_linked(
     tokio::select! {
         linked = linking(dial, store, membership, carries, &whose, kept) => linked,
         () = named.unnamed() => {
-            eprintln!("nothing names {described} now, so its link ends");
+            said!("nothing names {described} now, so its link ends");
             // The link was dropped mid-run, so it never marked itself
             // left, and its machine would stand ready with nothing
             // carrying it; the claim it held went with it.
@@ -2065,7 +2065,7 @@ async fn keep_linked(
                 let at = jiff::Timestamp::now();
                 store::ended_unmarked(&marking, &machine, at.as_millisecond());
                 if store::left_unheld(&marking, &machine, at) {
-                    eprintln!("{machine} leaves the realm, as nothing names it to come back");
+                    said!("{machine} leaves the realm, as nothing names it to come back");
                 }
             }
             Linked::Unnamed
@@ -2092,7 +2092,7 @@ async fn linking(
 ) -> Linked {
     let words = dial.there(&[]);
     if refusals.stands(&words) {
-        eprintln!(
+        said!(
             "{} turned this machine away before, so it isn't dialled {}",
             dial.describe(),
             until_withdrawn(&refusals, &words),
@@ -2126,20 +2126,20 @@ async fn linking(
         // said may be the far machine's own words, quoting anything.
         let unheard = matches!(&ended, Err(error) if link::closed_unheard(error));
         if let Some(why) = refusal(&dial.describe(), said.as_ref(), unheard) {
-            eprintln!(
+            said!(
                 "{} turned this machine away ({why}), so it isn't dialled again {}",
                 dial.describe(),
                 until_withdrawn(&refusals, &words),
             );
             if let Err(error) = refusals.remember(&words, why) {
-                eprintln!("its refusal isn't remembered past this node: {error}");
+                said!("its refusal isn't remembered past this node: {error}");
             }
             refusals.withdrawn(&words).await;
             wait = REDIAL_FIRST;
             continue;
         }
         if let Err(error) = refusals.forget(&words) {
-            eprintln!("a refusal of {} wasn't forgotten: {error}", dial.describe());
+            said!("a refusal of {} wasn't forgotten: {error}", dial.describe());
         }
         match heeded(&dial.describe(), said, unheard, whose) {
             Heeded::Ends(linked) => return linked,
@@ -2151,30 +2151,30 @@ async fn linking(
             Heeded::Redials => {}
         }
         match ended {
-            Ok(link::Ending::HandedOver) if kept() => eprintln!(
+            Ok(link::Ending::HandedOver) if kept() => said!(
                 "the machine over {} handed over, but it is a room cells may still come to, \
                  so it is kept till it stands empty a while",
                 dial.describe()
             ),
             Ok(link::Ending::HandedOver) => match released_whole(&dial, whose).await {
                 Some(Ok(())) => {
-                    eprintln!(
+                    said!(
                         "the machine over {} handed over and was released",
                         dial.describe()
                     );
                     return Linked::HandedOver;
                 }
-                Some(Err(error)) => eprintln!(
+                Some(Err(error)) => said!(
                     "the machine over {} handed over, but wasn't released: {error}",
                     dial.describe()
                 ),
-                None => eprintln!(
+                None => said!(
                     "the machine over {} handed over, but nothing here releases it",
                     dial.describe()
                 ),
             },
-            Ok(link::Ending::Left) => eprintln!("the link over {} ended", dial.describe()),
-            Err(error) => eprintln!(
+            Ok(link::Ending::Left) => said!("the link over {} ended", dial.describe()),
+            Err(error) => said!(
                 "the link over {} failed: {}",
                 dial.describe(),
                 link::failure_said(&error)
@@ -2223,18 +2223,18 @@ fn redial_standing(
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
-            eprintln!("the book of machines made can't be read, so none is linked again: {error}");
+            said!("the book of machines made can't be read, so none is linked again: {error}");
             return;
         }
     };
     if standing.unread > 0 {
-        eprintln!(
+        said!(
             "{} lines of the book of machines made can't be read, so what they kept isn't linked again",
             standing.unread
         );
     }
     if !standing.unnamed.is_empty() {
-        eprintln!(
+        said!(
             "{} machines were kept in the book before makes named their realm, so none is linked again; each ends at its time",
             standing.unnamed.len()
         );
@@ -2243,16 +2243,16 @@ fn redial_standing(
     for mut made in standing.made {
         if made.until <= now {
             let why = "its time was up while its node was down";
-            eprintln!("{} was let go: {why}", made.machine);
+            said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
             if let Err(error) = book.released(&made, why) {
-                eprintln!(
+                said!(
                     "{} was let go, but the book doesn't say so: {error}",
                     made.machine
                 );
             }
         } else if let Some(asked) = still_asked(providers, &made.provider) {
-            eprintln!(
+            said!(
                 "{} was made before this node started, so it is linked again",
                 made.machine
             );
@@ -2267,9 +2267,10 @@ fn redial_standing(
             // let go at its time or once its work hands over.
             let _ = to_dial.send((made, Arc::new(Notify::new())));
         } else {
-            eprintln!(
+            said!(
                 "{} was made by {}, which this node no longer asks, so it ends at its time",
-                made.machine, made.provider
+                made.machine,
+                made.provider
             );
         }
     }
@@ -2411,9 +2412,9 @@ async fn keep_made(
             None => format!("{why}, but nothing releases it, so it ends at its time"),
         },
     };
-    eprintln!("{} was let go: {why}", made.machine);
+    said!("{} was let go: {why}", made.machine);
     if let Err(error) = book.released(&made, &why) {
-        eprintln!(
+        said!(
             "{} was let go, but the book doesn't say so: {error}",
             made.machine
         );
@@ -2432,7 +2433,7 @@ fn unlinked(
 ) {
     leaves(jiff::Timestamp::now());
     unbook();
-    eprintln!(
+    said!(
         "{} isn't dialled again until the node starts again, nor released, so what it \
          holds is kept: {why}",
         made.machine
@@ -2480,7 +2481,7 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
         Some(refused::Said::Stopped(why)) if unheard => match whose {
             Whose::Made => Heeded::Ends(Linked::Stopped(why)),
             Whose::Given(named) => {
-                eprintln!(
+                said!(
                     "{described} says its machine is stopped ({why}), so it isn't dialled again \
                      until {}",
                     named.afresh_by()
@@ -2494,14 +2495,14 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
             } else {
                 "its link came up, so that was said there"
             };
-            eprintln!(
+            said!(
                 "{described} says its machine is gone ({why}), but {because}, so it is dialled \
                  again"
             );
             Heeded::Redials
         }
         Some(refused::Said::Stopped(why)) => {
-            eprintln!(
+            said!(
                 "{described} says its machine is stopped ({why}), but its link came up, so that \
                  was said there, and it is dialled again"
             );
@@ -2526,12 +2527,12 @@ async fn stood_aside(dial: &impl Dial, store: &impl Store, whose: &Whose, write:
     };
     match dial.machine() {
         Some(machine) if store::left_unheld(store, &machine, jiff::Timestamp::now()) => {
-            eprintln!("{machine} leaves the realm while it is stopped");
+            said!("{machine} leaves the realm while it is stopped");
         }
         Some(machine) => {
-            eprintln!("{machine} is said stopped, but another link holds it, so it stays");
+            said!("{machine} is said stopped, but another link holds it, so it stays");
         }
-        None => eprintln!(
+        None => said!(
             "{} is said stopped, but no link has named its machine, so it reads as it did",
             dial.describe()
         ),
@@ -2579,7 +2580,7 @@ async fn releasing(dial: &impl Dial) -> Option<io::Result<()>> {
         let Some(Err(error)) = &answer else {
             break;
         };
-        eprintln!(
+        said!(
             "the machine over {} wasn't released, so it is asked again in {} s: {error}",
             dial.describe(),
             wait.as_secs()
@@ -2651,7 +2652,7 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
-            eprintln!(
+            said!(
                 "the book of machines made can't be read, so none whose time is up is let go: {error}"
             );
             return Vec::new();
@@ -2694,13 +2695,14 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
             continue;
         }
         if leaves(&made.machine) {
-            eprintln!("{} was let go: {why}", made.machine);
+            said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
         if let Err(error) = book.released(made, why) {
-            eprintln!(
+            said!(
                 "{} at {} was let go, but the book doesn't say so: {error}",
-                made.machine, made.place
+                made.machine,
+                made.place
             );
         }
         gone.push(made.clone());
@@ -2713,7 +2715,7 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
     for made in &standing.unnamed {
         let lately = past(made, ENDED_LET_GO_AFTER) && !past(made, UNNAMED_LOOKED_FOR);
         if lately && !named.contains(made.machine.as_str()) && leaves(&made.machine) {
-            eprintln!("{} was let go: {why}", made.machine);
+            said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
     }
@@ -2977,7 +2979,7 @@ fn room_named(machine: Option<&str>) -> Result<String, String> {
 /// leaves the name behind it.
 fn name_room_for(book: &Book, machine: &str, who: &str) -> Result<bool, String> {
     let refused = |why: String| {
-        eprintln!("{who} asked to name {machine} a room, refused: {why}");
+        said!("{who} asked to name {machine} a room, refused: {why}");
         why
     };
     may_name_room(book, machine, who).map_err(refused)?;
@@ -3019,13 +3021,13 @@ fn name_made_room(book: &Book, made: &Made) {
         Err(why) => Err(why),
     };
     if let Err(why) = plain {
-        eprintln!("a machine made for {asker} stays theirs alone: {why}");
+        said!("a machine made for {asker} stays theirs alone: {why}");
         return;
     }
     match name_room_for(book, &made.machine, asker) {
-        Ok(true) => eprintln!("{} is named a room, made for {asker}", made.machine),
+        Ok(true) => said!("{} is named a room, made for {asker}", made.machine),
         Ok(false) => {}
-        Err(why) => eprintln!("{} stays {asker}'s alone: {why}", made.machine),
+        Err(why) => said!("{} stays {asker}'s alone: {why}", made.machine),
     }
 }
 
@@ -3949,7 +3951,7 @@ fn missed(folder: &Path) {
 fn missed(folder: &Path) {
     static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        eprintln!(
+        said!(
             "a park judgement's look missed {}, so it was read afresh; this is a fault",
             folder.display()
         );
@@ -4251,7 +4253,7 @@ fn watch(
     match hold::watch(folder) {
         Ok((watcher, changed)) => (Some(watcher), changed),
         Err(error) => {
-            eprintln!("{what} isn't watched, so is read again only as a presence changes: {error}");
+            said!("{what} isn't watched, so is read again only as a presence changes: {error}");
             (None, mpsc::unbounded_channel().1)
         }
     }
@@ -5161,7 +5163,7 @@ impl<S: Store> Shared<S> {
         self.lock().state.add_messages(messages);
         self.wait_to_cross(waiting);
         self.said.messages_moved();
-        eprintln!(
+        said!(
             "read {} of the {listed} messages the store holds in {:.1}s",
             unread.len(),
             began.elapsed().as_secs_f64()
@@ -5353,7 +5355,7 @@ impl<S: Store> Shared<S> {
             Some(Err(error)) => {
                 let error = format!("what settling carries came to can't be read: {error}");
                 if self.unreadable.first(&error) {
-                    eprintln!("{error}");
+                    said!("{error}");
                 }
                 HashMap::new()
             }
@@ -5445,7 +5447,7 @@ impl<S: Store> Shared<S> {
             proposes: false,
         });
         if let Err(error) = draft.and_then(|draft| self.send(&draft)) {
-            eprintln!(
+            said!(
                 "{}'s session can't be told where its trees stay: {error}",
                 address.escape_debug()
             );
@@ -5471,13 +5473,13 @@ impl<S: Store> Shared<S> {
             match draft.and_then(|draft| self.send(&draft)) {
                 Ok(_) => {
                     self.idle_told.sent(&notice, now);
-                    eprintln!(
+                    said!(
                         "told {} of {} idle lanes",
                         notice.cell.escape_debug(),
                         notice.stretches.len()
                     );
                 }
-                Err(error) => eprintln!(
+                Err(error) => said!(
                     "{} can't be told of its idle lanes: {error}",
                     notice.cell.escape_debug()
                 ),
@@ -5517,7 +5519,7 @@ impl<S: Store> Shared<S> {
         kept::Seen {
             refused: through::refused(&handover, session, carry.at, |error| {
                 if self.unreadable.first(&error) {
-                    eprintln!("a carry's refusal couldn't be read: {error}");
+                    said!("a carry's refusal couldn't be read: {error}");
                 }
             }),
             left: through::left(&handover, session, carry.at),
@@ -5564,14 +5566,14 @@ impl<S: Store> Shared<S> {
             .get(&self.machine)
             .map_or(!told.is_empty(), |was| *was != told);
         if moved && let Err(error) = self.store.put_told_carries(&self.machine, &told) {
-            eprintln!("this machine's carries can't be told: {error}");
+            said!("this machine's carries can't be told: {error}");
         }
         for machine in heard.keys() {
             if *machine != self.machine
                 && !self.linked_since(machine, since)
                 && let Err(error) = self.store.put_told_carries(machine, &[])
             {
-                eprintln!("the carries {machine} told of can't be let go: {error}");
+                said!("the carries {machine} told of can't be let go: {error}");
             }
         }
     }
@@ -5641,7 +5643,7 @@ impl<S: Store> Shared<S> {
             talk,
         };
         if let Err(error) = self.words.keep(word) {
-            eprintln!(
+            said!(
                 "the person's words to {} weren't kept: {error}",
                 steer.address
             );
@@ -5706,7 +5708,7 @@ impl<S: Store> Shared<S> {
                     self.machine
                 );
                 if self.unreadable.first(&why) {
-                    eprintln!("{why}");
+                    said!("{why}");
                 }
                 why
             })?;
@@ -5739,7 +5741,7 @@ impl<S: Store> Shared<S> {
                 self.parked.display()
             );
             if self.unreadable.first(&why) {
-                eprintln!("{why}");
+                said!("{why}");
             }
             return BTreeMap::new();
         }
@@ -5758,7 +5760,7 @@ impl<S: Store> Shared<S> {
             Err(error) => {
                 let why = format!("no end is told, as {error}");
                 if self.unreadable.first(&why) {
-                    eprintln!("{why}");
+                    said!("{why}");
                 }
                 return BTreeMap::new();
             }
@@ -6291,7 +6293,7 @@ impl<S: Store> Shared<S> {
         let let_go = match self.book.standing() {
             Ok(standing) => standing.let_go,
             Err(error) => {
-                eprintln!(
+                said!(
                     "the book of machines made can't be read, so no ledger lets go of one: {error}"
                 );
                 return;
@@ -6304,18 +6306,18 @@ impl<S: Store> Shared<S> {
         let done = match shares.ledgers().let_go(&let_go) {
             Ok(done) => done,
             Err(error) => {
-                eprintln!("the ledgers couldn't let go of machines released: {error}");
+                said!("the ledgers couldn't let go of machines released: {error}");
                 return;
             }
         };
         if !done.quests.is_empty() {
-            eprintln!(
+            said!(
                 "{} let go of the machines released for good",
                 done.quests.join(", ")
             );
         }
         for (quest, error) in done.failed {
-            eprintln!("{quest}'s ledger couldn't let go of machines released: {error}");
+            said!("{quest}'s ledger couldn't let go of machines released: {error}");
         }
     }
 
@@ -6355,7 +6357,7 @@ impl<S: Store> Shared<S> {
             match steer.deliver(&self.steers) {
                 Ok(_) => self.lock().told.told(&steer.address),
                 Err(error) => {
-                    eprintln!("{} wasn't told this machine leaves: {error}", steer.address);
+                    said!("{} wasn't told this machine leaves: {error}", steer.address);
                 }
             }
         }
@@ -6383,7 +6385,7 @@ impl<S: Store> Shared<S> {
             match steer.deliver(&self.steers) {
                 Ok(_) => self.lock().sleeping.told(&steer.address),
                 Err(error) => {
-                    eprintln!(
+                    said!(
                         "{} wasn't told this machine runs low: {error}",
                         steer.address
                     );
@@ -6571,7 +6573,7 @@ impl<S: Store> Shared<S> {
         let Some(left) = redial_left(at, jiff::Timestamp::now().as_millisecond()) else {
             // Said, since `"PlaceToStart"` may have told its asker the
             // start would wait for this link.
-            eprintln!(
+            said!(
                 "a start of {program} waited for room as long as it may wait for {machine}'s \
                  link, which dropped lately, so it is placed without waiting for it"
             );
@@ -6596,14 +6598,14 @@ impl<S: Store> Shared<S> {
             match link_back(&self.others(), machine, self.asks.there(machine).is_some()) {
                 Back::Unreachable => {}
                 Back::Linked => {
-                    eprintln!(
+                    said!(
                         "a start of {program} waited for {machine}'s link, which dropped \
                          lately, and it came back"
                     );
                     return;
                 }
                 Back::Gone => {
-                    eprintln!(
+                    said!(
                         "a start of {program} waited for {machine}'s link, which dropped \
                          lately, and the machine is no longer known"
                     );
@@ -6611,7 +6613,7 @@ impl<S: Store> Shared<S> {
                 }
             }
         }
-        eprintln!(
+        said!(
             "a start of {program} waited {:.1}s for {machine}'s link, which dropped lately, \
              and it is still out of reach",
             began.elapsed().as_secs_f64()
@@ -6673,7 +6675,7 @@ impl<S: Store> Shared<S> {
             if let Err(error) = log.keep(&record, day) {
                 // A placement unkept costs the monitor one line, never
                 // the work its place.
-                eprintln!("a placement wasn't kept: {error}");
+                said!("a placement wasn't kept: {error}");
             }
         }
         (record.decision, now)
@@ -6750,7 +6752,7 @@ impl<S: Store> Shared<S> {
                         crate::declared::launcher(&self.declared, kind, &self.runs.declarers)
                             .map(drop)
                             .inspect_err(|why| {
-                                eprintln!(
+                                said!(
                                     "an agent's run or held start isn't placed here: {}",
                                     why.escape_debug()
                                 );
@@ -6910,7 +6912,7 @@ impl<S: Store> Shared<S> {
             .is_some_and(|pid| u32::try_from(pid).is_ok_and(|pid| pid == std::process::id()));
         if !own {
             if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                eprintln!(
+                said!(
                     "mycelium: a client of this node's socket, not a link's end, handed it a \
                      lend in {from:?}'s name, which is refused"
                 );
@@ -6960,7 +6962,7 @@ impl<S: Store> Shared<S> {
         static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if let Err(why) = carrier {
             if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                eprintln!("mycelium: a lend carried in {from:?}'s name is refused: {why}");
+                said!("mycelium: a lend carried in {from:?}'s name is refused: {why}");
             }
             return Err(why.clone());
         }
@@ -6991,7 +6993,7 @@ impl<S: Store> Shared<S> {
         // fails closed, said once as it goes rather than each time after.
         if let Err(why) = self.handed.hand(hands) {
             if held {
-                eprintln!(
+                said!(
                     "mycelium: what {from} handed this machine isn't a lend, so it holds none \
                      and borrows each from {from}: {why}"
                 );
@@ -6999,7 +7001,7 @@ impl<S: Store> Shared<S> {
             return Err(why);
         }
         if !held {
-            eprintln!(
+            said!(
                 "mycelium: {from} handed this machine a lend of its own, so its sessions' \
                  calls go straight up"
             );
@@ -7067,10 +7069,10 @@ impl<S: Store> Shared<S> {
             return self.asks.update(machine).await;
         }
         let ending = crate::update::ask(&self.updater, |step| {
-            eprintln!("updating {machine}: {step}");
+            said!("updating {machine}: {step}");
         })
         .await?;
-        eprintln!("updated {machine}: {ending}");
+        said!("updated {machine}: {ending}");
         Ok(Response::Updated(ending))
     }
 
@@ -7090,9 +7092,9 @@ impl<S: Store> Shared<S> {
             _ => None,
         };
         let asker = told::Asker::of((self.client, self.client_user), procs, from);
-        eprintln!("{}", told::asked(&asker, machine, &take));
+        said!("{}", told::asked(&asker, machine, &take));
         let reply = self.has_take(machine, take.clone()).await;
-        eprintln!("{}", told::ended(&asker, machine, &take, &reply));
+        said!("{}", told::ended(&asker, machine, &take, &reply));
         reply
     }
 
@@ -7309,7 +7311,7 @@ impl<S: Store> Shared<S> {
                         .orphaned(starting, known, tree, &sessions)
                         .await
                         .map_err(|orphan| {
-                            eprintln!(
+                            said!(
                                 "{address} asked to end {held:?} as an orphan's, refused: {}",
                                 orphan.escape_debug()
                             );
@@ -7322,7 +7324,7 @@ impl<S: Store> Shared<S> {
                     // As they stand now, past the records' reads above.
                     let now = self.lock().state.sessions();
                     if let Err(why) = orphan_barred(barred, &orphaned, &now, &self.steers) {
-                        eprintln!(
+                        said!(
                             "asked to end {held:?} for {orphaned}, refused: {}",
                             why.escape_debug()
                         );
@@ -7337,7 +7339,7 @@ impl<S: Store> Shared<S> {
                     .await
                     .map_err(|error| format!("its end stopped: {error}"))?
                     .map_err(|error| format!("{held} didn't end: {error}"))?;
-            eprintln!("ended {held}, held here, for {ender}");
+            said!("ended {held}, held here, for {ender}");
             return Ok(Response::Ended {
                 machine: self.machine.clone(),
                 held: held.to_owned(),
@@ -7380,7 +7382,7 @@ impl<S: Store> Shared<S> {
         // found below only where a link's key proved the machine it was
         // booked from.
         if !(self.processes.is_unattended() || asker::relays(self.client, by)) {
-            eprintln!("{from:?} asked to end {held:?} for {cell:?}, refused: asked by {by}");
+            said!("{from:?} asked to end {held:?} for {cell:?}, refused: asked by {by}");
             return Err(format!(
                 "{} takes a starter's end only where no person works, as from a link's end, \
                  and a person works here, so this asker, judged {by}, isn't taken",
@@ -7389,7 +7391,7 @@ impl<S: Store> Shared<S> {
         }
         let relayed = self.starts.relayed_from(held, &self.machine);
         if relayed.as_deref() != Some(from) {
-            eprintln!("{from:?} asked to end {held:?} for {cell:?}, refused: not its start");
+            said!("{from:?} asked to end {held:?} for {cell:?}, refused: not its start");
             return Err(format!(
                 "{} ends {held} for its starter only where it took it as a start \
                  relayed from {from}, and its book says no such start landed as it",
@@ -7406,7 +7408,7 @@ impl<S: Store> Shared<S> {
             // here bars it.
             let barred = (held, &self.machine[..]);
             if let Err(why) = orphan_barred(barred, orphaned, &sessions, &inboxes) {
-                eprintln!(
+                said!(
                     "{from:?} asked to end {held:?} for {orphaned}, refused: {}",
                     why.escape_debug()
                 );
@@ -7420,17 +7422,15 @@ impl<S: Store> Shared<S> {
                 .await
                 .map_err(|error| format!("its end stopped: {error}"))?
                 .map_err(|error| {
-                    eprintln!("{from:?} asked to end {held:?} for {cell:?}, failed: {error}");
+                    said!("{from:?} asked to end {held:?} for {cell:?}, failed: {error}");
                     format!("{held} didn't end: {error}")
                 })?;
         match orphaned {
             Some(orphaned) => {
-                eprintln!(
-                    "ended {held:?}, held here, for {orphaned}, whose start {from:?} relayed"
-                );
+                said!("ended {held:?}, held here, for {orphaned}, whose start {from:?} relayed");
             }
             None => {
-                eprintln!("ended {held:?}, held here, for {cell:?}, whose start {from:?} relayed");
+                said!("ended {held:?}, held here, for {cell:?}, whose start {from:?} relayed");
             }
         }
         Ok(Response::Ended {
@@ -7546,7 +7546,7 @@ impl<S: Store> Shared<S> {
                 hold::end::Asker::Session(address)
                     if self.starts.starters().of(machine, held) == Some(address.as_str()) =>
                 {
-                    eprintln!("asking {machine} to end {held}, for {address}, whose start it is");
+                    said!("asking {machine} to end {held}, for {address}, whose start it is");
                     let as_starter = hold::end::Asker::Starter(address);
                     self.asks.end(machine, held, as_starter).await
                 }
@@ -7575,7 +7575,7 @@ impl<S: Store> Shared<S> {
                     else {
                         return Err(refused);
                     };
-                    eprintln!("asking {machine} to end {held}, for {orphaned}");
+                    said!("asking {machine} to end {held}, for {orphaned}");
                     let ending = hold::end::Asker::Orphaned(orphaned);
                     self.asks.end(machine, held, ending).await
                 }
@@ -7827,7 +7827,7 @@ impl<S: Store> Shared<S> {
             return Ok(());
         }
         let unkept = |why: &str| {
-            eprintln!(
+            said!(
                 "a carry of {} asked as the person keeps no line, so nothing lets go of the \
                  trees it leaves here: {why}",
                 steer.address
@@ -8132,7 +8132,7 @@ impl<S: Store> Shared<S> {
             // chooses, so speakers that come and go each say no more.
             if self.spawners.first_refusal(why, std::time::Instant::now()) {
                 let why: String = why.chars().flat_map(char::escape_debug).collect();
-                eprintln!("mycelium: a spawner for {said} isn't taken: {why}");
+                said!("mycelium: a spawner for {said} isn't taken: {why}");
             }
         }
         registered.map(|()| Response::Spawned)
@@ -8222,11 +8222,11 @@ impl<S: Store> Shared<S> {
                 .map_err(|error| io::Error::other(error.to_string()))
                 .and_then(|taken| taken);
             let (taken, left) = taken.unwrap_or_else(|error| {
-                eprintln!("the asks to park an earlier node left can't be taken back: {error}");
+                said!("the asks to park an earlier node left can't be taken back: {error}");
                 (0, std::collections::BTreeSet::new())
             });
             if taken > 0 || !left.is_empty() {
-                eprintln!(
+                said!(
                     "took back {taken} asks to park an earlier node left in {}, {} left to \
                      take back",
                     folder.display(),
@@ -8400,7 +8400,7 @@ impl<S: Store> Shared<S> {
         .unwrap_or_else(|error| {
             // Only a panic ends it so, and dropping it took back what it
             // could.
-            eprintln!("the asks to park can't be taken back: {error}");
+            said!("the asks to park can't be taken back: {error}");
             (
                 sleep::Parking::new(folder, std::collections::BTreeSet::new()),
                 std::collections::BTreeSet::new(),
@@ -8566,7 +8566,7 @@ impl<S: Store> Shared<S> {
         .map_err(|error| error.to_string())
         .and_then(|kept| kept.map_err(|error| error.to_string()));
         if let Err(error) = kept {
-            eprintln!("what this machine would do to ease itself isn't kept: {error}");
+            said!("what this machine would do to ease itself isn't kept: {error}");
         }
     }
 
@@ -8800,8 +8800,8 @@ impl<S: Store> Shared<S> {
             .await
             .map_err(|error| format!("its rewrite stopped: {error}"))??;
             match (changed, naming) {
-                (true, true) => eprintln!("{machine} is named a room, for {who}"),
-                (true, false) => eprintln!("{machine} is a room no longer, for {who}"),
+                (true, true) => said!("{machine} is named a room, for {who}"),
+                (true, false) => said!("{machine} is a room no longer, for {who}"),
                 (false, _) => {}
             }
         }
@@ -9228,11 +9228,11 @@ impl<S: Store> Shared<S> {
                 &ordered,
                 &mut |line| {
                     heard.hear(line);
-                    eprintln!("{names} carried by {by}: {line}");
+                    said!("{names} carried by {by}: {line}");
                 },
             );
             if carried.is_err() {
-                eprintln!("{names} carried by {by} to {to} failed");
+                said!("{names} carried by {by} to {to} failed");
             }
             // Timed from when it was told, as the command that told it
             // keeps none of a carry it handed here; on this blocking
@@ -9538,7 +9538,7 @@ impl<S: Store> Shared<S> {
             )),
             (Some(file), false) => {
                 if let Err(error) = steer::wake(&file, address) {
-                    eprintln!("{address} was told, but not woken: {error}");
+                    said!("{address} was told, but not woken: {error}");
                 }
                 Ok(())
             }
@@ -10001,10 +10001,11 @@ impl<S: Store> Shared<S> {
         asked.once = Some(name.there(&self.machine));
         match self.onces.join(name, &self.machine, at) {
             once::Joined::Landed(started) => {
-                eprintln!(
+                said!(
                     "a start asked again under its name is answered the one that landed on {} \
                      as {}",
-                    started.machine, started.held
+                    started.machine,
+                    started.held
                 );
                 ControlFlow::Break(Ok(Response::Started(started)))
             }
@@ -10252,7 +10253,7 @@ impl<S: Store> Shared<S> {
             .into_iter()
             .any(|one| one.name == started.machine && ground::kept_as_lent(&one));
         if worker {
-            eprintln!(
+            said!(
                 "mycelium: carried {arriving} to {}, a worker",
                 started.machine
             );
@@ -10608,7 +10609,7 @@ impl<S: Store> Shared<S> {
             // failure on the machine it left.
             let unclaimed = asker::unclaimed_because(self.client, &self.processes);
             let why = judged_as(by, claims, unclaimed);
-            eprintln!("a carry relayed from {from:?} is refused: {why}");
+            said!("a carry relayed from {from:?} is refused: {why}");
             // Where the node couldn't read the link's end, running it
             // elsewhere changes nothing; reading it does.
             let unread = [asker::UNNAMED, asker::UNTOLD].contains(&unclaimed);
@@ -10642,7 +10643,7 @@ impl<S: Store> Shared<S> {
             format!("this asker is judged {by}, so it relays nothing as the person's")
         };
         // Quoted, since an agent may have put anything in `from`.
-        eprintln!("a start relayed from {from:?} is taken as an agent's: {why}");
+        said!("a start relayed from {from:?} is taken as an agent's: {why}");
         // A fence declared on another machine was weighed there, by the
         // asker it judged; here the asker is the link's end, so the
         // declaration is not kept. It still raises the judgement, as
@@ -10679,7 +10680,7 @@ impl<S: Store> Shared<S> {
             .into_iter()
             .find_map(|(holds, why)| (!holds).then_some(why))
             .unwrap_or_default();
-            eprintln!(
+            said!(
                 "a start relayed from {from:?} declares a looser fence than strict, which \
                  isn't kept, as {why}: {judged}"
             );
@@ -10704,11 +10705,12 @@ impl<S: Store> Shared<S> {
             // read back: which machine relayed it, under what name, and
             // the session it holds, which that machine's book of starts
             // names the asking cell of.
-            eprintln!(
+            said!(
                 "a start relayed from {from:?} runs in the agent fence it declares, as {} \
                  opens no forge and no secret to it: {program:?}, named {once:?}, held {}; \
                  {judged}, and it is charged to {charged_to:?}",
-                self.machine, started.held
+                self.machine,
+                started.held
             );
         }
         started.map_err(|why| {
@@ -10970,7 +10972,7 @@ impl<S: Store> Shared<S> {
         let mut inner = self.lock();
         for (session, number) in holds {
             if inner.reopening.let_go(session, *number) {
-                eprintln!(
+                said!(
                     "mycelium: a reopening of {} outlived its {} s, so another may have begun \
                      beside it",
                     session.escape_debug(),
@@ -11000,7 +11002,7 @@ impl<S: Store> Shared<S> {
         // (followup 109).
         let away = self.carried_away().map_err(|why| {
             if self.unreadable.first(&why) {
-                eprintln!("{why}");
+                said!("{why}");
             }
             format!("{NAMING_UNTAKEN}{}{CARRIES_UNREAD}", self.machine)
         })?;
@@ -11196,7 +11198,7 @@ impl<S: Store> Shared<S> {
             // its line kept as refused, which `relayed_from` passes over,
             // so no machine ends it from afar, as before any was booked.
             Some(Err(why)) => {
-                eprintln!("a start relayed from {from:?} isn't booked from it: {why}");
+                said!("a start relayed from {from:?} isn't booked from it: {why}");
             }
             None => {}
         }
@@ -11293,7 +11295,7 @@ impl<S: Store> Shared<S> {
         }
         let unfenced = self.unfenced_asking(by, asked.work.fence).await;
         if let Some(above) = &unfenced {
-            eprintln!("{}", told_unfenced_held(above, &asked));
+            said!("{}", told_unfenced_held(above, &asked));
         }
         let screen = held_or_run(unfenced.is_some(), by);
         let arriving = carried_words(&asked.command);
@@ -11532,7 +11534,7 @@ impl<S: Store> Shared<S> {
         };
         // Quoted, since the folder in it is one the asker chose.
         let said = why.escape_debug();
-        eprintln!("a start placed on {machine} is placed here instead, as {said}");
+        said!("a start placed on {machine} is placed here instead, as {said}");
         // Nothing began there, so it weighs there no longer.
         self.lock().starts.unplaced(&machine, weighed);
         self.placed_here((pinned, at), fence, screen, admits)
@@ -11658,7 +11660,7 @@ impl<S: Store> Shared<S> {
         if let Some((_, why)) = &passing {
             // Quoted, since a refusal may carry the asker's words.
             let said = why.escape_debug();
-            eprintln!("a start past every machine's room passes {machine} over, as {said}");
+            said!("a start past every machine's room passes {machine} over, as {said}");
         }
         let Some(within) = past_room_within(at, now)
             .filter(|_| placement::placed_with_room(&decision) && passing.is_none())
@@ -11666,7 +11668,7 @@ impl<S: Store> Shared<S> {
             self.lock().starts.unplaced(machine, weighed);
             return None;
         };
-        eprintln!("a start past every machine's room goes to {machine}, in the cloud");
+        said!("a start past every machine's room goes to {machine}, in the cloud");
         let fenced = starts_in(fence, screen);
         let there = cloud.once.clone();
         let answered = if *machine == self.machine {
@@ -11686,7 +11688,7 @@ impl<S: Store> Shared<S> {
                 Ok(Ok(_)) => "",
             };
             let said = why.escape_debug();
-            eprintln!("a start past every machine's room is placed as before, as {said}");
+            said!("a start past every machine's room is placed as before, as {said}");
             return None;
         }
         // Refused by that machine's own hold, it stands, as a second log
@@ -11702,14 +11704,14 @@ impl<S: Store> Shared<S> {
         match passed_over_for(&answered, within, (machine, &named)) {
             PassOver::Left(why) => {
                 let said = why.escape_debug();
-                eprintln!(
+                said!(
                     "{machine}'s pass-over past room is left as it is, as it refused one \
                      session: {said}"
                 );
             }
             PassOver::For(why) => {
                 let said = why.escape_debug();
-                eprintln!("{machine} is passed over past room a while, as it answered {said}");
+                said!("{machine} is passed over past room a while, as it answered {said}");
                 let kept = (answered_at, why.to_owned());
                 self.lock().passed_over.insert(over, kept);
             }
@@ -11818,7 +11820,7 @@ impl<S: Store> Shared<S> {
     ) -> Reply {
         let lasting = lasting(&asked.work, offer)?;
         if let Some(why) = &who.unknown_because {
-            eprintln!(
+            said!(
                 "{} from {} is told its asker is {}: {why}",
                 offer.shape,
                 offer.provider,
@@ -11861,7 +11863,7 @@ impl<S: Store> Shared<S> {
             if let_go_unstarted(&made) {
                 unwanted.notify_one();
             } else {
-                eprintln!(
+                said!(
                     "nothing started on {}, but it is kept for the person, so it stands \
                      until they release it or its time is up",
                     made.machine
@@ -11881,7 +11883,7 @@ impl<S: Store> Shared<S> {
         let (book, made) = (self.book.clone(), made.clone());
         let naming = tokio::task::spawn_blocking(move || name_made_room(&book, &made));
         if let Err(error) = naming.await {
-            eprintln!("naming a machine made a room ended early: {error}");
+            said!("naming a machine made a room ended early: {error}");
         }
     }
 
@@ -12281,7 +12283,7 @@ impl<S: Store> Shared<S> {
             Some(spares::Ground::Shared { folder, quests }) => {
                 started["entered"] = serde_json::json!(folder);
                 started["spared"] = serde_json::json!(quests);
-                eprintln!(
+                said!(
                     "{} runs in {}, a work tree of {}, shared with it",
                     from.escape_debug(),
                     folder.display().to_string().escape_debug(),
@@ -12393,7 +12395,7 @@ impl<S: Store> Shared<S> {
                         if self.untold.first(why) {
                             // A reason may hold what a record says, so
                             // it is escaped, as the spawner's is.
-                            eprintln!("a run here is told no session: {}", why.escape_debug());
+                            said!("a run here is told no session: {}", why.escape_debug());
                         }
                         started["untold"] = serde_json::Value::from(why.as_str());
                     })
@@ -12697,7 +12699,7 @@ impl<S: Store> Shared<S> {
                             .granted(&address, jiff::Timestamp::now())
                             .is_some() =>
                     {
-                        eprintln!("{address} asks for the person, by the person's grant to it");
+                        said!("{address} asks for the person, by the person's grant to it");
                         Asker {
                             granted: Some(address),
                             ..told(made::PERSON)
@@ -12769,7 +12771,7 @@ impl<S: Store> Shared<S> {
         if answered != placement
             && let Some(awaited) = awaited
         {
-            eprintln!(
+            said!(
                 "an ask to start was answered {awaited}, whose link dropped lately, since the \
                  start that follows waits for it"
             );
@@ -13132,7 +13134,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
 /// Keeps `why` a run was refused in the node's log, as one line, since
 /// it names a folder the asker chose.
 fn refused(why: &str) {
-    eprintln!("a run is refused: {}", why.escape_debug());
+    said!("a run is refused: {}", why.escape_debug());
 }
 
 /// The log's line for `asked`, a held start an agent shown unfenced asks,
@@ -13609,7 +13611,7 @@ async fn hand_on_lend<S: Store>(
         match lent_here(answers, &mut lines, &mut writing).await {
             Here::Ended => return,
             // Why is in this machine's log, as its lend says each it ends.
-            Here::Elsewhere => eprintln!(
+            Here::Elsewhere => said!(
                 "mycelium: this machine's own lend can't lend a lend, so it borrows it from \
                  {lender}"
             ),
@@ -33982,6 +33984,134 @@ esac
             unreached(released.into(), &store),
             std::collections::BTreeSet::from(["kestrel".to_owned(), "wren".to_owned()]),
             "one unreachable or unlisted is let go of; tern, linked, stays"
+        );
+    }
+
+    // #703's round (A): a made machine's name is its provider's word, and
+    // the node said it raw as it let the machine go, so a line's end in it
+    // could write a line that reads as the node's own into the journal.
+    #[test]
+    fn a_made_machine_let_go_is_said_with_its_name_escaped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let now = jiff::Timestamp::now();
+        let forged = "kestrel\nmycelium: tern";
+        let ended = now - jiff::SignedDuration::from_mins(60);
+        book.made(&made_by("/usr/bin/lend", forged, ended))
+            .expect("the make is kept");
+        let store = Memory::default();
+        store
+            .put_machine(&facts::Machine {
+                state: Readiness::Unreachable,
+                declared: Some(crate::declared::Declared {
+                    costs_money: true,
+                    ..crate::declared::Declared::default()
+                }),
+                ..facts::measure(forged, &facts::Sources::nowhere())
+            })
+            .expect("what it said is kept");
+
+        let_go_ended(&book, &store, now);
+
+        let said = crate::lines::said();
+        assert!(
+            said.iter().any(|line| line
+                == "kestrel\\nmycelium: tern was let go: its time was up and no link reached it"),
+            "its name is said escaped, on the one line: {said:?}"
+        );
+    }
+
+    /// A way in to a made machine whose provider's place, which its
+    /// description carries, holds a line's end, and that never comes up.
+    struct PlacedForged;
+
+    impl Dial for PlacedForged {
+        fn describe(&self) -> String {
+            "/usr/bin/lend p2\nmycelium: tern".to_owned()
+        }
+
+        fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            std::future::ready(Err(io::Error::other("it isn't there")))
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            words.to_vec()
+        }
+    }
+
+    // #703's second round (A, B): a made machine's name and place, and a
+    // provider's offer, are a provider's word, and many of the node's
+    // lines name them. So no line outside the tests is written raw: each
+    // goes through said!, which escapes what could draw a line of its own.
+    #[test]
+    fn no_line_the_node_says_outside_its_tests_is_written_raw() {
+        fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
+            for entry in fs::read_dir(folder).expect("the node's sources") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    if path.file_name().is_some_and(|name| name != "tests") {
+                        sources(&path, found);
+                    }
+                } else if path.extension().is_some_and(|ext| ext == "rs") {
+                    found.push(path);
+                }
+            }
+        }
+        let mut found = Vec::new();
+        sources(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src/node"),
+            &mut found,
+        );
+        let raw: Vec<String> = found
+            .iter()
+            .flat_map(|path| {
+                let text = fs::read_to_string(path).expect("a source");
+                text.lines()
+                    .take_while(|line| !line.trim_start().starts_with("mod tests"))
+                    .enumerate()
+                    .filter(|(_, line)| line.contains("eprintln!"))
+                    .map(|(at, _)| format!("{}:{}", path.display(), at + 1))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert!(raw.is_empty(), "lines written raw: {raw:?}");
+    }
+
+    // #703's round (C): a made machine's place is its provider's word, and
+    // every line a kept link says names it through the way in's
+    // description, so it is said escaped there too, not only as let go.
+    #[tokio::test]
+    async fn a_made_machines_link_is_said_with_its_place_escaped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(PlacedForged),
+            Memory::default(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Made,
+            || false,
+        ));
+        let escaped = "the link over /usr/bin/lend p2\\nmycelium: tern failed: ";
+        // A hang guard only: the first dial fails, and says so, at once.
+        let said = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let said = crate::lines::said();
+                if said.iter().any(|line| line.starts_with("the link over ")) {
+                    return said;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the failed dial is said");
+        keeping.abort();
+        assert!(
+            said.iter().any(|line| line.starts_with(escaped)),
+            "its place is said escaped, on the one line: {said:?}"
         );
     }
 

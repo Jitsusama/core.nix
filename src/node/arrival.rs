@@ -166,7 +166,7 @@ impl Arrivals {
             // this says so. Quoted, since a linked node said them.
             if !held && waited.ran && !waited.stood {
                 let Carried { from, quest, .. } = &waited.carry;
-                eprintln!(
+                said!(
                     "session {id:?}, carried from {from:?} in {quest:?}, ran here as no cell: \
                      none stood in its handover's folder {:?} while it ran",
                     through::short_host(from)
