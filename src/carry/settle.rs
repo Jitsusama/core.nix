@@ -535,10 +535,14 @@ impl Settler {
             }
         };
         if let Some(beside) = asked.stderr.take() {
+            // Settles run at once, so each line names its session.
+            let session = carry.said("session").to_owned();
             // Read to its end on a thread of its own, so a full pipe
             // never stops pi-carry, and nothing waits on it.
             thread::spawn(move || {
-                said_beside(beside, |line| said!("{PI_CARRY} settle says: {line}"));
+                said_beside(beside, |line| {
+                    said!("{PI_CARRY} settle of {session} says: {line}");
+                });
             });
         }
         let out = asked.stdout.take();
@@ -675,7 +679,9 @@ const BESIDE_MOST: u64 = 4096;
 
 /// Hands `say` each line read from `beside`, what a program writes beside
 /// its answer, without its newline, kept to its first [`BESIDE_MOST`]
-/// bytes, read as UTF-8 at worst, to its end or until it can't be read.
+/// bytes, read as UTF-8 at worst, to its end. After a read that fails it
+/// says nothing more but still reads on to the end, so the program never
+/// meets a closed pipe while it runs.
 fn said_beside(beside: impl Read, mut say: impl FnMut(&str)) {
     use io::BufRead as _;
     let mut beside = io::BufReader::new(beside);
@@ -683,6 +689,9 @@ fn said_beside(beside: impl Read, mut say: impl FnMut(&str)) {
     loop {
         line.clear();
         let Ok(read) = (&mut beside).take(BESIDE_MOST).read_until(b'\n', &mut line) else {
+            // What can't be read is left unsaid; a reader that fails
+            // again ends the reading.
+            let _ = io::copy(&mut beside, &mut io::sink());
             return;
         };
         if read == 0 {
