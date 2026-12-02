@@ -238,7 +238,7 @@ Singleton {
             .sort((a, b) => b.at - a.at || b.id - a.id);
         // Last, so the stack that brings it back reads its new words and how it stands now.
         // The daemon can send a notice's new words and its raise in one batch, and a raise
-        // said before them read its old words, or missed one first heard open in that batch.
+        // said before them read its old words.
         // Each is said in turn, so two raised in one batch are both announced.
         for (const each of raises)
             raised = each;
