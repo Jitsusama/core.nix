@@ -8533,21 +8533,8 @@ mod tests {
             "trap 'touch {}' EXIT; echo started; sleep 120",
             cleaned.display()
         ));
-        let mut caller = calling(&run, folder.path());
-        let mut said = BufReader::new(caller.stdout.take().unwrap());
-        let mut line = String::new();
-        said.read_line(&mut line).unwrap();
-        assert_eq!(line, "started\n");
-        drop(caller.stdin.take());
-        caller.wait().unwrap();
-        let (ended, closed) = mpsc::channel();
-        std::thread::spawn(move || {
-            let mut rest = String::new();
-            let _ = std::io::Read::read_to_string(&mut said, &mut rest);
-            let _ = ended.send(());
-        });
         assert!(
-            closed.recv_timeout(Duration::from_secs(30)).is_ok(),
+            ends_with_its_caller(calling(&run, folder.path())),
             "the run outlived its caller"
         );
         assert!(cleaned.exists(), "it cleaned up as it ended");
@@ -8564,15 +8551,18 @@ mod tests {
         // has ended too.
         let folder = tempfile::tempdir().unwrap();
         let run = far("echo started; timeout 120 sleep 120");
-        let mut caller = Command::new("sh")
-            .args(["-c", "setsid sh -c \"$1\" & read -r line", "caller", &run])
-            .env("TMPDIR", folder.path())
-            .env("NIX_OFFLOAD_GRACE", "1")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .process_group(0)
-            .spawn()
-            .unwrap();
+        let caller = caller_starting("setsid sh -c \"$1\"", &run, folder.path(), 1);
+        assert!(
+            ends_with_its_caller(caller),
+            "a command in a group of its own outlived its run's caller"
+        );
+    }
+
+    /// Whether a run its caller started, once it has said `started`, ends
+    /// within 30 seconds of that caller ending: the run holds the caller's
+    /// output open, so the output closes only when the run and everything
+    /// it started have ended.
+    fn ends_with_its_caller(mut caller: std::process::Child) -> bool {
         let mut said = BufReader::new(caller.stdout.take().unwrap());
         let mut line = String::new();
         said.read_line(&mut line).unwrap();
@@ -8585,10 +8575,7 @@ mod tests {
             let _ = std::io::Read::read_to_string(&mut said, &mut rest);
             let _ = ended.send(());
         });
-        assert!(
-            closed.recv_timeout(Duration::from_secs(30)).is_ok(),
-            "a command in a group of its own outlived its run's caller"
-        );
+        closed.recv_timeout(Duration::from_secs(30)).is_ok()
     }
 
     /// A caller standing in for an ssh session: it starts `run` in a
@@ -8601,8 +8588,19 @@ mod tests {
     /// `calling`, with a run cut off going on `grace` seconds for the
     /// same run sent again.
     fn calling_within(run: &str, scratch: &Path, grace: u32) -> std::process::Child {
+        caller_starting("sh -c \"$1\"", run, scratch, grace)
+    }
+
+    /// A caller in a process group of its own that starts `run` with
+    /// `starting`, which names it `$1`, and ends once its input closes.
+    fn caller_starting(
+        starting: &str,
+        run: &str,
+        scratch: &Path,
+        grace: u32,
+    ) -> std::process::Child {
         Command::new("sh")
-            .args(["-c", "sh -c \"$1\" & read -r line", "caller", run])
+            .args(["-c", &format!("{starting} & read -r line"), "caller", run])
             .env("TMPDIR", scratch)
             .env("NIX_OFFLOAD_GRACE", grace.to_string())
             .env("NIX_OFFLOAD_OUTLIVE", "60")
