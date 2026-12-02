@@ -387,6 +387,9 @@ fn behind_a_removable_port(sys: &Path, device: &str) -> bool {
     at.ancestors()
         .take_while(|dir| dir.starts_with(&sys) && *dir != sys)
         .any(|dir| {
+            // Most folders on the way up carry no removable file: the kernel
+            // writes one only for a device it can say it of, so none is a
+            // port it doesn't call removable.
             fs::read_to_string(dir.join("removable")).is_ok_and(|said| said.trim() == "removable")
         })
 }
@@ -619,12 +622,10 @@ pub fn unread_alone(key: &str) -> bool {
     key == WORN || key == WRITTEN
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a drive's bytes, to a tenth of a TB"
-)]
+/// A drive's bytes in TB, to the gigabyte, which a tenth of a TB shows.
 fn terabytes(bytes: u64) -> f64 {
-    bytes as f64 / 1e12
+    // Whole gigabytes fit a u32 to past four exabytes, far past any drive.
+    f64::from(u32::try_from(bytes / 1_000_000_000).unwrap_or(u32::MAX)) / 1e3
 }
 
 /// One hour's reading: when, and each drive's bytes written by serial.
