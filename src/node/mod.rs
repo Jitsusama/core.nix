@@ -19533,6 +19533,32 @@ esac
         );
     }
 
+    // PR 587's review, F5 and F11: the node says once that no end is told
+    // while the park markers can't be read, and never forgot it, so a
+    // later outage of them, after they had read, went unsaid.
+    #[tokio::test]
+    async fn no_end_told_for_park_markers_unread_is_said_again_once_they_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let _ = fs::remove_dir_all(&shared.parked);
+        fs::write(&shared.parked, "").expect("a file where the markers are read");
+        let error = fs::read_dir(&shared.parked).expect_err("they can't be read");
+        let why = format!(
+            "no end is told, as the park markers in {} can't be read: {error}",
+            shared.parked.display()
+        );
+        assert!(shared.ended_records().is_empty(), "no end is told");
+        assert!(!shared.unreadable.first(&why), "it was said: {why}");
+        fs::remove_file(&shared.parked).expect("the file goes");
+        fs::create_dir(&shared.parked).expect("the markers' folder");
+        shared.ended_records();
+        assert!(
+            shared.unreadable.first(&why),
+            "so the same outage again is said again: {why}"
+        );
+    }
+
     // PR 587's review, F1: a start refused while the carries can't be
     // read says why once, and only easing's own read of them forgot it,
     // so a node that doesn't ease never said a later outage again.
