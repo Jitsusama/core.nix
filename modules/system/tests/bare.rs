@@ -25,12 +25,18 @@ fn system(home: &str, args: &[&str]) -> Output {
         .expect("system runs")
 }
 
+/// That `ran` exited with `code`, as `why` says it should, saying what it
+/// wrote to stderr where it didn't.
+fn ended(ran: &Output, code: i32, why: &str) {
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(code), "{why}: {stderr}");
+}
+
 #[test]
 fn system_typed_bare_says_its_help_and_nothing_else() {
     let bare = system("bare", &[]);
     let help = system("bare", &["--help"]);
-    let stderr = String::from_utf8_lossy(&bare.stderr);
-    assert_eq!(bare.status.code(), Some(0), "bare ends well: {stderr}");
+    ended(&bare, 0, "bare ends well");
     assert_eq!(
         String::from_utf8_lossy(&bare.stdout),
         String::from_utf8_lossy(&help.stdout),
@@ -45,8 +51,8 @@ fn system_typed_bare_says_its_help_and_nothing_else() {
 #[test]
 fn system_asked_for_json_bare_refuses_and_names_the_line_that_answers() {
     let ran = system("json", &["--json"]);
+    ended(&ran, 64, "it is a usage error");
     let stderr = String::from_utf8_lossy(&ran.stderr);
-    assert_eq!(ran.status.code(), Some(64), "it is a usage error: {stderr}");
     assert!(
         ran.stdout.is_empty(),
         "no help is handed a reader to parse as JSON"
@@ -61,24 +67,14 @@ fn system_asked_for_json_bare_refuses_and_names_the_line_that_answers() {
 fn system_status_reports_each_part_and_says_its_record_as_json() {
     let report = system("status", &["status"]);
     let help = system("status", &["--help"]);
-    let stderr = String::from_utf8_lossy(&report.stderr);
-    assert_eq!(
-        report.status.code(),
-        Some(0),
-        "the report ends well: {stderr}"
-    );
+    ended(&report, 0, "the report ends well");
     assert_ne!(
         report.stdout, help.stdout,
         "status says the report, not the help"
     );
 
     let record = system("status", &["status", "--json"]);
-    let stderr = String::from_utf8_lossy(&record.stderr);
-    assert_eq!(
-        record.status.code(),
-        Some(0),
-        "the record ends well: {stderr}"
-    );
+    ended(&record, 0, "the record ends well");
     let record: Value = serde_json::from_slice(&record.stdout).expect("the record is JSON");
     assert_eq!(record["schema"], "system.view/1", "it is the view's record");
     assert_eq!(
