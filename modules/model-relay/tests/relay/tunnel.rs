@@ -3,6 +3,9 @@
 //! answer began goes once more, on a connection opened since, and one lost
 //! so again goes direct. A connection that falls with no word stays a 502,
 //! which `a_connection_that_falls_mid_request_is_a_502_and_no_reset` pins.
+//! A connection whose pings went unanswered, as over an uplink too full to
+//! carry their answers, loses its requests the same way, and they go the
+//! same way too.
 //!
 //! Its own file because the relay's main tests are past 4,000 lines, and
 //! these share nothing with them but the origin.
@@ -14,8 +17,8 @@ use hyper::StatusCode;
 use tokio::net::TcpListener;
 
 use super::{
-    CANT_CARRY_WORDS, CONNECT_WITHIN, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay, Serves, ask,
-    handed_to, origin_on, pi_asks, request, tls,
+    CANT_CARRY_WORDS, CONNECT_WITHIN, Drains, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay, Serves,
+    ask, draining_origin, handed_to, origin_on, pi_asks, request, tls,
 };
 
 /// An origin whose every connection it lets fall ends in a reset.
@@ -213,4 +216,43 @@ async fn requests_lost_together_go_direct_on_the_one_dial_since_that_failed() {
         "requests lost together dialled apart after the one dial since failed"
     );
     drop(relay.said());
+}
+
+/// How often the relay pings in the test of a ping gone unanswered, so
+/// its connection is given up on in three seconds rather than a minute.
+const PING_EVERY: &str = "1";
+
+/// A request whose connection stopped answering its pings before its
+/// answer began goes once more, on a connection opened since, and is
+/// answered there, rather than being answered 502: on 2 December an
+/// uplink full of copies lost 162 requests in an hour so.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
+    let tls = tls();
+    let origin = draining_origin(Drains::FirstGoesDeaf, tls.clone()).await;
+    let host = origin.address.to_string();
+    let relay = Relay::start_with(
+        &format!("https://{host}"),
+        &tls.roots,
+        1,
+        &["--ping-every", PING_EVERY],
+    );
+
+    let got = ask(&relay.socket, request(&host, "/echo", b"hello")).await;
+
+    let said = relay.said();
+    assert_eq!(
+        got.status,
+        StatusCode::OK,
+        "a request lost to an unanswered ping wasn't answered once more: {said}"
+    );
+    assert!(
+        said.contains("connection 0.0 stopped answering its pings beneath a request")
+            && said.contains("a request reset on connection 0.0 is sent again on connection 0.1"),
+        "a request lost to an unanswered ping wasn't said lost and sent again: {said}"
+    );
+    assert!(
+        !said.contains("answered 502") && !said.contains("the origin reset"),
+        "a request lost to an unanswered ping was said as a 502 or the origin's reset: {said}"
+    );
 }

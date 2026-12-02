@@ -181,13 +181,15 @@ pub const IDLE_EXIT: Duration = Duration::from_secs(120);
 /// so it leaves on its own and says its counts rather than being killed.
 pub const DRAINS_WITHIN: Duration = Duration::from_secs(80);
 /// How often an open connection is pinged, so one the network lost is
-/// found before a request is sent down it.
-const PING_EVERY: Duration = Duration::from_secs(20);
+/// found before a request is sent down it, unless the relay is told
+/// otherwise.
+pub const PING_EVERY: Duration = Duration::from_secs(20);
 /// How long a ping may wait for its answer before the connection is closed,
 /// with every request on it. Long enough for a lossy uplink's resends to
 /// back off a few times, since closing a live connection fails each request
 /// it carries. One the network lost is found at most a minute after its
-/// last frame was read, `PING_EVERY` and this together.
+/// last frame was read, `PING_EVERY` and this together. Told to ping at
+/// another pace, a relay waits on each ping as many times its pace.
 const PING_ANSWERED_WITHIN: Duration = Duration::from_secs(40);
 /// The most each layer beneath h2's queue holds ahead of a ping: the one
 /// DATA frame h2 is writing, rustls's records, and the kernel's unsent
@@ -455,6 +457,16 @@ pub struct Clocks {
     pub idle_exit: Option<Duration>,
     /// How long, once stopped, it waits on the answers it holds.
     pub drains_within: Duration,
+    /// How often it pings an open connection; each ping waits on its
+    /// answer `PING_ANSWERED_WITHIN` to `PING_EVERY` of that.
+    pub ping_every: Duration,
+}
+
+impl Clocks {
+    /// How long a ping may wait for its answer at this pace.
+    fn ping_answered_within(&self) -> Duration {
+        PING_ANSWERED_WITHIN.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
+    }
 }
 
 impl Default for Clocks {
@@ -463,6 +475,7 @@ impl Default for Clocks {
             connect_within: CONNECT_WITHIN,
             idle_exit: Some(IDLE_EXIT),
             drains_within: DRAINS_WITHIN,
+            ping_every: PING_EVERY,
         }
     }
 }
@@ -2532,11 +2545,19 @@ impl Relay {
                             taken = self.another(at, number).await;
                         }
                         // Lost with every other connection as the tunnel
-                        // under them reset, it goes once more, on one
-                        // opened since, as pi would send its 502 again.
-                        None if reset_on.is_none() && lost_with_the_tunnel(failed.error()) => {
+                        // under them reset, or as their pings went
+                        // unanswered, it goes once more, on one opened
+                        // since, as pi would send its 502 again. An
+                        // unanswered ping is the path's silence, never
+                        // the origin's word, as an uplink too full to
+                        // carry its answer gives: 162 requests an hour
+                        // were lost so to copies up on 2 December.
+                        None if reset_on.is_none()
+                            && (lost_with_the_tunnel(failed.error())
+                                || failed.error().is_timeout()) =>
+                        {
                             let since = *lost.insert(self.slots[at].lost_beneath(number));
-                            Relay::said_lost(&down);
+                            Relay::said_lost(&down, failed.error().is_timeout());
                             reset_on = Some((at, number));
                             request = sendable(parts, whole);
                             taken = self.reopened(at, since).await;
@@ -2670,12 +2691,18 @@ impl Relay {
         );
     }
 
-    /// Says connection `at`'s `number` was reset beneath a request, in
-    /// words of its own: cadence counts "the origin reset" as the origin's
-    /// refusal, which this isn't, and the journal holds the tunnel's side.
-    fn said_lost((at, number, _, went): &Down) {
+    /// Says connection `at`'s `number` was reset beneath a request, or
+    /// stopped answering its pings when `unanswered`, in words of its own:
+    /// cadence counts "the origin reset" as the origin's refusal, which
+    /// this isn't, and the journal holds the tunnel's side.
+    fn said_lost((at, number, _, went): &Down, unanswered: bool) {
+        let how = if unanswered {
+            "stopped answering its pings"
+        } else {
+            "was reset"
+        };
         eprintln!(
-            "model-relay: connection {at}.{number} was reset beneath a request, its {} bytes \
+            "model-relay: connection {at}.{number} {how} beneath a request, its {} bytes \
              handed over {:.1} s before; it goes once more, on a connection opened since",
             went.bytes,
             went.when.elapsed().as_secs_f64(),
@@ -3055,8 +3082,8 @@ impl Relay {
             }
             hyper::client::conn::http2::Builder::new(TokioExecutor::new())
                 .timer(TokioTimer::new())
-                .keep_alive_interval(PING_EVERY)
-                .keep_alive_timeout(PING_ANSWERED_WITHIN)
+                .keep_alive_interval(self.clocks.ping_every)
+                .keep_alive_timeout(self.clocks.ping_answered_within())
                 .keep_alive_while_idle(true)
                 .initial_stream_window_size(STREAM_WINDOW)
                 .initial_connection_window_size(CONNECTION_WINDOW)
