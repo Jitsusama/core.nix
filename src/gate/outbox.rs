@@ -98,11 +98,11 @@ pub fn lists(state: &Path, worker: &str) -> Result<Option<bool>, String> {
         Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(why) => return Err(format!("{FROM} won't read: {why}")),
     };
-    let mut named = names.lines().map(str::trim).filter(|name| !name.is_empty());
-    let Some(first) = named.next() else {
+    let mut workers = names.lines().map(str::trim).filter(|name| !name.is_empty());
+    let Some(first) = workers.next() else {
         return Ok(None);
     };
-    Ok(Some(first == worker || named.any(|name| name == worker)))
+    Ok(Some(first == worker || workers.any(|name| name == worker)))
 }
 
 #[cfg(test)]

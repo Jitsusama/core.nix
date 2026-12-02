@@ -927,7 +927,7 @@ impl Exchange {
                 Err(None) => continue,
                 Err(Some(why)) => {
                     if file.outbox {
-                        self.outbox_refused(id, key, &why);
+                        self.outbox_refused(id, key, why);
                     } else {
                         self.gate_refused(id, key, why);
                     }
@@ -939,7 +939,7 @@ impl Exchange {
                 let count = outbox_held.get_or_insert_with(|| outbox_count(&landing));
                 // Past its most, no new file crosses only to be refused.
                 if *count >= gate::outbox::MOST {
-                    self.outbox_refused(id, key, &Refused::Many);
+                    self.outbox_refused(id, key, Refused::Many);
                     continue;
                 }
                 *count += 1;
@@ -1015,7 +1015,7 @@ impl Exchange {
 
     /// Says once why the outbox file `key` of quest `id` isn't taken from
     /// the worker, and lets its ask go.
-    fn outbox_refused(&mut self, id: &str, key: &str, why: &Refused) {
+    fn outbox_refused(&mut self, id: &str, key: &str, why: Refused) {
         self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
         let once = (id.to_owned(), key.to_owned(), why.to_string());
         if self.outbox_said.insert(once) {
@@ -1128,7 +1128,7 @@ impl Exchange {
     /// worker, and lets its ask go.
     fn gate_refused(&mut self, id: &str, key: &str, why: Refused) {
         if gate::kind(key) == "outbox" {
-            self.outbox_refused(id, key, &why);
+            self.outbox_refused(id, key, why);
             return;
         }
         self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
@@ -2291,7 +2291,7 @@ impl Exchange {
     /// scratch kept as a subvolume of its own is, the copy moves beside
     /// itself instead ([`aside`]), and is kept when the node takes the
     /// rest of an ended quest's scratch away ([`Self::swept`]).
-    fn move_aside(&self, folder: &std::path::Path, id: &str, name: &str) -> io::Result<()> {
+    fn move_aside(&self, folder: &Path, id: &str, name: &str) -> io::Result<()> {
         if !folder.exists() {
             return Ok(());
         }
@@ -3886,7 +3886,7 @@ mod tests {
             Some("# Shared\n"),
             "skiff's record takes the place of kestrel's"
         );
-        let beside_in = |folder: &std::path::Path, name: &str| {
+        let beside_in = |folder: &Path, name: &str| {
             fs::read_dir(folder)
                 .expect("read")
                 .map(|entry| entry.expect("an entry").path())
@@ -4394,7 +4394,7 @@ mod tests {
     }
 
     /// Writes `text` at `path` within `root`, making the folders it is in.
-    fn put(root: &std::path::Path, path: &str, text: &str) {
+    fn put(root: &Path, path: &str, text: &str) {
         let at = root.join(path);
         fs::create_dir_all(at.parent().expect("a file has a folder")).expect("made");
         fs::write(at, text).expect("written");
@@ -6798,7 +6798,7 @@ mod tests {
     struct Working(Arc<std::sync::atomic::AtomicBool>);
 
     impl Users for Working {
-        fn inside(&self, _: &std::path::Path) -> bool {
+        fn inside(&self, _: &Path) -> bool {
             self.0.load(std::sync::atomic::Ordering::SeqCst)
         }
     }
@@ -7485,7 +7485,7 @@ mod tests {
             .places
             .scratch
             .join(id)
-            .join(crate::gate::outbox::landing("tern").expect("a plain name"))
+            .join(gate::outbox::landing("tern").expect("a plain name"))
     }
 
     /// What skiff took of tern's outbox file `name` of quest `id`.
