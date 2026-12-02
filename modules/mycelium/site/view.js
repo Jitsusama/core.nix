@@ -1271,10 +1271,15 @@ import {
     restyleMarks();
   };
   // The same map folded another way keeps its marks too: a network that
-  // folded takes its cells' marks away, one that unfolded adds them.
+  // folded takes its cells' marks away, one that unfolded adds them. A
+  // mark goes by its cell's home, as the fold does, rather than by its
+  // data-within, which names no network for a gathering of loose cells,
+  // so a gathering that folded kept its marks and its unfold drew them
+  // again beside the old ones.
   const refoldMarks = (marks, was) => {
     restyleMarks();
-    for (const key of folded) if (!was.has(key)) for (const el of marks.querySelectorAll(`circle.cell[data-within="${CSS.escape(key)}"]`)) el.remove();
+    const folding = new Set([...folded].filter((key) => !was.has(key)));
+    if (folding.size) for (const el of marks.querySelectorAll("circle.cell")) if (folding.has(homeOf(current.byAddress.get(el.dataset.key.slice(2))))) el.remove();
     const opened = new Set([...was].filter((key) => !folded.has(key)));
     if (!opened.size) return;
     const added = current.cells.filter((s) => opened.has(homeOf(s)) && pos.has(s.id)).map((s) => cellMarkup(s, pos.get(s.id)));
