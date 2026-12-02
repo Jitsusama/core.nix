@@ -261,9 +261,18 @@ impl Tail {
     }
 
     /// Keeps nothing more, as a key was given the program, whose echo
-    /// or drawing may hold it.
+    /// or drawing may hold it, and lets go of what it kept: the lines
+    /// from before it aren't the program's last, which may come days on.
     pub fn typed(&mut self) {
         self.typed = true;
+        self.bytes.clear();
+        self.mid_line = false;
+    }
+
+    /// Whether a key was given the program, so nothing is kept for that.
+    #[must_use]
+    pub const fn was_typed(&self) -> bool {
+        self.typed
     }
 
     /// What is kept, as the lines a terminal shows of it ([`plain`]),
@@ -289,7 +298,11 @@ fn shows(shown: char) -> bool {
     !shown.is_control()
         && !matches!(
             shown,
-            '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+            '\u{061c}'
+                | '\u{200e}'
+                | '\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2066}'..='\u{2069}'
         )
 }
 
@@ -334,18 +347,29 @@ pub fn plain(bytes: &[u8]) -> Vec<String> {
 /// Reads `chars` past the escape whose `ESC` was just read: a control
 /// sequence to its final byte, a string such as a title to its `BEL` or
 /// string terminator, a character set's choice to its one letter, and any
-/// other to the one character after `ESC`.
+/// other to the one character after `ESC`. One left open ends before the
+/// line does, so the lines after it, which may say why, are still read.
 fn past_escape(chars: &mut Peekable<Chars<'_>>) {
     match chars.next() {
         Some('[') => {
-            for next in chars.by_ref() {
+            // Its parameters and middle bytes, then its final one; any
+            // other ends it unread, as a terminal drops one malformed.
+            while let Some(&next) = chars.peek() {
+                if !('\u{20}'..='\u{7e}').contains(&next) {
+                    break;
+                }
+                chars.next();
                 if ('\u{40}'..='\u{7e}').contains(&next) {
                     break;
                 }
             }
         }
         Some(']' | 'P' | '_' | '^' | 'X') => {
-            while let Some(next) = chars.next() {
+            while let Some(&next) = chars.peek() {
+                if next == '\n' {
+                    break;
+                }
+                chars.next();
                 if next == '\u{7}' {
                     break;
                 }

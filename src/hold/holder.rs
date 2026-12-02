@@ -425,6 +425,21 @@ impl Files {
         files
     }
 
+    /// Whether an end asked for was marked for the run of `pid`, or for
+    /// none, as one parked or waiting for its turn runs, where `pid` is 0,
+    /// taking the mark away either way: one naming another run was left
+    /// from it, or planted, and says nothing of this one.
+    fn marked_for(&self, pid: u32) -> bool {
+        let said = super::read_small(&self.ending);
+        let _ = fs::remove_file(&self.ending);
+        let run = if pid == 0 {
+            String::new()
+        } else {
+            pid.to_string()
+        };
+        said.is_some_and(|said| said.trim() == run)
+    }
+
     /// Takes every file away, as each says nothing once the program is
     /// over: a wake, a command named or steers left after it would be
     /// found by whoever looks, as though something still held it.
@@ -740,11 +755,13 @@ pub async fn hold(
             let parking = said_parked || status.code() == Some(PARKED);
             let quit_unasked = !gone && !parking && ended_unasked(status);
             // An end asked for tells the program before its holder, so its
-            // mark, rather than the holder's own signal, may say so.
-            let telling = fs::remove_file(&files.ending).is_ok() || telling;
+            // mark says so, and only its mark: a terminate signal or a
+            // hang-up, as a machine shutting down sends, wasn't asked.
+            let marked = files.marked_for(pid);
+            let telling = marked || telling;
             // Told to end, a program that parked as it saved stays down.
             if telling || (!gone && !parking && !quit_unasked) {
-                break (status, telling);
+                break (status, marked);
             }
             // One quitting as it starts is parked, saying why, rather than
             // started again forever; its window stays, so the person sees
@@ -793,7 +810,7 @@ pub async fn hold(
                     // to end then ends only the holder.
                     let Some(woken) = joining_until(woke, &socket, &mut joined, &serving).await
                     else {
-                        break 'held (status, true);
+                        break 'held (status, files.marked_for(0));
                     };
                     // What stood until now no longer does, so it isn't drawn
                     // over what the program shows as it starts.
@@ -842,8 +859,8 @@ pub async fn hold(
         code,
         signal: last.and_then(|(status, _)| status.signal()),
         tail: shown.last_words(),
-        asked: asked_of(last, false),
-        typed: false,
+        asked: asked_of(last, last.is_none() && files.marked_for(0)),
+        typed: shown.typed_in(),
     };
     // Kept before the record goes, so nobody asking after the hold finds
     // neither, and again once its last output is read, with its last
@@ -862,6 +879,7 @@ pub async fn hold(
     }
     let first = ended.clone();
     ended.tail = shown.last_words();
+    ended.typed = shown.typed_in();
     // Only over what it kept first, as a hold started again as its id
     // since keeps its own.
     if ended != first
@@ -885,12 +903,12 @@ pub async fn hold(
     Ok(code)
 }
 
-/// Whether a hold whose program last ended as `last`, with whether its
-/// holder was told to end then, ended as asked: told as it ran or was
-/// parked, or before its program ever started, as only being told ends
-/// a wait for its turn.
-fn asked_of(last: Option<(ExitStatus, bool)>, _marked: bool) -> bool {
-    last.is_none_or(|(_, asked)| asked)
+/// Whether a hold whose program last ended as `last`, with whether an
+/// end asked for was marked for it then, ended as asked: marked as it
+/// ran or was parked, or, `marked` saying so, before its program ever
+/// started.
+fn asked_of(last: Option<(ExitStatus, bool)>, marked: bool) -> bool {
+    last.map_or(marked, |(_, asked)| asked)
 }
 
 /// Keeps how the hold `holding` ended, saying on its log where it can't.
@@ -1564,6 +1582,15 @@ impl Shown {
         // One ending before it drew leaves nothing saying it starts.
         self.unsays_start("it ended", Some(b""));
         self.over.send_replace(true);
+    }
+
+    /// Whether a key was typed in it, after which nothing it showed is
+    /// kept.
+    fn typed_in(&self) -> bool {
+        self.tail
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .was_typed()
     }
 
     /// The last lines the program showed, as a terminal shows them.

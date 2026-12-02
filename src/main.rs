@@ -2692,6 +2692,13 @@ fn not_held(dir: &Path, id: &str) -> io::Error {
     let said = match hold::outcome::read(dir, id) {
         Err(error) => format!("nothing is held as {id}: it ended, but how can't be read: {error}"),
         Ok(None) => format!("nothing is held as {id}; `mycelium holds` lists what is"),
+        // What a program typed in shows may hold what was typed.
+        Ok(Some(ended)) if ended.typed && ended.tail.is_empty() => format!(
+            "nothing is held as {id}: it {} at {}; what it showed isn't kept, as a key \
+             was typed in it",
+            ended.how(),
+            ended.at,
+        ),
         Ok(Some(ended)) if ended.tail.is_empty() => format!(
             "nothing is held as {id}: it {} at {}, showing nothing",
             ended.how(),

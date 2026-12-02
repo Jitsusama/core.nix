@@ -174,8 +174,7 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
     // Marked first, so the holder, which hears its program end before it
     // is told itself, keeps the end as asked rather than as a signal.
     // Where it can't be, the hold still ends, kept as the signal it was.
-    let marking = OFlags::WRONLY | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let _ = rustix::fs::open(ending(dir, id), marking, Mode::RUSR | Mode::WUSR);
+    mark(dir, id, program);
     tell(None, program, Signal::TERM);
     let gently = gone_within(None, program, grace);
     if gently {
@@ -195,6 +194,28 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
     };
     take_away(dir, id)?;
     Ok(ending)
+}
+
+/// Marks the end of the hold `id` in `dir` as asked, naming the `program`
+/// it tells, or none where it's parked, so a mark another run left isn't
+/// taken for this one's. Nothing waits on what is there: a pipe in its
+/// place is passed over, never written to, and a link isn't followed.
+fn mark(dir: &Path, id: &str, program: Option<Pid>) {
+    let marking = OFlags::WRONLY
+        | OFlags::CREATE
+        | OFlags::TRUNC
+        | OFlags::NOFOLLOW
+        | OFlags::NONBLOCK
+        | OFlags::CLOEXEC;
+    let Ok(file) = rustix::fs::open(ending(dir, id), marking, Mode::RUSR | Mode::WUSR) else {
+        return;
+    };
+    let regular = rustix::fs::fstat(&file).is_ok_and(|stat| {
+        rustix::fs::FileType::from_raw_mode(stat.st_mode) == rustix::fs::FileType::RegularFile
+    });
+    if regular && let Some(program) = program {
+        let _ = rustix::io::write(&file, program.as_raw_nonzero().to_string().as_bytes());
+    }
 }
 
 /// Whether a hold no holder runs for left its record or socket as `id`
