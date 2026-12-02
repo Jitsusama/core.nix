@@ -1788,6 +1788,10 @@ mod tests {
         /// How many looks at the sessions, from the first once told to
         /// wait afresh, fail, as a look at a node too busy to answer.
         unread: usize,
+        /// How many looks at the sessions, from the first once told to
+        /// wait afresh, read before every look after fails, as a node that
+        /// grows too busy to answer.
+        reads_then_unread: Option<usize>,
         /// What the carry waits for, its answer once told to wait afresh,
         /// as the answer step is.
         waiting: Waiting,
@@ -1972,6 +1976,15 @@ mod tests {
             if self.waiting == Waiting::ForAnswer && self.unread > 0 {
                 self.unread -= 1;
                 return Err("the node didn't answer in time".to_owned());
+            }
+            match self.reads_then_unread {
+                Some(0) if self.waiting == Waiting::ForAnswer => {
+                    return Err("the node didn't answer in time".to_owned());
+                }
+                Some(reads) if self.waiting == Waiting::ForAnswer => {
+                    self.reads_then_unread = Some(reads - 1);
+                }
+                _ => {}
             }
             if self.looks > self.slow {
                 sessions.extend(self.arrived_there());
@@ -3185,6 +3198,26 @@ mod tests {
                 && said
                     .contains("the last look at what runs failed: the node didn't answer in time"),
             "each start named, and why the looks saw none: {said}"
+        );
+    }
+
+    // Our round on #612 (2026-11-29, F46): no look read a record and then
+    // failed, so judging by the last look that read was never pinned.
+    #[test]
+    fn a_look_that_fails_after_one_that_read_is_judged_by_the_one_that_read() {
+        let mut realm = Realm {
+            ended_there: ["s-naps02"].map(str::to_owned).into(),
+            reads_then_unread: Some(1),
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }));
+        let said = last_said(&lines);
+        assert!(
+            said.contains("NAPS02 started on tern but its pi there has ended")
+                && said
+                    .contains("the last look at what runs failed: the node didn't answer in time"),
+            "judged by the look that read, and the look that failed said: {said}"
         );
     }
 

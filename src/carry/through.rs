@@ -1822,6 +1822,36 @@ mod tests {
         );
     }
 
+    // Our round on #612 (2026-11-29, F51): the cut counted the escaped
+    // text, so it could end inside an escape and leave a stray `\u{20`,
+    // which reads as another one.
+    #[test]
+    fn a_cut_never_splits_an_escape() {
+        let text = format!("{}\u{1b}{}", "x".repeat(LAST_SAID - 3), "x".repeat(10));
+        assert_eq!(
+            escaped_and_cut(&text, LAST_SAID),
+            format!("{}...", "x".repeat(LAST_SAID - 3)),
+            "an escape the cut would split is left out whole"
+        );
+        let text = format!(
+            "{}\u{1b}{}\u{202e}{}",
+            "a".repeat(8),
+            "b".repeat(30),
+            "c".repeat(8)
+        );
+        assert_eq!(
+            escaped_and_cut_between(&text, 20),
+            format!("{}...{}", "a".repeat(8), "c".repeat(8)),
+            "at either cut"
+        );
+        let text = format!("{}\u{1b}", "x".repeat(LAST_SAID - 6));
+        assert_eq!(
+            escaped_and_cut(&text, LAST_SAID),
+            format!("{}\\u{{1b}}", "x".repeat(LAST_SAID - 6)),
+            "and one that fits is kept whole"
+        );
+    }
+
     #[test]
     fn pi_carry_failing_quotes_the_start_and_end_of_its_errors() {
         // A trace says what ran first and the cause it failed on last.
