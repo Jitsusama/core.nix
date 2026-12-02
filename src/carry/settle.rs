@@ -764,8 +764,7 @@ mod tests {
     fn each_line_pi_carry_says_beside_is_handed_on_whole() {
         let beside: &[u8] = b"from ter\xe2\x80\xaen\rwren\nlast, unended\xff";
         let mut heard = Vec::new();
-        said_beside(beside, |line| heard.push(line.to_owned()))
-            .expect("read to its end");
+        said_beside(beside, |line| heard.push(line.to_owned())).expect("read to its end");
         assert_eq!(
             heard,
             ["from ter\u{202e}n\rwren", "last, unended\u{fffd}"],
