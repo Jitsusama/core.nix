@@ -15513,6 +15513,10 @@ mod tests {
             self.named.then(|| "wren".to_owned())
         }
 
+        fn lasting(&self) -> Option<String> {
+            Some(self.describe())
+        }
+
         fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
             let _ = self.dialled.send(tokio::time::Instant::now());
             let (near, mut far) = tokio::io::duplex(64);
@@ -15766,8 +15770,9 @@ mod tests {
         wren.state = Readiness::Ready;
         store.put_machine(&wren).expect("wren is kept");
         let way = stopped(dialled);
+        let lasting = way.lasting().expect("a way known past a restart");
         store
-            .keep_named_over(&way.describe(), "wren")
+            .keep_named_over(&lasting, "wren")
             .expect("the name said over its way in before the restart is kept");
         let (_naming, named) = link::discovery::naming(1);
         let keeping = tokio::spawn(keep_linked(

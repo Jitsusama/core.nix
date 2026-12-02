@@ -105,6 +105,13 @@ pub trait Dial: Send + Sync + 'static {
     fn machine(&self) -> Option<String> {
         None
     }
+
+    /// What names the way past a restart of its node and an update, which
+    /// moves a program's path, where it keeps its machine's name
+    /// ([`Dial::machine`]); none for a way that doesn't.
+    fn lasting(&self) -> Option<String> {
+        None
+    }
 }
 
 /// A machine reached over SSH, whose end of the link is `mycelium link`
@@ -710,6 +717,29 @@ mod tests {
                 "5e55"
             ],
             "no key of the link's, and still no agent forwarded or added to"
+        );
+    }
+
+    // A way's words name its program's path, which an update moves into
+    // a new store path, so they can't keep its machine's name past one.
+    #[test]
+    fn a_program_way_is_known_past_an_update_by_its_programs_name_and_place() {
+        let way = |via: &str| Program::parse(via).expect("a way").lasting();
+        let before = way("/nix/store/aaaa-lent-link/bin/lent-link:lent-1");
+        assert_eq!(
+            before.as_deref(),
+            Some("lent-link lent-1"),
+            "by its program's name and its place"
+        );
+        assert_eq!(
+            before,
+            way("/nix/store/bbbb-lent-link/bin/lent-link:lent-1"),
+            "the same past an update"
+        );
+        assert_ne!(
+            before,
+            way("/nix/store/aaaa-lent-link/bin/lent-link:lent-2"),
+            "another place is another way"
         );
     }
 
