@@ -384,8 +384,8 @@ in
       # The folder of a second lender, for VM tests alone, whose files only
       # the account's `there` reads: Nix is never given its builder.
       "d /run/nix-offload-vm 0755 ${config.jitsusama.nix-offload.account} - -"
-      # And of a second for VM tests, for those past the first's room while
-      # none stands warm, or to stand warm ahead of the next run.
+      # And of a second for VM tests, for those past the room of one before
+      # it, or to stand warm ahead of the runs after.
       "d /run/nix-offload-vm-more 0755 ${config.jitsusama.nix-offload.account} - -"
     ]
     # And of those past it, to the last lane offload/last-vm-lane.txt names
