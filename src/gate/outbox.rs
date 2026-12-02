@@ -3,7 +3,8 @@
 //! back, each as a new file, where the node's list names the worker.
 //! Nothing else a worker writes is taken: a worker may run on a machine
 //! others administer, so what it sends lands beside the quest's record,
-//! never in it, and never over a file already there. Taking one is
+//! never in it, and over nothing but the copy it sent before, renamed
+//! over that and never through a link. Taking one is
 //! taking a gate's file ([`super::take`]), and refusing one says why in
 //! the same words ([`super::Refused`]).
 

@@ -4812,16 +4812,29 @@ and no hidden name; it holds at most 4 MiB. Each lands in
 `outbox.from-<worker>/` in the quest's scratch here, a folder never
 shared on, whose worker's name is as plain as a file's. It is
 written 0600 by a hidden name, then renamed over the copy the worker
-sent before, and asked for again only once the worker's copy changes.
-A quest's outbox takes 64 files at most here: past it no new file is
-asked for, though a new copy of one held is, and a hidden name left
-over an hour by a killed node is taken away. With no `outbox-from`,
-or one naming nobody, a node takes no outbox and says nothing of
-each; one that won't read takes none and says so once. A worker it
-doesn't name is refused, as `unnamed`, a file past the count as
-`many`, and a file pushed unasked as `unasked`, each said once a
-file. A file taken stays beside the quest's record, never in it, for
-a session here to read and pass on.
+sent before, or over a link there, never through it, and asked for
+again only once the worker's copy changes. One that changes as it
+crosses is asked for again from its start. What comes is held to the
+hash the worker said it held as it was asked: one unlike it is
+refused, as `hash`, and that copy isn't asked for again till the
+worker says it holds another. A quest's outbox takes 64 files at most
+here, counting those still crossing: past it no new file is asked
+for, though a new copy of one held is, and a hidden name left over an
+hour by a killed node is taken away. With no `outbox-from`, or one
+naming nobody, a node takes no outbox and says nothing of each, even
+pushed; one that won't read takes none and says so once. A worker it
+doesn't name is refused, as `unnamed`, and a file past the count as
+`many`, each said once a file; a file pushed unasked, as `unasked`,
+or of a quest not given, as `not-given`, is said once a link, since
+its name is the worker's to choose. A file passed over while its
+worker isn't named is asked for at the node's next look once it is.
+
+The outbox here mirrors the worker's copies, so a new copy replaces
+the one taken before: a session copies a file out of it to change it.
+What a file says is its worker's words, never this node's or a
+person's here. A file taken stays beside the quest's record, never in
+it, for a session here to read and pass on, and goes with the quest's
+scratch when the quest ends.
 
 ### A Hosted Session's Spawner
 
