@@ -27,6 +27,12 @@
 //! where it holds a login, as Docker's settings, bound over with
 //! settings saying nothing. Abstract sockets and
 //! the network stay in its reach, as they do a fenced agent's.
+//!
+//! An ask from another machine was written by what reads that machine's
+//! text, so its command is kept from more: it runs in an empty folder
+//! made for it, its home too, with the account's home emptied whole
+//! and nothing of it bound back, so it reads no settings, cache, key or
+//! tree of this machine's. The folder goes once it's answered.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -38,16 +44,18 @@ use std::sync::{Mutex, PoisonError};
 use regex_lite::Regex;
 use secret_asks::ask::Ask;
 use secret_asks::engine::{self, Releaser, Secret};
-use secret_asks::tree::{Checkout, checkout};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::{Shared, ask_of, asking};
 
+mod apart;
 mod emptied;
+mod history;
 mod npmrc;
 mod sweep;
 
+use history::history;
 use sweep::Gits;
 
 /// How long a release waits on its manager, which may be waiting on Joel
@@ -85,17 +93,6 @@ const FENCE_VERSIONS: std::ops::RangeInclusive<u32> = 1..=2;
 
 /// The version that names the files the list empties.
 const NAMES_EMPTIED: u32 = 2;
-
-/// The parts of a git folder git writes as it commits, fetches and
-/// rebases, bound back writable in a read-only one, as the fence's
-/// `GIT_WRITTEN` are: never its settings or hooks, which run code.
-const GIT_WRITTEN: [&str; 5] = ["objects", "refs", "logs", "lfs", "rr-cache"];
-
-/// The files in a worktree's own git folder that say where its
-/// repository and its tree are, kept read-only in a folder otherwise
-/// written, since one pointed elsewhere would bring another's settings
-/// to every later git run in the tree.
-const WORKTREE_POINTERS: [&str; 2] = ["commondir", "gitdir"];
 
 /// The caches outside ~/.cache the tools a release runs write as they
 /// fetch and publish, bound writable: npm's, which checks what it holds
@@ -518,61 +515,6 @@ fn bound(args: &mut Vec<OsString>, how: &str, path: &Path) {
     args.extend([how.into(), path.into(), path.into()]);
 }
 
-/// bubblewrap's arguments for what the command may write of the history
-/// of the repository its tree is in: never `.git` itself, nor its
-/// settings or hooks, which run code in Joel's later git runs. A tree
-/// in a repository's own checkout writes its objects and refs alone,
-/// since its index sits beside its settings, where a written folder
-/// could gain a `commondir` leading git elsewhere. One in a worktree
-/// writes those and the worktree's own folder too, so it can commit.
-fn history(tree: &Path) -> Vec<OsString> {
-    let mut args = Vec::new();
-    let (common, own) = match checkout(tree) {
-        Checkout::None => return args,
-        // Held where it's a file, so it can't be pointed elsewhere; a link
-        // can't be mounted on, and one repointed is set aside after.
-        Checkout::Unvouched { dot_git } => {
-            if is_file(&dot_git) {
-                bound(&mut args, "--ro-bind", &dot_git);
-            }
-            return args;
-        }
-        Checkout::Own { dot_git } => {
-            bound(&mut args, "--ro-bind", &dot_git);
-            (dot_git, None)
-        }
-        Checkout::Worktree {
-            dot_git,
-            common,
-            own,
-        } => {
-            bound(&mut args, "--ro-bind", &dot_git);
-            (common, Some(own))
-        }
-    };
-    for written in GIT_WRITTEN {
-        let written = common.join(written);
-        if is_folder(&written) {
-            bound(&mut args, "--bind", &written);
-        }
-    }
-    if let Some(own) = own {
-        bound(&mut args, "--bind", &own);
-        for pointer in WORKTREE_POINTERS {
-            bound(&mut args, "--ro-bind", &own.join(pointer));
-        }
-        // Read only where the repository's settings ask, but held
-        // either way, since those may change after.
-        let settings = own.join("config.worktree");
-        if is_file(&settings) {
-            bound(&mut args, "--ro-bind", &settings);
-        } else {
-            args.extend(["--ro-bind".into(), "/dev/null".into(), settings.into()]);
-        }
-    }
-    args
-}
-
 /// Where a path really is, its links followed, or none where it isn't
 /// there.
 fn real(path: &Path) -> Option<PathBuf> {
@@ -672,6 +614,12 @@ impl Releaser for Passwords {
         self.loginctl.as_deref().is_some_and(engine::session_locked)
     }
 
+    /// An ask from another machine runs in a folder made for it, with
+    /// the home emptied whole (`command`).
+    fn keeps_apart(&self) -> bool {
+        true
+    }
+
     /// The value, asked of its manager as Joel's own ask, which has the
     /// manager ask him through its app where it must.
     fn read_value(&self, ask: &Ask) -> Result<Secret, String> {
@@ -697,11 +645,19 @@ impl Releaser for Passwords {
         let program = self.program(named)?;
         let fence = self.fence()?;
         let path = std::env::join_paths(self.path()).map_err(|why| why.to_string())?;
+        // An ask from another machine was written by what reads that
+        // machine's text, so its command gets nothing of this account's:
+        // a folder made for it is its home and where it runs, and the
+        // home itself is emptied whole (ISXEG8, 2 December).
+        let apart = match &ask.from {
+            Some(_) => Some(apart::made(&self.runtime, &ask.id).map_err(|why| why.to_string())?),
+            None => None,
+        };
         let mut command = Command::new(&self.bwrap);
         command
             .env_clear()
             .env("PATH", path)
-            .env("HOME", &self.home)
+            .env("HOME", apart.as_deref().unwrap_or(&self.home))
             .env(&ask.given, value.reveal());
         if let Some(lang) = std::env::var_os("LANG") {
             command.env("LANG", lang);
@@ -711,26 +667,41 @@ impl Releaser for Passwords {
             PathBuf::from("/tmp"),
             PathBuf::from("/dev/shm"),
             self.runtime.clone(),
-            self.home.join(".pi/agent/sessions"),
+            match &apart {
+                Some(_) => self.home.clone(),
+                None => self.home.join(".pi/agent/sessions"),
+            },
         ];
         for folder in hidden.iter().filter(|folder| folder.is_dir()) {
             command.arg("--tmpfs").arg(folder);
         }
-        // What it may write comes after what's emptied, so a tree in /tmp
-        // is still its own, and what's hidden comes last, so no tree or
-        // cache binds it back.
-        let tree = Path::new(&ask.tree);
-        command.args(self.writable(tree));
-        command.args(self.hiding(&fence));
-        // Taken last, as the command is about to start, so what's swept
-        // after is what it made.
-        self.seen
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(ask.id.clone(), sweep::seen(tree));
+        let runs_in = if let Some(folder) = &apart {
+            // Its one folder comes after what's emptied, the runtime
+            // folder it lies in among it, and nothing of the home is
+            // bound back: no tree, no cache, no settings.
+            let mut args = Vec::new();
+            bound(&mut args, "--bind", folder);
+            command.args(args);
+            command.args(apart::hiding_outside(&self.home, &fence.home));
+            folder.clone()
+        } else {
+            // What it may write comes after what's emptied, so a tree in
+            // /tmp is still its own, and what's hidden comes last, so no
+            // tree or cache binds it back.
+            let tree = Path::new(&ask.tree);
+            command.args(self.writable(tree));
+            command.args(self.hiding(&fence));
+            // Taken last, as the command is about to start, so what's
+            // swept after is what it made.
+            self.seen
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(ask.id.clone(), sweep::seen(tree));
+            tree.to_owned()
+        };
         command
             .arg("--chdir")
-            .arg(&ask.tree)
+            .arg(runs_in)
             .args(["--unshare-pid", "--die-with-parent", "--new-session", "--"])
             .arg(program)
             .args(rest);
@@ -740,8 +711,13 @@ impl Releaser for Passwords {
     /// Sets aside each `.git` the command made in its tree, or one it
     /// changed the settings or hooks of, since it wrote the tree with no
     /// fence's eye on what git would later read there (ISXEG8, 14
-    /// November).
+    /// November). An ask from another machine had no tree: the folder
+    /// made for it goes, with all its command left there.
     fn after(&self, ask: &Ask) -> Vec<String> {
+        if ask.from.is_some() {
+            apart::removed(&self.runtime, &ask.id);
+            return Vec::new();
+        }
         self.sweep(ask)
     }
 }

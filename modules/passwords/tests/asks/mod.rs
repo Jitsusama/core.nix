@@ -15,6 +15,7 @@ use std::time::Duration;
 use crate::common::{Client, RELEASED_VALUE, Running, stored_folder, until};
 use serde_json::{Value, json};
 
+mod apart;
 mod docker;
 mod fence;
 mod grants;

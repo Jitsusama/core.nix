@@ -14,7 +14,7 @@ use crate::common::{Client, Running, git_in as git};
 /// uncommitted, whose origin is a bare repository on the daemon's
 /// stand-in forge, whose main holds that commit, fetched, as a tree on
 /// main is.
-fn on_main(running: &Running) -> PathBuf {
+pub(super) fn on_main(running: &Running) -> PathBuf {
     let tree = running.folder.join("repo");
     let origin = running.folder.join("forge").join("repo.git");
     std::fs::create_dir_all(&tree).unwrap();
