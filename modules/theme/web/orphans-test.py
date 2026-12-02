@@ -484,11 +484,15 @@ def test_a_pill_keeps_its_run_whatever_it_holds_out_of_a_readers_sight(tab: Page
     """A one-line pill holding words a reader doesn't see in its line sits in its run as one unit.
 
     Words for a screen reader, hidden, or set out of the flow as a tip draw no line of the
-    pill's; nor does a piece set hidden under its words in a column, which takes room.
+    pill's; nor does a piece set hidden or at no opacity under its words in a column, which
+    takes room, nor words clipped away in the flow that wrap one to a line.
     """
     pill = '<span style="display: inline-flex{}"><span class="w">new</span>{}</span>'
+    clipped = '<span style="clip-path: inset(50%); width: 1px">opens in a new tab</span>'
     for shape, unseen in (
         ("", '<span class="sr">opens a tab</span>'),
+        ("", clipped),
+        ("; flex-direction: column", '<span style="opacity: 0">soon</span>'),
         ("", "<span hidden>soon</span>"),
         ("", '<span style="position: absolute; top: 6em">opens soon</span>'),
         ("; flex-direction: column", '<span style="visibility: hidden">soon</span>'),
@@ -514,10 +518,12 @@ def test_a_box_drawn_on_two_lines_beside_the_last_word_keeps_it_company(tab: Pag
 
     The column draws lines of its own, yet sits in the line as one unit.
     """
-    column = '<a href="#" style="display: inline-flex; flex-direction: column">'
-    pieces = f"{column}<span>Two</span><span>weaker</span></a>"
     named(tab, f"<p>{row(*FIVE)}</p>", "alone")
-    assert probed(tab, f"<p>{row(*FIVE)} {pieces}</p>") == []
+    piece = '<span style="display: block">{}</span>'
+    for display in ("inline-flex", "inline-block", "inline-table"):
+        column = f'<a href="#" style="display: {display}; flex-direction: column">'
+        pieces = column + piece.format("Two") + piece.format("weaker") + "</a>"
+        assert probed(tab, f"<p>{row(*FIVE)} {pieces}</p>") == [], display
 
 
 def test_a_judged_block_in_an_inline_block_keeps_its_fields_company(tab: Page) -> None:

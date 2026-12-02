@@ -93,9 +93,8 @@
     }
     return false;
   };
-  // A word, field or picture at no opacity inside the block draws nothing a reader sees, as a
-  // word shown on hover, so it keeps no word company. The block, or what holds it, waiting at 0
-  // to fade in has its lines set where they land. A box drawn as its children alone can't fade.
+  // A word, field or picture at no opacity in the block is unseen, as one shown on hover; a
+  // block, or its holder, at 0 fades in where it lands. A box drawn as its children can't fade.
   const faded = (element, block) =>
     under(element, block, (s) => s.display !== "contents" && Number.parseFloat(s.opacity) === 0);
   // Words set out of the flow, as a badge or a tip, are drawn apart from the line.
@@ -145,7 +144,7 @@
   };
   // Whether `element` sits in its line as one unit: an inline block, table, flex or grid box
   // whose seen words share one line, none starting below another's middle and ending past its
-  // foot, however tall. A wrap or a column draws lines; hidden, spoken or set-apart words don't.
+  // foot, however tall. A wrap or a column draws lines; words unseen or set apart don't.
   const units = new Map();
   const unit = (element) => {
     if (!units.has(element)) {
@@ -154,7 +153,8 @@
       const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let text = inline ? texts.nextNode() : null; text !== null; text = texts.nextNode()) {
         const at = text.parentElement;
-        if (text.data.trim() !== "" && shown(at) && !forEarsOnly(at) && !apart(at, element)) {
+        const unseen = !shown(at) || forEarsOnly(at) || apart(at, element) || faded(at, element);
+        if (text.data.trim() !== "" && !unseen) {
           rects.push(...drawn(text, 0, text.length));
         }
       }
@@ -296,11 +296,11 @@
       !(someDrawn && faded(part, block.contains(part) ? block : scope)) &&
       !forEarsOnly(part) &&
       !part.closest("[aria-hidden='true']");
-    // A field or a named picture, or a judged box or an inline flex or grid box drawn inline: such
-    // a box reads its words in lines or pieces of its own, yet sits in this line as one unit.
+    // A field or a named picture, or a judged box or any inline box drawn inline: such a box
+    // reads its words in lines or pieces of its own, yet sits in this line as one unit.
     const kept = [...scope.querySelectorAll("*")].some((part) => {
       const { display } = getComputedStyle(part);
-      const whole = part.matches(judged) || ["inline-flex", "inline-grid"].includes(display);
+      const whole = part.matches(judged) || inlineBoxes.has(display);
       const counts = part.matches(company)
         ? named(part)
         : whole && display.startsWith("inline-") && seen(part, someDrawn);
