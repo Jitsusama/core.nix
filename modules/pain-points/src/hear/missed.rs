@@ -35,7 +35,7 @@ use super::heard::{self, Heard, Line};
 use super::route::Routes;
 use super::stalled;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, TryLockError};
 use std::io::{ErrorKind, Write};
 use std::path::Path;
@@ -76,7 +76,7 @@ pub fn write(
         .filter(|h| !h.void && !stalled::is(h))
         .filter_map(|h| Some((h, owner(h, owning, from_ms)?)))
         .collect();
-    if owed.is_empty() {
+    if owed.is_empty() && owning.renamed.is_empty() {
         return Ok(());
     }
     let (_lock, name) = held(ledger)?;
@@ -85,7 +85,7 @@ pub fn write(
         Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
         Err(e) => return Err(format!("{}: {e}", ledger.display())),
     };
-    let (checked, added) = written(&text, &owed, &owning.apart, offset_s);
+    let (checked, added) = written(&text, &owed, owning, offset_s);
     let new: String = added.into_iter().map(|line| line + "\n").collect();
     if let Some(checked) = checked {
         if fs::read_to_string(ledger).unwrap_or_default() != text {
@@ -216,12 +216,15 @@ fn torn_key(line: &str) -> Option<String> {
 /// Whom a pain carried unsent may be owed to: the ledger lines naming an
 /// owner a miss may be written to, and the ledgers' keeper that carried
 /// it, for one whose carrying lines name none; and the pains said in a
-/// cell kept apart, by key, which the ledger gains no line of.
+/// cell kept apart, by key, which the ledger gains no line of; and the
+/// address each live cell has now, by one it went by before (`renamed`
+/// in route.rs), which an open miss of its moves to.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Owning {
     pub lines: Vec<Line>,
     pub keeper: Option<String>,
     pub apart: BTreeSet<String>,
+    pub renamed: BTreeMap<String, String>,
 }
 
 /// Who may own a pain carried unsent, by `ledgers` and `routes`: each
@@ -246,6 +249,7 @@ pub fn owning(ledgers: &[Line], routes: &Routes) -> Owning {
         lines,
         keeper: keeper.filter(|k| allowed(k)).map(str::to_owned),
         apart: BTreeSet::new(),
+        renamed: BTreeMap::new(),
     }
 }
 
@@ -304,14 +308,15 @@ fn locked(lock: &File, name: &str) -> Result<(), String> {
 }
 
 /// What the ledger `text` becomes for `owed`: the whole of it, when a line
-/// of a pain closed or carried since says so, and the lines of pains it
-/// holds none of, to add at its end. A pain said in a cell kept `apart`
+/// of a pain closed or carried since says so, or a miss still open is a
+/// cell's by an address it no longer goes by, and the lines of pains it
+/// holds none of, to add at its end. A pain said in a cell kept apart
 /// gains no line, as the ledger doesn't hold that cell's work, though a
 /// line written before it was kept apart still gains its check.
 fn written(
     text: &str,
     owed: &[(&Heard, &str)],
-    apart: &BTreeSet<String>,
+    owning: &Owning,
     offset_s: i64,
 ) -> (Option<String>, Vec<String>) {
     let mut held = Vec::new();
@@ -322,13 +327,23 @@ fn written(
             let Ok(mut read) = serde_json::from_str::<Value>(line) else {
                 return line.to_owned();
             };
+            let moved = renamed(&mut read, &owning.renamed);
+            changed |= moved;
             let Some(key) = read.get(PAIN).and_then(Value::as_str).map(str::to_owned) else {
-                return line.to_owned();
+                return if moved {
+                    read.to_string()
+                } else {
+                    line.to_owned()
+                };
             };
             let pain = owed.iter().find(|(h, _)| h.key == key);
             held.push(key);
             let Some(&(pain, _)) = pain else {
-                return line.to_owned();
+                return if moved {
+                    read.to_string()
+                } else {
+                    line.to_owned()
+                };
             };
             if pain.carried && read.get("carried").is_none() {
                 read["carried"] = json!(true);
@@ -337,7 +352,7 @@ fn written(
             {
                 read["check"] = json!(fix.said);
                 read["closed_by"] = json!(fix.commit);
-            } else {
+            } else if !moved {
                 return line.to_owned();
             }
             changed = true;
@@ -346,11 +361,30 @@ fn written(
         .collect();
     let added = owed
         .iter()
-        .filter(|(h, _)| !held.contains(&h.key) && !apart.contains(&h.key))
+        .filter(|(h, _)| !held.contains(&h.key) && !owning.apart.contains(&h.key))
         .map(|(h, owner)| line_of(h, owner, offset_s))
         .collect();
     let whole = changed.then(|| lines.into_iter().map(|line| line + "\n").collect());
     (whole, added)
+}
+
+/// Moves the miss on `line`, still open, to the address its owner's cell
+/// has now, where `renamed` names one for the address it has, keeping
+/// whose it was, and says whether it moved. One closed keeps the owner it
+/// closed under.
+fn renamed(line: &mut Value, renamed: &BTreeMap<String, String>) -> bool {
+    let open = tested::CLOSING
+        .iter()
+        .chain([&"closed_by"])
+        .all(|field| line.get(*field).is_none());
+    let now = line["owner"]
+        .as_str()
+        .and_then(|owner| renamed.get(&owner.to_uppercase()))
+        .cloned();
+    match now {
+        Some(now) if open => !tested::moved_to(line, &now),
+        _ => false,
+    }
 }
 
 /// A pain's line, as the keeper writes a miss: when he said it, his words

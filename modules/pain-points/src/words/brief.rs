@@ -285,6 +285,10 @@ mod tests {
                 "his words within its tie",
                 whole.replace("IKQ63G", "IKQ63G\n\nwhy is this damn thing broken"),
             ),
+            (
+                "his word on its line within its tie",
+                whole.replace("IKQ63G", "IKQ63G broken"),
+            ),
             ("a tie naming no cell", whole.replace("IKQ63G", "")),
         ] {
             assert_eq!(brief(&text), None, "{case}: {text}");

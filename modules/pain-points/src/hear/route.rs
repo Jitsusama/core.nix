@@ -37,6 +37,42 @@ pub struct Cell {
     pub live: bool,
     /// What its session works on, as its forage names it, where it says.
     pub purpose: Option<String>,
+    /// The addresses it went by before, as its presence lists them after
+    /// the one it has now.
+    pub before: Vec<String>,
+}
+
+/// The address each live cell went by before, read whatever its case, to
+/// the one it has now: none another cell has now, ended or not, since its
+/// misses are that cell's, nor one two cells went by, since a quest's
+/// short taken up again names a new cell, nor to one the `routes` say
+/// never to send to, as no pain goes there.
+#[must_use]
+pub fn renamed(cells: &BTreeMap<String, Cell>, routes: &Routes) -> BTreeMap<String, String> {
+    let live = || cells.values().filter(|cell| cell.live);
+    let now: BTreeSet<String> = cells
+        .values()
+        .map(|cell| cell.address.to_uppercase())
+        .collect();
+    let mut to: BTreeMap<String, Option<String>> = BTreeMap::new();
+    for cell in live() {
+        for was in cell.before.iter().map(|was| was.to_uppercase()) {
+            if now.contains(&was) {
+                continue;
+            }
+            to.entry(was)
+                .and_modify(|at| {
+                    if at.as_deref() != Some(&*cell.address) {
+                        *at = None;
+                    }
+                })
+                .or_insert_with(|| Some(cell.address.clone()));
+        }
+    }
+    to.into_iter()
+        .filter_map(|(was, at)| Some((was, at?)))
+        .filter(|(_, at)| !routes.refuses(at))
+        .collect()
 }
 
 /// What the routes file, beside the listener's state, says: who findings
@@ -155,30 +191,50 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
     }
     #[derive(Deserialize)]
     struct Known {
+        // Each session is read on its own, so one the mycelium prints in
+        // a shape this doesn't know leaves the others' cells known.
         #[serde(rename = "Sessions")]
-        sessions: Vec<Session>,
+        sessions: Vec<serde_json::Value>,
     }
+    // Its id and address alone are read whole; the rest as they come, so
+    // an odd state or purpose leaves its cell, and its address, known.
     #[derive(Deserialize)]
     struct Session {
         id: String,
         address: String,
-        #[serde(default)]
-        state: String,
-        #[serde(default)]
-        working_on: Option<String>,
     }
+    let text = |one: &serde_json::Value, key: &str| {
+        one.get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned)
+    };
     serde_json::from_str::<Printed>(printed)
         .map(|p| p.ok.sessions)
         .unwrap_or_default()
         .into_iter()
-        .map(|s| {
-            let live = s.state != "ended";
+        .filter_map(|one| {
+            let s = Session::deserialize(&one).ok()?;
+            Some((s, one))
+        })
+        .map(|(s, one)| {
+            let live = text(&one, "state").as_deref() != Some("ended");
+            // Its addresses are read as they come, any not words left out.
+            let before = one
+                .pointer("/presence/addresses")
+                .and_then(serde_json::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+                .filter(|was| !was.eq_ignore_ascii_case(&s.address))
+                .map(str::to_owned)
+                .collect();
             (
                 s.id,
                 Cell {
                     address: s.address,
                     live,
-                    purpose: s.working_on.filter(|p| !p.trim().is_empty()),
+                    purpose: text(&one, "working_on").filter(|p| !p.trim().is_empty()),
+                    before,
                 },
             )
         })
