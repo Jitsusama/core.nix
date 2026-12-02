@@ -114,6 +114,16 @@ def test_words_all_waiting_inside_a_block_to_fade_in_are_judged(tab: Page) -> No
     named(tab, f"<p>{each}</p>", "alone")
 
 
+def test_hidden_words_beside_a_fade_in_draw_nothing_now(tab: Page) -> None:
+    """A word that's hidden isn't drawn, so the reveal beside it is judged where it lands."""
+    each = " ".join(f'<span class="w" style="opacity: 0">{word}</span>' for word in FIVE)
+    for hidden in (
+        '<span style="display: none">hint</span>',
+        '<span style="visibility: hidden">hint</span>',
+    ):
+        named(tab, f"<p>{each}{hidden}</p>", "alone")
+
+
 def test_a_box_drawn_as_its_children_alone_fades_nothing(tab: Page) -> None:
     """Opacity on a display: contents element draws no box, so its words are seen."""
     ghost = '<span style="display: contents; opacity: 0">ghost</span>'
