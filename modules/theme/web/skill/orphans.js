@@ -164,13 +164,14 @@
   // The box of `block` whose lines `element` is set in: the nearest one
   // between them laid out as a block or as a flex or grid piece, or the
   // block itself. Words in another box start a line of their own. What an
-  // inline block, flex, grid or table holds is drawn in its line, as one
-  // unit with it.
+  // inline block or table holds is drawn in its line, as one unit with it;
+  // an inline flex or grid box places its pieces as boxes of their own, as
+  // a flex or grid box does.
   const setIn = (element, block) => {
     for (let at = element; at && at !== block; at = at.parentElement) {
       const { display } = getComputedStyle(at);
       const parent = at.parentElement && getComputedStyle(at.parentElement).display;
-      if (parent?.startsWith("inline-")) {
+      if (parent === "inline-block" || parent === "inline-table") {
         continue;
       }
       const placed = parent && (parent.includes("flex") || parent.includes("grid"));
@@ -209,8 +210,9 @@
   // How far down a reader sees what `element` draws: the highest foot of
   // the boxes holding it that cut off what overflows them, as a blurb held
   // to a few lines or clamped is. A box set inline or as its contents cuts
-  // nothing, a scroller's lines scroll into sight, and the body and the
-  // page hand what they cut to the window, which scrolls.
+  // nothing, a scroller's lines all scroll into sight whatever the boxes
+  // around it cut, and the body and the page hand what they cut to the
+  // window, which scrolls.
   const feet = new Map();
   const footOf = (element) => {
     if (element === null || element === document.body || element === document.documentElement) {
@@ -219,9 +221,11 @@
     if (!feet.has(element)) {
       const { display, overflowY } = getComputedStyle(element);
       const boxed = !["inline", "contents"].includes(display);
+      const scrolls = boxed && ["auto", "scroll"].includes(overflowY);
       const cuts = boxed && ["hidden", "clip"].includes(overflowY);
       const own = cuts ? element.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
-      feet.set(element, Math.min(own, footOf(element.parentElement)));
+      const outer = scrolls ? Number.POSITIVE_INFINITY : footOf(element.parentElement);
+      feet.set(element, Math.min(own, outer));
     }
     return feet.get(element);
   };

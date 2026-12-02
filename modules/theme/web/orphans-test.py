@@ -289,6 +289,8 @@ def test_a_flex_childs_piece_is_judged_alone(tab: Page) -> None:
     six = row("The", "server", "holds", "every", "record", "kept")
     assert probed(tab, column.format(f"<span>{six}</span> <span>weaker</span>")) == []
     named(tab, column.format(f"<span>The state</span> <span>{row(*FIVE)}</span>"), "alone")
+    inline = column.replace("display: flex", "display: inline-flex")
+    assert probed(tab, inline.format(f"<span>{six}</span> <span>weaker</span>")) == []
 
 
 def test_an_inline_flex_box_is_drawn_in_its_line(tab: Page) -> None:
@@ -443,6 +445,14 @@ def test_lines_a_box_cuts_off_arent_read(tab: Page) -> None:
     words = f"<span>{row(*FIVE)}</span>"
     assert probed(tab, f'<p style="{tall}; {clamp}: 1">{words}</p>') == []
     named(tab, f'<p style="{tall}; {clamp}: 2">{words}</p>', "alone")
+
+
+def test_a_scrollers_lines_are_read_past_a_box_cutting_it_off(tab: Page) -> None:
+    """A shell cut at one screen around a main that scrolls hides none of its lines."""
+    shell = '<div style="height: 60px; overflow: hidden">{}</div>'
+    scroller = '<div style="height: 60px; overflow-y: auto">{}</div>'
+    below = f'<div style="height: 90px"></div><p>{row(*FIVE)}</p>'
+    named(tab, shell.format(scroller.format(below)), "alone")
 
 
 def test_a_break_kept_between_words_of_one_text_ends_the_run(tab: Page) -> None:
