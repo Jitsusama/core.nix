@@ -4,6 +4,31 @@
 use super::super::telling::gone_notice;
 use super::*;
 
+/// Yonder read ready and busy at `NOW`, holding `held`.
+fn ready(held: Held) -> Seen {
+    Seen {
+        held: Some(held),
+        ..one("yonder", Reading::Ready, true)
+    }
+}
+
+/// What's told of yonder read down from ten minutes past `NOW` to twenty.
+fn down(told: &mut Told) -> Vec<Tell> {
+    let down = [one("yonder", Reading::Down, false)];
+    due(&down, &work(), &work(), told, NOW + 10 * 60);
+    due(&down, &work(), &work(), told, NOW + 20 * 60)
+}
+
+/// Yonder told down ten minutes, holding `held`.
+fn told_down(held: Held) -> Tell {
+    Tell::Down {
+        machine: "yonder".into(),
+        realm: "work".into(),
+        minutes: 10,
+        held: Some(held),
+    }
+}
+
 #[test]
 fn a_link_down_is_told_as_the_link_with_what_the_machine_held_when_last_ready() {
     let mut told = Told::default();
@@ -11,29 +36,18 @@ fn a_link_down_is_told_as_the_link_with_what_the_machine_held_when_last_ready() 
         sessions: 3,
         busy: 2,
     };
-    let ready = Seen {
-        held: Some(held),
-        ..one("yonder", Reading::Ready, true)
-    };
     // A tick whose node didn't say the sessions keeps what was said.
     let unsaid = Seen {
         working: None,
         held: None,
         ..one("yonder", Reading::Ready, false)
     };
-    let down = [one("yonder", Reading::Down, false)];
-    due(&[ready], &work(), &work(), &mut told, NOW);
+    due(&[ready(held)], &work(), &work(), &mut told, NOW);
     due(&[unsaid], &work(), &work(), &mut told, NOW + 5 * 60);
-    due(&down, &work(), &work(), &mut told, NOW + 10 * 60);
-    let tells = due(&down, &work(), &work(), &mut told, NOW + 20 * 60);
+    let tells = down(&mut told);
     assert_eq!(
         tells,
-        [Tell::Down {
-            machine: "yonder".into(),
-            realm: "work".into(),
-            minutes: 10,
-            held: Some(held),
-        }],
+        [told_down(held)],
         "the machine wasn't told with the sessions it held when last ready"
     );
     assert_eq!(
@@ -76,10 +90,6 @@ fn a_realm_not_saying_its_sessions_never_leaves_a_busy_machine_told_as_holding_n
         sessions: 2,
         busy: 1,
     };
-    let ready = Seen {
-        held: Some(held),
-        ..one("yonder", Reading::Ready, true)
-    };
     // One realm lists no session on it, and the other doesn't say.
     let none = Seen {
         held: Some(Held::default()),
@@ -92,19 +102,11 @@ fn a_realm_not_saying_its_sessions_never_leaves_a_busy_machine_told_as_holding_n
         ..one("yonder", Reading::Ready, false)
     };
     let both = ["work".to_owned(), "personal".to_owned()];
-    let down = [one("yonder", Reading::Down, false)];
-    due(&[ready], &work(), &work(), &mut told, NOW);
+    due(&[ready(held)], &work(), &work(), &mut told, NOW);
     due(&[none, unsaid], &both, &both, &mut told, NOW + 5 * 60);
-    due(&down, &work(), &work(), &mut told, NOW + 10 * 60);
-    let tells = due(&down, &work(), &work(), &mut told, NOW + 20 * 60);
     assert_eq!(
-        tells,
-        [Tell::Down {
-            machine: "yonder".into(),
-            realm: "work".into(),
-            minutes: 10,
-            held: Some(held),
-        }],
+        down(&mut told),
+        [told_down(held)],
         "a machine kept busy was told with what a realm unsure of its sessions listed"
     );
 }
