@@ -244,8 +244,9 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
                  says still, but, though, although, however, yet, broken, fails, failing or \
                  failed, so say what it fixed on the lines after. One needing no change \
                  closes once you, or the orchestrator, send #v2-symbiosis a new note, not \
-                 a reply, opening `None: {short}` and then why; a close on the ledger alone \
-                 is filed again."
+                 a reply, opening `None: {short}` and then why, in words, since a reason \
+                 of only ids, names or capitals closes nothing; a close on the ledger \
+                 alone is filed again."
             );
             // One whose fix merged and waits to run has its cause and fix
             // said already, so only when it runs is asked, as for a miss.
@@ -3195,6 +3196,14 @@ mod tests {
             told.len(),
             1,
             "a leading finding wasn't told once: {told:?}"
+        );
+        // A reason the count can't read as words closes nothing, so the ask
+        // says one is needed.
+        assert!(
+            told[0]
+                .1
+                .contains("opening `None: ab12` and then why, in words"),
+            "the ask didn't say a None needs its reason in words: {told:?}"
         );
         // Another of the same owner's, past a day while the first is open.
         found
