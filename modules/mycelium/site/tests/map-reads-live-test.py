@@ -2911,6 +2911,11 @@ SETTLED = """async (patience) => {
 }"""
 # The elements made since it was last asked. It waits first until the map has settled, so a key's
 # late work counts; then the observer's records are taken, so a change not yet delivered counts.
+# One settle reaches every write to the map a key can cause, since view.js writes the map only
+# in draw(), which a key runs at once or puts off a single frame (refold); and past GLIDE_UNDER
+# cells, as the twin is, the view steps rather than glides, so no glide's frames come between.
+# A write put off deeper than that would escape its key, and only the page saying it has a redraw
+# pending would catch it at any depth.
 MADE_SINCE = (
     """async (patience) => {
   await ("""
