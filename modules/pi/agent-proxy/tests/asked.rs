@@ -68,7 +68,7 @@ fn its_help_opens_with_its_name_and_names_its_flags() {
         "help ended {:?}",
         output.status
     );
-    assert!(help.starts_with("pi-agent-proxy"), "help opened {help:?}");
+    assert!(help.starts_with("Usage:  pi-agent-proxy"), "help opened {help:?}");
     for word in ["--hosts", "--upstream", "--key", "--lent", "--socket"] {
         assert!(help.contains(word), "help never named {word}: {help}");
     }

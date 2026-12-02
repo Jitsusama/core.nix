@@ -65,7 +65,7 @@ fn a_bare_run_and_the_help_say_passwords_are_in_the_launcher() {
         assert_eq!(said.status.code(), Some(0), "{words:?} failed");
         let shown = text(&said.stdout);
         assert!(
-            shown.starts_with("passwords  ") && shown.contains("in the launcher alone"),
+            shown.starts_with("Usage:  passwords ") && shown.contains("in the launcher alone"),
             "{words:?} doesn't say where passwords are: {shown}"
         );
     }
@@ -107,7 +107,7 @@ fn each_command_answers_a_help_of_its_own() {
         assert_eq!(said.status.code(), Some(0), "{command} --help failed");
         let shown = text(&said.stdout);
         assert!(
-            shown.starts_with(&format!("passwords {command}  ")),
+            shown.starts_with(&format!("Usage:  passwords {command}")),
             "{command} --help answered another's help: {shown}"
         );
         assert_eq!(

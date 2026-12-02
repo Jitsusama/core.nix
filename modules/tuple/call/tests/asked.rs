@@ -33,7 +33,7 @@ fn its_help_opens_with_its_name_and_names_the_words_its_unit_hands_it() {
         "help ended {:?}",
         output.status
     );
-    assert!(help.starts_with("tuple-call"), "help opened {help:?}");
+    assert!(help.starts_with("Usage:  tuple-call"), "help opened {help:?}");
     for word in ["SOCKET", "TUPLE"] {
         assert!(help.contains(word), "help never named {word}: {help}");
     }

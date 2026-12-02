@@ -254,7 +254,7 @@ mod tests {
                 "{words:?} started location rather than helping"
             );
             assert!(
-                ending.stdout.starts_with(named),
+                ending.stdout.starts_with(&format!("Usage:  {named}")),
                 "{words:?} didn't answer {named}'s help: {}",
                 ending.stdout
             );

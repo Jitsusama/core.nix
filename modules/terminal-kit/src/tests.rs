@@ -43,11 +43,104 @@ fn help_is_answered_and_nothing_starts() {
     let ending = ran("go --help", |_| panic!("help started the command"));
     assert_eq!(ending.exit, Exit::Done);
     assert!(
-        ending.stdout.starts_with("thing  does a thing\n"),
+        ending
+            .stdout
+            .starts_with("Usage:  thing [OPTIONS] [COMMAND]\n\nDoes a thing\n"),
         "{}",
         ending.stdout
     );
     assert_eq!(ending.stderr, "");
+}
+
+fn grouped() -> Help {
+    Help::new("thing", "does a thing")
+        .subcommand(
+            Help::new("rows", "the rows")
+                .group()
+                .subcommand(Help::new("list", "every row").option("--all", "hidden rows too")),
+        )
+        .group()
+}
+
+fn ran_grouped(line: &str) -> Ending {
+    let args = line.split_whitespace().map(str::to_owned).collect();
+    run(
+        &grouped(),
+        "1.0",
+        &Environment::of([false; 3], &[]),
+        args,
+        |context| {
+            assert_eq!(context.args, ["rows", "list"], "a group started the body");
+            Ok(())
+        },
+    )
+}
+
+#[test]
+fn a_group_typed_bare_answers_its_help_and_starts_nothing() {
+    for (line, opens) in [
+        ("", "Usage:  thing [OPTIONS] COMMAND\n"),
+        ("rows", "Usage:  thing rows COMMAND\n"),
+        ("rows --verbose", "Usage:  thing rows COMMAND\n"),
+    ] {
+        let ending = ran_grouped(line);
+        assert_eq!(
+            (ending.exit, ending.stderr.as_str()),
+            (Exit::Done, ""),
+            "{line:?} bare didn't end done, saying nothing on stderr"
+        );
+        assert!(
+            ending.stdout.starts_with(opens),
+            "{line:?} bare didn't answer its help: {}",
+            ending.stdout
+        );
+    }
+    let ending = ran_grouped("rows --json");
+    let value: Value = serde_json::from_str(&ending.stdout).expect("a group's help is JSON");
+    assert_eq!(
+        (value["name"].as_str(), value["group"].as_bool()),
+        (Some("thing rows"), Some(true)),
+        "a bare group asked for JSON didn't answer its help as JSON"
+    );
+    let ending = ran_grouped("rows list");
+    assert_eq!(
+        (ending.exit, ending.stdout.as_str()),
+        (Exit::Done, ""),
+        "a leaf under a group answered help in place of running"
+    );
+}
+
+#[test]
+fn a_group_still_says_the_commands_version() {
+    assert_eq!(ran_grouped("--version").stdout, "thing 1.0\n");
+    assert_eq!(ran_grouped("rows --version").stdout, "thing 1.0\n");
+}
+
+#[test]
+fn an_option_no_level_takes_beside_a_bare_group_is_refused() {
+    let ending = ran_grouped("rows --frobnicate");
+    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stdout);
+    assert_eq!(
+        ending.stderr,
+        "\u{2715} thing rows takes no --frobnicate\n  try  thing rows --help\n"
+    );
+    let ending = ran_grouped("rows --all");
+    assert_eq!(
+        ending.exit,
+        Exit::Done,
+        "an option a level under the group takes was refused: {}",
+        ending.stderr
+    );
+}
+
+#[test]
+fn a_wrong_word_is_refused_with_the_line_put_right() {
+    let ending = ran_grouped("rows lis --all");
+    assert_eq!(ending.exit, Exit::Usage);
+    assert_eq!(
+        ending.stderr,
+        "\u{2715} no thing rows command called lis\n  did you mean list?\n  try  thing rows list --all\n"
+    );
 }
 
 #[test]
@@ -277,13 +370,17 @@ fn each_way_of_asking_for_a_subcommands_help_answers_it_alone() {
         let ending = ran_tree(line, |_| panic!("{line} started the command"));
         assert_eq!(ending.exit, Exit::Done, "{line}: {}", ending.stderr);
         assert!(
-            ending.stdout.starts_with("thing rows  every row, or one\n"),
+            ending
+                .stdout
+                .starts_with("Usage:  thing rows NAME\n\nEvery row, or one\n"),
             "{line} didn't answer rows' help: {}",
             ending.stdout
         );
         assert!(
-            ending.stdout.contains("66 no such row"),
-            "{line} lost its parent's exits: {}",
+            ending
+                .stdout
+                .ends_with("\nRun 'thing --help' for the options every command takes.\n"),
+            "{line} didn't say where the options every command takes are: {}",
             ending.stdout
         );
     }
@@ -292,6 +389,10 @@ fn each_way_of_asking_for_a_subcommands_help_answers_it_alone() {
     assert_eq!(
         value["name"], "thing rows",
         "the JSON named the wrong command"
+    );
+    assert_eq!(
+        value["exits"][2]["words"], "no such row",
+        "rows lost its parent's exits: {value}"
     );
 }
 

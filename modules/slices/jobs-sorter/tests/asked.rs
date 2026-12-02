@@ -52,7 +52,7 @@ fn its_help_opens_with_its_name_and_names_its_commands_and_flags() {
         "help ended {:?}",
         output.status
     );
-    assert!(help.starts_with("jobs-sorter"), "help opened {help:?}");
+    assert!(help.starts_with("Usage:  jobs-sorter"), "help opened {help:?}");
     for word in ["probe", "swap-in", "--under", "--busy", "--door"] {
         assert!(help.contains(word), "help never named {word}: {help}");
     }
@@ -75,7 +75,7 @@ fn each_command_answers_help_of_its_own() {
             output.status
         );
         assert!(
-            help.starts_with(&format!("jobs-sorter {command}")),
+            help.starts_with(&format!("Usage:  jobs-sorter {command}")),
             "{command}'s help opened {help:?}"
         );
         assert!(help.contains(word), "{command}'s help never named {word}");

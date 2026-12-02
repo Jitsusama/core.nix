@@ -1,8 +1,8 @@
 //! A command's tree of subcommands, walked from its words, so `eero devices
 //! --help`, `eero devices -h` and `eero help devices` each answer the help
 //! of `devices` alone, at any depth, and a word the tree doesn't hold is
-//! refused with the nearest it does before the command starts
-//! (docs/commands.md, Subcommands). Resources read as paths, as kubectl's
+//! refused with the nearest it does, and the line put right, before the
+//! command starts (docs/commands.md, A Wrong Word). Resources read as paths, as kubectl's
 //! do: a level that takes a name takes the word after it as that name
 //! before any subcommand, so a node called `devices` is still
 //! `eero nodes devices`, and its devices are `eero nodes devices devices`.
@@ -26,6 +26,10 @@ pub struct Walked<'a> {
     /// Where the words name a subcommand that hands every word after it
     /// on (`Help::hands_words_on`), which ends the walk there.
     pub(crate) handed: Option<usize>,
+    /// Whether a word was left for the deepest level to read: a name, or
+    /// one its body reads its own way. A group with none left was typed
+    /// bare.
+    pub(crate) left: bool,
 }
 
 impl Walked<'_> {
@@ -36,6 +40,9 @@ impl Walked<'_> {
         let deepest = self.chain.last().copied().cloned();
         let mut shown = deepest.unwrap_or_else(|| Help::new("", ""));
         shown.name = self.titled();
+        if let [whole, _, ..] = self.chain.as_slice() {
+            shown.whole = Some(whole.name.clone());
+        }
         if shown.exits.is_empty()
             && let Some(parent) = self.chain.iter().rev().find(|help| !help.exits.is_empty())
         {
@@ -101,7 +108,7 @@ fn takes_value(root: &Help, word: &str) -> bool {
 
 /// Whether any level of the tree, or the flags every command shares,
 /// takes `word` as a flag.
-fn knows_flag(root: &Help, word: &str) -> bool {
+pub(crate) fn knows_flag(root: &Help, word: &str) -> bool {
     let mut helps = vec![root];
     let mut at = 0;
     while let Some(help) = helps.get(at) {
@@ -142,6 +149,87 @@ fn takes_name(help: &Help, filled: usize) -> bool {
             .is_some_and(|last| last.name.trim_end_matches(']').ends_with("..."))
 }
 
+/// The way from the root to each listed subcommand that can be typed
+/// whole, by each word it answers to: one under a level that takes a
+/// name first can't be, since the name isn't known. Nearest the root
+/// first, so a word two levels hold is offered where it's shortest.
+fn ways(root: &Help) -> Vec<(&str, Vec<&str>)> {
+    let mut out = Vec::new();
+    let mut levels: Vec<(&Help, Vec<&str>)> = vec![(root, Vec::new())];
+    let mut at = 0;
+    while let Some((help, way)) = levels.get(at).cloned() {
+        at += 1;
+        if !help.arguments.is_empty() || help.hands_on.is_some() {
+            continue;
+        }
+        for name in help
+            .commands
+            .iter()
+            .filter_map(|entry| entry.name.split(' ').next())
+        {
+            out.push((name, [way.as_slice(), &[name]].concat()));
+        }
+        for sub in help.subs.iter().filter(|sub| sub.listed) {
+            let to: Vec<&str> = [way.as_slice(), &[sub.name.as_str()]].concat();
+            out.push((sub.name.as_str(), to.clone()));
+            out.extend(sub.aliases.iter().map(|alias| (alias.as_str(), to.clone())));
+            levels.push((sub, to));
+        }
+    }
+    out
+}
+
+/// The failure for a word no subcommand at its level answers to: the
+/// nearest there, or else the nearest anywhere in the tree, and the line
+/// to type put right, whole. With none near, the level's commands and
+/// its help. `typed` is the words that led there, and `rest` those after
+/// the word.
+fn no_command(root: &Help, here: &Help, typed: &[String], word: &str, rest: &[String]) -> Failure {
+    let path = typed_path(root, typed);
+    let failure = Failure::new(Exit::Usage, format!("no {path} command called {word}"));
+    let names = here.command_names();
+    if let Some(near) = flags::nearest(word, &names) {
+        let line: Vec<String> = typed
+            .iter()
+            .cloned()
+            .chain([near.to_owned()])
+            .chain(
+                rest.iter()
+                    .map(|word| crate::failure::shell_word(word).into_owned()),
+            )
+            .collect();
+        return failure
+            .because(format!("did you mean {near}?"))
+            .try_this(line.join(" "));
+    }
+    let ways = ways(root);
+    let known: Vec<&str> = ways.iter().map(|(name, _)| *name).collect();
+    let meant = known
+        .iter()
+        .find(|name| **name == word)
+        .copied()
+        .or_else(|| flags::nearest(word, &known));
+    if let Some((_, way)) = meant.and_then(|meant| ways.iter().find(|(name, _)| *name == meant)) {
+        let way = way.join(" ");
+        return failure
+            .because(format!("did you mean {way}?"))
+            .try_this(format!("{} {way}", root.name));
+    }
+    failure
+        .because(format!("the commands are {}", flags::and(&names)))
+        .try_this(format!("{} --help", typed.join(" ")))
+}
+
+/// The command a refusal names: the words that led to the level, as they
+/// were typed, or the root's name alone where none were.
+fn typed_path(root: &Help, typed: &[String]) -> String {
+    if typed.is_empty() {
+        root.name.clone()
+    } else {
+        typed.join(" ")
+    }
+}
+
 /// Walks the words down the tree from `root`, which has subcommands of
 /// its own. Flags are passed over, and everything from `--` on is the
 /// command's.
@@ -157,6 +245,7 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
         words: args.to_vec(),
         named: Vec::new(),
         handed: None,
+        left: false,
     };
     let mut filled = 0;
     let mut value_next = false;
@@ -169,6 +258,7 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
             continue;
         }
         if word == "--" {
+            walked.left |= at + 1 < args.len();
             break;
         }
         if word.starts_with('-') && word.len() > 1 {
@@ -201,6 +291,7 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
                 _ => crate::failure::shell_word(word).into_owned(),
             });
             filled += 1;
+            walked.left = true;
             continue;
         }
         if let Some(sub) = old.or_else(|| here.subs.iter().find(answers)) {
@@ -209,6 +300,7 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
             walked.named.push(filled > 0 || old.is_none());
             walked.chain.push(sub);
             filled = 0;
+            walked.left = false;
             if sub.hands_on.is_some() {
                 walked.handed = Some(at);
                 break;
@@ -218,6 +310,7 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
         // A level whose subcommands are only listed, not declared with
         // help of their own, reads the rest its own way.
         if here.subs.is_empty() && !here.commands.is_empty() {
+            walked.left = true;
             break;
         }
         let path = walked.path();
@@ -239,7 +332,7 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
             if unsaid {
                 flags::unknown_unsaid("option", flag, &names)
             } else {
-                flags::unknown("option", flag, &names)
+                flags::no_option(&path, flag, &names)
             }
         } else if here.subs.is_empty() && unsaid {
             Failure::new(Exit::Usage, format!("{path} takes no more words")).because(
@@ -249,9 +342,17 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
             Failure::new(Exit::Usage, format!("{path} takes no more words"))
                 .because(format!("{word} is one too many"))
         } else if unsaid {
-            flags::unknown_unsaid("command", word, &here.command_names())
+            // The nearest command is the kit's own word, so the line is put
+            // right as far as it, and what followed the word stays unsaid.
+            let names = here.command_names();
+            let failure = flags::unknown_unsaid("command", word, &names);
+            if let Some(near) = flags::nearest(word, &names) {
+                typed.push(near.to_owned());
+                return Err(failure.try_this(typed.join(" ")));
+            }
+            failure
         } else {
-            flags::unknown("command", word, &here.command_names())
+            return Err(no_command(root, here, &typed, word, &args[at + 1..]));
         };
         typed.push("--help".to_owned());
         return Err(failure.try_this(typed.join(" ")));
@@ -380,10 +481,52 @@ mod tests {
         let help = eero();
         let failure = walk(&help, &words("devises")).expect_err("devises is no command");
         assert_eq!(failure.exit, Exit::Usage);
+        assert_eq!(failure.what, "no eero command called devises");
         assert_eq!(failure.why.as_deref(), Some("did you mean devices?"));
-        assert_eq!(failure.then.as_deref(), Some("eero --help"));
-        let failure = walk(&help, &words("internet sqn")).expect_err("sqn is no command");
-        assert_eq!(failure.then.as_deref(), Some("eero internet --help"));
+        assert_eq!(failure.then.as_deref(), Some("eero devices"));
+        let failure = walk(&help, &words("internet sqn on")).expect_err("sqn is no command");
+        assert_eq!(failure.what, "no eero internet command called sqn");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("eero internet sqm on"),
+            "the line wasn't put right whole"
+        );
+    }
+
+    #[test]
+    fn a_word_another_level_holds_is_offered_from_the_top() {
+        let help = eero();
+        let failure = walk(&help, &words("internet devises")).expect_err("no such command");
+        assert_eq!(
+            (failure.why.as_deref(), failure.then.as_deref()),
+            (Some("did you mean devices?"), Some("eero devices")),
+            "the nearest in the whole tree wasn't offered"
+        );
+        let failure = walk(&help, &words("sqmm")).expect_err("no such command");
+        assert_eq!(
+            (failure.why.as_deref(), failure.then.as_deref()),
+            (
+                Some("did you mean internet sqm?"),
+                Some("eero internet sqm")
+            ),
+            "a word a level below holds wasn't offered by its whole way"
+        );
+        let failure = walk(&help, &words("internet radios")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("eero internet --help"),
+            "a word under a level that takes a name was offered without the name"
+        );
+    }
+
+    #[test]
+    fn a_group_typed_bare_has_no_word_left() {
+        let help = eero();
+        let left = |line: &str| walk(&help, &words(line)).map(|walked| walked.left).ok();
+        assert_eq!(left("internet"), Some(false));
+        assert_eq!(left("internet --verbose"), Some(false));
+        assert_eq!(left("devices Pixel"), Some(true), "a name wasn't counted");
+        assert_eq!(left("internet -- sqm"), Some(true), "words past -- weren't");
     }
 
     #[test]
@@ -423,6 +566,18 @@ mod tests {
             failure.then.as_deref(),
             Some("asks show '<item>' --help"),
             "the try line didn't type the item by what it's called, quoted to run nothing"
+        );
+        let failure = walk(&help, &words("shwo Hidden")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("asks show"),
+            "the try line didn't put the command right and leave the rest unsaid"
+        );
+        let failure = walk(&help, &words("lighthouse")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("asks --help"),
+            "with no command near, the try line wasn't the level's help"
         );
     }
 
@@ -480,7 +635,7 @@ mod tests {
         let failure = walk(&help, &words("devices Pixel --sinse today"));
         let failure = failure.expect_err("--sinse is no option");
         assert_eq!(
-            failure.what, "no option called --sinse",
+            failure.what, "eero devices takes no --sinse",
             "the flag went unnamed"
         );
         assert_eq!(

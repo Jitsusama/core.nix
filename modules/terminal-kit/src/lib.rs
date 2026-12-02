@@ -8,7 +8,9 @@
 //! parts, as text or as JSON, and a panic as a bug, 70. A command whose
 //! help declares subcommands of its own has its words walked down them
 //! first (tree.rs): each answers its own help, and a word none answers to
-//! is refused before the body starts. A command that asks yes or no hands
+//! is refused before the body starts. A level declared a group answers
+//! its help when it's typed bare, since only what's under it acts. A
+//! command that asks yes or no hands
 //! `ask` its body instead, which answers 0 for yes and 1 for no, saying
 //! nothing for no, so a no never reads as broken.
 //!
@@ -44,7 +46,7 @@ use serde_json::{Value, json};
 pub use environment::Environment;
 pub use failure::{Exit, Failure};
 pub use flags::{Colour, Format, Shared};
-pub use help::Help;
+pub use help::{Bare, Help};
 pub use ink::{Ink, Pen};
 pub use layout::{Align, Room, Row};
 pub use wait::Wait;
@@ -257,6 +259,13 @@ pub fn run_question(
             Err(failure) => return failed(&context, environment, &failure),
         }
     };
+    // Help and the version are answered whatever else is on the line.
+    if !context.shared.help && !context.shared.version {
+        match bare_group(help, walked.as_ref(), &context.args) {
+            Ok(bare) => context.shared.help = bare,
+            Err(failure) => return failed(&context, environment, &failure),
+        }
+    }
     if context.shared.help {
         let shown = walked.as_ref().map(tree::Walked::shown);
         let shown = shown.as_ref().unwrap_or(help);
@@ -287,6 +296,55 @@ pub fn run_question(
         Ok(true) => ended(&context, (Exit::Done, None), "done", String::new()),
         Ok(false) => ended(&context, (Exit::Failed, None), "no", String::new()),
         Err(failure) => failed(&context, environment, &failure),
+    }
+}
+
+/// Whether the words stop at a group typed bare, which answers its help
+/// rather than starting anything (docs/commands.md, Only a Leaf Acts).
+///
+/// # Errors
+///
+/// Asked wrongly, 64, for an option beside a bare group that no level of
+/// the command takes: a group reads none of its own, so it's a mistake,
+/// and help in its place would hide it.
+fn bare_group(
+    help: &Help,
+    walked: Option<&tree::Walked<'_>>,
+    args: &[String],
+) -> Result<bool, Failure> {
+    let (group, left, path) = match walked {
+        Some(walked) => (
+            walked
+                .chain
+                .last()
+                .is_some_and(|deepest| deepest.is_group()),
+            walked.left,
+            walked.path(),
+        ),
+        None => (
+            help.is_group() && help.hands_on.is_none(),
+            args.iter().any(|arg| !arg.starts_with('-') || arg == "-"),
+            help.name.clone(),
+        ),
+    };
+    if !group || left {
+        return Ok(false);
+    }
+    let stray = args
+        .iter()
+        .take_while(|arg| *arg != "--")
+        .filter(|arg| arg.starts_with('-') && arg.len() > 1)
+        .map(|arg| arg.split('=').next().unwrap_or(arg))
+        .find(|flag| !matches!(*flag, "-v" | "--verbose") && !tree::knows_flag(help, flag));
+    match stray {
+        Some(_) if help.keeps_any_unsaid() => Err(Failure::new(
+            Exit::Usage,
+            format!("{path} takes no such option, the one given not said here"),
+        )
+        .try_this(format!("{path} --help"))),
+        Some(flag) => Err(Failure::new(Exit::Usage, format!("{path} takes no {flag}"))
+            .try_this(format!("{path} --help"))),
+        None => Ok(true),
     }
 }
 

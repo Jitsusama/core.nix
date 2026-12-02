@@ -209,6 +209,20 @@ pub fn unknown(what: &str, word: &str, known: &[&str]) -> Failure {
     }
 }
 
+/// The failure for an option a command doesn't take, named by the command
+/// as it was typed, with the nearest option it does take where one is
+/// near, and else the ones it takes, so the refusal has its why either
+/// way (docs/commands.md, A Wrong Word).
+pub fn no_option(command: &str, option: &str, known: &[&str]) -> Failure {
+    let failure = Failure::new(Exit::Usage, format!("{command} takes no {option}"));
+    match (nearest(option, known), known) {
+        (Some(near), _) => failure.because(format!("did you mean {near}?")),
+        (None, []) => failure.because("it takes no options of its own"),
+        (None, [only]) => failure.because(format!("its one option is {only}")),
+        (None, _) => failure.because(format!("its options are {}", and(known))),
+    }
+}
+
 /// As `unknown`, never saying the word, for a level whose words may be
 /// private (`Help::words_unsaid`): the nearest known one is still offered,
 /// since it says only what the command knows.
