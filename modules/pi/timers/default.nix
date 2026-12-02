@@ -195,9 +195,20 @@ in
           "${lib.getExe sweepRoom} /proc/pressure /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
         ];
-        # Below agents' own commands for the disk, and below every tier's
-        # least weight but level with it (modules/slices/tiers.nix), since
-        # a sweep walks thousands of trees and none of it is waited on.
+        # At systemd's weight of 100 for the disk, level with a unit
+        # started beside it in jobs-work.slice for no quest, rather than
+        # under every agent's work. On a machine that names tiers, a
+        # quest's commands sit in tier slices beside it, the first at 640
+        # and each after it half the one before (modules/slices/tiers.nix),
+        # so it sits under the first three tiers and over the rest: the
+        # trees a sweep takes are what every tier's work waits on once the
+        # disk fills, and the cap below bounds its reads. At a weight of
+        # 1, on 2 December, an idle tree took about 71 s in the 11:00
+        # run, and in the 14:15 run io.cost held its git children so that
+        # the unit stalled on the disk 44% of the time, about 9 s a tree
+        # judged, while each read only about 5 MB. Raised to 100 at 14:26,
+        # in that run, it stalled under 5% and took idle trees about two
+        # a minute.
         # A weight counts only where the disk is shared by weight, by BFQ
         # or io.cost; elsewhere only a cap holds a sweep back, so its
         # reads are capped too: on 27 November a sweep read 107 MB/s,
@@ -209,7 +220,7 @@ in
         # and index git reads most are in their repositories, under the
         # home folder, %h. Each names its disk, which systemd finds itself,
         # so the cap holds on both however a machine splits them.
-        IOWeight = 1;
+        IOWeight = 100;
         IOReadBandwidthMax = [
           "%h 40M"
           "%S 40M"
