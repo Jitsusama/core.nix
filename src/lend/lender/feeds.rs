@@ -3,11 +3,12 @@
 //! command that mints it here, such as a forge's token a worker's git
 //! reads. A token is minted when none is held, or the one held runs out
 //! within [`MINTED_AGAIN_WITHIN`], and is fed only while it stands, as its
-//! own `exp` says. One whose `exp` can't be read is fed only where its feed
-//! says `every_s`, how often it is minted again, and then for twice that,
-//! never for a time made up for it. Tokens are held in memory alone, never
-//! logged, and written on a worker only by [`Folders::write`], which takes
-//! away the file of each feed a hand carries no more.
+//! own `exp` says. One saying no `exp` is fed only where its feed says
+//! `every_s`, how often it is minted again, and then for twice that, never
+//! for a time made up for it; one whose `exp` isn't whole seconds is
+//! refused. Tokens are held in memory alone, never logged, and written on
+//! a worker only by [`Folders::write`], which takes away each it wrote
+//! once the lend is taken back or its token runs out.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -39,6 +40,11 @@ const TRIED_AGAIN_AFTER: i64 = 5 * 60;
 
 /// How long a feed's name may be.
 const NAME_AT_MOST: usize = 32;
+
+/// The least `every_s` a feed may say, in seconds: how often a lender
+/// hands its workers what it feeds, so a token minted again sooner is
+/// never carried before the next takes its place.
+const EVERY_AT_LEAST: i64 = crate::link::hands::EVERY.as_secs().cast_signed();
 
 /// A feed as its file says it: the command that mints its token, from
 /// its program named whole, printing the token alone, and how often one
@@ -117,8 +123,10 @@ impl Feeds {
     /// file names, minted first where none is held or the one held runs
     /// out within [`MINTED_AGAIN_WITHIN`], unless a mint failed within
     /// [`TRIED_AGAIN_AFTER`]. A token is fed only while it stands. A file
-    /// that can't be taken feeds nothing, as a worker's written tokens run
-    /// out on their own, and says why in the log once a change.
+    /// that can't be taken, as one opened to others' writes a while, mints
+    /// nothing and feeds only the tokens held still standing, so a worker
+    /// keeps what it was fed till it runs out, and says why in the log
+    /// once a change.
     pub async fn fed(&self, now: i64) -> Vec<Fed> {
         let written = match self.written() {
             Ok(written) => written,
@@ -126,12 +134,13 @@ impl Feeds {
                 let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
                 if unread.as_ref() != Some(&why) {
                     said!(
-                        "mycelium: the feeds in {} aren't taken, so none is fed: {why}",
+                        "mycelium: the feeds in {} aren't taken, so none is minted and only \
+                         what stands is fed: {why}",
                         self.file.display()
                     );
                 }
                 *unread = Some(why);
-                return Vec::new();
+                return self.standing(now);
             }
         };
         self.unread
@@ -140,13 +149,21 @@ impl Feeds {
             .take();
         let _minting = self.minting.lock().await;
         for (name, feed) in &written {
-            if self.due(name, now) {
+            if self.due(name, feed.every_s, now) {
                 let minted = minted(name, &feed.command, feed.every_s, now).await;
                 self.keep(name, minted, now);
             }
         }
-        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        held.retain(|name, _| written.contains_key(name));
+        self.held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|name, _| written.contains_key(name));
+        self.standing(now)
+    }
+
+    /// Each token held still standing at `now`.
+    fn standing(&self, now: i64) -> Vec<Fed> {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.values()
             .filter_map(|one| one.fed.as_ref().map(|(fed, _)| fed.clone()))
             .filter(|fed| fed.until > now)
@@ -208,9 +225,10 @@ impl Feeds {
 
     /// Whether `name` is minted at `now`: none is held, or the one held
     /// runs out within [`MINTED_AGAIN_WITHIN`], or half its life where
-    /// that is less, or was minted its feed's `every_s` ago where it said
-    /// no `exp`, and no mint failed within [`TRIED_AGAIN_AFTER`].
-    fn due(&self, name: &str, now: i64) -> bool {
+    /// that is less, or was minted `every` ago, its feed's `every_s` as the
+    /// file says it now, where it said no `exp`, and no mint failed within
+    /// [`TRIED_AGAIN_AFTER`].
+    fn due(&self, name: &str, every: Option<i64>, now: i64) -> bool {
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(one) = held.get(name) else {
             return true;
@@ -218,7 +236,7 @@ impl Feeds {
         let again = one.life().map_or(MINTED_AGAIN_WITHIN, |life| {
             MINTED_AGAIN_WITHIN.min(life / 2)
         });
-        let runs_short = match (one.every, &one.fed) {
+        let runs_short = match (every.filter(|_| one.every.is_some()), &one.fed) {
             (Some(every), Some((_, minted))) => now - minted >= every,
             _ => one.left(now).is_none_or(|left| left < again),
         };
@@ -256,7 +274,7 @@ impl Feeds {
 
     /// The feeds the file names, where it is sealed, a plain file, and
     /// names each feed as a file may be named, with a program named whole
-    /// and any `every_s` more than none.
+    /// and any `every_s` at least [`EVERY_AT_LEAST`].
     fn written(&self) -> Result<BTreeMap<String, Written>, String> {
         crate::declared::sealed(&self.file, &self.declarers)?;
         let text = super::plain_file::read(&self.file).map_err(|error| error.to_string())?;
@@ -267,9 +285,12 @@ impl Feeds {
                 return Err(format!("the feed {name:?} isn't named as a file may be"));
             }
             if let Some(every) = feed.every_s
-                && every <= 0
+                && every < EVERY_AT_LEAST
             {
-                return Err(format!("the feed {name} says every_s {every}, below 1"));
+                return Err(format!(
+                    "the feed {name} says every_s {every}, below {EVERY_AT_LEAST}, how often \
+                     a hand carries it"
+                ));
             }
             let whole = feed
                 .command
@@ -305,7 +326,7 @@ async fn minted(
     now: i64,
 ) -> Result<(Fed, Option<i64>), String> {
     let token = super::printed(command).await?;
-    let (until, every) = match (runs_out(&token), every) {
+    let (until, every) = match (runs_out(&token)?, every) {
         (Some(until), _) => (until, None),
         (None, Some(every)) => (now.saturating_add(every.saturating_mul(2)), Some(every)),
         (None, None) => return Err("its token says no exp, nor its feed every_s".to_owned()),
@@ -324,18 +345,32 @@ async fn minted(
 /// When `token`, a JSON web token, runs out, as its claims' `exp` says,
 /// in whole seconds since the epoch; none where it isn't one or says no
 /// `exp`. Its signature isn't checked, since only its maker reads it.
-fn runs_out(token: &str) -> Option<i64> {
+///
+/// # Errors
+///
+/// Where it says an `exp` that isn't whole seconds, which is never taken
+/// for none, so its feed's `every_s` never stands in for it.
+fn runs_out(token: &str) -> Result<Option<i64>, String> {
     let mut parts = token.split('.');
     let (Some(_), Some(claims), Some(_), None) =
         (parts.next(), parts.next(), parts.next(), parts.next())
     else {
-        return None;
+        return Ok(None);
     };
-    let decoded = URL_SAFE_NO_PAD.decode(claims.trim_end_matches('=')).ok()?;
-    serde_json::from_slice::<serde_json::Value>(&decoded)
-        .ok()?
-        .get("exp")?
-        .as_i64()
+    let Some(claimed) = URL_SAFE_NO_PAD
+        .decode(claims.trim_end_matches('='))
+        .ok()
+        .and_then(|decoded| serde_json::from_slice::<serde_json::Value>(&decoded).ok())
+    else {
+        return Ok(None);
+    };
+    match claimed.get("exp") {
+        None => Ok(None),
+        Some(exp) => exp
+            .as_i64()
+            .map(Some)
+            .ok_or_else(|| "its token's exp isn't whole seconds".to_owned()),
+    }
 }
 
 /// `second` as a time, or the number itself where it is past any.
@@ -369,8 +404,9 @@ impl<'a> Hand<'a> {
 
 /// The folders a worker writes its feeds into: one for each feed named,
 /// so a program let read one feed reads no other, and one for every other.
-/// Each holds feeds alone: a file in one named as a feed may be, and not
-/// fed into it, is taken away.
+/// Each keeps a hidden [`RECORD`] of what this node wrote there, and only
+/// what it records is ever taken away, so another's files beside its own,
+/// or one there before it, are left as they are.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Folders {
     /// The folder for every feed not named.
@@ -395,12 +431,17 @@ impl Folders {
     ///
     /// # Errors
     ///
-    /// Where one is empty or names no folder, two are for every other
-    /// feed, or two are for one feed.
+    /// Where one is empty, names no folder or a feed as none may be named,
+    /// two are for every other feed, two are for one feed, or one folder
+    /// is given twice, since a program let read it would read both.
     pub fn parse(given: &[String]) -> Result<Self, String> {
         let mut folders = Self::default();
         for one in given {
-            match one.split_once('=').filter(|(name, _)| fits(name)) {
+            // A folder for every feed may hold `=` where a `/` comes first.
+            match one.split_once('=').filter(|(name, _)| !name.contains('/')) {
+                Some((name, _)) if !fits(name) => {
+                    return Err(format!("{one} names a feed as none may be named"));
+                }
                 Some((name, "")) => return Err(format!("{one} gives the {name} feed no folder")),
                 Some((name, folder)) => {
                     if folders
@@ -419,7 +460,22 @@ impl Folders {
                 }
             }
         }
+        let mut seen = std::collections::BTreeSet::new();
+        if let Some(twice) = folders.each().find(|folder| !seen.insert(*folder)) {
+            return Err(format!(
+                "{} is given for two feeds, so a program let read one would read the other",
+                twice.display()
+            ));
+        }
         Ok(folders)
+    }
+
+    /// Each folder given, the one for every feed first.
+    fn each(&self) -> impl Iterator<Item = &Path> {
+        self.all
+            .iter()
+            .chain(self.named.values())
+            .map(PathBuf::as_path)
     }
 
     /// The folder the feed `name` goes into, if any does.
@@ -430,70 +486,191 @@ impl Folders {
             .map(PathBuf::as_path)
     }
 
-    /// Writes each of `fed` standing at `now` into its folder, as a file
-    /// of its name readable by the folder's group, through a file beside
-    /// it renamed into place, so a reader never meets half a token. A
-    /// token already written for that group is left as it is. A feed
-    /// named as no file may be, or one run out, is passed over. Then
-    /// each file in these folders named as a feed may be and not just
-    /// written there, as a feed handed no more or one moved to a folder
-    /// of its own, is taken away; a folder, a link or a hidden file never
-    /// is. One that can't be written or taken away never stops the rest.
+    /// Writes each feed `hand` carries standing at `now` into its folder,
+    /// as a file of its name readable by the folder's group, through a
+    /// file beside it renamed into place, so a reader never meets half a
+    /// token. Each is recorded before it is put in place, so nothing this
+    /// node writes is out of its reach to take away, and none is written
+    /// where it can't be recorded. A token already written for that group
+    /// is left as it is. A feed named as no file may be, or one run out,
+    /// is passed over. Then each feed recorded is taken away, with what a
+    /// write left beside it, where the hand is taken back, the feed now
+    /// goes into another folder, or its token ran out: a feed a hand
+    /// lacks, as one from a lender whose file or mint failed, is left till
+    /// then. A folder or a link never is. One that can't be written or
+    /// taken away never stops the rest.
     #[must_use]
     pub fn write(&self, hand: Hand<'_>, now: i64) -> Wrote {
-        let fed = hand.fed();
         let mut wrote = Wrote::default();
-        let standing: Vec<&Fed> = fed
+        let standing: Vec<&Fed> = hand
+            .fed()
             .iter()
             .filter(|one| fits(&one.name) && one.until > now)
             .collect();
+        let mut records = BTreeMap::new();
+        for folder in self.each() {
+            match record_of(folder) {
+                Ok(record) => {
+                    records.insert(folder.to_owned(), record);
+                }
+                Err(why) => wrote.failed.push(why),
+            }
+        }
+        let read = records.clone();
         for one in &standing {
-            let Some(folder) = self.of(&one.name) else {
-                wrote
-                    .failed
-                    .push(format!("no --feeds-dir takes the {} feed", one.name));
-                continue;
-            };
-            match group_of(folder).and_then(|group| written_one(folder, group, one)) {
-                Ok(true) => wrote
-                    .written
-                    .push((one.name.clone(), folder.to_owned(), one.until)),
-                Ok(false) => {}
-                Err(why) => wrote.failed.push(why),
+            if let Some(folder) = self.of(&one.name)
+                && let Some(record) = records.get_mut(folder)
+            {
+                record.insert(one.name.clone(), one.until);
             }
         }
-        let kept = |name: &str, folder: &Path| {
-            standing.iter().any(|one| one.name == name) && self.of(name) == Some(folder)
-        };
-        let mut handed_no_more: Vec<(String, &Path)> = self
-            .named
-            .iter()
-            .filter(|(name, folder)| !kept(name, folder))
-            .map(|(name, folder)| (name.clone(), folder.as_path()))
-            .collect();
-        if let Some(all) = &self.all {
-            match fs::read_dir(all) {
-                Ok(entries) => handed_no_more.extend(
-                    entries
-                        .filter_map(Result::ok)
-                        .filter_map(|entry| entry.file_name().into_string().ok())
-                        .filter(|name| fits(name) && !kept(name, all))
-                        .map(|name| (name, all.as_path())),
-                ),
-                Err(error) => wrote
-                    .failed
-                    .push(format!("{} can't be listed: {error}", all.display())),
-            }
+        recorded_where_changed(&mut records, &read, &mut wrote);
+        for one in &standing {
+            self.write_one(one, &records, &mut wrote);
         }
-        for (name, folder) in handed_no_more {
-            match taken_away(&folder.join(&name)) {
-                Ok(true) => wrote.removed.push((name, folder.to_owned())),
-                Ok(false) => {}
-                Err(why) => wrote.failed.push(why),
-            }
+        let before = records.clone();
+        let taken_back = matches!(hand, Hand::TakenBack);
+        for (folder, record) in &mut records {
+            record.retain(|name, until| {
+                let ended = if taken_back {
+                    Ended::TakenBack
+                } else if standing.iter().any(|one| one.name == *name) {
+                    if self.of(name) == Some(folder.as_path()) {
+                        return true;
+                    }
+                    Ended::Moved
+                } else if *until <= now {
+                    Ended::RanOut
+                } else {
+                    return true;
+                };
+                match taken_away_with_beside(folder, name) {
+                    Ok(was) => {
+                        if was {
+                            wrote.removed.push((name.clone(), folder.clone(), ended));
+                        }
+                        false
+                    }
+                    Err(why) => {
+                        wrote.failed.push(why);
+                        true
+                    }
+                }
+            });
         }
+        recorded_where_changed(&mut records, &before, &mut wrote);
         wrote
     }
+
+    /// Writes `one` into its folder, where `records` holds that folder's
+    /// record, saying in `wrote` what it did.
+    fn write_one(&self, one: &Fed, records: &BTreeMap<PathBuf, Record>, wrote: &mut Wrote) {
+        let Some(folder) = self.of(&one.name) else {
+            wrote
+                .failed
+                .push(format!("no --feeds-dir takes the {} feed", one.name));
+            return;
+        };
+        if !records.contains_key(folder) {
+            wrote.failed.push(format!(
+                "the {} feed isn't written into {}, as what this node writes there can't be \
+                 recorded",
+                one.name,
+                folder.display()
+            ));
+            return;
+        }
+        match group_of(folder).and_then(|group| written_one(folder, group, one)) {
+            Ok(true) => wrote
+                .written
+                .push((one.name.clone(), folder.to_owned(), one.until)),
+            Ok(false) => {}
+            Err(why) => wrote.failed.push(why),
+        }
+    }
+}
+
+/// What this node wrote into one folder: each feed's name, and when the
+/// token written for it runs out, in seconds since the epoch.
+type Record = BTreeMap<String, i64>;
+
+/// Why a feed written was taken away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    /// The lend was taken back.
+    TakenBack,
+    /// It goes into another folder now.
+    Moved,
+    /// Its token ran out.
+    RanOut,
+}
+
+/// What `folder`'s [`RECORD`] says this node wrote there, none where it
+/// has none; a name no feed may have is passed over, so a record never
+/// reaches out of its folder.
+fn record_of(folder: &Path) -> Result<Record, String> {
+    let file = folder.join(RECORD);
+    let mut record: Record = match super::plain_file::read(&file) {
+        Ok(text) => serde_json::from_slice(&text)
+            .map_err(|error| format!("{} can't be read: {error}", file.display()))?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Record::new(),
+        Err(error) => return Err(format!("{} can't be read: {error}", file.display())),
+    };
+    record.retain(|name, _| fits(name));
+    Ok(record)
+}
+
+/// Writes `record` as `folder`'s, readable by this node alone, through a
+/// file beside it renamed into place, so it is never half written; takes
+/// it away where it names nothing.
+fn recorded(folder: &Path, record: &Record) -> Result<(), String> {
+    let file = folder.join(RECORD);
+    if record.is_empty() {
+        taken_away(&file)?;
+        return Ok(());
+    }
+    let beside = folder.join(format!("{RECORD}.new"));
+    let text = serde_json::to_vec(record).map_err(|error| error.to_string())?;
+    let _ = fs::remove_file(&beside);
+    let written = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&beside)
+        .and_then(|mut opened| opened.write_all(&text).and_then(|()| opened.sync_all()))
+        .and_then(|()| fs::rename(&beside, &file));
+    written.map_err(|error| {
+        let _ = fs::remove_file(&beside);
+        format!("{} can't be written: {error}", file.display())
+    })
+}
+
+/// Writes each of `records` that isn't as it was `read`, letting go of
+/// each that can't be written, so nothing is put where it isn't recorded.
+fn recorded_where_changed(
+    records: &mut BTreeMap<PathBuf, Record>,
+    read: &BTreeMap<PathBuf, Record>,
+    wrote: &mut Wrote,
+) {
+    records.retain(|folder, record| {
+        if read.get(folder) == Some(record) {
+            return true;
+        }
+        match recorded(folder, record) {
+            Ok(()) => true,
+            Err(why) => {
+                wrote.failed.push(why);
+                false
+            }
+        }
+    });
+}
+
+/// Takes away the feed `name` in `folder`, and what a write of it left
+/// beside it; whether either was there.
+fn taken_away_with_beside(folder: &Path, name: &str) -> Result<bool, String> {
+    let was = taken_away(&folder.join(name))?;
+    Ok(taken_away(&folder.join(format!(".{name}.new")))? || was)
 }
 
 /// What writing a hand's feeds did, by each feed's name and folder.
@@ -501,9 +678,9 @@ impl Folders {
 pub struct Wrote {
     /// Each feed written anew, with when its token runs out.
     pub written: Vec<(String, PathBuf, i64)>,
-    /// Each feed's file taken away.
-    pub removed: Vec<(String, PathBuf)>,
-    /// Why each that wasn't written or taken away wasn't.
+    /// Each feed's file taken away, and why.
+    pub removed: Vec<(String, PathBuf, Ended)>,
+    /// Why each that isn't written or taken away isn't.
     pub failed: Vec<String>,
 }
 
@@ -519,9 +696,14 @@ impl Wrote {
                 stamp(*until)
             )
         });
-        let removed = self.removed.iter().map(|(name, folder)| {
+        let removed = self.removed.iter().map(|(name, folder, ended)| {
+            let why = match ended {
+                Ended::TakenBack => "the lend is taken back",
+                Ended::Moved => "it goes into a folder of its own now",
+                Ended::RanOut => "its token ran out",
+            };
             format!(
-                "mycelium: the {name} feed is taken away from {}, as it is handed no more",
+                "mycelium: the {name} feed is taken away from {}, as {why}",
                 folder.display()
             )
         });
@@ -561,25 +743,18 @@ impl Writing {
         }
     }
 
-    /// Writes what is `fed` at `now`, as [`Folders::write`] does, saying
-    /// each feed written or taken away in the log. So a hand feeding
-    /// nothing, as one to a machine cut off or from a maker feeding none,
-    /// takes away every feed written.
+    /// Writes what `hand` feeds at `now`, as [`Folders::write`] does,
+    /// saying each feed written or taken away in the log. So a hand taken
+    /// back, as one to a machine cut off, takes away every feed written,
+    /// and one lacking a feed leaves it till its token runs out.
     pub fn take(&self, hand: Hand<'_>, now: i64) {
-        let fed = hand.fed();
         let mut unwritten = self
             .unwritten
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let why = match &self.folders {
-            Some(folders) => {
-                let wrote = folders.write(hand, now);
-                for line in wrote.lines() {
-                    said!("{line}");
-                }
-                Some(wrote.failed.join("; ")).filter(|why| !why.is_empty())
-            }
-            None if fed.is_empty() => return,
+            Some(folders) => written_saying(folders, hand, now),
+            None if hand.fed().is_empty() => return,
             None => Some("this node was given no --feeds-dir".to_owned()),
         };
         match (&why, unwritten.as_ref()) {
@@ -592,14 +767,39 @@ impl Writing {
         *unwritten = why;
     }
 
-    /// Takes away each feed written that ran out by `now`, as a worker no
-    /// hand reaches does each minute.
+    /// Takes away each feed written whose token ran out by `now`, as a
+    /// worker does each minute, so one its lender no longer reaches keeps
+    /// no token past its end. Why it can't is said once a change, as for
+    /// a hand, and a lapse never says what a hand failed to write is
+    /// written again.
     pub fn lapse(&self, now: i64) {
-        let _ = (self, now);
+        let Some(folders) = &self.folders else {
+            return;
+        };
+        let mut unwritten = self
+            .unwritten
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(why) = written_saying(folders, Hand::Feeds(&[]), now)
+            && unwritten.as_ref() != Some(&why)
+        {
+            said!("mycelium: what this machine was fed isn't taken away: {why}");
+            *unwritten = Some(why);
+        }
     }
 }
 
-/// Writes `fed` at `now` with `folder` the one for every feed, as
+/// Writes what `hand` feeds at `now` into `folders`, saying each feed
+/// written or taken away in the log; why any wasn't, if any wasn't.
+fn written_saying(folders: &Folders, hand: Hand<'_>, now: i64) -> Option<String> {
+    let wrote = folders.write(hand, now);
+    for line in wrote.lines() {
+        crate::lines::say(&line);
+    }
+    Some(wrote.failed.join("; ")).filter(|why| !why.is_empty())
+}
+
+/// Writes what `hand` feeds at `now` with `folder` the one for every feed, as
 /// [`Folders::write`] does. A token that can't be written, or would take
 /// a group other than the folder's, so the folder's readers couldn't read
 /// it, is said in what it returns: the folder needs its set-group bit, as

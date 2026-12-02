@@ -6331,8 +6331,9 @@ impl<S: Store> Shared<S> {
     /// sessions over once it leaves soon, judges its sessions apart, so
     /// what is held is looked at and the machine kept awake while work
     /// wants it, tells its links of its carries, judges which tree and
-    /// files networks stand and lets go of machines made whose time is up
-    /// and that no link reaches, answering what it runs on.
+    /// files networks stand, lets go of machines made whose time is up
+    /// and that no link reaches, and takes away the tokens it was fed that
+    /// ran out, answering what it runs on.
     fn each_minute(&self) -> Option<facts::Power> {
         let here = self.measure();
         let power = self.keep_measured(&here);
@@ -6354,7 +6355,20 @@ impl<S: Store> Shared<S> {
             self.unbook(&made);
         }
         self.forget_let_go_apart();
+        self.lapse_fed();
         power
+    }
+
+    /// Takes away each token written here that ran out, off the node's one
+    /// thread where there is a runtime to run it on, so a worker its lender
+    /// no longer reaches keeps none past its end.
+    fn lapse_fed(&self) {
+        let feeds_to = Arc::clone(&self.feeds_to);
+        let now = jiff::Timestamp::now().as_second();
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => drop(runtime.spawn_blocking(move || feeds_to.lapse(now))),
+            Err(_) => feeds_to.lapse(now),
+        }
     }
 
     /// Lets go of machines released for good as [`Self::forget_let_go`]
