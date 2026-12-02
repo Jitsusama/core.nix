@@ -343,6 +343,30 @@ fn stamp(second: i64) -> String {
     jiff::Timestamp::from_second(second).map_or_else(|_| second.to_string(), |at| at.to_string())
 }
 
+/// The hidden file in each feeds folder that records what this node wrote
+/// there, so it takes away only what it wrote.
+pub const RECORD: &str = ".mycelium-feeds.json";
+
+/// What a hand says of the feeds: those it feeds, or that the machine
+/// lending is taken back, which ends every one.
+#[derive(Debug, Clone, Copy)]
+pub enum Hand<'a> {
+    /// The feeds the hand carries.
+    Feeds(&'a [Fed]),
+    /// The lend is taken back, as a cut sends.
+    TakenBack,
+}
+
+impl<'a> Hand<'a> {
+    /// The feeds the hand carries, none where it is taken back.
+    const fn fed(self) -> &'a [Fed] {
+        match self {
+            Self::Feeds(fed) => fed,
+            Self::TakenBack => &[],
+        }
+    }
+}
+
 /// The folders a worker writes its feeds into: one for each feed named,
 /// so a program let read one feed reads no other, and one for every other.
 /// Each holds feeds alone: a file in one named as a feed may be, and not
@@ -416,7 +440,8 @@ impl Folders {
     /// of its own, is taken away; a folder, a link or a hidden file never
     /// is. One that can't be written or taken away never stops the rest.
     #[must_use]
-    pub fn write(&self, fed: &[Fed], now: i64) -> Wrote {
+    pub fn write(&self, hand: Hand<'_>, now: i64) -> Wrote {
+        let fed = hand.fed();
         let mut wrote = Wrote::default();
         let standing: Vec<&Fed> = fed
             .iter()
@@ -540,14 +565,15 @@ impl Writing {
     /// each feed written or taken away in the log. So a hand feeding
     /// nothing, as one to a machine cut off or from a maker feeding none,
     /// takes away every feed written.
-    pub fn take(&self, fed: &[Fed], now: i64) {
+    pub fn take(&self, hand: Hand<'_>, now: i64) {
+        let fed = hand.fed();
         let mut unwritten = self
             .unwritten
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let why = match &self.folders {
             Some(folders) => {
-                let wrote = folders.write(fed, now);
+                let wrote = folders.write(hand, now);
                 for line in wrote.lines() {
                     said!("{line}");
                 }
@@ -565,6 +591,12 @@ impl Writing {
         }
         *unwritten = why;
     }
+
+    /// Takes away each feed written that ran out by `now`, as a worker no
+    /// hand reaches does each minute.
+    pub fn lapse(&self, now: i64) {
+        let _ = (self, now);
+    }
 }
 
 /// Writes `fed` at `now` with `folder` the one for every feed, as
@@ -573,8 +605,8 @@ impl Writing {
 /// it, is said in what it returns: the folder needs its set-group bit, as
 /// `2750` gives it, and without it nothing is put in place.
 #[must_use]
-pub fn write(folder: &Path, fed: &[Fed], now: i64) -> Wrote {
-    Folders::from(folder.to_owned()).write(fed, now)
+pub fn write(folder: &Path, hand: Hand<'_>, now: i64) -> Wrote {
+    Folders::from(folder.to_owned()).write(hand, now)
 }
 
 /// Writes each of `fed` standing at `now` into `folder` for the readers

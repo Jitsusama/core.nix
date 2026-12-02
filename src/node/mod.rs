@@ -7081,7 +7081,12 @@ impl<S: Store> Shared<S> {
             ));
         }
         let fed = std::mem::take(&mut hands.feeds);
-        self.feeds_to.take(&fed, jiff::Timestamp::now().as_second());
+        let hand = if hands.is_taken_back() {
+            crate::lend::lender::feeds::Hand::TakenBack
+        } else {
+            crate::lend::lender::feeds::Hand::Feeds(&fed)
+        };
+        self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
         let held = self.handed.lends();
         // What isn't a lend replaces what was handed with nothing, so it
         // fails closed, said once as it goes rather than each time after.
@@ -25219,18 +25224,22 @@ esac
             to_dial,
         );
         let fed = |token: &str| crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer handed-key".to_owned()),
             feeds: vec![crate::lend::Fed {
                 name: "forge".to_owned(),
                 token: crate::lend::Key(token.to_owned()),
                 until: i64::MAX,
             }],
-            ..crate::lend::Hands::taken_back()
         };
         let written = || fs::read_to_string(folder.path().join("forge")).ok();
-        assert_eq!(
-            shared.take_hands("kestrel", fed("planted")),
-            Ok(Response::Handed)
-        );
+        assert!(shared.take_hands("kestrel", fed("planted")).is_err());
         assert_eq!(
             written(),
             None,
@@ -25245,7 +25254,12 @@ esac
             Some("minted"),
             "what osprey feeds skiff is written"
         );
-        assert!(!shared.handed.lends(), "and a take-back hands no lend");
+        assert_eq!(
+            shared.take_hands("osprey", crate::lend::Hands::taken_back()),
+            Ok(Response::Handed)
+        );
+        assert_eq!(written(), None, "and what osprey takes back goes");
+        assert!(!shared.handed.lends(), "with the lend it handed");
     }
 
     #[test]

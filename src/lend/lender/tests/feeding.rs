@@ -9,6 +9,7 @@ use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 use super::*;
+use crate::lend::lender::feeds::Hand;
 use crate::lend::{Fed, Key};
 
 /// When each test begins, in seconds since the epoch.
@@ -49,6 +50,13 @@ fn listed(folder: &Path) -> Vec<String> {
         })
         .collect();
     left.sort();
+    left
+}
+
+/// The names of what is in `folder` but the record of what was written.
+fn written(folder: &Path) -> Vec<String> {
+    let mut left = listed(folder);
+    left.retain(|name| name != feeds::RECORD);
     left
 }
 
@@ -261,6 +269,7 @@ async fn a_feeds_file_that_isnt_taken_feeds_nothing() {
         json!({"delta": {"command": program, "every": 60}}),
         json!({"delta": {"command": program, "every_s": 0}}),
         json!({"delta": {"command": program, "every_s": -60}}),
+        json!({"delta": {"command": program, "every_s": 599}}),
         json!(["delta"]),
     ] {
         feeding.names(&said);
@@ -290,6 +299,59 @@ async fn a_feeds_file_others_may_change_feeds_nothing() {
         "sealed again, it feeds"
     );
     assert_eq!(feeding.health(NOW).0, "answering", "and health says so");
+}
+
+#[tokio::test]
+async fn a_token_whose_exp_isnt_whole_seconds_is_refused_though_its_feed_says_every_s() {
+    for exp in [json!("tomorrow"), json!(1.9e9), json!(null)] {
+        let feeding = Feeding::printing(&token(&json!({"exp": exp})));
+        feeding.names(&json!({"delta": {"command": feeding.command, "every_s": 600}}));
+        assert!(
+            feeding.feeds.fed(NOW).await.is_empty(),
+            "a token saying exp {exp} isn't fed for a time made up for it"
+        );
+        let (state, why) = feeding.health(NOW);
+        assert_eq!(state, "refused", "{exp}: {why}");
+        assert!(why.contains("exp"), "it says its exp: {why}");
+    }
+}
+
+#[tokio::test]
+async fn an_every_s_changed_is_heeded_at_once() {
+    let feeding = Feeding::printing("an-opaque-token");
+    feeding.names(&json!({"delta": {"command": feeding.command, "every_s": 1200}}));
+    feeding.feeds.fed(NOW).await;
+    feeding.names(&json!({"delta": {"command": feeding.command, "every_s": 600}}));
+    feeding.feeds.fed(NOW + 600).await;
+    assert_eq!(
+        feeding.mints(),
+        2,
+        "a shorter every_s mints again as it says, not as the one before did"
+    );
+}
+
+#[tokio::test]
+async fn a_feeds_file_not_taken_for_a_while_keeps_feeding_what_stands() {
+    let feeding = Feeding::printing(&lasting(NOW + DAY));
+    let wanted = feeding.feeds.fed(NOW).await;
+    assert_eq!(wanted.len(), 1, "fed first");
+    fs::set_permissions(feeding.feeds.file(), fs::Permissions::from_mode(0o666))
+        .expect("opened to all");
+    assert_eq!(
+        feeding.feeds.fed(NOW + 60).await,
+        wanted,
+        "a token minted while the file was taken is fed till it runs out"
+    );
+    assert!(
+        feeding.feeds.fed(NOW + DAY).await.is_empty(),
+        "and not past it"
+    );
+    assert_eq!(
+        feeding.mints(),
+        1,
+        "what the file names never runs meanwhile"
+    );
+    assert_eq!(feeding.health(NOW + 60).0, "refused", "health says why");
 }
 
 #[tokio::test]
@@ -323,13 +385,15 @@ fn a_worker_writes_what_it_is_fed_where_it_can() {
     }];
     let missing = folder.path().join("missing");
     assert!(
-        !feeds::write(&missing, &fed, NOW).failed.is_empty(),
+        !feeds::write(&missing, Hand::Feeds(&fed), NOW)
+            .failed
+            .is_empty(),
         "a folder that isn't there is said"
     );
-    feeds::Writing::to(missing.clone()).take(&fed, NOW);
+    feeds::Writing::to(missing.clone()).take(Hand::Feeds(&fed), NOW);
     assert!(!missing.exists(), "and never made");
     let writing = feeds::Writing::to(folder.path().to_owned());
-    writing.take(&fed, NOW);
+    writing.take(Hand::Feeds(&fed), NOW);
     assert_eq!(
         fs::read_to_string(folder.path().join("delta")).expect("read"),
         "minted",
@@ -346,13 +410,13 @@ fn a_fed_token_is_written_for_its_folders_group_alone() {
         until,
     };
     let first = [fed("delta", "first", NOW + DAY)];
-    let wrote = feeds::write(folder.path(), &first, NOW);
+    let wrote = feeds::write(folder.path(), Hand::Feeds(&first), NOW);
     assert!(wrote.failed.is_empty(), "written: {wrote:?}");
     let file = folder.path().join("delta");
     assert_eq!(fs::read_to_string(&file).expect("read"), "first");
     let written = fs::metadata(&file).expect("there");
     assert_eq!(written.mode() & 0o777, 0o640, "its owner and group read it");
-    let wrote = feeds::write(folder.path(), &first, NOW);
+    let wrote = feeds::write(folder.path(), Hand::Feeds(&first), NOW);
     assert!(wrote.failed.is_empty(), "written again: {wrote:?}");
     let again = fs::metadata(&file).expect("there");
     assert_eq!(
@@ -365,11 +429,11 @@ fn a_fed_token_is_written_for_its_folders_group_alone() {
         fed("gone", "old", NOW),
         fed("../out", "climbs", NOW + DAY),
     ];
-    let wrote = feeds::write(folder.path(), &said, NOW);
+    let wrote = feeds::write(folder.path(), Hand::Feeds(&said), NOW);
     assert!(wrote.failed.is_empty(), "written: {wrote:?}");
     assert_eq!(fs::read_to_string(&file).expect("read"), "second");
     assert_eq!(
-        listed(folder.path()),
+        written(folder.path()),
         ["delta"],
         "nothing run out, out of place or half written"
     );
@@ -406,24 +470,170 @@ fn each_feed_is_written_into_the_folder_named_for_it_else_the_one_for_all() {
         handed("delta", "d", NOW + DAY),
         handed("gateway", "g", NOW + DAY),
     ];
-    let wrote = folders.write(&fed, NOW);
+    let wrote = folders.write(Hand::Feeds(&fed), NOW);
     assert!(wrote.failed.is_empty(), "{wrote:?}");
-    assert_eq!(listed(all.path()), ["delta"], "delta goes in the shared");
-    assert_eq!(listed(own.path()), ["gateway"], "gateway in its own alone");
-    let other = format!("gateway={}", all.path().display());
+    assert_eq!(written(all.path()), ["delta"], "delta goes in the shared");
+    assert_eq!(written(own.path()), ["gateway"], "gateway in its own alone");
+    let only = feeds::Folders::parse(std::slice::from_ref(&own_given)).expect("taken");
+    let why = only.write(Hand::Feeds(&fed), NOW).failed.join("; ");
+    assert!(why.contains("delta"), "a feed no folder takes: {why}");
+}
+
+#[test]
+fn folders_given_so_one_feed_could_read_another_are_refused() {
+    let all = tempfile::tempdir().expect("a folder");
+    let own = tempfile::tempdir().expect("a folder");
+    let all_given = all.path().display().to_string();
+    let own_given = format!("gateway={}", own.path().display());
+    let given = |name: &str, folder: &Path| format!("{name}={}", folder.display());
     for refused in [
         vec![all_given.clone(), own.path().display().to_string()],
-        vec![own_given.clone(), other],
+        vec![own_given.clone(), given("gateway", all.path())],
+        vec![own_given.clone(), given("delta", own.path())],
+        vec![all_given.clone(), given("gateway", all.path())],
         vec!["gateway=".to_owned()],
+        vec![String::new()],
+        vec![given("Gateway", own.path())],
     ] {
         assert!(
             feeds::Folders::parse(&refused).is_err(),
             "{refused:?} is refused"
         );
     }
-    let only = feeds::Folders::parse(&[own_given]).expect("taken");
-    let why = only.write(&fed, NOW).failed.join("; ");
-    assert!(why.contains("delta"), "a feed no folder takes: {why}");
+    assert!(
+        feeds::Folders::parse(&[all_given, own_given]).is_ok(),
+        "a folder for all and one of its own are taken"
+    );
+}
+
+#[test]
+fn a_feed_moved_into_a_folder_of_its_own_leaves_the_shared_one_at_once() {
+    let all = tempfile::tempdir().expect("a folder");
+    let own = tempfile::tempdir().expect("a folder");
+    let fed = [handed("gateway", "g", NOW + DAY)];
+    let shared = feeds::Folders::from(all.path().to_owned());
+    assert!(shared.write(Hand::Feeds(&fed), NOW).failed.is_empty());
+    assert_eq!(written(all.path()), ["gateway"], "first in the shared");
+    let given = [
+        all.path().display().to_string(),
+        format!("gateway={}", own.path().display()),
+    ];
+    let apart = feeds::Folders::parse(&given).expect("taken");
+    let wrote = apart.write(Hand::Feeds(&fed), NOW);
+    assert!(wrote.failed.is_empty(), "{wrote:?}");
+    assert_eq!(written(own.path()), ["gateway"], "then in its own");
+    assert!(
+        written(all.path()).is_empty(),
+        "and gone from the shared at once, so the shared folder's readers read it no more"
+    );
+}
+
+#[test]
+fn a_taken_back_hand_takes_away_each_token_written_in_each_folder() {
+    let all = tempfile::tempdir().expect("a folder");
+    let own = tempfile::tempdir().expect("a folder");
+    let given = [
+        all.path().display().to_string(),
+        format!("gateway={}", own.path().display()),
+    ];
+    let folders = feeds::Folders::parse(&given).expect("taken");
+    let fed = [
+        handed("delta", "d", NOW + DAY),
+        handed("gateway", "g", NOW + DAY),
+    ];
+    assert!(folders.write(Hand::Feeds(&fed), NOW).failed.is_empty());
+    // As a node killed while it wrote leaves one, holding a whole token.
+    fs::write(all.path().join(".delta.new"), "d").expect("one left beside");
+    let wrote = folders.write(Hand::TakenBack, NOW);
+    assert!(wrote.failed.is_empty(), "{wrote:?}");
+    assert!(written(all.path()).is_empty(), "the shared folder's go");
+    assert!(
+        written(own.path()).is_empty(),
+        "and the one in its own folder"
+    );
+    assert!(
+        !all.path().join(".delta.new").exists(),
+        "and what a write left beside it"
+    );
+}
+
+#[test]
+fn a_hand_lacking_a_feed_leaves_its_token_till_it_runs_out() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let both = [
+        handed("delta", "d", NOW + DAY),
+        handed("gateway", "g", NOW + 2 * DAY),
+    ];
+    let writing = feeds::Writing::to(folder.path().to_owned());
+    writing.take(Hand::Feeds(&both), NOW);
+    writing.take(Hand::Feeds(&both[1..]), NOW);
+    assert_eq!(
+        written(folder.path()),
+        ["delta", "gateway"],
+        "a hand without delta, as one from a lender whose file or mint failed, takes none away"
+    );
+    writing.take(Hand::Feeds(&[]), NOW + 60);
+    assert_eq!(
+        written(folder.path()).len(),
+        2,
+        "nor does one feeding nothing"
+    );
+    writing.take(Hand::Feeds(&both[1..]), NOW + DAY);
+    assert_eq!(
+        written(folder.path()),
+        ["gateway"],
+        "delta goes once it runs out"
+    );
+}
+
+#[test]
+fn a_worker_its_lender_no_longer_reaches_keeps_no_token_past_its_end() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let writing = feeds::Writing::to(folder.path().to_owned());
+    writing.take(Hand::Feeds(&[handed("delta", "d", NOW + DAY)]), NOW);
+    writing.lapse(NOW + DAY - 1);
+    assert_eq!(written(folder.path()), ["delta"], "kept while it stands");
+    writing.lapse(NOW + DAY);
+    assert!(
+        written(folder.path()).is_empty(),
+        "and taken away as it runs out, with no hand to say so"
+    );
+}
+
+#[test]
+fn only_what_this_node_wrote_is_ever_taken_away() {
+    let folder = tempfile::tempdir().expect("a folder");
+    // As a folder held before this node fed it, or another's beside it.
+    fs::write(folder.path().join("delta"), "another's").expect("a file of another's");
+    fs::write(folder.path().join("notes"), "mine").expect("named as a feed may be");
+    fs::write(folder.path().join(".hidden"), "mine").expect("a hidden one");
+    fs::create_dir(folder.path().join("kept")).expect("a folder");
+    let writing = feeds::Writing::to(folder.path().to_owned());
+    writing.take(Hand::TakenBack, NOW);
+    writing.lapse(NOW + 2 * DAY);
+    assert_eq!(
+        listed(folder.path()),
+        [".hidden", "delta", "kept", "notes"],
+        "nothing it didn't write is taken away"
+    );
+}
+
+#[test]
+fn a_link_where_a_token_was_written_is_never_taken_away_nor_followed() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let outside = tempfile::tempdir().expect("a folder");
+    let target = outside.path().join("target");
+    fs::write(&target, "kept").expect("a file elsewhere");
+    let writing = feeds::Writing::to(folder.path().to_owned());
+    writing.take(Hand::Feeds(&[handed("delta", "d", NOW + DAY)]), NOW);
+    fs::remove_file(folder.path().join("delta")).expect("taken");
+    std::os::unix::fs::symlink(&target, folder.path().join("delta")).expect("linked");
+    writing.take(Hand::TakenBack, NOW);
+    assert!(
+        fs::symlink_metadata(folder.path().join("delta")).is_ok_and(|link| link.is_symlink()),
+        "the link stays"
+    );
+    assert_eq!(fs::read_to_string(&target).expect("read"), "kept");
 }
 
 #[test]
@@ -431,48 +641,26 @@ fn each_feed_written_or_taken_away_is_said_by_name_and_never_its_token() {
     let folder = tempfile::tempdir().expect("a folder");
     let shown = folder.path().display().to_string();
     let fed = [handed("delta", "secret-token", NOW + DAY)];
-    let lines = feeds::write(folder.path(), &fed, NOW).lines();
+    let mut lines = feeds::write(folder.path(), Hand::Feeds(&fed), NOW).lines();
     assert!(
         lines.len() == 1 && lines[0].contains("delta") && lines[0].contains(&shown),
         "one line says the feed written and where: {lines:?}"
     );
     assert!(
-        feeds::write(folder.path(), &fed, NOW).lines().is_empty(),
+        feeds::write(folder.path(), Hand::Feeds(&fed), NOW)
+            .lines()
+            .is_empty(),
         "a token left as it was says nothing"
     );
-    let lines = feeds::write(folder.path(), &[], NOW).lines();
+    let taken = feeds::write(folder.path(), Hand::TakenBack, NOW).lines();
     assert!(
-        lines.len() == 1 && lines[0].contains("delta") && lines[0].contains("taken away"),
-        "one says it taken away: {lines:?}"
+        taken.len() == 1 && taken[0].contains("delta") && taken[0].contains("taken away"),
+        "one says it taken away: {taken:?}"
     );
+    lines.extend(taken);
     assert!(
         !lines.iter().any(|line| line.contains("secret-token")),
-        "none says the token"
-    );
-}
-
-#[test]
-fn a_feed_handed_no_more_is_taken_away_and_nothing_else_is() {
-    let folder = tempfile::tempdir().expect("a folder");
-    fs::write(folder.path().join("notes.txt"), "mine").expect("a file of another's");
-    fs::write(folder.path().join(".hidden"), "mine").expect("a hidden one");
-    fs::create_dir(folder.path().join("kept")).expect("a folder");
-    let both = [
-        handed("delta", "d", NOW + DAY),
-        handed("gateway", "g", NOW + DAY),
-    ];
-    let writing = feeds::Writing::to(folder.path().to_owned());
-    writing.take(&both, NOW);
-    writing.take(&both[1..], NOW);
-    assert!(
-        !folder.path().join("delta").exists() && folder.path().join("gateway").exists(),
-        "a feed handed no more is taken away, and the rest stay"
-    );
-    writing.take(&[], NOW);
-    assert_eq!(
-        listed(folder.path()),
-        [".hidden", "kept", "notes.txt"],
-        "a hand feeding nothing, as a cut machine's is, takes every feed away and nothing else"
+        "none says the token: {lines:?}"
     );
 }
 
