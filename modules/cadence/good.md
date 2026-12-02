@@ -93,7 +93,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: 80 percent of its rated life used, as the most worn drive's own health log says.
 - Joel, 25 Nov: "i want this laptop to be less loaded overall."
 - Over costs him: a drive near the end its maker rates it for, which fails taking the laptop
-  with it; past 80 there's still time to replace it before it does.
+  with it; past 80 there's still time to replace it before it does. It stays red until the drive
+  is replaced, as the share used only rises, so it never leads the hour's drag. A drive plugged
+  in, such as a Thunderbolt enclosure, isn't counted.
 
 ## The Drive Written
 

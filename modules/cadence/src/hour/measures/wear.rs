@@ -37,7 +37,9 @@ pub const WORN_TARGET: f64 = 80.0;
 /// The most the drives may be written in a day together, in terabytes:
 /// what spends a 1 TB drive's rated life in about five years, at the 16 TB a
 /// percent one read on 1 December. It is one drive's budget, as each
-/// laptop has one NVMe drive; a second would share it.
+/// laptop has one NVMe drive built in; a second would share it. A drive
+/// plugged in, as a Thunderbolt enclosure is, isn't the machine's and is
+/// left out of both measures.
 pub const WRITTEN_TARGET: f64 = 0.9;
 
 /// Who keeps the machine's drive, and moves its writers.
@@ -111,8 +113,15 @@ fn hour_of(
     let mut blocked = None;
     let (kept, keeps) = match fs::read_to_string(&file) {
         Ok(kept) => (kept, keeps),
-        // None kept yet, as in the first hour: the day reads unread.
-        Err(e) if e.kind() == ErrorKind::NotFound => (String::new(), keeps),
+        // None kept yet, as in the first hour: the day reads unread. Where
+        // this look keeps nothing, as a look by hand or a machine whose
+        // hours file nowhere, none ever will, so the day says that.
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            if !keeps {
+                blocked = Some("nothing here keeps a reading, as only an hour that files does");
+            }
+            (String::new(), keeps)
+        }
         // Kept but not text: set aside, not written over, and judged as
         // a first hour is, so a day on the readings read again.
         Err(e) if keeps && e.kind() == ErrorKind::InvalidData => {
@@ -162,13 +171,11 @@ fn hour_of(
         (kept, keeps)
     };
     let found = drives();
-    // The kept file's reason stands only where the drives all read fresh,
+    // The kept file's reason stands only where the drives all read whole,
     // as a drive unread is the more basic reason, and the share says it.
-    let read_whole = found.as_ref().is_some_and(|f| {
-        f.missed.is_empty()
-            && !f.drives.is_empty()
-            && f.drives.iter().all(|d| d.updated > now - FRESH_WITHIN)
-    });
+    let read_whole = found
+        .as_ref()
+        .is_some_and(|f| whole(&f.drives, &f.missed, now));
     let (mut measures, keep) = match &found {
         Some(found) => judged_missing(Some(&found.drives), &found.missed, &kept, now),
         None => judged(None, &kept, now),
@@ -184,8 +191,24 @@ fn hour_of(
     }
     if let Err(e) = write_whole(&file, &keep) {
         eprintln!("cadence: keeping the drives' reading: {e}");
+        // Hours that can't keep a reading never start a day, so the day
+        // unread says why rather than waiting on a first day.
+        if read_whole && measures[1].target.is_none() {
+            measures[1] = measure(WRITTEN, WRITTEN_SAYS, "its kept file didn't write");
+        }
     }
     measures
+}
+
+/// Whether the hour read every drive whole, so its day can be judged:
+/// some drive, none missed, each log read in the last hour, and each
+/// saying what was written.
+fn whole(drives: &[Drive], missed: &[String], now: i64) -> bool {
+    !drives.is_empty()
+        && missed.is_empty()
+        && drives
+            .iter()
+            .all(|d| d.updated > now - FRESH_WITHIN && d.written > 0)
 }
 
 /// The NVMe drives UDisks2 holds: those whose health log read, and the
@@ -278,8 +301,8 @@ fn plain(serial: &str) -> String {
         .to_owned()
 }
 
-/// Each object with an NVMe controller in UDisks2's managed objects, by
-/// its path, with its drive's serial on one line, or its path where the
+/// Each object with an NVMe controller in UDisks2's managed objects but a
+/// drive plugged in, by its path, with its drive's serial on one line, or its path where the
 /// serial is unsaid, blank or another drive's too, so two drives aren't
 /// kept as one, and when its log was last read, 0 where it doesn't say;
 /// or none when the answer isn't busctl's json of the objects, so the card
@@ -290,7 +313,7 @@ pub fn controllers(objects: &str) -> Option<Vec<(String, String, i64)>> {
     let objects = said["data"][0].as_object()?;
     let found: Vec<_> = objects
         .iter()
-        .filter(|(_, faces)| faces.get(CONTROLLER).is_some())
+        .filter(|(_, faces)| faces.get(CONTROLLER).is_some() && !plugged_in(&faces[DRIVE]))
         .map(|(path, faces)| {
             let serial = faces[DRIVE]["Serial"]["data"]
                 .as_str()
@@ -314,9 +337,20 @@ pub fn controllers(objects: &str) -> Option<Vec<(String, String, i64)>> {
     )
 }
 
+/// Whether UDisks2 says a drive can be taken away, or sits on a bus
+/// other than the machine's own, as a Thunderbolt enclosure or a USB
+/// bridge does: the built-in drive says neither.
+fn plugged_in(drive: &Value) -> bool {
+    drive["Removable"]["data"].as_bool() == Some(true)
+        || drive["ConnectionBus"]["data"]
+            .as_str()
+            .is_some_and(|bus| !bus.is_empty())
+}
+
 /// One drive's health from its log's attributes as busctl prints them,
-/// read at `updated`, or none when either figure is missing, or the bytes
-/// written are 0, which NVMe's log uses for a count it doesn't report.
+/// read at `updated`, or none when either figure is missing. Bytes
+/// written of 0 are kept as said, as NVMe's log uses 0 for a count it
+/// doesn't report: the day reads unread for it, and the share stands.
 #[must_use]
 pub fn health(said: &str, serial: String, updated: i64) -> Option<Drive> {
     let said: Value = serde_json::from_str(said).ok()?;
@@ -324,9 +358,7 @@ pub fn health(said: &str, serial: String, updated: i64) -> Option<Drive> {
     Some(Drive {
         serial,
         worn: log["percent_used"]["data"].as_f64()?,
-        written: log["total_data_written"]["data"]
-            .as_u64()
-            .filter(|&n| n > 0)?,
+        written: log["total_data_written"]["data"].as_u64()?,
         updated,
     })
 }
@@ -343,13 +375,15 @@ pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], 
 /// hour's after them, dated when its oldest log was read.
 ///
 /// With a drive's log missed or an hour old, the share used is judged
-/// only when the drives that did read are already past the target, each
-/// one unread named behind it, as the most worn of those read is still at
-/// least what the most worn drive has used. Within the target they can't
-/// vouch for the drive left out, so the share reads unread, naming it,
-/// rather than a tick the card would print with no word of it. The day's
-/// writes are all or nothing, as a drive left out would count as nothing
-/// written, so a drive missed or stale leaves them unread, and named.
+/// only when the drives whose logs ever read are already past the target,
+/// each one left out named behind it, as the share used only rises, so
+/// the most worn of those read, an hour old or not, is still at least
+/// what the most worn drive has used. Within the target they can't vouch
+/// for the drive left out, so the share reads unread, naming it, rather
+/// than a tick the card would print with no word of it. The day's writes
+/// are all or nothing, as a drive left out would count as nothing
+/// written, so a drive missed, stale or saying 0 written leaves them
+/// unread, and named.
 #[must_use]
 pub fn judged_missing(
     drives: Option<&[Drive]>,
@@ -379,9 +413,11 @@ pub fn judged_missing(
                         format!("{}'s health log not read again in the last hour", d.serial)
                     }))
                     .collect();
-            let mut worn = worn(&fresh);
+            // A log never read has no share to say; one an hour old does.
+            let ever: Vec<Drive> = drives.iter().filter(|d| d.updated > 0).cloned().collect();
+            let mut worn = worn(&ever);
             if !unseen.is_empty() {
-                if fresh.is_empty() || worn.past().is_none() {
+                if ever.is_empty() || worn.past().is_none() {
                     worn = measure(WORN, WORN_SAYS, &unseen.join("; "));
                 } else {
                     worn.behind.extend(
@@ -391,7 +427,7 @@ pub fn judged_missing(
                     );
                 }
             }
-            if unseen.is_empty() {
+            if whole(drives, missed, now) {
                 let at = fresh.iter().map(|d| d.updated).min().unwrap_or(now);
                 let written = written(&fresh, &readings, at);
                 // A log read once and judged in two hours is kept once.
@@ -406,7 +442,14 @@ pub fn judged_missing(
                 }
                 [worn, written]
             } else {
-                [worn, measure(WRITTEN, WRITTEN_SAYS, &unseen.join("; "))]
+                let unsaid = fresh.iter().filter(|d| d.written == 0).map(|d| {
+                    format!(
+                        "{}'s log says 0 written, a count it doesn't report",
+                        d.serial
+                    )
+                });
+                let why: Vec<String> = unseen.iter().cloned().chain(unsaid).collect();
+                [worn, measure(WRITTEN, WRITTEN_SAYS, &why.join("; "))]
             }
         }
     };
@@ -456,8 +499,8 @@ fn written(drives: &[Drive], readings: &[Reading], now: i64) -> Measure {
         .filter(|r| now - r.at >= DAY_FROM && now - r.at <= DAY_TO)
         .min_by_key(|r| (now - r.at - 24 * 3600).abs());
     let Some(then) = then else {
-        let why = "no reading 23 to 25 hours old, as on the first day, after a missed read \
-                   or a kept file set aside";
+        let why = "no reading 23 to 25 hours old, as on the first day, or a day after a \
+                   missed or late hour or a kept file set aside";
         return measure(WRITTEN, WRITTEN_SAYS, why);
     };
     let mut bytes: u64 = 0;
