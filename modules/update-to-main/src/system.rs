@@ -89,6 +89,9 @@ pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<Pa
 /// naming a file still reads the installed file.
 fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     let Some(attribute) = plan_attribute(flake) else {
+        eprintln!(
+            "planning by the installed build settings, as {flake} names no machine's config"
+        );
         return installed.clone();
     };
     let mut eval = nix(installed);

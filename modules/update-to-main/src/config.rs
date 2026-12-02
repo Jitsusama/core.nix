@@ -185,8 +185,11 @@ pub struct Batches {
 
 /// The part of the config a build is planned by, as the commit being
 /// built gives it its own module's `planWith`: where its pieces build. A
-/// field it names that this one doesn't is left unread, so a newer commit's
-/// settings still plan an older update-to-main's build.
+/// top-level field it names that this one doesn't is left unread, so a
+/// newer commit's settings still plan an older update-to-main's build. A
+/// new field inside `kept`, `here` or `batches` fails the read, which plans
+/// by the installed settings and says so on the journal, as those keep the
+/// installed config's refusal of a field it doesn't know.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Plan {
     pub elsewhere: bool,

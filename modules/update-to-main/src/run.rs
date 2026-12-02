@@ -700,7 +700,8 @@ const COPYING: u32 = 3;
 /// kernel or a browser says something every few seconds.
 const PATIENT_MOST: u32 = 5;
 
-/// The piece nix last said it started building, and where.
+/// The piece nix last said it started building, and where: it may since
+/// have finished, or be copying back, so the line calls it last started.
 fn building_now(said: &str) -> Option<String> {
     said.lines()
         .rev()
@@ -719,7 +720,7 @@ fn working_on(
 ) -> String {
     let piece = piece.map_or_else(
         || "its pieces".to_owned(),
-        |piece| format!("building {piece}"),
+        |piece| format!("last started {piece}"),
     );
     let seen = match pieces {
         Pieces::Unseen => ", its builder saying nothing of it",

@@ -308,7 +308,7 @@ fn a_quiet_build_running_on_says_the_piece_it_is_on_and_for_how_long() {
             Duration::from_mins(4),
             Pieces::Worked,
         ),
-        "building the system on the machine's builders: building linux-6.12 on \
+        "building the system on the machine's builders: last started linux-6.12 on \
          ssh-ng://lent, 1500s in, quiet 240s"
     );
     assert_eq!(
