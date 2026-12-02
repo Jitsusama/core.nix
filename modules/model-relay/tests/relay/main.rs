@@ -2275,7 +2275,9 @@ async fn draining_origin(drains: Drains, tls: Tls) -> Draining {
     let address = listener.local_addr().expect("its address");
     let (asked, left_out) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let (counted, dropped) = (Arc::clone(&asked), Arc::clone(&left_out));
-    let stranger = matches!(drains, Drains::FirstGoesDeafThenUntrusted).then(|| tls().acceptor);
+    // A root of its own, which the relay was never told to trust.
+    let stranger =
+        matches!(drains, Drains::FirstGoesDeafThenUntrusted).then(|| crate::tls().acceptor);
     tokio::spawn(async move {
         let mut accepted = 0;
         while let Ok((stream, _)) = listener.accept().await {
