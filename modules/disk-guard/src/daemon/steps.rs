@@ -257,7 +257,11 @@ impl Guard {
             watched.band = thresholds.band(&space, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
             watched.space = Some(space);
-            forgot |= healthy_ends_rest(watched, &mut self.memory.emptied);
+            forgot |= healthy_ends_rest(
+                watched,
+                &mut self.memory.emptied,
+                &mut self.memory.emptied_for,
+            );
             let decision = decide(&Situation {
                 band: watched.band,
                 free: space.free,

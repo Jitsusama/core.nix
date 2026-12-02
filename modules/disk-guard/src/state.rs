@@ -62,12 +62,19 @@ pub struct Memory {
     #[serde(default)]
     pub owners: Option<Owners>,
     /// Each filling disk left with nothing to clear twice running, by
-    /// where it's mounted, and the wall time its hour of rest ends. A guard
+    /// where it's mounted, and the wall time its rest ends. A guard
     /// started meanwhile rests it too: on 27 November one restarted by a
     /// switch walked every source again, reading 40 GB in ten minutes to
     /// find the nothing its last pass had found.
     #[serde(default)]
     pub emptied: std::collections::BTreeMap<PathBuf, f64>,
+    /// How long each rest kept in `emptied` was, by the same mount, so a
+    /// guard started meanwhile takes up no more than was left of it: a wall
+    /// clock set back would otherwise leave a minute's rest reading as
+    /// hours, holding a filling disk that long. Apart from `emptied`, so a
+    /// guard from before it was kept reads that as it always did.
+    #[serde(default)]
+    pub emptied_for: std::collections::BTreeMap<PathBuf, f64>,
     /// Whether builds whose owner ended, or that went an hour unused, wait
     /// to be judged on some disk, which goes past a survey's spacing until
     /// a pass there has. Kept, so a guard restarted before a pass judged
@@ -98,6 +105,7 @@ impl Default for Memory {
             spared: Vec::new(),
             owners: None,
             emptied: std::collections::BTreeMap::new(),
+            emptied_for: std::collections::BTreeMap::new(),
             spent_due: false,
             rest: serde_json::Map::new(),
         }

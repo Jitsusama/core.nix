@@ -240,11 +240,14 @@ or launchd, and [`home.nix`][2] the account's.
   rests a minute, as expiring generations or a build
   ending leaves garbage only the next pass can take, and one that couldn't
   ask the system daemon never counts, having lacked only its word. Its status
-  says it has cleared all it may for that rest. A worse band ends any
-  rest. A restart forgets every rest but that one, which the guard saves
-  by where the disk is mounted, so a guard started within it rests the
-  disk for what's left: one restarted by a switch on 27 November walked
-  every source again, reading 40 GB to find the same nothing. A disk
+  says it has cleared all it may for that rest, and the journal a `rest`
+  line saying how long and whether it waits for what ripens. A worse band
+  ends any rest. A restart forgets every rest but that one, which the
+  guard saves by where the disk is mounted, with its length, so a guard
+  started within it rests the disk for what's left, and never for longer
+  than the rest was, as a wall clock set back would have it: one
+  restarted by a switch on 27 November walked every source again,
+  reading 40 GB to find the same nothing. A disk
   that reads healthy ends that rest, saved too, so a restart never brings
   back a rest the guard had ended. One that kept things only for want of
   the system guard's word ends its rest as soon as the system guard
