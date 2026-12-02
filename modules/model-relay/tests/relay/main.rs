@@ -1389,10 +1389,17 @@ async fn a_request_reset_then_lost_as_it_went_again_goes_direct() {
         2,
         "a request reset wasn't sent once more, or was sent more"
     );
+    // The line names both connections, the one that reset it and the one
+    // it was lost on as it went again, so a reader ties the failure to the
+    // second's own lines.
     let said = relay.said();
     assert!(
-        said.contains("couldn't be carried again, so pi goes directly"),
-        "a request lost as it went again wasn't said as sent direct: {said}"
+        said.contains(
+            "a request sent again from connection 0.0 couldn't be carried again on \
+             connection 0.1, so pi goes directly"
+        ),
+        "a request lost as it went again wasn't said as sent direct, from and on its \
+         connections: {said}"
     );
 }
 
@@ -2811,10 +2818,12 @@ async fn a_connection_that_falls_mid_request_is_a_502_and_no_reset() {
         1,
         "the origin heard a request its connection lost more than once"
     );
+    // The 502's line names the connection it was lost on, so a reader ties
+    // it to what that connection's own lines say ended it.
     let said = relay.said();
     assert!(
-        said.contains("a request couldn't be carried"),
-        "the failure went unsaid: {said}"
+        said.contains("a request on connection 0.0 couldn't be carried, so pi is answered 502"),
+        "the failure went unsaid, or without its connection: {said}"
     );
     assert!(
         !said.contains("the origin reset"),

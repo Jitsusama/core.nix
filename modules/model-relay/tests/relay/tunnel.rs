@@ -171,7 +171,11 @@ async fn a_request_whose_connection_was_reset_twice_goes_direct() {
     );
     let said = relay.said();
     assert!(
-        said.contains("couldn't be carried again, so pi goes directly"),
-        "a request lost as it went again wasn't said as sent direct: {said}"
+        said.contains(
+            "a request sent again from connection 0.0 couldn't be carried again on \
+             connection 0.1, so pi goes directly"
+        ),
+        "a request lost as it went again wasn't said as sent direct, from and on its \
+         connections: {said}"
     );
 }

@@ -2738,14 +2738,21 @@ impl Relay {
             if !alone {
                 self.counts.reset.fetch_add(1, Ordering::Relaxed);
             }
+            let (at, number, _, _) = down;
             eprintln!(
                 "model-relay: a request sent again from connection {was_at}.{was} couldn't be \
-                 carried again, so {then}: {}",
+                 carried again on connection {at}.{number}, so {then}: {}",
                 with_causes(why)
             );
         } else {
+            // The connection is named so a reader can tie the call to what
+            // that connection's own lines say ended it, a goodbye, a reset
+            // or a ping unanswered, rather than guess from what else
+            // happened near it.
+            let (at, number, _, _) = down;
             eprintln!(
-                "model-relay: a request couldn't be carried, so {then}: {}",
+                "model-relay: a request on connection {at}.{number} couldn't be carried, so \
+                 {then}: {}",
                 with_causes(why)
             );
         }
