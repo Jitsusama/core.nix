@@ -116,6 +116,22 @@ mod tests {
         );
     }
 
+    // #703's third round (A): the sprout's left-out lines went to a log
+    // that was stderr's own handle, so a seed's words went out raw.
+    #[test]
+    fn a_log_says_each_whole_line_escaped_and_keeps_a_part_for_its_rest() {
+        use std::io::Write as _;
+        let mut log = super::Log::default();
+        write!(log, "left out ter\u{202e}n\nleft ").expect("a log takes it");
+        assert_eq!(super::said(), ["left out ter\\u{202e}n"], "the whole line");
+        writeln!(log, "out wren").expect("a log takes it");
+        assert_eq!(
+            super::said(),
+            ["left out ter\\u{202e}n", "left out wren"],
+            "the part line once its rest came"
+        );
+    }
+
     /// The crate's sources outside this module, each read as far as its
     /// tests, which begin at a line `mod tests {` alone, as here: a
     /// `mod tests;` or `mod tests_more` names other code and goes on.
