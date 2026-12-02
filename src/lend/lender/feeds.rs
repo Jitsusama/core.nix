@@ -578,7 +578,9 @@ pub fn write(folder: &Path, fed: &[Fed], now: i64) -> Wrote {
 }
 
 /// Writes each of `fed` standing at `now` into `folder` for the readers
-/// of `group`, taking nothing away.
+/// of `group`, taking nothing away: the tests' way to name a group other
+/// than the folder's, which [`Folders::write`] never does.
+#[cfg(test)]
 pub(super) fn write_for(folder: &Path, group: u32, fed: &[Fed], now: i64) -> Wrote {
     let failed: Vec<String> = fed
         .iter()
