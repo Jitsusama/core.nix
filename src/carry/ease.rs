@@ -869,18 +869,15 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     let mut refused = Vec::new();
     let in_cloud = best_alone(&staying, &cloud, loads, now, &mut refused);
     if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
-        let machine = best.machine.clone();
-        return Ok(Taker::refused_by(machine, refused));
+        return Ok(Taker::refused_by(best, refused));
     }
     if !own.is_empty() {
         let decision = placement::decide_as(work, &own, loads, &[], now, weights);
         match decision.placement {
             Placement::Placed { machine, .. } => {
-                let ranks = decision
-                    .judged
-                    .iter()
-                    .find(|one| one.machine == machine)
-                    .map(tier);
+                let judged = decision.judged.iter().find(|one| one.machine == machine);
+                let ranks = judged.map(tier);
+                let standing = judged.and_then(unclear);
                 match &in_cloud {
                     // One of theirs no better than the cloud ground
                     // leaves it to the cloud, which easing is for.
@@ -889,10 +886,18 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
                         return Ok(Taker {
                             machine,
                             passed_over: Some(passed_over(room)),
+                            standing,
                             refused,
                         });
                     }
-                    None => return Ok(Taker::refused_by(machine, refused)),
+                    None => {
+                        return Ok(Taker {
+                            machine,
+                            passed_over: None,
+                            standing,
+                            refused,
+                        });
+                    }
                 }
             }
             // Each machine's own refusal, as each placed alone says its
@@ -910,10 +915,10 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
         }
     }
     if let Some(best) = in_cloud {
-        return Ok(Taker::refused_by(best.machine, refused));
+        return Ok(Taker::refused_by(&best, refused));
     }
     match best_alone(work, &workers, loads, now, &mut refused) {
-        Some(best) => Ok(Taker::refused_by(best.machine, refused)),
+        Some(best) => Ok(Taker::refused_by(&best, refused)),
         None => Err(told(&refused)),
     }
 }
@@ -924,15 +929,19 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
 struct Taker {
     machine: String,
     passed_over: Option<String>,
+    /// How it stands, where placement didn't judge it clear.
+    standing: Option<&'static str>,
     refused: Vec<String>,
 }
 
 impl Taker {
-    /// `machine`, taking a session no cloud ground was passed over for.
-    const fn refused_by(machine: String, refused: Vec<String>) -> Self {
+    /// `best`, as placement judged it, taking a session no cloud ground
+    /// was passed over for.
+    fn refused_by(best: &placement::Judgement, refused: Vec<String>) -> Self {
         Self {
-            machine,
+            machine: best.machine.clone(),
             passed_over: None,
+            standing: unclear(best),
             refused,
         }
     }
@@ -960,14 +969,23 @@ const fn tier(one: &placement::Judgement) -> u8 {
 /// Why `room`, cloud ground that would have taken a session, was passed
 /// over for one of the person's own machines.
 fn passed_over(room: &placement::Judgement) -> String {
-    let why = if room.unheard {
-        "hasn't said its room lately"
-    } else if room.saturated {
-        "has its processors saturated"
-    } else {
-        "is past a limit of its queue's"
-    };
+    let why = unclear(room).unwrap_or("ranks after it");
     format!("{} passed over, as it {why}", room.machine)
+}
+
+/// How `one` stands where placement didn't judge it [`clear`]: over by a
+/// limit its queue says or a taint it declares alike, as placement
+/// counts both.
+const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
+    if one.unheard {
+        Some("hasn't said its room lately")
+    } else if one.saturated {
+        Some("has its processors saturated")
+    } else if one.over {
+        Some("is past one of its limits")
+    } else {
+        None
+    }
 }
 
 /// The best of `machines` to take `work`, each placed by name, alone, and
@@ -1086,10 +1104,11 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     } else {
         format!("; {}", said.join("; "))
     };
-    format!(
-        "{here} over{load}{since} while {} has room{refused}",
-        to.machine
-    )
+    let stands = to.standing.map_or_else(
+        || "has room".to_owned(),
+        |why| format!("takes it though it {why}"),
+    );
+    format!("{here} over{load}{since} while {} {stands}{refused}", to.machine)
 }
 
 /// The most refusals a carry's reason names, the rest only counted.
