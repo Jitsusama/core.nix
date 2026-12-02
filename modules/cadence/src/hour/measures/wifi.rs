@@ -156,10 +156,11 @@ fn minute(entry: &Value) -> Option<Minute> {
 /// reads which radio jammed and when. Each Wi-Fi minute not judged is
 /// counted beside the figure by why: its video mostly unanswered, its line
 /// unread, no video echo sent, or a wifid writing no video figure. An hour
-/// judging fewer than half its Wi-Fi minutes says only those counts; so
-/// does one with the journal unread, no wifid line, as when wired or
-/// asleep or the journal unreadable here, or no Wi-Fi minute. No hour is
-/// held to a target, as no call of Joel's rides the video class.
+/// judging few of its Wi-Fi minutes still shows what those held, beside
+/// how few they were, as no target turns a sliver into a red. One with the
+/// journal unread, no wifid line, as when wired or asleep or the journal
+/// unreadable here, or no Wi-Fi minute says only why. No hour is held to a
+/// target, as no call of Joel's rides the video class.
 #[must_use]
 pub fn video(journal: Option<&str>, zone: &TimeZone) -> Measure {
     let Some(mut tally) = journal.map(tallied) else {
@@ -194,9 +195,6 @@ pub fn video(journal: Option<&str>, zone: &TimeZone) -> Measure {
         tally.wifi,
         tally.left(aside.len())
     );
-    if minutes.len() * 2 < tally.wifi {
-        return unjudged(&format!(": {judged}"));
-    }
     Measure {
         key: KEY.to_owned(),
         class: Class::Apps,

@@ -76,7 +76,7 @@ fn dark(n: i64) -> String {
 }
 
 #[test]
-fn minutes_not_judged_are_counted_by_why_and_too_many_leave_the_hour_unjudged() {
+fn minutes_not_judged_are_counted_by_why_and_a_short_hour_shows_what_it_read() {
     let on = |n: i64, video: Option<&str>| entry(AT + 60 * n, &said_by_wifid(NEAR, video, false));
     let quick = clause("9.0", "0.0");
     let unread = clause("soon", "0.0");
@@ -112,25 +112,28 @@ fn minutes_not_judged_are_counted_by_why_and_too_many_leave_the_hour_unjudged() 
     ]);
     let m = video(Some(&sliver), &TimeZone::UTC);
     assert_eq!(
-        (m.target.is_none(), m.says),
+        (m.target.is_none(), m.says, m.now.to_string()),
         (
             true,
             format!(
-                "{SAYS}: 1 of 4 Wi-Fi minutes judged (2 set aside, their video unanswered; 1 with \
+                "{SAYS}, 1 of 4 Wi-Fi minutes judged (2 set aside, their video unanswered; 1 with \
                  no video echo sent)"
             ),
+            "1".to_owned(),
         ),
-        "an hour judged on under half its minutes was judged"
+        "an hour judged on under half its minutes was judged, or didn't say how few"
     );
     let many: Vec<String> = (0..10)
         .map(|n| if n < 3 { dark(n) } else { on(n, Some(NONE)) })
         .collect();
     let m = video(Some(&journal(&many)), &TimeZone::UTC);
     assert!(
-        m.behind.is_empty()
+        m.target.is_none()
+            && m.now.to_string() == "3"
+            && m.behind.len() == 1
             && m.says
                 .ends_with("3 of 10 Wi-Fi minutes judged (7 set aside, their video unanswered)"),
-        "held minutes in an hour judged on under half its minutes were named: {m:?}"
+        "held minutes in an hour judged on under half its minutes weren't shown and named: {m:?}"
     );
 }
 

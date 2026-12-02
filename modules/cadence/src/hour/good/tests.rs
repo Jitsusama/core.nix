@@ -184,7 +184,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
 /// as `unheld` reads it, so the page's own words are read for one that
 /// once was judged, lest it still give a target the hour dropped.
 #[test]
-fn a_measure_never_judged_is_said_unjudged_on_the_page() {
+fn the_wifis_video_class_is_said_unjudged_on_the_page() {
     let page = sections(PAGE);
     let wifi = page
         .iter()
