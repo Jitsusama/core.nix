@@ -1,16 +1,19 @@
 // Where a look leads, run in Qt's own JavaScript engine, the one the shell
 // runs it in. The `a-look-leads-to-its-cell` check copies
-// modules/quickshell/launcher/Looks.js, and the ForYou.js and Order.js it
-// imports, beside this file and runs
+// modules/quickshell/launcher/Looks.js and LookWants.js, and the ForYou.js,
+// LookForm.js and Order.js they import, beside this file and runs
 // `qml -platform offscreen look-cells.qml`. Each case is a rule of the
 // cell a look's Talk and Go To reach (Looks.js's cellOf and cellFor): the
 // session that left it, the agents daemon's answer for its cell, and the
 // sessions on its quest, and another quest's only as the one that left a
 // look on no quest; an old look naming no cell led by the one its
 // session goes by (cellNamed); when a Go says its session moved on
-// (movedOn); and when a served look is settled once it opened. How For
-// You weighs a look is for-you.qml's.
+// (movedOn); when a served look is settled once it opened; and a look a
+// session raised as its want, as a cloud room's does, read back as a look
+// (LookWants.js). How For You weighs a look is for-you.qml's.
 import QtQuick
+import "ForYou.js" as ForYou
+import "LookWants.js" as LookWants
 import "Looks.js" as Looks
 
 QtObject {
@@ -316,6 +319,59 @@ QtObject {
             [{ gone: "g", why: "w" }, { gone: "g", why: "w" }]);
         expect("no words at all, empty ones rather than a throw",
             Looks.goneWords(undefined, true), { gone: "", why: "" });
+
+        // A look a cloud room's session raised as its want, since no launcher reads the room's
+        // looks folder, read back as a look (LookWants.js), in the words harness look-want.ts
+        // writes it, or by the look its ask carries (harness #2650).
+        const raised = since => ({ address: "f8ba0979", presence: { quest: "QEST-1-ROOMQS",
+            wants: { kind: "approval", id: `approval@${since}`, since: since,
+                said: "Look: Probe 7 Look",
+                asked: "A cloud session put this look on your list.\nIt proves looks reach you."
+                    + "\nOpen: https://example.com/probe-7",
+                ask: { choices: [{ value: "seen", label: "Just See" }] } } } });
+        const room = raised("2026-11-08T13:00:00.000Z");
+        const seen = LookWants.look(room);
+        expect("a room's look from its want's words",
+            [seen.title, seen.target, seen.kind, seen.state, seen.cell, seen.want.address],
+            ["Probe 7 Look", "https://example.com/probe-7", "page", "waiting", "F8BA0979",
+                "F8BA0979"]);
+        expect("what happened and why it matters, never what it opens",
+            [seen.happened, seen.matters, seen.why.includes("Open:")],
+            ["A cloud session put this look on your list.", "It proves looks reach you.", false]);
+        expect("one offering only that it was seen asks nothing, and opening it answers so",
+            [seen.asks, seen.offers, LookWants.openAnswers(seen)],
+            [false, [{ value: "seen", label: "Just See", follows: "" }], "seen"]);
+        expect("its since, its quest, and no file",
+            [seen.since, seen.quest, seen.file],
+            [Date.parse("2026-11-08T13:00:00.000Z"), "QEST-1-ROOMQS", ""]);
+        expect("never blocking the session that raised it, which raising never stops",
+            ForYou.lookThing(seen, [room]).blocks, 0);
+        const chosen = raised("2026-11-08T13:05:00.000Z");
+        chosen.presence.wants.ask = { look: { kind: "pr", title: "Review the Hull",
+            target: "https://github.com/o/r/pull/7" }, choices: [
+            { value: "Keep It", label: "Keep It", description: "It stays." },
+            { value: "Roll It Back", label: "Roll It Back" }] };
+        const picked = LookWants.look(chosen);
+        expect("by the look its ask carries, before its words",
+            [picked.title, picked.target, picked.kind], ["Review the Hull",
+                "https://github.com/o/r/pull/7", "pr"]);
+        expect("one with choices asks them, and opening it answers nothing",
+            [picked.asks, picked.offers.map(one => one.follows), LookWants.openAnswers(picked)],
+            [true, ["It stays.", ""], null]);
+        const asking = (kind, said, asked) => ({ address: "GATE01", presence: {
+            wants: { kind: kind, said: said, asked: asked } } });
+        expect("never a gate's approval, a question, or a look's words opening nothing",
+            [LookWants.look(asking("approval", "May I push?", "Push main?")),
+                LookWants.look(asking("question", "Look: Hull", "Open: https://e.com")),
+                LookWants.look(asking("approval", "Look: Hull", "Open:  ")),
+                LookWants.look({ address: "", presence: room.presence })],
+            [null, null, null, null]);
+        const split = LookWants.looks([chosen, asking("approval", "May I push?", ""), room]);
+        expect("split as a folder's are, the oldest first, naming the sessions they're of",
+            [split.waiting.map(one => one.title), split.reading.map(one => one.title),
+                split.addresses], [["Review the Hull"], ["Probe 7 Look"],
+                ["F8BA0979", "F8BA0979"]]);
+        expect("a want raised again is a look of its own", seen.id !== picked.id, true);
 
         if (failures.length > 0) {
             for (const failure of failures)

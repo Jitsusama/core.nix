@@ -31,6 +31,7 @@ import "ForYouFilter.js" as Filter
 import "Lately.js" as Lately
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
+import "LookWants.js" as LookWants
 import "NowGroups.js" as Groups
 import "Showing.js" as Showing
 import "Order.js" as Order
@@ -1279,6 +1280,14 @@ Provider {
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
+        // One raised as a want has no file to settle: one asking nothing back is answered as
+        // seen, which lowers it, and one with choices waits for one of them.
+        if (one.want !== undefined) {
+            const seen = LookWants.openAnswers(one);
+            if (seen !== null)
+                answerLook(one, { value: seen, label: one.offers[0].label });
+            return true;
+        }
         if (one.state === "waiting" || one.state === "quiet")
             settleLook(one, "opened", waitingSaid("openedHow", {}));
         return true;
@@ -1502,7 +1511,9 @@ Provider {
         answersSent += 1;
         const sent = answersSent;
         const at = Date.now();
-        const told = Looks.answer(one, choice, lookCell(one), at);
+        // One a session raised as its want goes back through that want (wantAnswered).
+        const told = one.want !== undefined ? { address: one.want.address, steer: null }
+            : Looks.answer(one, choice, lookCell(one), at);
         if (told === null) {
             console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
                 + ` address ${Presented.quoted(one.address ?? null)},`
@@ -1513,7 +1524,7 @@ Provider {
         }
         lookAnswers = Object.assign({}, lookAnswers,
             { [one.id]: { label: choice.label, at: at, sent: sent } });
-        Sessions.steer(told.address, told.steer, (put, answer, reached) => {
+        const heard = (put, answer, reached) => {
             const left = Object.assign({}, provider.lookAnswers);
             if (left[one.id]?.sent !== sent)
                 return;
@@ -1541,7 +1552,27 @@ Provider {
                 + ` ${Presented.quoted(told.address)} was ${words[failed]}`);
             left[one.id] = { label: choice.label, at: Date.now(), sent: sent, failed: failed };
             provider.lookAnswers = left;
-        });
+        };
+        if (told.steer === null)
+            wantAnswered(told.address, choice, heard);
+        else
+            Sessions.steer(told.address, told.steer, heard);
+    }
+
+    // The answer to a look a session raised as its want (LookWants.js), given as Needs You
+    // gives one, through the agents daemon, which steers it to the session by its address and
+    // refuses one it no longer asks; `heard(put, answer, reached)` hears it as a steer's is,
+    // one gone unheard as dropped, one refused with the daemon's why.
+    function wantAnswered(address, choice, heard) {
+        const agents = provider.source("agents");
+        if (!agents) {
+            heard(false, null, false);
+            return;
+        }
+        const want = agents.wantOf(address)?.answers?.want ?? "";
+        const fields = want === "" ? { value: choice.value } : { want: want, value: choice.value };
+        agents.answerWant(address, fields, (put, why, unheard) => heard(put,
+            put || unheard ? null : { error: { message: String(why ?? "") } }, true));
     }
 
     // Why an answer the node didn't put failed: never sent, with no node
@@ -1720,7 +1751,8 @@ Provider {
             hue: "action",
             later: true,
             run: () => provider.openLook(one)
-        })], provider.cellActs(one), waits ? [thing(Object.assign({
+        // One raised as a want has no file to clear: it goes as its session lowers it.
+        })], provider.cellActs(one), waits && one.want === undefined ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
             name: Words.name("verb:on:look:clear"),
@@ -2182,7 +2214,13 @@ Provider {
     // tray, in ForYouHolds.qml, so the two say one number (Y2YBTS,
     // 2026-11-09); here it's the same rule over the same sessions, as For
     // You hears them (wantingHeard).
+    // One whose want is a look stands among the looks instead (wantLooks).
     readonly property var sessions: Holding.wanting(wantingHeard)
+        .filter(session => !wantLooks.addresses.includes(String(session.address).toUpperCase()))
+    // The looks sessions raised as their wants, as a cloud room's session does, since no
+    // launcher reads its own looks folder (LookWants.js): listed among the looks, not as
+    // what those sessions ask.
+    readonly property var wantLooks: LookWants.looks(wantingHeard)
     // The sessions wanting Joel, the same list while none of them moved
     // what For You reads (ForYou.js's toldOf), so a session working or
     // stepping, its want the same, weighs, bands and counts nothing again:
@@ -2532,7 +2570,7 @@ Provider {
             thing: provider.itemThing(each),
             cell: () => WaitingOnYou.session(each),
             make: now => provider.item(each, now)
-        })), looks.waiting.map(one => ({
+        })), looks.waiting.concat(wantLooks.waiting).map(one => ({
             kind: "look",
             // Its id, so a link finds where it stands (lookPlace).
             look: one.id,
@@ -2541,7 +2579,7 @@ Provider {
             // Read here so an answer given relists it, saying so.
             answered: provider.lookAnswers[one.id] ?? null,
             make: now => provider.keptLook(one, now)
-        })), looks.reading.map(one => ({
+        })), looks.reading.concat(wantLooks.reading).map(one => ({
             // A look that asks nothing, To Read's, its row a look's as any.
             kind: "read",
             look: one.id,

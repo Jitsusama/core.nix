@@ -214,6 +214,10 @@
   ];
   "launcher/Lately.js" = [ "launcher/Order.js" ];
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
+  "launcher/LookWants.js" = [
+    "launcher/ForYou.js"
+    "launcher/LookForm.js"
+  ];
   "launcher/Looks.js" = [
     "launcher/ForYou.js"
     "launcher/LookForm.js"
@@ -260,6 +264,7 @@
     "launcher/Keeping.js"
     "launcher/Lately.js"
     "launcher/LookForm.js"
+    "launcher/LookWants.js"
     "launcher/Looks.js"
     "launcher/Moment.js"
     "launcher/NeedsYou.js"
