@@ -303,6 +303,8 @@ be read, marked unread and archived.
 | command | a program of ours typed into the shell, by Joel or by an agent, keeping one shape for both | | `docs/commands.md` |
 | answer | what a command writes on stdout, and nothing else does: the records, the value asked for, or the JSON | | stdout |
 | form | how a command's answer is written: text for a person, json or jsonl for a machine | | `--format`, `terminal_kit::Format` |
+| group | of a command, a word that holds other words and, typed bare, prints its help and does nothing, as a part or a noun of `omni` is; the mesh's group is another thing | | |
+| leaf | a word of a command that does something, the last word typed to reach what it does, as an action of `omni` is | | |
 | Google account | the account Joel's mail and calendar are kept in, which the desktop's own program holds | | the `google` program |
 | mail | Joel's messages in his Google account, and the place in Programs holding them | | Gmail |
 | wants you | mail waiting on Joel's answer | | |
