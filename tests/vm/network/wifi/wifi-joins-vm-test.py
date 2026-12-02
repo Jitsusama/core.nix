@@ -105,7 +105,7 @@ def test_and_keeps_the_card_on_it_off_the_frequencies_nix_avoids(machine: BaseMa
 
 def test_wifid_finds_the_inn_wants_a_sign_in_and_where(wifid: Wifid) -> None:
     """The Inn is found to want a sign-in, and where."""
-    wifid.says("Roadside Inn on wlan2 wants a sign-in at http://front-desk.inn/sign-in")
+    wifid.says('"Roadside Inn" on wlan2 wants a sign-in at http://front-desk.inn/sign-in')
 
 
 def test_and_tells_the_shell_which_only_an_account_of_the_machines_may_ask(
@@ -249,7 +249,7 @@ def test_a_network_saved_from_the_launcher_is_laid_over_the_defaults_and_chosen_
 
 def test_and_finds_lantern_reaches_beyond_itself(wifid: Wifid) -> None:
     """And finds Lantern reaches beyond itself."""
-    wifid.says("Lantern on wlan2 reaches beyond itself")
+    wifid.says('"Lantern" on wlan2 reaches beyond itself')
 
 
 @pytest.mark.usefixtures("wifid")
@@ -259,13 +259,13 @@ def test_and_measures_how_well_lanterns_access_point_carries(machine: BaseMachin
     assert len(point) == len("02:00:00:00:00:00"), point
     # wifid says each access point's figures once a minute, so this waits for the next. Its
     # video echoes answered, enough to time, say the video socket opens with no capability
-    # and is heard back, and the gateway's counts say its echoes reach the air marked CS5 and
-    # are answered so.
+    # and is heard back, the gateway's counts that its echoes reach the air marked CS5 and are
+    # answered so, and its CPU wait that it reads its cgroup's pressure under its hardening.
     machine.wait_until_succeeds(
         "journalctl -o cat _PID=$(systemctl show -P MainPID wifid)"
         f" | grep -qE '^wlan2 on {point}: gateway [0-9.]+ ms at p50, [0-9.]+ ms at p95, "
-        "[0-9.]+% of [0-9]+ echoes lost; video [0-9.]+ ms at p95, "
-        "[0-9.]+% of [0-9]+ echoes answered past 1 s, [0-9]+ unanswered; '",
+        "[0-9.]+% of [0-9]+ echoes lost; video [0-9.]+ ms at p95, [0-9.]+% of [0-9]+ echoes "
+        "answered past 1 s, [0-9]+ unanswered; [^;]+; wifid waited on the CPU [0-9.]+ ms'",
         timeout=timedelta(seconds=90),
     )
     for chain, what in [("input", "echo"), ("output", "answer")]:
@@ -330,7 +330,7 @@ def test_and_keeps_the_channel_it_joined_lantern_on_and_nothing_of_where(
 def test_and_asks_lantern_again_as_the_session_it_gave_ends(wifid: Wifid) -> None:
     """And asks Lantern again as the session it gave ends."""
     wifid.says(
-        "Lantern on wlan2 wants a sign-in at https://router.lantern/renew",
+        '"Lantern" on wlan2 wants a sign-in at https://router.lantern/renew',
         timeout=timedelta(seconds=45),
     )
 

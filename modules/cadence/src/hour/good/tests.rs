@@ -71,6 +71,7 @@ const AT_MOST: &[(&str, f64)] = &[
     (measures::load::SLOWED, measures::load::SLOWED_TARGET),
     (measures::load::HELD, measures::load::HELD_TARGET),
     (measures::load::DRIVE, measures::load::DRIVE_TARGET),
+    (measures::wifi::best::KEY, measures::wifi::best::TARGET),
     ("reports-unasked", 0.0),
     ("map-cells", 0.0),
     ("cells-idle", 0.0),

@@ -2113,6 +2113,9 @@ fn minutes_more(left: Duration) -> String {
 /// the cards are given their networks changes nothing in it.
 fn forget_unjoined(store: &Store, state: &watch::Sender<State>, name: &str) {
     if let Err(error) = store.forget(name) {
+        // A network's name is its own words, so it's escaped wherever wifid
+        // logs it, as `Verdict::said` says why.
+        let name = name.escape_debug();
         eprintln!("<4>can't forget {name} again: {error:?}");
     }
     match store.networks() {
@@ -2185,12 +2188,7 @@ async fn check_network(
 
 fn say(link: &Link, verdict: &Verdict) {
     let network = link.ssid.as_deref().unwrap_or("The network");
-    let card = &link.name;
-    match verdict {
-        Verdict::Online => println!("<6>{network} on {card} reaches beyond itself"),
-        Verdict::SignIn { page } => println!("<5>{network} on {card} wants a sign-in at {page}"),
-        Verdict::Limited => println!("<4>{network} on {card} reaches no further"),
-    }
+    println!("{}", verdict.said(network, &link.name));
 }
 
 /// What networkd describes: every Wi-Fi card's link, and whether a cable
@@ -2601,7 +2599,9 @@ impl Wifid<'_> {
             let password = match self.secrets.password(&saved.network).await {
                 Ok(password) => password,
                 Err(error) => {
-                    eprintln!("<4>{name}: can't read its password: {error}");
+                    // A network's name is its own words, so it's quoted
+                    // where it opens a line, as `Verdict::said` says why.
+                    eprintln!("<4>{name:?}: can't read its password: {error}");
                     continue;
                 }
             };
@@ -2610,7 +2610,7 @@ impl Wifid<'_> {
             let mut fields = match supplicant::properties(&saved.network, password, address) {
                 Ok(fields) => fields,
                 Err(unjoinable) => {
-                    eprintln!("<4>{name}: {}", unjoinable.0);
+                    eprintln!("<4>{name:?}: {}", unjoinable.0);
                     continue;
                 }
             };
@@ -2826,6 +2826,7 @@ impl Wifid<'_> {
                 tokio::spawn(async move {
                     let found = look_up(&card, servers, &name).await;
                     if let Err(refused) = &found {
+                        let name = name.escape_debug();
                         eprintln!("<4>can't look {name} up through {card}: {refused:?}");
                     }
                     let _ = done.send(found);
@@ -2953,6 +2954,7 @@ impl Wifid<'_> {
         // Joel's join ends his Leave: wpa_supplicant tries the network
         // he picked, which isn't to be taken off.
         self.leaving.borrow_mut().remove(&card.name);
+        let name = name.escape_debug();
         println!("<6>joining {name} on {}, as asked", card.name);
         Ok((card.name, new, since))
     }
@@ -3050,7 +3052,7 @@ impl Wifid<'_> {
             && let Err(error) = self.store.let_go_of_password(&before)
         {
             let name = &network.name;
-            eprintln!("<4>{name}: can't take away its old password: {error}");
+            eprintln!("<4>{name:?}: can't take away its old password: {error}");
         }
         self.given_everything().await?;
         Ok(new)
@@ -3122,8 +3124,9 @@ impl Wifid<'_> {
         };
         match asked {
             Ok(()) => println!(
-                "<5>{name} looked for networks for {} s with {network} in range; asking it to join",
-                looked.as_secs()
+                "<5>{name} looked for networks for {} s with {} in range; asking it to join",
+                looked.as_secs(),
+                network.escape_debug()
             ),
             Err(error) => eprintln!("<4>{name} wasn't asked to join: {error}"),
         }
@@ -3182,12 +3185,13 @@ impl Wifid<'_> {
         } = &joining;
         match outcome {
             Ok(()) => {
-                println!("<6>joined {name} on {card}");
+                println!("<6>joined {} on {card}", name.escape_debug());
                 self.picked.borrow_mut().insert(card.clone());
                 self.add_card_named(card).await;
             }
             Err(refused) => {
-                println!("<5>{card} couldn't join {name}: {refused:?}");
+                let named = name.escape_debug();
+                println!("<5>{card} couldn't join {named}: {refused:?}");
                 self.picked.borrow_mut().remove(card);
                 // Forgotten from the store and from what Describe reads
                 // before the refusal is said, so whoever asked finds it
@@ -3358,7 +3362,7 @@ impl Wifid<'_> {
             if let Err(error) = self.leave_card(&card).await {
                 unleft.push(format!("{card} didn't leave {name}: {error}"));
             } else {
-                println!("<6>{card} left {name}, as asked");
+                println!("<6>{card} left {}, as asked", name.escape_debug());
             }
         }
         if unleft.is_empty() {

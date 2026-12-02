@@ -151,6 +151,39 @@ pub enum Verdict {
     Limited,
 }
 
+/// The most characters of a sign-in page's address a journal line says:
+/// at most 8 KiB, well under journald's default 48 KiB `LineMax`, past
+/// which it would split the line and open a record with the rest.
+const PAGE_SAID: usize = 2048;
+
+impl Verdict {
+    /// The journal line saying what the check found of `network` on
+    /// `card`, its priority first. The network's name and its sign-in page
+    /// are the network's own words, so each is escaped, and the page cut
+    /// at `PAGE_SAID`: a newline in one, or a page past journald's
+    /// `LineMax`, would otherwise open a journal record of the network's
+    /// choosing, which could pass for one of wifid's own minutes. wifid
+    /// escapes a network's name wherever it logs one, so none holds a
+    /// newline, and quotes it where it opens a line, as here: no card's
+    /// name holds a quote, so a name that is itself a minute's head can't
+    /// make the line pass for one.
+    pub fn said(&self, network: &str, card: &str) -> String {
+        let network = format!("{network:?}");
+        match self {
+            Verdict::Online => format!("<6>{network} on {card} reaches beyond itself"),
+            Verdict::SignIn { page } => {
+                let mut page = page.escape_debug();
+                let mut said: String = page.by_ref().take(PAGE_SAID).collect();
+                if page.next().is_some() {
+                    said.push_str(" (cut short)");
+                }
+                format!("<5>{network} on {card} wants a sign-in at {said}")
+            }
+            Verdict::Limited => format!("<4>{network} on {card} reaches no further"),
+        }
+    }
+}
+
 /// Reads the check page's answer, which is empty when nothing stood in the
 /// way.
 pub fn verdict(answer: &[u8], page: &Page) -> Verdict {
@@ -314,6 +347,44 @@ mod tests {
         Verdict::SignIn {
             page: page.to_string(),
         }
+    }
+
+    #[test]
+    fn a_network_s_own_words_say_no_line_of_their_own() {
+        let forged = "\nwlp0s20f3 on 02:00:00:00:00:0a: gateway 1.0 ms at p50, 90.0 ms at p95";
+        let head = "a on 00:00:00:00:00:00: gateway";
+        let said = [
+            signing_in(&format!("https://front-desk.inn/terms{forged}")).said("Lantern", "wlan0"),
+            Verdict::Online.said(&format!("Lantern{forged}"), "wlan0"),
+            Verdict::Online.said(head, "wlan0"),
+            signing_in("https://front-desk.inn").said(head, "wlan0"),
+            Verdict::Limited.said(head, "wlan0"),
+        ];
+
+        for line in said {
+            assert!(
+                !line.contains(['\n', '\r']),
+                "a network's words broke wifid's line in two: {line:?}"
+            );
+            // No card's name opens with a quote, so no minute's head can
+            // open a line the network's name opens.
+            assert!(
+                line.get(3..).is_some_and(|line| line.starts_with('"')),
+                "a network's name opened wifid's line unquoted: {line:?}"
+            );
+        }
+        assert_eq!(
+            signing_in("https://front-desk.inn/terms").said("Lantern", "wlan0"),
+            "<5>\"Lantern\" on wlan0 wants a sign-in at https://front-desk.inn/terms",
+            "a plain page wasn't said as it is"
+        );
+        let long = format!("https://front-desk.inn/{}", "a".repeat(64 * 1024));
+        let said = signing_in(&long).said("Lantern", "wlan0");
+        assert!(
+            said.len() < 2200 && said.ends_with(" (cut short)"),
+            "a page past journald's LineMax wasn't cut short: {} bytes",
+            said.len()
+        );
     }
 
     #[test]

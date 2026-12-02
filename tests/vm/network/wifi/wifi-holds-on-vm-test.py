@@ -80,7 +80,7 @@ def test_wifid_starting_again_leaves_the_card_on_its_network(
     since = wifid.journal_now()
     machine.succeed("systemctl restart wifid")
     wifid.says(f"{garbled}: stream did not contain valid UTF-8")
-    wifid.says("Roadside Inn on wlan2 wants a sign-in at http://front-desk.inn/sign-in")
+    wifid.says('"Roadside Inn" on wlan2 wants a sign-in at http://front-desk.inn/sign-in')
     wifid.stayed_on(since)
     machine.succeed(f"rm {garbled}")
 
@@ -160,7 +160,7 @@ def test_the_check_asks_the_networks_own_dns_server_while_a_vpns_stand_in(
     machine.succeed("resolvectl dns wlan2 192.0.2.53")
     machine.succeed("resolvectl dns wlan2 | grep -q '192.0.2.53$'")
     machine.succeed("systemctl restart wifid")
-    wifid.says("Roadside Inn on wlan2 wants a sign-in at http://front-desk.inn/sign-in")
+    wifid.says('"Roadside Inn" on wlan2 wants a sign-in at http://front-desk.inn/sign-in')
     # The sign-in window looks names up the same way, through wifid.
     found = wifid.ask("Lookup", {"card": "wlan2", "name": "front-desk.inn"})
     assert found == {"addresses": ["10.43.0.1"]}, found

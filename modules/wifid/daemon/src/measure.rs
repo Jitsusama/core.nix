@@ -440,6 +440,7 @@ pub async fn follow(
     told.tick().await;
     let (now, booted) = reading();
     let mut clocks = Clocks::read(now, booted);
+    let mut cpu_wait = CpuWait::here();
     loop {
         tokio::select! {
             _ = each.tick() => {
@@ -462,6 +463,7 @@ pub async fn follow(
                 let hour = learn::hour_here();
                 let joined = state.borrow().joined();
                 let call = calling.borrow().on(now);
+                let cpu = cpu_wait.minute();
                 keep_with_cards(&mut choosers, &joined, |card| state.borrow().has_card(card));
                 forget_the_forgotten(&mut learned, &state.borrow().saved_names());
                 for on in joined {
@@ -469,7 +471,7 @@ pub async fn follow(
                         continue;
                     };
                     let video = measures.video_of(&on.point, now);
-                    println!("<6>{}", said(&on, &carried, video, call));
+                    println!("<6>{}", said(&on, &carried, video, call, cpu));
                     let around = state.borrow().around(&on.card);
                     learn_from(&mut learned, &on, &carried, &around, (booted.since_boot(), hour));
                     let chooser = chooser_of(&mut choosers, &mut worse, &on, booted);
@@ -890,10 +892,82 @@ pub fn ms(time: Option<Duration>) -> String {
     })
 }
 
+/// How long wifid's own tasks waited on the CPU, read each minute and said
+/// beside its figures, so a gateway slowed by wifid waiting to time its
+/// echoes can be told from one slowed by the air. wifid times each echo
+/// as it sends and as it hears the answer, so its own wait is in every
+/// figure; frames sent again, the air's own sign, read 0.00 in 129 of 132
+/// minutes from 22:24 on 1 Dec 2026, so nothing said which it was. Its own
+/// cgroup's count rather than the machine's: early on 2 Dec some task here
+/// waited on the CPU 39% of the minute while wifid's own waited none.
+struct CpuWait {
+    /// Where the kernel counts wifid's wait, or none where it can't be found.
+    file: Option<std::path::PathBuf>,
+    /// The count at the last reading, in microseconds.
+    last: Option<u64>,
+}
+
+impl CpuWait {
+    /// wifid's own count, read once now so the first minute has a span.
+    fn here() -> Self {
+        // A failed read leaves the wait unread, which every minute's line says.
+        let file = std::fs::read_to_string("/proc/self/cgroup")
+            .ok()
+            .and_then(|text| pressure_file(&text));
+        let mut wait = Self { file, last: None };
+        wait.minute();
+        wait
+    }
+
+    /// How long wifid waited on the CPU since the last reading, or none
+    /// where it's unread now or was then.
+    fn minute(&mut self) -> Option<Duration> {
+        // A failed read leaves this minute's wait unread, which its line says.
+        let total = self
+            .file
+            .as_ref()
+            .and_then(|file| std::fs::read_to_string(file).ok())
+            .and_then(|text| cpu_total(&text));
+        since(&mut self.last, total)
+    }
+}
+
+/// The file counting a cgroup's wait on the CPU, from `/proc/self/cgroup`
+/// as `text`, whose unified line reads `0::/system.slice/wifid.service`.
+fn pressure_file(text: &str) -> Option<std::path::PathBuf> {
+    let path = text.lines().find_map(|line| line.strip_prefix("0::"))?;
+    path.starts_with('/')
+        .then(|| format!("/sys/fs/cgroup{path}/cpu.pressure").into())
+}
+
+/// The microseconds some task waited on the CPU in all, from a pressure
+/// file as `text`: its `some` line's `total`.
+fn cpu_total(text: &str) -> Option<u64> {
+    let some = text.lines().find_map(|line| line.strip_prefix("some "))?;
+    some.split(' ')
+        .find_map(|field| field.strip_prefix("total="))?
+        .parse()
+        .ok()
+}
+
+/// How far `total` moved from `last`, keeping it as the next `last`; none
+/// where either is unread, or where it went back, as a new cgroup's would.
+fn since(last: &mut Option<u64>, total: Option<u64>) -> Option<Duration> {
+    let was = std::mem::replace(last, total);
+    Some(Duration::from_micros(total?.checked_sub(was?)?))
+}
+
 /// An access point's figures, as logged: its gateway's in best effort,
 /// then in video, or that video went unmeasured where no video echo went,
-/// then the rest of what was measured, and whether a call was on.
-fn said(on: &Joined, measured: &Measured, video: Option<Video>, call: bool) -> String {
+/// then the rest of what was measured, how long the CPU kept tasks
+/// waiting, and whether a call was on.
+fn said(
+    on: &Joined,
+    measured: &Measured,
+    video: Option<Video>,
+    call: bool,
+    cpu: Option<Duration>,
+) -> String {
     // That a card's video echoes don't go is said each minute rather than
     // once, hours back.
     let video = video.map_or("; video unmeasured".into(), |video| {
@@ -930,9 +1004,12 @@ fn said(on: &Joined, measured: &Measured, video: Option<Video>, call: bool) -> S
         }
         _ => "frames sent again and lost unknown, uncounted since it joined".into(),
     };
+    let cpu = cpu.map_or("; wifid's wait on the CPU unread".into(), |cpu| {
+        format!("; wifid waited on the CPU {} of the minute", ms(Some(cpu)))
+    });
     format!(
         "{} on {}: gateway {} at p50, {} at p95, {:.1}% of {} echoes lost{video}; \
-         {frames}; signal {signal}{moving}{own}{}",
+         {frames}{cpu}; signal {signal}{moving}{own}{}",
         on.card,
         on.point,
         ms(measured.p50),
@@ -1383,7 +1460,7 @@ pub(crate) mod tests {
             moving: Some(12),
             room: Some(286),
         };
-        let line = said(&joined(DESK), &measured, None, true);
+        let line = said(&joined(DESK), &measured, None, true, None);
         assert!(
             line.ends_with("unread; moving 12 of 286 Mbit/s, during a call"),
             "what it moved, and of what, is why it keeps to a band: {line}"
@@ -1392,7 +1469,7 @@ pub(crate) mod tests {
             room: None,
             ..measured
         };
-        let line = said(&joined(DESK), &unsaid, None, false);
+        let line = said(&joined(DESK), &unsaid, None, false, None);
         let alone = "unread; moving 12 Mbit/s";
         assert!(line.ends_with(alone), "no room: {line}");
     }
@@ -1410,7 +1487,7 @@ pub(crate) mod tests {
             moving: Some(52),
             room: Some(1200),
         };
-        let line = said(&joined(DESK), &downloading, None, false);
+        let line = said(&joined(DESK), &downloading, None, false, None);
         assert!(
             line.ends_with("moving 52 of 1200 Mbit/s, slowed by what it moves"),
             "why it stays is said: {line}"
@@ -1419,7 +1496,7 @@ pub(crate) mod tests {
             moving: Some(9),
             ..downloading
         };
-        let line = said(&joined(DESK), &idle, None, false);
+        let line = said(&joined(DESK), &idle, None, false, None);
         assert!(line.ends_with("moving 9 of 1200 Mbit/s"), "idle: {line}");
     }
 
@@ -1635,15 +1712,21 @@ pub(crate) mod tests {
             room: None,
         };
 
+        let waited = Some(Duration::from_micros(38_900));
         assert_eq!(
-            said(&on, &measured, None, false),
+            said(&on, &measured, None, false, waited),
             "wlan2 on 02:00:00:00:a4:00: gateway 5.1 ms at p50, 15.0 ms at p95, 0.0% of 120 \
              echoes lost; video unmeasured; 1.25 in 100 frames sent again, 0.00 lost; \
-             signal -47 dBm",
+             wifid waited on the CPU 38.9 ms of the minute; signal -47 dBm",
             "one line says all of it, and that video went unmeasured"
         );
         assert!(
-            said(&on, &measured, None, true).ends_with("signal -47 dBm, during a call"),
+            said(&on, &measured, None, false, None)
+                .contains("0.00 lost; wifid's wait on the CPU unread; signal -47 dBm"),
+            "a CPU wait unread wasn't said so"
+        );
+        assert!(
+            said(&on, &measured, None, true, None).ends_with("signal -47 dBm, during a call"),
             "a call on is said, since the card stays put for it"
         );
         let video = Video {
@@ -1652,7 +1735,7 @@ pub(crate) mod tests {
             p95: Some(ms(2400)),
             held: 37.5,
         };
-        let line = said(&on, &measured, Some(video), false);
+        let line = said(&on, &measured, Some(video), false, None);
         assert!(
             line.contains(
                 "gateway 5.1 ms at p50, 15.0 ms at p95, 0.0% of 120 echoes lost; video \
@@ -1667,7 +1750,7 @@ pub(crate) mod tests {
             held: 1.7,
             ..video
         };
-        let line = said(&on, &measured, Some(policed), false);
+        let line = said(&on, &measured, Some(policed), false, None);
         assert!(
             line.contains(
                 "; video 1500.0 ms at p95, 1.7% of 120 echoes answered past 1 s, \
@@ -1681,7 +1764,7 @@ pub(crate) mod tests {
             held: 0.0,
             ..video
         };
-        let line = said(&on, &measured, Some(unanswered), false);
+        let line = said(&on, &measured, Some(unanswered), false, None);
         assert!(
             line.contains(
                 "; video none at p95, 0.0% of 120 echoes answered past 1 s, \
@@ -2071,6 +2154,58 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn wifid_s_wait_on_the_cpu_is_read_from_its_own_cgroup() {
+        assert_eq!(
+            pressure_file("0::/system.slice/wifid.service\n"),
+            Some("/sys/fs/cgroup/system.slice/wifid.service/cpu.pressure".into()),
+            "the unified line names its cgroup"
+        );
+        assert_eq!(
+            pressure_file("1:name=systemd:/x\n0::/system.slice/wifid.service\n"),
+            Some("/sys/fs/cgroup/system.slice/wifid.service/cpu.pressure".into()),
+            "a hybrid's legacy line is passed over"
+        );
+        assert_eq!(
+            pressure_file("1:name=systemd:/x\n"),
+            None,
+            "no unified line"
+        );
+        assert_eq!(pressure_file("0::x\n"), None, "a path not from the root");
+    }
+
+    #[test]
+    fn the_cpu_s_wait_is_the_some_line_s_total() {
+        let pressure = "some avg10=0.00 avg60=0.00 avg300=0.00 total=4300038\n\
+                        full avg10=0.00 avg60=0.00 avg300=0.00 total=12\n";
+        assert_eq!(cpu_total(pressure), Some(4_300_038), "the some line's");
+        let full_first = "full avg10=1.00 avg60=2.00 avg300=3.00 total=12\n\
+                          some avg10=4.00 avg60=5.00 avg300=6.00 total=99\n";
+        assert_eq!(cpu_total(full_first), Some(99), "some, not full");
+        assert_eq!(cpu_total(""), None, "nothing read");
+        assert_eq!(cpu_total("some avg10=1.00 avg60=2.00\n"), None, "no total");
+        assert_eq!(cpu_total("some total=x\n"), None, "a total not a number");
+    }
+
+    #[test]
+    fn a_minute_s_wait_is_what_the_total_moved_since_the_last() {
+        let mut last = None;
+        assert_eq!(since(&mut last, Some(1_000)), None, "no reading before it");
+        assert_eq!(
+            since(&mut last, Some(39_900)),
+            Some(Duration::from_micros(38_900)),
+            "what it moved"
+        );
+        assert_eq!(since(&mut last, Some(10)), None, "a count gone back");
+        assert_eq!(since(&mut last, None), None, "unread now");
+        assert_eq!(since(&mut last, Some(20)), None, "unread before");
+        assert_eq!(
+            since(&mut last, Some(20)),
+            Some(Duration::ZERO),
+            "no wait is a real nought"
+        );
+    }
+
+    #[test]
     fn counts_that_never_moved_since_the_join_are_unknown_not_zero() {
         let start = Instant::now();
         let mut kept = Measures::default();
@@ -2080,7 +2215,7 @@ pub(crate) mod tests {
         kept.counted(DESK, start + Duration::from_secs(60), counts(46_000, 0, 0));
         let measured = kept.of(DESK, start + Duration::from_secs(60));
         let measured = measured.expect("an access point counted on wasn't measured");
-        let line = said(&joined(DESK), &measured, None, false);
+        let line = said(&joined(DESK), &measured, None, false, None);
 
         assert_eq!(
             measured.retried, None,
@@ -2108,7 +2243,7 @@ pub(crate) mod tests {
         );
         let measured = kept.of(DESK, start + Duration::from_secs(60));
         let measured = measured.expect("an access point counted on wasn't measured");
-        let line = said(&joined(DESK), &measured, None, false);
+        let line = said(&joined(DESK), &measured, None, false, None);
 
         assert!(
             near(measured.retried, 0.0),

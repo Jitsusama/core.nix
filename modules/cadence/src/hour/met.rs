@@ -42,6 +42,7 @@ pub fn met(state_home: &Path, now: i64) -> Vec<Measure> {
     calls.extend(relay::hour(now));
     let wifid = wifi::read(now);
     calls.push(wifi::video(wifid.as_deref(), &TimeZone::system()));
+    calls.push(wifi::best::slow(wifid.as_deref(), &TimeZone::system()));
     calls
 }
 

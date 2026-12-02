@@ -146,7 +146,8 @@ impl Moved {
             n => eprintln!("moved {n} saved passwords into wifid's vault"),
         }
         for (name, why) in &self.failed {
-            eprintln!("<4>{name}: can't move its password into wifid's vault: {why}");
+            // The network's own words, quoted, as `Verdict::said` says why.
+            eprintln!("<4>{name:?}: can't move its password into wifid's vault: {why}");
         }
     }
 }

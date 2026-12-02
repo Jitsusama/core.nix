@@ -18,6 +18,8 @@ use serde_json::Value;
 
 use super::{Class, Measure, count, lines};
 
+pub mod best;
+
 /// What the measure is known by from one hour to the next.
 pub const KEY: &str = "wifi-video-held";
 
@@ -116,14 +118,37 @@ fn time(said: &str) -> Option<f64> {
     said.strip_suffix(" ms")?.parse().ok()
 }
 
+/// A minute line's card, its access point and what follows `: gateway `,
+/// where the line opens as wifid writes one: an interface's name, ` on `
+/// and a BSSID. Any other line is none. wifid escapes the text a network
+/// sends wherever it logs it, and cuts a sign-in page short, so none opens
+/// a record with a newline; and it quotes a network's name where it opens
+/// a line, which no card's name holds, so a name that is itself a head
+/// can't pass for one (`Verdict::said`).
+fn headed(message: &str) -> Option<(&str, &str, &str)> {
+    let (card, rest) = message.split_once(" on ")?;
+    let (bssid, rest) = rest.split_once(": gateway ")?;
+    // An interface's name is at most 15 bytes, the kernel's IFNAMSIZ less
+    // its closing nought.
+    let named = (1..=15).contains(&card.len())
+        && card
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b));
+    let octets: Vec<&str> = bssid.split(':').collect();
+    let mac = octets.len() == 6
+        && octets
+            .iter()
+            .all(|o| o.len() == 2 && o.bytes().all(|b| b.is_ascii_hexdigit()));
+    (named && mac).then_some((card, bssid, rest))
+}
+
 /// A minute read from one journal entry: none for any other line, and for
 /// a minute with no video echo sent, whose clause reads `video
 /// unmeasured`, or whose line from an older wifid leaves it out.
 fn minute(entry: &Value) -> Option<Minute> {
     let message = entry["MESSAGE"].as_str()?;
     let micros: i64 = entry["__REALTIME_TIMESTAMP"].as_str()?.parse().ok()?;
-    let (_, rest) = message.split_once(" on ")?;
-    let (bssid, rest) = rest.split_once(": gateway ")?;
+    let (_, bssid, rest) = headed(message)?;
     let (_, best) = rest.split_once(" at p50, ")?;
     let (best, _) = best.split_once(" at p95, ")?;
     let (_, video) = rest.split_once("; video ")?;
@@ -208,15 +233,7 @@ pub fn video(journal: Option<&str>, zone: &TimeZone) -> Measure {
 
 /// The measure unjudged, saying `why`.
 fn unjudged(why: &str) -> Measure {
-    Measure {
-        key: KEY.to_owned(),
-        class: Class::Apps,
-        says: format!("{SAYS}{why}"),
-        now: 0.0,
-        target: None,
-        owner: OWNER.to_owned(),
-        behind: Vec::new(),
-    }
+    Measure::unjudged(KEY, Class::Apps, format!("{SAYS}{why}"), OWNER)
 }
 
 /// What an hour of wifid's journal holds: its lines, those that are a
@@ -263,7 +280,7 @@ fn tallied(journal: &str) -> Tally {
         let Some(message) = entry["MESSAGE"].as_str() else {
             continue;
         };
-        if !message.contains(": gateway ") {
+        if headed(message).is_none() {
             continue;
         }
         tally.wifi += 1;
