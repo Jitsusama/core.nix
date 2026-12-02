@@ -212,14 +212,27 @@ fn text(one: &serde_json::Value, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The address of each session `printed` with no id to read: no cell, as
-/// no pain's session can be found by it, but an address a cell has now,
-/// which its misses stay with, so `renamed` gives it to no other.
+/// Each address a session's presence says it went by, read as they come,
+/// any not words left out.
+fn went_by(one: &serde_json::Value) -> impl Iterator<Item = &str> {
+    one.pointer("/presence/addresses")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+}
+
+/// Each address a session `printed` with no id to read has, or went by: no
+/// cell, as no pain's session can be found by it, but one a cell has now,
+/// or a second that went by it, so `renamed` gives it to no other.
 pub fn unnamed(printed: &str) -> BTreeSet<String> {
     sessions(printed)
         .iter()
         .filter(|one| text(one, "id").is_none())
-        .filter_map(|one| text(one, "address"))
+        .flat_map(|one| {
+            let had = went_by(one).map(str::to_owned);
+            text(one, "address").into_iter().chain(had)
+        })
         .collect()
 }
 
@@ -233,13 +246,7 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
         .filter_map(|one| Some((text(&one, "id")?, text(&one, "address")?, one)))
         .map(|(id, address, one)| {
             let live = text(&one, "state").as_deref() != Some("ended");
-            // Its addresses are read as they come, any not words left out.
-            let before = one
-                .pointer("/presence/addresses")
-                .and_then(serde_json::Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(serde_json::Value::as_str)
+            let before = went_by(&one)
                 .filter(|was| !was.eq_ignore_ascii_case(&address))
                 .map(str::to_owned)
                 .collect();

@@ -794,6 +794,24 @@ fn a_run_moves_a_miss_to_the_address_its_cell_has_now() {
     );
 }
 
+#[test]
+fn a_run_leaves_a_miss_with_an_address_a_session_with_no_id_has() {
+    let (place, misses, _) = a_pain_sent("renamed-idless");
+    let shared = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"DEF456","state":"busy",
+         "presence":{"addresses":["DEF456","ABC123"]}},
+        {"address":"ABC123","state":"idle"},
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    hear(&place.ears(), shared, &mut |_, _| true).expect("a second run");
+    let written = fs::read_to_string(&misses).expect("its miss");
+    let line: Value = serde_json::from_str(written.trim()).expect("one line");
+    assert_eq!(
+        (&line["owner"], &line["owned_before"]),
+        (&json!("ABC123"), &Value::Null),
+        "a run moved a miss off an address a session with no id still has: {written}"
+    );
+}
+
 /// On 26 November an owner said a pain heard at 10:35 was casual words,
 /// not a hurt, and nothing could close it but its aging out.
 #[test]
