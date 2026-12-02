@@ -240,7 +240,8 @@ pub fn run_question(
     body: impl FnOnce(&Context) -> Result<bool, Failure>,
 ) -> Ending {
     let forms: Vec<&str> = help.forms.iter().map(String::as_str).collect();
-    let (ours, theirs, helped) = handing::split(help, args);
+    let cuts = tree::Cuts::typed_in(environment);
+    let (ours, theirs, helped) = handing::split(help, args, cuts);
     let mut context =
         match Context::saying(environment.clone(), ours, &forms, !help.keeps_any_unsaid()) {
             Ok(context) => context,
@@ -254,7 +255,7 @@ pub fn run_question(
         None
     } else {
         asked_for_help(help, &mut context);
-        match tree::walk_formed(help, &context.args, &context.shared.typed_again()) {
+        match tree::walk_formed(help, &context.args, &context.shared.typed_again(), cuts) {
             Ok(walked) => Some(walked),
             Err(failure) => return failed(&context, environment, &failure),
         }

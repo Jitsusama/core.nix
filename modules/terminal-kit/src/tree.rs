@@ -6,13 +6,37 @@
 //! do: a level that takes a name takes the word after it as that name
 //! before any subcommand, so a node called `devices` is still
 //! `eero nodes devices`, and its devices are `eero nodes devices devices`.
+//! A word cut short is read as the one listed subcommand it begins, for
+//! a person at a terminal alone (docs/commands.md, Short Words).
 //!
 //! Long because each way a line can be mistyped, at each depth and beside
 //! a name, has a case here.
 
+use crate::environment::Environment;
 use crate::failure::{Exit, Failure};
 use crate::flags;
 use crate::help::Help;
+
+/// Whether a word cut short is read as the one listed subcommand it
+/// begins, as `ip a` is `ip address`. Only for a person at a terminal:
+/// anywhere else it's refused, naming the whole word, so no script or
+/// agent comes to depend on a cut that a new command can end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Cuts {
+    Read,
+    Refused,
+}
+
+impl Cuts {
+    /// Read where stdin is a terminal, since a person typed the line.
+    pub(crate) fn typed_in(environment: &Environment) -> Self {
+        if environment.stdin {
+            Self::Read
+        } else {
+            Self::Refused
+        }
+    }
+}
 
 /// Where a command's words lead in its tree.
 #[derive(Debug)]
@@ -327,6 +351,73 @@ fn no_command(stray: &Stray<'_>, typed: &[String]) -> Failure {
         .try_this(format!("{} --help", typed.join(" ")))
 }
 
+/// The listed commands of a level that a word begins, in help's order.
+/// An empty word begins none.
+fn begins<'a>(here: &'a Help, word: &str) -> Vec<&'a str> {
+    let mut begun = Vec::new();
+    for name in here.command_names() {
+        if !word.is_empty() && name.starts_with(word) && !begun.contains(&name) {
+            begun.push(name);
+        }
+    }
+    begun
+}
+
+/// The failure for a word cut short that isn't read as a command: one
+/// that begins several, `begun`, each named, or one that begins a single
+/// command where cuts are refused, with the line spelt whole to type.
+/// `typed` is the words that led there, and `unsaid` whether a mark
+/// keeps the word from being said back.
+fn cut_short(stray: &Stray<'_>, begun: &[&str], typed: &[String], unsaid: bool) -> Failure {
+    let word = stray.word();
+    let [whole] = begun else {
+        let both = if begun.len() == 2 { "both " } else { "" };
+        let fits = flags::and(begun);
+        let what = if unsaid {
+            format!("a short word fits {both}{fits}")
+        } else {
+            format!("{word} is short for {both}{fits}")
+        };
+        return Failure::new(Exit::Usage, what)
+            .because("a short word has to fit one command")
+            .try_this(format!("{} --help", typed.join(" ")));
+    };
+    let what = if unsaid {
+        format!("{whole} was cut short")
+    } else {
+        format!("{word} is short for {whole}")
+    };
+    let meant = stray.here.subs.iter().find(|sub| sub.name == *whole);
+    let spelt = (!unsaid && stray.runs_whole(meant))
+        .then(|| spelt_whole(stray))
+        .flatten();
+    Failure::new(Exit::Usage, what)
+        .because("a short word is read only at a terminal, so no script depends on one")
+        .try_this(spelt.unwrap_or_else(|| stray.put_right(typed, &[whole], false)))
+}
+
+/// The line with every word cut short spelt whole, as it would have run
+/// at a terminal, so the line to try is refused for no later cut. None
+/// where the line doesn't walk even there, where it ends on a group
+/// typed bare, which only answers its help, or where words past `--`
+/// are the command's own to read.
+fn spelt_whole(stray: &Stray<'_>) -> Option<String> {
+    if stray.args.iter().any(|word| word == "--") {
+        return None;
+    }
+    let walked = walk_formed(stray.root, stray.args, stray.formed, Cuts::Read).ok()?;
+    if walked.chain.last()?.is_group() && !walked.left {
+        return None;
+    }
+    let quoted = |word: &String| crate::failure::shell_word(word).into_owned();
+    let line: Vec<String> = [stray.root.name.clone()]
+        .into_iter()
+        .chain(walked.words.iter().map(quoted))
+        .chain(stray.formed.iter().cloned())
+        .collect();
+    Some(line.join(" "))
+}
+
 /// The command a refusal names: the words that led to the level, as they
 /// were typed, or the root's name alone where none were.
 fn typed_path(root: &Help, typed: &[String]) -> String {
@@ -385,24 +476,26 @@ fn left_over(stray: &Stray<'_>, path: &str, mut typed: Vec<String>, unsaid: bool
 
 /// Walks the words down the tree from `root`, which has subcommands of
 /// its own. Flags are passed over, and everything from `--` on is the
-/// command's.
+/// command's. A word cut short is refused, since the words a command
+/// walks for itself have been spelt whole by the kit's own walk.
 ///
 /// # Errors
 ///
 /// Asked wrongly, 64, for a word no subcommand at its level answers to,
 /// naming the nearest that does, or for one too many after a level that
-/// takes no more.
+/// takes no more, or for a word cut short.
 pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> {
-    walk_formed(root, args, &[])
+    walk_formed(root, args, &[], Cuts::Refused)
 }
 
 /// As `walk`, for a line whose flags for the answer's form were taken out
 /// before it: `formed` is those, as a line types them, so a line put
-/// right says them back.
+/// right says them back. `cuts` is whether a word cut short is read.
 pub(crate) fn walk_formed<'a>(
     root: &'a Help,
     args: &[String],
     formed: &[String],
+    cuts: Cuts,
 ) -> Result<Walked<'a>, Failure> {
     let mut walked = Walked {
         chain: vec![root],
@@ -462,7 +555,30 @@ pub(crate) fn walk_formed<'a>(
             walked.left = true;
             continue;
         }
-        if let Some(sub) = old.or_else(|| here.subs.iter().find(answers)) {
+        let stray = Stray {
+            root,
+            here,
+            args,
+            at,
+            formed,
+            masked,
+        };
+        // A whole word always wins, so a cut is looked for only where
+        // none answers, and it's read only as a subcommand help lists.
+        // A level that only lists its commands reads them its own way.
+        let whole = old.or_else(|| here.subs.iter().find(answers));
+        let begun = match whole {
+            None if !here.subs.is_empty() => begins(here, word),
+            _ => Vec::new(),
+        };
+        let cut = match begun.as_slice() {
+            [only] => here.subs.iter().find(|sub| sub.listed && sub.name == *only),
+            _ => None,
+        };
+        if begun.len() > 1 || (cut.is_some() && cuts == Cuts::Refused) {
+            return Err(cut_short(&stray, &begun, &typed, unsaid));
+        }
+        if let Some(sub) = whole.or(cut) {
             walked.words[at].clone_from(&sub.name);
             typed.push(sub.name.clone());
             walked.named.push(filled > 0 || old.is_none());
@@ -481,14 +597,6 @@ pub(crate) fn walk_formed<'a>(
             walked.left = true;
             break;
         }
-        let stray = Stray {
-            root,
-            here,
-            args,
-            at,
-            formed,
-            masked,
-        };
         return Err(left_over(&stray, &walked.path(), typed, unsaid));
     }
     Ok(walked)
@@ -725,7 +833,7 @@ mod tests {
         let help = eero();
         let then = |line: &str, formed: &[&str]| {
             let formed: Vec<String> = formed.iter().map(|flag| (*flag).to_owned()).collect();
-            walk_formed(&help, &words(line), &formed)
+            walk_formed(&help, &words(line), &formed, Cuts::Refused)
                 .expect_err("a word is mistyped")
                 .then
         };
@@ -758,7 +866,7 @@ mod tests {
         let help = eero();
         let then = |line: &str, formed: &[&str]| {
             let formed: Vec<String> = formed.iter().map(|flag| (*flag).to_owned()).collect();
-            walk_formed(&help, &words(line), &formed)
+            walk_formed(&help, &words(line), &formed, Cuts::Refused)
                 .expect_err("a word is mistyped")
                 .then
         };
@@ -783,7 +891,7 @@ mod tests {
     fn a_line_put_right_is_never_one_the_command_then_refuses_or_reads_otherwise() {
         let then = |help: &Help, line: &str, formed: &[&str]| {
             let formed: Vec<String> = formed.iter().map(|flag| (*flag).to_owned()).collect();
-            let failure = walk_formed(help, &words(line), &formed);
+            let failure = walk_formed(help, &words(line), &formed, Cuts::Refused);
             failure.expect_err("a word is mistyped").then
         };
         // A group typed bare answers only its help, and refuses --json.
@@ -950,6 +1058,235 @@ mod tests {
             (failure.what.as_str(), failure.then.as_deref()),
             ("no asks command called vualt", Some("asks vault --help")),
             "a word mistyped above a marked level had what followed it said back"
+        );
+    }
+
+    fn fleet() -> Help {
+        let machine = Help::new("machine", "the machines agents run on")
+            .group()
+            .subcommand(Help::new("list", "every machine").option("--all", "stopped ones too"))
+            .subcommand(Help::new("show", "one machine").argument("<name>", "its name"));
+        let solum = Help::new("solum", "the ground it all runs on")
+            .group()
+            .subcommand(machine)
+            .subcommand(Help::new("disk", "disk space").group());
+        Help::new("omni", "one command for everything")
+            .group()
+            .subcommand(Help::new("status", "is anything wrong"))
+            .subcommand(solum)
+            .subcommand(Help::new("show", "what one thing is"))
+            .subcommand(Help::new("shows", "what is on tonight"))
+    }
+
+    /// The words as they're read for a person at a terminal, or what
+    /// refused them.
+    fn read(help: &Help, line: &str) -> Result<Vec<String>, String> {
+        walk_formed(help, &words(line), &[], Cuts::Read)
+            .map(|walked| walked.words)
+            .map_err(|failure| failure.what)
+    }
+
+    #[test]
+    fn a_word_cut_short_is_the_one_listed_command_it_begins() {
+        let help = fleet();
+        assert_eq!(
+            read(&help, "so ma li --all"),
+            Ok(words("solum machine list --all")),
+            "each cut wasn't put as the word it begins"
+        );
+        let walked = walk_formed(&help, &words("so ma sh"), &[], Cuts::Read).expect("three cuts");
+        assert_eq!(walked.path(), "omni solum machine show");
+        let help = eero();
+        assert_eq!(
+            read(&help, "no Study dev"),
+            Ok(words("nodes Study devices")),
+            "a cut after a name wasn't read, or the name was"
+        );
+        assert_eq!(
+            read(&help, "nodes dev"),
+            Ok(words("nodes dev")),
+            "a name was read as a cut"
+        );
+        assert_eq!(
+            read(&help, "dev --since nod"),
+            Ok(words("devices --since nod")),
+            "an option's value was read as a cut"
+        );
+    }
+
+    #[test]
+    fn a_whole_word_always_wins_over_a_cut() {
+        let help = fleet();
+        assert_eq!(
+            read(&help, "show"),
+            Ok(words("show")),
+            "show was taken for a cut of shows"
+        );
+        assert_eq!(read(&help, "shows"), Ok(words("shows")));
+    }
+
+    #[test]
+    fn a_cut_that_fits_several_is_refused_naming_each() {
+        let help = fleet();
+        for cuts in [Cuts::Read, Cuts::Refused] {
+            let failure = walk_formed(&help, &words("sho --all"), &[], cuts).expect_err("two fit");
+            assert_eq!(failure.exit, Exit::Usage);
+            assert_eq!(failure.what, "sho is short for both show and shows");
+            assert_eq!(
+                failure.why.as_deref(),
+                Some("a short word has to fit one command")
+            );
+            assert_eq!(failure.then.as_deref(), Some("omni --help"));
+        }
+        assert_eq!(
+            read(&help, "s"),
+            Err("s is short for status, solum, show and shows".to_owned())
+        );
+        assert_eq!(
+            read(&help, "solum machine s"),
+            Ok(words("solum machine show")),
+            "a word another level holds was counted against the cut"
+        );
+    }
+
+    #[test]
+    fn only_a_word_help_lists_is_cut() {
+        assert_eq!(
+            read(&eero(), "sq on"),
+            Err("no eero command called sq".to_owned()),
+            "an unlisted subcommand was reached by a cut"
+        );
+        assert_eq!(
+            read(&eero(), "devic"),
+            Ok(words("devices")),
+            "a cut that begins a name and its alias wasn't read as the name"
+        );
+        // A level that only lists its commands reads them its own way,
+        // so the kit can't say which one a cut is.
+        let old = Help::new("old", "reads its own words")
+            .command("go", "does it")
+            .command("gone", "what it did");
+        let help = Help::new("thing", "does a thing").subcommand(old);
+        assert_eq!(read(&help, "old g"), Ok(words("old g")));
+        assert_eq!(read(&help, ""), Ok(Vec::new()));
+        let empty = vec![String::new()];
+        let failure = walk_formed(&help, &empty, &[], Cuts::Read).expect_err("no word");
+        assert_eq!(
+            failure.what, "no thing command called ",
+            "an empty word was read as a cut of the only command"
+        );
+    }
+
+    #[test]
+    fn off_a_terminal_a_cut_is_refused_with_the_line_spelt_whole() {
+        let help = fleet();
+        let said = |line: &str, formed: &[&str]| {
+            let formed: Vec<String> = formed.iter().map(|flag| (*flag).to_owned()).collect();
+            let failure = walk_formed(&help, &words(line), &formed, Cuts::Refused);
+            let failure = failure.expect_err("a word is cut short");
+            assert_eq!(failure.exit, Exit::Usage, "{line}");
+            assert_eq!(
+                failure.why.as_deref(),
+                Some("a short word is read only at a terminal, so no script depends on one"),
+                "{line}"
+            );
+            (failure.what, failure.then.unwrap_or_default())
+        };
+        for (line, formed, what, tried) in [
+            // Every cut is spelt, so the line to try is refused for none.
+            (
+                "so ma li --all",
+                &[][..],
+                "so is short for solum",
+                "omni solum machine list --all",
+            ),
+            (
+                "so ma li",
+                &["--json"][..],
+                "so is short for solum",
+                "omni solum machine list --json",
+            ),
+            (
+                "solum ma li",
+                &[][..],
+                "ma is short for machine",
+                "omni solum machine list",
+            ),
+            (
+                "st",
+                &["--help"][..],
+                "st is short for status",
+                "omni status --help",
+            ),
+            // A group typed bare answers only its help.
+            ("so", &[][..], "so is short for solum", "omni solum"),
+            (
+                "so ma",
+                &[][..],
+                "so is short for solum",
+                "omni solum --help",
+            ),
+            // A line that wouldn't run at a terminal either isn't offered.
+            (
+                "so ma lst",
+                &[][..],
+                "so is short for solum",
+                "omni solum --help",
+            ),
+            (
+                "so ma s",
+                &[][..],
+                "so is short for solum",
+                "omni solum machine show",
+            ),
+            (
+                "st -- x",
+                &[][..],
+                "st is short for status",
+                "omni status --help",
+            ),
+        ] {
+            assert_eq!(
+                said(line, formed),
+                (what.to_owned(), tried.to_owned()),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_cut_under_a_mark_is_read_and_never_said_back() {
+        let help = Help::new("asks", "asks for secrets")
+            .subcommand(Help::new("ask", "puts one up").option("--why WORDS", "the reason"))
+            .subcommand(Help::new("show", "shows one").argument("<item>", "the item"))
+            .subcommand(Help::new("shut", "closes one"))
+            .words_unsaid();
+        assert_eq!(read(&help, "sho Hidden"), Ok(words("show Hidden")));
+        let failure = walk(&help, &words("sho Hidden")).expect_err("a cut off a terminal");
+        assert_eq!(
+            (failure.what.as_str(), failure.then.as_deref()),
+            ("show was cut short", Some("asks show --help")),
+            "the cut wasn't named by the word it begins alone"
+        );
+        assert!(
+            !format!("{failure:?}").contains("Hidden"),
+            "a word beside the cut was said back: {failure:?}"
+        );
+        assert_eq!(
+            read(&help, "sh Hidden"),
+            Err("a short word fits both show and shut".to_owned())
+        );
+        // An unmarked level above one says the cut, and none of the
+        // words typed for the marked level it names.
+        let vault = Help::new("vault", "one vault's")
+            .subcommand(Help::new("show", "shows one").argument("<item>", "the item"))
+            .words_unsaid();
+        let help = Help::new("asks", "asks for secrets").subcommand(vault);
+        let failure = walk(&help, &words("va show Hidden")).expect_err("a cut off a terminal");
+        assert_eq!(
+            (failure.what.as_str(), failure.then.as_deref()),
+            ("va is short for vault", Some("asks vault --help")),
+            "a marked level's words were said back after the cut above it"
         );
     }
 
