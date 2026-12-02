@@ -210,14 +210,6 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// Whether planning by these settings would let the names `config`
-    /// keeps go to the daemon's builders: names are kept only when building
-    /// elsewhere, so a plan turning elsewhere off lifts the installed rule
-    /// whatever names it keeps.
-    pub fn lifts_kept(&self, config: &Config) -> bool {
-        config.elsewhere && !config.kept.names.is_empty() && !self.elsewhere
-    }
-
     /// `config` planning by these settings in place of its own, but for
     /// the names it keeps: a name either keeps stays kept, since the build
     /// still runs on the installed daemon's builders, which a commit
@@ -458,6 +450,16 @@ fn fetch_again() -> Vec<Duration> {
 }
 
 impl Config {
+    /// Whether what's built here takes no builders: building elsewhere,
+    /// since what's left is what the builders mustn't have, or keeping
+    /// names, since the daemon's builders mustn't have those either. A
+    /// commit turning elsewhere off while the installed settings keep
+    /// names so builds wholly here, which still gets past builders that
+    /// broke.
+    pub fn builds_here_alone(&self) -> bool {
+        self.elsewhere || !self.kept.names.is_empty()
+    }
+
     /// Reads the config, refusing a field it doesn't know.
     pub fn read(path: &Path) -> Result<Config, String> {
         let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -671,33 +673,28 @@ mod tests {
     }
 
     #[test]
-    fn a_plan_turning_elsewhere_off_lifts_the_installed_kept_rule() {
+    fn a_plan_turning_elsewhere_off_still_builds_kept_names_here_alone() {
         let (_dir, path) = written(&machines_config());
         let mut installed = Config::read(&path).expect("a machine's config reads");
         installed.elsewhere = true;
         installed.kept.names = vec!["secret*".to_owned()];
-        let plan = |elsewhere: bool| -> Plan {
-            serde_json::from_value(serde_json::json!({
-                "elsewhere": elsewhere,
-                "builders": null,
-                "kept": { "names": ["secret*"], "builders": null },
-                "here": null,
-                "batches": null,
-            }))
-            .expect("a plan reads")
-        };
+        let here: Plan = serde_json::from_value(serde_json::json!({
+            "elsewhere": false,
+            "builders": null,
+            "kept": { "names": [], "builders": null },
+            "here": null,
+            "batches": null,
+        }))
+        .expect("a plan building nothing elsewhere reads");
+        let planned = here.clone().over(&installed);
         assert!(
-            plan(false).lifts_kept(&installed),
-            "a plan building nothing elsewhere was taken as keeping the installed names"
-        );
-        assert!(
-            !plan(true).lifts_kept(&installed),
-            "a plan building elsewhere was taken as lifting the installed names"
+            !planned.elsewhere && planned.builds_here_alone(),
+            "a plan turning elsewhere off let the installed kept names reach the daemon's builders"
         );
         installed.kept.names.clear();
         assert!(
-            !plan(false).lifts_kept(&installed),
-            "installed settings keeping no names were taken as lifted"
+            !here.over(&installed).builds_here_alone(),
+            "a plan keeping nothing and building nothing elsewhere took no builders"
         );
     }
 

@@ -50,9 +50,9 @@ pub fn build(
             room(config, batches)?;
             let mut build = system::nix(config);
             build.args(["build", "--no-link"]);
-            // Building elsewhere, what's left is built here with no
-            // builders, as the system's own build after it is.
-            if config.elsewhere {
+            // Building elsewhere or keeping names, what's left is built
+            // here with no builders, as the system's own build after it is.
+            if config.builds_here_alone() {
                 build.args(["--builders", ""]);
             }
             let what = format!("building batch {} of {count} here", at + 1);

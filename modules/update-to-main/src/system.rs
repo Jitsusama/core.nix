@@ -57,7 +57,7 @@ pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<Pa
         .args(overrides);
     // What's left is built here with no builders, so a piece built from a
     // kept one can't go to the daemon's.
-    if config.elsewhere {
+    if config.builds_here_alone() {
         nix.args(["--builders", ""]);
     }
     let started = Instant::now();
@@ -110,16 +110,6 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
         eprintln!(
             "planning by the installed build settings, as the commit's builders name {file}, \
              which isn't here yet"
-        );
-        return installed.clone();
-    }
-    // Half-applying a plan is harder to judge than the installed settings,
-    // which build today; once the commit is installed its own plan holds.
-    if read.as_ref().is_ok_and(|plan| plan.lifts_kept(installed)) {
-        eprintln!(
-            "planning by the installed build settings, as the commit's build nothing \
-             elsewhere, which would send the names the installed ones keep to the \
-             daemon's builders"
         );
         return installed.clone();
     }

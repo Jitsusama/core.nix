@@ -6698,6 +6698,35 @@ fn a_commit_that_stops_building_elsewhere_sends_nothing_away() {
 }
 
 #[test]
+fn a_commit_that_stops_building_elsewhere_still_keeps_the_installed_names_off_builders() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed-broken".to_owned());
+    world.config.kept.names = vec!["secret*".to_owned()];
+    fs::write(
+        world.root.join("plan"),
+        "{\"elsewhere\": false, \"builders\": null, \"kept\": {\"names\": [], \
+         \"builders\": null}, \"here\": null, \"batches\": null}",
+    )
+    .unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    // It still gets past installed builders that broke, building here.
+    assert_eq!(world.update().1, done(&head));
+    assert_eq!(
+        world.read("away"),
+        "",
+        "a commit that builds nothing elsewhere was sent to the installed builders"
+    );
+    let last = world.read("last-build");
+    assert!(
+        last.contains("--builders  "),
+        "the installed kept names could reach the daemon's builders: {last}"
+    );
+}
+
+#[test]
 fn a_commit_naming_builders_in_a_store_file_not_built_yet_is_built_where_the_installed_ones_say() {
     let mut world = World::new();
     world.config.output = "machines.m.config.system.build.toplevel".to_owned();
