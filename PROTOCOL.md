@@ -2837,7 +2837,8 @@ fence runs it as that account. So a folder such a start names from
 home, as `src/reef`, is found under that account's home as
 `/etc/passwd` gives it, where the checkouts it works in are, not the
 node's own, which is closed to it; with no home recorded, the node's
-own is used. One within that launcher is refused
+own is used. An agent's `"Run"` still finds its folder under the
+node's home. A start within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
 it, by its owner's bits where the account owns it, by its group's

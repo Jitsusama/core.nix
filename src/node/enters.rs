@@ -326,6 +326,24 @@ mod tests {
     }
 
     #[test]
+    fn an_accounts_home_is_the_one_its_record_gives() {
+        let accounts = "kestrel:x:1000:100::/home/kestrel:/bin/sh\n\
+                        worker:x:1001:1001:a worker:/home/worker:/bin/sh\n\
+                        homeless:x:1002:1002:::/bin/sh\n";
+        assert_eq!(
+            home_in(1001, accounts),
+            Some(PathBuf::from("/home/worker")),
+            "its sixth field, past its comment"
+        );
+        assert_eq!(home_in(1002, accounts), None, "none where it names none");
+        assert_eq!(
+            home_in(1003, accounts),
+            None,
+            "nor for an account unrecorded"
+        );
+    }
+
+    #[test]
     fn a_real_folder_is_judged_as_the_kernel_would() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let closed = dir.path().join("closed");
