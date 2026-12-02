@@ -332,7 +332,10 @@ fn words_mycelium_itself_refuses_are_marked_errors_in_the_journal() {
 // newline in that drew a line the journal read as one of its own.
 #[test]
 fn a_failure_says_a_newline_it_quotes_within_its_one_line() {
-    let said = journal_said(&["placements", "--replay", "/nowhere/w\nren"], 1);
+    let said = journal_said(
+        &["--realm", "work", "placements", "--replay", "/nowhere/w\nren"],
+        1,
+    );
     assert_eq!(said.lines().count(), 1, "one line: {said:?}");
     assert!(
         said.starts_with("<3>mycelium: /nowhere/w\\nren: "),
