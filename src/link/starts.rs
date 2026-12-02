@@ -17,7 +17,6 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::client::Client;
 use crate::hold::end::Asker;
-use crate::hold::start::Kit;
 use crate::lend::{Lend, Lent};
 use crate::link::dial::{Dial, Ssh};
 use crate::placement::Need;
@@ -76,26 +75,16 @@ pub struct Starting {
     /// None for a link another machine dialled, which watches it over the
     /// node's socket instead.
     pub health: Option<crate::own_health::Told>,
-    /// Where this machine's facts are measured from, as its node
-    /// measures them, what its configuration declares and how busy its
-    /// processors are among them, so the link says the machine its node
-    /// does. None for a link another machine dialled, which runs apart from
-    /// the node and asks it for this machine's facts instead, so it can't
-    /// be told other sources.
+    /// Where this machine's facts are measured from, for a link with no
+    /// node behind it, as a test's is, which says what these sources say
+    /// and nothing a node folds in. None for a link a node keeps, which
+    /// says its `measure`, and for one another machine dialled, which runs
+    /// apart from the node and asks it for this machine's facts instead.
     pub sources: Option<crate::facts::Sources>,
-    /// The realm's kit as the node was given it, which the link names in
-    /// this machine's facts beside what it declares; read only with
-    /// `sources`, since a dialled link asks the node for both.
-    pub kit: Option<Kit>,
-    /// The node's judgement of whether this machine's processors are
-    /// saturated, which the link says in this machine's room as the node
-    /// does, so every machine hears the one verdict; read only with
-    /// `sources`, since a dialled link asks the node for its room.
-    pub saturation: Option<Arc<crate::placement::Saturation>>,
-    /// This machine as the node keeping the link measures it, which the
-    /// link says in place of measuring from `sources`, so what the node
-    /// folds in, such as whether it fences held starts, reaches the realm
-    /// as the node says it. None for a link no node keeps.
+    /// This machine as the node keeping the link measures it, each fact the
+    /// node folds in among them (its kit, its band's verdict, whether it
+    /// fences held starts), so every machine hears the machine its node
+    /// says. None for a link no node keeps.
     pub measure: Option<Measure>,
     /// What this machine lends the other, by which the link's end answers
     /// each lend it asks; none for a machine lending nothing, which

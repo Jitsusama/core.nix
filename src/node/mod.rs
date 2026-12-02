@@ -7021,9 +7021,9 @@ impl<S: Store> Shared<S> {
             steers: self.steers.clone(),
             parked: self.parked.clone(),
             health: Some(self.health.subscribe()),
-            sources: Some(self.sources()),
-            kit: self.given_kit().cloned(),
-            saturation: Some(self.saturation.clone()),
+            // It says this machine as the node measures it, so it is
+            // given no sources of its own.
+            sources: None,
             measure: Some({
                 let node = self.clone();
                 Arc::new(move || node.measure())
@@ -14606,8 +14606,6 @@ mod tests {
                     parked: steers.with_file_name("parked"),
                     steers,
                     health: None,
-                    kit: None,
-                    saturation: None,
                     measure: None,
                     lender: None,
                     gates: None,
@@ -14959,8 +14957,6 @@ mod tests {
             parked: dir.join("parked"),
             health: None,
             sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -15334,8 +15330,6 @@ mod tests {
             parked: dir.path().join("parked"),
             health: None,
             sources: Some(facts::Sources::declaring(dir.path().join("declared.json"))),
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -34813,8 +34807,6 @@ esac
             parked: dir.join("parked"),
             health: None,
             sources: None,
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -37838,77 +37830,105 @@ esac
         );
     }
 
+    // #698's round (A): a link the node keeps says its machine as the node
+    // measures it, so the verdict in its room is the node's band's, pinned
+    // here through the link's measure rather than a band of the link's own.
     #[tokio::test]
-    async fn the_links_a_node_keeps_hold_its_machine_saturated_as_it_does() {
-        let (to_dial, _) = mpsc::unbounded_channel();
-        let membership = Realm {
-            name: "work".to_owned(),
-            machine: "skiff".to_owned(),
+    async fn the_links_a_node_keeps_say_its_bands_verdict_in_the_room_it_measures() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Its host tells it a room, at a pressure each reading sets and
+        // mostly with no verdict, as a host older than the band does, so
+        // the room it measures is known here.
+        let host_says = dir.path().join("osprey.json");
+        let declared = dir.path().join("declared.json");
+        fs::write(
+            &declared,
+            json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let telling = |cpu: f64, saturated: Option<bool>| {
+            let now = jiff::Timestamp::now();
+            let room = room::Room {
+                said_at: now.to_string(),
+                memory_available: 8 << 30,
+                pressure: room::Pressure {
+                    cpu,
+                    memory: 0.0,
+                    io: 0.0,
+                },
+                takes: room::Takes {
+                    builds: 1,
+                    vm_tests: 1,
+                },
+                over: Some(Vec::new()),
+                saturated,
+                cpu_minute: None,
+                memory_full_minute: None,
+                io_full_minute: None,
+            };
+            let said = within::Said {
+                at: now,
+                power: None,
+                room: Some(room),
+            };
+            within::tell(&host_says, &said).expect("told");
         };
-        let (shared, _) = Shared::of(
-            Memory::default(),
-            (membership.hello(), "/nowhere/node".into()),
-            bare("/nowhere/steer".into(), None),
-            to_dial,
-        );
-        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
-        let dial = shared.book_for(&made_by("/nowhere/lend", "kestrel", later));
-        // What the node shares is cloned into each task that says its
-        // verdict, so the start is taken from a clone: one band must hold
-        // across them.
-        let kept = shared.clone().starting(&dial, Path::new("/nowhere/node"));
-        // The node's band saturates only after the link is given its start,
-        // so a band copied at the start is caught as well as a fresh one.
-        assert!(
-            shared.saturation.judge(placement::SATURATES_AT + 5.0),
-            "the node's own measure saturates its machine"
-        );
-        let band = kept
-            .saturation
-            .expect("a link the node keeps is given a band");
-        let inside = f64::midpoint(placement::UNSATURATES_UNDER, placement::SATURATES_AT);
-        assert!(
-            band.judge(inside),
-            "and the link holds it saturated still inside the band, as the node's own \
-             band does, rather than judging afresh by a band of its own"
-        );
-    }
-
-    // #624's round (F7, F10, F11): a link the node keeps measured its
-    // machine from where the account keeps each fact, the builder's load
-    // among them, rather than as its node does, so a test's node said one
-    // machine and its links said another, judged by the builder.
-    #[tokio::test]
-    async fn the_links_a_node_keeps_measure_its_machine_as_it_does() {
-        for counts_busy in [false, true] {
+        // The verdict a link kept by a fresh node says, its measure taken
+        // from a clone of the node, as each task saying it is given one,
+        // so one band must hold across them.
+        let kept = || {
             let (to_dial, _) = mpsc::unbounded_channel();
-            let membership = Realm {
+            let skiff = Realm {
                 name: "work".to_owned(),
                 machine: "skiff".to_owned(),
             };
             let given = Given {
-                counts_busy,
+                declared: declared.clone(),
                 ..bare("/nowhere/steer".into(), None)
             };
             let (shared, _) = Shared::of(
                 Memory::default(),
-                (membership.hello(), "/nowhere/node".into()),
+                (skiff.hello(), "/nowhere/node".into()),
                 given,
                 to_dial,
             );
             let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
             let dial = shared.book_for(&made_by("/nowhere/lend", "kestrel", later));
-            let kept = shared
+            let measure = shared
+                .clone()
                 .starting(&dial, Path::new("/nowhere/node"))
-                .sources
-                .expect("a link the node keeps measures its machine");
-            let own = shared.sources();
-            assert_eq!(
-                (kept.busy, kept.procs, kept.taken, kept.declared),
-                (counts_busy, own.procs, own.taken, own.declared),
-                "its link reads each of its node's own, counting load as it's told"
-            );
-        }
+                .measure
+                .expect("a link the node keeps is given its measure");
+            move || measure().room.and_then(|room| room.saturated)
+        };
+
+        telling(placement::SATURATES_AT + 5.0, None);
+        let said = kept();
+        assert_eq!(said(), Some(true), "a link its node keeps says its verdict");
+        telling(
+            f64::midpoint(placement::UNSATURATES_UNDER, placement::SATURATES_AT),
+            None,
+        );
+        assert_eq!(
+            said(),
+            Some(true),
+            "inside the band, the link holds the verdict the band last judged"
+        );
+        assert_eq!(
+            kept()(),
+            Some(false),
+            "and a band that never saturated holds it free there"
+        );
+        telling(placement::SATURATES_AT + 5.0, Some(false));
+        assert_eq!(
+            said(),
+            Some(false),
+            "a host that says its own verdict is heard, not the band's"
+        );
     }
 
     // #679's round (-000025 C): a link the node keeps measured its machine

@@ -1033,17 +1033,15 @@ async fn asked_of(
 /// which says only facts.
 fn declared_of(starting: Option<&Starting>) -> Declaring {
     match starting {
-        None => Declaring::Sources(Box::new(facts::Sources::here()), None, None),
+        None => Declaring::Sources(Box::new(facts::Sources::here())),
         Some(Starting {
             measure: Some(measure),
             ..
         }) => Declaring::Measured(measure.clone()),
         Some(Starting {
             sources: Some(sources),
-            kit,
-            saturation,
             ..
-        }) => Declaring::Sources(Box::new(sources.clone()), kit.clone(), saturation.clone()),
+        }) => Declaring::Sources(Box::new(sources.clone())),
         Some(Starting {
             sources: None,
             node,
@@ -1082,14 +1080,9 @@ async fn measured_by(node: &std::path::Path) -> Option<Machine> {
 
 /// Where an end of a link measures its machine and what it declares.
 enum Declaring {
-    /// Measured here from these sources, with the realm's kit as the node
-    /// was given it, if it was given one, and the node's judgement of
-    /// saturation, if a node keeps the link.
-    Sources(
-        Box<facts::Sources>,
-        Option<hold::start::Kit>,
-        Option<Arc<crate::placement::Saturation>>,
-    ),
+    /// Measured here from these sources alone, as a link with no node
+    /// behind it is.
+    Sources(Box<facts::Sources>),
     /// As the node keeping the link measures it, each fact it folds in
     /// among them.
     Measured(starts::Measure),
@@ -3302,10 +3295,8 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         let (here, realm) = (self.here.clone(), self.realm.clone());
-        let (sources, kit, saturation) = match &self.declared {
-            Declaring::Sources(sources, kit, saturation) => {
-                ((**sources).clone(), kit.clone(), saturation.clone())
-            }
+        let sources = match &self.declared {
+            Declaring::Sources(sources) => (**sources).clone(),
             Declaring::Measured(measure) => {
                 let measure = measure.clone();
                 let mut machine = tokio::task::spawn_blocking(move || measure())
@@ -3325,14 +3316,10 @@ impl<S: Store> End<S> {
                 }
                 // Nothing the account's files declare is said for it:
                 // anything running as the account could have written them.
-                None => (
-                    facts::Sources {
-                        declared: None,
-                        ..facts::Sources::here()
-                    },
-                    None,
-                    None,
-                ),
+                None => facts::Sources {
+                    declared: None,
+                    ..facts::Sources::here()
+                },
             },
         };
         // A file read here answers at once, so a machine whose file declares
@@ -3342,10 +3329,6 @@ impl<S: Store> End<S> {
         let machine = tokio::task::spawn_blocking(move || {
             let mut machine = facts::measure_in(&here, &realm, &sources);
             machine.declares_nothing = read_its_file && machine.declared.is_none();
-            if let Some(band) = &saturation {
-                band.say(machine.room.as_mut());
-            }
-            machine.kit = kit.as_ref().and_then(hold::start::Kit::said);
             machine
         })
         .await
@@ -6964,8 +6947,6 @@ mod tests {
             parked: dir.path().join("parked"),
             health: Some(slot.subscribe()),
             sources: Some(facts::Sources::declaring(dir.path().join("declared.json"))),
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -6996,215 +6977,6 @@ mod tests {
             store.machines()[0].health.as_ref() == Some(&health)
         })
         .await;
-    }
-
-    #[tokio::test]
-    async fn a_kept_end_names_the_realms_kit_its_node_was_given() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let kit = dir.path().join("kit");
-        std::fs::create_dir_all(kit.join("bin")).expect("the kit's bin is made");
-        std::fs::write(kit.join("bin/gcloud"), "").expect("the kit holds gcloud");
-        let carried = kit_heard(dir.path(), hold::start::Kit::Carried(kit.clone())).await;
-        assert_eq!(
-            carried.tools,
-            ["gcloud"],
-            "its tools, where its node carries it"
-        );
-        let why = "its bin may be written by others".to_owned();
-        let refused = kit_heard(
-            dir.path(),
-            hold::start::Kit::Refused {
-                given: kit.clone(),
-                why: why.clone(),
-            },
-        )
-        .await;
-        assert_eq!(
-            refused,
-            facts::Kit {
-                path: kit.display().to_string(),
-                tools: Vec::new(),
-                refused: Some(why),
-            },
-            "and none, with why, where its node refused it"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_kept_end_says_its_nodes_verdict_in_the_room_it_measures() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        // Its host tells it a room, at a pressure each reading sets and
-        // mostly with no verdict, as a host older than the band does, so
-        // the room it measures is known here.
-        let host_says = dir.path().join("osprey.json");
-        std::fs::write(
-            dir.path().join("declared.json"),
-            serde_json::json!({
-                "reach": [], "outlives": [], "costs_money": false, "taints": [],
-                "within": {"machine": "osprey", "file": host_says}
-            })
-            .to_string(),
-        )
-        .expect("declared");
-        let telling = |cpu: f64, saturated: Option<bool>| {
-            let now = jiff::Timestamp::now();
-            let room = crate::room::Room {
-                said_at: now.to_string(),
-                memory_available: 8 << 30,
-                pressure: crate::room::Pressure {
-                    cpu,
-                    memory: 0.0,
-                    io: 0.0,
-                },
-                takes: crate::room::Takes {
-                    builds: 1,
-                    vm_tests: 1,
-                },
-                over: Some(Vec::new()),
-                saturated,
-                cpu_minute: None,
-                memory_full_minute: None,
-                io_full_minute: None,
-            };
-            let said = crate::within::Said {
-                at: now,
-                power: None,
-                room: Some(room),
-            };
-            crate::within::tell(&host_says, &said).expect("told");
-        };
-        telling(crate::placement::SATURATES_AT + 5.0, None);
-        let band = Arc::new(crate::placement::Saturation::default());
-        assert_eq!(
-            saturated_heard(dir.path(), Some(band.clone())).await,
-            Some(true),
-            "a link its node keeps says the node's verdict"
-        );
-        assert_eq!(
-            saturated_heard(dir.path(), None).await,
-            None,
-            "where it holds no band, it says none"
-        );
-        telling(
-            f64::midpoint(
-                crate::placement::UNSATURATES_UNDER,
-                crate::placement::SATURATES_AT,
-            ),
-            None,
-        );
-        assert_eq!(
-            saturated_heard(dir.path(), Some(band.clone())).await,
-            Some(true),
-            "inside the band, the link holds the verdict the band last judged"
-        );
-        assert_eq!(
-            saturated_heard(
-                dir.path(),
-                Some(Arc::new(crate::placement::Saturation::default()))
-            )
-            .await,
-            Some(false),
-            "and a band that never saturated holds it free there"
-        );
-        telling(crate::placement::SATURATES_AT + 5.0, Some(false));
-        assert_eq!(
-            saturated_heard(dir.path(), Some(band)).await,
-            Some(false),
-            "a host that says its own verdict is heard, not the band's"
-        );
-    }
-
-    /// The verdict skiff hears in kestrel's room over a link kestrel keeps,
-    /// holding `saturation`.
-    async fn saturated_heard(
-        dir: &std::path::Path,
-        saturation: Option<Arc<crate::placement::Saturation>>,
-    ) -> Option<bool> {
-        let skiff = Memory::default();
-        let kestrel = Memory::default();
-        let (near, far) = tokio::io::duplex(1 << 16);
-        let _near = end(&skiff, "skiff", near);
-        let starting = Starting {
-            node: dir.join("node.sock"),
-            held: dir.join("held"),
-            asking: None,
-            steers: dir.join("steer"),
-            parked: dir.join("parked"),
-            health: None,
-            sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
-            kit: None,
-            saturation,
-            measure: None,
-            lender: None,
-            gates: None,
-        };
-        let (reading, writing) = tokio::io::split(far);
-        let kestrel_end = kestrel.clone();
-        let _far = tokio::spawn(async move {
-            run(
-                kestrel_end,
-                &realm("kestrel"),
-                connection(reading, writing),
-                None,
-                Some(starting),
-            )
-            .await
-            .map(|_| ())
-        });
-
-        until(&skiff, |store| {
-            store
-                .machines()
-                .first()
-                .is_some_and(|kestrel| kestrel.room.is_some())
-        })
-        .await;
-        skiff.machines()[0].room.as_ref().expect("a room").saturated
-    }
-
-    /// The kit skiff hears of kestrel over a link kestrel keeps, its node
-    /// having taken `kit` as it did.
-    async fn kit_heard(dir: &std::path::Path, kit: hold::start::Kit) -> facts::Kit {
-        let skiff = Memory::default();
-        let kestrel = Memory::default();
-        let (near, far) = tokio::io::duplex(1 << 16);
-        let _near = end(&skiff, "skiff", near);
-        let starting = Starting {
-            node: dir.join("node.sock"),
-            held: dir.join("held"),
-            asking: None,
-            steers: dir.join("steer"),
-            parked: dir.join("parked"),
-            health: None,
-            sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
-            kit: Some(kit),
-            saturation: None,
-            measure: None,
-            lender: None,
-            gates: None,
-        };
-        let (reading, writing) = tokio::io::split(far);
-        let kestrel_end = kestrel.clone();
-        let _far = tokio::spawn(async move {
-            run(
-                kestrel_end,
-                &realm("kestrel"),
-                connection(reading, writing),
-                None,
-                Some(starting),
-            )
-            .await
-            .map(|_| ())
-        });
-
-        until(&skiff, |store| {
-            store
-                .machines()
-                .first()
-                .is_some_and(|kestrel| kestrel.kit.is_some())
-        })
-        .await;
-        skiff.machines()[0].kit.clone().expect("a kit is heard")
     }
 
     #[tokio::test]
@@ -7417,8 +7189,6 @@ mod tests {
             parked: dir.join("parked"),
             health: None,
             sources: None,
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -7867,8 +7637,6 @@ mod tests {
             parked: dir.join("parked"),
             health: None,
             sources: None,
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -8634,8 +8402,6 @@ mod tests {
             parked: dir.path().join("parked"),
             health: None,
             sources: None,
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -8714,8 +8480,6 @@ mod tests {
             parked: dir.path().join("parked"),
             health: None,
             sources: None,
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -8904,8 +8668,6 @@ mod tests {
             parked: dir.path().join("parked"),
             health: None,
             sources: None,
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -9645,8 +9407,6 @@ mod tests {
             parked: dir.path().join("parked"),
             health: None,
             sources: Some(facts::Sources::declaring(declared)),
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
@@ -11131,8 +10891,6 @@ mod tests {
             parked: dir.join("parked"),
             health: None,
             sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
-            kit: None,
-            saturation: None,
             measure: None,
             lender: None,
             gates: None,
