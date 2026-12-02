@@ -70,7 +70,10 @@ fn put_up_saying(
         "tree": tree.to_str().unwrap(), "given": "GIVEN", "minutes": 1,
     });
     if let Some(machine) = from {
+        // An ask from another machine names no tree: one that did would
+        // be no ask.
         ask["from"] = json!(machine);
+        ask.as_object_mut().unwrap().remove("tree");
     }
     let aside = asks.join(format!(".{id}.writing"));
     std::fs::write(&aside, ask.to_string()).unwrap();

@@ -32,8 +32,10 @@ fn folder(runtime: &Path, id: &str) -> PathBuf {
 /// Where it can't be made.
 pub(super) fn made(runtime: &Path, id: &str) -> std::io::Result<PathBuf> {
     let folder = folder(runtime, id);
-    // An id is random, so one already there is a daemon's that stopped
-    // as its command ran, and holds what that left.
+    // An id is random, so a folder is met again only where an ask is
+    // put up twice under one id, and what the first left is cleared. A
+    // daemon that stopped as a command ran leaves that ask's folder
+    // until the runtime folder itself goes, when the session ends.
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::DirBuilder::new()
         .recursive(true)

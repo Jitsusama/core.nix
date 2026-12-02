@@ -7,8 +7,10 @@
 //!
 //! An ask may say it was asked on another machine, by that machine's
 //! name. Such an ask has no tree here: its command runs kept from this
-//! machine's home, which is the releaser's to do, so whatever tree its
-//! file names is dropped as it's read.
+//! machine's home, which is the releaser's to do. One that names a tree
+//! all the same is no ask, so none is ever written that a releaser from
+//! before such asks, which reads every ask as asked here, would run in
+//! the tree it names: that releaser refuses an ask with no tree.
 
 use serde_json::{Value, json};
 
@@ -142,9 +144,10 @@ impl Ask {
             Value::String(machine) if names_a_machine(machine) => Some(machine.clone()),
             _ => return Err("a from that names no machine".to_owned()),
         };
-        // An ask from another machine has no tree here, whatever it says.
+        // An ask from another machine names no tree here.
         let tree = match from {
-            Some(_) => String::new(),
+            Some(_) if said["tree"].is_null() => String::new(),
+            Some(_) => return Err("a tree named by an ask from another machine".to_owned()),
             None => text_of("tree")?,
         };
         Ok(Ask {
@@ -275,17 +278,18 @@ mod tests {
     fn an_ask_from_another_machine_names_it_and_has_no_tree_here() {
         let mut elsewhere = said();
         elsewhere["from"] = json!("room-8.example");
+        // One naming a tree is what a releaser from before such asks
+        // would run there, so it is no ask at all.
+        assert_eq!(
+            Ask::read(ID, &elsewhere.to_string()).err().as_deref(),
+            Some("a tree named by an ask from another machine")
+        );
+        elsewhere.as_object_mut().unwrap().remove("tree");
         let ask = Ask::read(ID, &elsewhere.to_string()).expect("the ask reads");
         assert_eq!(ask.from.as_deref(), Some("room-8.example"));
-        assert_eq!(ask.tree, "", "the tree its file named was kept");
+        assert_eq!(ask.tree, "", "it was given a tree");
         assert_eq!(ask.said()["from"], "room-8.example");
         assert_eq!(ask.place(), "apart, for room-8.example");
-        // It needs name no tree at all.
-        elsewhere.as_object_mut().unwrap().remove("tree");
-        assert!(
-            Ask::read(ID, &elsewhere.to_string()).is_ok(),
-            "an ask from another machine was held to naming a tree"
-        );
         let here = Ask::read(ID, &said().to_string()).expect("the ask reads");
         assert_eq!(here.from, None);
         assert_eq!(here.place(), "in /tmp/tree");
@@ -306,9 +310,11 @@ mod tests {
             json!(["room-8"]),
         ] {
             let mut elsewhere = said();
+            elsewhere.as_object_mut().unwrap().remove("tree");
             elsewhere["from"] = machine.clone();
-            assert!(
-                Ask::read(ID, &elsewhere.to_string()).is_err(),
+            assert_eq!(
+                Ask::read(ID, &elsewhere.to_string()).err().as_deref(),
+                Some("a from that names no machine"),
                 "{machine} was read as a machine's name"
             );
         }

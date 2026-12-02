@@ -18,9 +18,8 @@ use crate::common::{Running, until};
 /// The machine the asks here say they're from.
 const MACHINE: &str = "room-8";
 
-/// Puts an ask up as `put_up` does, said to come from `MACHINE`. It
-/// names `tree` as any ask names one, which the daemon must never run
-/// it in, nor read as where it's from.
+/// Puts an ask up as `put_up` does, said to come from `MACHINE`, so
+/// naming no tree: `tree` is only where one asked here would have run.
 fn put_up_from(running: &Running, tree: &Path, id: &str, argv: &[&str]) {
     put_up_saying(running, tree, id, LISTED, argv, Some(MACHINE));
 }
