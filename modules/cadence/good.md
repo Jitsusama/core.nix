@@ -98,11 +98,12 @@ holding a space, as one broken across two lines does, is counted too.
 ## The Drive Written
 
 - Measures: `drive-written`
-- Target: 0.9 TB in the last day, what spends a 1 TB drive's rated life in five years at the 16 TB
-  a percent one read on 1 December.
+- Target: 0.9 TB in the last day, what spends a 1 TB drive's rated life in about five years at the
+  16 TB a percent one read on 1 December.
 - Joel, 25 Nov: "i want this laptop to be less loaded overall."
 - Over costs him: the drive wears out sooner than five years, and a writer that starts today
-  shows on the card today, where the share used moves a percent a fortnight at that rate.
+  shows on the card today, where the share used moves a percent in about two and a half weeks at
+  that rate.
 
 ## Sessions Here
 

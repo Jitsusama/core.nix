@@ -3,8 +3,8 @@
 //! how much was written to it in the last day. On 1 December one laptop's
 //! 1 TB drive said 10% used at 164 TB written, about 16 TB a percent, and
 //! took 155 GB in a busy hour, so its writes, not its age, are what spend
-//! it. The day's writes are on the card the day a writer starts, where the
-//! share used moves a percent in a fortnight at that rate.
+//! it. The day's writes are on the card the day a writer starts, where at
+//! that rate the share used moves a percent only every four days or so.
 //!
 //! A day's writes need the total a day before, so each hour keeps its
 //! reading in cadence's folder and judges against the one 23 to 25 hours
@@ -35,7 +35,7 @@ pub const WRITTEN: &str = "drive-written";
 pub const WORN_TARGET: f64 = 80.0;
 
 /// The most the drives may be written in a day together, in terabytes:
-/// what spends a 1 TB drive's rated life in five years, at the 16 TB a
+/// what spends a 1 TB drive's rated life in about five years, at the 16 TB a
 /// percent one read on 1 December. It is one drive's budget, as each
 /// laptop has one NVMe drive; a second would share it.
 pub const WRITTEN_TARGET: f64 = 0.9;
@@ -46,7 +46,8 @@ const OWNER: &str = "16V6F4";
 /// The readings kept from one hour to the next, in cadence's folder.
 pub const KEPT: &str = "drive-written.jsonl";
 
-/// Where a kept file that isn't text is set aside, with the hour it was
+/// Where a kept file that isn't text, or holds a line that doesn't read
+/// as a reading, is set aside, with the hour it was
 /// found after a dot, so the day's readings start again rather than
 /// staying unread for good, and a second such file keeps the first.
 pub const SET_ASIDE: &str = "drive-written.jsonl.unreadable";
@@ -140,15 +141,40 @@ fn hour_of(
         .lines()
         .filter(|l| !l.trim().is_empty() && Reading::from_line(l).is_none())
         .count();
-    if torn > 0 {
-        eprintln!("cadence: {torn} of the drives' kept lines didn't read, so aren't kept");
-    }
+    // Text that won't read came from something else than these hours, as
+    // a cadence keeping another shape, so it is set aside as well rather
+    // than written over, and judged as a first hour is.
+    let (kept, keeps) = if torn > 0 && keeps {
+        match fs::rename(&file, folder.join(format!("{SET_ASIDE}.{now}"))) {
+            Ok(()) => {
+                eprintln!("cadence: {torn} of the drives' kept lines didn't read, so set aside");
+                (String::new(), true)
+            }
+            Err(moved) => {
+                eprintln!(
+                    "cadence: {torn} of the drives' kept lines didn't read, and didn't move: {moved}"
+                );
+                blocked = Some("its kept file holds lines that don't read and didn't move aside");
+                (String::new(), false)
+            }
+        }
+    } else {
+        (kept, keeps)
+    };
     let found = drives();
+    // The kept file's reason stands only where the drives all read fresh,
+    // as a drive unread is the more basic reason, and the share says it.
+    let read_whole = found.as_ref().is_some_and(|f| {
+        f.missed.is_empty()
+            && !f.drives.is_empty()
+            && f.drives.iter().all(|d| d.updated > now - FRESH_WITHIN)
+    });
     let (mut measures, keep) = match &found {
         Some(found) => judged_missing(Some(&found.drives), &found.missed, &kept, now),
         None => judged(None, &kept, now),
     };
     if let Some(why) = blocked
+        && read_whole
         && measures[1].target.is_none()
     {
         measures[1] = measure(WRITTEN, WRITTEN_SAYS, why);
@@ -184,7 +210,11 @@ fn read_with(call: impl Fn(&[&str]) -> Option<String>) -> Option<Found> {
         "GetManagedObjects",
     ])?;
     let mut found = Found::default();
-    for (path, serial, updated) in controllers(&objects) {
+    let Some(found_here) = controllers(&objects) else {
+        eprintln!("cadence: UDisks2's managed objects didn't read as busctl's json");
+        return None;
+    };
+    for (path, serial, updated) in found_here {
         let drive = call(&smart_call(&path)).and_then(|said| health(&said, serial, updated));
         if let Some(drive) = drive {
             found.drives.push(drive);
@@ -251,15 +281,13 @@ fn plain(serial: &str) -> String {
 /// Each object with an NVMe controller in UDisks2's managed objects, by
 /// its path, with its drive's serial on one line, or its path where the
 /// serial is unsaid, blank or another drive's too, so two drives aren't
-/// kept as one, and when its log was last read, 0 where it doesn't say.
+/// kept as one, and when its log was last read, 0 where it doesn't say;
+/// or none when the answer isn't busctl's json of the objects, so the card
+/// says UDisks2 didn't say rather than that it holds no drive.
 #[must_use]
-pub fn controllers(objects: &str) -> Vec<(String, String, i64)> {
-    let Ok(said) = serde_json::from_str::<Value>(objects) else {
-        return Vec::new();
-    };
-    let Some(objects) = said["data"][0].as_object() else {
-        return Vec::new();
-    };
+pub fn controllers(objects: &str) -> Option<Vec<(String, String, i64)>> {
+    let said = serde_json::from_str::<Value>(objects).ok()?;
+    let objects = said["data"][0].as_object()?;
     let found: Vec<_> = objects
         .iter()
         .filter(|(_, faces)| faces.get(CONTROLLER).is_some())
@@ -275,17 +303,20 @@ pub fn controllers(objects: &str) -> Vec<(String, String, i64)> {
         })
         .collect();
     let shared = |serial: &str| found.iter().filter(|(_, s, _)| s == serial).count() > 1;
-    found
-        .iter()
-        .map(|(path, serial, updated)| {
-            let key = if shared(serial) { path } else { serial };
-            (path.clone(), plain(key), *updated)
-        })
-        .collect()
+    Some(
+        found
+            .iter()
+            .map(|(path, serial, updated)| {
+                let key = if shared(serial) { path } else { serial };
+                (path.clone(), plain(key), *updated)
+            })
+            .collect(),
+    )
 }
 
 /// One drive's health from its log's attributes as busctl prints them,
-/// read at `updated`, or none when either figure is missing.
+/// read at `updated`, or none when either figure is missing, or the bytes
+/// written are 0, which NVMe's log uses for a count it doesn't report.
 #[must_use]
 pub fn health(said: &str, serial: String, updated: i64) -> Option<Drive> {
     let said: Value = serde_json::from_str(said).ok()?;
@@ -293,7 +324,9 @@ pub fn health(said: &str, serial: String, updated: i64) -> Option<Drive> {
     Some(Drive {
         serial,
         worn: log["percent_used"]["data"].as_f64()?,
-        written: log["total_data_written"]["data"].as_u64()?,
+        written: log["total_data_written"]["data"]
+            .as_u64()
+            .filter(|&n| n > 0)?,
         updated,
     })
 }
@@ -309,9 +342,12 @@ pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], 
 /// still judge a day against, at most `KEPT_FOR` old now, with this
 /// hour's after them, dated when its oldest log was read.
 ///
-/// The share used is judged from the drives whose logs are fresh, each
-/// one missed or an hour old named behind it, as the most worn of those
-/// read is still at least what the most worn drive has used. The day's
+/// With a drive's log missed or an hour old, the share used is judged
+/// only when the drives that did read are already past the target, each
+/// one unread named behind it, as the most worn of those read is still at
+/// least what the most worn drive has used. Within the target they can't
+/// vouch for the drive left out, so the share reads unread, naming it,
+/// rather than a tick the card would print with no word of it. The day's
 /// writes are all or nothing, as a drive left out would count as nothing
 /// written, so a drive missed or stale leaves them unread, and named.
 #[must_use]
@@ -343,17 +379,18 @@ pub fn judged_missing(
                         format!("{}'s health log not read again in the last hour", d.serial)
                     }))
                     .collect();
-            let worn = if fresh.is_empty() {
-                measure(WORN, WORN_SAYS, &unseen.join("; "))
-            } else {
-                let mut worn = worn(&fresh);
-                worn.behind.extend(
-                    unseen
-                        .iter()
-                        .map(|why| format!("{why}, so the most used may be more")),
-                );
-                worn
-            };
+            let mut worn = worn(&fresh);
+            if !unseen.is_empty() {
+                if fresh.is_empty() || worn.past().is_none() {
+                    worn = measure(WORN, WORN_SAYS, &unseen.join("; "));
+                } else {
+                    worn.behind.extend(
+                        unseen
+                            .iter()
+                            .map(|why| format!("{why}, so the most used may be more")),
+                    );
+                }
+            }
             if unseen.is_empty() {
                 let at = fresh.iter().map(|d| d.updated).min().unwrap_or(now);
                 let written = written(&fresh, &readings, at);
@@ -423,7 +460,7 @@ fn written(drives: &[Drive], readings: &[Reading], now: i64) -> Measure {
                    or a kept file set aside";
         return measure(WRITTEN, WRITTEN_SAYS, why);
     };
-    let mut bytes = 0;
+    let mut bytes: u64 = 0;
     for d in drives {
         let Some(before) = then.written.get(&d.serial) else {
             return measure(
@@ -436,7 +473,16 @@ fn written(drives: &[Drive], readings: &[Reading], now: i64) -> Measure {
             let why = format!("{} says less written than a day ago", d.serial);
             return measure(WRITTEN, WRITTEN_SAYS, &why);
         };
-        bytes += day;
+        // Firmware says the totals, so a sum past what a u64 holds reads
+        // unread rather than wrapping or ending the hour.
+        let Some(sum) = bytes.checked_add(day) else {
+            return measure(
+                WRITTEN,
+                WRITTEN_SAYS,
+                "the drives' day sums past what's countable",
+            );
+        };
+        bytes = sum;
     }
     // Judged readings are 23 to 25 hours apart, well inside an i32.
     let hours = f64::from(i32::try_from(now - then.at).unwrap_or(i32::MAX)) / 3600.0;

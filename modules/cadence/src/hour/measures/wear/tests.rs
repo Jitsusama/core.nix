@@ -59,7 +59,7 @@ fn the_controllers_are_the_objects_with_an_nvme_controller_each_with_its_drives_
         },
     }]});
     assert_eq!(
-        controllers(&objects.to_string()),
+        controllers(&objects.to_string()).expect("the objects read"),
         [
             (
                 "/org/freedesktop/UDisks2/drives/one".to_owned(),
@@ -81,9 +81,17 @@ fn the_controllers_are_the_objects_with_an_nvme_controller_each_with_its_drives_
          a blank serial wasn't its path, a serial's line break was kept, \
          or a log's time unsaid wasn't read as never"
     );
-    assert!(
-        controllers("not json").is_empty(),
-        "an unreadable answer named a drive"
+    for answer in ["not json", r#"{"type": "s", "data": ["text"]}"#] {
+        assert_eq!(
+            controllers(answer),
+            None,
+            "an answer that isn't the objects read as holding drives or none"
+        );
+    }
+    assert_eq!(
+        read_with(|_: &[&str]| Some("not json".to_owned())),
+        None,
+        "an unreadable answer read as UDisks2 holding no drive"
     );
 }
 
@@ -126,28 +134,38 @@ fn drives_unread_leave_both_unread_and_keep_no_reading_of_this_hour() {
 }
 
 #[test]
-fn a_log_unread_for_an_hour_or_never_leaves_the_day_unread_and_the_share_from_the_rest() {
+fn a_log_unread_for_an_hour_or_never_leaves_the_day_unread_and_the_share_judged_only_past() {
     let before = kept(NOW - DAY, &[(SERIAL, 1), ("SERIAL-TWO", 1)]);
     for updated in [NOW - FRESH_WITHIN, 0] {
-        let drives = [
-            drive("SERIAL-TWO", 1.0, 9),
-            Drive {
-                updated,
-                ..drive(SERIAL, 10.0, 9)
-            },
-        ];
-        let ([worn, written], keep) = judged(Some(&drives), &before, NOW);
-        assert_eq!(
-            (worn.now, worn.target),
-            (1.0, Some(WORN_TARGET)),
-            "the share used wasn't judged from the drive whose log is fresh"
-        );
+        let stale = Drive {
+            updated,
+            ..drive(SERIAL, 10.0, 9)
+        };
+        // Past the target, the drives that read are judged, naming the one
+        // that didn't, as the card prints what's behind a measure past.
+        let past = [drive("SERIAL-TWO", 81.0, 9), stale.clone()];
+        let ([worn, _], _) = judged(Some(&past), &before, NOW);
+        assert_eq!((worn.now, worn.target), (81.0, Some(WORN_TARGET)));
+        assert!(worn.past().is_some(), "81% read within 80");
         assert_eq!(
             worn.behind,
             [
-                "SERIAL-TWO: 1% used, 0.0 TB written in all",
+                "SERIAL-TWO: 81% used, 0.0 TB written in all",
                 "SERIAL-ONE's health log not read again in the last hour, so the most used may be more"
             ]
+        );
+        // Within it, they can't vouch for the drive left out.
+        let drives = [drive("SERIAL-TWO", 1.0, 9), stale];
+        let ([worn, written], keep) = judged(Some(&drives), &before, NOW);
+        assert_eq!(
+            worn.target, None,
+            "the share used read as a tick with a drive's log stale"
+        );
+        assert!(
+            worn.says
+                .contains("unread: SERIAL-ONE's health log not read again"),
+            "{}",
+            worn.says
         );
         assert_eq!(written.target, None, "the day was judged from a stale log");
         assert!(
@@ -162,13 +180,41 @@ fn a_log_unread_for_an_hour_or_never_leaves_the_day_unread_and_the_share_from_th
 }
 
 #[test]
+fn a_day_summing_past_a_u64_reads_unread_rather_than_wrapping() {
+    let before = kept(NOW - DAY, &[(SERIAL, 0), ("SERIAL-TWO", 0)]);
+    let drives = [
+        drive(SERIAL, 1.0, u64::MAX),
+        drive("SERIAL-TWO", 1.0, u64::MAX),
+    ];
+    let ([_, written], _) = judged(Some(&drives), &before, NOW);
+    assert_eq!(written.target, None, "a wrapped day was judged");
+    assert!(
+        written.says.contains("sums past what's countable"),
+        "{}",
+        written.says
+    );
+}
+
+#[test]
 fn a_drive_whose_log_didnt_read_is_named_and_leaves_the_day_unread() {
     let path = "/org/freedesktop/UDisks2/drives/two".to_owned();
     let before = kept(NOW - DAY, &[(SERIAL, 1)]);
     let drives = [drive(SERIAL, 10.0, 9)];
     let missed = [path.clone()];
     let ([worn, written], keep) = judged_missing(Some(&drives), &missed, &before, NOW);
-    assert_eq!((worn.now, worn.target), (10.0, Some(WORN_TARGET)));
+    assert_eq!(
+        worn.target, None,
+        "the share used read as a tick with a drive left out"
+    );
+    assert!(
+        worn.says
+            .contains(&format!("unread: {path}'s health log didn't read")),
+        "{}",
+        worn.says
+    );
+    let past = [drive(SERIAL, 85.0, 9)];
+    let ([worn, _], _) = judged_missing(Some(&past), &missed, &before, NOW);
+    assert_eq!((worn.now, worn.target), (85.0, Some(WORN_TARGET)));
     assert!(
         worn.behind.contains(&format!(
             "{path}'s health log didn't read, so the most used may be more"
@@ -401,6 +447,57 @@ fn a_kept_file_that_cant_be_read_is_set_aside_and_the_day_starts_again() {
 }
 
 #[test]
+fn kept_text_that_doesnt_read_is_set_aside_rather_than_written_over() {
+    let folder = tempfile::tempdir().expect("a scratch folder");
+    let file = folder.path().join(KEPT);
+    let other = [
+        kept(NOW - DAY, &[(SERIAL, 1)]),
+        "{\"at\": \"another shape\"}\n".to_owned(),
+    ]
+    .concat();
+    fs::write(&file, &other).expect("a kept file in another shape");
+    let drives = || Some(found(vec![drive(SERIAL, 10.0, 5)]));
+    let _ = hour_of(folder.path(), NOW, true, drives);
+    assert_eq!(
+        fs::read_to_string(folder.path().join(format!("{SET_ASIDE}.{NOW}")))
+            .expect("the file set aside, named for the hour"),
+        other,
+        "kept text with a line that doesn't read wasn't set aside as it was"
+    );
+    assert_eq!(
+        fs::read_to_string(&file).expect("a new kept file"),
+        kept(NOW, &[(SERIAL, 5)])
+    );
+}
+
+#[test]
+fn a_drive_unread_is_the_days_reason_over_the_kept_files() {
+    let folder = tempfile::tempdir().expect("a scratch folder");
+    fs::create_dir(folder.path().join(KEPT)).expect("a folder in the way");
+    let [_, written] = hour_of(folder.path(), NOW, true, || None);
+    assert!(
+        written
+            .says
+            .contains("unread: UDisks2 didn't say which drives it holds"),
+        "{}",
+        written.says
+    );
+}
+
+#[test]
+fn a_log_saying_nothing_written_is_a_log_that_didnt_read() {
+    let log = json!({"type": "a{sv}", "data": [{
+        "percent_used": {"type": "y", "data": 10},
+        "total_data_written": {"type": "t", "data": 0},
+    }]});
+    assert_eq!(
+        health(&log.to_string(), SERIAL.to_owned(), NOW),
+        None,
+        "a count NVMe doesn't report read as nothing written"
+    );
+}
+
+#[test]
 fn a_look_by_hand_leaves_a_kept_file_that_cant_be_read_where_it_is() {
     let folder = tempfile::tempdir().expect("a scratch folder");
     let file = folder.path().join(KEPT);
@@ -579,6 +676,7 @@ fn two_drives_saying_one_serial_are_kept_by_their_paths() {
         },
     }]});
     let keys: Vec<String> = controllers(&objects.to_string())
+        .expect("the objects read")
         .into_iter()
         .map(|(_, key, _)| key)
         .collect();
