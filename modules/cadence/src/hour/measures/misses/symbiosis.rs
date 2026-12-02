@@ -897,7 +897,9 @@ fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>
     let mut closed: BTreeMap<&str, (i64, String)> = BTreeMap::new();
     for one in ordered {
         let (thread, under) = nearest(&by_id, one, &counted_as, &closed);
-        let lands = thread.is_some() && opens_with(one, LANDED) && whole(one);
+        // A landing note beneath a finding a None closed lands nothing, but
+        // is no finding either.
+        let lands = (thread.is_some() || under.is_some()) && opens_with(one, LANDED) && whole(one);
         if is_finding(one) && !lands && !takes_back(one) {
             if let Some(was) = under.as_ref().filter(|(at, _)| one.written <= *at) {
                 closed.insert(&one.id, was.clone());
@@ -911,10 +913,6 @@ fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>
                 (None, None) => orchestrator.to_owned(),
             });
             if withdrawn(posted, one) {
-                continue;
-            }
-            if let Some(at) = said_none(posted, one, &counted, orchestrator) {
-                closed.insert(&one.id, (at, counted));
                 continue;
             }
             let follows = if let Some(at) = thread {
@@ -931,6 +929,12 @@ fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>
             } else {
                 None
             };
+            // Only one counting on its own is closed by a None; one added to
+            // another closes with it.
+            if let Some(at) = said_none(posted, one, &counted, orchestrator) {
+                closed.insert(&one.id, (at, counted));
+                continue;
+            }
             let root = follows.map_or(found.len(), |latest| found[latest].root);
             counted_as.insert(&one.id, found.len());
             found.push(Finding {
@@ -1074,12 +1078,16 @@ fn opens_none(one: &Posted) -> bool {
             .is_some_and(|start| start.eq_ignore_ascii_case(NONE))
 }
 
-/// Whether `words` say why, in a word holding a letter that isn't an id.
+/// Whether `words` say why, in a word of prose: one holding a small letter,
+/// as no address does, that isn't all hex digits, as an id's end is.
 fn reasoned(words: &str) -> bool {
-    words
-        .split_whitespace()
-        .map(|word| word.trim_matches(|c: char| !c.is_ascii_alphanumeric()))
-        .any(|word| !word.is_empty() && !word.chars().all(|c| c.is_ascii_hexdigit()))
+    words.split_whitespace().any(|word| {
+        word.chars().any(|c| c.is_ascii_lowercase())
+            && !word
+                .trim_matches(|c: char| !c.is_ascii_alphanumeric())
+                .chars()
+                .all(|c| c.is_ascii_hexdigit())
+    })
 }
 
 /// The finding in `posted` that `one`, a None, names first after its

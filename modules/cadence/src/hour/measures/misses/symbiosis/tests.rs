@@ -505,6 +505,30 @@ fn a_none_closes_what_was_said_beneath_it_before_and_not_after() {
 }
 
 #[test]
+fn a_none_on_a_follow_up_added_to_its_thread_closes_nothing_and_a_landing_under_one_is_none() {
+    let first = finding(9_000, "IKQ63G", "IKQ63G finding for OSPHT4: the slots");
+    let added = answering(finding(8_900, "CIJMZQ", "CIJMZQ: seen here too"), &first);
+    let none = answer(8_800, "OSPHT4", "OSPHT4: None: a one-off", &added);
+    let later = answering(finding(8_700, "CIJMZQ", "CIJMZQ: and again"), &added);
+    let other = finding(8_600, "IKQ63G", "IKQ63G finding for OSPHT4: the pool");
+    let ruled = answer(8_500, "OSPHT4", "OSPHT4: None: superseded", &other);
+    let landing = finding(8_400, "CIJMZQ", "CIJMZQ: Landed core #6001.");
+    let landing = answering(landing, &other);
+    let posted = [first.clone(), added, none, later, other, ruled, landing];
+    let found = open_findings(&posted, "P9R1KI", &known());
+    let open: Vec<(&str, usize)> = found
+        .iter()
+        .map(|one| (one.posted.id.as_str(), one.root))
+        .collect();
+    assert_eq!(
+        open,
+        [(first.id.as_str(), 0)],
+        "a None on a follow-up added to its thread cut the thread, or a landing note sent as \
+         a finding beneath a closed one counted"
+    );
+}
+
+#[test]
 fn a_none_closes_only_with_a_reason_and_only_what_it_answers_or_names() {
     let a = finding(9_000, "IKQ63G", "IKQ63G finding for WCJQSG: a");
     let b = finding(8_990, "IKQ63G", "IKQ63G finding for WCJQSG: b");
@@ -525,6 +549,12 @@ fn a_none_closes_only_with_a_reason_and_only_what_it_answers_or_names() {
         &[GROUP],
         &format!("WCJQSG: None: {}", short_of(&gone.id)),
     );
+    // An address is no reason, nor is a whole id, small letters and all.
+    let addressed = format!("WCJQSG: None: {} P9R1KI", short_of(&gone.id));
+    let addressed = sent(8_490, "WCJQSG", "fyi", &[GROUP], &addressed);
+    let whole = finding(8_550, "ikq63g", "ikq63g finding for WCJQSG: f");
+    let whole_bare = format!("WCJQSG: None: {}", whole.id);
+    let whole_bare = sent(8_450, "WCJQSG", "fyi", &[GROUP], &whole_bare);
     // A None naming a finding said only after it names nothing.
     let early = sent(
         8_400,
@@ -537,12 +567,20 @@ fn a_none_closes_only_with_a_reason_and_only_what_it_answers_or_names() {
     // Sent as a finding and tied to nothing, a None is still none.
     let loose = finding(8_200, "WCJQSG", "WCJQSG: None: ffff, superseded");
     let ids = open_once_kept(
-        vec![a, b.clone(), on_a, bare.clone(), unsaid, gone.clone()],
-        vec![no_why, early, late.clone(), loose],
+        vec![
+            a,
+            b.clone(),
+            on_a,
+            bare.clone(),
+            unsaid,
+            gone.clone(),
+            whole.clone(),
+        ],
+        vec![no_why, addressed, whole_bare, early, late.clone(), loose],
     );
     assert_eq!(
         ids,
-        [b.id, bare.id, gone.id, late.id],
+        [b.id, bare.id, gone.id, whole.id, late.id],
         "a None closed what it named rather than what it answered, closed with no reason, \
          named a finding said after it, or a loose None counted as a finding"
     );
