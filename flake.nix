@@ -613,8 +613,11 @@
 
       # Core's own held figures and the day each was set, `{ held; setOn; }`,
       # for a reader of core's hourly code-health figures to hold core where
-      # its no-change-raises-a-held-count check does.
-      lib.heldCounts = import ./tests/rules/held-counts.nix;
+      # its no-change-raises-a-held-count check does, refused unless each
+      # figure has its day (tests/rules/held-counts-name-their-days.nix).
+      lib.heldCounts = import ./tests/rules/held-counts-name-their-days.nix (
+        import ./tests/rules/held-counts.nix
+      );
 
       # How a repository built on core holds every folder to saying what it
       # holds, as core does: `core.lib.everyFolderSaysWhatItHolds pkgs { src =
