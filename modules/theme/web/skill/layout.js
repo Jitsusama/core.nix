@@ -139,8 +139,9 @@
     if (getComputedStyle(element).visibility !== "visible" || !drawsBox(element)) {
       return false;
     }
-    const folded = (at) => at.parentElement?.closest("details:not([open])") ?? null;
-    for (let fold = folded(element); fold !== null; fold = folded(fold)) {
+    const shut = "details:not([open])";
+    const folded = (fold) => fold.parentElement?.closest(shut) ?? null;
+    for (let fold = element.closest(shut); fold !== null; fold = folded(fold)) {
       if (element.closest("summary")?.parentElement !== fold) {
         return false;
       }

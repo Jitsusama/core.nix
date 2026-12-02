@@ -411,8 +411,8 @@ def test_words_in_a_closed_fold_are_not_read(tab: Page) -> None:
     until = f'<p style="margin: 0; font-size: 12px">{LINK}</p>{found_later}'
     cells = "".join(f"<div>{until}</div>" for _ in range(3))
     assert probed(tab, grid("repeat(3, 200px)", cells)) == []
-    found = cells.replace(' hidden="until-found"', "")
-    shown = [line for line in probed(tab, grid("repeat(3, 200px)", found)) if SQUEEZED in line]
+    unhidden = cells.replace(' hidden="until-found"', "")
+    shown = [line for line in probed(tab, grid("repeat(3, 200px)", unhidden)) if SQUEEZED in line]
     assert len(shown) == 1, shown
 
 
