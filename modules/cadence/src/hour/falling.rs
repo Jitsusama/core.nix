@@ -8,7 +8,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::measures::{Class, Measure, count, rounds, wifi};
+use super::measures::{Class, Measure, count, rounds};
 use crate::DAY;
 
 /// The measure's key, from one hour to the next.
@@ -49,12 +49,6 @@ pub struct Hour {
 /// The measures made only while they are red, so their going is a fall.
 const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 
-/// The measures once judged and now shown and never judged, which aren't
-/// counted unjudged: each is unjudged by design, not unread, and counting
-/// it would leave this one unjudged for the week after it stopped, in
-/// every hour whose week-back twin judged it.
-const NEVER_JUDGED: [&str; 1] = [wifi::KEY];
-
 /// This hour's count at `now`, in seconds, of `measures`, this one left
 /// out, since it can't count itself.
 #[must_use]
@@ -63,9 +57,7 @@ pub fn hour(measures: &[Measure], now: i64) -> Hour {
     Hour {
         at: now,
         red: others().filter(|m| m.past().is_some()).count(),
-        unjudged: others()
-            .filter(|m| m.target.is_none() && !NEVER_JUDGED.contains(&m.key.as_str()))
-            .count(),
+        unjudged: others().filter(|m| m.target.is_none()).count(),
         seen: others()
             .filter(|m| !ONLY_RED.iter().any(|key| m.key.starts_with(key)))
             .count(),
@@ -283,15 +275,13 @@ mod tests {
         let mut unjudged = past("c");
         unjudged.target = None;
         let fruitless = past(&format!("{}core.nix#1", rounds::FRUITLESS));
-        let mut shown = past(wifi::KEY);
-        shown.target = None;
-        let measures = [past("a"), past("b"), past(KEY), unjudged, fruitless, shown];
+        let measures = [past("a"), past("b"), past(KEY), unjudged, fruitless];
         let this = hour(&measures, NOW);
         assert_eq!(
             (this.red, this.unjudged, this.seen),
-            (3, 1, 4),
-            "the measure counted itself, missed one past or unjudged, counted one made only \
-             while red as made, or counted one never judged as unjudged"
+            (3, 1, 3),
+            "the measure counted itself, missed one past or unjudged, or counted one made \
+             only while red as made"
         );
         // Three such lines a week back, all fixed and so gone: a fall.
         let then = Hour {
