@@ -17,7 +17,7 @@ fn holding() -> Holding {
     holding_of(&presence("01b2", "7WRKR1")).expect("a presence of a session")
 }
 
-fn presence(session: &str, address: &str) -> Value {
+pub(super) fn presence(session: &str, address: &str) -> Value {
     json!({
         "session": session,
         "addresses": [address],
@@ -151,13 +151,13 @@ fn worker_beside(dir: &Path, uid: u32) -> Given {
 }
 
 /// A client of the worker socket, once the node has bound it.
-struct Client {
+pub(super) struct Client {
     lines: BufReader<UnixStream>,
     writing: UnixStream,
 }
 
 impl Client {
-    fn connect(socket: &Path) -> Self {
+    pub(super) fn connect(socket: &Path) -> Self {
         let began = Instant::now();
         loop {
             match UnixStream::connect(socket) {
@@ -176,7 +176,7 @@ impl Client {
         }
     }
 
-    fn ask(&mut self, asked: &Value) -> Value {
+    pub(super) fn ask(&mut self, asked: &Value) -> Value {
         let mut line = asked.to_string();
         line.push('\n');
         self.writing
@@ -185,7 +185,7 @@ impl Client {
         self.next()
     }
 
-    fn next(&mut self) -> Value {
+    pub(super) fn next(&mut self) -> Value {
         let mut line = String::new();
         self.lines.read_line(&mut line).expect("the node answers");
         serde_json::from_str(&line).expect("a line of JSON")
@@ -410,7 +410,7 @@ fn a_watch_from_a_marker_hears_what_came_after_it() {
 /// A worker socket in `dir` whose node holds `5e551011`, the program
 /// `4242`, and `b0b0d1ce`, the program `4343`, and whose stand-in for
 /// `/proc` says this process runs below `program`, if any.
-fn worker_within(dir: &Path, program: Option<u32>) -> Given {
+pub(super) fn worker_within(dir: &Path, program: Option<u32>) -> Given {
     let held = dir.join("held");
     fs::create_dir(&held).expect("the held folder is made");
     for (id, pid) in [("5e551011", 4242), ("b0b0d1ce", 4343)] {

@@ -4,7 +4,8 @@
 //! anything as anyone. The node answers only that account, keeps each
 //! presence under its own process, and judges every message before it is
 //! kept, so a worker reaches its own quest and peers by address and
-//! steers nothing.
+//! steers nothing. Its one start is a lane sprouted below the hold it
+//! runs in, judged by the kernel's word for who asks ([`sprout`]).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -91,6 +92,10 @@ enum Asked {
     /// be a connection's first and only ask, so a command a session runs
     /// ends the hold it runs in though it holds no presence.
     EndOwn {},
+    /// A lane sprouted below the hold the asking process runs in, as the
+    /// kernel names it, on a connection of its own: its words, and at most
+    /// a folder within that hold's tree.
+    Sprout(sprout::Sprouting),
     /// The messages within its reach, on a connection of its own.
     Watch {
         /// The session, present through this process, whose reach it is.
@@ -119,6 +124,8 @@ enum Said {
     /// The hold it runs in is ending, as it asked: its program is told
     /// to end next.
     Ending,
+    /// The lane it sprouted started, held on `machine` as `held`.
+    Sprouted { machine: String, held: String },
 }
 
 /// The node's answer to one ask.
@@ -297,6 +304,15 @@ pub(super) async fn serve<S: Store>(
                 own::end(&shared.held, held).await;
             }
         }
+        Ok(Asked::Sprout(asked)) => {
+            let reply = sprout::sprout(&shared, pid, &asked)
+                .await
+                .map(|started| Said::Sprouted {
+                    machine: started.machine,
+                    held: started.held,
+                });
+            let _ = write(&mut writing, &reply).await;
+        }
         Ok(Asked::Send { .. } | Asked::End { .. }) => {
             let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
             let _ = write(&mut writing, &refused).await;
@@ -351,6 +367,9 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(Asked::Watch { .. }) => {
                         Err("a watch is asked on a connection of its own".to_owned())
+                    }
+                    Ok(Asked::Sprout(_)) => {
+                        Err("a sprout is asked on a connection of its own".to_owned())
                     }
                     Err(error) => Err(format!("not an ask of the worker socket: {error}")),
                 };
@@ -730,6 +749,9 @@ impl Watch {
 
 mod own;
 mod socket;
+mod sprout;
+
+pub(super) use sprout::end_orphans;
 
 pub(super) use socket::{Listening, accept, bind};
 

@@ -1954,6 +1954,10 @@ where
     // However the node ends, dropped mid-step as by its runtime ending
     // too, what it carries on in the background hears it.
     let _stops = Stops(shared.stopped.clone());
+    // Lanes sprouted below a hold that went while the node was down end
+    // at once; later ones as what is held changes, or with the minute.
+    let sweeping = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    worker::end_orphans(&shared, &sweeping);
     let result = loop {
         tokio::select! {
             () = &mut stop => break Ok(()),
@@ -1982,7 +1986,10 @@ where
                 let keeping = shared.keeping(&made);
                 links.spawn(keep_made(dial, made, keeping, unwanted, linked));
             }
-            Some(()) = held.recv() => drop(shared.judge_sessions_apart()),
+            Some(()) = held.recv() => {
+                worker::end_orphans(&shared, &sweeping);
+                drop(shared.judge_sessions_apart());
+            }
             () = shared.rejudge.notified() => drop(shared.judge_sessions_apart()),
             Some(working) = judged.recv() => {
                 // A session seen arriving where it was carried may let the
@@ -1998,7 +2005,10 @@ where
             Ok(()) = health.changed() => shared.keep_health(health.borrow_and_update().clone()),
             // A holder that ended without letting its session go says
             // nothing, so what is held is looked at each minute too.
-            _ = leaving.tick() => power = shared.each_minute(),
+            _ = leaving.tick() => {
+                worker::end_orphans(&shared, &sweeping);
+                power = shared.each_minute();
+            }
             () = changed(&mut quests_told) => shared.said.ended_moved(),
             gathered = changes.gathered() => {
                 let Some(gathered) = gathered else {
@@ -3003,7 +3013,9 @@ fn told_with(
 
 /// Who asked a carry of itself, as the node judged them while they ran,
 /// which the node's own asks carrying it on are judged as, since by then
-/// the session and the command below it have ended.
+/// the session and the command below it have ended; or who asked a
+/// sprout on the worker socket, as the kernel and the node's own listing
+/// named them, since that ask reaches no client the node could judge.
 struct Vouched {
     /// Who asked, as [`asker::judge`] told it.
     by: By,
@@ -3012,6 +3024,9 @@ struct Vouched {
     /// The sessions claiming it, each with its quest, where it was shown
     /// unfenced, as [`Shared::unfenced_asking`] says.
     unfenced: Option<Vec<(String, serde_json::Value)>>,
+    /// The hold here whose session sprouted the start, which the book
+    /// keeps, so the start ends once that hold is gone.
+    sprouted_from: Option<String>,
 }
 
 /// The machine a rooms ask names, trimmed, where it reads as a machine's
@@ -9104,6 +9119,7 @@ impl<S: Store> Shared<S> {
                 by,
                 charged,
                 unfenced,
+                sprouted_from: None,
             },
         )))
     }
@@ -9318,6 +9334,7 @@ impl<S: Store> Shared<S> {
                 by,
                 charged,
                 unfenced,
+                sprouted_from: None,
             },
         );
         Ok(Response::Steered {
@@ -10329,6 +10346,10 @@ impl<S: Store> Shared<S> {
             again: again.is_some(),
             relayed_from: relayed_from.map(str::to_owned),
             quest,
+            sprouted_from: self
+                .vouched
+                .as_ref()
+                .and_then(|vouched| vouched.sprouted_from.clone()),
             ..starts::Kept::asked(at, by, &asked)
         };
         // After the join, so an ask again under its name is answered the
@@ -12250,13 +12271,13 @@ impl<S: Store> Shared<S> {
         // So an agent fence there, the one a room loosens a relayed start
         // to, starts within that launcher, never by pi alone (D53A5A27).
         // A machine declaring none for it starts it as before, since
-        // `opens_nothing` loosens nothing there.
+        // `opens_nothing` loosens nothing there. A start held strict, as
+        // a lane sprouted there is, goes within its launcher just so.
         let pi_fences_itself = declared
             .as_ref()
             .is_some_and(|declared| declared.pi_fences_itself);
         let dropped = self.starts_apart
-            && fence == Some(crate::declared::Kind::Fence)
-            && self.launches(crate::declared::Kind::Fence);
+            && fence.is_some_and(|kind| kind > crate::declared::Kind::None && self.launches(kind));
         let fences = (self.fences_held && !pi_fences_itself) || dropped;
         // Whether it runs within the launcher this machine declares, which
         // may run it as another account than the node's.
@@ -12284,10 +12305,16 @@ impl<S: Store> Shared<S> {
         let realm = self.realm.clone();
         let begins = folder.clone();
         let command = asked.command;
+        // A sprout's folder was judged within its asker's tree, which the
+        // asker writes, so the holder enters it only as it was judged.
+        let exactly = self
+            .vouched
+            .as_ref()
+            .is_some_and(|vouched| vouched.sprouted_from.is_some());
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let held = tokio::task::spawn_blocking(move || {
-            starter.start(&realm, &begins, (&within, &command), true)
+            starter.start(&realm, &begins, (&within, &command), true, exactly)
         })
         .await
         .map_err(|error| format!("its start stopped: {error}"))?
@@ -14147,7 +14174,7 @@ mod tests {
     /// file it answers beside it what it was given to hold. A child process
     /// puts it in place, since another test's fork holding the file open
     /// for writing would keep it from running.
-    fn stand_in_holder(dir: &Path) -> (PathBuf, PathBuf) {
+    pub(super) fn stand_in_holder(dir: &Path) -> (PathBuf, PathBuf) {
         let given = dir.join("given");
         let holder = dir.join("holder");
         crate::stand_in::program(
@@ -14950,7 +14977,7 @@ mod tests {
     /// Where a node on `socket` keeps its runs, beside it, trusting this
     /// account and root to say how a fenced run starts. A build's sandbox
     /// shows root as nobody, 65534.
-    fn runs_of(socket: &Path) -> run::Given {
+    pub(super) fn runs_of(socket: &Path) -> run::Given {
         run::Given {
             journal: socket.with_file_name("runs.jsonl"),
             declarers: vec![0, 65534, rustix::process::getuid().as_raw()],
@@ -29142,7 +29169,7 @@ esac
     /// launcher is `sh`, whose words end with `--`, as a declared
     /// launcher's must; its script drops that `--` and says
     /// `FENCED=strict` to what it starts.
-    fn declares_runs(socket: &Path, runs: bool) {
+    pub(super) fn declares_runs(socket: &Path, runs: bool) {
         declares_launcher(socket, runs.then_some("shift; FENCED=strict exec \"$@\""));
     }
 
@@ -31384,7 +31411,11 @@ esac
                     title: None,
                     owner: None,
                     work: work(Vec::new()),
-                    folder: None,
+                    // A folder every account may search, since a node
+                    // whose sessions run as another account starts a
+                    // strict one within its launcher, which won't begin
+                    // at home.
+                    folder: Some(PathBuf::from("/")),
                     strict: false,
                     command: vec!["pi".to_owned()],
                     may_cost: false,
@@ -32806,6 +32837,7 @@ esac
             by: By::Person,
             charged: None,
             unfenced: None,
+            sprouted_from: None,
         }));
         let taken = shared.asks.taking_a_run("osprey");
         let (machine, ran) = tokio::time::timeout(PATIENCE, shared.run(run_of("osprey", "true")))
@@ -34809,16 +34841,17 @@ esac
             Some("FENCED=fence"),
             "a room whose pi fences itself starts the agent fence in its launcher"
         );
-        // pi fences itself only by the name the login finds it by, where
-        // every start is strict.
+        // Here sessions run apart from the node, so a bare pi no key
+        // proved, held strict, starts within the strict launcher too,
+        // as the worker, never fencing itself as the node's account.
         let bare = Start {
             command: vec!["pi".to_owned()],
             ..fenced.clone()
         };
         assert_eq!(
             fenced_as(&link, &given, false, bare).await,
-            Some("PI_SANDBOX=strict"),
-            "and a bare pi no key proved strict, fenced by pi itself"
+            Some("FENCED=strict"),
+            "and a bare pi no key proved strict, within its launcher"
         );
         // A session that ran strict here and ended here, as a relayed
         // reopening must have, resumed over a proven link declaring the
@@ -35034,6 +35067,39 @@ esac
             fenced_as(&link, &given, true, fenced).await,
             Some("FENCED=strict"),
             "and a machine a person works on, strict"
+        );
+    }
+
+    // A Linux node leaves pi to fence itself, and so to run as the node's
+    // own account, which opens the node's socket. Where sessions run
+    // apart, as a room's do, a start held strict, as a sprouted lane is,
+    // goes within the launcher that runs it as the worker, as one held
+    // in the agent fence does.
+    #[tokio::test]
+    async fn a_room_whose_pi_fences_itself_starts_a_strict_start_within_its_launcher() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        link.fences_held = false;
+        // Its agent fence opens a forge, so a relay into it stays strict.
+        declares_agent_fence(&link.declared, |doors| {
+            doors.forges.insert("github".to_owned());
+        });
+        let strict = Start {
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Strict,
+                    from: FenceFrom::Spawn,
+                }),
+                ..fenced.work.clone()
+            },
+            command: vec!["pi".to_owned()],
+            ..fenced
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, strict).await,
+            Some("FENCED=strict"),
+            "within the room's launcher, never as the node's account"
         );
     }
 
@@ -35608,6 +35674,7 @@ esac
             by: By::Person,
             charged: None,
             unfenced: None,
+            sprouted_from: None,
         }));
         let (began_at, release) = (dir.path().join("began"), dir.path().join("release"));
         crate::stand_in::program(
@@ -36286,6 +36353,7 @@ esac
             by,
             charged: None,
             unfenced: None,
+            sprouted_from: None,
         }));
         skiff.logs = dir.join("sessions");
         skiff.held = dir.join("held");
@@ -37732,6 +37800,7 @@ esac
             by: By::Agent(Kind::None),
             charged: Some("s-harbour".to_owned()),
             unfenced: Some(vec![("s-harbour".to_owned(), quest.clone())]),
+            sprouted_from: None,
         }));
         assert_eq!(
             shared.judged_charging().await,
