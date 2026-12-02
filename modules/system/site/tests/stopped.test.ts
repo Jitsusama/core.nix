@@ -196,3 +196,37 @@ it("an address naming a stopped machine lands on the line naming it, saying so",
 it("a machine from a daemon that doesn't say it's stopped isn't", () => {
   assert.equal(tiesOf({ reached: false }).stopped, false);
 });
+
+it("a machine is counted once, stopped or in reach, whatever its record leaves out", () => {
+  const alone = tiesOf({ stopped: true });
+  assert.deepEqual([alone.reached, alone.stopped], [false, true], "stopped, so not in reach");
+  const both = tiesOf({ reached: true, stopped: true });
+  assert.deepEqual([both.reached, both.stopped], [true, false], "a link up is the last word");
+  const kite = { ...stopped("kite"), ties: alone };
+  assert.deepEqual(
+    machineHeadline(system([reached("plover", "good"), kite])),
+    { machines: "Two machines", stand: "one stopped", health: "good" },
+  );
+  assert.deepEqual(
+    reachedOf(system([kite])).map((thing) => thing.name),
+    [],
+    "no pier for one stopped",
+  );
+});
+
+it("the stopped line names three or more with commas, and all of 24 with none counted", () => {
+  const three = partsOf(system([stopped("kite"), stopped("wren"), stopped("tern")]), when);
+  assert.ok(three.includes("kite, wren and tern</span>."), three);
+  const fleet = Array.from({ length: 24 }, (_, at) => stopped(`cloud-${at + 1}`));
+  const drawn = partsOf(system(fleet), when);
+  assert.ok(drawn.includes("cloud-23 and cloud-24</span>."), drawn);
+  assert.ok(!drawn.includes("more</span>"), "none past those named");
+});
+
+it("a look's link puts the cursor on a machine drawn here, those out of reach or the stopped", () => {
+  assert.equal(sectionOf("#machine-3"), "machine-3");
+  assert.equal(sectionOf("#away"), "away");
+  for (const elsewhere of ["../mycelium/", "#machine-", "#stopped-1", "../mycelium/#stopped"]) {
+    assert.equal(sectionOf(elsewhere), undefined, elsewhere);
+  }
+});
