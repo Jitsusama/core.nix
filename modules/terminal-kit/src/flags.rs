@@ -61,9 +61,11 @@ pub struct Shared {
 }
 
 impl Shared {
-    /// The flags that set the answer's form, as a line types them again:
-    /// they're taken out before the words are walked, so a line put right
-    /// has to be given them back to answer in the form that was asked.
+    /// The shared flags, as a line types them again: they're taken out
+    /// before the words are walked, so a line put right has to be given
+    /// them back. Without its form it would answer in another, and
+    /// without the help or the version it asked for it would run the
+    /// command that was only asked about.
     pub(crate) fn typed_again(&self) -> Vec<String> {
         let form = match &self.format {
             Format::Text => vec![],
@@ -75,7 +77,14 @@ impl Shared {
             Colour::Always => vec!["--color", "always"],
             Colour::Never => vec!["--color", "never"],
         };
-        form.into_iter().chain(colour).map(str::to_owned).collect()
+        let help = self.help.then_some("--help");
+        let version = self.version.then_some("--version");
+        form.into_iter()
+            .chain(colour)
+            .chain(help)
+            .chain(version)
+            .map(str::to_owned)
+            .collect()
     }
 }
 
@@ -305,6 +314,12 @@ mod tests {
             again("--format jsonl --color always"),
             "--format jsonl --color always"
         );
+        assert_eq!(
+            again("-h show --json"),
+            "--json --help",
+            "a help asked was left out, so the line would run what was asked about"
+        );
+        assert_eq!(again("show --version"), "--version");
     }
 
     #[test]

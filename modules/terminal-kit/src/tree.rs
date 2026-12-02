@@ -185,14 +185,16 @@ fn ways(root: &Help) -> Vec<(&str, Vec<&str>)> {
 }
 
 /// A word the walk couldn't place, with the line it stood in: the words
-/// before it and after, and `formed`, the flags that set the answer's
-/// form, which were taken out of the line before it was walked.
+/// before it and after; `formed`, the shared flags, which were taken out
+/// of the line before it was walked; and `masked`, whether a name typed
+/// on the way is said back only by what its argument is called.
 struct Stray<'a> {
     root: &'a Help,
     here: &'a Help,
     args: &'a [String],
     at: usize,
     formed: &'a [String],
+    masked: bool,
 }
 
 impl Stray<'_> {
@@ -200,8 +202,9 @@ impl Stray<'_> {
         &self.args[self.at]
     }
 
-    /// Whether more was typed than command words and names: an option
-    /// before the word, anything after it, or an answer's form.
+    /// Whether more was typed than the command words and names a line
+    /// says back: an option before the word, anything after it, a shared
+    /// flag, or a name left unsaid, whose place holds what it's called.
     fn says_more(&self) -> bool {
         let before = &self.args[..self.at];
         before
@@ -209,6 +212,25 @@ impl Stray<'_> {
             .any(|arg| arg.starts_with('-') && arg.len() > 1)
             || self.at + 1 < self.args.len()
             || !self.formed.is_empty()
+            || self.masked
+    }
+
+    /// Whether the line can be said back whole around `meant`, the
+    /// level the nearest word names, and run as it reads. Not where that
+    /// level or one under it keeps its words unsaid, nor where an option
+    /// typed is one such a level takes, since what was typed may be a
+    /// reason. Not where it's a group no command follows, which answers
+    /// only its help and refuses a machine's form. And not where it, or
+    /// a level under it, hands its words on and a shared flag was taken
+    /// out: said back after them, the flag would be the program's.
+    fn runs_whole(&self, meant: Option<&Help>) -> bool {
+        let after = &self.args[self.at + 1..];
+        let alone = meant.is_none_or(|meant| {
+            let bare = meant.is_group() && !unwalked(self.root, after).0;
+            let handed = hands_any_on(meant) && !self.formed.is_empty();
+            !meant.keeps_any_unsaid() && !bare && !handed
+        });
+        alone && !names_unsaid_option(self.root, self.args)
     }
 
     /// The line to try with `meant` in the word's place. A line put right
@@ -239,6 +261,30 @@ impl Stray<'_> {
     }
 }
 
+/// Whether a level, or one under it, hands its words on to a program.
+fn hands_any_on(help: &Help) -> bool {
+    help.hands_on.is_some() || help.subs.iter().any(hands_any_on)
+}
+
+/// Whether the words before `--` hold an option that a level whose words
+/// are unsaid takes, wherever in the line it was typed.
+fn names_unsaid_option(root: &Help, args: &[String]) -> bool {
+    let mut levels = vec![(root, !root.says_words)];
+    let mut flags = Vec::new();
+    let mut at = 0;
+    while let Some((help, unsaid)) = levels.get(at).copied() {
+        at += 1;
+        if unsaid {
+            flags.extend(help.options.iter().flat_map(|own| flag_names(&own.name)));
+        }
+        let subs = help.subs.iter();
+        levels.extend(subs.map(|sub| (sub, unsaid || !sub.says_words)));
+    }
+    args.iter()
+        .take_while(|arg| *arg != "--")
+        .any(|arg| flags.contains(&arg.split('=').next().unwrap_or(arg)))
+}
+
 /// The failure for a word no subcommand at its level answers to: the
 /// nearest there, or else the nearest anywhere in the tree, and the line
 /// to type put right. With none near, the level's commands and its help.
@@ -250,10 +296,9 @@ fn no_command(stray: &Stray<'_>, typed: &[String]) -> Failure {
     let names = stray.here.command_names();
     if let Some(near) = flags::nearest(word, &names) {
         // What was typed around the word was meant for the level the
-        // nearest names, so where that level's words may be private, or
-        // those of one under it, none of it is said back.
+        // nearest names, so that level decides whether it's said back.
         let meant = stray.here.subs.iter().find(|sub| sub.name == near);
-        let whole = meant.is_none_or(|meant| !meant.keeps_any_unsaid());
+        let whole = stray.runs_whole(meant);
         return failure
             .because(format!("did you mean {near}?"))
             .try_this(stray.put_right(typed, &[near], whole));
@@ -365,8 +410,10 @@ pub(crate) fn walk_formed<'a>(
     let mut filled = 0;
     let mut value_next = false;
     // The words that led here, as a try-line types them again: each
-    // subcommand by its name, and each name as given.
+    // subcommand by its name, and each name as given. `masked` is
+    // whether one was left unsaid, so the line can't run as it reads.
     let mut typed = vec![root.name.clone()];
+    let mut masked = false;
     for (at, word) in args.iter().enumerate() {
         if value_next {
             value_next = false;
@@ -401,6 +448,7 @@ pub(crate) fn walk_formed<'a>(
             // A level whose words are unsaid is typed again by what its
             // argument is called, never by what was given for it.
             let name = here.arguments.get(filled).or(here.arguments.last());
+            masked |= unsaid && name.is_some();
             typed.push(match name {
                 Some(name) if unsaid => crate::failure::shell_word(&name.name).into_owned(),
                 _ => crate::failure::shell_word(word).into_owned(),
@@ -434,6 +482,7 @@ pub(crate) fn walk_formed<'a>(
             args,
             at,
             formed,
+            masked,
         };
         return Err(left_over(&stray, &walked.path(), typed, unsaid));
     }
@@ -698,6 +747,66 @@ mod tests {
     }
 
     #[test]
+    fn a_help_asked_of_a_mistyped_line_is_never_put_right_into_a_run() {
+        // The help flag is taken out before the walk, so a line put right
+        // without it would start the command that was only asked about.
+        let help = eero();
+        let then = |line: &str, formed: &[&str]| {
+            let formed: Vec<String> = formed.iter().map(|flag| (*flag).to_owned()).collect();
+            walk_formed(&help, &words(line), &formed)
+                .expect_err("a word is mistyped")
+                .then
+        };
+        assert_eq!(
+            then("internet sqn on", &["--help"]).as_deref(),
+            Some("eero internet sqm on --help"),
+            "the whole line lost the help it asked for"
+        );
+        assert_eq!(
+            then("devises", &["--version"]).as_deref(),
+            Some("eero devices --version"),
+            "the whole line lost the version it asked for"
+        );
+        assert_eq!(
+            then("sqmm", &["--help"]).as_deref(),
+            Some("eero internet sqm --help"),
+            "a word found elsewhere wasn't sent to its help, once"
+        );
+    }
+
+    #[test]
+    fn a_line_put_right_is_never_one_the_command_then_refuses_or_reads_otherwise() {
+        let then = |help: &Help, line: &str, formed: &[&str]| {
+            let formed: Vec<String> = formed.iter().map(|flag| (*flag).to_owned()).collect();
+            let failure = walk_formed(help, &words(line), &formed);
+            failure.expect_err("a word is mistyped").then
+        };
+        // A group typed bare answers only its help, and refuses --json.
+        let rows = Help::new("rows", "the rows").group();
+        let rows = rows.subcommand(Help::new("list", "every row"));
+        let thing = Help::new("thing", "does a thing").subcommand(rows).group();
+        for (line, formed, tried) in [
+            ("rosw", &["--json"][..], "thing rows --help"),
+            ("rosw", &[][..], "thing rows"),
+            ("rosw list", &["--json"][..], "thing rows list --json"),
+        ] {
+            let said = then(&thing, line, formed);
+            assert_eq!(said.as_deref(), Some(tried), "{line} {formed:?}");
+        }
+        // A flag said back after words that are handed on would reach
+        // the program they're handed to.
+        let there = Help::new("there", "builds elsewhere").hands_words_on(&[]);
+        let offload = Help::new("offload", "sends builds elsewhere").subcommand(there);
+        for (formed, tried) in [
+            (&["--json"][..], "offload there --help"),
+            (&[][..], "offload there . a"),
+        ] {
+            let said = then(&offload, "thre . a", formed);
+            assert_eq!(said.as_deref(), Some(tried), "thre . a {formed:?}");
+        }
+    }
+
+    #[test]
     fn words_past_two_dashes_are_never_said_back() {
         // They're the command's own to read, and may be a reason given to
         // a program it runs, so the kit can't vouch for saying them.
@@ -764,6 +873,18 @@ mod tests {
             Some("asks show"),
             "with nothing else typed, the try line wasn't the line put right"
         );
+        let vaults = Help::new("asks", "asks for secrets").subcommand(
+            Help::new("vault", "one vault's")
+                .argument("<vault>", "the vault")
+                .subcommand(Help::new("show", "shows what it holds"))
+                .words_unsaid(),
+        );
+        let failure = walk(&vaults, &words("vault Hidden shwo")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("asks vault '<vault>' show --help"),
+            "a line holding a name's place was offered to run, not sent to help"
+        );
         let failure = walk(&help, &words("lighthouse")).expect_err("no such command");
         assert_eq!(
             failure.then.as_deref(),
@@ -799,6 +920,16 @@ mod tests {
         assert!(
             format!("{failure:?}").contains("lighthouse"),
             "the unmarked level above stopped naming what it was given: {failure:?}"
+        );
+        // An option a marked level takes may hold a reason wherever it
+        // was typed, an unmarked command's line included.
+        let list = Help::new("list", "every vault");
+        let help = help.subcommand(list);
+        let failure = walk(&help, &words("--why Hidden lits")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("asks list --help"),
+            "a marked level's option was said back beside an unmarked command"
         );
         let failure = walk(&help, &words("vualt show Hidden --why To")).expect_err("no such");
         assert_eq!(

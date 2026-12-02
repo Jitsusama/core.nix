@@ -307,6 +307,30 @@ fn a_wrong_word_is_refused_with_the_line_put_right() {
 }
 
 #[test]
+fn a_mistyped_line_that_asked_for_help_is_put_right_into_help() {
+    // The help flag is taken out before the words are walked, so a line
+    // put right without it would start what was only asked about.
+    for line in ["rows lis --help", "-h rows lis", "help rows lis"] {
+        let ending = ran_grouped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        assert!(
+            ending.stderr.ends_with("  try  thing rows list --help\n"),
+            "{line} was put right into a line that runs: {}",
+            ending.stderr
+        );
+    }
+    // A group put right with nothing after it would be refused a
+    // machine's form, so its line is its help.
+    let ending = ran_grouped("rosw --json");
+    let value: Value = serde_json::from_str(&ending.stderr).expect("the refusal is JSON");
+    assert_eq!(
+        value["try"].as_str(),
+        Some("thing rows --help"),
+        "a group was put right into a line the kit refuses"
+    );
+}
+
+#[test]
 fn help_as_json_is_its_declaration() {
     let ending = ran("--help --json", |_| Ok(()));
     let value: Value = serde_json::from_str(&ending.stdout).expect("help is JSON");

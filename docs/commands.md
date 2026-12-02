@@ -322,14 +322,19 @@ tree; with none near, the last line is the help to run.
 
 The corrected line is run as it reads, so it's whole or it's a help. Whole,
 it says back everything he typed with the one word put right: an option
-before the word as much as what followed it, and the form he asked for,
-each word quoted so that a shell pasting it runs nothing more. A line that
-left an option out would do something other than he asked. Where it can't
-all be said, the last line is the words of the command he meant, ending
-`--help` if he typed anything more, so that nothing runs short of what he
-asked: where the nearest word is found elsewhere in the tree, since what
-he typed around it was for another level; where words follow `--`, which
-are the command's own to read; and where the words may be private.
+before the word as much as what followed it, the form he asked for, and
+the help or the version he asked for, each word quoted so that a shell
+pasting it runs nothing more. A line that left an option out would do
+something other than he asked, and one that left `--help` out would run
+what he only asked about. Where it can't all be said, the last line is
+the words of the command he meant, ending `--help` if he typed anything
+more, so that nothing runs short of what he asked: where the nearest word
+is found elsewhere in the tree, since what he typed around it was for
+another level; where words follow `--`, which are the command's own to
+read; where the nearest word is a group and no command follows it, which
+would answer only its help; where it's a stand-in and a shared flag was
+typed, which said back after its words would be the program's; and where
+the words may be private.
 
 A command whose words may be private, as a password's entry or a reason
 given to an option is, is marked so, and its refusal says back nothing
@@ -338,7 +343,8 @@ not an option's value. The nearest word is still offered, being the
 command's own, with a name given as what it's called, as `ENTRY`. A word
 mistyped above a marked level is the command's own to say back, but where
 the nearest word names that level, or one that holds it, what was typed
-around it was most likely meant for it, so that's left unsaid too.
+around it was most likely meant for it, so that's left unsaid too, as is a
+line holding an option that a marked level takes, wherever it was typed.
 
 Before, the nearest wasn't offered, and an option's refusal, its first
 line cut here, named a command he hadn't typed; `repos frobnicate` took
