@@ -1298,6 +1298,59 @@ fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<Strin
     (!owed_already && !held_by_why).then_some(heard)
 }
 
+/// The keys of `filings` whose open line moves to a new owner this hour:
+/// one an ask filed, not a finding of cadence's own, whose owner none of
+/// its key's filings names while all of them name one other, and not moved
+/// within a day. So two filings of one key naming two owners move nothing,
+/// rather than swapping the line and asking both each hour, and an owner
+/// read that flaps moves it, and asks again, once a day. An ask unproven
+/// keeps its line as it stands (`unheard`).
+fn moving(ledger: &[Entry], filings: &[(&Measure, Filed)], now: i64) -> BTreeSet<String> {
+    let mut owners: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (_, one) in filings {
+        owners
+            .entry(one.key.as_str())
+            .or_default()
+            .insert(one.owner.as_str());
+    }
+    let unproven = format!("hour:{}:", unproven::KEY);
+    owners
+        .into_iter()
+        .filter(|(key, named)| {
+            named.len() == 1
+                && !key.starts_with(&unproven)
+                && ledger.iter().any(|e| {
+                    e.open
+                        && e.key == *key
+                        && e.kind.is_some()
+                        && e.owner
+                            .as_deref()
+                            .is_none_or(|owner| !named.contains(owner))
+                        && e.moved.is_none_or(|at| now >= at + DAY)
+                })
+        })
+        .map(|(key, _)| key.to_owned())
+        .collect()
+}
+
+/// What `one`'s owner heard of it within the day, and whether its open
+/// line moves to a new owner this hour, as `moves` holds it; none when it
+/// is owed already and not moving. An open line whose owner moved is filed
+/// again, which moves it, and asked of its new owner, who would otherwise
+/// hear of it only once it closed with the old, and who has heard nothing
+/// of it yet. Its key leaves `moves`, so a second filing of it is owed.
+fn heard_or_moved(
+    ledger: &mut [Entry],
+    one: &Filed,
+    moves: &mut BTreeSet<String>,
+    now: i64,
+) -> Option<(BTreeMap<String, i64>, bool)> {
+    if moves.remove(&one.key) {
+        return Some((BTreeMap::new(), true));
+    }
+    unheard(ledger, one, now).map(|heard| (heard, false))
+}
+
 /// The owner a slip's, a date at risk's or a hold's ask `key` of `m` is
 /// put to, or none when `m` isn't split by line or `key` isn't its.
 fn owner_in<'k>(m: &Measure, key: &'k str) -> Option<&'k str> {
@@ -1357,7 +1410,9 @@ fn owners_asked(
 /// drag passes over, as a merge whose rounds past five caught nothing,
 /// which WCJQSG asked be filed to whoever landed it. A queue is asked
 /// instead once a day, its worst alone, and a pain by its hearer. Each is
-/// owed once while open, and asked at most once in the day it was given.
+/// owed once while open, and asked at most once in the day it was given,
+/// though one whose measure names a new owner moves to it and is asked of
+/// it at once, at most once a day (`moving`).
 /// Nobody keeps the dates or the asks list since 29 November, so a line
 /// left to their keeper is asked of no one; nor, unless `asking` says so,
 /// is a slipped date, a date at risk or a miss, and an ask about one still
@@ -1440,9 +1495,10 @@ pub fn file_asking(
         .filter(|(m, one)| one.owner != unproven::KEEPER && asking.of(m))
         .collect();
     let asked_now = owners_asked(ledger, measures, &filings, now);
+    let mut moves = moving(ledger, &filings, now);
     let mut told = Vec::new();
     for (m, one) in filings {
-        let Some(heard) = unheard(ledger, &one, now) else {
+        let Some((heard, owner_moved)) = heard_or_moved(ledger, &one, &mut moves, now) else {
             continue;
         };
         if owner_in(m, &one.key).is_some() && !asked_now.contains(&one.key) {
@@ -1476,6 +1532,14 @@ pub fn file_asking(
             e.names = heard;
             e.names
                 .extend(one.names.into_iter().map(|name| (name, now)));
+            // Moved, it takes a fresh day, as its new date says, and goes
+            // late, should it, from its new owner, not round the old one's
+            // holders.
+            if owner_moved {
+                e.moved = Some(now);
+                e.hub = None;
+                e.put_to.clear();
+            }
         }
         let text = if held_to_a_fix(&key, m.class.name()) {
             shown::asked_to_show(&one.text, &key)
@@ -1823,6 +1887,101 @@ mod tests {
         assert!(
             !ledger[0].open,
             "back in with its fix named didn't close it"
+        );
+    }
+
+    /// A crowded measure past its target, owned by `owner`.
+    fn crowded(owner: &str) -> Measure {
+        let mut m = measure("crowded", Class::Ship, 1.0, Some(0.0));
+        m.owner = owner.to_owned();
+        m
+    }
+
+    /// Who the hour told, in order.
+    fn told_to(told: Vec<(String, String)>) -> Vec<String> {
+        told.into_iter().map(|(to, _)| to).collect()
+    }
+
+    #[test]
+    fn an_open_ask_whose_owner_moves_goes_to_its_new_owner_at_once() {
+        // On 1 December the hour's crowding moved from the merge net's
+        // owner to the node placing sessions, while its ask was open.
+        let mut ledger = Vec::new();
+        file(&mut ledger, &[crowded("OWNER")], "2026-12-01", 1000);
+        let told = file(&mut ledger, &[crowded("PLACER")], "2026-12-01", 4600);
+        assert_eq!(told_to(told), ["PLACER"], "its new owner wasn't told");
+        assert_eq!(
+            (ledger.len(), ledger[0].owner.as_deref(), ledger[0].moved),
+            (1, Some("PLACER"), Some(4600)),
+            "its open line didn't move to its new owner: {ledger:?}"
+        );
+        assert!(
+            file(&mut ledger, &[crowded("PLACER")], "2026-12-01", 8200).is_empty(),
+            "its new owner was told twice"
+        );
+        // A finding of cadence's own under the key, which filing leaves as
+        // it is, isn't a move to tell every hour.
+        ledger[0].kind = None;
+        ledger[0].owner = Some("OWNER".to_owned());
+        ledger[0].moved = None;
+        file(&mut ledger, &[crowded("PLACER")], "2026-12-01", 11_800);
+        assert!(
+            file(&mut ledger, &[crowded("PLACER")], "2026-12-01", 15_400).is_empty(),
+            "a line filing leaves was told as moved every hour: {ledger:?}"
+        );
+    }
+
+    #[test]
+    fn an_open_ask_filed_this_hour_for_two_owners_or_its_own_moves_nowhere() {
+        let mut ledger = Vec::new();
+        file(&mut ledger, &[crowded("OWNER")], "2026-12-01", 1000);
+        for (owners, at) in [(["PLACER", "OTHER"], 4600), (["PLACER", "OWNER"], 8200)] {
+            let both = owners.map(crowded);
+            let told = file(&mut ledger, &both, "2026-12-01", at);
+            assert!(
+                told.is_empty() && ledger[0].owner.as_deref() == Some("OWNER"),
+                "an ask filed for {owners:?} moved its line, swapping it each hour: {told:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_open_ask_whose_owner_read_flaps_moves_once_a_day() {
+        let mut ledger = Vec::new();
+        file(&mut ledger, &[crowded("OWNER")], "2026-12-01", 1000);
+        file(&mut ledger, &[crowded("PLACER")], "2026-12-01", 4600);
+        let told = file(&mut ledger, &[crowded("OWNER")], "2026-12-01", 8200);
+        assert!(
+            told.is_empty() && ledger[0].owner.as_deref() == Some("PLACER"),
+            "a line moved within the day moved back: {told:?}"
+        );
+        let told = file(&mut ledger, &[crowded("OWNER")], "2026-12-02", 4600 + DAY);
+        assert_eq!(
+            (told_to(told), ledger[0].owner.as_deref()),
+            (vec!["OWNER".to_owned()], Some("OWNER")),
+            "a line moved a day before didn't move to the owner read now"
+        );
+    }
+
+    #[test]
+    fn a_late_ask_moved_takes_a_fresh_day_from_its_new_owner() {
+        let mut ledger = Vec::new();
+        file(&mut ledger, &[crowded("OWNER")], "2026-12-01", 1000);
+        ledger[0].late = true;
+        ledger[0].hub = Some("mycelium".to_owned());
+        ledger[0].put_to = vec!["OWNER".to_owned(), "HOLDER".to_owned()];
+        file(
+            &mut ledger,
+            &[crowded("PLACER")],
+            "2026-12-02",
+            1000 + DAY + 600,
+        );
+        let e = &ledger[0];
+        assert_eq!(
+            (e.late, e.due, e.hub.as_deref(), e.put_to.len()),
+            (false, 1000 + 2 * DAY + 600, None, 0),
+            "a late line moved stayed late, kept its old date, or went on round its old \
+             owner's holders"
         );
     }
 

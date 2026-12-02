@@ -211,7 +211,9 @@ pub fn mark_asked(ledger: &mut [Entry], owner: &str, now: i64, id: &str) {
 /// or told is filed and told again next hour, rather than held open as
 /// asked by a question nobody had. A filing only changes lines in place
 /// or adds them after, so a line keeps its place; one that dropped or
-/// moved a line leaves `before` whole, as if no question went.
+/// reordered a line leaves `before` whole, as if no question went. A line
+/// the hour moved to an owner asked is kept as the hour left it, since its
+/// new owner was asked it, or the next hour would move and ask it again.
 #[must_use]
 pub fn asked_only(ledger: &[Entry], before: &[Entry], asked: &[&str]) -> Vec<Entry> {
     let in_place = ledger.len() >= before.len()
@@ -230,7 +232,8 @@ pub fn asked_only(ledger: &[Entry], before: &[Entry], asked: &[&str]) -> Vec<Ent
         .map(|(_, e)| e.clone())
         .collect();
     for (line, was) in kept.iter_mut().zip(before) {
-        if !theirs(&*line) || !theirs(was) {
+        let moved_to_them = line.moved != was.moved && line.moved.is_some();
+        if !theirs(&*line) || !(theirs(was) || moved_to_them) {
             line.clone_from(was);
         }
     }
@@ -638,6 +641,26 @@ mod tests {
             asked_only(&dropped, &before, &["ABC123"]),
             before,
             "a filing that dropped a line was kept over the ledger as read"
+        );
+    }
+
+    #[test]
+    fn a_line_moved_to_an_owner_asked_is_kept_though_another_question_failed() {
+        let before = vec![
+            entry("hour:crowded", "DEF456", NOW - 7200, "drag"),
+            entry("hour:b", "DEF456", NOW - 7200, "drag"),
+        ];
+        // The hour moved crowding's line to ABC123 and asked it, then
+        // DEF456's question failed.
+        let mut ledger = before.clone();
+        ledger[0].owner = Some("ABC123".to_owned());
+        ledger[0].moved = Some(NOW);
+        ledger[1].last_to = NOW;
+        assert_eq!(
+            asked_only(&ledger, &before, &["ABC123"]),
+            [ledger[0].clone(), before[1].clone()],
+            "a line moved to an owner asked went back to its old owner, to be moved and asked \
+             again next hour, or a line of an owner never asked kept the hour's filing"
         );
     }
 }
