@@ -1,6 +1,7 @@
 //! The tokens fed beside a lend: each minted by its command when none is
-//! held or the one held runs short, fed only while its own `exp` says it
-//! stands, and written on a worker readable by its folder's group alone.
+//! held or the one held runs short, fed only while its own `exp`, or its
+//! feed's `every_s`, says it stands, and written on a worker readable by
+//! its folder's group alone, taken away once it is handed no more.
 //! Time is the number each call is given, so nothing waits on the clock.
 
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
@@ -26,11 +27,38 @@ fn lasting(until: i64) -> String {
     token(&json!({"exp": until}))
 }
 
+/// The feed `name` handed as `token`, standing until `until`.
+fn handed(name: &str, token: &str, until: i64) -> Fed {
+    Fed {
+        name: name.to_owned(),
+        token: Key(token.to_owned()),
+        until,
+    }
+}
+
+/// The names of what is in `folder`, in order.
+fn listed(folder: &Path) -> Vec<String> {
+    let mut left: Vec<String> = fs::read_dir(folder)
+        .expect("listed")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    left.sort();
+    left
+}
+
 /// A feeds file in a folder of its own, naming one feed, `delta`, whose
 /// command counts each time it runs, then runs what it is given.
 struct Feeding {
     folder: tempfile::TempDir,
     feeds: feeds::Feeds,
+    /// The command `delta` names.
+    command: serde_json::Value,
 }
 
 impl Feeding {
@@ -44,9 +72,16 @@ impl Feeding {
         let folder = tempfile::tempdir().expect("a folder");
         let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
         let feeds = feeds::Feeds::new(folder.path().join("feeds.json"), declarers);
-        let feeding = Self { folder, feeds };
-        let counted = format!("printf . >> '{}'; {script}", feeding.mints_file().display());
-        feeding.names(&json!({"delta": {"command": ["/bin/sh", "-c", counted]}}));
+        let counted = format!(
+            "printf . >> '{}'; {script}",
+            folder.path().join("mints").display()
+        );
+        let feeding = Self {
+            folder,
+            feeds,
+            command: json!(["/bin/sh", "-c", counted]),
+        };
+        feeding.names(&json!({"delta": {"command": feeding.command}}));
         feeding
     }
 
@@ -102,6 +137,28 @@ async fn a_token_is_minted_once_and_fed_while_it_stands() {
         !health.to_string().contains("signed"),
         "health never says the token: {health}"
     );
+}
+
+#[tokio::test]
+async fn a_token_with_no_exp_is_minted_again_as_often_as_its_feed_says() {
+    let feeding = Feeding::printing("an-opaque-token");
+    feeding.names(&json!({"delta": {"command": feeding.command, "every_s": 600}}));
+    assert_eq!(
+        feeding.feeds.fed(NOW).await,
+        [handed("delta", "an-opaque-token", NOW + 1200)],
+        "it is fed for twice its every_s"
+    );
+    feeding.feeds.fed(NOW + 599).await;
+    assert_eq!(feeding.mints(), 1, "it isn't minted again sooner");
+    feeding.feeds.fed(NOW + 600).await;
+    assert_eq!(feeding.mints(), 2, "it is minted again after its every_s");
+    assert_eq!(feeding.health(NOW + 600).0, "answering");
+    let dated = Feeding::printing(&lasting(NOW + DAY));
+    dated.names(&json!({"delta": {"command": dated.command, "every_s": 600}}));
+    let until = dated.feeds.fed(NOW).await.first().map(|fed| fed.until);
+    assert_eq!(until, Some(NOW + DAY), "a token's own exp wins");
+    dated.feeds.fed(NOW + 600).await;
+    assert_eq!(dated.mints(), 1, "and says when it is minted again");
 }
 
 #[tokio::test]
@@ -202,6 +259,8 @@ async fn a_feeds_file_that_isnt_taken_feeds_nothing() {
         json!({"delta": {"command": ["sh", "-c", "printf token"]}}),
         json!({"delta": {"command": []}}),
         json!({"delta": {"command": program, "every": 60}}),
+        json!({"delta": {"command": program, "every_s": 0}}),
+        json!({"delta": {"command": program, "every_s": -60}}),
         json!(["delta"]),
     ] {
         feeding.names(&said);
@@ -264,18 +323,17 @@ fn a_worker_writes_what_it_is_fed_where_it_can() {
     }];
     let missing = folder.path().join("missing");
     assert!(
-        feeds::write(&missing, &fed, NOW).is_err(),
+        !feeds::write(&missing, &fed, NOW).failed.is_empty(),
         "a folder that isn't there is said"
     );
     feeds::Writing::to(missing.clone()).take(&fed, NOW);
     assert!(!missing.exists(), "and never made");
     let writing = feeds::Writing::to(folder.path().to_owned());
     writing.take(&fed, NOW);
-    writing.take(&[], NOW);
     assert_eq!(
         fs::read_to_string(folder.path().join("delta")).expect("read"),
         "minted",
-        "what is fed is written, and nothing fed leaves it"
+        "what is fed is written"
     );
 }
 
@@ -288,12 +346,14 @@ fn a_fed_token_is_written_for_its_folders_group_alone() {
         until,
     };
     let first = [fed("delta", "first", NOW + DAY)];
-    feeds::write(folder.path(), &first, NOW).expect("written");
+    let wrote = feeds::write(folder.path(), &first, NOW);
+    assert!(wrote.failed.is_empty(), "written: {wrote:?}");
     let file = folder.path().join("delta");
     assert_eq!(fs::read_to_string(&file).expect("read"), "first");
     let written = fs::metadata(&file).expect("there");
     assert_eq!(written.mode() & 0o777, 0o640, "its owner and group read it");
-    feeds::write(folder.path(), &first, NOW).expect("written again");
+    let wrote = feeds::write(folder.path(), &first, NOW);
+    assert!(wrote.failed.is_empty(), "written again: {wrote:?}");
     let again = fs::metadata(&file).expect("there");
     assert_eq!(
         written.ino(),
@@ -305,15 +365,11 @@ fn a_fed_token_is_written_for_its_folders_group_alone() {
         fed("gone", "old", NOW),
         fed("../out", "climbs", NOW + DAY),
     ];
-    feeds::write(folder.path(), &said, NOW).expect("written");
+    let wrote = feeds::write(folder.path(), &said, NOW);
+    assert!(wrote.failed.is_empty(), "written: {wrote:?}");
     assert_eq!(fs::read_to_string(&file).expect("read"), "second");
-    let mut left: Vec<_> = fs::read_dir(folder.path())
-        .expect("listed")
-        .map(|entry| entry.expect("an entry").file_name())
-        .collect();
-    left.sort();
     assert_eq!(
-        left,
+        listed(folder.path()),
         ["delta"],
         "nothing run out, out of place or half written"
     );
@@ -330,10 +386,94 @@ fn a_token_another_group_would_take_is_never_put_in_place() {
         token: Key("minted".to_owned()),
         until: NOW + DAY,
     }];
-    let why = feeds::write_for(folder.path(), group ^ 1, &fed, NOW).expect_err("refused");
+    let why = feeds::write_for(folder.path(), group ^ 1, &fed, NOW)
+        .failed
+        .join("; ");
     assert!(why.contains("set-group bit"), "{why}");
     let left = fs::read_dir(folder.path()).expect("listed").count();
     assert_eq!(left, 0, "neither the token nor what was beside it is left");
+}
+
+#[test]
+fn each_feed_is_written_into_the_folder_named_for_it_else_the_one_for_all() {
+    let all = tempfile::tempdir().expect("a folder");
+    let own = tempfile::tempdir().expect("a folder");
+    let all_given = all.path().display().to_string();
+    let own_given = format!("gateway={}", own.path().display());
+    let folders = feeds::Folders::parse(&[all_given.clone(), own_given.clone()])
+        .expect("a folder for all and one for gateway are taken");
+    let fed = [
+        handed("delta", "d", NOW + DAY),
+        handed("gateway", "g", NOW + DAY),
+    ];
+    let wrote = folders.write(&fed, NOW);
+    assert!(wrote.failed.is_empty(), "{wrote:?}");
+    assert_eq!(listed(all.path()), ["delta"], "delta goes in the shared");
+    assert_eq!(listed(own.path()), ["gateway"], "gateway in its own alone");
+    let other = format!("gateway={}", all.path().display());
+    for refused in [
+        vec![all_given.clone(), own.path().display().to_string()],
+        vec![own_given.clone(), other],
+        vec!["gateway=".to_owned()],
+    ] {
+        assert!(
+            feeds::Folders::parse(&refused).is_err(),
+            "{refused:?} is refused"
+        );
+    }
+    let only = feeds::Folders::parse(&[own_given]).expect("taken");
+    let why = only.write(&fed, NOW).failed.join("; ");
+    assert!(why.contains("delta"), "a feed no folder takes: {why}");
+}
+
+#[test]
+fn each_feed_written_or_taken_away_is_said_by_name_and_never_its_token() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let shown = folder.path().display().to_string();
+    let fed = [handed("delta", "secret-token", NOW + DAY)];
+    let lines = feeds::write(folder.path(), &fed, NOW).lines();
+    assert!(
+        lines.len() == 1 && lines[0].contains("delta") && lines[0].contains(&shown),
+        "one line says the feed written and where: {lines:?}"
+    );
+    assert!(
+        feeds::write(folder.path(), &fed, NOW).lines().is_empty(),
+        "a token left as it was says nothing"
+    );
+    let lines = feeds::write(folder.path(), &[], NOW).lines();
+    assert!(
+        lines.len() == 1 && lines[0].contains("delta") && lines[0].contains("taken away"),
+        "one says it taken away: {lines:?}"
+    );
+    assert!(
+        !lines.iter().any(|line| line.contains("secret-token")),
+        "none says the token"
+    );
+}
+
+#[test]
+fn a_feed_handed_no_more_is_taken_away_and_nothing_else_is() {
+    let folder = tempfile::tempdir().expect("a folder");
+    fs::write(folder.path().join("notes.txt"), "mine").expect("a file of another's");
+    fs::write(folder.path().join(".hidden"), "mine").expect("a hidden one");
+    fs::create_dir(folder.path().join("kept")).expect("a folder");
+    let both = [
+        handed("delta", "d", NOW + DAY),
+        handed("gateway", "g", NOW + DAY),
+    ];
+    let writing = feeds::Writing::to(folder.path().to_owned());
+    writing.take(&both, NOW);
+    writing.take(&both[1..], NOW);
+    assert!(
+        !folder.path().join("delta").exists() && folder.path().join("gateway").exists(),
+        "a feed handed no more is taken away, and the rest stay"
+    );
+    writing.take(&[], NOW);
+    assert_eq!(
+        listed(folder.path()),
+        [".hidden", "kept", "notes.txt"],
+        "a hand feeding nothing, as a cut machine's is, takes every feed away and nothing else"
+    );
 }
 
 #[test]

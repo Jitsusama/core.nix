@@ -45,6 +45,10 @@ const NAME_AT_MOST: usize = 32;
 #[serde(deny_unknown_fields)]
 struct Written {
     command: Vec<String>,
+    /// How often a token saying no `exp` of its own is minted again, in
+    /// seconds.
+    #[serde(default)]
+    every_s: Option<i64>,
 }
 
 /// The tokens fed beside a lend, as a sealed feeds file names them, read
@@ -249,6 +253,7 @@ impl Feeds {
         let written: BTreeMap<String, Written> = serde_json::from_slice(&text)
             .map_err(|error| super::unparsed_as(&error, "a feeds file"))?;
         for (name, feed) in &written {
+            let _ = feed.every_s;
             if !fits(name) {
                 return Err(format!("the feed {name:?} isn't named as a file may be"));
             }
@@ -312,6 +317,57 @@ fn stamp(second: i64) -> String {
     jiff::Timestamp::from_second(second).map_or_else(|_| second.to_string(), |at| at.to_string())
 }
 
+/// The folders a worker writes its feeds into: one for each feed named,
+/// and one for every other.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Folders {
+    all: Option<PathBuf>,
+    named: BTreeMap<String, PathBuf>,
+}
+
+impl From<PathBuf> for Folders {
+    fn from(folder: PathBuf) -> Self {
+        Self {
+            all: Some(folder),
+            named: BTreeMap::new(),
+        }
+    }
+}
+
+impl Folders {
+    /// The folders `given` says, each `DIR` or `NAME=DIR`.
+    ///
+    /// # Errors
+    ///
+    /// Where one can't be taken.
+    pub fn parse(given: &[String]) -> Result<Self, String> {
+        let _ = given;
+        Ok(Self::default())
+    }
+
+    /// Writes what is `fed` at `now`.
+    #[must_use]
+    pub fn write(&self, fed: &[Fed], now: i64) -> Wrote {
+        let _ = (fed, now, &self.named);
+        Wrote::default()
+    }
+}
+
+/// What writing a hand's feeds did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Wrote {
+    /// Why each that wasn't written or taken away wasn't.
+    pub failed: Vec<String>,
+}
+
+impl Wrote {
+    /// The log's lines for it, never a token.
+    #[must_use]
+    pub fn lines(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
 /// Where a worker writes the tokens the machine it borrows from feeds it,
 /// saying in the log why they can't be written once a change.
 #[derive(Debug)]
@@ -327,9 +383,9 @@ impl Writing {
     /// Writing into `folder`, which the node never makes, since only its
     /// maker can give it the group its readers share.
     #[must_use]
-    pub fn to(folder: PathBuf) -> Self {
+    pub fn to(folders: impl Into<Folders>) -> Self {
         Self {
-            folder: Some(folder),
+            folder: folders.into().all,
             unwritten: Mutex::new(None),
         }
     }
@@ -356,7 +412,9 @@ impl Writing {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let why = match &self.folder {
-            Some(folder) => write(folder, fed, now).err(),
+            Some(folder) => {
+                Some(write(folder, fed, now).failed.join("; ")).filter(|why| !why.is_empty())
+            }
             None => Some("this node was given no --feeds-dir".to_owned()),
         };
         match (&why, unwritten.as_ref()) {
@@ -383,25 +441,24 @@ impl Writing {
 /// than the folder's, so the folder's readers couldn't read it: the
 /// folder needs its set-group bit for that, as `2750` gives it, and
 /// without it nothing is put in place.
-pub fn write(folder: &Path, fed: &[Fed], now: i64) -> Result<(), String> {
-    let group = fs::metadata(folder)
-        .map_err(|error| format!("{} can't be looked at: {error}", folder.display()))?
-        .gid();
-    write_for(folder, group, fed, now)
+#[must_use]
+pub fn write(folder: &Path, fed: &[Fed], now: i64) -> Wrote {
+    match fs::metadata(folder) {
+        Ok(metadata) => write_for(folder, metadata.gid(), fed, now),
+        Err(error) => Wrote {
+            failed: vec![format!("{} can't be looked at: {error}", folder.display())],
+        },
+    }
 }
 
 /// Writes as [`write`] does, for the readers of `group`.
-pub(super) fn write_for(folder: &Path, group: u32, fed: &[Fed], now: i64) -> Result<(), String> {
-    let unwritten: Vec<String> = fed
+pub(super) fn write_for(folder: &Path, group: u32, fed: &[Fed], now: i64) -> Wrote {
+    let failed: Vec<String> = fed
         .iter()
         .filter(|one| fits(&one.name) && one.until > now)
         .filter_map(|one| written_one(folder, group, one).err())
         .collect();
-    if unwritten.is_empty() {
-        Ok(())
-    } else {
-        Err(unwritten.join("; "))
-    }
+    Wrote { failed }
 }
 
 /// Writes `one` into `folder` for the readers of `group`, leaving nothing
