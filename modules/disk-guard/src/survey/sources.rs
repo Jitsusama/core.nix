@@ -353,7 +353,8 @@ pub(super) fn offer_workspaces(
         if live {
             continue;
         }
-        for entry in scratch::beside_tmp(&workspace.path) {
+        for mut entry in scratch::beside_tmp(&workspace.path) {
+            heard(world, &mut entry);
             let idle = scratch::idle(&entry, world.awake, world.now);
             if idle < scratch::QUEST_SCRATCH_UNWRITTEN || worked_in(&entry.path) {
                 continue;

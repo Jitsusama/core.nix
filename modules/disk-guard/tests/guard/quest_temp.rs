@@ -753,6 +753,55 @@ fn what_a_quest_at_work_opens_in_its_tmp_stays_though_long_unwritten() {
     );
 }
 
+// On 2 December a lab's scripts beside a quest's tmp/, run by every upload
+// from a session on another machine but never written, went as two days
+// unwritten with the disk nearly full: no session here worked on the
+// quest, so all it left beside tmp/ went by its writes.
+#[test]
+fn what_is_opened_beside_a_quests_tmp_stays_though_long_unwritten() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let quests = dir(&home.join("quests"));
+    let id = "QEST-20200101-HEARDC";
+    file(
+        &quests.join(format!("{id}/README.md")),
+        &format!("---\nid: {id}\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n"),
+    );
+    let workspaces = dir(&home.join("workspaces"));
+    let quest = dir(&workspaces.join(id));
+    dir(&quest.join("tmp"));
+    let relay = quest.join("relay");
+    file(&relay.join("on.sh"), "x");
+    aged_all(&relay, 8.0 * DAY);
+    let unheard = quest.join("old.sh");
+    file(&unheard, "x");
+    written_ago(&unheard, 8.0 * DAY);
+    let config = config(&format!(
+        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
+        workspaces.display(),
+        quests.display()
+    ));
+    let at = now();
+    let mut uses = Uses::default();
+    uses.opened_scratch(&relay, at - HOUR);
+    let ran = BTreeMap::new();
+    let found = surveyed(
+        &config,
+        &[],
+        &|_| false,
+        &ran,
+        &uses,
+        (at, Sizes::default()),
+    )
+    .0;
+    let offered: Vec<_> = found.iter().map(|offer| &offer.candidate.path).collect();
+    assert_eq!(
+        offered,
+        [&unheard],
+        "the lab heard run an hour ago beside tmp/ was offered"
+    );
+}
+
 // Every machine's guard is now told where the harness keeps its session
 // records, so on one it never ran on, with no such folder, no session
 // lives and each quest's scratch still goes by its own age.

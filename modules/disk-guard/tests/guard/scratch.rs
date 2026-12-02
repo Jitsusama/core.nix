@@ -1,6 +1,6 @@
 use disk_guard::clock::Awake;
 use disk_guard::plan::Class;
-use disk_guard::scratch::{Entry, candidate, entries, heard_entry, heard_folders};
+use disk_guard::scratch::{Entry, candidate, entries, heard_beside, heard_entry, heard_folders};
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -56,9 +56,17 @@ fn what_is_opened_in_a_quests_tmp_is_filed_under_the_entry_a_survey_offers() {
         Some(lab.clone())
     );
     assert_eq!(heard_entry(workspaces, &lab), Some(lab));
+    assert_eq!(
+        heard_entry(workspaces, &quest.join("relay/on.sh")),
+        Some(quest.join("relay")),
+        "what is opened beside tmp/ isn't filed under its entry there"
+    );
+    assert_eq!(
+        heard_entry(workspaces, &quest.join("lend.sh")),
+        Some(quest.join("lend.sh"))
+    );
     for elsewhere in [
         quest.join("tmp"),
-        quest.join("bin/run.sh"),
         quest.clone(),
         PathBuf::from("/elsewhere/QEST-20200101-ABCDEF/tmp/lab"),
     ] {
@@ -90,6 +98,29 @@ fn a_quests_tmp_and_the_folders_right_in_it_are_heard_never_through_a_link() {
     let mut heard = heard_folders(std::slice::from_ref(&workspaces));
     heard.sort();
     assert_eq!(heard, [tmp.clone(), tmp.join("lab")]);
+}
+
+// A lab's scripts beside tmp/ are run but never written, so the folders
+// holding them are heard too; what a link there points at is no quest's.
+#[test]
+fn a_quests_own_folder_and_the_folders_beside_its_tmp_are_heard_never_through_a_link() {
+    let root = tempfile::tempdir().unwrap();
+    let workspaces = root.path().join("workspaces");
+    let quest = workspaces.join("QEST-20200101-ABCDEF");
+    fs::create_dir_all(quest.join("tmp/lab")).unwrap();
+    fs::create_dir_all(quest.join("relay/deeper")).unwrap();
+    fs::write(quest.join("lend.sh"), "x").unwrap();
+    let elsewhere = root.path().join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, quest.join("pointer")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, workspaces.join("QEST-20200101-LINKED")).unwrap();
+    let mut heard = heard_beside(std::slice::from_ref(&workspaces));
+    heard.sort();
+    assert_eq!(
+        heard,
+        [quest.clone(), quest.join("relay")],
+        "a quest's folder and those beside its tmp/ weren't heard alone"
+    );
 }
 
 // Fanotify groups run out before marks do, and the share goes to folders in
