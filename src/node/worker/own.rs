@@ -42,9 +42,9 @@ pub(super) async fn end(folder: &Path, held: String) {
     let ends = move || crate::hold::end::end(&folder, &id, grace);
     match tokio::task::spawn_blocking(ends).await {
         Ok(Ok(ending)) => {
-            eprintln!("ended {held}, held here, by the worker's session in it: {ending:?}");
+            said!("ended {held}, held here, by the worker's session in it: {ending:?}");
         }
-        Ok(Err(error)) => eprintln!("{held} didn't end as its own session asked: {error}"),
-        Err(error) => eprintln!("the end of {held} stopped: {error}"),
+        Ok(Err(error)) => said!("{held} didn't end as its own session asked: {error}"),
+        Err(error) => said!("the end of {held} stopped: {error}"),
     }
 }

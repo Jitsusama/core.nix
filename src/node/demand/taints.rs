@@ -214,8 +214,8 @@ impl Taints {
         };
         if held.unread != unread {
             match &unread {
-                Some(why) => eprintln!("the taints file {} {why}", file.display()),
-                None => eprintln!("the taints file {} is read", file.display()),
+                Some(why) => said!("the taints file {} {why}", file.display()),
+                None => said!("the taints file {} is read", file.display()),
             }
             held.unread = unread;
         }

@@ -369,7 +369,7 @@ impl<S: Store> Present<'_, S> {
         if let Some(holding) = self.holdings.close(self.id)
             && let Err(error) = self.shared.store.remove_own_presence(&holding.session)
         {
-            eprintln!(
+            said!(
                 "a worker's presence of {} couldn't be let go: {error}",
                 holding.session
             );
@@ -430,7 +430,7 @@ impl<S: Store> Present<'_, S> {
         if let Some(was) = was.filter(|was| was.session != session)
             && let Err(error) = self.shared.store.remove_own_presence(&was.session)
         {
-            eprintln!(
+            said!(
                 "a worker's presence of {} couldn't be let go: {error}",
                 was.session
             );

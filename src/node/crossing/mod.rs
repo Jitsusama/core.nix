@@ -253,7 +253,7 @@ impl<S: Store> Shared<S> {
     /// Tells the sender of `message` it didn't cross into `realm`, and why.
     fn tell_refused(&self, message: &Message, realm: &str, why: &str) {
         let Ok(sender) = peer(&message.from) else {
-            eprintln!(
+            said!(
                 "{} didn't cross into the {realm} realm ({why}), and its sender can't be told",
                 message.id
             );
@@ -272,7 +272,7 @@ impl<S: Store> Shared<S> {
             proposes: false,
         };
         if let Err(error) = self.send(&draft) {
-            eprintln!(
+            said!(
                 "{} didn't cross into the {realm} realm, and its sender wasn't told: {error}",
                 message.id
             );
@@ -290,7 +290,7 @@ impl<S: Store> Shared<S> {
     ) {
         let line = Kept::of(message, from_realm, to_realm, verdict);
         if let Err(error) = flow::keep(&self.flows.log, &line) {
-            eprintln!(
+            said!(
                 "the crossing of {} wasn't kept in {}: {error}",
                 message.id,
                 self.flows.log.display()

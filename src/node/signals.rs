@@ -22,7 +22,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     pub(super) async fn signal_receptors(self) {
         let (table, why) = Table::read(self.stimuli.as_deref(), &self.runs.declarers);
         if let Some(why) = why {
-            eprintln!("mycelium: {why}");
+            said!("mycelium: {why}");
         }
         let mut told = self.said.receptors.subscribe();
         let mut signals = Signals::default();
@@ -34,7 +34,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 .clone();
             for draft in signals.after(&held, &table, &self.machine, Timestamp::now()) {
                 if let Err(why) = self.speak(&draft) {
-                    eprintln!("mycelium: {} couldn't be said: {why}", draft.from);
+                    said!("mycelium: {} couldn't be said: {why}", draft.from);
                 }
             }
             if told.changed().await.is_err() {

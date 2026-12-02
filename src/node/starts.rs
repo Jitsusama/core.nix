@@ -978,7 +978,7 @@ impl Starts {
             });
         match written {
             Ok(bytes) => book.written += bytes,
-            Err(error) => eprintln!("a start isn't kept in {}: {error}", self.file.display()),
+            Err(error) => said!("a start isn't kept in {}: {error}", self.file.display()),
         }
         book.hold(start);
         if book.written > WRITTEN_MOST.max(book.whole.saturating_mul(2)) {
@@ -993,7 +993,7 @@ impl Starts {
                     // left beside it.
                     book.whole = book.written;
                     let _ = std::fs::remove_file(self.file.with_extension("jsonl.new"));
-                    eprintln!(
+                    said!(
                         "the starts in {} aren't written again: {error}",
                         self.file.display()
                     );
