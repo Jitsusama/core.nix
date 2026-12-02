@@ -130,7 +130,8 @@ let
   # them, in jitsusama.slices.disks, and then sets no targets. The
   # weights follow the CPU's but for jobs, shared work and the account's
   # daemons: Joel's session and programs ten times agents' sessions, jobs
-  # even with them and the work others wait on twice jobs, timed and
+  # even with them, the account's daemons even with jobs and the work
+  # others wait on twice jobs, timed and
   # awaited work ahead of agents' within jobs, and the account ten times
   # the system's other slices. Jobs' weight was measured under io.cost,
   # which a machine that names no disk doesn't run, so it keeps targets.
@@ -705,7 +706,8 @@ in
     # is why it's no lower. It rarely bites: from 13:35 to 14:00 on 20
     # November they had work in 14,952 tenths of a second and were held back
     # in one. Set only at runtime before, a reset lost it.
-    # On the disk they keep systemd's weight, even with jobs. Left at 1 once
+    # On the disk they weigh 100, systemd's default IOWeight, even with
+    # jobs. Left at 1 once
     # jobs went to 100, on 1 December they were alone at the bottom, and
     # waited on the disk fully 27.85% of five minutes: spend-watch's pass
     # took 2,178.6 s against 128.1 s that morning, and cadence's hour ran
