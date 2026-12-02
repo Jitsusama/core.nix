@@ -184,7 +184,9 @@ pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
         (own, "set aside, slowed by what the card moved"),
         (starved, "set aside, wifid waiting on the CPU"),
         (unread, "unread"),
-        (unguarded, "slow judged with wifid's wait unread"),
+        // Unseen where no minute before it was read here, as the hour's
+        // first, whose wait reaches back past what this read holds.
+        (unguarded, "slow judged with wifid's wait unread or unseen"),
     ]
     .into_iter()
     .filter(|(n, _)| *n > 0)

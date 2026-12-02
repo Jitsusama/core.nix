@@ -120,11 +120,11 @@ fn time(said: &str) -> Option<f64> {
 
 /// A minute line's card, its access point and what follows `: gateway `,
 /// where the line opens as wifid writes one: an interface's name, ` on `
-/// and a BSSID. Any other line is none, so a line of wifid's quoting text
-/// a network sent can't pass for a minute. Nor can that text open a record
-/// of its own with a newline: wifid escapes a sign-in page and cuts it
-/// short (`Verdict::said`), and an SSID, at most 32 bytes, can't hold a
-/// newline and the shortest head this takes, which is 32 bytes itself.
+/// and a BSSID. Any other line is none. wifid escapes the text a network
+/// sends wherever it logs it, and cuts a sign-in page short, so none opens
+/// a record with a newline; and it quotes a network's name where it opens
+/// a line, which no card's name holds, so a name that is itself a head
+/// can't pass for one (`Verdict::said`).
 fn headed(message: &str) -> Option<(&str, &str, &str)> {
     let (card, rest) = message.split_once(" on ")?;
     let (bssid, rest) = rest.split_once(": gateway ")?;

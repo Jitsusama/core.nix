@@ -131,7 +131,7 @@ fn a_slow_minute_wifid_waited_on_the_cpu_in_or_just_before_is_set_aside() {
         (
             format!(
                 "{SAYS}, 3 of 5 Wi-Fi minutes judged (2 set aside, wifid waiting on the CPU; 1 \
-                 slow judged with wifid's wait unread), too few to hold to a target"
+                 slow judged with wifid's wait unread or unseen), too few to hold to a target"
             ),
             "2".to_owned(),
         ),
@@ -156,30 +156,29 @@ fn a_slow_minute_wifid_waited_on_the_cpu_in_or_just_before_is_set_aside() {
     assert!(
         slow_measure(&after)
             .says
-            .contains("(1 slow judged with wifid's wait unread)"),
+            .contains("(1 slow judged with wifid's wait unread or unseen)"),
         "a slow minute whose minute before went unread wasn't said unguarded"
     );
     assert!(
         slow_measure(&entry(0, &slow("0.0 ms")))
             .says
-            .contains("(1 slow judged with wifid's wait unread)"),
+            .contains("(1 slow judged with wifid's wait unread or unseen)"),
         "a slow minute with no minute before it in the read wasn't said unguarded"
     );
 }
 
 #[test]
-fn the_shortest_minute_head_is_longer_than_an_ssid_can_hold_after_a_newline() {
-    let shortest = "a on 00:00:00:00:00:00: gateway ";
+fn a_line_a_quoted_network_s_name_opens_is_no_minute() {
+    let head = "a on 00:00:00:00:00:00: gateway ";
     assert!(
-        super::super::headed(shortest).is_some(),
+        super::super::headed(head).is_some(),
         "the shortest head wifid could write wasn't read"
     );
-    // An SSID is at most 32 bytes, and a forged record needs a newline
-    // before the head, so a head of 32 bytes can't ride in one.
-    assert_eq!(shortest.len(), 32, "the shortest head's length moved");
+    // wifid quotes a network's name where it opens a line, so a name that
+    // is itself a head opens the line with a quote, which no card holds.
     assert!(
-        super::super::headed("on 00:00:00:00:00:00: gateway ").is_none(),
-        "a head with no card was read"
+        super::super::headed(&format!("\"{head}\" on wlan0 reaches beyond itself")).is_none(),
+        "a line a quoted network's name opens passed for a minute"
     );
 }
 
