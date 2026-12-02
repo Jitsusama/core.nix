@@ -1045,6 +1045,9 @@ fn open_findings(
     let mut counted_as: BTreeMap<&str, usize> = BTreeMap::new();
     // Each finding closed by a None, with when and whose it was.
     let mut closed: BTreeMap<&str, (i64, String)> = BTreeMap::new();
+    // The threads, by their first, counted against the orchestrator for
+    // naming no owner.
+    let mut by_role_only: BTreeSet<usize> = BTreeSet::new();
     for one in ordered {
         let (thread, under) = nearest(&by_id, one, &counted_as, &closed);
         // A landing note beneath a finding a None closed lands nothing, but
@@ -1056,8 +1059,16 @@ fn open_findings(
                 continue;
             }
             // Counted against the owner it names, else its thread's first's,
-            // else the orchestrator, who alone of the rest may close it.
-            let counted = owner(one, known).unwrap_or_else(|| match (thread, &under) {
+            // else the orchestrator, who alone of the rest may close it, and
+            // only as the orchestrator, from when it took the role.
+            let named = owner(one, known);
+            let by_role = named.is_none()
+                && match (thread, &under) {
+                    (Some(at), _) => by_role_only.contains(&found[at].root),
+                    (None, Some(_)) => false,
+                    (None, None) => true,
+                };
+            let counted = named.unwrap_or_else(|| match (thread, &under) {
                 (Some(at), _) => found[found[at].root].owner.clone(),
                 (None, Some((_, owner))) => owner.clone(),
                 (None, None) => orchestrators.now.clone(),
@@ -1081,7 +1092,8 @@ fn open_findings(
             };
             // Only one counting on its own is closed by a None; one added to
             // another closes with it.
-            if let Some(at) = said_none(posted, one, &counted, orchestrators) {
+            let owning = (!by_role).then_some(counted.as_str());
+            if let Some(at) = said_none(posted, one, owning, orchestrators) {
                 closed.insert(&one.id, (at, counted));
                 continue;
             }
@@ -1094,6 +1106,9 @@ fn open_findings(
                         counted_as.entry(id).or_insert(found.len());
                     }
                 }
+            }
+            if by_role && root == found.len() {
+                by_role_only.insert(root);
             }
             counted_as.insert(&one.id, found.len());
             found.push(Finding {
@@ -1187,11 +1202,13 @@ fn withdrawn(posted: &[Posted], finding: &Posted) -> bool {
 }
 
 /// When `owner`, or one of the `orchestrators` while it was, first
-/// answered `finding` that it needs none, if either did.
+/// answered `finding` that it needs none, if either did. A finding counted
+/// against the orchestrator only for naming no owner has no `owner`, so
+/// the orchestrator closes it as such, from when it took the role.
 fn said_none(
     posted: &[Posted],
     finding: &Posted,
-    owner: &str,
+    owner: Option<&str>,
     orchestrators: &Orchestrators,
 ) -> Option<i64> {
     posted
@@ -1199,10 +1216,7 @@ fn said_none(
         .filter(|one| {
             one.re.as_deref() == Some(finding.id.as_str())
                 && !one.from.is_empty()
-                // An owner that is the orchestrator now, as one naming none
-                // counts against, closes it as the orchestrator, from when it
-                // took the role.
-                && ((one.from == owner && owner != orchestrators.now) || orchestrators.said(one))
+                && (owner.is_some_and(|owner| one.from == owner) || orchestrators.said(one))
                 && says_none(one)
         })
         .map(|one| one.written)

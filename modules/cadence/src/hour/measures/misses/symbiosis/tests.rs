@@ -932,6 +932,11 @@ fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
     put(&messages, &unowned, 8_500);
     let early_none = answer(8_200, "IN0001", "IN0001: None: warmed", &unowned);
     put(&messages, &early_none, 8_200);
+    // Naming IN0001, it is IN0001's own, which its owner closes at any time.
+    let its_own = finding(8_400, "A2VLJN", "A2VLJN for IN0001: the drive fills");
+    put(&messages, &its_own, 8_400);
+    let owners_none = answer(8_300, "IN0001", "IN0001: None: rotated", &its_own);
+    put(&messages, &owners_none, 8_300);
     let gap = finding(6_000, "A2VLJN", "A2VLJN for IKQ63G: the lock drifts");
     put(&messages, &gap, 6_000);
     // Said after OUT001's last hour, as the role moved, it still closes.
@@ -945,7 +950,7 @@ fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
         open,
         [early.id.as_str(), unowned.id.as_str()],
         "a None said before its sender held the role closed a finding, owned or not, or one \
-         said as it took the role didn't"
+         said as it took the role or by the finding's own owner didn't"
     );
 }
 
