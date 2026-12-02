@@ -673,12 +673,28 @@ mod tests {
 
     use super::{
         ANSWERS_WITHIN, FADES_AFTER, Fading, LOOKED_FOR, Outcome, Settler, Settles, came_back, due,
-        fade, fading, judged, newest_each, stands_at, telling, to_look_at,
+        fade, fading, judged, newest_each, said_beside, stands_at, telling, to_look_at,
     };
     use crate::carry::kept::{Kept, State};
 
     /// How long a test waits on a settling before it fails.
     const PATIENCE: Duration = Duration::from_secs(30);
+
+    // #711's round (E): pi-carry's stderr went to the node's log as it
+    // wrote it, so a quest or a session it quoted could start a line of
+    // its own there. Each line it says is now handed on whole, to be said
+    // through the log's writer, which escapes it.
+    #[test]
+    fn each_line_pi_carry_says_beside_is_handed_on_whole() {
+        let beside: &[u8] = b"from ter\xe2\x80\xaen\rwren\nlast, unended\xff";
+        let mut heard = Vec::new();
+        said_beside(beside, |line| heard.push(line.to_owned()));
+        assert_eq!(
+            heard,
+            ["from ter\u{202e}n\rwren", "last, unended\u{fffd}"],
+            "a line each, its controls left for the writer to escape"
+        );
+    }
 
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
     fn carried(hours: i64) -> Kept {
