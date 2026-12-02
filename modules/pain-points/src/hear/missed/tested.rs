@@ -128,8 +128,17 @@ enum Said<'a> {
     Open { why: &'a str, at_ms: i64 },
 }
 
-/// What a miss's line may say closes it, each taken back when it's opened.
-pub(super) const CLOSING: [&str; 5] = ["test", "none", "none_at_ms", "fixed", "fixed_at_ms"];
+/// What a miss's line may say closes it, each taken back when it's opened:
+/// a check named by its owner's fix closes it once it runs, as cadence
+/// judges a line naming one by it.
+pub(super) const CLOSING: [&str; 6] = [
+    "test",
+    "none",
+    "none_at_ms",
+    "fixed",
+    "fixed_at_ms",
+    "check",
+];
 
 impl Said<'_> {
     /// Puts this on a miss's `line`, in place of what was said before, and
@@ -185,9 +194,10 @@ impl Said<'_> {
 }
 
 /// Opens the miss on `line` again, as `why` says, at `at_ms`: what closed
-/// it is taken off and kept as `reopened_from`, beside why and when, so
-/// nothing said of it is lost. Says whether it was open already for that
-/// reason; one nothing closed is refused before it comes here.
+/// it is taken off and kept as `reopened_from`, beside why and when, and
+/// an earlier opening goes into `reopened_before`, so nothing said of it
+/// is lost. Says whether it was open already for that reason; one nothing
+/// closed, or one its landing closed, is refused before it comes here.
 fn opened(line: &mut Value, why: &str, at_ms: i64) -> bool {
     let closing: serde_json::Map<String, Value> = CLOSING
         .iter()
@@ -202,6 +212,20 @@ fn opened(line: &mut Value, why: &str, at_ms: i64) -> bool {
     if let Some(fields) = line.as_object_mut() {
         for field in CLOSING {
             fields.remove(field);
+        }
+        let earlier: serde_json::Map<String, Value> =
+            ["reopened", "reopened_at_ms", "reopened_from"]
+                .iter()
+                .filter_map(|field| fields.remove(*field).map(|was| ((*field).to_owned(), was)))
+                .collect();
+        if !earlier.is_empty() {
+            let before = fields.entry("reopened_before").or_insert_with(|| json!([]));
+            if !before.is_array() {
+                *before = json!([before.take()]);
+            }
+            if let Some(all) = before.as_array_mut() {
+                all.push(Value::Object(earlier));
+            }
         }
     }
     line["reopened"] = json!(why);
@@ -475,6 +499,7 @@ fn name_in_at<'a>(
         let mut still = false;
         let mut beside: Option<bool> = None;
         let mut unclosed = false;
+        let mut landed: Option<String> = None;
         let mut lines: Vec<String> = before
             .lines()
             .map(|line| {
@@ -489,6 +514,15 @@ fn name_in_at<'a>(
                 unclosed = matches!(said.said, Some(Said::Open { why, .. })
                     if read["reopened"].as_str() != Some(why))
                     && CLOSING.iter().all(|field| read.get(*field).is_none());
+                landed = matches!(said.said, Some(Said::Open { .. }))
+                    .then(|| {
+                        read.get("closed_by").map(|commit| {
+                            commit
+                                .as_str()
+                                .map_or_else(|| commit.to_string(), str::to_owned)
+                        })
+                    })
+                    .flatten();
                 still = said.owner.is_some_and(|owner| {
                     read["owner"]
                         .as_str()
@@ -504,8 +538,17 @@ fn name_in_at<'a>(
             let failed = Failure::new(Exit::NotFound, what);
             return Err(failed.try_this("its time as its line has it"));
         }
-        // Nothing to take back, as for one closed on its landing, would
-        // write nothing and say it was opened.
+        // One its landing closed stays closed for every reader of
+        // `closed_by`, and the listener writes it again each hearing, so
+        // an opening would say what no reader takes.
+        if let Some(commit) = landed {
+            let what = format!(
+                "the miss at {at} closed when its fix landed in {commit}, so it isn't opened"
+            );
+            let failed = Failure::new(Exit::Usage, what);
+            return Err(failed.try_this("his words again, if it came back, as a new miss"));
+        }
+        // Nothing to take back would write nothing and say it was opened.
         if unclosed {
             let what = format!("nothing said of the miss at {at} closes it, so none is taken back");
             let failed = Failure::new(Exit::Usage, what);
@@ -1065,6 +1108,47 @@ mod tests {
         assert!(
             again.contains("already"),
             "an open miss read as opened anew: {again}"
+        );
+        // Closed and opened once more, the first opening is kept.
+        named(&flags(&path, &[("--none", "no pain after all")])).expect("closed again");
+        named(&flags(&path, &[("--open", "it was one")])).expect("opened twice");
+        let line: Value =
+            serde_json::from_str(fs::read_to_string(&path).expect("the ledger").trim())
+                .expect("a line");
+        assert!(
+            line["reopened"] == "it was one"
+                && line["reopened_from"]["none"] == "no pain after all"
+                && line["reopened_before"][0]["reopened"] == why
+                && line["reopened_before"][0]["reopened_from"]
+                    == json!({"fixed": "a strip", "fixed_at_ms": 5}),
+            "a second opening lost the first: {line}"
+        );
+        // A check its owner's fix named is taken back with the rest.
+        let checked =
+            format!("{{\"at\":\"{AT}\",\"owner\":\"8VBQXO\",\"test\":\"t\",\"check\":\"c\"}}\n");
+        let path = ledger("checked", &checked);
+        named(&flags(&path, &[("--open", why)])).expect("a checked miss opened");
+        let line: Value =
+            serde_json::from_str(fs::read_to_string(&path).expect("the ledger").trim())
+                .expect("a line");
+        assert!(
+            line.get("check").is_none()
+                && line["reopened_from"] == json!({"test": "t", "check": "c"}),
+            "an opened miss kept the check that closes it: {line}"
+        );
+        // One its landing closed is refused, the ledger as it was.
+        let landed = format!(
+            "{{\"at\":\"{AT}\",\"owner\":\"8VBQXO\",\"test\":\"t\",\
+             \"check\":\"c\",\"closed_by\":\"abc\"}}\n"
+        );
+        let path = ledger("landed", &landed);
+        let failed = named(&flags(&path, &[("--open", why)])).expect_err("opened a landed miss");
+        assert!(
+            matches!(failed.exit, Exit::Usage)
+                && failed.what.contains("landed in abc")
+                && fs::read_to_string(&path).expect("the ledger") == landed,
+            "a miss its landing closed was opened: {}",
+            failed.what
         );
         // One nothing closed is refused, the ledger as it was.
         let open = format!("{{\"at\":\"{AT}\",\"owner\":\"8VBQXO\"}}\n");
