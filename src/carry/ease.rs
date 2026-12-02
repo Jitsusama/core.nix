@@ -869,7 +869,7 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     let mut refused = Vec::new();
     let in_cloud = best_alone(&staying, &cloud, loads, now, &mut refused);
     if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
-        return Ok(Taker::refused_by(best, refused));
+        return Ok(Taker::judged(best, refused));
     }
     if !own.is_empty() {
         let decision = placement::decide_as(work, &own, loads, &[], now, weights);
@@ -915,10 +915,10 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
         }
     }
     if let Some(best) = in_cloud {
-        return Ok(Taker::refused_by(&best, refused));
+        return Ok(Taker::judged(&best, refused));
     }
     match best_alone(work, &workers, loads, now, &mut refused) {
-        Some(best) => Ok(Taker::refused_by(&best, refused)),
+        Some(best) => Ok(Taker::judged(&best, refused)),
         None => Err(told(&refused)),
     }
 }
@@ -935,14 +935,23 @@ struct Taker {
 }
 
 impl Taker {
+    /// `machine`, clear, taking a session no cloud ground was passed over
+    /// for.
+    const fn refused_by(machine: String, refused: Vec<String>) -> Self {
+        Self {
+            machine,
+            passed_over: None,
+            standing: None,
+            refused,
+        }
+    }
+
     /// `best`, as placement judged it, taking a session no cloud ground
     /// was passed over for.
-    fn refused_by(best: &placement::Judgement, refused: Vec<String>) -> Self {
+    fn judged(best: &placement::Judgement, refused: Vec<String>) -> Self {
         Self {
-            machine: best.machine.clone(),
-            passed_over: None,
             standing: unclear(best),
-            refused,
+            ..Self::refused_by(best.machine.clone(), refused)
         }
     }
 }
