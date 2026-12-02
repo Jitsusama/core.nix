@@ -19598,7 +19598,9 @@ esac
 
     // PR 587's review, F1: a start refused while the carries can't be
     // read says why once, and only easing's own read of them forgot it,
-    // so a node that doesn't ease never said a later outage again.
+    // so a node that doesn't ease never said a later outage again. PR
+    // 660's, F1, F5, F8 and F12: the start's own judgement says it here,
+    // read from the lines it said, not stood in for.
     #[tokio::test]
     async fn carries_unread_for_a_start_is_said_again_once_they_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -19607,18 +19609,28 @@ esac
         let carries = socket.with_file_name("carries.jsonl");
         fs::create_dir(&carries).expect("a folder where the carries are read");
         let why = shared.carried_away().expect_err("they can't be read");
-        assert!(shared.unreadable.first(&why), "a start says it: {why}");
-        shared.carried_away().expect_err("they still can't be read");
-        assert!(
-            !shared.unreadable.first(&why),
-            "a failed read in a row stays quiet: {why}"
-        );
+        let start = ["s-quiet".to_owned()];
+        let said = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| **line == why)
+                .count()
+        };
+        for _ in 0..2 {
+            shared
+                .reopenable(&start, &start, false)
+                .expect_err("no start is taken");
+        }
+        assert_eq!(said(), 1, "said once in a row: {why}");
         fs::remove_dir(&carries).expect("the folder goes");
-        shared.carried_away().expect("they read");
-        assert!(
-            shared.unreadable.first(&why),
-            "so the same outage again is said again: {why}"
-        );
+        shared
+            .reopenable(&start, &start, false)
+            .expect("a start reads them");
+        fs::create_dir(&carries).expect("the folder again");
+        shared
+            .reopenable(&start, &start, false)
+            .expect_err("no start is taken");
+        assert_eq!(said(), 2, "so the same outage again is said again: {why}");
     }
 
     #[tokio::test]
