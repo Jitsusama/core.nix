@@ -2339,7 +2339,7 @@ async fn linking(
 
 /// Says, whole, that a machine is stopped since the time given, on its
 /// provider's words, as [`Keeping`] keeps it.
-type Stops = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
+type SaysStopped = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
 
 /// Where a machine made from an offer is kept: the book of what was made
 /// and let go, its leaving from the realm's machines once let go, and
@@ -2352,7 +2352,7 @@ struct Keeping {
     leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
-    stops: Stops,
+    stops: SaysStopped,
     unbook: Box<dyn FnOnce() + Send>,
     /// How it is used now, so a room made for agents is let go once it
     /// has stood empty a while ([`demand::emptied`]).
@@ -16760,7 +16760,7 @@ esac
         let store = Memory::default();
         let mut wren = fenced("wren", &["remote"]);
         wren.state = Readiness::Stopped;
-        wren.stopped = Some(crate::facts::Stopped {
+        wren.stopped = Some(facts::Stopped {
             since: 1_796_180_000,
             by: "wren is TERMINATED".to_owned(),
         });
