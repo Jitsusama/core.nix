@@ -3795,7 +3795,9 @@ fn in_one_of_turns(command: &str, at_once: u32) -> String {
 }
 
 /// What `far`'s watch ends after its shell's group, where that shell led a
-/// session of its own, as sshd starts it: the whole session, so a command
+/// session of its own, as sshd starts it, and what a lent run's watch and
+/// clock end after its group, its shell led one setsid made: the whole
+/// session, so a command
 /// that put itself in a group of its own, as coreutils' timeout does, ends
 /// with its run, whether the shell ended, was ended by the group's kill or
 /// was killed outright. On 2 December a home zone's `nix flake check` under
@@ -3811,7 +3813,7 @@ fn in_one_of_turns(command: &str, at_once: u32) -> String {
 /// scan of /proc a fork can slip past, so it scans again a second later,
 /// once what was ended has had time to go. The watch ignores TERM, so it
 /// lives through both kills to the end of its own.
-const SESSION_ENDED: &str = "[ \"$(cut -d' ' -f6 /proc/self/stat 2>/dev/null)\" = \"$$\" ] \
+pub(crate) const SESSION_ENDED: &str = "[ \"$(cut -d' ' -f6 /proc/self/stat 2>/dev/null)\" = \"$$\" ] \
      && { pkill -TERM -s $$; sleep 1; pkill -TERM -s $$; } 2>/dev/null;";
 
 /// What a run sent far says every `NIX_OFFLOAD_ROOM_EVERY` seconds, 300 by
