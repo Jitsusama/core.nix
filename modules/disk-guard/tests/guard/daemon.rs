@@ -1447,8 +1447,8 @@ fn a_rest_kept_as_longer_than_six_hours_holds_a_disk_six_at_most() {
 /// Has a first guard empty the disk, then dates its kept rest to end
 /// 70 s past six hours from the second guard's start, with its length
 /// taken out when `kept_for` is none and set to it when some, and has the
-/// second guard pass at once: a bound a minute longer than six hours
-/// would rest instead.
+/// second guard pass at once: a bound 70 s or more past six hours would
+/// rest instead.
 fn rest_ending_past_six_hours_holds_nothing(kept_for: Option<f64>) {
     let home = Home::new();
     let (begun, at) = emptied_by_a_first_guard(&home);
