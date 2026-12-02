@@ -2223,18 +2223,18 @@ fn redial_standing(
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
-            eprintln!("the book of machines made can't be read, so none is linked again: {error}");
+            said!("the book of machines made can't be read, so none is linked again: {error}");
             return;
         }
     };
     if standing.unread > 0 {
-        eprintln!(
+        said!(
             "{} lines of the book of machines made can't be read, so what they kept isn't linked again",
             standing.unread
         );
     }
     if !standing.unnamed.is_empty() {
-        eprintln!(
+        said!(
             "{} machines were kept in the book before makes named their realm, so none is linked again; each ends at its time",
             standing.unnamed.len()
         );
@@ -2243,16 +2243,16 @@ fn redial_standing(
     for mut made in standing.made {
         if made.until <= now {
             let why = "its time was up while its node was down";
-            eprintln!("{} was let go: {why}", made.machine);
+            said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
             if let Err(error) = book.released(&made, why) {
-                eprintln!(
+                said!(
                     "{} was let go, but the book doesn't say so: {error}",
                     made.machine
                 );
             }
         } else if let Some(asked) = still_asked(providers, &made.provider) {
-            eprintln!(
+            said!(
                 "{} was made before this node started, so it is linked again",
                 made.machine
             );
@@ -2267,7 +2267,7 @@ fn redial_standing(
             // let go at its time or once its work hands over.
             let _ = to_dial.send((made, Arc::new(Notify::new())));
         } else {
-            eprintln!(
+            said!(
                 "{} was made by {}, which this node no longer asks, so it ends at its time",
                 made.machine, made.provider
             );
@@ -2411,9 +2411,9 @@ async fn keep_made(
             None => format!("{why}, but nothing releases it, so it ends at its time"),
         },
     };
-    eprintln!("{} was let go: {why}", made.machine);
+    said!("{} was let go: {why}", made.machine);
     if let Err(error) = book.released(&made, &why) {
-        eprintln!(
+        said!(
             "{} was let go, but the book doesn't say so: {error}",
             made.machine
         );
@@ -2432,7 +2432,7 @@ fn unlinked(
 ) {
     leaves(jiff::Timestamp::now());
     unbook();
-    eprintln!(
+    said!(
         "{} isn't dialled again until the node starts again, nor released, so what it \
          holds is kept: {why}",
         made.machine
@@ -2480,7 +2480,7 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
         Some(refused::Said::Stopped(why)) if unheard => match whose {
             Whose::Made => Heeded::Ends(Linked::Stopped(why)),
             Whose::Given(named) => {
-                eprintln!(
+                said!(
                     "{described} says its machine is stopped ({why}), so it isn't dialled again \
                      until {}",
                     named.afresh_by()
@@ -2494,14 +2494,14 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
             } else {
                 "its link came up, so that was said there"
             };
-            eprintln!(
+            said!(
                 "{described} says its machine is gone ({why}), but {because}, so it is dialled \
                  again"
             );
             Heeded::Redials
         }
         Some(refused::Said::Stopped(why)) => {
-            eprintln!(
+            said!(
                 "{described} says its machine is stopped ({why}), but its link came up, so that \
                  was said there, and it is dialled again"
             );
@@ -2579,7 +2579,7 @@ async fn releasing(dial: &impl Dial) -> Option<io::Result<()>> {
         let Some(Err(error)) = &answer else {
             break;
         };
-        eprintln!(
+        said!(
             "the machine over {} wasn't released, so it is asked again in {} s: {error}",
             dial.describe(),
             wait.as_secs()
@@ -2651,7 +2651,7 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
-            eprintln!(
+            said!(
                 "the book of machines made can't be read, so none whose time is up is let go: {error}"
             );
             return Vec::new();
@@ -2694,11 +2694,11 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
             continue;
         }
         if leaves(&made.machine) {
-            eprintln!("{} was let go: {why}", made.machine);
+            said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
         if let Err(error) = book.released(made, why) {
-            eprintln!(
+            said!(
                 "{} at {} was let go, but the book doesn't say so: {error}",
                 made.machine, made.place
             );
@@ -2713,7 +2713,7 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
     for made in &standing.unnamed {
         let lately = past(made, ENDED_LET_GO_AFTER) && !past(made, UNNAMED_LOOKED_FOR);
         if lately && !named.contains(made.machine.as_str()) && leaves(&made.machine) {
-            eprintln!("{} was let go: {why}", made.machine);
+            said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
     }
@@ -2977,7 +2977,7 @@ fn room_named(machine: Option<&str>) -> Result<String, String> {
 /// leaves the name behind it.
 fn name_room_for(book: &Book, machine: &str, who: &str) -> Result<bool, String> {
     let refused = |why: String| {
-        eprintln!("{who} asked to name {machine} a room, refused: {why}");
+        said!("{who} asked to name {machine} a room, refused: {why}");
         why
     };
     may_name_room(book, machine, who).map_err(refused)?;
@@ -3019,13 +3019,13 @@ fn name_made_room(book: &Book, made: &Made) {
         Err(why) => Err(why),
     };
     if let Err(why) = plain {
-        eprintln!("a machine made for {asker} stays theirs alone: {why}");
+        said!("a machine made for {asker} stays theirs alone: {why}");
         return;
     }
     match name_room_for(book, &made.machine, asker) {
-        Ok(true) => eprintln!("{} is named a room, made for {asker}", made.machine),
+        Ok(true) => said!("{} is named a room, made for {asker}", made.machine),
         Ok(false) => {}
-        Err(why) => eprintln!("{} stays {asker}'s alone: {why}", made.machine),
+        Err(why) => said!("{} stays {asker}'s alone: {why}", made.machine),
     }
 }
 
