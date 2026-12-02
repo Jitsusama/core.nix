@@ -449,8 +449,10 @@ pub fn tells_what_it_opens(command: &[String]) -> bool {
 /// name and value, `pi` alone or `sh -c pi`, or a sprout's own command word for word
 /// ([`crate::sprout::is_a_sprouts`]). No word of it reopens a session,
 /// so there is no strict run of one it could let looser, and a room keeps
-/// the fence such a start declares (KP0L6A, 2 December). A room's
-/// sessions find pi first in the node's kit, which they can't change.
+/// the fence such a start declares (KP0L6A, 2 December). Which pi the
+/// room's login finds is the room's PATH's to say: the risk that one a
+/// session wrote comes first is ISXEG8's R-room-bare-pi-told, closed by
+/// a room running its kit's pi by its store path.
 #[must_use]
 pub fn opens_a_new_pi(command: &[String]) -> bool {
     if crate::sprout::is_a_sprouts(command) {
@@ -473,11 +475,12 @@ pub fn opens_a_new_pi(command: &[String]) -> bool {
     }
 }
 
-/// Whether `word` sets a variable a harness gives a new pi: its sandbox
-/// and the mark that keeps it, its first text where that reads as a
-/// prompt, and any other of the quest workflow's own, such as the quest
-/// it loads, to a plain word. Anything else, such as `PATH` or
-/// `NODE_OPTIONS`, could load code into pi, or point it at a session.
+/// Whether `word` sets a variable a harness's held spawn gives a new pi,
+/// each named: a fenced sandbox and the mark that keeps it, its first
+/// text where that reads as a prompt, and the quest it loads and the
+/// token naming its first words, each a plain word. Anything else, such
+/// as `PATH` or `NODE_OPTIONS`, could load code into pi or point it at
+/// a session, and no sandbox at all is never told.
 fn set_for_a_new_pi(word: &str) -> bool {
     let plain = |value: &str| {
         !value.is_empty()
@@ -486,20 +489,11 @@ fn set_for_a_new_pi(word: &str) -> bool {
                 .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
     };
     match word.split_once('=') {
-        Some(("PI_SANDBOX", value)) => matches!(value, "none" | "fence" | "strict"),
+        Some(("PI_SANDBOX", value)) => matches!(value, "fence" | "strict"),
         Some(("PI_FENCE_DECLARED", value)) => value == "1",
-        Some(("QUEST_WORKFLOW_FIRST_TEXT", value)) => {
-            !value.is_empty() && !value.starts_with(['-', '@', '!', '/'])
-        }
-        Some((name, value)) => {
-            name.strip_prefix("QUEST_WORKFLOW_").is_some_and(|rest| {
-                !rest.is_empty()
-                    && rest
-                        .bytes()
-                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
-            }) && plain(value)
-        }
-        None => false,
+        Some(("QUEST_WORKFLOW_FIRST_TEXT", value)) => crate::sprout::reads_as_a_prompt(value),
+        Some(("QUEST_WORKFLOW_AUTOLOAD_ID" | "QUEST_WORKFLOW_FIRST_WORDS", value)) => plain(value),
+        _ => false,
     }
 }
 

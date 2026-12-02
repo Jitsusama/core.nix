@@ -421,9 +421,10 @@ same code, each line a JSON value:
    where it was never seen. A bare `pi` opening a new session is told
    too, as a sprout's own command word for word or a harness's held
    spawn opens one: `pi` alone or `sh -c pi`, after at most `env` and
-   `PI_SANDBOX`, `PI_FENCE_DECLARED=1`, a `QUEST_WORKFLOW_FIRST_TEXT`
-   reading as a prompt, and other `QUEST_WORKFLOW_` variables set to a
-   plain word. It reopens nothing, so no strict run of a session can
+   `PI_SANDBOX` set to `fence` or `strict`, `PI_FENCE_DECLARED=1`, a
+   `QUEST_WORKFLOW_FIRST_TEXT` reading as a prompt past any space, and
+   `QUEST_WORKFLOW_AUTOLOAD_ID` and `QUEST_WORKFLOW_FIRST_WORDS` set to
+   a plain word. It reopens nothing, so no strict run of a session can
    come back looser through it; any other bare `pi` starts strict,
    since the login finds it on a path a session there may write. First
    words beginning `@`, `/` or `!`, past any space, or only spaces,

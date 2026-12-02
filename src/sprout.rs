@@ -698,6 +698,17 @@ pub fn command(first_words: &str, seed: Option<&str>) -> Vec<String> {
     said
 }
 
+/// Whether `text`, given pi as its first words, reads as a prompt alone
+/// once the spaces before it are let go, as the node judges a word of a
+/// command that tells what it opens: not empty, and not a flag (`-`), a
+/// file to read in (`@`), a shell command (`!`) or one of pi's own
+/// commands (`/`).
+#[must_use]
+pub fn reads_as_a_prompt(text: &str) -> bool {
+    let text = text.trim_start();
+    !text.is_empty() && !text.starts_with(['-', '@', '!', '/'])
+}
+
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
 /// word for word: the guard, then pi told first words that read as a
 /// prompt, and its seed where there is one.
@@ -716,7 +727,7 @@ pub fn is_a_sprouts(asked: &[String]) -> bool {
         Some(Some(seed)) => Some(seed),
         None => None,
     };
-    !words.is_empty() && !words.starts_with(['!', '/']) && asked == command(words, seed)
+    reads_as_a_prompt(words) && asked == command(words, seed)
 }
 
 /// What the sprout `asked` starts, asked from `cwd` by someone whose home
