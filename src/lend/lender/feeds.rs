@@ -759,7 +759,7 @@ impl Writing {
         };
         match (&why, unwritten.as_ref()) {
             (Some(why), said) if said != Some(why) => {
-                said!("mycelium: what this machine is fed isn't written: {why}");
+                said!("mycelium: what this machine is fed isn't all written or taken away: {why}");
             }
             (None, Some(_)) => said!("mycelium: what this machine is fed is written again"),
             _ => {}
