@@ -1873,6 +1873,28 @@ mod tests {
         );
     }
 
+    // #700's round (B): a backslash went through as it was, so pi-carry
+    // saying `\u{1b}` in words read in the log as an escape it never sent.
+    #[test]
+    fn a_backslash_pi_carry_said_is_quoted_so_it_reads_as_no_escape() {
+        assert_eq!(
+            escaped_and_cut(r"a \u{1b} b", LAST_SAID),
+            r"a \\u{1b} b",
+            "its backslash is doubled"
+        );
+        assert_eq!(
+            escaped_and_cut("a \u{1b} b", LAST_SAID),
+            r"a \u{1b} b",
+            "while an escape the log makes keeps one"
+        );
+        let text = format!("{}\\", "x".repeat(LAST_SAID - 1));
+        assert_eq!(
+            escaped_and_cut(&text, LAST_SAID),
+            format!("{}...", "x".repeat(LAST_SAID - 1)),
+            "and a doubled backslash is cut whole"
+        );
+    }
+
     #[test]
     fn pi_carry_failing_quotes_the_start_and_end_of_its_errors() {
         // A trace says what ran first and the cause it failed on last.
