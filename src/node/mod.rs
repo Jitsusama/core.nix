@@ -7022,7 +7022,7 @@ impl<S: Store> Shared<S> {
                     return;
                 }
                 Back::Stopped => {
-                    eprintln!(
+                    said!(
                         "a start of {program} waited for {machine}'s link, which dropped \
                          lately, and the machine was stopped"
                     );
@@ -13121,7 +13121,7 @@ impl<S: Store> Shared<S> {
             .get(&made.machine)
             .is_none_or(|(place, _)| *place == made.place);
         if ours && store::stopped(&self.store, &made.machine, at, by) == store::StopSaid::Held {
-            eprintln!(
+            said!(
                 "{} is said stopped, but another link holds it, so it stays",
                 made.machine
             );
