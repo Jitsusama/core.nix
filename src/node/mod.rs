@@ -5012,7 +5012,7 @@ impl<S: Store> Shared<S> {
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             reads: Arc::default(),
-            log: Arc::new(Mutex::new(io::stderr())),
+            log: Arc::new(Mutex::new(crate::lines::Log::default())),
             starts,
             rejudge: Arc::default(),
             onces: Arc::default(),

@@ -206,7 +206,7 @@ pub async fn serve(socket: Socket, forge: Forge) -> io::Result<()> {
             Err(error) => {
                 // Said once a run of failures begins, not each time.
                 if failing_since.is_none() {
-                    eprintln!("mycelium-forge: a connection couldn't be taken: {error}");
+                    said!("mycelium-forge: a connection couldn't be taken: {error}");
                 }
                 let since = *failing_since.get_or_insert_with(Instant::now);
                 if since.elapsed() >= ACCEPTS_FAIL_FOR {

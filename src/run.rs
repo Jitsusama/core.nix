@@ -141,7 +141,7 @@ pub fn kept_command(command: &[String]) -> Vec<String> {
 /// Keeps `line` in the record of runs at `journal`, and tells the
 /// machine's journal of it too.
 pub fn journal(journal: &Path, line: &Value) {
-    eprintln!("run: {line}");
+    said!("run: {line}");
     let kept = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -149,7 +149,7 @@ pub fn journal(journal: &Path, line: &Value) {
         // One write a line, so two runs kept at once never interleave.
         .and_then(|mut kept| kept.write_all(format!("{line}\n").as_bytes()));
     if let Err(error) = kept {
-        eprintln!("the run isn't kept in {}: {error}", journal.display());
+        said!("the run isn't kept in {}: {error}", journal.display());
     }
 }
 

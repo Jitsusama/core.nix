@@ -108,14 +108,14 @@ impl Lends {
             return;
         }
         let bound = within.as_secs();
-        eprintln!("stopping: waiting as long as {bound} s for its {taken} lends in flight");
+        said!("stopping: waiting as long as {bound} s for its {taken} lends in flight");
         let began = tokio::time::Instant::now();
         tokio::pin!(again);
         let ended = |standing: &Standing| standing.in_flight == 0;
         let cut = tokio::select! {
             _ = standing.wait_for(ended) => {
                 let took = began.elapsed().as_millis();
-                eprintln!("stopping: its {taken} lends in flight ended in {took} ms");
+                said!("stopping: its {taken} lends in flight ended in {took} ms");
                 return;
             }
             () = tokio::time::sleep(within) => true,
@@ -140,7 +140,7 @@ impl Lends {
         } else {
             ", not all of them writing their lines in time"
         };
-        eprintln!("stopping: {left} of its {taken} lends in flight were cut {how}{unwritten}");
+        said!("stopping: {left} of its {taken} lends in flight were cut {how}{unwritten}");
     }
 
     /// Cuts the lends left, answering how many there are.

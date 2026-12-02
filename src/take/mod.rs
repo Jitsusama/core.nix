@@ -483,7 +483,7 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
             given.links.join(pointed::LINK).display()
         )
     })?;
-    eprintln!("mycelium: took {path}, and restarts on it");
+    said!("mycelium: took {path}, and restarts on it");
     // Timed before the restart is asked, so whatever the build says once
     // it is back is timed no earlier, and whoever asked reads it as new.
     let restarting = Taken::now(take, RESTARTING, None).value();
@@ -734,7 +734,7 @@ async fn said(
 /// in the node's log, since the take itself stands.
 pub fn keep(file: &Path, taken: &Taken) {
     if let Err(error) = write_whole(file, taken.value().to_string().as_bytes()) {
-        eprintln!(
+        said!(
             "mycelium: how the take of {} ended ({}) isn't kept in {}: {error}",
             taken.path.display(),
             taken.ended,

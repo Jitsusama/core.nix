@@ -26,6 +26,39 @@ pub fn tell(line: &str) {
     said_to(&mut log(), &crate::declared::controls_escaped(line));
 }
 
+/// Writes `controls` to stderr as they are, only where it is a terminal:
+/// the escapes that put a terminal back as it was, which no line carries
+/// and nowhere else wants.
+pub fn to_terminal(controls: &str) {
+    use std::io::IsTerminal as _;
+    let mut terminal = std::io::stderr();
+    if terminal.is_terminal() {
+        // A terminal that won't take it has nothing to put back.
+        let _ = terminal.write_all(controls.as_bytes());
+    }
+}
+
+/// A log for code that writes to an [`std::io::Write`]: each whole line
+/// written to it is said as [`say`] says one, escaped and in one write,
+/// and a part line waits for the rest of it.
+#[derive(Default)]
+pub struct Log(Vec<u8>);
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.extend_from_slice(bytes);
+        while let Some(end) = self.0.iter().position(|&byte| byte == b'\n') {
+            let line: Vec<u8> = self.0.drain(..=end).collect();
+            say(&String::from_utf8_lossy(&line[..end]));
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 /// The node's log: stderr, which the journal keeps.
 #[cfg(not(test))]
 fn log() -> impl Write {

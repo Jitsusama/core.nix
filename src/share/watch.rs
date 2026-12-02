@@ -127,7 +127,7 @@ impl Watch {
         let (sender, heard) = mpsc::channel();
         let watcher = make(Hears(sender))
             .inspect_err(|error| {
-                eprintln!("shared scratch folders are walked at every look, unwatched: {error}");
+                said!("shared scratch folders are walked at every look, unwatched: {error}");
             })
             .ok();
         Self {

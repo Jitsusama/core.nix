@@ -899,7 +899,7 @@ async fn keep(
         let read = steady(held.get(&kind), read);
         if held.get(&kind) != Some(&read) {
             if let Some(why) = &read.refused {
-                eprintln!("serving {kind}: {why}");
+                said!("serving {kind}: {why}");
             }
             held.insert(kind.clone(), read);
             tell.send_modify(|changes| *changes += 1);

@@ -521,7 +521,7 @@ impl Lender {
     #[must_use]
     pub fn from_file(file: PathBuf, declarers: Vec<u32>) -> Self {
         let folder = folder();
-        eprintln!(
+        said!(
             "mycelium: this machine lends as {} says, its cuts in {}",
             file.display(),
             folder.join("cuts.json").display()
@@ -547,7 +547,7 @@ impl Lender {
         if file.is_none()
             && let Some(feeds) = &feeds
         {
-            eprintln!(
+            said!(
                 "mycelium: {} feeds nothing, as feeds ride a lend and none is named",
                 feeds.file().display()
             );
@@ -571,7 +571,7 @@ impl Lender {
                 .map_err(|why| refused(503, why));
         };
         self.read().map_err(|why| {
-            eprintln!(
+            said!(
                 "mycelium: this machine's lend, {}, isn't taken: {why}",
                 file.display()
             );
@@ -790,7 +790,7 @@ impl Lender {
         }) {
             Ok(()) => spent,
             Err(refusal) => {
-                eprintln!(
+                said!(
                     "mycelium: a request of {machine}'s can't be settled, so it stays charged \
                      its most: {}",
                     refusal.why
@@ -809,7 +809,7 @@ impl Lender {
             tally.spent = tally.spent.saturating_sub(reserved);
             Ok(())
         }) {
-            eprintln!(
+            said!(
                 "mycelium: a request of {machine}'s can't be given back: {}",
                 refusal.why
             );
@@ -926,7 +926,7 @@ fn cut_off_in(folder: &Path, machine: &str) -> Option<String> {
             .any(|cut| cut == machine || cut == EVERY)
             .then(|| format!("{machine} is cut off from this machine's lend")),
         Err(error) => {
-            eprintln!(
+            said!(
                 "mycelium: this machine's lend cuts, in {}, can't be read, so it lends \
                  nothing: {error}",
                 folder.display()
@@ -1186,7 +1186,7 @@ fn say(machine: &str, used: &Used, took: Duration, outcome: &str) {
         "duration_ms": u64::try_from(took.as_millis()).unwrap_or(u64::MAX),
         "outcome": outcome,
     });
-    eprintln!("mycelium-lend: {line}");
+    said!("mycelium-lend: {line}");
 }
 
 /// Carries `lend` for `machine`, as far as it goes, sending its answer

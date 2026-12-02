@@ -324,7 +324,7 @@ impl Hands for Through {
                 }
                 let given = self.shares.offer_to(to, quest, &scratch);
                 if given.is_ok() {
-                    eprintln!("mycelium: {quest} given to {to}, {what}, for a carry");
+                    said!("mycelium: {quest} given to {to}, {what}, for a carry");
                 }
                 given
             }

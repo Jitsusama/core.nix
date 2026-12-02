@@ -356,7 +356,7 @@ async fn keep(given: Given, held: Arc<Mutex<Held>>, told: watch::Sender<u64>) {
         let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
         for (file, why) in &refused {
             if held.refused.get(file) != Some(why) {
-                eprintln!("builders {file}: {why}");
+                said!("builders {file}: {why}");
             }
         }
         let same = held.refused == refused
@@ -512,7 +512,7 @@ fn watching(
     let mut watcher = match watcher {
         Ok(watcher) => watcher,
         Err(error) => {
-            eprintln!("the builders' files aren't watched, so are read each minute: {error}");
+            said!("the builders' files aren't watched, so are read each minute: {error}");
             return (None, told);
         }
     };
@@ -527,7 +527,7 @@ fn watching(
     let answers = crate::watching::watch_all(&mut watcher, &[], &new);
     for (folder, took) in folders.into_iter().zip(answers) {
         if !took {
-            eprintln!(
+            said!(
                 "{} isn't watched, so its builders are read each minute",
                 folder.display()
             );

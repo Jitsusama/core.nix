@@ -401,7 +401,7 @@ where
         serde_json::Value::Array(rules) => rules,
         serde_json::Value::Null => Vec::new(),
         other => {
-            eprintln!("what's declared of {key} isn't a list, so it's left out: {other}");
+            said!("what's declared of {key} isn't a list, so it's left out: {other}");
             Vec::new()
         }
     };
@@ -411,7 +411,7 @@ where
         .filter_map(|(at, rule)| {
             serde_json::from_value(rule)
                 .inspect_err(|error| {
-                    eprintln!("{key} rule {at} isn't read, so it's left out: {error}");
+                    said!("{key} rule {at} isn't read, so it's left out: {error}");
                 })
                 .ok()
         })
@@ -547,13 +547,13 @@ pub fn read(file: &Path) -> Option<Declared> {
         Ok(text) => text,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
         Err(error) => {
-            eprintln!("what {} declares can't be read: {error}", file.display());
+            said!("what {} declares can't be read: {error}", file.display());
             return None;
         }
     };
     serde_json::from_slice(&text)
         .inspect_err(|error| {
-            eprintln!("what {} declares isn't read: {error}", file.display());
+            said!("what {} declares isn't read: {error}", file.display());
         })
         .ok()
 }

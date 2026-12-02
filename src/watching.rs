@@ -82,7 +82,7 @@ pub fn answer_all(
     new: &[(PathBuf, RecursiveMode)],
 ) -> Vec<Answer> {
     answer_telling(watcher, gone, new, &REFUSAL_TOLD, &mut |line| {
-        eprintln!("{line}");
+        said!("{line}");
     })
 }
 

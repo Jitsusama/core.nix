@@ -147,10 +147,10 @@ impl Awake {
             match keeper.try_wait() {
                 Ok(None) => return Kept::Stayed,
                 Ok(Some(status)) => {
-                    eprintln!("this machine may sleep with work held: its keeper ended, {status}");
+                    said!("this machine may sleep with work held: its keeper ended, {status}");
                 }
                 Err(error) => {
-                    eprintln!("this machine may sleep with work held: its keeper is lost: {error}");
+                    said!("this machine may sleep with work held: its keeper is lost: {error}");
                 }
             }
             self.keeper = None;
@@ -177,7 +177,7 @@ impl Awake {
             // A keeper that isn't installed never will be in this node's
             // life, so it is said once and never asked for again.
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                eprintln!(
+                said!(
                     "this machine can't be kept from sleeping here: {program} isn't installed, so \
                      it may sleep while it holds work"
                 );
@@ -185,7 +185,7 @@ impl Awake {
                 Kept::Cannot
             }
             Err(error) => {
-                eprintln!("this machine may sleep with work held: {program} didn't start: {error}");
+                said!("this machine may sleep with work held: {program} didn't start: {error}");
                 self.failed = true;
                 Kept::Stayed
             }

@@ -186,7 +186,7 @@ impl Log {
     pub fn keep_today(&self, record: &Record) {
         let day = jiff::Zoned::now().date();
         if let Err(error) = self.keep(record, day) {
-            eprintln!(
+            said!(
                 "{} {} wasn't kept in {}: {error}",
                 act_name(record.act),
                 record.subject,

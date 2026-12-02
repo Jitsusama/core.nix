@@ -275,7 +275,7 @@ pub fn wake_for(
         }
         match wake(&one, id, jiff::Timestamp::now().as_millisecond()) {
             Ok(()) => woken.push(one.session),
-            Err(error) => eprintln!("couldn't wake {} for {id}: {error}", one.session),
+            Err(error) => said!("couldn't wake {} for {id}: {error}", one.session),
         }
     }
     (woken, left)

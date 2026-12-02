@@ -101,7 +101,7 @@ pub(crate) fn let_go_before(folder: &Path, day: jiff::civil::Date) {
             && let Err(error) = fs::remove_file(&path)
         {
             // An old day left costs disk, never what the day keeps.
-            eprintln!("{} wasn't let go: {error}", path.display());
+            said!("{} wasn't let go: {error}", path.display());
         }
     }
 }
