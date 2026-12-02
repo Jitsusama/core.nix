@@ -56,6 +56,13 @@ pub trait Releaser: Send + Sync {
         let _ = ask;
         None
     }
+    /// Whether it runs an ask from another machine kept from this
+    /// machine's home, as such an ask must be run. Not by default, so a
+    /// releaser that doesn't know such asks has each refused unseen
+    /// rather than run in a tree it never named.
+    fn keeps_apart(&self) -> bool {
+        false
+    }
     /// What to tell the agent of what the releaser did once a release was
     /// answered, its command run or not, a sentence each; nothing by
     /// default.

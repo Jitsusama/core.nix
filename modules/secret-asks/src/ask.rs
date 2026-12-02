@@ -4,6 +4,13 @@
 //! given as, how long it may run, and who asked and why. A file of any
 //! other shape is no ask, so nothing an ask file says reaches a row or a
 //! command unchecked.
+//!
+//! An ask may say it was asked on another machine, by that machine's
+//! name. Such an ask has no tree here: its command runs kept from this
+//! machine's home, which is the releaser's to do. One that names a tree
+//! all the same is no ask, so none is ever written that a releaser from
+//! before such asks, which reads every ask as asked here, would run in
+//! the tree it names: that releaser refuses an ask with no tree.
 
 use serde_json::{Value, json};
 
@@ -18,6 +25,9 @@ pub const LONGEST_MINUTES: u64 = 30;
 /// given as one of them would be read by what starts the command.
 const NEVER_GIVEN: &[&str] = &["PATH", "HOME", "LANG", "BASH_ENV", "ENV", "SHELL"];
 
+/// The longest a machine's name may be, as a host's label is.
+const LONGEST_MACHINE: usize = 63;
+
 /// An ask, read and checked.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ask {
@@ -29,9 +39,26 @@ pub struct Ask {
     pub item: String,
     pub why: String,
     pub argv: Vec<String>,
+    /// The folder it runs in; empty where it was asked on another
+    /// machine, which has none here.
     pub tree: String,
     pub given: String,
     pub minutes: u64,
+    /// The machine it was asked on, where that isn't this one.
+    pub from: Option<String>,
+}
+
+/// Whether `name` can name a machine on a line Joel reads: a host's
+/// label, its letters, digits, hyphens and dots alone, so no name reads
+/// as more words of the line or as another's.
+pub fn names_a_machine(name: &str) -> bool {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric();
+    (1..=LONGEST_MACHINE).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| plain(byte) || b"-.".contains(&byte))
+        && name.bytes().next().is_some_and(plain)
+        && name.bytes().last().is_some_and(plain)
 }
 
 /// Whether a file's name is an ask's, and its id if so: 32 lowercase hex
@@ -112,6 +139,17 @@ impl Ask {
                 "{minutes} minutes is outside 1 to {LONGEST_MINUTES}"
             ));
         }
+        let from = match &said["from"] {
+            Value::Null => None,
+            Value::String(machine) if names_a_machine(machine) => Some(machine.clone()),
+            _ => return Err("a from that names no machine".to_owned()),
+        };
+        // An ask from another machine names no tree here.
+        let tree = match from {
+            Some(_) if said["tree"].is_null() => String::new(),
+            Some(_) => return Err("a tree named by an ask from another machine".to_owned()),
+            None => text_of("tree")?,
+        };
         Ok(Ask {
             id: id.to_owned(),
             asked_ms: said["asked_ms"].as_i64().ok_or("no asked_ms")?,
@@ -120,21 +158,38 @@ impl Ask {
             item: text_of("item")?,
             why: text_of("why")?,
             argv,
-            tree: text_of("tree")?,
+            tree,
             given,
             minutes,
+            from,
         })
     }
 
-    /// The ask as its file says it.
+    /// The ask as its file says it; one asked here says no `from`, as
+    /// every ask did before one could, and one from another machine
+    /// says no `tree`, as its file must to be read as an ask.
     pub fn said(&self) -> Value {
-        json!({
+        let mut said = json!({
             "version": VERSION, "id": self.id, "asked_ms": self.asked_ms,
             "session": self.session,
             "quest": self.quest.as_ref().map(|(id, title)| json!({"id": id, "title": title})),
-            "item": self.item, "why": self.why, "argv": self.argv, "tree": self.tree,
+            "item": self.item, "why": self.why, "argv": self.argv,
             "given": self.given, "minutes": self.minutes,
-        })
+        });
+        match &self.from {
+            Some(machine) => said["from"] = json!(machine),
+            None => said["tree"] = json!(self.tree),
+        }
+        said
+    }
+
+    /// Where it runs, as the journal says it: in its tree, or kept from
+    /// this machine's home for the machine it was asked on.
+    pub fn place(&self) -> String {
+        match &self.from {
+            Some(machine) => format!("apart, for {machine}"),
+            None => format!("in {}", self.tree),
+        }
     }
 
     /// When it ends unanswered.
@@ -219,6 +274,52 @@ mod tests {
             Ask::read(ID, &given.to_string()).is_err(),
             "LD_PRELOAD was read"
         );
+    }
+
+    #[test]
+    fn an_ask_from_another_machine_names_it_and_has_no_tree_here() {
+        let mut elsewhere = said();
+        elsewhere["from"] = json!("room-8.example");
+        // One naming a tree is what a releaser from before such asks
+        // would run there, so it is no ask at all.
+        assert_eq!(
+            Ask::read(ID, &elsewhere.to_string()).err().as_deref(),
+            Some("a tree named by an ask from another machine")
+        );
+        elsewhere.as_object_mut().unwrap().remove("tree");
+        let ask = Ask::read(ID, &elsewhere.to_string()).expect("the ask reads");
+        assert_eq!(ask.from.as_deref(), Some("room-8.example"));
+        assert_eq!(ask.tree, "", "it was given a tree");
+        assert_eq!(ask.said(), elsewhere, "it didn't read back as said");
+        assert_eq!(ask.place(), "apart, for room-8.example");
+        let here = Ask::read(ID, &said().to_string()).expect("the ask reads");
+        assert_eq!(here.from, None);
+        assert_eq!(here.place(), "in /tmp/tree");
+    }
+
+    #[test]
+    fn a_from_that_could_read_as_more_of_the_line_is_no_ask() {
+        let long = "m".repeat(64);
+        for machine in [
+            json!(""),
+            json!("room 8"),
+            json!("room-8 \u{b7} S1"),
+            json!("-room"),
+            json!("room."),
+            json!("r\u{43e}om"),
+            json!(long),
+            json!(8),
+            json!(["room-8"]),
+        ] {
+            let mut elsewhere = said();
+            elsewhere.as_object_mut().unwrap().remove("tree");
+            elsewhere["from"] = machine.clone();
+            assert_eq!(
+                Ask::read(ID, &elsewhere.to_string()).err().as_deref(),
+                Some("a from that names no machine"),
+                "{machine} was read as a machine's name"
+            );
+        }
     }
 
     #[test]

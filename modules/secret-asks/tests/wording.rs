@@ -70,6 +70,7 @@ fn held(state: State) -> Held {
             tree: format!("{HOME}/src/pottery"),
             given: "KILN_TOKEN".to_owned(),
             minutes: 3,
+            from: None,
         },
         tree: Tree {
             commit: Some("4f2a91c03b1d7e6a5b4c3d2e1f0a9b8c7d6e5f4a".to_owned()),
@@ -183,6 +184,40 @@ fn no_line_carries_the_words_of_1passwords_prompt() {
         );
         assert_eq!(prompting(&said), [], "the line, {state:?}");
     }
+    let mut said = Vec::new();
+    drawn(&row::row(&held_elsewhere(), HOME, &words, true), &mut said);
+    assert_eq!(prompting(&said), [], "the line of another machine's ask");
+}
+
+/// The waiting ask, asked on another machine, so with no tree here.
+fn held_elsewhere() -> Held {
+    let mut held = held(State::Waiting);
+    held.ask.from = Some("kiln-shed".to_owned());
+    held.ask.tree = String::new();
+    held.tree.commit = None;
+    held.tree.uncommitted = None;
+    held
+}
+
+#[test]
+fn another_machines_line_opens_with_the_machine_and_says_it_runs_apart() {
+    let (_, words) = words();
+    let row = row::row(&held_elsewhere(), HOME, &words, true);
+    let drawer = &row["drawer"];
+    assert_eq!(
+        drawer["eyebrow"], "from kiln-shed \u{b7} 8IDU4E \u{b7} Fire the Pottery Kiln",
+        "which machine asks, before who"
+    );
+    let place = drawer["facts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|fact| fact["name"] == "In")
+        .unwrap_or_else(|| panic!("no In fact in {drawer}"));
+    assert_eq!(
+        place["said"], "an empty folder, your home out of reach",
+        "where it runs"
+    );
 }
 
 #[test]

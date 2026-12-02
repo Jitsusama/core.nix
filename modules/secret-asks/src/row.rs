@@ -106,6 +106,11 @@ pub fn digest_lasting(ask: &Ask, tree: &Tree, lasts: Option<&str>) -> String {
     if let (Some(landed), Value::Array(said)) = (tree.landed, &mut said) {
         said.push(json!({"landed": landed}));
     }
+    // And the machine it was asked on, where that isn't this one, which
+    // the line opens with; an ask from here keeps the digest it had.
+    if let (Some(machine), Value::Array(said)) = (&ask.from, &mut said) {
+        said.push(json!({"from": machine}));
+    }
     let hash = Sha256::digest(said.to_string().as_bytes());
     hash.iter().fold(String::new(), |mut hex, byte| {
         let _ = write!(hex, "{byte:02x}");
@@ -208,6 +213,39 @@ fn outcome(held: &Held, words: &Words) -> Option<Value> {
     Some(fact)
 }
 
+/// Who asks, as the line opens: the session and its quest, after the
+/// machine where the ask came from another, said before anything else,
+/// since what asked it reads what that machine reads, not this one.
+fn asker(ask: &Ask, words: &Words) -> String {
+    let asker = match &ask.quest {
+        Some((_, title)) => words.fill("from", &[("session", &ask.session), ("quest", title)]),
+        None => ask.session.clone(),
+    };
+    match &ask.from {
+        Some(machine) => words.fill("elsewhere", &[("machine", machine), ("asker", &asker)]),
+        None => asker,
+    }
+}
+
+/// Where an ask's command runs, as its In fact says: its tree and the
+/// commit it's at, or, for one from another machine, apart from all
+/// that's here.
+fn place(held: &Held, home: &str, words: &Words) -> String {
+    if held.ask.from.is_some() {
+        return words.fill("apart", &[]);
+    }
+    let path = homed(&held.ask.tree, home);
+    let short = held
+        .tree
+        .commit
+        .as_deref()
+        .map(|commit| &commit[..commit.len().min(12)]);
+    match short {
+        Some(commit) => words.fill("at", &[("path", &path), ("commit", commit)]),
+        None => words.fill("notGit", &[("path", &path)]),
+    }
+}
+
 /// The row for an ask, without its order, which the kept rows give it.
 /// `says_commits` has it say where a release can't commit, for a releaser
 /// whose command writes a worktree's history alone.
@@ -230,20 +268,8 @@ pub fn row_lasting(
     // An act names the ask alone, by its thing, never by its row's key
     // too, so a forged act has one form to match, not two.
     let thing = format!("ask:{}", ask.id);
-    let eyebrow = match &ask.quest {
-        Some((_, title)) => words.fill("from", &[("session", &ask.session), ("quest", title)]),
-        None => ask.session.clone(),
-    };
-    let path = homed(&ask.tree, home);
-    let short = held
-        .tree
-        .commit
-        .as_deref()
-        .map(|commit| &commit[..commit.len().min(12)]);
-    let place = match short {
-        Some(commit) => words.fill("at", &[("path", &path), ("commit", commit)]),
-        None => words.fill("notGit", &[("path", &path)]),
-    };
+    let eyebrow = asker(ask, words);
+    let place = place(held, home, words);
     let mut facts = vec![
         // Each identifies what runs, so the drawer lays it whole, never cut.
         json!({
@@ -274,11 +300,15 @@ pub fn row_lasting(
         facts.push(json!({"name": words.fill("fact:standing", &[]), "said": said}));
     }
     // A yes is for the command in its tree, so the tree's own code
-    // runs with the secret too (ISXEG8, 14 November), and he's told.
-    facts.push(json!({
-        "name": words.fill("fact:trusts", &[]),
-        "said": words.fill("trusts", &[("tree", &tree_name(&ask.tree))]),
-    }));
+    // runs with the secret too (ISXEG8, 14 November), and he's told. An
+    // ask from another machine runs in no tree, so no code but its
+    // command's does.
+    if ask.from.is_none() {
+        facts.push(json!({
+            "name": words.fill("fact:trusts", &[]),
+            "said": words.fill("trusts", &[("tree", &tree_name(&ask.tree))]),
+        }));
+    }
     if let Some(kept) = uncommitting(&held.tree.checkout).filter(|_| says_commits) {
         facts.push(json!({"name": words.fill("fact:commits", &[]), "said": words.fill(kept, &[])}));
     }
@@ -366,6 +396,7 @@ mod tests {
                 tree: "/home/joel/src/tree".to_owned(),
                 given: "RELEASED".to_owned(),
                 minutes: 1,
+                from: None,
             },
             tree: Tree {
                 commit: Some("4f2a91c03b1d7e6a5b4c3d2e1f0a9b8c7d6e5f4a".to_owned()),
@@ -382,6 +413,8 @@ mod tests {
     fn words() -> Words {
         Words::of(&[
             ("from", "{session} \u{b7} {quest}"),
+            ("elsewhere", "from {machine} \u{b7} {asker}"),
+            ("apart", "an empty folder, your home out of reach"),
             ("fact:runs", "Runs"),
             ("fact:in", "In"),
             ("at", "{path} at {commit}"),
@@ -443,6 +476,52 @@ mod tests {
                 "Waits Until"
             ],
             "the facts' order"
+        );
+    }
+
+    /// An ask as `held` makes it, asked on another machine, so with no
+    /// tree here.
+    fn held_elsewhere() -> Held {
+        let mut held = held(State::Waiting, None);
+        held.ask.from = Some("room-8".to_owned());
+        held.ask.tree = String::new();
+        held.tree.commit = None;
+        held
+    }
+
+    #[test]
+    fn an_ask_from_another_machine_says_so_first_and_where_it_runs() {
+        let row = row(&held_elsewhere(), "", &words(), true);
+        let eyebrow = "from room-8 \u{b7} S1 \u{b7} Try the Line";
+        assert_eq!(row["note"], eyebrow, "the row's note");
+        assert_eq!(row["drawer"]["eyebrow"], eyebrow, "the drawer's eyebrow");
+        // No tree's code runs with the secret and no tree has changes,
+        // so neither is said.
+        assert_eq!(
+            named(&row),
+            ["Runs", "In", "Given As", "Waits Until"],
+            "the facts"
+        );
+        let place = &row["drawer"]["facts"][1];
+        assert_eq!(
+            place["said"], "an empty folder, your home out of reach",
+            "where it runs"
+        );
+        assert_eq!(place["identifies"], true, "where it runs is laid whole");
+    }
+
+    #[test]
+    fn a_yes_to_an_ask_from_one_machine_is_no_yes_to_it_from_another_or_from_here() {
+        let there = held_elsewhere();
+        let mut other = held_elsewhere();
+        other.ask.from = Some("room-9".to_owned());
+        let mut here = held_elsewhere();
+        here.ask.from = None;
+        let digests = [&there, &other, &here].map(|held| digest(&held.ask, &held.tree));
+        assert_ne!(digests[0], digests[1], "two machines' asks read as one");
+        assert_ne!(
+            digests[0], digests[2],
+            "another machine's ask read as this one's"
         );
     }
 

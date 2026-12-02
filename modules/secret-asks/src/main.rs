@@ -332,6 +332,7 @@ fn ask(context: &Context, args: &[String], out: &mut dyn std::io::Write) -> Resu
         tree: tree.display().to_string(),
         given: first(&given[4]).unwrap_or_else(|| "RELEASED".to_owned()),
         minutes: 1,
+        from: None,
     });
     let id = made
         .and_then(|ask| {
