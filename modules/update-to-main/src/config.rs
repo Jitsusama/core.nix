@@ -587,7 +587,10 @@ mod tests {
             (None, None),
             "the installed builders were kept over the plan's null"
         );
-        assert!(planned.here.is_none() && planned.batches.is_none());
+        assert!(
+            planned.here.is_none() && planned.batches.is_none(),
+            "the installed here or batches were kept over the plan's null"
+        );
     }
 
     #[test]
