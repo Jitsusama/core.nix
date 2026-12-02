@@ -12,7 +12,7 @@ use std::process::Command;
 use daemon_client::Daemon;
 use serde_json::{Value, json};
 
-/// A Mac's temp folder, `/var/folders/xb/` and 28 more before `/T`, is 48
+/// A Mac's temp folder, `/var/folders/xb/` and 30 more before `/T`, is 48
 /// bytes without its closing slash: the longest the daemon's folder sits
 /// under where these tests run, so a name is held to it on any machine.
 const MAC_TEMP: usize = 48;
@@ -38,17 +38,25 @@ fn started(name: &str, body: &str) -> Daemon {
         .elapsed()
         .map_or(0, |d| d.subsec_nanos());
     let id = std::process::id();
-    let folder = std::env::temp_dir().join(format!("cadence-spec-{name}-{id}-{nanos}"));
+    // One shape names both the folder made and the widest it is measured
+    // at, so the measure can't drift from the socket the daemon binds.
+    let named = |tail: &str| PathBuf::from(format!("cadence-spec-{name}-{tail}"));
+    let temp = std::env::temp_dir();
+    let folder = temp.join(named(&format!("{id}-{nanos}")));
     let socket = folder.join("cadence-spec.sock");
     // A Mac's socket path holds 104 bytes with its closing nul, so a name
     // that could pass them fails here, naming why, rather than as a daemon
     // that won't bind on some run. It is measured at its widest, under the
     // longer of this temp folder and a Mac's, so a name too long fails on
-    // every run and every machine, not only one whose pid runs long.
-    let temp = std::env::temp_dir();
-    let here = temp.to_str().map_or(0, |t| t.trim_end_matches('/').len());
-    let widest =
-        here.max(MAC_TEMP) + format!("/cadence-spec-{name}-{WIDEST}/cadence-spec.sock").len();
+    // every run and every machine, not only one whose pid runs long. Its
+    // bytes are counted, so a path that isn't UTF-8 counts in full too.
+    let here = temp.components().as_path().as_os_str().len();
+    let widest = here.max(MAC_TEMP)
+        + Path::new("/")
+            .join(named(WIDEST))
+            .join(socket.file_name().expect("the socket's name"))
+            .as_os_str()
+            .len();
     assert!(
         widest < 104,
         "the socket path reaches {widest} bytes at its widest, and a Mac's 104 must hold \
