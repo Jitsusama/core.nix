@@ -4366,12 +4366,14 @@ mod tests {
         assert_eq!(ended, Some(3), "the named command ran");
     }
 
-    /// The names of what is left in `dir` of the hold `id`.
+    /// The names of what is left in `dir` of the hold `id`, but the word
+    /// of how it ended, which is kept past it on purpose ([`outcome`]).
     fn left_of(dir: &Path, id: &str) -> Vec<String> {
         fs::read_dir(dir)
             .expect("the folder reads")
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
             .filter(|name| name.trim_start_matches('.').starts_with(id))
+            .filter(|name| *name != format!("{id}.ended"))
             .collect()
     }
 
@@ -4960,7 +4962,7 @@ mod tests {
             .await
             .expect("the program ends");
         assert_eq!(said.ok().flatten(), Some(127), "it answers its code");
-        let kept = super::super::outcome::read(&dir, "ends2").expect("how it ended is kept");
+        let kept = outcome::read(&dir, "ends2").expect("how it ended is kept");
         assert_eq!(
             (kept.id.as_str(), kept.code, kept.signal, &kept.command[..]),
             ("ends2", Some(127), None, &command[..]),

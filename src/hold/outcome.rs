@@ -264,7 +264,10 @@ mod tests {
             vec!["error: no pi", "100%", " done"],
             "escapes, titles and controls go, a return draws the line again"
         );
-        let many: String = (0..30).map(|line| format!("line {line}\n")).collect();
+        let many = (0..30)
+            .map(|line| format!("line {line}"))
+            .collect::<Vec<_>>()
+            .join("\n");
         let lines = plain(many.as_bytes());
         assert_eq!(lines.len(), TAIL_LINES, "only the last lines are said");
         assert_eq!(lines.last().map(String::as_str), Some("line 29"));
@@ -298,7 +301,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         write(dir.path(), &ended("old1")).expect("the old one is kept");
         let old = SystemTime::now() - KEPT_FOR - Duration::from_secs(60);
-        std::fs::File::options()
+        fs::File::options()
             .write(true)
             .open(path(dir.path(), "old1"))
             .and_then(|file| file.set_modified(old))
@@ -306,7 +309,7 @@ mod tests {
         write(dir.path(), &ended("new1")).expect("the new one is kept");
         assert_eq!(read(dir.path(), "new1"), Some(ended("new1")), "read back");
         assert_eq!(read(dir.path(), "old1"), None, "one past its week goes");
-        let mode = std::fs::metadata(path(dir.path(), "new1"))
+        let mode = fs::metadata(path(dir.path(), "new1"))
             .expect("it is there")
             .permissions()
             .mode();
