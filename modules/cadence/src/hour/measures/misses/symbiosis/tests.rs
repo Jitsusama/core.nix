@@ -833,6 +833,31 @@ fn an_orchestrator_past_what_is_kept_is_forgotten() {
 }
 
 #[test]
+fn a_none_said_before_the_role_moved_closes_after_the_outgoing_orchestrators_last_hour() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    // Said after its last hour, before the next ran under another.
+    let none = answer(1_800, "OUT001", "OUT001: None: superseded", &first);
+    let old = Kept {
+        v: VERSION,
+        posted: vec![first, none],
+        orchestrators: [("OUT001".to_owned(), (NOW - 3_600) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("a reading");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    assert_eq!(
+        (found.len(), hour.orchestrators.past.get("OUT001").copied()),
+        (0, Some(NOW * 1000)),
+        "a None the outgoing orchestrator said before the handoff closed nothing"
+    );
+}
+
+#[test]
 fn an_orchestrator_is_remembered_while_a_none_it_said_is_kept() {
     let account = tempfile::tempdir().expect("a scratch folder");
     let messages = account.path().join("messages");

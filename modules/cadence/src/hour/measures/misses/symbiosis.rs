@@ -535,6 +535,16 @@ fn read(
             .map(|(address, _)| address.clone())
     });
     if let Some(address) = orchestrator {
+        // The one before held the role until the first hour run under
+        // another, so what it said since its own last hour still counts.
+        let before = past
+            .iter()
+            .max_by_key(|(_, last)| **last)
+            .map(|(was, _)| was.clone())
+            .filter(|was| was != address);
+        if let Some(before) = before {
+            past.insert(before, now_ms);
+        }
         past.insert(address.to_owned(), now_ms);
     }
     let mut orchestrators = Orchestrators {
