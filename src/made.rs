@@ -442,7 +442,7 @@ impl Doubt {
     /// Says why again, once the machines in doubt change.
     fn say_of(&mut self) {
         if let Self::Of { machines, why } = self {
-            let names: Vec<&str> = machines.keys().map(String::as_str).collect();
+            let names: Vec<String> = machines.keys().map(|machine| named(machine)).collect();
             *why = format!("a line cut short may hide a make of {}", names.join(", "));
         }
     }
@@ -453,11 +453,25 @@ impl Doubt {
 /// makes cut short at its own place and those that say none; and, where
 /// none says one, at a place that can't be told.
 fn released_at(machine: &str, places: &BTreeSet<Option<String>>) -> String {
-    let said: Vec<&str> = places.iter().flatten().map(String::as_str).collect();
+    let machine = named(machine);
+    let said: Vec<String> = places.iter().flatten().map(|place| named(place)).collect();
     if said.is_empty() {
         format!("{machine} at a place no line cut short still says")
     } else {
         format!("{machine} at {}", said.join(" and at "))
+    }
+}
+
+/// `name`, a machine or a place as a provider's program said it, as the
+/// journal says it: as it is where it is plain, and otherwise quoted with
+/// each control, separator and direction mark escaped, so it can't draw a
+/// line of its own, turn the line round or read as several names.
+fn named(name: &str) -> String {
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_.:@/+=,%".contains(letter);
+    if !name.is_empty() && name.chars().all(plain) {
+        name.to_owned()
+    } else {
+        format!("{name:?}")
     }
 }
 
@@ -642,10 +656,11 @@ impl Book {
         if std::fs::symlink_metadata(&rooms).is_err() {
             return;
         }
+        let said = named(machine);
         match self.unname_room(machine) {
-            Ok(true) => eprintln!("{machine} is a room no longer, since it was released"),
+            Ok(true) => eprintln!("{said} is a room no longer, since it was released"),
             Ok(false) => {}
-            Err(error) => eprintln!("{machine} was released, but stays named a room: {error}"),
+            Err(error) => eprintln!("{said} was released, but stays named a room: {error}"),
         }
     }
 
