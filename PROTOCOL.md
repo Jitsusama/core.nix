@@ -683,7 +683,14 @@ Three seams shape a link:
   ID`, each in plain words. That link
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
-  kept as a JSON line in `refused-keys.jsonl` in mycelium's folder. Or a
+  kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.
+  More machines over SSH may be named in `--ssh-file PATH`, a
+  destination a line as `--ssh` takes it, each dialled with the node's
+  `--ssh-option`s and `--remote-command`, so machines beside each other
+  link to each other without the node starting again. It is read,
+  refused and taken out of as a `--vias-file` is (below), and a line
+  starting `-` or holding a space is said once and never dialled, since
+  SSH could read it as a flag of its own. Or a
   provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't

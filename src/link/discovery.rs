@@ -2,6 +2,9 @@
 //! Today that is a list given to the node ([`Listed`]), and a file of
 //! more read again as it runs ([`Filed`]); machines found on the network,
 //! or made by a provider, plug in behind the same trait.
+//!
+//! Long because its tests, nearly half of it, stand in for each way a links
+//! file is written, rewritten and refused while the node reads it.
 
 use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::MetadataExt as _;
@@ -10,7 +13,7 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 
-use super::dial::{Dial, Program, Way};
+use super::dial::{Dial, Program, Ssh, Way};
 
 /// Tells a node of each machine to link with.
 pub trait Discovery: Send + 'static {
@@ -159,9 +162,28 @@ pub struct Filed {
     pub listed: Vec<Way>,
     /// The file of more, where one is given.
     pub file: Option<PathBuf>,
-    /// How often the file is read again: [`READ_EVERY`], but where a test
-    /// says.
+    /// The file of more reached over SSH, where one is given.
+    pub ssh_file: Option<SshFile>,
+    /// How often the files are read again: [`READ_EVERY`], but where a
+    /// test says.
     pub every: Duration,
+}
+
+/// A file of machines to keep linked with over SSH, a destination a line
+/// as `--ssh` takes each, read again as [`Filed`]'s file of programs is
+/// and held to the same, each dialled with the same options and command.
+/// So machines beside each other link to each other, rather than each
+/// only to the machine that made them, without the node starting again.
+/// A line SSH could read as a flag of its own, or holding a space, is
+/// said on the log once and never dialled.
+#[derive(Debug, Clone)]
+pub struct SshFile {
+    /// The file.
+    pub file: PathBuf,
+    /// SSH options for every link it names, each as `-o` takes it.
+    pub options: Vec<String>,
+    /// The `mycelium` command on the machines it names.
+    pub command: String,
 }
 
 impl Discovery for Filed {
@@ -176,81 +198,134 @@ impl Discovery for Filed {
             // The receiver is held right here, so the send can't fail.
             let _ = sender.send(Found { dial, named });
         }
-        let Some(file) = self.file else {
-            return found;
-        };
-        let every = self.every;
-        tokio::spawn(async move {
-            let mut misread: HashSet<String> = HashSet::new();
-            let mut unreadable: Option<String> = None;
-            let mut lines = Lines::default();
-            let mut filed = Filing::default();
-            let mut each = tokio::time::interval(every);
-            loop {
-                tokio::select! {
-                    _ = each.tick() => {}
-                    () = sender.closed() => return,
-                }
-                // Read on a thread of its own, so a file on a stalled
-                // disk holds up no link.
-                let reading = file.clone();
-                let said = tokio::task::spawn_blocking(move || read(&reading))
-                    .await
-                    .unwrap_or_else(|error| Err(error.to_string()));
-                let said = match said {
-                    Ok(said) => said,
-                    Err(error) => {
-                        if unreadable.as_ref() != Some(&error) {
-                            said!("the links file {} can't be read: {error}", file.display());
-                            unreadable = Some(error);
-                        }
-                        continue;
-                    }
-                };
-                if unreadable.take().is_some() {
-                    said!("the links file {} can be read again", file.display());
-                }
-                let taken = lines.read(&said);
-                let still = taken.iter().map(String::as_str).chain(lines.unended());
-                for gone in filed.read(&said, still.filter_map(described)) {
-                    said!(
-                        "the links file {} no longer names {gone}, so its link ends",
-                        file.display()
-                    );
-                    dialled.remove(&gone);
-                }
-                for line in taken {
-                    let dial = match Program::parse(&line) {
-                        Ok(program) => Way::Program(program),
-                        Err(why) => {
-                            if misread.insert(line) {
-                                said!("the links file {}: {why}", file.display());
-                            }
-                            continue;
-                        }
-                    };
-                    if !dialled.insert(dial.describe()) {
-                        continue;
-                    }
-                    said!("the links file names {}, dialled now", dial.describe());
-                    let named = filed.names(dial.describe());
-                    if sender.send(Found { dial, named }).is_err() {
-                        // The node has stopped.
-                        return;
-                    }
-                }
-            }
-        });
+        if let Some(file) = self.file {
+            let sender = sender.clone();
+            follow(file, Reading::Programs, self.every, dialled.clone(), sender);
+        }
+        if let Some(ssh) = self.ssh_file {
+            let reading = Reading::Ssh {
+                options: ssh.options,
+                command: ssh.command,
+            };
+            follow(ssh.file, reading, self.every, dialled, sender);
+        }
         found
     }
 }
 
-/// How a links file's line is known: as the way it dials describes it,
-/// where it is one.
-fn described(line: &str) -> Option<String> {
-    Program::parse(line)
-        .ok()
-        .map(|program| Way::Program(program).describe())
+/// How a links file's lines are read: as a provider's program and the
+/// place it reaches, or as a machine reached over SSH.
+#[derive(Debug, Clone)]
+enum Reading {
+    /// `PROGRAM:PLACE`, as `--via` takes it.
+    Programs,
+    /// A destination, as `--ssh` takes it, dialled with these.
+    Ssh {
+        /// SSH options, each as `-o` takes it.
+        options: Vec<String>,
+        /// The `mycelium` command there.
+        command: String,
+    },
+}
+
+impl Reading {
+    /// How `line` is dialled, or why it can't be.
+    fn dial(&self, line: &str) -> Result<Way, String> {
+        match self {
+            Self::Programs => Program::parse(line).map(Way::Program),
+            // The node's own `--ssh` comes from its configuration, but a
+            // file's line could be read by SSH as a flag, such as one
+            // naming a command to run in place of the link.
+            Self::Ssh { .. } if line.starts_with('-') || line.contains(char::is_whitespace) => Err(
+                format!("{line} isn't a destination SSH takes, written such as mycelium@192.0.2.5"),
+            ),
+            Self::Ssh { options, command } => Ok(Way::Ssh(Ssh {
+                destination: line.to_owned(),
+                options: options.clone(),
+                command: command.clone(),
+            })),
+        }
+    }
+
+    /// How `line` is known: as the way it dials describes it, where it is
+    /// one.
+    fn described(&self, line: &str) -> Option<String> {
+        self.dial(line).ok().map(|dial| dial.describe())
+    }
+}
+
+/// Reads the links `file` every `every` as `reading` takes its lines,
+/// dialling each line not `dialled` yet, and ending the link of each line
+/// the file no longer names, until the node stops.
+fn follow(
+    file: PathBuf,
+    reading: Reading,
+    every: Duration,
+    mut dialled: HashSet<String>,
+    sender: mpsc::UnboundedSender<Found<Way>>,
+) {
+    tokio::spawn(async move {
+        let mut misread: HashSet<String> = HashSet::new();
+        let mut unreadable: Option<String> = None;
+        let mut lines = Lines::default();
+        let mut filed = Filing::default();
+        let mut each = tokio::time::interval(every);
+        loop {
+            tokio::select! {
+                _ = each.tick() => {}
+                () = sender.closed() => return,
+            }
+            // Read on a thread of its own, so a file on a stalled
+            // disk holds up no link.
+            let path = file.clone();
+            let said = tokio::task::spawn_blocking(move || read(&path))
+                .await
+                .unwrap_or_else(|error| Err(error.to_string()));
+            let said = match said {
+                Ok(said) => said,
+                Err(error) => {
+                    if unreadable.as_ref() != Some(&error) {
+                        said!("the links file {} can't be read: {error}", file.display());
+                        unreadable = Some(error);
+                    }
+                    continue;
+                }
+            };
+            if unreadable.take().is_some() {
+                said!("the links file {} can be read again", file.display());
+            }
+            let taken = lines.read(&said);
+            let still = taken.iter().map(String::as_str).chain(lines.unended());
+            let still = still.filter_map(|line| reading.described(line));
+            for gone in filed.read(&said, still) {
+                said!(
+                    "the links file {} no longer names {gone}, so its link ends",
+                    file.display()
+                );
+                dialled.remove(&gone);
+            }
+            for line in taken {
+                let dial = match reading.dial(&line) {
+                    Ok(dial) => dial,
+                    Err(why) => {
+                        if misread.insert(line) {
+                            said!("the links file {}: {why}", file.display());
+                        }
+                        continue;
+                    }
+                };
+                if !dialled.insert(dial.describe()) {
+                    continue;
+                }
+                said!("the links file names {}, dialled now", dial.describe());
+                let named = filed.names(dial.describe());
+                if sender.send(Found { dial, named }).is_err() {
+                    // The node has stopped.
+                    return;
+                }
+            }
+        }
+    });
 }
 
 /// What names each machine a links file named, read after read.
@@ -439,6 +514,7 @@ mod tests {
         let mut found = Filed {
             listed,
             file: Some(dir.path().join("vias")),
+            ssh_file: None,
             every: Duration::from_millis(10),
         }
         .found();
@@ -483,6 +559,7 @@ mod tests {
         let mut found = Filed {
             listed: Vec::new(),
             file: Some(dir.path().join("vias")),
+            ssh_file: None,
             every: Duration::from_millis(10),
         }
         .found();
@@ -542,6 +619,7 @@ mod tests {
         let mut found = Filed {
             listed,
             file: Some(file.clone()),
+            ssh_file: None,
             every: Duration::from_millis(10),
         }
         .found();
@@ -663,6 +741,7 @@ mod tests {
         let mut found = Filed {
             listed: Vec::new(),
             file: Some(file.clone()),
+            ssh_file: None,
             every: Duration::from_millis(10),
         }
         .found();
@@ -692,11 +771,51 @@ mod tests {
         let mut found = Filed {
             listed,
             file: None,
+            ssh_file: None,
             every: READ_EVERY,
         }
         .found();
 
         assert_eq!(described(&mut found, 1).await, ["aquifer-link kestrel"]);
         assert!(found.recv().await.is_none(), "and nothing after");
+    }
+
+    // Rooms made by one machine each linked only to it, so a session on
+    // one room reached a session on the next only through that machine.
+    #[tokio::test]
+    async fn a_machine_added_to_the_ssh_file_is_dialled_over_ssh_without_a_restart() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        written(
+            dir.path(),
+            "mycelium@tern\n-oProxyCommand=true\nmycelium@skiff true\n",
+        );
+        let mut found = Filed {
+            listed: Vec::new(),
+            file: None,
+            ssh_file: Some(SshFile {
+                file: dir.path().join("vias"),
+                options: vec!["IdentityFile=/k".to_owned()],
+                command: "/bin/mycelium".to_owned(),
+            }),
+            every: Duration::from_millis(10),
+        }
+        .found();
+
+        let first = tokio::time::timeout(PATIENCE, found.recv())
+            .await
+            .expect("a dial in time")
+            .expect("a dial");
+        let Way::Ssh(tern) = &first.dial else {
+            panic!("a dial over SSH: {:?}", first.dial);
+        };
+        assert_eq!(tern.destination, "mycelium@tern");
+        assert_eq!(tern.options, ["IdentityFile=/k"], "with the options given");
+        assert_eq!(tern.command, "/bin/mycelium", "and the command given");
+        written(dir.path(), "mycelium@tern\nmycelium@osprey\n");
+        assert_eq!(
+            described(&mut found, 1).await,
+            ["ssh mycelium@osprey"],
+            "only the new line, neither a flag nor a line with a space dialled"
+        );
     }
 }
