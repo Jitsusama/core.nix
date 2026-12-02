@@ -1,6 +1,6 @@
 ''
-  ended pi sessions' work trees are swept by one oneshot unit of their own at the top of each
-  hour, catching up an hour missed while off, among agents' commands in jobs-work.slice, with
+  ended pi sessions' work trees are swept by one oneshot unit of their own each quarter
+  hour, catching up a quarter missed while off, among agents' commands in jobs-work.slice, with
   the store's node, the account's git, its hosts' folders, provider modules as a machine gave
   them, only the agents' SSH proxy its hosts get and none of the variables a pi host's unit
   clears, nor bash's start-up variables, rather than on a host's thread; left running through

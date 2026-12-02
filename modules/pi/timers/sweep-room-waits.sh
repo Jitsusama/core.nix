@@ -4,8 +4,8 @@
 # on a quiet machine or one it can't read, and on one stalled on memory or
 # I/O or short of memory waits, then lets it start as soon as the stall
 # clears, each time ending 0 and saying why. A wait that runs out skips
-# the hour, ending 1, unless the run at the next top of the hour might
-# find the last sweep too long ago to wait on, when it starts as before.
+# the run, ending 1, unless the run at the next quarter hour might find
+# the last sweep too long ago to wait on, when it starts as before.
 set -u
 program=$1
 here=$(mktemp -d)
@@ -14,8 +14,9 @@ failed=0
 unset INVOCATION_ID
 
 # Set the local clock, by its offset from UTC, `$1` seconds short of the
-# top of an hour, now. A POSIX offset needs no zone files, and the
-# stamp's age, by seconds since the epoch, stays as it is.
+# top of an hour, now, and so `$1` modulo 900 seconds short of the next
+# quarter hour. A POSIX offset needs no zone files, and the stamp's age,
+# by seconds since the epoch, stays as it is.
 clock() {
   local offset
   offset=$((($(date +%s) + $1) % 3600))
@@ -73,23 +74,23 @@ expect 0 "pi-sweep starts: memory stalled 3.50%, I/O stalled 1.40% over five min
 
 memory="memory stalled 3.51%, I/O stalled 0.00% over five minutes, 62% of memory free"
 machine 3.51 0.00 40000000 64000000
-expect 0 "pi-sweep skips this hour without room after waiting 0 s: $memory" \
+expect 0 "pi-sweep skips this run without room after waiting 0 s: $memory" \
   "memory stalled past its mark" 1
 io="memory stalled 0.00%, I/O stalled 1.41% over five minutes, 62% of memory free"
 machine 0.00 1.41 40000000 64000000
-expect 0 "pi-sweep skips this hour without room after waiting 0 s: $io" \
+expect 0 "pi-sweep skips this run without room after waiting 0 s: $io" \
   "I/O stalled past its mark" 1
 short="memory stalled 0.00%, I/O stalled 0.00% over five minutes, 24% of memory free"
 machine 0.00 0.00 15990000 64000000
-expect 0 "pi-sweep skips this hour without room after waiting 0 s: $short" \
+expect 0 "pi-sweep skips this run without room after waiting 0 s: $short" \
   "memory a point short" 1
 none="memory stalled 0.00%, I/O stalled 0.00% over five minutes, 0% of memory free"
 machine 0.00 0.00 0 64000000
-expect 0 "pi-sweep skips this hour without room after waiting 0 s: $none" \
+expect 0 "pi-sweep skips this run without room after waiting 0 s: $none" \
   "no memory available" 1
 machine 3.51 0.00 40000000 64000000
 expect 2 "pi-sweep waits for room: $memory $marks
-pi-sweep skips this hour without room after waiting 2 s: $memory" \
+pi-sweep skips this run without room after waiting 2 s: $memory" \
   "a stall that outlasts the wait" 1
 
 # A stalled machine whose last sweep ended too long ago for a wait, or
@@ -118,43 +119,45 @@ touch -d '6995 seconds ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 60 30 "$here/stamp")
 judge "$said" "$?" "pi-sweep starts: the last sweep ended 116 minutes ago, too long to wait" \
   "a stamp its last pass would outlast"
-# A wait that runs out skips the hour when the run at the next top of the
+# A wait that runs out skips the run when the run at the next quarter
 # hour finds the stamp young enough to start: a second apart, under
 # 7079 s, two minutes and a second short of two hours. A stamp's age and
-# the time to the hour add to the same sum as a wait goes on, so each
+# the time to the quarter add to the same sum as a wait goes on, so each
 # case below sets the clock with a few seconds either side of its mark.
-# A stamp an hour old, on a run started by hand 200 s before the top of
-# the hour, skips: that run finds it 3800 s old.
-clock 200
-touch -d '60 minutes ago' "$here/stamp"
+# A stamp 105 minutes old, on a run started by hand 200 s before a
+# quarter hour, skips: that run finds it 6500 s old. The top of the hour
+# is 1100 s on, by which a reading of the hour would start it without
+# room, 15 minutes before it must.
+clock 1100
+touch -d '105 minutes ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp")
 status=$?
 said=${said//"waiting 3 s"/"waiting 2 s"}
 judge "$said" "$status" "pi-sweep waits for room: $memory $marks
-pi-sweep skips this hour without room after waiting 2 s: $memory" \
-  "a stamp the next top of the hour starts on" 1
-# The same stamp at a run 3500 s before the hour starts: that run would
-# find it 7100 s old, too late to start before the hosts.
-clock 3500
-touch -d '60 minutes ago' "$here/stamp"
+pi-sweep skips this run without room after waiting 2 s: $memory" \
+  "a stamp the next quarter hour starts on" 1
+# The same stamp at a run 800 s before a quarter hour starts: that run
+# would find it 7100 s old, too late to start before the hosts.
+clock 800
+touch -d '105 minutes ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp")
 status=$?
 said=${said//"waiting 3 s"/"waiting 2 s"}
 judge "$said" "$status" "pi-sweep waits for room: $memory $marks
 pi-sweep starts without room after waiting 2 s: $memory" \
-  "a stamp the next top of the hour finds too old"
-# A wait that spans the top of the hour lets that hour's timer pass while
-# it runs, so the next run is the hour after: a ten-second wait begun 5 s
-# before the hour, on a stamp 3476 s old, starts, as that run would find
-# it 7081 s old, though an hour after it began the stamp would be 7076.
+  "a stamp the next quarter hour finds too old"
+# A wait that spans a quarter hour lets that quarter's timer pass while
+# it runs, so the next run is the quarter after: a ten-second wait begun
+# 5 s before a quarter, on a stamp 6176 s old, starts, as that run would
+# find it 7081 s old, though a quarter after it began it would be 7076.
 clock 5
-touch -d '3476 seconds ago' "$here/stamp"
+touch -d '6176 seconds ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 10 1 "$here/stamp")
 status=$?
 said=${said//"waiting 11 s"/"waiting 10 s"}
 judge "$said" "$status" "pi-sweep waits for room: $memory $marks
 pi-sweep starts without room after waiting 10 s: $memory" \
-  "a wait that spans the top of the hour"
+  "a wait that spans a quarter hour"
 unset TZ
 # A wait that can't say what it did lets the sweep start rather than skip.
 touch -d '1 minute ago' "$here/stamp"
@@ -164,7 +167,7 @@ judge "" "$?" "" "a wait that can't write"
 "$program" "$here" "$here/meminfo" 0 x "$here/stamp" > /dev/null 2>&1
 judge "" "$?" "" "a wait that fails in bash"
 # Being asked wrongly still says so, and under a unit lets the sweep
-# start rather than skip every hour unheard.
+# start rather than skip every run unheard.
 "$program" "$here" > /dev/null 2>&1
 judge "" "$?" "" "a wait asked wrongly" 64
 INVOCATION_ID=0 "$program" "$here" > /dev/null 2> "$here/said"
