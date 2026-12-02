@@ -239,6 +239,26 @@ impl Inputs {
         due || retried
     }
 
+    /// Takes everything said at `at` (now, and the wall's milliseconds)
+    /// into the inputs, saying whether the rows are to be made again.
+    pub fn heard_all(
+        &mut self,
+        said: Vec<Heard>,
+        still: &mut Still,
+        paths: &Paths,
+        at: (Instant, i64),
+    ) -> bool {
+        let (now, _) = at;
+        let mut moved = said.is_empty();
+        for one in said {
+            if one.moves_places() {
+                still.moved(now);
+            }
+            moved |= self.hear(one, paths);
+        }
+        moved | self.keep_when_still(still, paths, now)
+    }
+
     /// Takes what a source said into the part of the inputs it changes,
     /// saying whether anything the rows read may have moved: a watch's
     /// answer only once a record reads otherwise, and a session said again
@@ -499,6 +519,49 @@ mod tests {
         assert!(
             !inputs.hear(Heard::Jobs(json!({"records": []})), &paths),
             "no jobs, as none were held"
+        );
+    }
+
+    // A session said again went on starting the wait for the windows to be
+    // still, so the rows were made whole two seconds after each anyway.
+    #[test]
+    fn a_session_said_again_makes_no_rows_now_or_once_still() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-said-again-still"));
+        let mut inputs = Inputs::default();
+        let mut still = Still::default();
+        let now = Instant::now();
+        let ms = 1_794_312_000_000;
+        let said = |at: &str| json!({"session": "a", "at": at});
+        let (first, again) = ("2026-12-02T07:00:00.000Z", "2026-12-02T07:00:05.000Z");
+        let session = |at: &str, heard: u64| {
+            Heard::Sessions(
+                json!({"changed": [{"key": "session:a", "standing": "running",
+                "heard": heard, "at": at, "presence": said(at)}]}),
+            )
+        };
+        assert!(
+            inputs.heard_all(vec![session(first, 1)], &mut still, &paths, (now, ms)),
+            "a session first heard"
+        );
+        assert_eq!(inputs.made_on, clock::date_of(ms), "made on the day heard");
+        let mut still = Still::default();
+        assert!(
+            !inputs.heard_all(vec![session(again, 2)], &mut still, &paths, (now, ms)),
+            "said again"
+        );
+        assert_eq!(still.wait(now), None, "nor waited on to be still");
+        assert!(
+            inputs.heard_all(
+                vec![session(again, 3)],
+                &mut still,
+                &paths,
+                (now, ms + 24 * 60 * 60 * 1000)
+            ),
+            "said again a day on, the drawers' day moved"
+        );
+        assert!(
+            inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms)),
+            "a wait ended, as a want put off comes due"
         );
     }
 

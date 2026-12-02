@@ -153,6 +153,12 @@ impl Held {
             })
         })
     }
+
+    /// Takes an answer to a node's watch of its sessions, saying whether
+    /// it moved a session by more than saying it again.
+    pub fn took_moving(&mut self, answer: &Value) -> bool {
+        !self.took(answer).is_empty()
+    }
 }
 
 /// Whether a presence reads as it did, but for when it was said.
@@ -485,6 +491,59 @@ mod tests {
         assert!(
             !held.says_again(&json!({"id": 1, "version": 1})),
             "an answer to anything else"
+        );
+    }
+
+    // Weighed after the answer is taken, every session said again reads as
+    // held already, so both daemons that make rows of sessions take an
+    // answer through one door that weighs it first.
+    #[test]
+    fn a_session_moves_only_by_more_than_being_said_again() {
+        let said = |at: &str, busy: bool| json!({"session": "a", "at": at, "busy": busy});
+        let (first, again) = ("2026-12-02T07:00:00.000Z", "2026-12-02T07:00:05.000Z");
+        let mut held = Held::default();
+        assert!(
+            held.took_moving(&json!({"records": [
+                {"key": "session:a", "standing": "running", "heard": 1, "at": first,
+                 "presence": said(first, false)},
+                {"key": "session:b", "standing": "running", "heard": 1, "at": first,
+                 "presence": said(first, false)}]})),
+            "two sessions first heard"
+        );
+        let quiet = said(again, false);
+        let again_of = |key: &str| json!({"key": key, "heard": 2, "at": again, "presence": quiet});
+        assert!(
+            !held.took_moving(&json!({"changed": [again_of("session:a"), again_of("session:b")]})),
+            "both said again at once, only when each was said new"
+        );
+        assert_eq!(
+            held.get("session:b").map(|one| one["heard"].clone()),
+            Some(json!(2)),
+            "held as said again all the same"
+        );
+        assert!(
+            held.took_moving(&json!({"changed": [again_of("session:a"),
+                {"key": "session:b", "heard": 3, "at": again, "presence": said(again, true)}]})),
+            "one said again beside one gone busy"
+        );
+        assert!(
+            held.took_moving(
+                &json!({"changed": [{"key": "session:a", "heard": 4, "at": again,
+                "presence": {"session": "a", "at": again}}]})
+            ),
+            "a presence that lost a field"
+        );
+        assert!(
+            held.took_moving(&json!({"changed": [{"key": "session:a", "standing": null}]})),
+            "a field taken away by a null"
+        );
+        assert!(
+            held.took_moving(&json!({"gone": ["session:b"]})),
+            "a session gone alone"
+        );
+        assert!(
+            !held.took_moving(&json!({"gone": ["session:b"]})),
+            "one gone already"
         );
     }
 

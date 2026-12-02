@@ -237,6 +237,9 @@ pub struct Inputs {
     /// How agents' starts stand, as the node last said, or none before it
     /// has (`starts_stopped.rs`).
     pub stood: Option<Stood>,
+    /// The day where Joel is the rows were last made on, as the drawers
+    /// say what was spent on it; none before they're made.
+    pub made_on: String,
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.
@@ -667,6 +670,14 @@ impl Inputs {
             due,
         });
         (records, held)
+    }
+
+    /// Whether a time the rows wait for came due by `ms` on the wall's
+    /// clock: the day they were made on ended, or a landing left its day.
+    #[must_use]
+    pub fn came_due(&self, ms: i64) -> bool {
+        let _ = ms;
+        false
     }
 
     /// How long from `now` until a landing made into Landed's records
@@ -1138,6 +1149,62 @@ mod tests {
             inputs.landed_due(i64::try_from(600_000 + day).expect("a time")),
             None,
             "and none once each has left"
+        );
+    }
+
+    /// Noon in UTC on 10 November 2026, a minute's start in every zone.
+    const NOON: i64 = 1_794_312_000_000;
+
+    // A live session carries landings from before the harness kept them,
+    // which leave To Try's day as the node's own do.
+    #[test]
+    fn landed_is_due_again_as_a_landing_a_session_carries_leaves_its_day() {
+        let mut inputs = inputs();
+        let presence = json!({
+            "addresses": ["P"], "session": "s-p", "busy": true, "orchestratedBy": "O",
+            "landings": [{"ref": "o#9", "what": "Nine",
+                "at": NOON - landed::TRY_FOR_MS + 30_000}]});
+        let change = json!({"changed": [{"key": "session:p", "presence": presence}]});
+        inputs.sessions.took(&change);
+        inputs.landed_at(NOON);
+        assert_eq!(
+            inputs.landed_due(NOON),
+            Some(Duration::from_mins(1)),
+            "at the minute after it leaves"
+        );
+    }
+
+    #[test]
+    fn a_landing_dated_past_all_time_is_never_due() {
+        let mut inputs = inputs();
+        inputs.landings.took(&json!({"records": [
+            {"key": "landing:s-p:o#1", "session": "s-p", "ref": "o#1", "at": i64::MAX - 10}
+        ]}));
+        inputs.landed_at(NOON);
+        let due = inputs.landed_due(NOON);
+        assert!(
+            due.is_some_and(|due| due > Duration::from_hours(24)),
+            "waited for as long as it can be, never wrapped"
+        );
+    }
+
+    // The wait for a time to come due runs on a clock a sleep stops, so
+    // each wake weighs the wall's: a landing left its day, or the day
+    // where Joel is ended, while the laptop slept.
+    #[test]
+    fn a_time_comes_due_by_the_walls_clock() {
+        let mut inputs = inputs();
+        inputs.made_on = clock::date_of(NOON);
+        assert!(!inputs.came_due(NOON), "nothing due");
+        assert!(inputs.came_due(NOON + landed::TRY_FOR_MS), "a day on");
+        inputs.landings.took(&json!({"records": [
+            {"key": "landing:s-p:o#1", "session": "s-p", "ref": "o#1",
+             "at": NOON - landed::TRY_FOR_MS + 30_000}]}));
+        inputs.landed_at(NOON);
+        assert!(!inputs.came_due(NOON), "a landing not yet out of its day");
+        assert!(
+            inputs.came_due(NOON + 120_000),
+            "two minutes on, out of its day"
         );
     }
 

@@ -5,6 +5,8 @@
 //! since the harness starts a session's figures over each day and dates
 //! them by it, and Landed counts what landed each day.
 
+use std::time::Duration;
+
 use serde_json::Value;
 
 /// Milliseconds since 1970 of a time the harness writes: a count of
@@ -136,6 +138,13 @@ pub fn date_of(ms: i64) -> String {
     terminal_kit::local::at(ms.div_euclid(1000)).map_or_else(String::new, |local| local.date())
 }
 
+/// How long from `ms` since 1970 until the day where Joel is ends, as a
+/// session's figures start over; none where the C library can't say.
+pub fn day_ends_in(ms: i64) -> Option<Duration> {
+    let _ = ms;
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -153,6 +162,25 @@ mod tests {
             let ms = ms_of(&json!(text)).expect("a time");
             assert_eq!(text_of(ms), text, "{ms} written back");
         }
+    }
+
+    // Noon in July, which no zone's daylight saving skips, and a minute
+    // before midnight, so each holds in whatever zone the tests run in.
+    #[test]
+    fn a_day_ends_at_midnight_where_joel_is() {
+        let at = |hour, minute, second| {
+            terminal_kit::local::moment(2026, 7, 15, hour, minute, second).expect("a moment") * 1000
+        };
+        assert_eq!(
+            day_ends_in(at(12, 0, 0)),
+            Some(Duration::from_hours(12)),
+            "from noon"
+        );
+        assert_eq!(
+            day_ends_in(at(23, 59, 30) + 250),
+            Some(Duration::from_millis(29_750)),
+            "from half a minute before"
+        );
     }
 
     #[test]
