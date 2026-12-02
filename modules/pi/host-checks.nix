@@ -306,6 +306,78 @@ in
         && lib.hasInfix "hosts.later.proof is version 2, not 1" refusals
       );
 
+  # Where the machine lends builders, every host and conversation of a realm
+  # names nix-offload's agents' door as its Nix's store, so an agent's build
+  # goes to a lent builder; where it lends none, none names a door that
+  # isn't there; and a realm's own NIX_REMOTE still wins.
+  pi-hosts-build-through-the-agents-door =
+    let
+      runtime = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
+      realm = environment: {
+        pi = "${runtime}/pi";
+        node = "${runtime}/node";
+        proof = proofOf { inherit runtime; };
+        inherit environment;
+      };
+      machine =
+        lines:
+        bareNixos [
+          self.nixosModules.workstation
+          self.nixosModules.nix-offload
+          {
+            jitsusama.nix-offload = {
+              account = "someone";
+              inherit lines;
+            };
+            home-manager.users.someone.jitsusama.pi.hosts = {
+              one = realm { };
+              own = realm { NIX_REMOTE = "daemon"; };
+            };
+          }
+        ];
+      lent = machine {
+        project = "a-lab";
+        prefix = "a-builder-";
+        zones = [ "a-zone" ];
+        startupScript = pkgs.writeText "startup-script" "echo a builder\n";
+        lent = [
+          {
+            uri = "ssh-ng://nix-offload?compress=true";
+            folder = "/run/nix-offload";
+          }
+        ];
+      };
+      door = lent.config.systemd.sockets.nix-offload-agents.socketConfig.ListenStream;
+      remotes =
+        unit: lib.filter (lib.hasPrefix "\"NIX_REMOTE=") (lib.toList (unit.Service.Environment or [ ]));
+      # Each unit holding a realm's host or conversations, by what it says it
+      # holds, with the NIX_REMOTE entries its Environment names.
+      named =
+        built: of:
+        lib.mapAttrs (_: remotes) (
+          lib.filterAttrs (
+            _: unit:
+            let
+              description = lib.head (lib.toList (unit.Unit.Description or ""));
+            in
+            lib.hasPrefix "Holds " description && lib.hasInfix " in the ${of} realm" description
+          ) (account built).systemd.user.services
+        );
+      every = entries: units: units != { } && lib.all (got: got == entries) (lib.attrValues units);
+    in
+    holds "pi-hosts-build-through-the-agents-door"
+      (
+        "Where builders are lent, a pi host or conversation doesn't name the agents' door, "
+        + "${door}, as its Nix's store, or names it over the realm's own NIX_REMOTE; or, where "
+        + "none are lent, one names a door."
+      )
+      (
+        lent.config.jitsusama.nix-offload.agentsDoor == door
+        && every [ ''"NIX_REMOTE=unix://${door}"'' ] (named lent "one")
+        && every [ ''"NIX_REMOTE=daemon"'' ] (named lent "own")
+        && every [ ] (named (machine null) "one")
+      );
+
   # A Mac's hosts are launchd daemons run as its primary account, not agents,
   # since launchd ends an account's agents with its login session and every
   # conversation a host holds with them. Each starts at boot, again after it

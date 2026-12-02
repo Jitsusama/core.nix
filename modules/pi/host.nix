@@ -24,10 +24,16 @@
   config,
   lib,
   pkgs,
+  osConfig ? { },
   ...
 }:
 let
   cfg = config.jitsusama.pi.hosts;
+
+  # The door nix-offload opens for agents' builds, where the machine lends
+  # builders (modules/nix-offload/nixos.nix), or null. Twice on
+  # 30 November an agent's build ran on this machine, at load 64 to 80.
+  agentsDoor = osConfig.jitsusama.nix-offload.agentsDoor or null;
 
   launch = import ./host-launch.nix { inherit lib; };
   inherit (launch) kinds loadsCode stopSeconds;
@@ -240,6 +246,14 @@ let
           CHROME_PATH = doubledPercent (
             config.home.sessionVariables.CHROME_PATH or (lib.getExe pkgs.chromium)
           );
+        }
+        // lib.optionalAttrs (agentsDoor != null) {
+          # A conversation's Nix, and its commands', goes through the
+          # agents' door, which names the lent builders for any build, so
+          # what an agent builds goes to one while one has room. It runs
+          # here as before while none is lent or all are full. A fenced
+          # command is handed the sandboxes' door in its place.
+          NIX_REMOTE = "unix://${agentsDoor}";
         }
       ) own
     );
