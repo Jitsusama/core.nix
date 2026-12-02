@@ -180,6 +180,22 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     );
 }
 
+/// A measure the hour never judges can't differ from its page's target,
+/// as `unheld` reads it, so the page's own words are read for one that
+/// once was judged, lest it still give a target the hour dropped.
+#[test]
+fn a_measure_never_judged_is_said_unjudged_on_the_page() {
+    let page = sections(PAGE);
+    let wifi = page
+        .iter()
+        .find(|s| s.keys.iter().any(|k| names(k, measures::wifi::KEY)));
+    assert_eq!(
+        wifi.and_then(|s| s.target),
+        Some(Target::Unjudged),
+        "the page gives the Wi-Fi's video class a target the hour never holds it to"
+    );
+}
+
 #[test]
 fn a_measure_with_no_section_or_another_target_is_counted() {
     let page = "# Good\n\n## Held\n\n- Measures: `held`, `family:*`\n- Target: 2 minutes.\n\
