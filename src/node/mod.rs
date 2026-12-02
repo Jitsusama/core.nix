@@ -16721,6 +16721,57 @@ esac
         );
     }
 
+    // 85PKB2, 2 Dec: the person's answer read "not taken up" in Said for
+    // good, since an act went with no talk for its session to mark.
+    #[tokio::test]
+    async fn the_persons_act_goes_with_a_talk_but_a_park_with_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let presence = listening("here", &["HERE12"]);
+        store.start_here("here", presence, true);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let answer = json!({
+            "act": "answer", "want": "question@2026-12-02T19:00:00Z", "other": "yes",
+            "from": "joel",
+        });
+        let park = json!({"act": "park", "at": "2026-12-02T19:01:00Z", "from": "joel"});
+        for (id, steer) in [(2, answer), (3, park)] {
+            client
+                .ask(json!({"id": id, "ask": "steer", "address": "HERE12", "steer": steer}))
+                .await;
+            let steered = client.next().await;
+            assert!(steered.get("error").is_none(), "steered: {steered}");
+        }
+        let inbox: Vec<Value> = held_in(&inboxes(&socket).join("HERE12"));
+        let talk = inbox
+            .iter()
+            .find(|steer| steer["act"] == json!("answer"))
+            .and_then(|steer| steer["id"].as_str())
+            .expect("the person's answer goes with a talk")
+            .to_owned();
+        assert!(
+            inbox
+                .iter()
+                .any(|steer| steer["act"] == json!("park") && steer.get("id").is_none()),
+            "a park carries only its act, its time and who asks: {inbox:?}"
+        );
+        client
+            .ask(json!({"id": 4, "ask": "list", "kind": "said"}))
+            .await;
+        let records = client.next().await["records"].clone();
+        assert!(
+            records
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|record| record["key"] == json!(format!("said:{talk}"))),
+            "the answer is kept by its talk, so its session's mark reaches it: {records}"
+        );
+    }
+
     #[tokio::test]
     async fn an_agent_is_refused_a_steer_as_the_person_and_let_say_its_own() {
         let dir = tempfile::tempdir().expect("a temporary folder");
