@@ -92,7 +92,10 @@ impl Table {
         let mut seen: Vec<(&str, &str)> = Vec::new();
         for part in &self.parts {
             if OWN.contains(&part.name.as_str()) {
-                return Err(format!("{} is omni's own word, so no part may take it", part.name));
+                return Err(format!(
+                    "{} is omni's own word, so no part may take it",
+                    part.name
+                ));
             }
             if self
                 .parts
@@ -184,7 +187,9 @@ impl Noun {
 impl Action {
     /// Every word it answers to: its name and what it was.
     pub fn words(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(&self.name).chain(&self.was).map(String::as_str)
+        std::iter::once(&self.name)
+            .chain(&self.was)
+            .map(String::as_str)
     }
 }
 

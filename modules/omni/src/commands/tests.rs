@@ -126,7 +126,8 @@ fn omnis_help_opens_each_part_with_its_plain_word() {
         ("vita", "Health:"),
     ] {
         assert!(
-            said.lines().any(|line| line.trim_start().starts_with(part) && line.contains(plain)),
+            said.lines()
+                .any(|line| line.trim_start().starts_with(part) && line.contains(plain)),
             "{part} isn't listed as {plain}: {said}"
         );
     }
@@ -137,7 +138,12 @@ fn each_part_lists_its_nouns_and_the_actions_of_one_it_shares_a_name_with() {
     for part in &core().parts {
         let mut want: Vec<String> = part
             .noun(&part.name)
-            .map(|own| own.actions.iter().map(|action| action.name.clone()).collect())
+            .map(|own| {
+                own.actions
+                    .iter()
+                    .map(|action| action.name.clone())
+                    .collect()
+            })
             .unwrap_or_default();
         want.extend(
             part.nouns
@@ -159,7 +165,10 @@ fn every_help_that_lists_commands_fits_a_screen() {
         let said = helped(&format!("{group} --help")).stdout;
         let lines = said.trim_end().lines().count();
         let most = if group.is_empty() { 32 } else { 24 };
-        assert!(lines <= most, "omni {group} --help is {lines} lines: {said}");
+        assert!(
+            lines <= most,
+            "omni {group} --help is {lines} lines: {said}"
+        );
         assert!(
             said.lines().all(|line| line.chars().count() <= 80),
             "omni {group} --help runs past 80 columns: {said}"
@@ -185,7 +194,12 @@ fn every_group_typed_bare_answers_its_help_alone() {
 fn a_group_typed_bare_asked_for_json_is_refused() {
     for group in ["", "solum", "mycelium session", "vita", "cells"] {
         let asked = helped(&format!("{group} --json"));
-        assert_eq!(asked.exit, Exit::Usage, "omni {group} --json: {}", asked.stdout);
+        assert_eq!(
+            asked.exit,
+            Exit::Usage,
+            "omni {group} --json: {}",
+            asked.stdout
+        );
         assert_eq!(asked.stdout, "", "omni {group} --json answered something");
     }
 }

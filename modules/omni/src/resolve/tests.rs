@@ -119,14 +119,20 @@ fn a_renamed_noun_or_action_runs_the_same_by_its_old_word() {
     ] {
         assert_eq!(planned(line), runs("mycelium cells", "list"), "{line}");
     }
-    assert_eq!(planned("vita call-load"), runs("call-under-load", "call-load"));
+    assert_eq!(
+        planned("vita call-load"),
+        runs("call-under-load", "call-load")
+    );
     assert_eq!(planned("vita call"), runs("call-under-load", "call"));
 }
 
 #[test]
 fn the_networks_and_keys_are_radixs() {
     assert_eq!(planned("radix lan show"), runs("net", "show"));
-    assert_eq!(planned("radix wifi sign-in"), runs("wifid-sign-in", "sign-in"));
+    assert_eq!(
+        planned("radix wifi sign-in"),
+        runs("wifid-sign-in", "sign-in")
+    );
     assert_eq!(planned("radix key list"), runs("passwords keys", "list"));
     assert_eq!(planned("solum lan show"), Plan::Kit);
 }

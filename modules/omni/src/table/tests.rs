@@ -178,7 +178,9 @@ fn a_word_a_noun_went_by_that_another_holds_is_refused() {
 #[test]
 fn a_word_omni_answers_itself_is_refused_as_a_part_or_noun() {
     for word in ["status", "help", "completion"] {
-        let noun = table(&format!(r#"{{ "name": "{word}", "about": "x", "runs": ["x"] }}"#));
+        let noun = table(&format!(
+            r#"{{ "name": "{word}", "about": "x", "runs": ["x"] }}"#
+        ));
         assert_eq!(
             Table::read(&noun).err(),
             Some(format!("{word} is omni's own word, so no noun may take it"))
