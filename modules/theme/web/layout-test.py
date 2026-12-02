@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 PROBE = (Path(os.environ["WEB_SKILL"]) / "layout.js").read_text()
 ORIGIN = "http://layout.test/"
 # The probe takes an element as a cell only when it holds 30 characters
-# or more (layout.js's `shown`), so every case's cell holds more.
+# or more (layout.js, where it finds rows), so every case's cell holds more.
 CELL_FLOOR = 30
 # A link's words of 31 characters, as the guide's own, set at 14 px so the
 # link stays under 256 px in any face the sandbox falls back to.

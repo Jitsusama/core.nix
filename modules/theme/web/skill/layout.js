@@ -108,7 +108,7 @@
     const box = part.getBoundingClientRect();
     return box.width <= 1 && box.height <= 1;
   };
-  const shown = (cell, node) => {
+  const inSight = (cell, node) => {
     for (let part = node; part !== null && part !== cell; part = part.parentElement) {
       if (part.nodeType === Node.ELEMENT_NODE && unseen(part)) {
         return false;
@@ -118,20 +118,20 @@
   };
   const spills = (cell) =>
     [cell, ...cell.querySelectorAll("*")].some(
-      (part) => shown(cell, part) && part.scrollWidth > part.clientWidth + 1,
+      (part) => inSight(cell, part) && part.scrollWidth > part.clientWidth + 1,
     );
   const wraps = (cell) => {
     const walker = page.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     const lines = [];
     const range = page.createRange();
     while (walker.nextNode()) {
-      if (shown(cell, walker.currentNode.parentElement)) {
+      if (inSight(cell, walker.currentNode.parentElement)) {
         range.selectNodeContents(walker.currentNode);
         lines.push(...range.getClientRects());
       }
     }
     for (const picture of cell.querySelectorAll(pictures)) {
-      if (shown(cell, picture) && picture.parentElement.closest(pictures) === null) {
+      if (inSight(cell, picture) && picture.parentElement.closest(pictures) === null) {
         lines.push(picture.getBoundingClientRect());
       }
     }
