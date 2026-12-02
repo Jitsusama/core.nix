@@ -19,7 +19,7 @@ never from its sources:
 - **Network**, the home network, from `net --json`.
 - **Code**, the repositories and their trees, from `repos --json`.
 
-`system` asks all four together, each given twenty seconds, and judges each
+`system status` asks all four together, each given twenty seconds, and judges each
 part good, watch (worth a look) or bad; a part whose owner couldn't be
 asked is unread, with why. The whole takes the worst part that was read.
 It keeps each owner's last good answer, so an owner that misses a read but
@@ -33,9 +33,9 @@ answer is now; a run takes under a second when the machine isn't loaded.
 ## Reading It
 
 ```sh
-system --json   # system.view/1, one JSON object
-system          # a line for each part, as a person reads it at a glance
-system machines # every machine too, each machine's ties under it
+system status --json   # system.view/1, one JSON object
+system status          # a line for each part, as a person reads it at a glance
+system machines        # every machine too, each machine's ties under it
 system machine NAME          # one machine whole, and what can be done with it
 system machine NAME --json   # system.machine/1, that machine's record
 ```
@@ -92,7 +92,7 @@ where it is in the `launcher`.
 It's small, a few kilobytes, so read it whole, or just the parts:
 
 ```sh
-system --json | jq -c '{health, parts: [.parts[] | {part, health, says}]}'
+system status --json | jq -c '{health, parts: [.parts[] | {part, health, says}]}'
 ```
 
 ## How Each Part Is Judged

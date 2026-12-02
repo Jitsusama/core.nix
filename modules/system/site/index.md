@@ -132,7 +132,7 @@ the machines part after them and has `name`, `health`, `says` and
 `side`; it has no ties, since no cell runs on it. It is worth a look
 only when it should take builds and can't: it isn't answering, or
 nix-offload has left it out.
-`system --json` says the same as one record.
+`system status --json` says the same as one record.
 
 The system asks each owner rather than reading their sources:
 `mycelium machines`, `mycelium health`, `net --json` and `repos --json`,

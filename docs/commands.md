@@ -873,10 +873,14 @@ EXIT
 - **The first line** is the command's name, then what it's for in its own
   words, muted. The groups are Labels, their names Names, their words
   Words, one column for all of them.
-- **A bare command** shows what's true now where it has a state to show,
-  as `git status` and `launcher` do, and otherwise this help's first line,
-  its examples and a pointer to `--help`. It never changes anything: a
-  change always takes a verb.
+- **A bare command** says its help and exits 0, as a bare group does,
+  and what's true now is a command of its own, such as `system status`:
+  Joel asked on 1 December 2026 that "we should always type a leaf
+  command through it to get anything but help". Asked for JSON bare, it
+  exits 64 naming the line that answers it. omni and system keep to
+  this today; the other commands that still show a state bare move to
+  it as each is rebuilt. No bare command ever changes anything: a change
+  always takes a verb.
 - **A mistake suggests**, never runs: an unknown subcommand or flag names
   the nearest one and exits 64, and is never warned about and run on
   anyway.
@@ -939,10 +943,11 @@ make a bare part or noun print help, and list each noun under its part;
 this section changes with omni.
 
 ```text
-omni                          how the whole system stands, as system says
+omni                          this help: every part, noun and action
+omni status                   how the whole system stands, as system status says
 omni <part>                   the part's nouns
 omni <part> <noun> ...        the noun, reached through its part
-omni <noun>                   its things, by its list action, else its show
+omni <noun>                   its actions, or the command it runs whole
 omni <noun> <action> [words]  the action's command, given the words after it
 ```
 
