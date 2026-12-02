@@ -2977,7 +2977,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         page.keyboard.press("Enter")
         expect(where, "Return opened no cell").not_to_have_text(opened_network, timeout=PACE_MS)
         opened_first = page.evaluate("() => location.hash")
-        made.append(("Return on a network", page.evaluate(MADE_SINCE)))
+        made.append(("Return on its cell", page.evaluate(MADE_SINCE)))
         step = answered_in(
             page,
             "j Enter",
@@ -3005,6 +3005,12 @@ def test_the_map_answers_its_keys_at_ten_thousand(
             )
         for keys, count in made:
             assert count["hubs"] == 0, f"{keys} made the map again, {count} of its {marks}"
+        # Showing the machines lays the map out anew (view.js draws again whole when the
+        # machines' showing changes), so the count is seen to catch a remake it is meant to.
+        page.keyboard.press("m")
+        expect(builders, "m drew no builders").to_have_count(len(BUILDERS), timeout=TWIN_MS)
+        remade = page.evaluate(MADE_SINCE)
+        assert remade["hubs"] > 0, f"the count never saw m make the map again: {remade}"
     finally:
         opened.close()
 

@@ -133,9 +133,15 @@ it("a busy hub's eight strongest are its eight however its network lists its cel
 });
 
 it("ties of one strength and one first end come by their second, and a quiet cell has none", () => {
-  // The node sends DORY01's two ties the later name first, and YAWL01 is
-  // in the network with no tie at all, which draws it no line.
-  const ties = [tie("DORY01~SKIFF1", 1), tie("PUFFIN~SKIFF1", 1), tie("DORY01~KETCH1", 1)];
+  // The node sends DORY01's two ties the later name first. YAWL01 is in
+  // the network tied only to GULL01, which isn't, so it draws no line: a
+  // tie counts only between two cells the network holds.
+  const ties = [
+    tie("DORY01~SKIFF1", 1),
+    tie("PUFFIN~SKIFF1", 1),
+    tie("DORY01~KETCH1", 1),
+    tie("GULL01~YAWL01", 1),
+  ];
   const cells = ["SKIFF1", "DORY01", "KETCH1", "PUFFIN", "YAWL01"];
   const heard = told([], ties, [woven("skiff", cells)]);
   assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [

@@ -112,6 +112,13 @@ it("names a lane whose start-world title was cut short by its purpose, where tha
     "Wait... Then Sail",
     "an ellipsis written inside a title was read as a cut",
   );
+  // Only the cut's end anchor keeps this one whole: read anywhere, its
+  // ellipsis would leave words the purpose begins with.
+  assert.equal(
+    titled("Wait ...Then Sail", "Wait Then Sail Home"),
+    "Wait ...Then Sail",
+    "an ellipsis inside a title, before a word, was read as a cut",
+  );
   assert.equal(
     titled("Mend Sails...", "Mend Sails"),
     "Mend Sails...",
