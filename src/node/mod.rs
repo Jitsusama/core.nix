@@ -15754,9 +15754,8 @@ mod tests {
     // stopped still.
     #[tokio::test(start_paused = true)]
     async fn a_stopped_machine_that_turns_this_one_away_reads_out_of_reach() {
-        let turned = refused::Said::TurnedAway(
-            "someone@wren: Permission denied (publickey).".to_owned(),
-        );
+        let turned =
+            refused::Said::TurnedAway("someone@wren: Permission denied (publickey).".to_owned());
         let gone = refused::Said::Gone("mycelium-gone: wren no longer exists".to_owned());
         for said in [turned, gone] {
             let why = format!("{said:?}");
