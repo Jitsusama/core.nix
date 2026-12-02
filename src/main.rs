@@ -95,11 +95,9 @@ impl From<StartsAsked> for StartsAct {
 /// each piece of its format apart: in a held window, the holder drawing
 /// its own line between those pieces split the line in two.
 macro_rules! tell {
-    ($($said:tt)*) => {{
-        let mut line = format!($($said)*);
-        line.push('\n');
-        let _ = io::stderr().lock().write_all(line.as_bytes());
-    }};
+    ($($said:tt)*) => {
+        mycelium::lines::tell(&format!($($said)*))
+    };
 }
 
 /// The widest a line of any command's help is drawn, so it reads in a
