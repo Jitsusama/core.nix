@@ -215,7 +215,7 @@ fn another_machines_line_opens_with_the_machine_and_says_it_runs_apart() {
         .find(|fact| fact["name"] == "In")
         .unwrap_or_else(|| panic!("no In fact in {drawer}"));
     assert_eq!(
-        place["said"], "an empty folder; your home is hidden from it, the Nix daemon isn't",
+        place["said"], "an empty folder; your home is hidden from it, the system's builder isn't",
         "where it runs"
     );
 }

@@ -229,7 +229,9 @@ fn asker(ask: &Ask, words: &Words) -> String {
 
 /// Where an ask's command runs, as its In fact says: its tree and the
 /// commit it's at, or, for one from another machine, a folder of its
-/// own with the home hidden, and what that leaves in its reach.
+/// own with the home hidden, and what that leaves in its reach: the
+/// Nix daemon, which the launcher's words call the system's builder,
+/// since they name no machinery.
 fn place(held: &Held, home: &str, words: &Words) -> String {
     if held.ask.from.is_some() {
         return words.fill("apart", &[]);
@@ -416,7 +418,7 @@ mod tests {
             ("elsewhere", "from {machine} \u{b7} {asker}"),
             (
                 "apart",
-                "an empty folder; your home is hidden from it, the Nix daemon isn't",
+                "an empty folder; your home is hidden from it, the system's builder isn't",
             ),
             ("fact:runs", "Runs"),
             ("fact:in", "In"),
@@ -507,7 +509,8 @@ mod tests {
         );
         let place = &row["drawer"]["facts"][1];
         assert_eq!(
-            place["said"], "an empty folder; your home is hidden from it, the Nix daemon isn't",
+            place["said"],
+            "an empty folder; your home is hidden from it, the system's builder isn't",
             "where it runs"
         );
         assert_eq!(place["identifies"], true, "where it runs is laid whole");

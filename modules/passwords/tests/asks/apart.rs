@@ -59,7 +59,7 @@ fn an_ask_from_another_machine_runs_apart_with_the_home_emptied_whole() {
     assert_eq!(
         facts(&row).get("In"),
         Some(&&json!(
-            "an empty folder; your home is hidden from it, the Nix daemon isn't"
+            "an empty folder; your home is hidden from it, the system's builder isn't"
         )),
         "where it runs: {row}"
     );
