@@ -3351,6 +3351,11 @@ struct Shared<S> {
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
     launches_as: Option<u32>,
+    /// The home of the account in `launches_as`, as the machine's records
+    /// say, which a start its launcher runs as that account finds the
+    /// folder it names under; none where it is the node's own account or
+    /// the records name no home, and then the node's own home is used.
+    launches_home: Option<PathBuf>,
     /// The ids of the signals this node said as its receptors this run,
     /// the only messages from a receptor's name it takes (`signals`).
     spoken: Arc<Mutex<HashSet<String>>>,
@@ -3544,6 +3549,7 @@ impl<S: Clone> Clone for Shared<S> {
             gates: self.gates.clone(),
             builds: self.builds.clone(),
             launches_as: self.launches_as,
+            launches_home: self.launches_home.clone(),
             spoken: Arc::clone(&self.spoken),
             refused: Arc::clone(&self.refused),
             idle_told: Arc::clone(&self.idle_told),
@@ -5060,6 +5066,9 @@ impl<S: Store> Shared<S> {
             builds,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
+        let launches_as = worker
+            .map(|worker| worker.uid)
+            .filter(|uid| *uid != rustix::process::geteuid().as_raw());
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner::after(&flows, &hello.realm)));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
@@ -5150,9 +5159,8 @@ impl<S: Store> Shared<S> {
             handed: Arc::new(crate::lend::lender::Lender::handed()),
             gates,
             builds,
-            launches_as: worker
-                .map(|worker| worker.uid)
-                .filter(|uid| *uid != rustix::process::geteuid().as_raw()),
+            launches_as,
+            launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
             refused: Arc::default(),
             idle_told: Arc::default(),
@@ -12290,7 +12298,11 @@ impl<S: Store> Shared<S> {
         let Some(starter) = self.starter.clone() else {
             return Err(format!("{machine}{STARTS_NO_SESSIONS}"));
         };
-        let Some(home) = std::env::home_dir() else {
+        // Where its launcher runs it as another account, a worker's, the
+        // folder it names is found under that account's home, since the
+        // node's own is closed to it and holds none of its checkouts.
+        let theirs = self.launches_home.clone().filter(|_| launched);
+        let Some(home) = theirs.or_else(std::env::home_dir) else {
             return Err(format!("{machine}{NO_HOME_TO_START}"));
         };
         let folder = start::begins_strictly(
@@ -34267,6 +34279,51 @@ esac
         link.relayed("tern", asked(&closed))
             .await
             .expect("and where the launcher runs it as the node's account, nothing is judged");
+    }
+
+    // On a worker machine the node's home is closed to the worker's
+    // account, and the checkouts its sessions work in are that account's,
+    // so a start naming a checkout from home, as the launcher's In the
+    // Cloud start does, was refused as a folder the machine hasn't: it is
+    // found under the home of the account its launcher runs it as.
+    #[tokio::test]
+    async fn a_start_its_launcher_runs_as_another_account_finds_its_folder_in_that_home() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        runs_commands(&mut link, dir.path());
+        link.client = i32::try_from(std::process::id()).ok();
+        link.fences_held = true;
+        link.launches_as = Some(rustix::process::geteuid().as_raw());
+        let theirs = dir.path().join("worker");
+        fs::create_dir_all(theirs.join("src").join("reef")).expect("made");
+        link.launches_home = Some(theirs.clone());
+        let asked = Start {
+            title: None,
+            owner: None,
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Strict,
+                    from: FenceFrom::Default,
+                }),
+                ..work(vec![Need::Machine("skiff".to_owned())])
+            },
+            folder: Some(PathBuf::from("src/reef")),
+            strict: false,
+            command: vec!["pi".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+        };
+        let started = match link.relayed("tern", asked).await {
+            Ok(Response::Started(started)) => started,
+            other => panic!("a checkout in the launcher's account's home starts: {other:?}"),
+        };
+        assert_eq!(
+            started.folder,
+            theirs.join("src").join("reef"),
+            "in that account's home, not the node's"
+        );
     }
 
     #[test]

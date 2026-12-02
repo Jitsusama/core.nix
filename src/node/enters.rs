@@ -21,6 +21,22 @@ const GROUPS: &str = "/etc/group";
 /// after it ([`Account::refusal`]).
 pub(super) const CANT_BEGIN_IN: &str = " can't begin this in ";
 
+/// The home the machine's records give account `uid`: none where they
+/// can't be read, don't hold it, or name no home for it.
+pub(super) fn home_of(uid: u32) -> Option<PathBuf> {
+    home_in(uid, &fs::read_to_string(ACCOUNTS).ok()?)
+}
+
+/// The home `accounts`, read as `/etc/passwd` is, gives account `uid`.
+fn home_in(uid: u32, accounts: &str) -> Option<PathBuf> {
+    accounts.lines().find_map(|line| {
+        let fields: Vec<&str> = line.split(':').collect();
+        let said = fields.get(2)?.parse::<u32>().ok()?;
+        let home = fields.get(5).filter(|home| !home.is_empty())?;
+        (said == uid).then(|| PathBuf::from(*home))
+    })
+}
+
 /// An account, as the kernel judges it entering a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Account {
@@ -306,6 +322,24 @@ mod tests {
             Account::recorded(1002, accounts, groups),
             None,
             "an account with no record isn't known"
+        );
+    }
+
+    #[test]
+    fn an_accounts_home_is_the_one_its_record_gives() {
+        let accounts = "kestrel:x:1000:100::/home/kestrel:/bin/sh\n\
+                        worker:x:1001:1001:a worker:/home/worker:/bin/sh\n\
+                        homeless:x:1002:1002:::/bin/sh\n";
+        assert_eq!(
+            home_in(1001, accounts),
+            Some(PathBuf::from("/home/worker")),
+            "its sixth field, past its comment"
+        );
+        assert_eq!(home_in(1002, accounts), None, "none where it names none");
+        assert_eq!(
+            home_in(1003, accounts),
+            None,
+            "nor for an account unrecorded"
         );
     }
 
