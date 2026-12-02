@@ -462,13 +462,26 @@ fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, Str
 /// `since`, as [`refusals`] reads each: nothing when it changed before,
 /// can't be read yet or says a time before.
 fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<String>, String> {
-    let changed = fs::metadata(path)
-        .and_then(|file| file.modified())
-        .ok()
-        .and_then(|changed| jiff::Timestamp::try_from(changed).ok());
-    if changed.is_none_or(|changed| changed < since) {
+    if !changed_since(path, since) {
         return Ok(None);
     }
+    Ok(own_refusal(path, session)?
+        .filter(|one| one.at >= since)
+        .map(|one| one.why))
+}
+
+/// Whether the file at `path` is there and changed since `since`.
+fn changed_since(path: &Path, since: jiff::Timestamp) -> bool {
+    fs::metadata(path)
+        .and_then(|file| file.modified())
+        .ok()
+        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
+        .is_some_and(|changed| changed >= since)
+}
+
+/// The refusal at `path`, named for `session`: nothing while it can't be
+/// read yet, and an error when it names another session.
+fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
     let Some(one) = fs::read_to_string(path)
         .ok()
         .and_then(|read| serde_json::from_str::<Refusal>(&read).ok())
@@ -482,7 +495,7 @@ fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<
             one.session
         ));
     }
-    Ok((one.at >= since).then_some(one.why))
+    Ok(Some(one))
 }
 
 /// Where `host`'s sessions of `quest` hand over, under the quests'
@@ -510,12 +523,17 @@ pub fn refused(
     say: impl FnOnce(&str),
 ) -> Option<String> {
     let path = handover.join(format!("{session}{REFUSED}"));
-    match refusal(&path, session, since) {
-        Ok(refused) => {
+    // Passed over unread, it leaves what was said of it as it was.
+    if !changed_since(&path, since) {
+        return None;
+    }
+    match own_refusal(&path, session) {
+        Ok(None) => None,
+        Ok(Some(one)) => {
             // Read, so a later outage of it is said again, though its
             // error be the same; each error names the file first.
             unreadable.read_again(&path.display().to_string());
-            refused
+            (one.at >= since).then_some(one.why)
         }
         Err(error) => {
             if unreadable.first(&error) {
