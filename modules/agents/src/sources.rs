@@ -247,7 +247,7 @@ impl Inputs {
         let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
         match heard {
             Heard::Sessions(answer) => {
-                let again = said_again(&self.sessions, &answer);
+                let again = self.sessions.says_again(&answer);
                 return watched(&mut self.sessions, &answer) && !again;
             }
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
@@ -380,49 +380,6 @@ impl Inputs {
         eprintln!("{line}");
         self.left_unread = Some(line);
     }
-}
-
-/// Whether an answer to the node's watch of its sessions only says
-/// sessions `held` again: each change naming one held, where every field
-/// but `heard` reads as it did, its presence too but for when it was said,
-/// and its own `at` is that time. A session's own `at` said otherwise
-/// moves, as a closed session's end is read from it (recent.rs). Nothing
-/// the rows show reads when a session was last heard or said.
-fn said_again(held: &Held, answer: &Value) -> bool {
-    if answer.get("records").is_some() || answer.get("gone").is_some() {
-        return false;
-    }
-    let Some(changes) = answer.get("changed").and_then(Value::as_array) else {
-        return false;
-    };
-    changes.iter().all(|change| {
-        let was = change
-            .get("key")
-            .and_then(Value::as_str)
-            .and_then(|key| held.get(key));
-        let (Some(was), Some(fields)) = (was, change.as_object()) else {
-            return false;
-        };
-        let said_at = change.pointer("/presence/at");
-        fields.iter().all(|(field, value)| match field.as_str() {
-            "heard" => true,
-            "at" => said_at == Some(value),
-            "presence" => same_but_when(was.get("presence"), value),
-            _ => was.get(field) == Some(value),
-        })
-    })
-}
-
-/// Whether a presence reads as it did, but for when it was said.
-fn same_but_when(was: Option<&Value>, now: &Value) -> bool {
-    let (Some(was), Some(now)) = (was.and_then(Value::as_object), now.as_object()) else {
-        return false;
-    };
-    was.len() == now.len()
-        && was.contains_key("at") == now.contains_key("at")
-        && now
-            .iter()
-            .all(|(field, value)| field == "at" || was.get(field) == Some(value))
 }
 
 #[cfg(test)]

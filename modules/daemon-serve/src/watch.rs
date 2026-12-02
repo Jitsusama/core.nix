@@ -128,10 +128,43 @@ impl Held {
     /// Whether `answer`, to a node's watch of its sessions, only says
     /// sessions held again as they read, but for when each was heard and
     /// said, as the node says each again whenever its presence is written.
+    /// Each change names a session held, every field but `heard` reads as
+    /// it did, its presence too but for its `at`, and its own `at` is its
+    /// presence's. A session's own `at` said otherwise moves, as a closed
+    /// session's end is read from it; records whole or gone always move.
     pub fn says_again(&self, answer: &Value) -> bool {
-        let _ = answer;
-        false
+        if answer.get("records").is_some() || answer.get("gone").is_some() {
+            return false;
+        }
+        let Some(changes) = answer.get("changed").and_then(Value::as_array) else {
+            return false;
+        };
+        changes.iter().all(|change| {
+            let was = key_of(change).and_then(|key| self.records.get(key));
+            let (Some(was), Some(fields)) = (was, change.as_object()) else {
+                return false;
+            };
+            let said_at = change.pointer("/presence/at");
+            fields.iter().all(|(field, value)| match field.as_str() {
+                "heard" => true,
+                "at" => said_at == Some(value),
+                "presence" => same_but_when(was.get("presence"), value),
+                _ => was.get(field) == Some(value),
+            })
+        })
     }
+}
+
+/// Whether a presence reads as it did, but for when it was said.
+fn same_but_when(was: Option<&Value>, now: &Value) -> bool {
+    let (Some(was), Some(now)) = (was.and_then(Value::as_object), now.as_object()) else {
+        return false;
+    };
+    was.len() == now.len()
+        && was.contains_key("at") == now.contains_key("at")
+        && now
+            .iter()
+            .all(|(field, value)| field == "at" || was.get(field) == Some(value))
 }
 
 fn key_of(record: &Value) -> Option<&str> {
