@@ -499,23 +499,31 @@ pub const UNREADABLE_REFUSAL: &str = "its refusal couldn't be read";
 
 /// Why `session` refused a carry in `handover` since `since`, when it
 /// did: [`UNREADABLE_REFUSAL`] when its refusal there can't be told as
-/// its own, since its session meant one, handing `unreadable` the
-/// reader's error, path and all, so it can still be found.
+/// its own, since its session meant one, handing `say` the reader's
+/// error, path and all, so it can still be found, once until it reads
+/// again, as `unreadable` keeps it.
 pub fn refused(
     handover: &Path,
     session: &str,
     since: jiff::Timestamp,
-    unreadable: impl FnOnce(String),
+    unreadable: &Unreadable,
+    say: impl FnOnce(&str),
 ) -> Option<String> {
-    refusal(
-        &handover.join(format!("{session}{REFUSED}")),
-        session,
-        since,
-    )
-    .unwrap_or_else(|error| {
-        unreadable(error);
-        Some(UNREADABLE_REFUSAL.to_owned())
-    })
+    let path = handover.join(format!("{session}{REFUSED}"));
+    match refusal(&path, session, since) {
+        Ok(refused) => {
+            // Read, so a later outage of it is said again, though its
+            // error be the same; each error names the file first.
+            unreadable.read_again(&path.display().to_string());
+            refused
+        }
+        Err(error) => {
+            if unreadable.first(&error) {
+                say(&error);
+            }
+            Some(UNREADABLE_REFUSAL.to_owned())
+        }
+    }
 }
 
 /// The errors of the refusals that couldn't be read, each said once
