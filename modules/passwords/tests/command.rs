@@ -141,7 +141,8 @@ fn a_mistyped_command_names_the_nearest() {
     );
     let complaint = text(&said.stderr);
     assert!(
-        complaint.contains("no command called kyes") && complaint.contains("did you mean keys?"),
+        complaint.contains("no passwords command called kyes")
+            && complaint.contains("did you mean keys?"),
         "{complaint}"
     );
 }

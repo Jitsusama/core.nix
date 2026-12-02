@@ -95,12 +95,12 @@ fn a_group_typed_bare_answers_its_help_and_starts_nothing() {
             ending.stdout
         );
     }
-    let ending = ran_grouped("rows --json");
+    let ending = ran_grouped("rows --help --json");
     let value: Value = serde_json::from_str(&ending.stdout).expect("a group's help is JSON");
     assert_eq!(
         (value["name"].as_str(), value["group"].as_bool()),
         (Some("thing rows"), Some(true)),
-        "a bare group asked for JSON didn't answer its help as JSON"
+        "a group asked for its help as JSON didn't answer it"
     );
     let ending = ran_grouped("rows list");
     assert_eq!(
@@ -108,6 +108,41 @@ fn a_group_typed_bare_answers_its_help_and_starts_nothing() {
         (Exit::Done, ""),
         "a leaf under a group answered help in place of running"
     );
+}
+
+#[test]
+fn a_bare_group_asked_for_a_machines_form_is_refused_rather_than_helped() {
+    // A program that read a record here, before the bare run turned to
+    // help, would take help ending 0 for one. A stream of records still
+    // closes with its last, which says it failed.
+    let closing = "{\"exit\":64,\"outcome\":\"failed\",\"type\":\"end\"}\n";
+    for (line, stdout) in [
+        ("--json", ""),
+        ("rows --json", ""),
+        ("rows --format jsonl", closing),
+    ] {
+        let ending = ran_grouped(line);
+        assert_eq!(
+            (ending.exit, ending.stdout.as_str()),
+            (Exit::Usage, stdout),
+            "{line:?} bare was answered: {}",
+            ending.stderr
+        );
+        let value: Value = serde_json::from_str(&ending.stderr).expect("the refusal is JSON");
+        let path = if line.starts_with("rows") {
+            "thing rows"
+        } else {
+            "thing"
+        };
+        assert_eq!(
+            (value["what"].as_str(), value["try"].as_str()),
+            (
+                Some(format!("{path} answers nothing typed bare").as_str()),
+                Some(format!("{path} --help").as_str())
+            ),
+            "{line:?} wasn't refused naming its help"
+        );
+    }
 }
 
 #[test]

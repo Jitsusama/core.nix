@@ -23,6 +23,7 @@ pub struct Settings {
 /// What `pi-keys --help` says: `sample`, which its timer runs.
 pub fn help() -> Help {
     Help::new("pi-keys", "samples what a key typed into pi waits on")
+        .group()
         .example(
             "pi-keys sample",
             "ten minutes at pi windows, kept in today's file",
@@ -43,13 +44,11 @@ pub fn help() -> Help {
         )
 }
 
-/// The settings `args` ask a sample for, or none for a bare `pi-keys`,
-/// which shows its help's first lines. The kit has walked them, so the
-/// first word is `sample` and nothing past its flags is left.
-pub fn asked(args: &[String]) -> Result<Option<Settings>, Failure> {
-    let Some((_, flagged)) = args.split_first() else {
-        return Ok(None);
-    };
+/// The settings `args` ask a sample for. The kit has walked them, and
+/// answered a bare `pi-keys` with its help, so the first word is `sample`
+/// and nothing past its flags is left.
+pub fn asked(args: &[String]) -> Result<Settings, Failure> {
+    let flagged = args.get(1..).unwrap_or_default();
     let mut settings = Settings {
         minutes: 10.0,
         wait: 60.0,
@@ -76,7 +75,7 @@ pub fn asked(args: &[String]) -> Result<Option<Settings>, Failure> {
             _ => settings.call_check = Some(PathBuf::from(value)),
         }
     }
-    Ok(Some(settings))
+    Ok(settings)
 }
 
 /// A count of minutes past none, as `--minutes` and `--wait` take.
@@ -117,11 +116,11 @@ mod tests {
         let settings = asked(&words("sample --call-check /run/calls")).expect("its line is taken");
         assert_eq!(
             settings,
-            Some(Settings {
+            Settings {
                 minutes: 10.0,
                 wait: 60.0,
                 call_check: Some(PathBuf::from("/run/calls")),
-            }),
+            },
             "its timer's line should sample ten minutes, waiting an hour"
         );
     }
@@ -130,18 +129,17 @@ mod tests {
     fn minutes_and_wait_are_taken_either_way_theyre_written() {
         let settings = asked(&words("sample --minutes 2 --wait=0.5")).expect("both are taken");
         assert_eq!(
-            settings.map(|settings| (settings.minutes, settings.wait)),
-            Some((2.0, 0.5)),
+            (settings.minutes, settings.wait),
+            (2.0, 0.5),
             "--minutes 2 and --wait=0.5 should both be read"
         );
     }
 
     #[test]
-    fn a_bare_pi_keys_samples_nothing() {
-        assert_eq!(
-            asked(&[]).expect("bare is taken"),
-            None,
-            "a bare pi-keys should only show"
+    fn a_bare_pi_keys_is_a_group_which_the_kit_answers_with_help() {
+        assert!(
+            help().is_group(),
+            "a bare pi-keys should only show its help, as a group does"
         );
     }
 

@@ -23,17 +23,22 @@ src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
   is set at those widths from stand-in state, exits 0, and fits as its help
   does, short of reading past 80 as at 80, since a table may use the room;
 - screen: the help of each level that lists commands, set 80 columns wide,
-  is at most 24 lines, a screen, so what's under it is found without
-  scrolling (docs/commands.md, Groups);
+  is at most 24 lines, a screen, or 32 at the root, which alone carries
+  the options every command takes, so what's under it is found without
+  scrolling (docs/commands.md, Help at Every Level);
 - subcommands: each subcommand its help lists answers help of its own, at
   every depth: `PROG SUB --help --format json` and `PROG help SUB --format
-  json` both answer help/1 named `PROG SUB`, with an example and its exits,
-  unlike its parent's; `PROG SUB -h` reads unlike its parent's; and a word
-  no subcommand answers to is refused with 64 where no name could stand
+  json` both answer help/1 named `PROG SUB`, with its exits and, where it
+  lists no commands of its own, an example, unlike its parent's; `PROG SUB
+  -h` reads unlike its parent's; and a word no subcommand answers to is
+  refused with 64 where no name could stand
   (docs/commands.md, Subcommands);
 - bare: each level that lists commands is a group, its help/1 saying so,
   and typed bare it answers its help on stdout, says nothing on stderr and
-  exits 0, so only a leaf acts (docs/commands.md, Only a Leaf Acts);
+  exits 0, so only a leaf acts; typed bare with `--json` it's refused with
+  64 and nothing on stdout, so a program never takes help for a record;
+  and none of its views is of a group typed bare, which would prove help
+  and no answer (docs/commands.md, Only a Leaf Acts);
 - wrong: a word one letter off a listed subcommand, where no name could
   stand, is refused with 64 and a try line that is the line put right,
   never its help (docs/commands.md, A Wrong Word);
@@ -75,6 +80,10 @@ times in RFC 3339, as a log does. A view may name steps to run first, in
 the same state, as a history is imported before it's read. Every failure is printed before
 the check exits 1, then the waiting list that would hold what broke, for a
 repository meeting a point new to it, and the last line says how many agree.
+
+Long because it is one script, handed whole to a repository built on core
+by `lib.commandsAgree`, which runs this file alone, so each point it holds
+is here.
 """
 
 import fcntl
@@ -166,8 +175,10 @@ QUICK_RUNS = 3
 USAGE_OPENS = "Usage:"
 
 # The lines a screen holds, 80 columns wide: a help that lists commands is
-# found in at a glance only where it fits one.
+# found in at a glance only where it fits one. The root's is given the
+# lines its global options take as well.
 SCREEN = 24
+ROOT_SCREEN = 32
 
 # How many of a command's levels a failure names before it counts the rest.
 LEVELS_NAMED = 3
@@ -724,8 +735,12 @@ def subcommand(
     if answer == parent or answer.get("name") != typed:
         return [f"{typed} --help answers the help of {answer.get('name')}"], None
     wrong = []
-    if not answer.get("examples") or not answer.get("exits"):
-        wrong.append(f"{typed} --help gives no example or no exits")
+    # A level that lists commands sheds its examples to fit a screen; a
+    # leaf, where the line is typed, keeps one.
+    if not answer.get("exits"):
+        wrong.append(f"{typed} --help gives no exits")
+    if not answer.get("examples") and not listed(answer):
+        wrong.append(f"{typed} --help gives no example")
     if answered(program, "help", *under, "--format", "json") != answer:
         wrong.append(f"{name} help {' '.join(under)} doesn't answer as --help")
     text = ran(program, *under, "-h")
@@ -781,14 +796,18 @@ def screen(name: str, program: str, levels: list[Level]) -> list[str]:
     for path, answer in levels:
         said = ran(program, *path, "--help") if listed(answer) else None
         lines = len(said.stdout.rstrip("\n").split("\n")) if said is not None else 0
-        if lines > SCREEN:
-            wrong.append(f"{' '.join((name, *path))} --help is {lines} lines, over {SCREEN}")
+        most = SCREEN if path else ROOT_SCREEN
+        if lines > most:
+            wrong.append(f"{' '.join((name, *path))} --help is {lines} lines, over {most}")
     return some(wrong)
 
 
-def bare(name: str, program: str, levels: list[Level]) -> list[str]:
+def bare(
+    name: str, program: str, levels: list[Level], views: tuple[View, ...] = ()
+) -> list[str]:
     """Say which levels that list commands act, or say anything but their help, typed bare."""
     wrong = []
+    groups: set[tuple[str, ...]] = set()
     for path, answer in levels:
         if not listed(answer):
             continue
@@ -802,6 +821,15 @@ def bare(name: str, program: str, levels: list[Level]) -> list[str]:
             wrong.append(f"{typed} typed bare took over {HELP_SECONDS} seconds")
         elif said.returncode != 0 or said.stderr or said.stdout != helped.stdout:
             wrong.append(f"{typed} typed bare didn't answer its help alone, ending 0")
+        else:
+            groups.add(path)
+            asked = ran(program, *path, "--json")
+            if asked is None or asked.returncode != USAGE or asked.stdout:
+                wrong.append(f"{typed} --json typed bare wasn't refused with {USAGE}")
+    for view in views:
+        # A view's flags aside, its words are the level it's typed at.
+        if tuple(word for word in view.args if not word.startswith("-")) in groups:
+            wrong.append(f"its view {view.typed} is of a group typed bare, which proves only help")
     return some(wrong)
 
 
@@ -832,7 +860,7 @@ def run_breaks(name: str, run: Run) -> dict[str, list[str]]:
         "fits": fits(run.program, run.views),
         "screen": screen(name, run.program, levels),
         "subcommands": lost,
-        "bare": bare(name, run.program, levels),
+        "bare": bare(name, run.program, levels, run.views),
         "wrong": mistyped(name, run.program, levels),
         "quick": quick(run.program),
     }

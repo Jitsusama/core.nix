@@ -6,6 +6,9 @@
 //! do: a level that takes a name takes the word after it as that name
 //! before any subcommand, so a node called `devices` is still
 //! `eero nodes devices`, and its devices are `eero nodes devices devices`.
+//!
+//! Long because each way a line can be mistyped, at each depth and beside
+//! a name, has a case here.
 
 use crate::failure::{Exit, Failure};
 use crate::flags;
@@ -352,7 +355,15 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
             }
             failure
         } else {
-            return Err(no_command(root, here, &typed, word, &args[at + 1..]));
+            // What followed a word mistyped above a marked level was most
+            // likely meant for that level, so the line put right stops at
+            // the word rather than say it back.
+            let rest: &[String] = if here.keeps_any_unsaid() {
+                &[]
+            } else {
+                &args[at + 1..]
+            };
+            return Err(no_command(root, here, &typed, word, rest));
         };
         typed.push("--help".to_owned());
         return Err(failure.try_this(typed.join(" ")));
@@ -608,6 +619,12 @@ mod tests {
         assert!(
             format!("{failure:?}").contains("lighthouse"),
             "the unmarked level above stopped naming what it was given: {failure:?}"
+        );
+        let failure = walk(&help, &words("vualt show Hidden --why To")).expect_err("no such");
+        assert_eq!(
+            (failure.what.as_str(), failure.then.as_deref()),
+            ("no asks command called vualt", Some("asks vault")),
+            "a word mistyped above a marked level had what followed it said back"
         );
     }
 

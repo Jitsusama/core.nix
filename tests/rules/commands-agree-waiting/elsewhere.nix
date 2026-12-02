@@ -1,7 +1,2 @@
-# elsewhere was written before screen and bare joined the check on 2 December 2026.
-{
-  elsewhere = [
-    "screen"
-    "bare"
-  ];
-}
+# elsewhere was written before bare joined the check on 2 December 2026.
+{ elsewhere = [ "bare" ]; }

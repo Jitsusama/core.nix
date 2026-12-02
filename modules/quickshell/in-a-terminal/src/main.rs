@@ -454,6 +454,40 @@ mod tests {
     }
 
     #[test]
+    fn its_help_reads_as_the_commands_page_shows_it() {
+        // docs/commands.md's Help section shows this text as what the kit
+        // draws, so the page is wrong the day this case is.
+        let lines = [
+            "Usage:  launcher [OPTIONS] [COMMAND]",
+            "",
+            "The launcher's places, in a terminal",
+            "",
+            "Commands:",
+            "  show        A place or a row, as the launcher shows it",
+            "  do          What a row does, or an act a place offers",
+            "  completion  Writes a shell's completion",
+            "",
+            "Examples:",
+            "  launcher                    Home, as the launcher opens on it",
+            "  launcher show machine disk  The disk's row and what it holds",
+            "  launcher do programs kitty  What Return does on kitty's row",
+            "",
+            "Global Options:",
+            "      --json           Print JSON instead of text",
+            "      --format FORMAT  Print as text, json or jsonl (default text)",
+            "      --color WHEN     Colour the output: auto, always or never (default auto)",
+            "  -h, --help           Show help",
+            "      --version        Show the version",
+            "",
+            "Run 'launcher COMMAND --help' for more on a command.",
+        ];
+        assert_eq!(
+            help().text(&terminal_kit::Pen::plain(), terminal_kit::Room::Cells(80)),
+            format!("{}\n", lines.join("\n"))
+        );
+    }
+
+    #[test]
     fn a_do_the_desktop_failed_at_exits_failed() {
         let said = Words::from_value(&serde_json::json!({"terminal": {
             "failed": "{name} not done \u{b7} the desktop failed at it"}}));

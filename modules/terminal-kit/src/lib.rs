@@ -261,7 +261,8 @@ pub fn run_question(
     };
     // Help and the version are answered whatever else is on the line.
     if !context.shared.help && !context.shared.version {
-        match bare_group(help, walked.as_ref(), &context.args) {
+        let machine = context.shared.format != Format::Text;
+        match bare_group(help, walked.as_ref(), &context.args, machine) {
             Ok(bare) => context.shared.help = bare,
             Err(failure) => return failed(&context, environment, &failure),
         }
@@ -306,11 +307,14 @@ pub fn run_question(
 ///
 /// Asked wrongly, 64, for an option beside a bare group that no level of
 /// the command takes: a group reads none of its own, so it's a mistake,
-/// and help in its place would hide it.
+/// and help in its place would hide it. And for a bare group asked for a
+/// `machine`'s form, since a program that reads a record there would
+/// otherwise take help, ending 0, for one.
 fn bare_group(
     help: &Help,
     walked: Option<&tree::Walked<'_>>,
     args: &[String],
+    machine: bool,
 ) -> Result<bool, Failure> {
     let (group, left, path) = match walked {
         Some(walked) => (
@@ -344,6 +348,12 @@ fn bare_group(
         .try_this(format!("{path} --help"))),
         Some(flag) => Err(Failure::new(Exit::Usage, format!("{path} takes no {flag}"))
             .try_this(format!("{path} --help"))),
+        None if machine => Err(Failure::new(
+            Exit::Usage,
+            format!("{path} answers nothing typed bare"),
+        )
+        .because("it only holds commands, so it has no record to give")
+        .try_this(format!("{path} --help"))),
         None => Ok(true),
     }
 }

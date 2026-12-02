@@ -6,6 +6,9 @@
 //! takes are added to each, so none forgets one, and listed apart from
 //! its own. A subcommand declared with `subcommand` has a help of its own,
 //! which the kit finds and answers (tree.rs).
+//!
+//! Long because its cases hold whole helps as text, line for line, which
+//! is the only way a layout is proven.
 
 use serde_json::{Value, json};
 
