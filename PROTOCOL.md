@@ -747,14 +747,20 @@ Three seams shape a link:
   cloud machine someone stopped keeps its disks: it is never
   released, since what lanes left there is kept, and isn't dialled
   again until it is named afresh, since a dial before only fails
-  again. One the node made leaves the realm's machines and takes no
-  start, but stays in the book, so a node started again before its
-  time dials it again. One a `--vias-file` line names is dialled
-  again at the first read that finds the file changed in any way, and
-  one given by `--via` once the node starts again; until then it too
-  leaves the realm's machines, the sessions it carried with it, so a
+  again. One the node made reads stopped among the realm's machines,
+  since when and on what words, and takes no start, but stays in the
+  book, so a node started again before its time dials it again. One a
+  `--vias-file` line names is dialled again at the first read that
+  finds the file changed in any way, and one given by `--via` once the
+  node starts again, so a provider that starts such a machine again
+  rewrites its line, or it reads stopped until the node starts again.
+  Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
-  one out of reach. One that declared nothing has no time of leaving
+  one out of reach. A node reads a machine stopped, in health, the
+  machines and placement alike, only on what its own way in said since
+  it began; a stop from before reads out of reach. Anything else its
+  way in says of it, a dial turned away or a hello refused, ends the
+  stop, so its refusal is said. One that declared nothing has no time of leaving
   to say it by, so it reads out of reach, its sessions let go; one
   another link holds, as one that dialled in, stays as that link says;
   and one whose name no link has said since the node started reads as

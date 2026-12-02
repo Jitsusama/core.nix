@@ -560,10 +560,18 @@ fn put_stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str)
 /// its claim, as once its way in says anything of it but that it is
 /// stopped: one that turns this machine away, or whose dial fails for any
 /// other reason, is no longer known to be stopped, and read so it would
-/// read as well for good. A link holding its claim says what it is.
+/// read as well for good. A link holding its claim says what it is; a
+/// claim that fails is said, since the stop then stands unproven.
 pub fn no_longer_stopped(store: &impl Store, machine: &str) {
-    let Ok(Some(_claim)) = store.claim(machine) else {
-        return;
+    let _claim = match store.claim(machine) {
+        Ok(Some(claim)) => claim,
+        Ok(None) => return,
+        Err(error) => {
+            eprintln!(
+                "couldn't claim {machine} to say it is no longer known to be stopped: {error}"
+            );
+            return;
+        }
     };
     let Some(mut said) = store
         .machines()

@@ -1239,6 +1239,9 @@ async fn greet(
         if let Err(error) = store.refuse_link(&other.machine, &why) {
             said!("why {} was refused isn't kept: {error}", other.machine);
         }
+        // One that said hello runs, so it isn't stopped, and its refusal
+        // is said as any other's is.
+        store::no_longer_stopped(store, &other.machine);
         return Err(refusal(why));
     }
     Ok(other)

@@ -6804,7 +6804,10 @@ impl<S: Store> Shared<S> {
     /// carried it, held for agents where this node names it a room
     /// ([`made::Book::agent_rooms`]), reaching and refusing as its maker
     /// marked it ([`demand::Demand::mark`]), and refusing too what the
-    /// taints file gives it ([`demand::Demand::tainted`]).
+    /// taints file gives it ([`demand::Demand::tainted`]). One stopped
+    /// reads so only where [`Shared::stop_stands`], else out of reach, so
+    /// placement and a start waiting for a redial judge a stop as health
+    /// does.
     fn others(&self) -> Vec<facts::Machine> {
         let now = jiff::Timestamp::now();
         let rooms = self.book.agent_rooms();
@@ -6826,6 +6829,7 @@ impl<S: Store> Shared<S> {
                 } else {
                     facts::HeldFor::AsBooked
                 };
+                self.unless_stop_stands(&mut one);
                 self.demand.mark(&mut one, &doubt);
                 // After its marks, so a `world` taint the file gives never
                 // joins those the marks keep till the machine is let go:
@@ -6860,10 +6864,20 @@ impl<S: Store> Shared<S> {
         machines
     }
 
+    /// Puts `one` out of reach, its stop dropped, where it reads stopped
+    /// but the stop doesn't stand ([`Shared::stop_stands`]).
+    fn unless_stop_stands(&self, one: &mut facts::Machine) {
+        if one.state == Readiness::Stopped && !self.stop_stands(one) {
+            one.state = Readiness::Unreachable;
+            one.stopped = None;
+        }
+    }
+
     /// Whether `one` reads stopped on this node's word: a stopped record
     /// stands only where this node's own way in said so since it began,
-    /// since one left from before, or written by a session, would read a
-    /// lost machine as well.
+    /// since one left from before would read a lost machine as well. The
+    /// mark lies in the record, so it keeps out a stale stop, not one a
+    /// session of this machine wrote ([`facts::Stopped::said`]).
     fn stop_stands(&self, one: &facts::Machine) -> bool {
         one.state == Readiness::Stopped
             && one

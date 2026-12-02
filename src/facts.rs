@@ -410,8 +410,11 @@ pub struct Stopped {
     pub since: i64,
     /// When its way in last said so, in whole seconds since the epoch, so
     /// a node reads it stopped only where its own way in said so since
-    /// it began, not on a record left from before or written by a session;
-    /// one that doesn't say reads as said at the epoch, before any began.
+    /// it began, not on a record left from before; one that doesn't say
+    /// reads as said at the epoch, before any began. It lies in the record
+    /// it vouches for, as the link marks lie beside the claims, where a
+    /// session of this machine could write it too, so it keeps out a
+    /// stale record, not a session set on faking a stop.
     #[serde(default)]
     pub said: i64,
     /// What its way in said, as its provider's own words.
