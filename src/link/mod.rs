@@ -462,6 +462,7 @@ pub async fn run(
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
     let began = admitted(&store, &other.machine, worker)?;
+    store::reached(&store, &other.machine);
     let (handed_on, handed) = watch::channel(None);
     let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine, handed).await;
     let (answering, mut answered) = mpsc::unbounded_channel();
@@ -8167,6 +8168,31 @@ mod tests {
                 .expect("the far end sends");
         }
         until(&skiff, |store| store.presences().is_empty()).await;
+    }
+
+    #[tokio::test]
+    async fn a_machine_out_of_reach_is_ready_once_linked_though_it_says_nothing_of_itself() {
+        let skiff = Memory::default();
+        let mut kept = facts::measure("kestrel", &facts::Sources::nowhere());
+        kept.state = Readiness::Unreachable;
+        skiff.put_machine(&kept).expect("a record from before");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = end(&skiff, "skiff", near);
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        // As a node that has stopped measuring says it: its hello alone.
+        let hello =
+            serde_json::to_string(&Frame::Hello(realm("kestrel").hello())).expect("a frame");
+        far_writing
+            .write_all(format!("{hello}\n").as_bytes())
+            .await
+            .expect("the far end sends");
+        until(&skiff, |store| {
+            store
+                .machines()
+                .iter()
+                .any(|one| one.name == "kestrel" && one.state == Readiness::Ready)
+        })
+        .await;
     }
 
     #[tokio::test]
