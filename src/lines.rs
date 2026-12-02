@@ -116,6 +116,62 @@ mod tests {
         );
     }
 
+    /// The crate's sources outside this module, each read as far as its
+    /// tests, which begin at a line `mod tests {` alone, as here: a
+    /// `mod tests;` or `mod tests_more` names other code and goes on.
+    fn sources_before_their_tests() -> Vec<(std::path::PathBuf, String)> {
+        fn walk(folder: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(folder).expect("the crate's sources") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    if path.file_name().is_some_and(|name| name != "tests") {
+                        walk(&path, found);
+                    }
+                } else if path.extension().is_some_and(|ext| ext == "rs")
+                    && path.file_name().is_some_and(|name| name != "tests.rs")
+                {
+                    found.push(path);
+                }
+            }
+        }
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        walk(&src, &mut found);
+        found
+            .into_iter()
+            .filter(|path| *path != src.join("lines.rs") && *path != src.join("main.rs"))
+            .map(|path| {
+                let text = std::fs::read_to_string(&path).expect("a source");
+                let before: Vec<&str> = text
+                    .lines()
+                    .take_while(|line| line.trim() != "mod tests {")
+                    .collect();
+                (path, before.join("\n"))
+            })
+            .collect()
+    }
+
+    /// Many lines quote what another machine, a provider or a worker
+    /// said, so each goes through this module's writer, which escapes it:
+    /// none written to stderr another way can draw a line of its own.
+    /// main.rs is a crate of its own, and this module is the writer.
+    #[test]
+    fn no_line_outside_the_tests_reaches_stderr_but_through_here() {
+        let ways = ["eprintln!", "eprint!", "dbg!", "stderr()"];
+        let raw: Vec<String> = sources_before_their_tests()
+            .iter()
+            .flat_map(|(path, text)| {
+                text.lines()
+                    .enumerate()
+                    .filter(|(_, line)| !line.trim_start().starts_with("//"))
+                    .filter(|(_, line)| ways.iter().any(|way| line.contains(way)))
+                    .map(|(at, line)| format!("{}:{}: {}", path.display(), at + 1, line.trim()))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert!(raw.is_empty(), "lines written past the log's writer: {raw:#?}");
+    }
+
     /// A log that refuses every write, as a journal gone away does.
     struct Gone;
 
