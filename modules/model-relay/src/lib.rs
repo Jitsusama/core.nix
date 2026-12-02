@@ -181,13 +181,15 @@ pub const IDLE_EXIT: Duration = Duration::from_secs(120);
 /// so it leaves on its own and says its counts rather than being killed.
 pub const DRAINS_WITHIN: Duration = Duration::from_secs(80);
 /// How often an open connection is pinged, so one the network lost is
-/// found before a request is sent down it.
-const PING_EVERY: Duration = Duration::from_secs(20);
+/// found before a request is sent down it, unless the relay is told
+/// otherwise.
+pub const PING_EVERY: Duration = Duration::from_secs(20);
 /// How long a ping may wait for its answer before the connection is closed,
 /// with every request on it. Long enough for a lossy uplink's resends to
 /// back off a few times, since closing a live connection fails each request
 /// it carries. One the network lost is found at most a minute after its
-/// last frame was read, `PING_EVERY` and this together.
+/// last frame was read, `PING_EVERY` and this together. Told to ping at
+/// another pace, a relay waits on each ping as many times its pace.
 const PING_ANSWERED_WITHIN: Duration = Duration::from_secs(40);
 /// The most each layer beneath h2's queue holds ahead of a ping: the one
 /// DATA frame h2 is writing, rustls's records, and the kernel's unsent
@@ -455,6 +457,16 @@ pub struct Clocks {
     pub idle_exit: Option<Duration>,
     /// How long, once stopped, it waits on the answers it holds.
     pub drains_within: Duration,
+    /// How often it pings an open connection; each ping waits on its
+    /// answer `PING_ANSWERED_WITHIN` to `PING_EVERY` of that.
+    pub ping_every: Duration,
+}
+
+impl Clocks {
+    /// How long a ping may wait for its answer at this pace.
+    fn ping_answered_within(&self) -> Duration {
+        PING_ANSWERED_WITHIN.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
+    }
 }
 
 impl Default for Clocks {
@@ -463,6 +475,7 @@ impl Default for Clocks {
             connect_within: CONNECT_WITHIN,
             idle_exit: Some(IDLE_EXIT),
             drains_within: DRAINS_WITHIN,
+            ping_every: PING_EVERY,
         }
     }
 }
@@ -487,9 +500,11 @@ struct Counts {
     refused: AtomicU64,
     failed: AtomicU64,
     reset: AtomicU64,
-    /// Requests reset or left out of a goodbye before their answers began,
-    /// sent once more and answered, so the ones a resend saved; those it
-    /// didn't are with the failed ones reset or left out.
+    /// Requests reset, left out of a goodbye or lost to their pings before
+    /// their answers began, sent once more and answered, so the ones a
+    /// resend saved; those reset or left out it didn't save are with the
+    /// failed ones reset or left out, and those lost to their pings with
+    /// the failed alone, unless a reset ended them as they went again.
     again: AtomicU64,
     cancelled: AtomicU64,
     /// Answers the relay cut as it was stopped, rather than pi, so a
@@ -614,7 +629,7 @@ impl Counts {
         ] = now;
         Some(format!(
             "model-relay: {asked} asked, {refused} refused, {failed} failed, {reset} of them \
-             reset or left out; {again} reset or left out and sent again; pi cancelled \
+             reset or left out; {again} reset, left out or lost and sent again; pi cancelled \
              {cancelled}; {cut} cut as it was stopped; {opened} connections opened, {} taking \
              requests; {broken} broken off midway",
             self.open.load(Ordering::Relaxed),
@@ -1439,6 +1454,49 @@ impl<S: Sender> Slot<S> {
         } else {
             self.retire(number)
         }
+    }
+}
+
+/// How a request was first lost, before it went again: said in the lines
+/// about it, and counted with the resets but for a ping's silence, which
+/// is no reset of the origin's or the tunnel's; one lost so is counted
+/// reset only if a reset ends it as it goes again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FirstLost {
+    /// The origin or the tunnel reset it.
+    Reset,
+    /// The origin's goodbye left it out.
+    LeftOut,
+    /// Its connection stopped answering its pings.
+    Unanswered,
+}
+
+impl FirstLost {
+    /// How a request failing with `why` was lost, taken as a reset unless
+    /// a goodbye left it out or its pings went unanswered.
+    fn of(why: &hyper::Error) -> FirstLost {
+        if goodbye_saying(why).is_some() {
+            FirstLost::LeftOut
+        } else if why.is_timeout() {
+            FirstLost::Unanswered
+        } else {
+            FirstLost::Reset
+        }
+    }
+
+    /// How the log says it, after "a request".
+    fn said(self) -> &'static str {
+        match self {
+            FirstLost::Reset => "reset",
+            FirstLost::LeftOut => "left out",
+            FirstLost::Unanswered => "lost to its pings",
+        }
+    }
+
+    /// Whether a request lost so, then failed some way other than a
+    /// reset, counts as a reset one.
+    fn counts_as_reset(self) -> bool {
+        self != FirstLost::Unanswered
     }
 }
 
@@ -2444,8 +2502,8 @@ impl Relay {
         // Sent again, it's answered or fails on that send, so a request
         // reset is one not yet sent again for as long as the loop goes.
         let mut reset_on: Option<(usize, u64)> = None;
-        // Whether that first failure was a goodbye's rather than a reset.
-        let mut left_out = false;
+        // How that first failure lost it: a reset, a goodbye, or pings.
+        let mut first = FirstLost::Reset;
         // When its connection's reset lost it, if that was its first failure.
         let mut lost: Option<Instant> = None;
         let mut down;
@@ -2460,7 +2518,7 @@ impl Relay {
                 },
             ) = match taken {
                 Ok(taken) => taken,
-                Err(why) => return Err(self.none_to_take(why, reset_on, left_out, direct, lends)),
+                Err(why) => return Err(self.none_to_take(why, reset_on, first, direct, lends)),
             };
             // Dropped while it waits for the answer, as when pi hangs up, it's
             // counted as cancelled here.
@@ -2479,7 +2537,7 @@ impl Relay {
             if let Some(was) = reset_on
                 && unread.is_none()
             {
-                Relay::said_sent_again(was, left_out, (at, number));
+                Relay::said_sent_again(was, first, (at, number));
             }
             match failed {
                 Ok(answer) => {
@@ -2527,16 +2585,27 @@ impl Relay {
                                 "it goes once more, if another connection will take it",
                             );
                             reset_on = Some((at, number));
-                            left_out = goodbye_saying(failed.error()).is_some();
+                            first = FirstLost::of(failed.error());
                             request = sendable(parts, whole);
                             taken = self.another(at, number).await;
                         }
                         // Lost with every other connection as the tunnel
-                        // under them reset, it goes once more, on one
-                        // opened since, as pi would send its 502 again.
-                        None if reset_on.is_none() && lost_with_the_tunnel(failed.error()) => {
+                        // under them reset, or as their pings went
+                        // unanswered, it goes once more, on one opened
+                        // since, as pi would send its 502 again. An
+                        // unanswered ping is the path's silence, never
+                        // the origin's word, as an uplink too full to
+                        // carry its answer gives: 162 requests an hour
+                        // were lost so to copies up on 2 December. The
+                        // origin may have read it whole and be at work on
+                        // it still, but pi's client sends any 5xx's
+                        // request again, so the origin is asked it no more
+                        // often than before, only sooner, on a connection
+                        // that can carry the answer back.
+                        None if reset_on.is_none() && lost_on_the_path(failed.error()) => {
                             let since = *lost.insert(self.slots[at].lost_beneath(number));
-                            Relay::said_lost(&down);
+                            first = FirstLost::of(failed.error());
+                            Relay::said_lost(&down, first);
                             reset_on = Some((at, number));
                             request = sendable(parts, whole);
                             taken = self.reopened(at, since).await;
@@ -2546,17 +2615,17 @@ impl Relay {
                 }
             }
         };
-        answered.map_err(|why| self.not_carried(&why, &down, reset_on, direct, lends))
+        answered.map_err(|why| self.not_carried(&why, &down, reset_on, first, direct, lends))
     }
 
     /// What pi, or the lend's when it `lends`, is answered for a request
     /// no connection would take for `why`: what that says, or, when it was
-    /// first reset or `left_out` on `reset_on`, what one not sent again is.
+    /// `first` lost on `reset_on`, what one not sent again is.
     fn none_to_take(
         &self,
         why: Unreachable,
         reset_on: Option<(usize, u64)>,
-        left_out: bool,
+        first: FirstLost,
         direct: &str,
         lends: bool,
     ) -> NotCarried {
@@ -2570,21 +2639,25 @@ impl Relay {
             return NotCarried::Answered(Box::new(said));
         };
         if lends && matches!(why, Unreachable::Unfit) {
-            return self.unfit_again();
+            return self.unfit_again(first);
         }
-        self.not_sent_again(was, left_out, direct, lends)
+        self.not_sent_again(was, first, direct, lends)
     }
 
-    /// What the lend is answered for a request reset that met an origin it
-    /// can't carry to on its way again: a 502 now, since alone it would meet
-    /// the same, counted as a reset request that failed.
-    fn unfit_again(&self) -> NotCarried {
+    /// What the lend is answered for a request `first` lost that met an
+    /// origin it can't carry to on its way again: a 502 now, since alone it
+    /// would meet the same, counted as a failed one, and a reset one unless
+    /// its pings lost it.
+    fn unfit_again(&self, first: FirstLost) -> NotCarried {
         self.counts.failed.fetch_add(1, Ordering::Relaxed);
-        self.counts.reset.fetch_add(1, Ordering::Relaxed);
+        if first.counts_as_reset() {
+            self.counts.reset.fetch_add(1, Ordering::Relaxed);
+        }
         // Said as the lend's other 502s are, so cadence counts it with them.
         eprintln!(
-            "model-relay: the lend's request was reset and no connection fit to carry it \
-             again, so it's answered 502"
+            "model-relay: the lend's request was {} and no connection fit to carry it \
+             again, so it's answered 502",
+            first.said()
         );
         NotCarried::Answered(Box::new(Unreachable::Unfit.said_to_the_lend()))
     }
@@ -2596,14 +2669,14 @@ impl Relay {
     fn not_sent_again(
         &self,
         (was_at, was): (usize, u64),
-        left_out: bool,
+        first: FirstLost,
         direct: &str,
         lends: bool,
     ) -> NotCarried {
-        let how = if left_out { "left out" } else { "reset" };
         eprintln!(
-            "model-relay: a request {how} on connection {was_at}.{was} couldn't be sent \
-             again, as no other connection would take it; {direct}"
+            "model-relay: a request {} on connection {was_at}.{was} couldn't be sent \
+             again, as no other connection would take it; {direct}",
+            first.said()
         );
         // The lend's is counted by how it ends alone.
         if lends {
@@ -2612,7 +2685,9 @@ impl Relay {
         // Reset or left out, and then not sent again, so it's counted failed
         // with the requests reset or left out that failed, and sent direct.
         self.counts.failed.fetch_add(1, Ordering::Relaxed);
-        self.counts.reset.fetch_add(1, Ordering::Relaxed);
+        if first.counts_as_reset() {
+            self.counts.reset.fetch_add(1, Ordering::Relaxed);
+        }
         NotCarried::Answered(Box::new(goes_directly()))
     }
 
@@ -2660,22 +2735,28 @@ impl Relay {
         reopened
     }
 
-    /// Says a request reset, or `left_out` of a goodbye, on slot `was_at`'s
-    /// connection `was` has gone again on slot `at`'s `number`.
-    fn said_sent_again((was_at, was): (usize, u64), left_out: bool, (at, number): (usize, u64)) {
-        let how = if left_out { "left out" } else { "reset" };
+    /// Says a request `first` lost on slot `was_at`'s connection `was` has
+    /// gone again on slot `at`'s `number`.
+    fn said_sent_again((was_at, was): (usize, u64), first: FirstLost, (at, number): (usize, u64)) {
         eprintln!(
-            "model-relay: a request {how} on connection {was_at}.{was} is sent again on \
-             connection {at}.{number}"
+            "model-relay: a request {} on connection {was_at}.{was} is sent again on \
+             connection {at}.{number}",
+            first.said()
         );
     }
 
-    /// Says connection `at`'s `number` was reset beneath a request, in
+    /// Says connection `at`'s `number` was reset beneath a request, or
+    /// stopped answering its pings when that's how it was `first` lost, in
     /// words of its own: cadence counts "the origin reset" as the origin's
     /// refusal, which this isn't, and the journal holds the tunnel's side.
-    fn said_lost((at, number, _, went): &Down) {
+    fn said_lost((at, number, _, went): &Down, first: FirstLost) {
+        let how = if first == FirstLost::Unanswered {
+            "stopped answering its pings"
+        } else {
+            "was reset"
+        };
         eprintln!(
-            "model-relay: connection {at}.{number} was reset beneath a request, its {} bytes \
+            "model-relay: connection {at}.{number} {how} beneath a request, its {} bytes \
              handed over {:.1} s before; it goes once more, on a connection opened since",
             went.bytes,
             went.when.elapsed().as_secs_f64(),
@@ -2692,6 +2773,7 @@ impl Relay {
         why: &hyper::Error,
         down: &Down,
         reset_on: Option<(usize, u64)>,
+        first: FirstLost,
         direct: &str,
         lends: bool,
     ) -> NotCarried {
@@ -2734,8 +2816,10 @@ impl Relay {
             // Reset or left out by a goodbye, then lost some other way, or
             // left out again, when it went again, so it's still counted
             // with the requests reset that failed, and said as the 421 or
-            // the 502 chosen above.
-            if !alone {
+            // the 502 chosen above. One first lost to its pings wasn't
+            // reset, so it's counted failed alone, unless the tunnel reset
+            // it as it went again.
+            if !alone && (first.counts_as_reset() || lost_with_the_tunnel(why)) {
                 self.counts.reset.fetch_add(1, Ordering::Relaxed);
             }
             let (at, number, _, _) = down;
@@ -3055,8 +3139,8 @@ impl Relay {
             }
             hyper::client::conn::http2::Builder::new(TokioExecutor::new())
                 .timer(TokioTimer::new())
-                .keep_alive_interval(PING_EVERY)
-                .keep_alive_timeout(PING_ANSWERED_WITHIN)
+                .keep_alive_interval(self.clocks.ping_every)
+                .keep_alive_timeout(self.clocks.ping_answered_within())
                 .keep_alive_while_idle(true)
                 .initial_stream_window_size(STREAM_WINDOW)
                 .initial_connection_window_size(CONNECTION_WINDOW)
@@ -3128,6 +3212,13 @@ fn goes_once_more(why: &hyper::Error) -> bool {
 /// the request, isn't one to send again at once.
 fn goes_again(reason: h2::Reason) -> bool {
     [h2::Reason::REFUSED_STREAM, h2::Reason::PROTOCOL_ERROR].contains(&reason)
+}
+
+/// Whether a request failing with `why` was lost on the path rather than
+/// by the origin's word: its connection reset beneath it, or its pings
+/// unanswered.
+fn lost_on_the_path(why: &hyper::Error) -> bool {
+    lost_with_the_tunnel(why) || why.is_timeout()
 }
 
 /// Whether a request failing with `why` was lost as the connection under

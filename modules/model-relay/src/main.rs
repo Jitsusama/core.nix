@@ -41,15 +41,15 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use model_relay::{
-    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin, Plain,
-    Relay, Roots, Stay,
+    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin,
+    PING_EVERY, Plain, Relay, Roots, Stay,
 };
 use terminal_kit::{Exit, Failure, Help, flags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::signal::unix::SignalKind;
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 15] = [
+const FLAGS: [&str; 16] = [
     "--origin",
     "--socket",
     "--connections",
@@ -65,6 +65,7 @@ const FLAGS: [&str; 15] = [
     "--unit",
     "--coding",
     "--told-coding",
+    "--ping-every",
 ];
 
 /// Where `--hand-over` sits in `FLAGS`.
@@ -79,6 +80,8 @@ const UNIT: usize = 12;
 const CODING: usize = 13;
 /// Where `--told-coding` sits in `FLAGS`.
 const TOLD_CODING: usize = 14;
+/// Where `--ping-every` sits in `FLAGS`.
+const PING_EVERY_FLAG: usize = 15;
 
 /// The name systemd gives the lend's socket (`FileDescriptorName`).
 const LEND: &str = "lend";
@@ -205,6 +208,14 @@ fn help() -> Help {
         &format!(
             "once stopped, wait on the answers it holds this long, then cut them, {} if not told",
             DRAINS_WITHIN.as_secs()
+        ),
+    )
+    .option(
+        "--ping-every SECONDS",
+        &format!(
+            "ping each connection this often, giving it up when a ping waits twice as long, {} \
+             if not told",
+            PING_EVERY.as_secs()
         ),
     )
     .exit(
@@ -1151,10 +1162,22 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     } else {
         idle_exit
     };
+    let ping_every = seconds(
+        given[PING_EVERY_FLAG].as_deref(),
+        "--ping-every",
+        PING_EVERY,
+    )?;
+    if ping_every.is_zero() {
+        return Err(Failure::new(
+            Exit::Usage,
+            "--ping-every takes at least a second",
+        ));
+    }
     let clocks = Clocks {
         connect_within,
         idle_exit: (!idle_exit.is_zero()).then_some(idle_exit),
         drains_within,
+        ping_every,
     };
     let set_plain = sends_plain(given[CODING].as_deref(), "--coding")?;
     let told_plain = given[TOLD_CODING]

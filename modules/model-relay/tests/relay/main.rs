@@ -1781,8 +1781,8 @@ async fn a_request_the_origin_resets_twice_goes_direct_and_retires_its_connectio
     // saved.
     assert!(
         said.contains(
-            "3 asked, 0 refused, 1 failed, 1 of them reset or left out; 0 reset or left out \
-             and sent again; pi cancelled 0"
+            "3 asked, 0 refused, 1 failed, 1 of them reset or left out; 0 reset, left out or \
+             lost and sent again; pi cancelled 0"
         ),
         "a resend reset again wasn't counted as failed: {said}"
     );
@@ -2033,8 +2033,8 @@ async fn a_burst_reset_on_one_connection_shares_the_one_opened_for_it() {
     let said = relay.said();
     assert!(
         said.contains(
-            "4 asked, 0 refused, 0 failed, 0 of them reset or left out; 4 reset or left out \
-             and sent again; pi cancelled 0"
+            "4 asked, 0 refused, 0 failed, 0 of them reset or left out; 4 reset, left out or \
+             lost and sent again; pi cancelled 0"
         ),
         "the burst wasn't each reset and sent again once, by the counts: {said}"
     );
@@ -2090,8 +2090,8 @@ async fn a_burst_reset_while_no_connection_opens_waits_on_one_attempt() {
     );
     assert!(
         said.contains(
-            "3 asked, 0 refused, 3 failed, 3 of them reset or left out; 0 reset or left out \
-             and sent again; pi cancelled 0"
+            "3 asked, 0 refused, 3 failed, 3 of them reset or left out; 0 reset, left out or \
+             lost and sent again; pi cancelled 0"
         ),
         "a request reset and not sent again was counted as sent: {said}"
     );
@@ -2226,9 +2226,15 @@ async fn ask_in_halves(socket: &Path, host: &str, path: &str) -> (Got, bool) {
 }
 
 /// Which requests a draining origin leaves out of a goodbye, counted
-/// across its connections from 0.
+/// across its connections from 0, or which connection it goes deaf on.
 #[derive(Clone, Copy)]
 enum Drains {
+    /// None, but its first connection hears nothing past its settings,
+    /// answering no ping and no request, as an uplink too full to carry
+    /// a ping's answer back looks to the relay; every later one answers.
+    FirstGoesDeaf,
+    /// None, and every connection goes deaf, as `FirstGoesDeaf`'s first.
+    EveryGoesDeaf,
     /// Every other, the first of each pair, as rotations crossing each
     /// request's first try would.
     EveryOther,
@@ -2261,12 +2267,17 @@ async fn draining_origin(drains: Drains, tls: Tls) -> Draining {
     let (asked, left_out) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let (counted, dropped) = (Arc::clone(&asked), Arc::clone(&left_out));
     tokio::spawn(async move {
+        let mut accepted = 0;
         while let Ok((stream, _)) = listener.accept().await {
             let acceptor = tls.acceptor.clone();
             let (asked, left_out) = (Arc::clone(&counted), Arc::clone(&dropped));
+            let deaf = matches!(drains, Drains::EveryGoesDeaf)
+                || (matches!(drains, Drains::FirstGoesDeaf) && accepted == 0);
+            accepted += 1;
             tokio::spawn(async move {
                 if let Ok(mut stream) = acceptor.accept(stream).await {
-                    Box::pin(drain_frames(&mut stream, drains, &asked, &left_out)).await;
+                    let drained = drain_frames(&mut stream, drains, deaf, &asked, &left_out);
+                    Box::pin(drained).await;
                 }
             });
         }
@@ -2279,10 +2290,11 @@ async fn draining_origin(drains: Drains, tls: Tls) -> Draining {
 }
 
 /// Reads a connection's frames, answering them as `draining_origin` says,
-/// until the client leaves.
+/// or only its settings when `deaf`, until the client leaves.
 async fn drain_frames<S>(
     stream: &mut S,
     drains: Drains,
+    deaf: bool,
     asked: &AtomicUsize,
     left_out: &AtomicUsize,
 ) where
@@ -2329,6 +2341,7 @@ async fn drain_frames<S>(
                 SETTINGS if flags & END_STREAM_OR_ACK == 0 => {
                     vec![0, 0, 0, SETTINGS, END_STREAM_OR_ACK, 0, 0, 0, 0]
                 }
+                _ if deaf => Vec::new(),
                 PING if flags & END_STREAM_OR_ACK == 0 => {
                     [vec![0, 0, 8, PING, END_STREAM_OR_ACK, 0, 0, 0, 0], payload].concat()
                 }
@@ -2336,7 +2349,8 @@ async fn drain_frames<S>(
                 // after on its own.
                 HEADERS | DATA if flags & END_STREAM_OR_ACK != 0 && !said_goodbye => {
                     let every = matches!(drains, Drains::All | Drains::CalmingDown);
-                    if every || asked.fetch_add(1, Ordering::SeqCst).is_multiple_of(2) {
+                    let some = matches!(drains, Drains::EveryOther);
+                    if every || (some && asked.fetch_add(1, Ordering::SeqCst).is_multiple_of(2)) {
                         if every {
                             asked.fetch_add(1, Ordering::SeqCst);
                         }
@@ -2713,8 +2727,8 @@ async fn a_body_pi_leaves_unfinished_is_counted_as_a_cancel() {
     let said = relay.said();
     assert!(
         said.contains(
-            "1 asked, 0 refused, 0 failed, 0 of them reset or left out; 0 reset or left out and \
-             sent again; pi cancelled 1"
+            "1 asked, 0 refused, 0 failed, 0 of them reset or left out; 0 reset, left out or \
+             lost and sent again; pi cancelled 1"
         ),
         "a body pi left unfinished wasn't counted as its cancel: {said}"
     );

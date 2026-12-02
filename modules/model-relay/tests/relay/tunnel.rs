@@ -3,6 +3,9 @@
 //! answer began goes once more, on a connection opened since, and one lost
 //! so again goes direct. A connection that falls with no word stays a 502,
 //! which `a_connection_that_falls_mid_request_is_a_502_and_no_reset` pins.
+//! A connection whose pings went unanswered, as over an uplink too full to
+//! carry their answers, loses its requests the same way, and they go the
+//! same way too.
 //!
 //! Its own file because the relay's main tests are past 4,000 lines, and
 //! these share nothing with them but the origin.
@@ -14,8 +17,8 @@ use hyper::StatusCode;
 use tokio::net::TcpListener;
 
 use super::{
-    CANT_CARRY_WORDS, CONNECT_WITHIN, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay, Serves, ask,
-    handed_to, origin_on, pi_asks, request, tls,
+    CANT_CARRY_WORDS, CONNECT_WITHIN, Drains, Got, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay,
+    Serves, ask, draining_origin, handed_to, origin_on, pi_asks, request, tls,
 };
 
 /// An origin whose every connection it lets fall ends in a reset.
@@ -213,4 +216,84 @@ async fn requests_lost_together_go_direct_on_the_one_dial_since_that_failed() {
         "requests lost together dialled apart after the one dial since failed"
     );
     drop(relay.said());
+}
+
+/// How often the relay pings in the test of a ping gone unanswered, so
+/// its connection is given up on in three seconds rather than a minute.
+const PING_EVERY: &str = "1";
+
+/// What one request through a relay pinging every second, to an origin
+/// that `drains` so, got, and all the relay said once stopped and gone,
+/// its last counts with it.
+async fn asked_once_pinging(drains: Drains) -> (Got, String) {
+    let tls = tls();
+    let origin = draining_origin(drains, tls.clone()).await;
+    let host = origin.address.to_string();
+    let mut relay = Relay::start_with(
+        &format!("https://{host}"),
+        &tls.roots,
+        1,
+        &["--ping-every", PING_EVERY],
+    );
+
+    let got = ask(&relay.socket, request(&host, "/echo", b"hello")).await;
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
+
+    let said = relay.said();
+    assert!(
+        left.is_some(),
+        "the relay didn't leave once stopped with nothing in hand: {said}"
+    );
+    (got, said)
+}
+
+/// A request whose connection stopped answering its pings before its
+/// answer began goes once more, on a connection opened since, and is
+/// answered there, rather than being answered 502: on 2 December an
+/// uplink full of copies lost 162 requests in an hour so.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
+    let (got, said) = asked_once_pinging(Drains::FirstGoesDeaf).await;
+
+    assert_eq!(
+        got.status,
+        StatusCode::OK,
+        "a request lost to an unanswered ping wasn't answered once more: {said}"
+    );
+    assert!(
+        said.contains(
+            "0 failed, 0 of them reset or left out; 1 reset, left out or lost and sent again;"
+        ),
+        "a request lost to its pings and answered again wasn't counted sent again: {said}"
+    );
+    assert!(
+        said.contains("connection 0.0 stopped answering its pings beneath a request")
+            && said.contains(
+                "a request lost to its pings on connection 0.0 is sent again on connection 0.1"
+            ),
+        "a request lost to an unanswered ping wasn't said lost and sent again: {said}"
+    );
+    assert!(
+        !said.contains("answered 502") && !said.contains("the origin reset"),
+        "a request lost to an unanswered ping was said as a 502 or the origin's reset: {said}"
+    );
+}
+
+/// A request lost to its pings, then lost so again, goes direct with the
+/// relay's 421, counted failed but not reset, as nothing reset it.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_lost_to_its_pings_twice_goes_direct_and_is_no_reset() {
+    let (got, said) = asked_once_pinging(Drains::EveryGoesDeaf).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::MISDIRECTED_REQUEST, CANT_CARRY_WORDS),
+        "a request lost to its pings twice didn't go direct: {said}"
+    );
+    assert!(
+        said.contains("1 failed, 0 of them reset or left out;")
+            && said.contains("a request lost to its pings on connection 0.0 is sent again"),
+        "a request lost to its pings twice wasn't counted failed and no reset: {said}"
+    );
 }
