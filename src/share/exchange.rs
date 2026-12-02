@@ -7725,6 +7725,41 @@ mod tests {
 
     // Round council-20261202T022538112-000004: nothing showed that a node
     // taking no outbox neither asks for one nor says so of each file.
+    // ISXEG8's must 2 (ACZWX5 0aa19e14): a room's carried-back record is
+    // only its own notes, so a worker naming a file as another machine's
+    // notes must never reach the record kept of that machine.
+    #[test]
+    fn a_worker_s_file_named_as_another_machine_s_notes_lands_only_apart() {
+        let (skiff, tern) = given_to_tern();
+        outbox_from(&skiff, "tern\n");
+        let record = skiff
+            .places
+            .scratch
+            .join(QUEST)
+            .join(HANDOVER)
+            .join("notes-from-optimus.json");
+        fs::create_dir_all(record.parent().expect("its folder")).expect("made");
+        fs::write(&record, "{\"own\": true}\n").expect("skiff's own record");
+        outbox_written(
+            &tern,
+            QUEST,
+            "notes-from-optimus.json",
+            b"{\"forged\": true}\n",
+        );
+        talked(&skiff, &tern);
+
+        assert_eq!(
+            fs::read_to_string(&record).ok().as_deref(),
+            Some("{\"own\": true}\n"),
+            "the record kept of that machine is untouched"
+        );
+        assert_eq!(
+            outbox_read(&skiff, QUEST, "notes-from-optimus.json").as_deref(),
+            Some("{\"forged\": true}\n"),
+            "it lands only in tern's own outbox folder, as tern's"
+        );
+    }
+
     #[test]
     fn an_outbox_is_neither_asked_for_nor_said_of_where_no_worker_is_listed() {
         for (listed, why) in [
