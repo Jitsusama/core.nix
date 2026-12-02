@@ -379,7 +379,8 @@ or launchd, and [`home.nix`][2] the account's.
   a script a timer runs, or a lab's run from a session elsewhere, is dated
   by its runs, not only its writes. An open deeper than those folders came
   through a build's mark, so it dates that build as well. A group per
-  Btrfs subvolume is needed, up to half of what the account may hold (the machine module raises that to 2,048), and
+  Btrfs subvolume is needed, up to half of what the account may hold (the
+  machine module raises that to 2,048), and
   scratch claims groups only within half of the watch's, so builds keep the
   rest. Quests claim them newest first across every workspaces root, each
   dated by the newest entry right in its `tmp/`, since the folder's own
