@@ -124,17 +124,13 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # lines and VM tests' lines at 1 December's, under Joel's word against busy
   # work, rather than paid back to earlier targets; a VM case moves to nested
   # niri when it's itself the hurt, and its figure lowers with it. A
-  # change may not raise any above the figure here, so one that does is
-  # asked of its author at its own review, and raising a figure is an edit
-  # here its reviewer weighs. A change bringing one down lowers its figure
-  # to keep it; the check says to.
+  # change may not raise any above its figure in held-counts.nix, so one
+  # that does is asked of its author at its own review, and raising a
+  # figure is an edit there its reviewer weighs. A change bringing one down
+  # lowers its figure to keep it; the check says to.
   no-change-raises-a-held-count = self.lib.noChangeRaisesAHeldCount pkgs {
     src = ../..;
-    held = {
-      duplicated-lines = 10761;
-      suppressions = 564;
-      vm-test-lines = 45513;
-    };
+    inherit (self.lib.heldCounts) held;
   };
 
   # shellcheck's optional checks for a hidden failure, a set -e turned off,
