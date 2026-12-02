@@ -2269,7 +2269,8 @@ fn redial_standing(
         } else {
             said!(
                 "{} was made by {}, which this node no longer asks, so it ends at its time",
-                made.machine, made.provider
+                made.machine,
+                made.provider
             );
         }
     }
@@ -2700,7 +2701,8 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
         if let Err(error) = book.released(made, why) {
             said!(
                 "{} at {} was let go, but the book doesn't say so: {error}",
-                made.machine, made.place
+                made.machine,
+                made.place
             );
         }
         gone.push(made.clone());
