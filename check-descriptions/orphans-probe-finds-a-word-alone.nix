@@ -13,9 +13,11 @@
   ended by a break, kept or drawn, inside one text or not, or by a block, the tail of a word
   broken from the line above or cut where any break is allowed, a flex box's piece judged as a
   block of its own, inline flex or not, an inline block, blocks it holds and all, an inline
-  flex box or a named picture keeping the last word company, a keycap beside the field it
-  submits, a nav's words, words held to one line and a paragraph outside
-  main, a run-in paragraph kept company by what its box draws after it, field or words, and
+  flex box or a named picture keeping the last word company, a pill drawn on one line judged as
+  one piece of its run, whatever it holds out of sight or however tall its picture, a column
+  set inline after the last word keeping it company, a keycap beside the field it submits,
+  a nav's words, words held to one line and a paragraph outside main, a run-in paragraph kept
+  company by what its box draws after it, field or words, and
   reading a run whole past a float, a screen reader's words or a break not drawn at this width,
   and an inline paragraph in a box out of the flow by itself
 ''

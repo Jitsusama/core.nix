@@ -85,18 +85,22 @@
       .map((character) => [...character.segment].slice(0, 8).join(""))
       .join("");
   };
-  // A word, field or picture at no opacity inside the block draws nothing a reader sees, as a
-  // word shown on hover, so it keeps no word company. The block, or what holds it, waiting at 0
-  // to fade in has its lines set where they land. A box drawn as its children alone can't fade.
-  const faded = (element, block) => {
+  const under = (element, block, test) => {
     for (let at = element; at !== null && at !== block; at = at.parentElement) {
-      const { display, opacity } = getComputedStyle(at);
-      if (display !== "contents" && Number.parseFloat(opacity) === 0) {
+      if (test(getComputedStyle(at))) {
         return true;
       }
     }
     return false;
   };
+  // A word, field or picture at no opacity inside the block draws nothing a reader sees, as a
+  // word shown on hover, so it keeps no word company. The block, or what holds it, waiting at 0
+  // to fade in has its lines set where they land. A box drawn as its children alone can't fade.
+  const faded = (element, block) =>
+    under(element, block, (s) => s.display !== "contents" && Number.parseFloat(s.opacity) === 0);
+  // Words set out of the flow, as a badge or a tip, are drawn apart from the line.
+  const apart = (element, block) =>
+    under(element, block, (s) => ["absolute", "fixed"].includes(s.position));
   // Whether some of the block's words are drawn now. When none are, they all wait to fade in
   // together and are judged where they land; only beside drawn words is a faded one on hover.
   const drawnNow = (block) => {
@@ -140,23 +144,23 @@
     return false;
   };
   // Whether `element` sits in its line as one unit: an inline block, table, flex or grid box
-  // whose words a reader sees all cross its middle, so drawn on one line. One that wraps, or a
-  // column of pieces, draws lines of its own; words hidden or for the ear alone draw none.
+  // whose seen words share one line, none starting below another's middle and ending past its
+  // foot, however tall. A wrap or a column draws lines; hidden, spoken or set-apart words don't.
   const units = new Map();
   const unit = (element) => {
     if (!units.has(element)) {
+      const rects = [];
       const inline = inlineBoxes.has(getComputedStyle(element).display);
-      const { top, bottom } = element.getBoundingClientRect();
-      const middle = (top + bottom) / 2;
-      const off = (rect) => rect.top >= middle - 1 || rect.bottom <= middle + 1;
-      let one = inline;
       const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      for (let text = texts.nextNode(); one && text !== null; text = texts.nextNode()) {
+      for (let text = inline ? texts.nextNode() : null; text !== null; text = texts.nextNode()) {
         const at = text.parentElement;
-        const read = text.data.trim() !== "" && shown(at) && !forEarsOnly(at);
-        one = !(read && drawn(text, 0, text.length).some(off));
+        if (text.data.trim() !== "" && shown(at) && !forEarsOnly(at) && !apart(at, element)) {
+          rects.push(...drawn(text, 0, text.length));
+        }
       }
-      units.set(element, one);
+      const middle = (rect) => (rect.top + rect.bottom) / 2;
+      const later = (one, other) => other.top >= middle(one) && middle(other) > one.bottom;
+      units.set(element, inline && !rects.some((one) => rects.some((other) => later(one, other))));
     }
     return units.get(element);
   };
@@ -191,8 +195,7 @@
   // Whether `element`'s style keeps the line breaks in its text, each ending the run as <br> does.
   const keeps = (element) =>
     ["pre", "pre-wrap", "pre-line", "break-spaces"].includes(getComputedStyle(element).whiteSpace);
-  // Whether what's passed over whole still draws a line break its style
-  // keeps, as a newline in an aria-hidden span does.
+  // Whether what's passed over whole still draws a line break its style keeps, as <br> does.
   const breaksKept = (element) => {
     const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
@@ -237,8 +240,7 @@
   const afterHyphen = (node, start, word, hyphenates) => {
     const marked = [...word.matchAll(hyphens)].map((mark) => mark.index + 1);
     const anywhere = hyphenates && word.split(hyphens).every((part) => letters.test(part));
-    // Splits fall between whole characters, and never before a mark that
-    // belongs to the letter it follows.
+    // Splits fall between whole characters, never before a mark belonging to the letter before it.
     const between = [...characters.segment(word)].map((character) => character.index);
     const splits = anywhere ? between : marked;
     for (const at of splits.filter((split) => split > 0 && split < word.length).reverse()) {
@@ -288,15 +290,14 @@
     const scope = holder(block);
     const line = lone.box !== block ? lone.box : setIn(block, scope);
     const crosses = (rect) => rect.width > 0 && rect.top <= middle && rect.bottom >= middle;
-    const beside = (part) =>
-      setIn(part, scope) === line &&
+    const beside = (part, from = part) =>
+      setIn(from, scope) === line &&
       shown(part) &&
       !(someDrawn && faded(part, block.contains(part) ? block : scope)) &&
       !forEarsOnly(part) &&
       !part.closest("[aria-hidden='true']");
-    // A field or a named picture, or a judged box or an inline flex or grid
-    // box drawn inline: such a box reads its words in lines or pieces of its
-    // own, yet sits in this line as one unit.
+    // A field or a named picture, or a judged box or an inline flex or grid box drawn inline: such
+    // a box reads its words in lines or pieces of its own, yet sits in this line as one unit.
     const kept = [...scope.querySelectorAll("*")].some((part) => {
       const { display } = getComputedStyle(part);
       const whole = part.matches(judged) || ["inline-flex", "inline-grid"].includes(display);
@@ -306,7 +307,7 @@
       return (
         counts &&
         !lone.nodes.some((node) => part.contains(node)) &&
-        beside(part) &&
+        beside(part, part.parentElement) &&
         crosses(part.getBoundingClientRect())
       );
     });
@@ -384,12 +385,12 @@
           run += 1;
         }
         // A judged element set inline is read here, in the lines it's drawn in.
-        const apart = node.matches(unread) || (node.matches(judged) && ownLines(node));
-        if (drawnHere && apart && breaksKept(node)) {
+        const whole = node.matches(unread) || (node.matches(judged) && ownLines(node));
+        if (drawnHere && whole && breaksKept(node)) {
           joined = false;
           run += 1;
         }
-        node = !drawnHere || apart ? past(walker) : walker.nextNode();
+        node = !drawnHere || whole ? past(walker) : walker.nextNode();
         continue;
       }
       const element = node.parentElement;

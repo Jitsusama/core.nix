@@ -480,12 +480,44 @@ def test_an_inline_box_drawn_on_two_lines_draws_lines_of_its_own(tab: Page) -> N
     named(tab, f'<p>Intro <span style="display: inline-block">{stacked}</span></p>', "alone")
 
 
-def test_a_pill_keeps_its_run_whatever_it_holds_for_the_ear_alone(tab: Page) -> None:
-    """A one-line pill holding a screen reader's words still sits in its run as one unit."""
-    pill = '<span style="display: inline-flex"><span class="w">new</span>{}</span>'
-    for ear in ('<span class="sr">opens a tab</span>', "<span hidden>soon</span>"):
-        body = f"<p>{row('One', 'two', 'three')} {pill.format(ear)} {row('alone')}</p>"
+def test_a_pill_keeps_its_run_whatever_it_holds_out_of_a_readers_sight(tab: Page) -> None:
+    """A one-line pill holding words a reader doesn't see in its line sits in its run as one unit.
+
+    Words for a screen reader, hidden, or set out of the flow as a tip draw no line of the
+    pill's; nor does a piece set hidden under its words in a column, which takes room.
+    """
+    pill = '<span style="display: inline-flex{}"><span class="w">new</span>{}</span>'
+    for shape, unseen in (
+        ("", '<span class="sr">opens a tab</span>'),
+        ("", "<span hidden>soon</span>"),
+        ("", '<span style="position: absolute; top: 6em">opens soon</span>'),
+        ("; flex-direction: column", '<span style="visibility: hidden">soon</span>'),
+    ):
+        body = f"<p>{row('One', 'two', 'three')} {pill.format(shape, unseen)} {row('alone')}</p>"
         named(tab, body, "alone")
+
+
+def test_a_pill_taller_than_its_words_keeps_its_run(tab: Page) -> None:
+    """A chip whose picture stands taller than its one line of words sits in its run as one.
+
+    Its words sit on the baseline, low in the chip, so they miss the chip's middle.
+    """
+    tall = '<svg width="16" height="48"></svg>'
+    chip = '<span style="display: inline-flex; align-items: baseline">{}{}</span>'.format(
+        tall, '<span class="w">new</span>'
+    )
+    named(tab, f"<p>{row('One', 'two', 'three')} {chip} {row('alone')}</p>", "alone")
+
+
+def test_a_box_drawn_on_two_lines_beside_the_last_word_keeps_it_company(tab: Page) -> None:
+    """A column of two pieces set inline after a run's last word shares that word's line.
+
+    The column draws lines of its own, yet sits in the line as one unit.
+    """
+    column = '<a href="#" style="display: inline-flex; flex-direction: column">'
+    pieces = f"{column}<span>Two</span><span>weaker</span></a>"
+    named(tab, f"<p>{row(*FIVE)}</p>", "alone")
+    assert probed(tab, f"<p>{row(*FIVE)} {pieces}</p>") == []
 
 
 def test_a_judged_block_in_an_inline_block_keeps_its_fields_company(tab: Page) -> None:
