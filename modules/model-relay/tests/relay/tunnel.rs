@@ -17,8 +17,8 @@ use hyper::StatusCode;
 use tokio::net::TcpListener;
 
 use super::{
-    CANT_CARRY_WORDS, CONNECT_WITHIN, Drains, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay, Serves,
-    ask, draining_origin, handed_to, origin_on, pi_asks, request, tls,
+    CANT_CARRY_WORDS, CONNECT_WITHIN, Drains, Got, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay,
+    Serves, ask, draining_origin, handed_to, origin_on, pi_asks, request, tls,
 };
 
 /// An origin whose every connection it lets fall ends in a reset.
@@ -222,14 +222,12 @@ async fn requests_lost_together_go_direct_on_the_one_dial_since_that_failed() {
 /// its connection is given up on in three seconds rather than a minute.
 const PING_EVERY: &str = "1";
 
-/// A request whose connection stopped answering its pings before its
-/// answer began goes once more, on a connection opened since, and is
-/// answered there, rather than being answered 502: on 2 December an
-/// uplink full of copies lost 162 requests in an hour so.
-#[tokio::test(flavor = "current_thread")]
-async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
+/// What one request through a relay pinging every second, to an origin
+/// that `drains` so, got, and all the relay said once stopped and gone,
+/// its last counts with it.
+async fn asked_once_pinging(drains: Drains) -> (Got, String) {
     let tls = tls();
-    let origin = draining_origin(Drains::FirstGoesDeaf, tls.clone()).await;
+    let origin = draining_origin(drains, tls.clone()).await;
     let host = origin.address.to_string();
     let mut relay = Relay::start_with(
         &format!("https://{host}"),
@@ -239,21 +237,34 @@ async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
     );
 
     let got = ask(&relay.socket, request(&host, "/echo", b"hello")).await;
-    // Stopped with nothing in hand, it says its last counts as it leaves.
     relay.stop();
     let left = relay.left_within(LISTENS_WITHIN);
 
     let said = relay.said();
+    assert!(
+        left.is_some(),
+        "the relay didn't leave once stopped with nothing in hand: {said}"
+    );
+    (got, said)
+}
+
+/// A request whose connection stopped answering its pings before its
+/// answer began goes once more, on a connection opened since, and is
+/// answered there, rather than being answered 502: on 2 December an
+/// uplink full of copies lost 162 requests in an hour so.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
+    let (got, said) = asked_once_pinging(Drains::FirstGoesDeaf).await;
+
     assert_eq!(
         got.status,
         StatusCode::OK,
         "a request lost to an unanswered ping wasn't answered once more: {said}"
     );
     assert!(
-        left.is_some()
-            && said.contains(
-                "0 failed, 0 of them reset or left out; 1 reset, left out or lost and sent again;"
-            ),
+        said.contains(
+            "0 failed, 0 of them reset or left out; 1 reset, left out or lost and sent again;"
+        ),
         "a request lost to its pings and answered again wasn't counted sent again: {said}"
     );
     assert!(
@@ -273,26 +284,8 @@ async fn a_request_whose_connection_stopped_answering_pings_goes_once_more() {
 /// relay's 421, counted failed but not reset, as nothing reset it.
 #[tokio::test(flavor = "current_thread")]
 async fn a_request_lost_to_its_pings_twice_goes_direct_and_is_no_reset() {
-    let tls = tls();
-    let origin = draining_origin(Drains::EveryGoesDeaf, tls.clone()).await;
-    let host = origin.address.to_string();
-    let mut relay = Relay::start_with(
-        &format!("https://{host}"),
-        &tls.roots,
-        1,
-        &["--ping-every", PING_EVERY],
-    );
+    let (got, said) = asked_once_pinging(Drains::EveryGoesDeaf).await;
 
-    let got = ask(&relay.socket, request(&host, "/echo", b"hello")).await;
-    // Stopped with nothing in hand, it says its last counts as it leaves.
-    relay.stop();
-    let left = relay.left_within(LISTENS_WITHIN);
-
-    let said = relay.said();
-    assert!(
-        left.is_some(),
-        "the relay didn't leave once stopped with nothing in hand: {said}"
-    );
     assert_eq!(
         (got.status, got.body.as_slice()),
         (StatusCode::MISDIRECTED_REQUEST, CANT_CARRY_WORDS),
