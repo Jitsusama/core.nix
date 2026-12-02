@@ -873,6 +873,8 @@ fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
     let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
     put(&messages, &first, 5_400);
     let handoff = read(&messages, NOW - 3_600, &kept, Some("IN0001")).expect("the handoff");
+    // Looked at by hand before the next hour, the two must not tie.
+    let between = read(&messages, NOW - 3_000, &kept, None).expect("a look");
     // Said once the role had moved, it closes nothing.
     let late = answer(1_800, "OUT001", "OUT001: None: superseded", &first);
     put(&messages, &late, 1_800);
@@ -882,11 +884,18 @@ fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
     assert_eq!(
         (
             handoff.orchestrators.now.as_str(),
+            between.orchestrators.now.as_str(),
             found.len(),
             hour.orchestrators.past.get("OUT001").copied(),
             look.orchestrators.now.as_str()
         ),
-        ("IN0001", 1, Some((NOW - 3_600) * 1000 - 1), "IN0001"),
+        (
+            "IN0001",
+            "IN0001",
+            1,
+            Some((NOW - 3_600) * 1000 - 1),
+            "IN0001"
+        ),
         "the outgoing orchestrator kept the role past the handoff, so a None it said after \
          closed its finding"
     );
