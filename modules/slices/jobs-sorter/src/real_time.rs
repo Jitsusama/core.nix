@@ -10,7 +10,7 @@
 use std::ffi::{c_int, c_ulong};
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Looked for on every fifth pass. Reading each thread's policy took 7 ms
 /// of CPU for 523 threads, 0.7% of a core at a pass a second; a fifth of
@@ -63,15 +63,21 @@ pub fn is_real_time(policy: u64) -> bool {
 
 /// Every process in a cgroup and in the cgroups below it.
 pub fn processes_under(dir: &Path) -> Vec<u32> {
-    let mut found: Vec<u32> = fs::read_to_string(dir.join("cgroup.procs"))
+    processes_in(dir).into_iter().map(|(pid, _)| pid).collect()
+}
+
+/// Every process in a cgroup and in the cgroups below it, each with the
+/// cgroup it was found in, which saves reading each one's /proc cgroup.
+pub fn processes_in(dir: &Path) -> Vec<(u32, PathBuf)> {
+    let mut found: Vec<(u32, PathBuf)> = fs::read_to_string(dir.join("cgroup.procs"))
         .unwrap_or_default()
         .lines()
-        .filter_map(|pid| pid.parse().ok())
+        .filter_map(|pid| Some((pid.parse().ok()?, dir.to_path_buf())))
         .collect();
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.filter_map(Result::ok) {
             if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                found.extend(processes_under(&entry.path()));
+                found.extend(processes_in(&entry.path()));
             }
         }
     }
@@ -196,6 +202,22 @@ mod tests {
     fn fifo_and_round_robin_are_real_time_and_nothing_else_is() {
         let real: Vec<u64> = (0..8).filter(|policy| is_real_time(*policy)).collect();
         assert_eq!(real, [1, 2]);
+    }
+
+    #[test]
+    fn each_process_is_found_with_the_cgroup_that_lists_it() {
+        let root = std::env::temp_dir().join(format!("real-time-in-{}", std::process::id()));
+        let below = root.join("work-1.scope");
+        fs::create_dir_all(&below).unwrap();
+        fs::write(root.join("cgroup.procs"), "7\n").unwrap();
+        fs::write(below.join("cgroup.procs"), "8\n9\n").unwrap();
+        let mut found = processes_in(&root);
+        fs::remove_dir_all(&root).unwrap();
+        found.sort();
+        assert_eq!(
+            found,
+            vec![(7, root.clone()), (8, below.clone()), (9, below)]
+        );
     }
 
     #[test]
