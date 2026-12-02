@@ -263,7 +263,7 @@ pub fn next_after(event: Event, wants: bool, used: u64, ends: u64, woke: bool, n
     Hold { until, unused }
 }
 
-/// Whether a builder is wanted now: while a `there` build waits for one,
+/// Whether a builder is wanted now: while a `there` build asks for one,
 /// or the queue holds work one could take, unless the lender lends only to
 /// `there`, whose builder would never be offered the queue's work. The
 /// queue is read only when it counts.

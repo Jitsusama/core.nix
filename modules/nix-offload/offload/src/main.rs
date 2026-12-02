@@ -109,7 +109,8 @@
 //! A second lender may run beside it for VM tests alone: `--dir` gives it
 //! a folder of its own, such as /run/nix-offload-vm, whose files nothing
 //! but `there` reads, and its lock and journal are named for that folder;
-//! `--only-there` has it lend only while a `there` build waits on it. A
+//! `--only-there` has it lend only while a `there` build asks for it, to
+//! send it VM tests or to have it warm ahead of the next run. A
 //! `there` build sends its VM tests to that lender's builder alone, so they
 //! never share one with big builds: the attributes the patterns in XDG's
 //! config folder, `nix-offload/vm-tests`, describe, and the derivations
@@ -119,13 +120,16 @@
 //! builder (`there --changed`) names what changed there first meanwhile,
 //! builds all but the VM tests there, and sends those the same way.
 //! Another such lender, in /run/nix-offload-vm-more, lends a second VM
-//! builder, which takes the VM tests past the first's room: as many as
-//! `nix-offload/vm-builds` says it runs at once, else 4 (as both VM
-//! lenders' helpers are told in `OFFLOAD_MAX_JOBS`), counting those runs
-//! still going have sent it, each saying so in its folder's `sending`.
-//! Lenders in /run/nix-offload-vm-3 to the last lane, which `last-vm-lane.txt`
-//! names for nixos.nix and home.nix too, lend more, each taking what's
-//! past the room of those before it. Past every builder's room, a run's
+//! builder, and lenders in /run/nix-offload-vm-3 to the last lane, which
+//! `last-vm-lane.txt` names for nixos.nix and home.nix too, lend more.
+//! VM tests go to the VM builders that stand warm, or to every one while
+//! none does, each taking what's past the room of those before it. A
+//! builder's room is as many as `nix-offload/vm-builds` says it runs at
+//! once, else 4 (as every VM lender's helper is told in
+//! `OFFLOAD_MAX_JOBS`), counting those runs still going have sent it, each
+//! saying so in its folder's `sending`. While one stands warm, cold ones
+//! are asked for to warm ahead of the runs after. Past every
+//! builder's room, a run's
 //! VM tests wait for room, in the order runs came, since Nix bounds each
 //! run's build alone. A run's parts go at once, each to its own builder,
 //! and each journals in `waited` how long it waited for room and for its
@@ -135,7 +139,9 @@
 //! installables for itself first, saying so in its folder's `warming`,
 //! since a fresh builder's first VM tests build the desktop for an hour.
 //! While a warm VM builder stands, a run's VM tests go only to warm ones,
-//! and a cold one not on its way is asked for once their room runs out.
+//! whichever they are, and a cold one not on its way is asked for, to
+//! warm, once the warm ones and those still coming would have less than a
+//! builder's room free after the run's tests (`there::to_warm`).
 //!
 //! Builders always there, such as other machines at home, are named in
 //! the file `--standing` gives, and join the machines file while they
@@ -265,9 +271,9 @@ fn scratch() -> PathBuf {
         .map_or_else(env::temp_dir, PathBuf::from)
         .join("nix-offload-there")
 }
-/// The folder of the lender whose builder takes the VM tests past the
-/// first VM builder's room, when one runs, as `serve --dir` it with
-/// `--only-there`.
+/// The folder of the second VM lender, whose builder takes the VM tests
+/// past the room of a VM builder before it, or stands warm ahead of the
+/// runs after, when one runs, as `serve --dir` it with `--only-there`.
 const VM_MORE_DIR: &str = "/run/nix-offload-vm-more";
 /// Where the machine queue reads the builder being made, to hold the
 /// builds it could take until Nix can see it.
@@ -354,8 +360,8 @@ struct Settings {
     /// The folder its files are written in, `/run/nix-offload` unless
     /// `--dir` names another.
     dir: PathBuf,
-    /// Whether it lends only while a `there` build waits for its builder,
-    /// as `--only-there` says.
+    /// Whether it lends only while a `there` build asks for its builder,
+    /// as `--only-there` says, never for the machine queue's work.
     only_there: bool,
     /// What each builder it stands builds for itself before taking VM
     /// tests, as `--warm` names them, space-separated.
@@ -1434,7 +1440,10 @@ fn own_vm_extra_dirs() -> Vec<PathBuf> {
 /// The VM tests `vm` split between the VM builders of `vm_dirs`, a part
 /// for each, those past the first's room going on to the next while a
 /// lender runs in its folder to make one, counting what other runs still
-/// going have sent each and wait to send it. With no lender past the
+/// going have sent each and wait to send it. While a warm one stands,
+/// only the warm ones take a part, split the same way among them, and
+/// cold ones are asked for to warm ahead ([`warm_of`]). With no lender
+/// past the
 /// first, all go to the first. Those waiting count, since a run sent
 /// where others wait goes only after them: on 4 November ten runs waited
 /// 51 minutes on the first builder, with 2 of its 4 claimed, while the
