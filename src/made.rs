@@ -1722,6 +1722,35 @@ mod tests {
         );
     }
 
+    // PR 579's review, F16: several machines, several places, and a make
+    // cut short before its place beside ones that say theirs.
+    #[test]
+    fn the_way_out_names_every_machine_and_each_place_it_still_says() {
+        let mut doubt = Doubt::Of {
+            machines: BTreeMap::from([
+                ("tern".to_owned(), BTreeSet::from([None])),
+                (
+                    "wren".to_owned(),
+                    BTreeSet::from([None, Some("p2".to_owned()), Some("p9".to_owned())]),
+                ),
+            ]),
+            why: String::new(),
+        };
+        doubt.say_of();
+        assert_eq!(
+            doubt.why(),
+            Some("a line cut short may hide a make of tern, wren"),
+            "each machine in doubt named"
+        );
+        let way_out = doubt.way_out();
+        assert!(
+            way_out.contains(
+                "(tern at a place no line cut short still says; wren at p2 and at p9)"
+            ),
+            "a release at either place lifts the make that says none too: {way_out}"
+        );
+    }
+
     // PR 579's review, F15: the way out names places, which the why
     // doesn't, so a release at one of two places changes what the
     // journal says though the machines in doubt are the same.
