@@ -100,9 +100,8 @@
   // Words set out of the flow, as a badge or a tip, are drawn apart from the line.
   const apart = (element, block) =>
     under(element, block, (s) => ["absolute", "fixed"].includes(s.position));
-  // Whether some of the block's words are drawn now. When none are, they all wait to fade in
-  // together and are judged where they land; only beside drawn words is a faded one on hover.
-  // A hidden word isn't drawn, so it never makes the words beside it wait for a hover.
+  // Whether some of the block's words are drawn now, hidden ones not counted. When none are, they
+  // all fade in together and are judged where they land; a faded one beside drawn ones is on hover.
   const drawnNow = (block) => {
     const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
