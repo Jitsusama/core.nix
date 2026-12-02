@@ -8,13 +8,13 @@
 //! its newest [`KEPT_LINES`]. It is this machine's own and crosses no
 //! link: each machine serves what was said through its own node.
 //!
-//! Words go with a talk, as the launcher's do, so the session's harness
-//! says in the talk's file when it took them (`delivered`) and when it
-//! answered (`replied`, or `failed`); the node gives words that come
-//! without one a talk of their own. A talk to another machine's session
-//! is carried back here as it goes, so the marks read the same wherever
-//! the session runs. An act opens no talk, and a presence is written for
-//! more than a turn, so an act is never marked taken up.
+//! Words and acts go with a talk, as the launcher's do, so the session's
+//! harness says in the talk's file when it took them (`delivered`) and
+//! when it answered (`replied`, or `failed`); the node gives those that
+//! come without one a talk of their own. A talk to another machine's
+//! session is carried back here as it goes, so the marks read the same
+//! wherever the session runs. A park carries nothing but its act, its
+//! time and who asks, so it opens no talk and is never marked taken up.
 
 use std::collections::{HashMap, VecDeque};
 use std::fs::{self, OpenOptions};
