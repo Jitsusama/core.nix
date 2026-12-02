@@ -550,6 +550,7 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
             None,
             "no team, which would name sessions elsewhere"
         );
+        assert_eq!(cells["realm"], "work", "the realm they are of");
     })
     .await
     .expect("the worker's run");

@@ -309,10 +309,11 @@ fn worker_answering(
 fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() {
     let [_, sessions, machines] = records();
     let answer = json!({"Ok": {"Cells": {
+        "realm": "work",
         "sessions": [sessions[1].clone()],
         "machines": [machines[0].clone()],
     }}});
-    let (_dir, socket, answering) = worker_answering(answer);
+    let (_dir, socket, answering) = worker_answering(answer.clone());
     let mycelium =
         read_here(&socket, "work", std::time::Duration::from_secs(10)).expect("its cells are read");
     assert_eq!(
@@ -336,6 +337,18 @@ fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() 
     assert!(
         error.to_string().contains("runs in no hold here"),
         "the node's reason is said: {error}"
+    );
+
+    // Round council-20261202T181839896-000003: the socket is of the node
+    // that started this process, so another realm's read isn't drawn
+    // from it under that realm's name.
+    let (_dir, socket, answering) = worker_answering(answer);
+    let error = read_here(&socket, "home", std::time::Duration::from_secs(10))
+        .expect_err("another realm's read is refused");
+    answering.join().expect("the worker's run");
+    assert!(
+        error.to_string().contains("of the realm work, not home"),
+        "the realm it is of is said: {error}"
     );
 }
 

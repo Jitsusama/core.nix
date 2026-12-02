@@ -3732,12 +3732,23 @@ fn worker_socket_for_cells(
 
 /// The mycelium a read of the cells draws: the node's at `socket`, else
 /// this machine's alone through the worker socket the node named to this
-/// process ([`worker_socket_for_cells`]).
-fn cells_read(socket: &Path, named: bool, realm: &str) -> io::Result<mycelium::networks::Mycelium> {
+/// process ([`worker_socket_for_cells`]), and whether it was read so, when
+/// no node's socket answers anything more.
+fn cells_read(
+    socket: &Path,
+    named: bool,
+    realm: &str,
+) -> io::Result<(mycelium::networks::Mycelium, bool)> {
     let worker = std::env::var_os(hold::start::WORKER_SOCKET_SAID);
     match worker_socket_for_cells(named, socket, worker) {
-        Some(worker) => mycelium::networks::read_here(&worker, realm, SWARM_WITHIN),
-        None => mycelium::networks::read(socket, realm, SWARM_WITHIN),
+        Some(worker) => Ok((
+            mycelium::networks::read_here(&worker, realm, SWARM_WITHIN)?,
+            true,
+        )),
+        None => Ok((
+            mycelium::networks::read(socket, realm, SWARM_WITHIN)?,
+            false,
+        )),
     }
 }
 
@@ -3751,7 +3762,7 @@ fn cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> io::Res
         return watched(|| drawn_cells(socket, named, realm, asked));
     }
     if asked.output.json() {
-        let mycelium = cells_read(socket, named, realm)?;
+        let (mycelium, apart) = cells_read(socket, named, realm)?;
         let name = asked.words.join(" ");
         if name.is_empty() {
             let cells = mycelium.cells.iter();
@@ -3761,7 +3772,8 @@ fn cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> io::Res
                 .try_for_each(print_line);
         }
         let cell = mycelium.named_cell(&name).map_err(not_found)?;
-        if cell.is == Is::Machine {
+        // Read apart, no node's socket says more of a machine than its cell.
+        if cell.is == Is::Machine && !apart {
             let machines = Client::connect(socket)?.ask(&Request::Machines)?;
             return print_line(&one_machine(machines, Vec::new(), &cell.name)?);
         }
@@ -3775,7 +3787,7 @@ fn cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> io::Res
 /// them to this terminal now; a machine as `machines NAME` says it.
 fn drawn_cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> io::Result<String> {
     use mycelium::networks::{self, Is};
-    let mycelium = cells_read(socket, named, realm)?;
+    let (mycelium, apart) = cells_read(socket, named, realm)?;
     let name = asked.words.join(" ");
     if name.is_empty() {
         return Ok(networks::cells(
@@ -3786,7 +3798,7 @@ fn drawn_cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> i
         ));
     }
     let cell = mycelium.named_cell(&name).map_err(not_found)?;
-    if cell.is == Is::Machine {
+    if cell.is == Is::Machine && !apart {
         let machines = Client::connect(socket)?.ask(&Request::Machines)?;
         return serde_json::to_string(&one_machine(machines, Vec::new(), &cell.name)?)
             .map_err(io::Error::other);

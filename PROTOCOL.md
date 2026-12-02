@@ -4715,12 +4715,15 @@ connection either way. A session can't end another's hold by it.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
-`{"Ok": {"Cells": {"sessions", "machines"}}}`, the node's records
-of the sessions on this machine and of this machine alone, as the
-daemon interface lists them, with no team, which would name sessions
-elsewhere. It names nothing, and one naming anything is refused, as is
-a process below no hold here. The node's log says which hold read
-them, never what they held. Asked after a presence, it is refused.
+`{"Ok": {"Cells": {"realm", "sessions", "machines"}}}`, the node's
+realm and its records of the sessions on this machine and of this
+machine alone, as the daemon interface lists them, with no team, which
+would name sessions elsewhere. It names nothing, and one naming
+anything is refused, as is a process below no hold here. The node's log
+says which hold read them, never what they held. Asked after a
+presence, it is refused. `mycelium cells` refuses a read whose realm
+isn't the one it asked of, and says a machine named there as its cell,
+since no node's socket answers more.
 
 The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender

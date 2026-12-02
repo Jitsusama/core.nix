@@ -131,9 +131,11 @@ enum Said {
     Ending,
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
-    /// The cells of this machine: the node's records of the sessions
-    /// here and of this machine, as the daemon interface lists them.
+    /// The cells of this machine: the node's realm, and its records of
+    /// the sessions here and of this machine, as the daemon interface
+    /// lists them.
     Cells {
+        realm: String,
         sessions: Vec<Value>,
         machines: Vec<Value>,
     },
@@ -541,7 +543,11 @@ fn cells_here<S: Store>(
         "the worker's session in {held} read this machine's cells: {} sessions",
         sessions.len()
     );
-    Ok(Said::Cells { sessions, machines })
+    Ok(Said::Cells {
+        realm: shared.realm.clone(),
+        sessions,
+        machines,
+    })
 }
 
 /// The session `presence` is of, and its reach, if it names one.

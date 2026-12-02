@@ -429,6 +429,15 @@ pub fn read_here(socket: &Path, realm: &str, within: Duration) -> io::Result<Myc
         )));
     }
     let cells = &answer["Ok"]["Cells"];
+    // The socket is told by whichever node started this process, so a
+    // read asked of another realm would draw that node's cells under a
+    // name they aren't of.
+    let its = cells["realm"].as_str().unwrap_or("none it names");
+    if its != realm {
+        return Err(io::Error::other(format!(
+            "the worker socket here is of the realm {its}, not {realm}"
+        )));
+    }
     let mut sessions = Sessions::default();
     for session in cells["sessions"].as_array().into_iter().flatten() {
         sessions.add(session);
