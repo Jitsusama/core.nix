@@ -657,6 +657,14 @@ impl Inputs {
         (records, held)
     }
 
+    /// How long from `now` until a landing made into Landed's records
+    /// leaves the day it asks for, so they're made again then though
+    /// nothing else moved; none while none is to.
+    pub fn landed_due(&self, now: i64) -> Option<Duration> {
+        let _ = now;
+        None
+    }
+
     fn landed_from(&self, live: &[Session], now: i64) -> (Vec<Value>, HashSet<String>) {
         let (mut records, held) = landed::landed(
             self.landings.records().map(|(_, one)| one),
@@ -1082,6 +1090,39 @@ mod tests {
         assert!(
             !Rc::ptr_eq(&renamed, &later),
             "a minute on, To Try's day is weighed again, yet they were kept"
+        );
+    }
+
+    // The rows are made again only once something moves, so a landing
+    // leaving To Try's day is a move of its own, waited for to the minute
+    // Landed is weighed in.
+    #[test]
+    fn landed_is_due_again_as_a_landing_leaves_the_day_it_asks_for() {
+        let mut inputs = inputs();
+        inputs.landings.took(&json!({"records": [
+            {"key": "landing:s-p:o#1", "session": "s-p", "ref": "o#1", "at": 61_000},
+            {"key": "landing:s-p:o#2", "session": "s-p", "ref": "o#2", "at": 600_000}
+        ]}));
+        assert_eq!(inputs.landed_due(0), None, "nothing due before it's made");
+        let day = u64::try_from(landed::TRY_FOR_MS).expect("a day");
+        inputs.landed_at(120_000);
+        assert_eq!(
+            inputs.landed_due(120_000),
+            Some(Duration::from_millis(61_000 + day + 59_000 - 120_000)),
+            "the first to leave, at the minute after it does"
+        );
+        let left = 61_000 + day + 59_000;
+        inputs.landed_at(i64::try_from(left).expect("a time"));
+        assert_eq!(
+            inputs.landed_due(i64::try_from(left).expect("a time")),
+            Some(Duration::from_millis(600_000 + day - left)),
+            "then the next, on its minute"
+        );
+        inputs.landed_at(i64::try_from(600_000 + day).expect("a time"));
+        assert_eq!(
+            inputs.landed_due(i64::try_from(600_000 + day).expect("a time")),
+            None,
+            "and none once each has left"
         );
     }
 
