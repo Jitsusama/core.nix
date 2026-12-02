@@ -1049,9 +1049,10 @@ struct Node {
     /// The folder a worker writes each token the machine it borrows from
     /// feeds it into, as a file of the token's name readable by the
     /// folder's group, which its set-group bit gives each file, as 2750
-    /// sets it. Unnamed, what it is fed is written nowhere.
-    #[arg(long, value_name = "DIR")]
-    feeds_dir: Option<PathBuf>,
+    /// sets it; `NAME=DIR` gives the feed NAME a folder of its own, and
+    /// may be given for each. Unnamed, what it is fed is written nowhere.
+    #[arg(long, value_name = "[NAME=]DIR")]
+    feeds_dir: Vec<String>,
     /// The sealed file saying what this machine lends the machines it
     /// made: each by the start of its name, with its budget and how many
     /// requests it may make a day, and each budget's relay, host, paths
@@ -2886,6 +2887,15 @@ fn starter_here() -> io::Result<Starter> {
     })
 }
 
+/// The folders `--feeds-dir` gives each feed, or none when it isn't
+/// given, so what a worker is fed is written nowhere.
+fn feeds_to(given: &[String]) -> io::Result<Option<mycelium::lend::lender::feeds::Folders>> {
+    (!given.is_empty())
+        .then(|| mycelium::lend::lender::feeds::Folders::parse(given))
+        .transpose()
+        .map_err(|why| io::Error::other(format!("--feeds-dir isn't taken: {why}")))
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -2963,7 +2973,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         eases: node.easing.given(&state),
         settles: Some(settles_kept(&state, &membership.name)),
         lends_from: node.lends_from,
-        feeds_to: node.feeds_dir,
+        feeds_to: feeds_to(&node.feeds_dir)?,
         // Read below, sealed by the declarers its runs trust.
         lend: None,
         worker: worker_given(node.worker_socket, node.worker_uid),

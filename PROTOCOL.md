@@ -4489,19 +4489,28 @@ read, such as a forge's for their git, minted where the lender holds
 what mints them. Its node names them with `--feeds FILE`, sealed as
 the lend file is, since it names commands the node runs, and read
 afresh each time a token is asked for:
-`{NAME: {"command": [PROGRAM, ARG...]}}`. A name is lower-case
-letters, digits and hyphens, at most 32, starting with a letter; a
-program is named whole, and prints the token alone on one line within
-30 s. The token must be a JSON web token whose claims say `exp`, as
-whole seconds since the epoch: one that says none, or has run out, is
-never fed, so no time is made up for it. A file not taken feeds
-nothing and says why in the log once a change. Feeds ride a lend, so
+`{NAME: {"command": [PROGRAM, ARG...], "every_s"?}}`. A name is
+lower-case letters, digits and hyphens, at most 32, starting with a
+letter; a program is named whole, and prints the token alone on one
+line within 30 s. A token that is a JSON web token whose claims say
+`exp`, as whole seconds since the epoch, stands until then, whatever
+`every_s` says; one whose `exp` isn't whole seconds is refused, as a
+mint failed, so `every_s` never stands in for it. One that says none
+stands for twice its feed's `every_s`, a whole number of seconds at
+least 600, how often a hand carries it, and is minted again once the
+`every_s` the file says now has passed since its mint; with no
+`every_s` it is never fed, so no time is made up for it. One run out
+is never fed. A file not taken, as one opened to others' writes a
+while, mints nothing and feeds only the tokens held still standing,
+so a worker keeps what it was fed till it runs out, and says why in
+the log once a change. Feeds ride a lend, so
 a node given `--feeds` and no `--lend` feeds nothing and says so as
 it starts, and nothing is fed while the lend file can't be read.
 
 Each `"Hands"` the lender says to a worker its lend file names and
 that isn't cut off, a budget or a take-back alike, carries `"feeds":
-[{"name", "token", "until"}]`, `until` the token's `exp`. One to a
+[{"name", "token", "until"}]`, `until` when the token stands to,
+as above. One to a
 machine cut off, or one the lend file doesn't name, carries none, so
 a cut stops its tokens as it stops its calls; so does one to an end
 that isn't a worker, and an end of an older build reads none. Feeds
@@ -4524,8 +4533,16 @@ mint failed with none standing, and `answering` otherwise.
 
 A worker takes them only as it takes a hand, from the machine
 `--lends-from` names and by the paths above, and writes each standing
-one into the folder `--feeds-dir DIR` names, as the file NAME holding
-the token alone. It writes `.NAME.new` beside it, made anew with mode
+one into its folder, as the file NAME holding the token alone:
+`--feeds-dir NAME=DIR`, given once for each feed it names, gives the
+feed NAME the folder DIR of its own, so a program let read one
+feed's folder reads no other, and `--feeds-dir DIR` is the folder
+for every feed not named so. A given holding `=` with no `/` before
+it is `NAME=DIR`, refused where NAME isn't one a feed may take;
+anything else is a DIR. One folder given twice, for two feeds or for
+one and every other, is refused, since a program let read it would
+read both. A feed no folder takes is said in the log as not
+written. It writes `.NAME.new` beside it, made anew with mode
 0640, and renames it into place, so a reader never meets half a
 token, and leaves a file already holding the token in the folder's
 group as it is. The node never makes the folder or changes a file's
@@ -4533,10 +4550,25 @@ group: the folder needs its set-group bit, as mode 2750 gives it, so
 each file takes the folder's group, whose members alone read it. One
 that would take another group is never put in place, and what was
 beside it is removed, said in the log as not written. One feed not
-written never stops the rest, and hands are written one at a time. A
-hand with no feeds writes nothing, so a token written runs out on its
-own once its lender stops feeding it. Without `--feeds-dir` nothing
-is written, and the log says so once.
+written never stops the rest, and hands are written one at a time.
+The log says each feed written anew, with its folder and when it
+stands to, never its token. Each folder keeps a hidden record,
+`.mycelium-feeds.json`, of each feed the node wrote there and when
+it stands to, written with mode 0600 and renamed into place before
+any token is, so a token is never put where it can't be recorded.
+Only what a record names is ever taken away, with the `.NAME.new` a
+write left beside it, so another's files in a folder, or one there
+before the node, are left as they are; a folder or a link never is.
+A feed recorded is taken away at once where a hand takes the lend
+back, as one to a machine cut off does, or where it goes into
+another folder now, and otherwise only once its token runs out: a
+hand lacking it, as one from a lender whose file or mint failed,
+leaves it standing. Each minute the node takes away what ran out,
+so a worker its lender no longer reaches keeps no token past its
+end. The log says each taken away, its folder and why. A folder no
+longer given is out of the node's reach, so what it wrote there is
+left to run out where it is. Without `--feeds-dir` nothing is
+written, and the log says so once.
 
 #### What a Model's Lend May Spend
 

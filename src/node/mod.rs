@@ -1692,11 +1692,11 @@ pub struct Given {
     /// Named on the node's own command line; with none, a lend asked
     /// here is refused, so a lender's own node hands on no lend.
     pub lends_from: Option<String>,
-    /// The folder this machine writes the tokens the machine it borrows
-    /// from feeds it into, if it takes any (`lend::lender::feeds`): its
-    /// set-group bit gives each file the folder's group, whose members
-    /// alone read them.
-    pub feeds_to: Option<PathBuf>,
+    /// The folders this machine writes the tokens the machine it borrows
+    /// from feeds it into, if it takes any (`lend::lender::feeds`): each
+    /// one's set-group bit gives each file the folder's group, whose
+    /// members alone read them.
+    pub feeds_to: Option<crate::lend::lender::feeds::Folders>,
     /// What this machine lends the machines it made, as its sealed file
     /// says, if it lends any (`lend::lender`): their links' ends answer
     /// each lend they ask by it, and refuse every one without it. Made
@@ -6349,8 +6349,9 @@ impl<S: Store> Shared<S> {
     /// sessions over once it leaves soon, judges its sessions apart, so
     /// what is held is looked at and the machine kept awake while work
     /// wants it, tells its links of its carries, judges which tree and
-    /// files networks stand and lets go of machines made whose time is up
-    /// and that no link reaches, answering what it runs on.
+    /// files networks stand, lets go of machines made whose time is up
+    /// and that no link reaches, and takes away the tokens it was fed that
+    /// ran out, answering what it runs on.
     fn each_minute(&self) -> Option<facts::Power> {
         let here = self.measure();
         let power = self.keep_measured(&here);
@@ -6372,7 +6373,20 @@ impl<S: Store> Shared<S> {
             self.unbook(&made);
         }
         self.forget_let_go_apart();
+        self.lapse_fed();
         power
+    }
+
+    /// Takes away each token written here that ran out, off the node's one
+    /// thread where there is a runtime to run it on, so a worker its lender
+    /// no longer reaches keeps none past its end.
+    fn lapse_fed(&self) {
+        let feeds_to = Arc::clone(&self.feeds_to);
+        let now = jiff::Timestamp::now().as_second();
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => drop(runtime.spawn_blocking(move || feeds_to.lapse(now))),
+            Err(_) => feeds_to.lapse(now),
+        }
     }
 
     /// Lets go of machines released for good as [`Self::forget_let_go`]
@@ -7099,7 +7113,12 @@ impl<S: Store> Shared<S> {
             ));
         }
         let fed = std::mem::take(&mut hands.feeds);
-        self.feeds_to.take(&fed, jiff::Timestamp::now().as_second());
+        let hand = if hands.is_taken_back() {
+            crate::lend::lender::feeds::Hand::TakenBack
+        } else {
+            crate::lend::lender::feeds::Hand::Feeds(&fed)
+        };
+        self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
         let held = self.handed.lends();
         // What isn't a lend replaces what was handed with nothing, so it
         // fails closed, said once as it goes rather than each time after.
@@ -25296,7 +25315,7 @@ esac
         let folder = tempfile::tempdir().expect("a temporary folder");
         let given = Given {
             lends_from: Some("osprey".to_owned()),
-            feeds_to: Some(folder.path().to_owned()),
+            feeds_to: Some(folder.path().to_owned().into()),
             ..bare("/nowhere/steer".into(), None)
         };
         let (shared, _) = Shared::of(
@@ -25306,18 +25325,22 @@ esac
             to_dial,
         );
         let fed = |token: &str| crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer handed-key".to_owned()),
             feeds: vec![crate::lend::Fed {
                 name: "forge".to_owned(),
                 token: crate::lend::Key(token.to_owned()),
                 until: i64::MAX,
             }],
-            ..crate::lend::Hands::taken_back()
         };
         let written = || fs::read_to_string(folder.path().join("forge")).ok();
-        assert_eq!(
-            shared.take_hands("kestrel", fed("planted")),
-            Ok(Response::Handed)
-        );
+        assert!(shared.take_hands("kestrel", fed("planted")).is_err());
         assert_eq!(
             written(),
             None,
@@ -25332,7 +25355,12 @@ esac
             Some("minted"),
             "what osprey feeds skiff is written"
         );
-        assert!(!shared.handed.lends(), "and a take-back hands no lend");
+        assert_eq!(
+            shared.take_hands("osprey", crate::lend::Hands::taken_back()),
+            Ok(Response::Handed)
+        );
+        assert_eq!(written(), None, "and what osprey takes back goes");
+        assert!(!shared.handed.lends(), "with the lend it handed");
     }
 
     #[test]
