@@ -164,9 +164,9 @@ in
     # providers whose trees it judged, and while that stamp is under two
     # hours old a host whose providers it names, every one, stands its own
     # sweeps down, so stopping this timer, or a sweep that keeps failing, hands
-    # sweeping back to the hosts. It runs at the top of each hour by the
-    # wall clock the stamp is dated by, which also fires on waking when a
-    # sleep took the hour.
+    # sweeping back to the hosts. It runs each quarter hour by the wall
+    # clock the stamp is dated by, which also fires on waking when a sleep
+    # took one, and a run still going lets that quarter pass.
     systemd.user.services.pi-sweep = {
       Unit = {
         Description = "Sweeps ended pi sessions' work trees";
@@ -288,9 +288,17 @@ in
       };
     };
     systemd.user.timers.pi-sweep = {
-      Unit.Description = "Sweeps ended pi sessions' work trees every hour";
+      Unit.Description = "Sweeps ended pi sessions' work trees every quarter hour";
       Timer = {
-        OnCalendar = "hourly";
+        # A quarter hour rather than an hour: a run judges for up to 80
+        # minutes, so an hourly timer found it still going and let every
+        # other hour pass, as on 2 December, when the 11:00 run ended at
+        # 12:21 and the next began at 13:00, with about 1,430 trees against
+        # a goal of 800. A quarter's run starts within 15 minutes of the
+        # last one's end. The room's wait still judges a skip by the next
+        # top of the hour, the latest the next run can come, so a skip still
+        # leaves a later run its turn before the hosts.
+        OnCalendar = "*:0/15";
         # An hour the machine was off or logged out through runs once it's
         # back, as waking already does for a realtime timer.
         Persistent = true;

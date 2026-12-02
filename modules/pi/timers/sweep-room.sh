@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Waits, before the hourly sweep of ended sessions' work trees, for the
+# Waits, before each sweep of ended sessions' work trees, for the
 # machine to have room for it, run as the unit's ExecCondition. The sweep
 # walks thousands of trees, and on 26 November one run that started while
 # the disk was already contended held the whole machine's I/O stalled a
@@ -13,9 +13,10 @@
 # host's own sweep takes over once the last whole sweep ended two hours
 # ago, on the host's one thread and with no limits, and two skipped hours
 # on 26 November did just that. So past its wait it skips only when the
-# stamp, at the next top of the hour, when the hourly timer runs it
+# stamp, at the next top of the hour, by when the timer has run it
 # again, will still be young enough for that run to start before the
-# hosts. That holds however this run began, by hand, late or after a
+# hosts; the timer runs it each quarter hour, so a later run comes
+# sooner still. That holds however this run began, by hand, late or after a
 # suspend, since it judges by the clock as it ends. It lets the sweep
 # start at once when the last sweep's stamp is too old for a wait to end
 # before the hosts take over, is dated ahead of the clock, or on a reading
@@ -63,7 +64,7 @@ pi-sweep-room  wait for room before the tree sweep
   the hosts sweep, and else lets the sweep start. It
   ends at once when the last sweep, by its STAMP, ended
   too long ago to wait, and on a reading it can't make.
-  The sweep's unit runs it before each hourly sweep.
+  The sweep's unit runs it before each sweep.
 
 EXAMPLES
   cd ~/.local/state/pi/agentic-harness.pi/work
@@ -130,7 +131,7 @@ age() {
 }
 
 # How many seconds are left to the next top of the hour, by the local
-# clock the hourly timer keeps.
+# clock the sweep's timer keeps.
 to_the_hour() {
   local now minute second
   now=$(date '+%M %S')
