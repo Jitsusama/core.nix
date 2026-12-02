@@ -3208,6 +3208,31 @@ fn a_stop_during_an_ended_tree_s_pass_leaves_the_tree_noted_for_the_next_guard()
 }
 
 #[test]
+fn a_stop_during_an_ended_tree_s_survey_saves_the_tree_noted_itself() {
+    // A stop in the survey ends the step before its own save, so the pass
+    // must save the tree it put back, or the next guard never judges it.
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.stop_when(Box::new(|| true));
+    let stepped = guard.step(&tick_at(3661.0), &CALM);
+    assert_eq!(
+        stepped.map_err(|error| error.kind()).err(),
+        Some(std::io::ErrorKind::Interrupted),
+        "the stop didn't end the step in the survey"
+    );
+    assert!(built.exists(), "a pass a stop cut short took the build");
+    let tree = fs::canonicalize(home.root.join("trees/app")).unwrap();
+    assert_eq!(
+        home.memory()["ended"][0].as_str(),
+        tree.to_str(),
+        "a survey a stop cut short left its tree unsaved"
+    );
+}
+
+#[test]
 fn a_guard_restarted_before_an_ended_owner_s_builds_were_judged_still_takes_them() {
     // A stop cuts a survey short and saves the guard's memory, and the
     // guard after it, finding no owner newly ended, would otherwise wait
