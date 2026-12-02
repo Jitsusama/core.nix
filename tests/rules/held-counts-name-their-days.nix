@@ -7,12 +7,41 @@
 counts:
 let
   inherit (counts) held setOn;
-  # A day of the Gregorian calendar's form, with a month and day that can
-  # be one.
+  # A day of the Gregorian calendar in YYYY-MM-DD form: its month has it,
+  # 29 February only in a leap year. Two digits compare as strings do.
+  parts =
+    day:
+    if builtins.isString day then
+      builtins.match "([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" day
+    else
+      null;
+  # A year's number, read past its leading zeros, which JSON's numbers have
+  # none of.
+  number = digits: builtins.fromJSON (builtins.head (builtins.match "0*([0-9]+)" digits));
+  divides = by: n: n - n / by * by == 0;
   aDay =
     day:
-    builtins.isString day
-    && builtins.match "[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" day != null;
+    let
+      read = parts day;
+      year = number (builtins.elemAt read 0);
+      month = builtins.elemAt read 1;
+      leap = divides 4 year && (!divides 100 year || divides 400 year);
+      last =
+        if month == "02" then
+          (if leap then "29" else "28")
+        else if
+          builtins.elem month [
+            "04"
+            "06"
+            "09"
+            "11"
+          ]
+        then
+          "30"
+        else
+          "31";
+    in
+    read != null && builtins.elemAt read 2 <= last;
   undated = builtins.filter (count: !(setOn ? ${count})) (builtins.attrNames held);
   misdated = builtins.filter (count: !(aDay setOn.${count})) (
     builtins.filter (count: setOn ? ${count}) (builtins.attrNames held)

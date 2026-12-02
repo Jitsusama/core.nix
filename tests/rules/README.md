@@ -23,9 +23,10 @@ figures hold core where this check does. Its
 tree as planted, refuse each of the three counted above a figure and pass it
 at or under one, and read a count the tree keeps none of as none. The flake
 refuses those figures, through `held-counts-name-their-days.nix`, unless each
-has its day as YYYY-MM-DD and no day names a count that isn't held, since
-that reader holds core from each day on; the `held-counts-name-their-days`
-check sees it refuse planted sets and take core's own.
+has its day as a day of the calendar in YYYY-MM-DD form and no day names a
+count that isn't held, since that reader holds core from each day on; the
+`held-counts-name-their-days` check sees it refuse planted sets, 30 February
+and 29 February 1900 among them, and take core's own.
 `checks.nix` runs all seventeen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.

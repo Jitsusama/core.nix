@@ -25,6 +25,34 @@ let
       held.duplicated-lines = 10;
       setOn.duplicated-lines = "2026-12-02";
     };
+    leap-days = {
+      held = {
+        duplicated-lines = 10;
+        suppressions = 5;
+        vm-test-lines = 3;
+      };
+      setOn = {
+        duplicated-lines = "2028-02-29";
+        suppressions = "2000-02-29";
+        vm-test-lines = "2026-11-30";
+      };
+    };
+    no-leap-day = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-02-29";
+    };
+    no-leap-day-a-century = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "1900-02-29";
+    };
+    no-thirtieth-of-february = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-02-30";
+    };
+    no-thirty-first-of-november = {
+      held.duplicated-lines = 10;
+      setOn.duplicated-lines = "2026-11-31";
+    };
     undated = {
       held = {
         duplicated-lines = 10;
@@ -57,11 +85,15 @@ let
     };
   };
   misread =
-    pkgs.lib.optional (!takes plantedCounts.dated) "dated"
+    builtins.filter (name: !takes plantedCounts.${name}) taken
     ++ builtins.filter (name: takes plantedCounts.${name}) (
-      builtins.filter (name: name != "dated") (builtins.attrNames plantedCounts)
+      pkgs.lib.subtractLists taken (builtins.attrNames plantedCounts)
     )
     ++ pkgs.lib.optional (!takes (import ./held-counts.nix)) "core's own";
+  taken = [
+    "dated"
+    "leap-days"
+  ];
   misreadSaid = builtins.concatStringsSep ", " misread;
 in
 import ./waiting-checks.nix { inherit pkgs self waitingLists; }
