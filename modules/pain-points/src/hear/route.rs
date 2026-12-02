@@ -59,24 +59,31 @@ pub fn renamed(
         .map(|cell| cell.address.to_uppercase())
         .chain(unnamed.iter().map(|address| address.to_uppercase()))
         .collect();
-    // Each address gone by, to the one cell that went by it and whether
-    // that cell is live, or none for two.
-    let mut to: BTreeMap<String, Option<(String, bool)>> = BTreeMap::new();
+    // Each address a cell has now, and whether any session at it is live,
+    // so sessions at one address are one cell, ended or not.
+    let mut live_at: BTreeMap<&str, bool> = BTreeMap::new();
+    for cell in cells.values() {
+        *live_at.entry(cell.address.as_str()).or_default() |= cell.live;
+    }
+    // Each address gone by, to the one cell that went by it, or none for
+    // two.
+    let mut to: BTreeMap<String, Option<&str>> = BTreeMap::new();
     for cell in cells.values() {
         for was in cell.before.iter().map(|was| was.to_uppercase()) {
             if now.contains(&was) {
                 continue;
             }
             to.entry(was)
-                .and_modify(|at| match at {
-                    Some((address, live)) if *address == cell.address => *live |= cell.live,
-                    _ => *at = None,
+                .and_modify(|at| {
+                    if *at != Some(cell.address.as_str()) {
+                        *at = None;
+                    }
                 })
-                .or_insert_with(|| Some((cell.address.clone(), cell.live)));
+                .or_insert(Some(cell.address.as_str()));
         }
     }
     to.into_iter()
-        .filter_map(|(was, at)| at.filter(|(_, live)| *live).map(|(at, _)| (was, at)))
+        .filter_map(|(was, at)| at.filter(|at| live_at[at]).map(|at| (was, at.to_owned())))
         .filter(|(_, at)| !routes.refuses(at))
         .collect()
 }
@@ -222,13 +229,14 @@ fn went_by(one: &serde_json::Value) -> impl Iterator<Item = &str> {
         .filter_map(serde_json::Value::as_str)
 }
 
-/// Each address a session `printed` with no id to read has, or went by: no
-/// cell, as no pain's session can be found by it, but one a cell has now,
-/// or a second that went by it, so `renamed` gives it to no other.
+/// Each address a session `printed` with no id or address to read has, or
+/// went by: no cell, as no pain's session can be found by it, but one a
+/// cell has now, or a second that went by it, so `renamed` gives it to no
+/// other.
 pub fn unnamed(printed: &str) -> BTreeSet<String> {
     sessions(printed)
         .iter()
-        .filter(|one| text(one, "id").is_none())
+        .filter(|one| text(one, "id").is_none() || text(one, "address").is_none())
         .flat_map(|one| {
             let had = went_by(one).map(str::to_owned);
             text(one, "address").into_iter().chain(had)

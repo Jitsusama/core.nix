@@ -504,6 +504,9 @@ fn a_miss_still_asked_of_its_owner_moves_with_its_cell_and_one_settled_stays() {
         r#"{"at":"e","owner":"IHHRPH","pain":"s/e1"}"#,
         r#"{"at":"f","owner":"IHHRPH","pain":"s/e2"}"#,
         r#"{"at":"g","owner":"IHHRPH","fixed":"x","fixed_at_ms":1,"check":"core #2"}"#,
+        r#"{"at":"h","owner":"IHHRPH","none":"  ","none_at_ms":1}"#,
+        r#"{"at":"i","owner":"IHHRPH","none":"no pain","none_at_ms":"1"}"#,
+        r#"{"at":"j","owner":"IHHRPH","none":"no pain","none_at_ms":1}"#,
     ];
     fs::write(&ledger, lines.join("\n") + "\n").expect("a ledger");
     let owning = Owning {
@@ -520,12 +523,14 @@ fn a_miss_still_asked_of_its_owner_moves_with_its_cell_and_one_settled_stays() {
     let stayed = json!("IHHRPH");
     assert_eq!(
         owners,
-        [&moved, &moved, &moved, &stayed, &moved, &moved, &moved],
+        [
+            &moved, &moved, &moved, &stayed, &moved, &moved, &moved, &moved, &moved, &stayed
+        ],
         "a miss still asked of its owner stayed behind, or a settled one moved: {read:?}"
     );
     assert_eq!(
         (read.len(), &read[5]["closed_by"]),
-        (7, &json!("255494bb414c")),
+        (10, &json!("255494bb414c")),
         "a moved miss closing now lost its check, or gained a line: {read:?}"
     );
 }
