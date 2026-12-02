@@ -683,8 +683,10 @@ Three seams shape a link:
   starting again; a line taken out ends its link once two reads
   running don't name it, whatever else changed, since one may catch
   a write part-way, and is dialled afresh if put back, while a file that
-  can't be read takes nothing out; a link so ended marks its machine
-  out of reach, as any link that drops does; blank
+  can't be read takes nothing out; a link so ended counts as one that
+  dropped, and its machine leaves the realm's machines, the sessions it
+  carried with it, since nothing names it to come back, until a line
+  put back links it again; blank
   lines and lines starting `#` are passed over, a last line with no
   newline is dialled once two reads find it the same, and a file
   owned by a user other than the node's or root, or that its group
@@ -726,8 +728,15 @@ Three seams shape a link:
   start, but stays in the book, so a node started again before its
   time dials it again. One a `--vias-file` line names is dialled
   again at the first read that finds the file changed in any way, and
-  one given by `--via` once the node starts again. A machine gone is
-  said over one stopped.
+  one given by `--via` once the node starts again; until then it too
+  leaves the realm's machines, the sessions it carried with it, so a
+  machine stopped on purpose that declared what it is never reads as
+  one out of reach. One that declared nothing has no time of leaving
+  to say it by, so it reads out of reach, its sessions let go; one
+  another link holds, as one that dialled in, stays as that link says;
+  and one whose name no link has said since the node started reads as
+  it last did. Either way its next link's word of it stands. A machine
+  gone is said over one stopped.
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
