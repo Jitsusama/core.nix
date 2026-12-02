@@ -22,13 +22,22 @@ fn started(name: &str, body: &str) -> Daemon {
     // rather than running what they put there. Only the second's
     // nanoseconds name it, not all since the epoch, since the daemon's
     // socket sits in this folder and a Mac's socket paths are held to 104
-    // bytes, which the longer name would pass. Even so, a long test name
-    // leaves little room, so test names here stay short.
+    // bytes, which the longer name would pass. Even so, a long temp folder
+    // leaves the `name` given here only a few bytes, so each is one short
+    // word.
     let nanos = std::time::UNIX_EPOCH
         .elapsed()
         .map_or(0, |d| d.subsec_nanos());
     let id = std::process::id();
     let folder = std::env::temp_dir().join(format!("cadence-spec-{name}-{id}-{nanos}"));
+    let socket = folder.join("cadence-spec.sock");
+    // A Mac's socket path holds 104 bytes with its closing nul, so a longer
+    // one fails here, naming why, rather than as a daemon that won't bind.
+    assert!(
+        socket.as_os_str().len() < 104,
+        "the socket path {} passes a Mac's 104 bytes; shorten the name `{name}`",
+        socket.display()
+    );
     fs::DirBuilder::new()
         .mode(0o700)
         .create(&folder)
@@ -49,7 +58,6 @@ fn started(name: &str, body: &str) -> Daemon {
         include_str!("../../tests/words.json"),
     )
     .expect("its words");
-    let socket = folder.join("cadence-spec.sock");
     Daemon::start(
         Command::new(env!("CARGO_BIN_EXE_cadence-spec"))
             .current_dir(&folder)

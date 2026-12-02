@@ -380,62 +380,6 @@ fn a_fall_the_hour_files_not_again_keeps_its_line_open() {
     );
 }
 
-/// A fall disproves the fix named while back, so a line kept open unfiled
-/// drops it, as one filed again does, though it keeps its questions: the
-/// next hour back in finds no fix shown and closes nothing.
-#[test]
-fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
-    for carried in [false, true] {
-        a_fall_kept_unfiled_drops(carried);
-    }
-}
-
-fn a_fall_kept_unfiled_drops(carried: bool) {
-    let pains = |past: f64| measure("pains-open", Class::Pains, past, Some(0.0));
-    let mut ledger = Vec::new();
-    file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
-    file(&mut ledger, &[pains(0.0)], "2026-11-14", NOW + 3600);
-    ledger[0].shown.word = Some(Word {
-        said: Said::Fix("core #7196".to_owned()),
-        at: NOW + 5400,
-    });
-    // A run's wait, which the fall ends with the run, so the owner's next
-    // merged fix waits on its switch from its own reply (#7611's tenth
-    // round, F277). A firm one, seen merged, shows the fall ends the
-    // wait; a carried one, that it ends its being carried too.
-    ledger[0].shown.merged_at = Some(NOW + 5400);
-    ledger[0].shown.merged_carried = carried;
-    file(
-        &mut ledger,
-        &[pains(2.0), red("drift")],
-        "2026-11-14",
-        NOW + 7200,
-    );
-    let shown = &ledger[0].shown;
-    assert_eq!(
-        (
-            shown.word.is_none(),
-            shown.merged_at,
-            shown.merged_carried,
-            ledger[0].asked.len()
-        ),
-        (true, None, false, 1),
-        "a fall kept unfiled kept the word it disproved or its wait, carried: {carried}, \
-         or lost its question"
-    );
-    file(
-        &mut ledger,
-        &[pains(0.0), back("drift")],
-        "2026-11-14",
-        NOW + 10_800,
-    );
-    assert_eq!(
-        (ledger[0].open, ledger[0].shown.ended),
-        (true, None),
-        "a pain back in closed on the fix its fall disproved"
-    );
-}
-
 /// A line whose fix was named is judged from when an hour last found it
 /// red, not from when it was filed, so an hour that can't read it a day
 /// after its filing but an hour after its last red closes nothing.

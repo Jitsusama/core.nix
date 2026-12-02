@@ -934,6 +934,21 @@ mod tests {
     }
 
     #[test]
+    fn a_log_kept_without_its_locks_reads_as_no_walk_kept() {
+        let kept = kept_at("lockless");
+        // It names this folder and keeps its merges, so only its missing
+        // locks can refuse it.
+        fs::create_dir_all(kept.parent().expect("a folder")).expect("the folder made");
+        let old = serde_json::json!({"at": "main1", "folder": DOTS, "merges": "aaa 1 A"});
+        fs::write(&*kept, old.to_string()).expect("the lockless log seeded");
+        assert_eq!(
+            kept_walk(&kept, DOTS),
+            None,
+            "a log without its locks kept reads as no walk kept"
+        );
+    }
+
+    #[test]
     fn a_revert_counts_against_what_it_undoes_and_is_no_change_itself() {
         let main = "\
 3333 3 Revert \"Add a thing (#11)\" (#11) (#13)
