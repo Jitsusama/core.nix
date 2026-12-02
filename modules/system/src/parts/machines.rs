@@ -1042,6 +1042,26 @@ mod tests {
     }
 
     #[test]
+    fn machines_some_ready_count_those_ready_after_what_wants_a_look() {
+        // Two of three ready, so the count of those ready differs from the
+        // count of those not.
+        let mut full = laptop(&[], "nearly-full");
+        full["name"] = json!("desk");
+        let mut studio = laptop(&[], "healthy");
+        studio["name"] = json!("studio");
+        let part = machines(
+            &Ok(realm(&[laptop(&[], "healthy"), studio, full])),
+            &Err(String::new()),
+            None,
+            None,
+        );
+        assert_eq!(
+            part.says,
+            "desk has a nearly full disk, 279 GB free; 3 machines, 2 ready"
+        );
+    }
+
+    #[test]
     fn machines_all_well_are_counted() {
         let part = machines(
             &Ok(realm(&[laptop(&[], "healthy")])),
