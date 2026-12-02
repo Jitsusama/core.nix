@@ -104,15 +104,17 @@
   // holding two of them, or a picture over its caption, is as squeezed as
   // one whose words wrap. A picture is one line whatever it draws inside,
   // so its own labels and pictures are no lines of the cell's. Text kept
-  // for a screen reader alone (the kit's .sr), text in a panel shut to no
-  // height, and text not set visible are no part of what a cell shows, so
-  // none is a line or a spill: a box a pixel or less across or tall that
+  // for a screen reader alone (the kit's .sr, or set off the screen), text
+  // in a panel shut to no height or a closed fold, and text not set visible
+  // are no part of what a cell shows, so none is a line or a spill: a box a
+  // pixel or less across or tall that
   // cuts what overflows it hides what it holds, and visibility is read off
   // the text's own box, since a part set visible shows inside a hidden one.
   // A box set as its contents draws no box of its own, and one that lets
   // its overflow show draws its words, so neither hides them. What spills
-  // is read from where the shown words are drawn, past the cell's edges,
-  // so a hidden tip wider than the cell spills nothing.
+  // is read from where the shown words are drawn, past the cell's edges or
+  // a part's in it that cuts what overflows, as an ellipsis does, so a
+  // hidden tip wider than the cell spills nothing.
   const pictures = "img, svg, picture, video, canvas, iframe";
   const cutsAway = (part) => {
     const box = part.getBoundingClientRect();
@@ -124,7 +126,11 @@
     );
   };
   const inSight = (cell, element) => {
-    if (getComputedStyle(element).visibility !== "visible") {
+    if (getComputedStyle(element).visibility !== "visible" || element.closest("[hidden]")) {
+      return false;
+    }
+    const fold = element.closest("details:not([open])");
+    if (fold !== null && element.closest("summary")?.parentElement !== fold) {
       return false;
     }
     for (let part = element; part !== null && part !== cell; part = part.parentElement) {
@@ -134,15 +140,28 @@
     }
     return true;
   };
+  const past = (box, edges) => box.left < edges.left - 1 || box.right > edges.right + 1;
+  const onScreen = (box) => {
+    const across = page.documentElement.clientWidth;
+    return box.width > 0 && box.height > 0 && box.right > 0 && box.left < across;
+  };
+  // The boxes of what `cell` shows, and whether a part between some shown
+  // words and the cell cuts them off at its edge.
   const shownBoxes = (cell) => {
     const walker = page.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     const drawnBoxes = [];
+    let cut = false;
     const range = page.createRange();
     while (walker.nextNode()) {
       const holder = walker.currentNode.parentElement;
       if (holder.closest(pictures) === null && inSight(cell, holder)) {
         range.selectNodeContents(walker.currentNode);
-        drawnBoxes.push(...range.getClientRects());
+        const boxes = [...range.getClientRects()].filter(onScreen);
+        drawnBoxes.push(...boxes);
+        for (let part = holder; !cut && part !== cell; part = part.parentElement) {
+          const cuts = getComputedStyle(part).overflowX !== "visible";
+          cut = cuts && boxes.some((box) => past(box, part.getBoundingClientRect()));
+        }
       }
     }
     for (const picture of cell.querySelectorAll(pictures)) {
@@ -150,15 +169,15 @@
         drawnBoxes.push(picture.getBoundingClientRect());
       }
     }
-    return drawnBoxes.filter((box) => box.width > 0 && box.height > 0);
+    return { boxes: drawnBoxes.filter(onScreen), cut };
   };
   const middle = (box) => box.top + box.height / 2;
   const squeezes = (cell) => {
-    const drawn = shownBoxes(cell);
+    const { boxes: drawn, cut } = shownBoxes(cell);
     const edges = cell.getBoundingClientRect();
-    const spills = drawn.some((box) => box.left < edges.left - 1 || box.right > edges.right + 1);
     return (
-      spills ||
+      cut ||
+      drawn.some((box) => past(box, edges)) ||
       drawn.some((box) =>
         drawn.some((other) => other.top >= middle(box) && middle(other) > box.bottom),
       )

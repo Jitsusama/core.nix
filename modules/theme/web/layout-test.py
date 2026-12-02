@@ -178,10 +178,13 @@ def test_wrapped_words_set_visible_inside_a_hidden_part_are_read(tab: Page) -> N
 def test_words_in_a_panel_shut_to_no_height_are_not_read(tab: Page) -> None:
     """Cells of one shown line over a panel shut to no height answer nothing.
 
-    The panel cuts its wrapped words away, though it is as wide as its
-    cell, so they are no lines of what the cell shows.
+    The panel cuts its wrapped words and its picture away, though it is as
+    wide as its cell, so they are no lines of what the cell shows; the
+    words are set in a part of their own, so the panel is read as the
+    words' holder's holder.
     """
-    panel = f'<div style="height: 0; overflow: hidden">{WORDS}</div>'
+    picture = '<svg width="16" height="16" style="display: block"></svg>'
+    panel = f'<div style="height: 0; overflow: hidden"><span>{WORDS}</span>{picture}</div>'
     card = f'<p style="margin: 0; font-size: 12px">{LINK}</p>{panel}'
     cells = "".join(f"<div>{card}</div>" for _ in range(3))
     assert probed(tab, grid("repeat(3, 200px)", cells)) == []
@@ -315,12 +318,57 @@ def test_narrow_cells_whose_lines_are_set_tight_are_squeezed(tab: Page) -> None:
 
     At a line height of 0.75 each line's box starts above the foot of the
     one before it, so a rule reading a box's top alone would call them one
-    line; the probe reads each box's middle.
+    line; the probe reads each box's middle. The words take two lines, so
+    no third line, clear of the first, can name them.
     """
-    cells = "".join(f'<p style="line-height: 0.75">{WORDS}</p>' for _ in range(3))
+    two = "Reached the cache and nothing else"
+    tight = "margin: 0; font-size: 16px; line-height: 0.75"
+    cells = "".join(f'<p style="{tight}">{two}</p>' for _ in range(3))
+    row = grid("repeat(3, 200px)", cells)
+    found = [line for line in probed(tab, row) if SQUEEZED in line]
+    heights = list(tab.eval_on_selector_all("main p", "all => all.map(e => e.offsetHeight)"))
+    assert all(16 * 0.75 + 1 < height <= 16 * 0.75 * 2 + 1 for height in heights), heights
+    assert len(found) == 1, found
+
+
+def test_narrow_cells_holding_a_part_cut_inside_them_are_squeezed(tab: Page) -> None:
+    """Cells holding a part cut short by an ellipsis well inside the cell are named.
+
+    The cut words end inside the cell's own edges, past the part's, so
+    only reading the part that cuts names them.
+    """
+    cut = "display: block; width: 100px; white-space: nowrap; overflow: hidden"
+    part = f'<span style="{cut}; text-overflow: ellipsis; font-size: 12px">{LINK}</span>'
+    cells = "".join(f"<div>{part}</div>" for _ in range(3))
     row = grid("repeat(3, 200px)", cells)
     found = [line for line in probed(tab, row) if SQUEEZED in line]
     assert len(found) == 1, found
+
+
+def test_one_line_links_holding_words_set_off_the_screen_are_not_squeezed(tab: Page) -> None:
+    """Links each on one line, holding words set off the screen for a reader, answer nothing."""
+    away = '<span style="position: absolute; left: -9999px">opens in a new tab</span>'
+    links = "".join(f'<li><a href="#a{at}">{LINK}{away}</a></li>' for at in range(3))
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    assert [line for line in probed(tab, row) if SQUEEZED in line] == []
+
+
+def test_words_in_a_closed_fold_are_not_read(tab: Page) -> None:
+    """Cells showing one line over a fold kept closed or hidden until found answer nothing.
+
+    A closed fold shows only its name; opened, its words wrap under the
+    name, and the cell is named.
+    """
+    fold = f'<details><summary style="font-size: 12px">{LINK}</summary>{WORDS}</details>'
+    cells = "".join(f"<div>{fold}</div>" for _ in range(3))
+    assert probed(tab, grid("repeat(3, 200px)", cells)) == []
+    opened = cells.replace("<details>", "<details open>")
+    found = [line for line in probed(tab, grid("repeat(3, 200px)", opened)) if SQUEEZED in line]
+    assert len(found) == 1, found
+    found_later = f'<div hidden="until-found">{WORDS}</div>'
+    until = f'<p style="margin: 0; font-size: 12px">{LINK}</p>{found_later}'
+    cells = "".join(f"<div>{until}</div>" for _ in range(3))
+    assert probed(tab, grid("repeat(3, 200px)", cells)) == []
 
 
 def test_narrow_cells_whose_words_wrap_are_squeezed(tab: Page) -> None:
