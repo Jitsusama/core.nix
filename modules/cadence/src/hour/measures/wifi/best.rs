@@ -136,9 +136,9 @@ pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
     let mut minutes = Vec::new();
     for entry in lines(journal) {
         lines_read += 1;
-        if !entry["MESSAGE"]
+        if entry["MESSAGE"]
             .as_str()
-            .is_some_and(|m| headed(m).is_some())
+            .is_none_or(|m| headed(m).is_none())
         {
             continue;
         }
