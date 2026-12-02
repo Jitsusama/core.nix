@@ -316,8 +316,11 @@ function looksOf(system: System, drawn: number): Looks {
   };
 }
 
-/** A look's link to a machine drawn here, or to those out of reach, its section's id caught. */
-const MACHINE_HERE = /^#(machine-\d+|away)$/u;
+/**
+ * A look's link to a machine drawn here, to those out of reach, or to the
+ * line naming those stopped, its section's id caught.
+ */
+const MACHINE_HERE = /^#(machine-\d+|away|stopped)$/u;
 
 /**
  * The section a look's `href` leads to on this page, where a click puts

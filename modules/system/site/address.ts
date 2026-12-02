@@ -87,13 +87,17 @@ interface Apart {
   readonly stopped?: readonly Keyed[];
 }
 
-/** Where an address naming `name`, a machine stopped on purpose, lands: the line naming them. */
-function stoppedLanding(name: string): Landing {
+/**
+ * Where an address naming `name`, a machine stopped on purpose, lands: the
+ * line naming them, which only counts those past the first it names.
+ */
+function stoppedLanding(name: string, named: boolean): Landing {
+  const how = named ? "named" : "counted";
   return {
     row: STOPPED_ROW,
     note: SAYABLE.test(name)
-      ? `${name} is stopped on purpose, so it is only named here; the map has it.`
-      : "That machine is stopped on purpose, so it is only named here; the map has it.",
+      ? `${name} is stopped on purpose, so it is only ${how} here; the map has it.`
+      : `That machine is stopped on purpose, so it is only ${how} here; the map has it.`,
   };
 }
 
@@ -116,8 +120,9 @@ function landingOf(
   const known = (each: string) =>
     [...away, ...stopped, ...machines].some((thing) => thing.key === each);
   const key = keys.find(known) ?? keyOf("machine", name);
-  if (stopped.some((thing) => thing.key === key)) {
-    return stoppedLanding(name);
+  const halted = stopped.findIndex((thing) => thing.key === key);
+  if (halted >= 0) {
+    return stoppedLanding(name, halted < AWAY_NAMED);
   }
   const gone = away.findIndex((thing) => thing.key === key);
   if (gone >= AWAY_NAMED) {
