@@ -280,6 +280,7 @@ pub struct Findings {
     found: Vec<Finding>,
     text: String,
     unread: Option<String>,
+    unkept: Option<String>,
     orchestrator: String,
 }
 
@@ -319,6 +320,7 @@ pub fn findings(
                 found,
                 unread: (read.unread > 0)
                     .then(|| format!("{} of the mesh's messages unreadable", read.unread)),
+                unkept: read.unkept,
                 orchestrator: read.orchestrators.now,
             }
         }
@@ -326,6 +328,7 @@ pub fn findings(
             found: Vec::new(),
             text: String::new(),
             unread: Some(why),
+            unkept: None,
             orchestrator: orchestrator.unwrap_or(ANY_ORCHESTRATOR).to_owned(),
         },
     })
@@ -437,6 +440,9 @@ impl Findings {
                 .collect();
             measure.says = format!("{}; open: {}", measure.says, each.join(", "));
         }
+        if let Some(why) = &self.unkept {
+            measure.says = format!("{}; {why}", measure.says);
+        }
         measure.now = count(
             measure
                 .behind
@@ -515,6 +521,10 @@ struct Read {
     known: BTreeSet<String>,
     unread: usize,
     orchestrators: Orchestrators,
+    /// Why the reading wasn't kept, where it wasn't: the next then opens
+    /// again what this did, and dates a handoff this hour saw from its own
+    /// hour, so the one before is taken to hold the role an hour longer.
+    unkept: Option<String>,
 }
 
 /// A message file listed: where it is, its name, and when this machine
@@ -603,6 +613,7 @@ fn read(
         .from
         .retain(|address, _| held.contains_key(address));
     known.extend(posted.iter().map(|one| one.from.clone()));
+    let mut unkept = None;
     if orchestrator.is_some() {
         let kept = Kept {
             v: VERSION,
@@ -612,7 +623,8 @@ fn read(
             orchestrators: orchestrators.past.clone(),
             orchestrators_from: orchestrators.from.clone(),
         };
-        // A failure to keep only costs the next reading its opens.
+        // Said on the card, as a failure to keep costs the next reading
+        // more than its opens: a handoff seen now is seen again then.
         if let Err(error) = serde_json::to_string(&kept)
             .map_err(std::io::Error::from)
             .and_then(|json| write_whole(kept_at, &json))
@@ -621,6 +633,10 @@ fn read(
                 "cadence: keeping #v2-symbiosis in {}: {error}",
                 kept_at.display()
             );
+            unkept = Some(format!(
+                "not kept, so the next hour may count a past orchestrator's word an hour \
+                 long: {error}"
+            ));
         }
     }
     Ok(Read {
@@ -628,6 +644,7 @@ fn read(
         known,
         unread: opened.unread,
         orchestrators,
+        unkept,
     })
 }
 
