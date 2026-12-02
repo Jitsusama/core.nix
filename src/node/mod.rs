@@ -7427,9 +7427,7 @@ impl<S: Store> Shared<S> {
                 })?;
         match orphaned {
             Some(orphaned) => {
-                said!(
-                    "ended {held:?}, held here, for {orphaned}, whose start {from:?} relayed"
-                );
+                said!("ended {held:?}, held here, for {orphaned}, whose start {from:?} relayed");
             }
             None => {
                 said!("ended {held:?}, held here, for {cell:?}, whose start {from:?} relayed");
@@ -10006,7 +10004,8 @@ impl<S: Store> Shared<S> {
                 said!(
                     "a start asked again under its name is answered the one that landed on {} \
                      as {}",
-                    started.machine, started.held
+                    started.machine,
+                    started.held
                 );
                 ControlFlow::Break(Ok(Response::Started(started)))
             }
@@ -10710,7 +10709,8 @@ impl<S: Store> Shared<S> {
                 "a start relayed from {from:?} runs in the agent fence it declares, as {} \
                  opens no forge and no secret to it: {program:?}, named {once:?}, held {}; \
                  {judged}, and it is charged to {charged_to:?}",
-                self.machine, started.held
+                self.machine,
+                started.held
             );
         }
         started.map_err(|why| {
@@ -34064,7 +34064,10 @@ esac
             }
         }
         let mut found = Vec::new();
-        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/node"), &mut found);
+        sources(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src/node"),
+            &mut found,
+        );
         let raw: Vec<String> = found
             .iter()
             .flat_map(|path| {
