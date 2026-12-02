@@ -1744,9 +1744,8 @@ mod tests {
         );
         let way_out = doubt.way_out();
         assert!(
-            way_out.contains(
-                "(tern at a place no line cut short still says; wren at p2 and at p9)"
-            ),
+            way_out
+                .contains("(tern at a place no line cut short still says; wren at p2 and at p9)"),
             "a release at either place lifts the make that says none too: {way_out}"
         );
     }
