@@ -3027,6 +3027,9 @@ def test_the_map_answers_its_keys_at_ten_thousand(
                 f"drawn at {drawn} ms, in {took}, as {marks} elements; Return {first}; "
                 f"j Return {step}; . {now}; made in the map {made}"
             )
+        # Return unfolds a network, which adds its cells' marks, so a watch that saw nothing
+        # Return made was watching nothing, and every count of none after it would prove nothing.
+        assert made[0][1]["elements"] > 0, f"the count saw Return make nothing: {made[0]}"
         for keys, count in made:
             assert count["hubs"] == 0, f"{keys} made the map again, {count} of its {marks}"
         # Showing the machines lays the map out anew (view.js draws again whole when the
