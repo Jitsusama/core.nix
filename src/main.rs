@@ -4306,10 +4306,11 @@ fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
         work: asked.work.into(),
         folder: said_within_home(asked.folder)?,
         command: asked.command,
-        // The node judges who asks, and where from.
+        // The node judges who asks, where from, and for which quest.
         by: None,
         from: None,
         asked_by: None,
+        quest: None,
     };
     let mut client = Client::connect(socket)?;
     match client.ask(&Request::Run(run))? {

@@ -31,6 +31,9 @@ pub const GRACE: Duration = Duration::from_secs(10);
 /// What a run is told names the session proved to ask for it.
 const SESSION: &str = "PI_SESSION_ID";
 
+/// What a run is told names its temporary folder.
+const TEMPORARY: &str = "TMPDIR";
+
 /// How often a stopped run is looked at while it has yet to end.
 const LOOKS_EVERY: Duration = Duration::from_millis(100);
 
@@ -324,25 +327,27 @@ pub async fn here(
     by: By,
     ran: mpsc::Sender<Ran>,
 ) {
-    here_without(words, folder, session, by, &[], ran).await;
+    here_without(words, folder, session, by, &[], None, ran).await;
 }
 
 /// Runs `words` as [`here`] does, but with none of the node's variables
-/// `unset` names, as [`Shell::unsets`] says for the shell it goes through.
+/// `unset` names, as [`Shell::unsets`] says for the shell it goes through,
+/// and with `temporary`, where there is one, as its `TMPDIR`.
 pub async fn here_without(
     words: Vec<String>,
     folder: impl Into<Folder>,
     session: Option<String>,
     by: By,
     unset: &[&str],
+    temporary: Option<PathBuf>,
     ran: mpsc::Sender<Ran>,
 ) {
-    let ended = match command(&words, folder.into(), session.as_deref(), by, unset)
-        .and_then(|mut run| run.spawn())
-    {
-        Ok(child) => follow(child, &ran).await,
-        Err(error) => Some(Ran::Failed(format!("it didn't start: {error}"))),
-    };
+    let told = (session.as_deref(), temporary.as_deref());
+    let ended =
+        match command(&words, folder.into(), told, by, unset).and_then(|mut run| run.spawn()) {
+            Ok(child) => follow(child, &ran).await,
+            Err(error) => Some(Ran::Failed(format!("it didn't start: {error}"))),
+        };
     if let Some(ended) = ended {
         // A reader that let go meanwhile hears nothing.
         let _ = ran.send(ended).await;
@@ -358,14 +363,17 @@ pub async fn here_without(
 /// shell [`words`] puts it through reads, whether or not its session
 /// was proved and wherever it was asked from; only a person's run keeps
 /// the person's agent. It starts with none of the variables `unset`
-/// names.
+/// names. It is `told` its session, and its `TMPDIR` is the temporary
+/// folder `told` names where it names one, as pi-fence reads it to know
+/// the quest whose scratch it may write, else the node's own.
 fn command(
     words: &[String],
     folder: Folder,
-    session: Option<&str>,
+    told: (Option<&str>, Option<&Path>),
     by: By,
     unset: &[&str],
 ) -> io::Result<tokio::process::Command> {
+    let (session, temporary) = told;
     let (program, arguments) = words
         .split_first()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "nothing to run"))?;
@@ -403,6 +411,9 @@ fn command(
         Some(session) => command.env(SESSION, session),
         None => command.env_remove(SESSION),
     };
+    if let Some(temporary) = temporary {
+        command.env(TEMPORARY, temporary);
+    }
     if let By::Agent(_) = by {
         let proxy = crate::hold::holder::agents_proxy_here();
         for (variable, value) in crate::hold::holder::agents(proxy.as_deref(), true) {
@@ -646,8 +657,14 @@ mod tests {
     #[cfg(target_os = "linux")]
     fn an_agents_run_is_told_the_agents_proxy_and_a_persons_keeps_its_own() {
         let told = |session, by| {
-            let run = command(&sh("true"), std::env::temp_dir().into(), session, by, &[])
-                .expect("the run is made");
+            let run = command(
+                &sh("true"),
+                std::env::temp_dir().into(),
+                (session, None),
+                by,
+                &[],
+            )
+            .expect("the run is made");
             run.as_std()
                 .get_envs()
                 .map(|(name, value)| {
@@ -783,7 +800,7 @@ mod tests {
             let run = command(
                 &words,
                 Folder::At(std::env::temp_dir()),
-                session,
+                (session, None),
                 By::Person,
                 &[],
             )
@@ -807,6 +824,36 @@ mod tests {
     }
 
     #[test]
+    fn a_run_is_told_its_temporary_folder_where_it_has_one_and_else_keeps_the_nodes() {
+        let told = |temporary: Option<&Path>| {
+            let run = command(
+                &sh("true"),
+                Folder::At(std::env::temp_dir()),
+                (None, temporary),
+                By::Agent(crate::declared::Kind::Strict),
+                &[],
+            )
+            .expect("words to run");
+            run.as_std()
+                .get_envs()
+                .filter(|(key, _)| *key == "TMPDIR")
+                .map(|(_, value)| value.map(ToOwned::to_owned))
+                .collect::<Vec<_>>()
+        };
+        let scratch = Path::new("/scratch/QEST-20261201-HARBOR/tmp");
+        assert_eq!(
+            told(Some(scratch)),
+            [Some(scratch.into())],
+            "a run is told the temporary folder of its quest's scratch"
+        );
+        assert_eq!(
+            told(None),
+            Vec::<Option<std::ffi::OsString>>::new(),
+            "and with none, keeps the node's own"
+        );
+    }
+
+    #[test]
     fn a_plain_run_starts_without_the_variables_that_load_code() {
         // What the run starts without, which the node takes away itself,
         // so neither a launcher nor the shell is ever started with one.
@@ -814,7 +861,7 @@ mod tests {
             let run = command(
                 &sh("true"),
                 Folder::At(std::env::temp_dir()),
-                Some("s-harbour"),
+                (Some("s-harbour"), None),
                 By::Person,
                 shell.unsets(),
             )

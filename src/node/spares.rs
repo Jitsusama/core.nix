@@ -282,7 +282,7 @@ struct Session {
 /// The quest `session` works, as pi's record of it in `sessions` says:
 /// none for an id that isn't a plain name, or a record that can't be
 /// read or names none.
-fn quest_of(session: &str, sessions: &Path) -> Option<String> {
+pub(super) fn quest_of(session: &str, sessions: &Path) -> Option<String> {
     let plain = !session.is_empty()
         && session
             .chars()

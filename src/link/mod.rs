@@ -4406,6 +4406,28 @@ mod tests {
     use crate::wire::By;
 
     #[test]
+    fn a_runs_quest_crosses_the_link_as_its_node_said_it() {
+        let mut said: Run = serde_json::from_value(json!({
+            "work": {"needs": [], "prefers": [], "tolerates": [], "may_wait": false},
+            "command": ["true"]
+        }))
+        .expect("a run as its node says it");
+        said.by = Some(By::Agent(Kind::Strict));
+        said.quest = Some("QEST-20261201-HARBOR".to_owned());
+        let line =
+            serde_json::to_string(&Frame::Run { ask: 1, run: said }).expect("a frame writes");
+        let Frame::Run { run, .. } = serde_json::from_str::<Frame>(&line).expect("a frame reads")
+        else {
+            panic!("a run: {line}");
+        };
+        assert_eq!(
+            arrived(run, "tern").quest.as_deref(),
+            Some("QEST-20261201-HARBOR"),
+            "the other end hands its node the quest the asking node proved: {line}"
+        );
+    }
+
+    #[test]
     fn a_run_from_another_machine_that_doesnt_say_who_asks_runs_strictly_fenced() {
         let said: Run = serde_json::from_value(json!({
             "work": {"needs": [], "prefers": [], "tolerates": [], "may_wait": false},

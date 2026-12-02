@@ -564,6 +564,64 @@ fn carries_whole(
         })
 }
 
+/// The temporary folder an agent's run of `quest` is told, asked here
+/// or `from` another machine: its `tmp` in the quests' `scratch`.
+/// Refused for a quest no folder may be named by, one asked from a
+/// machine it isn't shared with as [`spares`] shares a tree, or where
+/// this machine keeps no scratch.
+fn temporary_for(
+    scratch: Option<&Path>,
+    shares: Option<&Places>,
+    from: Option<&str>,
+    quest: &str,
+) -> Result<PathBuf, String> {
+    if !plain_quest(quest) {
+        return Err(format!("{quest:?} names no quest's scratch"));
+    }
+    // A quest another node says is taken only where it is shared with
+    // that machine, not aside and not only as one above another, so a
+    // far machine writes in no scratch of a quest it doesn't share.
+    if let Some(far) = from {
+        let takes_part = shares
+            .and_then(|places| places.ledgers().read(quest).ok())
+            .is_some_and(|ledger| {
+                !ledger.aside && !ledger.above && ledger.theirs.contains_key(far)
+            });
+        if !takes_part {
+            return Err(format!("{quest} isn't shared with {far:?}"));
+        }
+    }
+    let scratch = scratch.ok_or_else(|| format!("this machine keeps no scratch for {quest}"))?;
+    temporary_of(scratch, quest)
+}
+
+/// The temporary folder of `quest` in the quests' `scratch`, its `tmp`,
+/// made where it isn't yet. Each folder below `scratch` is made and
+/// opened in the one above it without following a link, so the node
+/// makes nothing through a planted link. The path is handed on, not the
+/// folder held, so a session of that quest, which may write there, can
+/// still change it before the run reads it.
+fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
+    use rustix::fs::{Mode, OFlags};
+    use rustix::io::Errno;
+    let temporary = scratch.join(quest).join("tmp");
+    let shown = temporary.display().to_string().escape_debug().to_string();
+    let unmade = |error: &dyn std::fmt::Display| format!("{shown} couldn't be made: {error}");
+    fs::create_dir_all(scratch).map_err(|error| unmade(&error))?;
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let mut folder =
+        rustix::fs::open(scratch, flags, Mode::empty()).map_err(|error| unmade(&error))?;
+    for name in [quest, "tmp"] {
+        match rustix::fs::mkdirat(&folder, name, Mode::from_raw_mode(0o700)) {
+            Ok(()) | Err(Errno::EXIST) => {}
+            Err(error) => return Err(unmade(&error)),
+        }
+        folder = rustix::fs::openat(&folder, name, flags | OFlags::NOFOLLOW, Mode::empty())
+            .map_err(|error| format!("{shown} is no folder of its own: {error}"))?;
+    }
+    Ok(temporary)
+}
+
 /// Whether `quest` is an id a folder may be named by: letters, digits,
 /// dashes and underscores, never a path.
 fn plain_quest(quest: &str) -> bool {
@@ -7916,6 +7974,89 @@ impl<S: Store> Shared<S> {
         .map_err(|error| format!("who asks couldn't be told: {error}"))?
     }
 
+    /// The quest `asked` runs for, kept in its record `started`: that of
+    /// the `session` proved to ask it here, as pi's record of it says, or
+    /// the one its node said where it was asked from another machine.
+    async fn quest(
+        &self,
+        asked: &mut Run,
+        session: Option<String>,
+        started: &mut serde_json::Value,
+    ) {
+        if asked.from.is_none() {
+            let proved = match session {
+                Some(id) => {
+                    let sessions = self.runs.trees.sessions.clone();
+                    tokio::task::spawn_blocking(move || {
+                        spares::quest_of(&id, &sessions)
+                            .map(Some)
+                            .ok_or_else(|| format!("pi keeps no quest for {id:?}"))
+                    })
+                    .await
+                    .unwrap_or_else(|error| Err(format!("its quest couldn't be read: {error}")))
+                }
+                None => Ok(None),
+            };
+            asked.quest = proved.unwrap_or_else(|why| {
+                self.untemporary(started, why);
+                None
+            });
+        }
+        if let Some(quest) = &asked.quest {
+            started["quest"] = serde_json::json!(quest);
+        }
+    }
+
+    /// The temporary folder a run `asked` here as `by` is told, kept in
+    /// its record `started`. An agent's is its quest's scratch, as a
+    /// session of that quest is told, which is how pi-fence knows the one
+    /// scratch it may write; a person's keeps the node's own, as does an
+    /// agent's refused one, said once.
+    async fn temporary(
+        &self,
+        by: By,
+        asked: &Run,
+        started: &mut serde_json::Value,
+    ) -> Option<PathBuf> {
+        let (By::Agent(_), Some(quest)) = (by, asked.quest.clone()) else {
+            return None;
+        };
+        let (scratch, shares, far) = (
+            self.scratch.clone(),
+            self.shares.clone(),
+            asked.from.clone(),
+        );
+        let told = tokio::task::spawn_blocking(move || {
+            temporary_for(
+                scratch.as_deref(),
+                shares.as_deref(),
+                far.as_deref(),
+                &quest,
+            )
+        })
+        .await
+        .unwrap_or_else(|error| Err(format!("its scratch couldn't be told: {error}")));
+        match told {
+            Ok(temporary) => {
+                started["temporary"] = serde_json::json!(temporary);
+                Some(temporary)
+            }
+            Err(why) => {
+                self.untemporary(started, why);
+                None
+            }
+        }
+    }
+
+    /// Keeps in a run's record `started` why an agent's run keeps the
+    /// node's own temporary folder, said on stderr the first time.
+    fn untemporary(&self, started: &mut serde_json::Value, why: String) {
+        if self.untold.first(&why) {
+            said!("a run keeps the node's temporary folder: {why}");
+        }
+        started["untemporary"] = serde_json::Value::from(why);
+    }
+
     /// The session whose work trees a run asked here may stand in, as
     /// [`asker::session_alone`] proves it from the presences here.
     async fn session_alone(&self) -> Result<String, String> {
@@ -12374,38 +12515,53 @@ impl<S: Store> Shared<S> {
         if let Some(person) = asked.asked_by {
             started["asked_by"] = serde_json::json!(person);
         }
+        // An agent's fence grants the work trees its session holds, and
+        // the scratch of the quest it works, so the run is told the
+        // session the kernel and pi's records prove asks, never one its
+        // words name; none where none is proved, or asked from another
+        // machine, so the fence grants none. Its quest is that session's,
+        // as pi's record of it says, which no fenced agent may write, not
+        // its presence, which its own process writes; it goes with the run
+        // to whichever machine runs it. One asked from elsewhere keeps the
+        // quest its node said, which counts only where it is shared with
+        // that machine. The person's run sent to a room elsewhere as an
+        // agent's was asked by no session, so none is sought for it.
+        let sought = recast.is_none() || machine == self.machine;
+        let session = match by {
+            By::Agent(_) if asked.from.is_none() && sought => self
+                .session_alone()
+                .await
+                .inspect_err(|why| {
+                    if self.untold.first(why) {
+                        // A reason may hold what a record says, so
+                        // it is escaped, as the spawner's is.
+                        said!(
+                            "a run asked here is told no session: {}",
+                            why.escape_debug()
+                        );
+                    }
+                    started["untold"] = serde_json::Value::from(why.as_str());
+                })
+                .ok(),
+            _ => None,
+        };
+        self.quest(&mut asked, session.clone(), &mut started).await;
         let said = if machine == self.machine {
             let home =
                 std::env::home_dir().ok_or_else(|| format!("{machine} has no home to run in"))?;
             let folder = start::begins_in(asked.folder.as_deref(), &home);
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             let launcher = self.launcher(by, ground.as_ref(), &from, &mut started)?;
+            let temporary = self.temporary(by, &asked, &mut started).await;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
-            // An agent's fence grants the work trees its session holds, so
-            // the run is told the session the kernel and pi's records prove
-            // asks, never one its words name; none where none is proved,
-            // or asked from another machine, so the fence grants none.
-            let session = match by {
-                By::Agent(_) if asked.from.is_none() => self
-                    .session_alone()
-                    .await
-                    .inspect_err(|why| {
-                        if self.untold.first(why) {
-                            // A reason may hold what a record says, so
-                            // it is escaped, as the spawner's is.
-                            said!("a run here is told no session: {}", why.escape_debug());
-                        }
-                        started["untold"] = serde_json::Value::from(why.as_str());
-                    })
-                    .ok(),
-                _ => None,
-            };
             let (ran, said) = mpsc::channel(run::BACKLOG);
             // It signs as who asks, not as the session proved: an agent's
             // run gets the agents' proxy whether or not one is.
-            tokio::spawn(run::here_without(words, folder, session, by, unset, ran));
+            tokio::spawn(run::here_without(
+                words, folder, session, by, unset, temporary, ran,
+            ));
             said
         } else {
             self.asks.run(&machine, asked).await?
@@ -24591,6 +24747,7 @@ esac
             by: None,
             from: None,
             asked_by: None,
+            quest: None,
         }
     }
 
@@ -29335,6 +29492,287 @@ esac
             .expect("it stops cleanly");
     }
 
+    /// A node on skiff keeping quests' scratch, below which a run's
+    /// temporary folder is told.
+    struct Scratched {
+        dir: tempfile::TempDir,
+        socket: PathBuf,
+        scratch: PathBuf,
+        stop: tokio::sync::oneshot::Sender<()>,
+        node: tokio::task::JoinHandle<io::Result<()>>,
+    }
+
+    /// Starts a [`Scratched`] node whose launcher says whose run it is,
+    /// with s-asker's presence, below pid 7001, claiming the quest
+    /// CLAIMS.
+    fn scratched() -> Scratched {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let scratch = sharing.scratch.clone();
+        // Shared with tern, as a far run's quest must be; UNSHRD is
+        // shared with osprey alone.
+        for quest in [
+            "QEST-20261201-FARAWY",
+            "QEST-20261201-LINKED",
+            "QEST-20261201-LNKTMP",
+            "QEST-20261201-PERSON",
+        ] {
+            shares_quest(&sharing, quest, &["tern"]);
+        }
+        shares_quest(&sharing, "QEST-20261201-UNSHRD", &["osprey"]);
+        let store = Memory::default();
+        // Its presence, which its own process writes, claims another
+        // quest than pi's record of it says it works.
+        store.start_here(
+            "s-asker",
+            json!({"session": "s-asker", "addresses": ["ASKER1"], "groups": [],
+                   "busy": false, "state": "listening", "fence": "strict",
+                   "quest": "QEST-20261201-CLAIMS",
+                   "at": jiff::Timestamp::now().to_string(),
+                   "owner": {"pid": 7001, "startTicks": started_at(7001)}}),
+            true,
+        );
+        let (stop, node) = node_sharing(
+            &store,
+            "skiff",
+            Vec::<Piped>::new(),
+            None,
+            &socket,
+            Some(sharing),
+        );
+        declares_launcher(&socket, Some(SAYS_WHOSE));
+        asks_below(&socket, 7001);
+        Scratched {
+            dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        }
+    }
+
+    /// Links LINKED's scratch, and LNKTMP's `tmp` below its own, to
+    /// empty folders in `dir` outside `scratch`, which it gives.
+    fn links_out(dir: &Path, scratch: &Path) -> [PathBuf; 2] {
+        let outside = dir.join("outside");
+        let beyond = dir.join("beyond");
+        fs::create_dir_all(&outside).expect("made");
+        fs::create_dir_all(&beyond).expect("made");
+        std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED")).expect("linked");
+        let linked_tmp = scratch.join("QEST-20261201-LNKTMP");
+        fs::create_dir_all(&linked_tmp).expect("made");
+        std::os::unix::fs::symlink(&beyond, linked_tmp.join("tmp")).expect("linked");
+        [outside, beyond]
+    }
+
+    /// The runs the node at `socket` kept as each started.
+    fn kept_runs(socket: &Path) -> Vec<Value> {
+        fs::read_to_string(socket.with_file_name("runs.jsonl"))
+            .expect("the runs are kept")
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).expect("a line is JSON"))
+            .filter(|line| line.get("command").is_some())
+            .collect()
+    }
+
+    /// What a kept run's `line` says as `key`.
+    fn said(line: &Value, key: &str) -> Option<String> {
+        line.get(key).and_then(Value::as_str).map(str::to_owned)
+    }
+
+    #[tokio::test]
+    async fn an_agents_run_writes_in_the_scratch_of_the_quest_its_asker_works_and_no_other() {
+        let Scratched {
+            dir: _dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        } = scratched();
+        works(&socket, "s-asker", "QEST-20261201-HARBOR");
+        let says = "echo \"it writes in ${TMPDIR-nowhere}\"";
+        let in_scratch =
+            |out: &[u8]| String::from_utf8_lossy(out).contains(&scratch.display().to_string());
+        let mut unproved = run_of("skiff", says);
+        unproved.quest = Some("QEST-20261201-OTHERS".to_owned());
+        let unproved = run_through(socket.clone(), unproved)
+            .await
+            .expect("an agent's runs here");
+        assert!(
+            !in_scratch(&unproved.out) && !scratch.join("QEST-20261201-OTHERS").exists(),
+            "where no session is proved to ask, no quest's scratch is its own, \
+             whatever quest the ask names"
+        );
+        holds_log(&socket, 7001, "s-asker");
+        let mut forged = run_of("skiff", says);
+        forged.quest = Some("QEST-20261201-OTHERS".to_owned());
+        let proved = run_through(socket.clone(), forged)
+            .await
+            .expect("an agent's runs here");
+        let harbor = scratch.join("QEST-20261201-HARBOR").join("tmp");
+        assert_eq!(
+            String::from_utf8_lossy(&proved.out),
+            format!(
+                "the fence runs for s-asker{SIGNS}\nit writes in {}\n",
+                harbor.display()
+            ),
+            "the run is told the scratch of the quest pi's record says the \
+             session proved to ask works, whatever its presence or the ask names"
+        );
+        assert!(harbor.is_dir(), "and that folder is made");
+        assert!(
+            !scratch.join("QEST-20261201-OTHERS").exists()
+                && !scratch.join("QEST-20261201-CLAIMS").exists(),
+            "no quest the ask or the presence named is made"
+        );
+        // pi's record is the only guard of a run asked here, so one naming
+        // a path, or none at all, leaves the run the node's own folder.
+        works(&socket, "s-asker", "../escaped");
+        let pathed = run_through(socket.clone(), run_of("skiff", says))
+            .await
+            .expect("an agent's runs here");
+        fs::remove_file(socket.with_file_name("sessions").join("s-asker.json"))
+            .expect("its record goes");
+        let unrecorded = run_through(socket.clone(), run_of("skiff", says))
+            .await
+            .expect("an agent's runs here");
+        for (what, ran) in [("a path", &pathed), ("no record", &unrecorded)] {
+            assert!(
+                String::from_utf8_lossy(&ran.out).contains("it writes in ")
+                    && !in_scratch(&ran.out),
+                "{what} names no scratch: {}",
+                String::from_utf8_lossy(&ran.out)
+            );
+            assert_eq!(ran.ended, Some(Ran::Exited(0)), "{what} still runs");
+        }
+        // The record of runs keeps each run's quest, the folder it was
+        // told, and why it was told none.
+        let kept = kept_runs(&socket);
+        assert_eq!(
+            (said(&kept[1], "quest"), said(&kept[1], "temporary")),
+            (
+                Some("QEST-20261201-HARBOR".to_owned()),
+                Some(harbor.display().to_string())
+            ),
+            "the proved run keeps its quest and the folder it was told"
+        );
+        for (at, why) in [(2, "escaped"), (3, "s-asker")] {
+            assert!(
+                said(&kept[at], "untemporary").is_some_and(|said| said.contains(why)),
+                "a run told no folder keeps why: {}",
+                kept[at]
+            );
+        }
+        drop(stop);
+        node.await
+            .expect("the node runs to its end")
+            .expect("it stops cleanly");
+    }
+
+    #[tokio::test]
+    async fn a_relayed_run_writes_in_the_scratch_of_a_quest_shared_with_its_machine_alone() {
+        let Scratched {
+            dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        } = scratched();
+        let places = dir.path().join("places");
+        let says = "echo \"it writes in ${TMPDIR-nowhere}\"";
+        let in_scratch =
+            |out: &[u8]| String::from_utf8_lossy(out).contains(&scratch.display().to_string());
+        // A link another machine dialled runs as no agent here, and its
+        // node says the quest of the session it proved asks.
+        asks_as_person(&socket);
+        let relayed = |quest: &str, by: Option<By>| {
+            let mut far = run_of("skiff", says);
+            far.from = Some("tern".to_owned());
+            far.by = by;
+            far.quest = Some(quest.to_owned());
+            far
+        };
+        let strict = Some(By::Agent(crate::declared::Kind::Strict));
+        let far = run_through(socket.clone(), relayed("QEST-20261201-FARAWY", strict))
+            .await
+            .expect("a run relayed from another machine runs here");
+        let there = scratch.join("QEST-20261201-FARAWY").join("tmp");
+        assert_eq!(
+            String::from_utf8_lossy(&far.out),
+            format!(
+                "the fence runs for none{SIGNS}\nit writes in {}\n",
+                there.display()
+            ),
+            "a run from another machine writes in the scratch of the quest its \
+             node said, though it is told no session here"
+        );
+        assert!(there.is_dir(), "and that folder is made");
+        let [outside, beyond] = links_out(dir.path(), &scratch);
+        for quest in [
+            "",
+            "../escaped",
+            ".carrying",
+            "QEST-20261201-LINKED",
+            "QEST-20261201-LNKTMP",
+            "QEST-20261201-UNSHRD",
+            "QEST-20261201-NEVERS",
+        ] {
+            let astray = run_through(socket.clone(), relayed(quest, strict))
+                .await
+                .expect("it runs, told no scratch");
+            let out = String::from_utf8_lossy(&astray.out);
+            assert!(
+                out.contains("it writes in ") && !in_scratch(&astray.out),
+                "{quest:?} names no scratch of its own shared with tern: {out}"
+            );
+            assert_eq!(astray.ended, Some(Ran::Exited(0)), "{quest:?} still runs");
+        }
+        assert!(
+            fs::read_dir(&outside).expect("it reads").next().is_none()
+                && fs::read_dir(&beyond).expect("it reads").next().is_none()
+                && !places.join("escaped").exists()
+                && !scratch.join("tmp").exists(),
+            "nothing is made through a link or a path"
+        );
+        assert!(
+            !scratch.join("QEST-20261201-UNSHRD").exists()
+                && !scratch.join("QEST-20261201-NEVERS").exists(),
+            "nor for a quest not shared with the machine asking"
+        );
+        let person = run_through(socket.clone(), relayed("QEST-20261201-PERSON", None))
+            .await
+            .expect("the person's run from tern runs");
+        assert!(
+            !in_scratch(&person.out) && !scratch.join("QEST-20261201-PERSON").exists(),
+            "the person's run, through no fence, keeps the node's own temporary folder"
+        );
+        assert_eq!(person.ended, Some(Ran::Exited(0)), "and still runs");
+        // The record of runs keeps the folder each was told, and why one
+        // was refused.
+        let kept = kept_runs(&socket);
+        assert_eq!(
+            said(&kept[0], "temporary"),
+            Some(there.display().to_string()),
+            "the far run keeps the folder it was told"
+        );
+        assert!(
+            said(&kept[5], "untemporary").is_some_and(|why| why.contains("LNKTMP")),
+            "a refused folder keeps why: {}",
+            kept[5]
+        );
+        drop(stop);
+        node.await
+            .expect("the node runs to its end")
+            .expect("it stops cleanly");
+    }
+
     #[tokio::test]
     async fn a_hosts_run_is_told_no_session_by_a_spawner_its_host_never_said() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -32332,6 +32770,11 @@ esac
                 &json!(By::Person)
             ),
             "the record of runs keeps who asked beside how it ran"
+        );
+        assert_eq!(
+            started.get("untold"),
+            None,
+            "and, asked by no session, is told of none it lacks"
         );
     }
 
