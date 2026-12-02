@@ -24,6 +24,11 @@ pub const KEY: &str = "wifi-best-effort-slow";
 /// than 5; from then to 01:00 on 2 Dec, after it stopped, one of 21 did.
 pub const TARGET: f64 = 5.0;
 
+/// The fewest judged minutes an hour is held to `TARGET` on: half the
+/// hour. As the target counts minutes rather than a share of them, an
+/// hour judging fewer could read as met with every minute it judged slow.
+const ENOUGH: usize = 30;
+
 /// Who keeps wifid, which chooses the radio.
 const OWNER: &str = "F8TT8O";
 
@@ -119,13 +124,15 @@ fn minute(entry: &Value) -> Option<Minute> {
 /// or none where it couldn't be read. A slow minute is set aside where the
 /// card's own traffic slowed it, or where wifid waited on the CPU past
 /// `STARVED_MS` in it or in the card's minute before, as its figures reach
-/// back two minutes. A slow minute judged with its own wait unread, so
-/// with nothing to show it wasn't starved, is counted beside the figure.
+/// back two minutes. A slow minute judged with its own wait or the minute
+/// before's unread, so with nothing to show it wasn't starved, is counted
+/// beside the figure.
 /// Behind the figure, each access point with slow minutes, most first,
-/// with its worst. An hour judging under half its
-/// Wi-Fi minutes still shows what those held, but is held to no target,
-/// so an hour set aside or unread isn't read as met. One with the journal
-/// unread, no wifid line or no Wi-Fi minute is unjudged and says why.
+/// with its worst. An hour judging under half its Wi-Fi minutes, or
+/// under `ENOUGH`, still shows what those held, but is held to no target,
+/// so an hour set aside, unread or short isn't read as met. One with the
+/// journal unread, no wifid line or no Wi-Fi minute is unjudged and says
+/// why.
 #[must_use]
 pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
     let Some(journal) = journal else {
@@ -188,7 +195,7 @@ pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
     } else {
         format!(" ({})", left.join("; "))
     };
-    let enough = judged.len() * 2 >= wifi;
+    let enough = judged.len() * 2 >= wifi && judged.len() >= ENOUGH;
     let few = if enough {
         ""
     } else {
@@ -213,8 +220,9 @@ struct Sorted<'a> {
     judged: Vec<&'a Minute>,
     own: usize,
     starved: usize,
-    /// Of those judged, the slow ones whose own wait went unread, so
-    /// nothing shows wifid wasn't starved in them.
+    /// Of those judged, the slow ones whose own wait, or their card's
+    /// minute before's, went unread, so nothing shows wifid wasn't starved
+    /// in the two minutes their figures reach back over.
     unguarded: usize,
 }
 
@@ -239,7 +247,8 @@ fn sorted(minutes: &[Minute]) -> Sorted<'_> {
         } else if m.slow() && (m.starved() || before.is_some_and(Minute::starved)) {
             sorted.starved += 1;
         } else {
-            if m.slow() && m.wait.is_none() {
+            let unread = |b: &Minute| b.wait.is_none();
+            if m.slow() && (unread(m) || before.is_some_and(unread)) {
                 sorted.unguarded += 1;
             }
             sorted.judged.push(m);

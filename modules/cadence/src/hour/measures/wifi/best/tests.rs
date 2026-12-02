@@ -3,6 +3,7 @@ use super::*;
 /// Two made-up access points, so no real network is named here.
 const NEAR: &str = "02:00:00:00:00:0a";
 const FAR: &str = "02:00:00:00:00:0b";
+const ELSEWHERE: &str = "02:00:00:00:00:0c";
 
 /// The first minute, 11:25 in UTC.
 const AT: i64 = 1_795_433_100;
@@ -27,6 +28,13 @@ fn entry(n: i64, message: &str) -> String {
         "MESSAGE": message,
     })
     .to_string()
+}
+
+/// `n` quick minutes on `ELSEWHERE`, from minute `from` on, filling an
+/// hour to `ENOUGH` without naming another slow access point.
+fn quick_elsewhere(from: i64, n: i64) -> Vec<String> {
+    let quick = said_by_wifid(ELSEWHERE, "9.0 ms", "0.0", Some("0.0 ms"));
+    (from..from + n).map(|m| entry(m, &quick)).collect()
 }
 
 fn read(message: &str) -> Option<Minute> {
@@ -66,19 +74,19 @@ fn slow_minutes_are_counted_and_named_by_access_point_against_five() {
     let slow = said_by_wifid(NEAR, "48.0 ms", "0.0", Some("0.0 ms"));
     let lossy = said_by_wifid(FAR, "12.0 ms", "3.3", Some("0.0 ms"));
     let dark = said_by_wifid(NEAR, "none", "100.0", Some("0.0 ms"));
-    let hour = [
+    let mut hour = vec![
         entry(0, &quick),
         entry(1, &slow),
         entry(2, &dark),
         entry(3, &format!("{lossy}, during a call")),
         entry(4, "wifid: another line"),
-    ]
-    .join("\n");
-    let m = slow_measure(&hour);
+    ];
+    hour.extend(quick_elsewhere(5, 26));
+    let m = slow_measure(&hour.join("\n"));
     assert_eq!(
         (m.says, m.now.to_string(), m.target, m.behind),
         (
-            format!("{SAYS}, 4 of 4 Wi-Fi minutes judged"),
+            format!("{SAYS}, 30 of 30 Wi-Fi minutes judged"),
             "3".to_owned(),
             Some(TARGET),
             vec![
@@ -123,7 +131,7 @@ fn a_slow_minute_wifid_waited_on_the_cpu_in_or_just_before_is_set_aside() {
         (
             format!(
                 "{SAYS}, 3 of 5 Wi-Fi minutes judged (2 set aside, wifid waiting on the CPU; 1 \
-                 slow judged with wifid's wait unread)"
+                 slow judged with wifid's wait unread), too few to hold to a target"
             ),
             "2".to_owned(),
         ),
@@ -135,6 +143,21 @@ fn a_slow_minute_wifid_waited_on_the_cpu_in_or_just_before_is_set_aside() {
         slow_measure(&apart).now.to_string(),
         "1",
         "a wait two minutes back set a slow minute aside"
+    );
+    let other_card = quick("400.0 ms").replace("wlp0s20f3", "wlp1s0");
+    let beside = [entry(0, &other_card), entry(1, &slow("0.0 ms"))].join("\n");
+    assert_eq!(
+        slow_measure(&beside).now.to_string(),
+        "1",
+        "another card's wait set a slow minute aside"
+    );
+    let unread_before = said_by_wifid(NEAR, "9.0 ms", "0.0", None);
+    let after = [entry(0, &unread_before), entry(1, &slow("0.0 ms"))].join("\n");
+    assert!(
+        slow_measure(&after)
+            .says
+            .contains("(1 slow judged with wifid's wait unread)"),
+        "a slow minute whose minute before went unread wasn't said unguarded"
     );
 }
 
@@ -163,22 +186,31 @@ fn a_minute_slowed_by_what_the_card_moved_is_set_aside() {
 }
 
 #[test]
-fn an_hour_judging_under_half_its_minutes_is_held_to_no_target() {
+fn an_hour_judging_under_half_its_minutes_or_half_an_hour_is_held_to_no_target() {
     let slow = said_by_wifid(NEAR, "48.0 ms", "0.0", Some("0.0 ms"));
     let starved = said_by_wifid(NEAR, "48.0 ms", "0.0", Some("400.0 ms"));
-    let target = |hour: &[String]| {
+    let target = |own: &[(i64, &str)], quick: i64| {
+        let mut hour: Vec<String> = own.iter().map(|(n, m)| entry(*n, m)).collect();
+        hour.extend(quick_elsewhere(100, quick));
         let m = slow_measure(&hour.join("\n"));
         (m.now.to_string(), m.target)
     };
+    let three_slow = [(0, slow.as_str()), (2, &slow), (4, &slow)];
     assert_eq!(
-        target(&[entry(0, &starved), entry(2, &slow)]),
-        ("1".to_owned(), Some(TARGET)),
-        "an hour judging half its minutes was held to no target"
+        target(&three_slow, 27),
+        ("3".to_owned(), Some(TARGET)),
+        "an hour judging half an hour was held to no target"
     );
     assert_eq!(
-        target(&[entry(0, &starved), entry(2, &starved), entry(4, &slow)]),
-        ("1".to_owned(), None),
-        "an hour judging a third of its minutes was held to its target"
+        target(&three_slow, 26),
+        ("3".to_owned(), None),
+        "an hour judging under half an hour, every own minute slow, was held to its target"
+    );
+    let starved_hour: Vec<(i64, &str)> = (0..31).map(|n| (n, starved.as_str())).collect();
+    assert_eq!(
+        target(&starved_hour, 30),
+        ("0".to_owned(), None),
+        "an hour judging under half its Wi-Fi minutes was held to its target"
     );
 }
 
@@ -201,6 +233,12 @@ fn a_line_not_opening_as_wifid_writes_a_minute_is_no_wifi_minute() {
             slow_measure(&entry(0, line)).says,
             format!("{SAYS}: no Wi-Fi minute"),
             "a forged line was counted as a Wi-Fi minute: {line}"
+        );
+        assert!(
+            super::super::video(Some(&entry(0, line)), &TimeZone::UTC)
+                .says
+                .ends_with(": no Wi-Fi minute"),
+            "the video measure counted a forged line as a Wi-Fi minute: {line}"
         );
     }
     assert!(read(&real).is_some(), "wifid's own line wasn't read");
