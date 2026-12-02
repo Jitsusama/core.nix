@@ -834,9 +834,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        ERRORS_SAID, LAST_SAID, UNREADABLE_REFUSAL, Unreadable, WHY_SAID, failed_why, forget_stale,
-        handover, left, mark_started, put_brought, refusals, refused, short_host, unstarted,
-        untaken,
+        ERRORS_SAID, LAST_SAID, UNREADABLE_REFUSAL, Unreadable, WHY_SAID, escaped_and_cut,
+        escaped_and_cut_between, failed_why, forget_stale, handover, left, mark_started,
+        put_brought, refusals, refused, short_host, unstarted, untaken,
     };
     use crate::carry::cell::Brought;
     use crate::carry::{Refused, Untaken, ground};
