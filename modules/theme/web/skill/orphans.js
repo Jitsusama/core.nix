@@ -163,13 +163,14 @@
   };
   // The box of `block` whose lines `element` is set in: the nearest one
   // between them laid out as a block or as a flex or grid piece, or the
-  // block itself. Words in another box start a line of their own. A piece of
-  // an inline flex or grid is drawn in its line, as one unit with it.
+  // block itself. Words in another box start a line of their own. What an
+  // inline block, flex, grid or table holds is drawn in its line, as one
+  // unit with it.
   const setIn = (element, block) => {
     for (let at = element; at && at !== block; at = at.parentElement) {
       const { display } = getComputedStyle(at);
       const parent = at.parentElement && getComputedStyle(at.parentElement).display;
-      if (parent === "inline-flex" || parent === "inline-grid") {
+      if (parent?.startsWith("inline-")) {
         continue;
       }
       const placed = parent && (parent.includes("flex") || parent.includes("grid"));
@@ -205,12 +206,33 @@
     }
     return false;
   };
-  // The rects `node` draws from `start` to `end`, leaving out empty ones.
+  // How far down a reader sees what `element` draws: the highest foot of
+  // the boxes holding it that cut off what overflows them, as a blurb held
+  // to a few lines or clamped is. A box set inline or as its contents cuts
+  // nothing, a scroller's lines scroll into sight, and the body and the
+  // page hand what they cut to the window, which scrolls.
+  const feet = new Map();
+  const footOf = (element) => {
+    if (element === null || element === document.body || element === document.documentElement) {
+      return Number.POSITIVE_INFINITY;
+    }
+    if (!feet.has(element)) {
+      const { display, overflowY } = getComputedStyle(element);
+      const boxed = !["inline", "contents"].includes(display);
+      const cuts = boxed && ["hidden", "clip"].includes(overflowY);
+      const own = cuts ? element.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
+      feet.set(element, Math.min(own, footOf(element.parentElement)));
+    }
+    return feet.get(element);
+  };
+  // The rects `node` draws from `start` to `end` that a reader sees, leaving
+  // out empty ones and lines starting below a box that cuts them off.
   const drawn = (node, start, end) => {
     const range = document.createRange();
     range.setStart(node, start);
     range.setEnd(node, end);
-    return [...range.getClientRects()].filter((rect) => rect.width > 0);
+    const foot = footOf(node.parentElement);
+    return [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.top < foot - 1);
   };
   // What of `word`, at `start` in `node`, starts the line it ends on after a
   // hyphen it wrapped at, or null when it broke anywhere else. A word the

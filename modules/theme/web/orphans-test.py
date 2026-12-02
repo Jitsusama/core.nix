@@ -418,6 +418,39 @@ def test_only_a_named_picture_keeps_a_word_company(tab: Page) -> None:
     assert probed(tab, f"<p>{row(*FIVE)} {done}</p>") == []
 
 
+def test_a_picture_or_words_set_as_a_block_in_an_inline_block_keep_a_word_company(
+    tab: Page,
+) -> None:
+    """What an inline block holds is drawn in its line, as one unit, a block inside it too."""
+    done = '<svg role="img" aria-label="Done" width="16" height="16" style="display: block"></svg>'
+    unit = '<span style="display: inline-block">{}</span>'
+    assert probed(tab, f"<p>{row(*FIVE)} {unit.format(done)}</p>") == []
+    new = '<span style="display: block">New</span>'
+    assert probed(tab, f"<p>{row(*FIVE)} {unit.format(new)}</p>") == []
+
+
+def test_lines_a_box_cuts_off_arent_read(tab: Page) -> None:
+    """A blurb held to its first line, cut or clamped, ends where a reader stops seeing it.
+
+    Its lines are 30 px apart, so the second starts well past a 30 px foot. The
+    clamped words sit in a block of their own, since a clamped box's own
+    children are set as blocks. Shown two lines, each is read to its word alone.
+    """
+    tall = "line-height: 30px; overflow: hidden"
+    assert probed(tab, f'<p style="{tall}; max-height: 30px">{row(*FIVE)}</p>') == []
+    named(tab, f'<p style="{tall}; max-height: 60px">{row(*FIVE)}</p>', "alone")
+    clamp = "display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp"
+    words = f"<span>{row(*FIVE)}</span>"
+    assert probed(tab, f'<p style="{tall}; {clamp}: 1">{words}</p>') == []
+    named(tab, f'<p style="{tall}; {clamp}: 2">{words}</p>', "alone")
+
+
+def test_a_break_kept_between_words_of_one_text_ends_the_run(tab: Page) -> None:
+    """A signature on a line of its own after a kept break is no word alone."""
+    signed = '<p style="white-space: pre-line">With thanks to all who helped\nJoel</p>'
+    assert probed(tab, signed) == []
+
+
 def test_words_no_reader_sees_arent_counted(tab: Page) -> None:
     """Words for the ear alone, or hidden, don't keep the last word company."""
     ear = '<span class="sr"> and the <b>whole</b> guide</span>'
