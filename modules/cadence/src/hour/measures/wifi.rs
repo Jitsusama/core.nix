@@ -210,15 +210,7 @@ pub fn video(journal: Option<&str>, zone: &TimeZone) -> Measure {
 
 /// The measure unjudged, saying `why`.
 fn unjudged(why: &str) -> Measure {
-    Measure {
-        key: KEY.to_owned(),
-        class: Class::Apps,
-        says: format!("{SAYS}{why}"),
-        now: 0.0,
-        target: None,
-        owner: OWNER.to_owned(),
-        behind: Vec::new(),
-    }
+    Measure::unjudged(KEY, Class::Apps, format!("{SAYS}{why}"), OWNER)
 }
 
 /// What an hour of wifid's journal holds: its lines, those that are a

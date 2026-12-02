@@ -910,6 +910,7 @@ struct CpuWait {
 impl CpuWait {
     /// wifid's own count, read once now so the first minute has a span.
     fn here() -> Self {
+        // A failed read leaves the wait unread, which every minute's line says.
         let file = std::fs::read_to_string("/proc/self/cgroup")
             .ok()
             .and_then(|text| pressure_file(&text));
@@ -921,6 +922,7 @@ impl CpuWait {
     /// How long wifid waited on the CPU since the last reading, or none
     /// where it's unread now or was then.
     fn minute(&mut self) -> Option<Duration> {
+        // A failed read leaves this minute's wait unread, which its line says.
         let total = self
             .file
             .as_ref()

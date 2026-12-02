@@ -231,15 +231,7 @@ fn sorted(minutes: &[Minute]) -> Sorted<'_> {
 
 /// The measure unjudged, saying `why`.
 fn unjudged(why: &str) -> Measure {
-    Measure {
-        key: KEY.to_owned(),
-        class: Class::Apps,
-        says: format!("{SAYS}{why}"),
-        now: 0.0,
-        target: None,
-        owner: OWNER.to_owned(),
-        behind: Vec::new(),
-    }
+    Measure::unjudged(KEY, Class::Apps, format!("{SAYS}{why}"), OWNER)
 }
 
 /// One access point's slow minutes, as the card names them.

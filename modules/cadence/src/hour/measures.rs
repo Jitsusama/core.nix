@@ -130,6 +130,21 @@ pub struct Measure {
 }
 
 impl Measure {
+    /// A measure that read nothing, unjudged and counting none, its
+    /// `says` saying why.
+    #[must_use]
+    pub fn unjudged(key: &str, class: Class, says: String, owner: &str) -> Self {
+        Self {
+            key: key.to_owned(),
+            class,
+            says,
+            now: 0.0,
+            target: None,
+            owner: owner.to_owned(),
+            behind: Vec::new(),
+        }
+    }
+
     /// How far past its target it is, as a share of the target, a target
     /// of nought counting as one; none when it's in or unjudged.
     #[must_use]
