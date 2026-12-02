@@ -141,7 +141,8 @@ pub fn kept_command(command: &[String]) -> Vec<String> {
 /// Keeps `line` in the record of runs at `journal`, and tells the
 /// machine's journal of it too.
 pub fn journal(journal: &Path, line: &Value) {
-    said!("run: {line}");
+    // As JSON escapes it, so a reader still parses it.
+    crate::lines::say_json("run: ", line);
     let kept = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
