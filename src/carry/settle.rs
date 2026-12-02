@@ -517,8 +517,9 @@ impl Settler {
             .env("MYCELIUM_REALM", &self.settles.realm)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            // What it says beside its lines goes to the node's own log.
-            .stderr(Stdio::inherit())
+            // What it says beside its lines goes to the node's own log,
+            // through its writer, which escapes what it quotes.
+            .stderr(Stdio::piped())
             .spawn();
         // What asked nothing keeps no line, so a node started afresh asks
         // again once pi-carry runs and settles.
@@ -533,6 +534,13 @@ impl Settler {
                 return None;
             }
         };
+        if let Some(beside) = asked.stderr.take() {
+            // Read to its end on a thread of its own, so a full pipe
+            // never stops pi-carry, and nothing waits on it.
+            thread::spawn(move || {
+                said_beside(beside, |line| said!("{PI_CARRY} settle says: {line}"));
+            });
+        }
         let out = asked.stdout.take();
         let (told, said) = mpsc::channel();
         thread::spawn(move || {
@@ -658,6 +666,18 @@ impl Settler {
             );
         }
         Ok(())
+    }
+}
+
+/// Hands `say` each line read from `beside`, what a program writes beside
+/// its answer, without its newline, its bytes read as UTF-8 at worst, to
+/// its end or until it can't be read.
+fn said_beside(beside: impl Read, mut say: impl FnMut(&str)) {
+    for line in io::BufRead::split(io::BufReader::new(beside), b'\n') {
+        let Ok(line) = line else {
+            return;
+        };
+        say(&String::from_utf8_lossy(&line));
     }
 }
 
