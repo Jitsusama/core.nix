@@ -29,17 +29,17 @@ through axe-core and its own console.
    screen and a page's prose at 15 px or larger, and the writing's guard
    (no emdash, no Unicode ellipsis, Canadian spelling, nothing private).
    Then run `layout.js`, beside it, the same way: things side by side
-   ending level with their parts in line and none under 256 px, and every
-   fold opening without moving anything beside or above it. It opens each
-   fold, so run it on a page nobody is reading. Run `pixels.js` the same
-   way, at the phone's width and the desk's, before `layout.js` on a page
-   freshly loaded, since it counts every shift since the load and would
-   count the folds layout.js opens as the page's own: the page no wider than
-   its window (a part wider than it scrolls in a scroller of its own) and a
-   layout shift under 0.1 as it arrives. Run `floor.js` beside it: no text
-   under 12 px on screen, a drawing's label under 12 px only where it's
-   marked `data-enlarges` and a zoom, hover or focus shows it at 12 px or
-   more, nothing under 9 px. Run `words.js` too: every word at 4.5:1 or more on the ground
+   ending level with their parts in line and none squeezed under 256 px,
+   and every fold opening without moving anything beside or above it. It
+   opens each fold, so run it on a page nobody is reading. Run `pixels.js`
+   the same way, at the phone's width and the desk's, before `layout.js`
+   on a page freshly loaded, since it counts every shift since the load
+   and would count the folds layout.js opens as the page's own: the page
+   no wider than its window (a part wider than it scrolls in a scroller of
+   its own) and a layout shift under 0.1 as it arrives. Run `floor.js`
+   beside it: no text under 12 px on screen, a drawing's label under 12 px
+   only where it's marked `data-enlarges` and a zoom, hover or focus shows
+   it at 12 px or more, nothing under 9 px. Run `words.js` too: every word at 4.5:1 or more on the ground
    painted under it, 3:1 at 24 px or 18.66 px bold, with any opacity it
    sits in faded as the browser fades it, a placeholder and a style's words
    counted too (WCAG 1.4.3), so axe's cases left to a person are measured.
@@ -186,8 +186,12 @@ a whole target.
 - **No sideways scroll at 320 px** and no lost content at 200% and 400% zoom
   (WCAG 1.4.10, 1.4.4).
 - **Things side by side end level** and their parts share lines across the
-  row; none is narrower than 256 px. `layout.js` measures each row of a grid
-  or a flex line.
+  row; none is squeezed under 256 px. `layout.js` measures each row of a
+  grid or a flex line, and names a row under 256 px when what a cell shows
+  takes more than one line (a picture over its caption counts as two) or
+  is cut or spills from its box. Things that each hold one line at their
+  own width, as a wrapping row of links, pass, and so do words kept for a
+  screen reader alone.
 - **Opening a fold moves nothing beside or above it.** `layout.js` opens each
   `<details>` and each button that expands what it controls, measures every
   box in `main` before and after, and closes it again. Only what's below it

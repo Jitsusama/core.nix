@@ -73,6 +73,15 @@ onLinux {
         FACE = "${pkgs.fraunces}/share/fonts/truetype/Fraunces[SOFT,WONK,opsz,wght].ttf";
         FONTCONFIG_FILE = noFonts;
       };
+  # The layout probe's squeeze (layout-test.py): cells side by side under
+  # 256 px are named only when what they show takes more than one line or
+  # is cut or spills from its box, with a guide's wrapping row of one-line
+  # links of 1 December 2026 as its first case.
+  layout-probe-names-a-squeeze-that-wraps =
+    probed "layout-probe-names-a-squeeze-that-wraps" ./layout-test.py
+      {
+        FONTCONFIG_FILE = noFonts;
+      };
   # The pixels probe (pixels-test.py), over small pages at a phone's width:
   # a page wider than its window, a part arriving that shifts the words,
   # text under 12 px and a drawing's label under 9 px, faint text, and a

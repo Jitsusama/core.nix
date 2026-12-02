@@ -34,10 +34,13 @@
   // another. A row holds its shape by layout: framed ones end level, the
   // parts of alike ones (state, title, figure, line, fold) sit on one line
   // across the row, and none is squeezed under 256 px, where a phone takes
-  // one to a row. A row inside a drawing, a table, the head or a dialog is
-  // the drawing's own business. Boxes are measured as laid out, before any
-  // transform, so a part still arriving by its motion isn't taken for one
-  // the layout moved.
+  // one to a row. A cell is squeezed only when its text takes more than
+  // one line there, or is cut or spills: one under 256 px because its
+  // words are, as a wrapping row of links set at their own width, holds
+  // them on one line and loses nothing. A row
+  // inside a drawing, a table, the head or a dialog is the drawing's own
+  // business. Boxes are measured as laid out, before any transform, so a
+  // part still arriving by its motion isn't taken for one the layout moved.
   const laid = (element) => {
     if (!(element instanceof HTMLElement)) {
       const edges = element.getBoundingClientRect();
@@ -89,6 +92,117 @@
         return cells.length > 1 && alike && apart(cells);
       });
   };
+  // A cell is squeezed when what it shows is set on more than one line, or
+  // when what it holds is wider than its box, cut or spilling rather than
+  // wrapped. Only a cell whose words all sit on one line, and fit, is let
+  // through. Each piece of text gives a box per line, and so does each
+  // picture, and a box starting below another's middle, its own middle below
+  // that one's foot, is on a later line, however tight the lines are set or
+  // their faces and sizes differ; a tall icon set top-aligned beside words
+  // starts with them, on their line.
+  // Parts stacked one under another count as lines too: a narrow cell
+  // holding two of them, or a picture over its caption, is as squeezed as
+  // one whose words wrap. A picture is one line whatever it draws inside,
+  // so its own labels and pictures are no lines of the cell's. Text kept
+  // for a screen reader alone (the kit's .sr, or set off the screen), text
+  // in a panel shut to no height or a closed fold, and text not set visible
+  // are no part of what a cell shows, so none is a line or a spill: a box a
+  // pixel or less across or tall that
+  // cuts what overflows it hides what it holds, and visibility is read off
+  // the text's own box, since a part set visible shows inside a hidden one.
+  // A box set as its contents draws no box of its own, and one that lets
+  // its overflow show draws its words, so neither hides them. What spills
+  // is read from where the shown words are drawn, past the cell's edges or
+  // a part's in it that cuts what overflows, as an ellipsis does, so a
+  // hidden tip wider than the cell spills nothing.
+  const pictures = "img, svg, picture, video, canvas, iframe";
+  const cutsAway = (part) => {
+    const box = part.getBoundingClientRect();
+    const style = getComputedStyle(part);
+    return (
+      style.display !== "contents" &&
+      style.overflow !== "visible" &&
+      (box.width <= 1 || box.height <= 1)
+    );
+  };
+  // What a page hides by its own rules, a [hidden] or a fold, is read as the page draws it, from
+  // the nearest part that draws a box, since one set as its contents has none to ask; and a fold
+  // closed inside another closed one shows nothing, its name included.
+  const drawsBox = (element) => {
+    let part = element;
+    while (part.parentElement !== null && getComputedStyle(part).display === "contents") {
+      part = part.parentElement;
+    }
+    // It reads a part's skipped contents off its ancestors alone, so a part hidden until found,
+    // whose own contents are skipped, is asked of itself.
+    return part.checkVisibility() && getComputedStyle(part).contentVisibility !== "hidden";
+  };
+  const inSight = (cell, element) => {
+    if (getComputedStyle(element).visibility !== "visible" || !drawsBox(element)) {
+      return false;
+    }
+    const shut = "details:not([open])";
+    const folded = (fold) => fold.parentElement?.closest(shut) ?? null;
+    for (let fold = element.closest(shut); fold !== null; fold = folded(fold)) {
+      if (element.closest("summary")?.parentElement !== fold) {
+        return false;
+      }
+    }
+    for (let part = element; part !== null && part !== cell; part = part.parentElement) {
+      if (cutsAway(part)) {
+        return false;
+      }
+    }
+    return true;
+  };
+  const past = (box, edges) => box.left < edges.left - 1 || box.right > edges.right + 1;
+  const onScreen = (box) => {
+    const across = page.documentElement.clientWidth;
+    const above = box.bottom + scrollY <= 0;
+    return box.width > 0 && box.height > 0 && box.right > 0 && box.left < across && !above;
+  };
+  // The boxes of what `cell` shows, and whether a part between some shown
+  // words and the cell cuts them off at its edge.
+  const shownBoxes = (cell) => {
+    const walker = page.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    const drawnBoxes = [];
+    let cut = false;
+    const range = page.createRange();
+    while (walker.nextNode()) {
+      const holder = walker.currentNode.parentElement;
+      if (holder.closest(pictures) === null && inSight(cell, holder)) {
+        range.selectNodeContents(walker.currentNode);
+        const boxes = [...range.getClientRects()].filter(onScreen);
+        drawnBoxes.push(...boxes);
+        for (let part = holder; !cut && part !== cell; part = part.parentElement) {
+          const style = getComputedStyle(part);
+          const cuts = style.display !== "contents" && style.overflowX !== "visible";
+          cut = cuts && boxes.some((box) => past(box, part.getBoundingClientRect()));
+        }
+      }
+    }
+    for (const picture of cell.querySelectorAll(pictures)) {
+      if (picture.parentElement.closest(pictures) === null && inSight(cell, picture)) {
+        drawnBoxes.push(picture.getBoundingClientRect());
+      }
+    }
+    return { boxes: drawnBoxes.filter(onScreen), cut };
+  };
+  const middle = (box) => box.top + box.height / 2;
+  // How `cell` is squeezed, said as the line names it, or nothing when it isn't.
+  const squeezes = (cell) => {
+    const { boxes: drawn, cut } = shownBoxes(cell);
+    const edges = cell.getBoundingClientRect();
+    const later = (box) =>
+      drawn.some((other) => other.top >= middle(box) && middle(other) > box.bottom);
+    if (cut) {
+      return "its words cut short";
+    }
+    if (drawn.some((box) => past(box, edges))) {
+      return "its words spilling past it";
+    }
+    return drawn.some(later) ? "its words on more than one line" : "";
+  };
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
   const rows = [main, ...main.querySelectorAll("*")]
     .filter(
@@ -120,10 +234,11 @@
         );
       }
     }
-    if (widest < 256) {
+    const squeezed = widest < 256 ? cells.find((cell) => squeezes(cell) !== "") : undefined;
+    if (squeezed !== undefined) {
       uneven.add(
-        `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(cells[0])}"),` +
-          " squeezed under 256 px: drop a column, one to a row on a phone",
+        `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(squeezed)}", ` +
+          `${squeezes(squeezed)}), squeezed under 256 px: drop a column, one to a row on a phone`,
       );
     }
   }
