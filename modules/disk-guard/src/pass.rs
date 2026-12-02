@@ -86,8 +86,9 @@ pub enum Outcome {
 pub enum Goal {
     /// A healthy disk's upkeep: everything due, whatever free space says.
     Upkeep,
-    /// What producers whose files said something new offer, as upkeep
-    /// takes it, without the rest of upkeep's survey.
+    /// What a survey of part of the sources offers, as upkeep takes it,
+    /// without the rest of upkeep's survey: producers whose files said
+    /// something new, or the trees whose owners ended.
     Produce,
     /// Free space back to the target.
     Reach,

@@ -1189,10 +1189,10 @@ fn builds_an_owner_left_end_an_emptied_disk_s_rest() {
 }
 
 #[test]
-fn builds_an_owner_left_end_an_emptied_disk_s_rest_only_once_surveys_are_spaced() {
-    // Owners end every few minutes on a busy machine, and each survey
-    // reads gigabytes, so one ending wakes an emptied disk no sooner than
-    // the spacing after its last walk.
+fn builds_an_owner_left_go_from_an_emptied_disk_within_the_spacing_walking_only_their_tree() {
+    // Owners end every few minutes on a busy machine, and a survey of
+    // every source reads gigabytes, so an owner's end walks only its tree,
+    // and needn't wait out the spacing after the last whole walk.
     let home = Home::new();
     let built = held_tree(&home, 400);
     let begun = wall();
@@ -1214,20 +1214,19 @@ fn builds_an_owner_left_end_an_emptied_disk_s_rest_only_once_surveys_are_spaced(
     let mut next = home.guard(owned_trees_filling(&home));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
     assert!(
-        built.exists(),
-        "an owner's end walked a disk within the spacing"
-    );
-    // Past the hour an emptied disk once rested, yet within the spacing.
-    next.step(&at(70.0 + 3600.0 + 10.0, 7280.0), &CALM).unwrap();
-    assert!(
-        built.exists(),
-        "an owner's end walked a disk an hour on, within the spacing"
-    );
-    next.step(&at(70.0 + 10_800.0 + 10.0, 14_480.0), &CALM)
-        .unwrap();
-    assert!(
         !built.exists(),
-        "a build whose holder ended waited past the spacing for an emptied disk's rest"
+        "a build whose holder ended waited out the spacing"
+    );
+    let passed = home
+        .journal()
+        .into_iter()
+        .rfind(|line| line["event"] == "pass")
+        .unwrap();
+    assert_eq!(passed["why"], "ended", "{passed}");
+    assert_eq!(
+        home.memory()["surveyed"],
+        serde_json::json!([begun + 70.0, 3600.0]),
+        "an owner's end walked every source"
     );
 }
 
@@ -3075,6 +3074,84 @@ fn a_build_whose_holder_ended_goes_within_a_minute_however_lately_a_survey_walke
     assert!(
         !built.exists(),
         "a build whose holder ended waited out the survey's spacing"
+    );
+}
+
+#[test]
+fn a_trees_end_surveys_that_tree_alone_and_leaves_upkeep_when_it_was() {
+    // On 2 December each session's end brought upkeep's survey of every
+    // source, 12 GB read to free nothing, six of them in three hours.
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    let upkept = home.memory()["upkept"].clone();
+    let expired = home.trashed("later.txt", "2020-01-01T00:00:00");
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    assert!(!built.exists(), "the build goes once its holder has ended");
+    assert!(
+        expired.exists(),
+        "a tree's end brought upkeep, which takes trash past its days"
+    );
+    assert_eq!(
+        home.memory()["upkept"],
+        upkept,
+        "upkeep stays due when it was"
+    );
+    let ended = home
+        .journal()
+        .into_iter()
+        .rfind(|line| line["event"] == "pass")
+        .unwrap();
+    assert_eq!(ended["why"], "ended", "{ended}");
+}
+
+#[test]
+fn a_guard_restarted_before_an_ended_tree_s_pass_still_takes_its_build() {
+    // The trees noted as ended are kept, as the next look finds none newly
+    // ended, and the spacing would keep the build for hours.
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    let memory = disk_guard::state::Memory {
+        surveyed: Some((wall(), 3600.0)),
+        ended: [home.root.join("trees/app")].into(),
+        ..Default::default()
+    };
+    disk_guard::state::save(&home.root.join("state/memory.json"), &memory).unwrap();
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        !built.exists(),
+        "the noted tree's build waited out the spacing"
+    );
+    assert_eq!(
+        home.memory().get("ended"),
+        None,
+        "what was noted was judged"
+    );
+}
+
+#[test]
+fn a_stop_during_an_ended_tree_s_pass_leaves_the_tree_noted_for_the_next_guard() {
+    // The pass may have left the tree's other builds, and the guard after
+    // it, finding no owner newly ended, would leave them to upkeep.
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    let taken = built.clone();
+    guard.stop_when(Box::new(move || !taken.exists()));
+    // Whether the step ends in the stop is not what is asked here.
+    let _ = guard.step(&tick_at(3661.0), &CALM);
+    assert!(!built.exists(), "the pass took the build before the stop");
+    let tree = fs::canonicalize(home.root.join("trees/app")).unwrap();
+    assert_eq!(
+        home.memory()["ended"][0].as_str(),
+        tree.to_str(),
+        "a pass a stop cut short forgot its tree"
     );
 }
 

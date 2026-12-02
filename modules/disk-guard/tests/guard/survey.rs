@@ -145,7 +145,7 @@ pub fn surveyed_pinned(
         pinned,
         ran,
         uses,
-        (at, sizes, awake, &|| false),
+        (at, sizes, awake, &|| false, None),
     )
 }
 
@@ -165,12 +165,34 @@ pub fn offers_stopping(
         &|_| false,
         &none,
         &Uses::default(),
-        (at, sizes, &Awake::default(), stop),
+        (at, sizes, &Awake::default(), stop, None),
     );
     (found, sizes)
 }
 
-/// As `surveyed_pinned`, asking `stop` as the survey walks.
+/// What a survey offers when each root is walked only within `only`.
+pub fn offers_within(config: &Config, only: &[PathBuf]) -> Vec<Offer> {
+    let none = BTreeMap::new();
+    let (found, ..) = surveyed_asking(
+        config,
+        &[],
+        &|_| false,
+        &|_| false,
+        &none,
+        &Uses::default(),
+        (
+            now(),
+            Sizes::default(),
+            &Awake::default(),
+            &|| false,
+            Some(only),
+        ),
+    );
+    found
+}
+
+/// As `surveyed_pinned`, asking `stop` as the survey walks, and walking
+/// each root within `only` when it's given.
 fn surveyed_asking(
     config: &Config,
     processes: &[Process],
@@ -178,7 +200,7 @@ fn surveyed_asking(
     pinned: &dyn Fn(&Path) -> bool,
     ran: &BTreeMap<String, f64>,
     uses: &Uses,
-    (at, sizes, awake, stop): (f64, Sizes, &Awake, &dyn Fn() -> bool),
+    (at, sizes, awake, stop, only): (f64, Sizes, &Awake, &dyn Fn() -> bool, Option<&[PathBuf]>),
 ) -> (Vec<Offer>, usize, Sizes) {
     // As the daemon does before each survey.
     let mut sizes = sizes;
@@ -202,6 +224,7 @@ fn surveyed_asking(
         counted: std::cell::RefCell::default(),
         sizes: std::cell::RefCell::new(sizes),
         walked: 0,
+        only,
         marks: &mut disk_guard::marks::Marks::default(),
         stop,
     };
@@ -681,6 +704,39 @@ fn logs_past_their_limit_are_offered_to_be_trimmed() {
 }
 
 #[test]
+fn a_survey_within_some_folders_walks_each_root_only_there() {
+    // A tree's end surveys only that tree: on 2 December a survey of every
+    // source for each session's end read 12 GB to free nothing.
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let (_, ended, _) = src(&root.join("trees/fix-1"));
+    let (_, other, _) = src(&root.join("trees/fix-2"));
+    let config = config(&format!(
+        r#""src": {{ "kind": "cargo", "roots": ["{}/trees"] }}"#,
+        root.display()
+    ));
+    let targets = |only: &[PathBuf]| -> Vec<PathBuf> {
+        let mut paths: Vec<_> = offers_within(&config, only)
+            .into_iter()
+            .map(|offer| offer.candidate.path)
+            .filter(|path| path.ends_with("target"))
+            .collect();
+        paths.sort();
+        paths
+    };
+    assert_eq!(
+        targets(&[root.join("trees/fix-1")]),
+        vec![ended.clone()],
+        "a folder under the root walks only that folder"
+    );
+    assert_eq!(
+        targets(std::slice::from_ref(&root)),
+        [ended, other],
+        "a root inside a folder is walked whole"
+    );
+}
+
+#[test]
 fn a_clear_surveys_only_the_sources_inside_its_folder_or_holding_it() {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
@@ -716,5 +772,22 @@ fn a_clear_surveys_only_the_sources_inside_its_folder_or_holding_it() {
     assert_eq!(
         names(&["share/Trash/files/a.txt", "cache/go-build"]),
         ["go", "merged", "trash"]
+    );
+    let inside = |folders: &[&str]| -> Vec<String> {
+        let folders: Vec<_> = folders.iter().map(|folder| root.join(folder)).collect();
+        disk_guard::survey::inside(&config, &folders)
+            .sources
+            .into_keys()
+            .collect()
+    };
+    assert_eq!(
+        inside(&["trees/fix-1", "share/Trash/files/a.txt"]),
+        ["merged", "src"],
+        "a tree's end surveys no folder of a source's own that holds it"
+    );
+    assert_eq!(
+        inside(&["cache"]),
+        ["go", "merged"],
+        "but one lying inside it"
     );
 }

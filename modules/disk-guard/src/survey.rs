@@ -171,6 +171,11 @@ pub struct World<'a> {
     pub sizes: RefCell<Sizes>,
     /// How many times the survey walked a root for targets and installs.
     pub walked: usize,
+    /// The folders, resolved, each root is walked within, when only they
+    /// are surveyed: a folder straight under a root that neither holds one
+    /// nor lies in one isn't gone into, and the walk keeps no marks, which
+    /// would read what it spared as holding nothing.
+    pub only: Option<&'a [PathBuf]>,
     /// The targets each walk that finished found, by its root and by each
     /// folder straight under it, kept for the marks a daemon places
     /// hourly, so they walk only what changed.
@@ -198,6 +203,26 @@ pub fn within(config: &Config, folders: &[PathBuf]) -> Config {
     };
     let mut scoped = config.clone();
     scoped.sources.retain(|_, source| touches(source));
+    scoped
+}
+
+/// The config with only the sources that could offer something lying
+/// inside one of `folders`: those `within` keeps that walk roots for
+/// builds or list a store's roots, and, of those offering from a folder of
+/// their own, as a cache or a temp folder does, only one lying wholly
+/// inside one. A tree's end surveys only these, walked within the tree.
+pub fn inside(config: &Config, folders: &[PathBuf]) -> Config {
+    let mut scoped = within(config, folders);
+    scoped.sources.retain(|_, source| match source {
+        Source::Cargo { .. }
+        | Source::Installs { .. }
+        | Source::StoreRoots { .. }
+        | Source::Finished { .. } => true,
+        _ => source.under().iter().all(|path| {
+            let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+            folders.iter().any(|folder| path.starts_with(folder))
+        }),
+    });
     scoped
 }
 

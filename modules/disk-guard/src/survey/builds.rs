@@ -39,6 +39,24 @@ impl Walks {
         let walked = self.0.entry((root.clone(), depth)).or_insert_with(|| {
             let device = device(&root)?;
             world.walked += 1;
+            if let Some(only) = world.only {
+                let spared = |tree: &Path| {
+                    !only
+                        .iter()
+                        .any(|folder| folder.starts_with(tree) || tree.starts_with(folder))
+                };
+                // A root lying inside a folder is walked whole.
+                let enclosed = only.iter().any(|folder| root.starts_with(folder));
+                let found = discover::walk_sparing(
+                    &root,
+                    depth.map(|depth| depth as usize),
+                    world.home,
+                    world.stop,
+                    &mut |tree| !enclosed && spared(tree),
+                )
+                .ok()?;
+                return Some((device, found));
+            }
             // Read before the walk, so a root written while it walks is
             // stamped otherwise by the next look, which walks it again.
             let stamp = crate::sizes::stamp(&root);

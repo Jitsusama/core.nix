@@ -217,6 +217,21 @@ pub(super) fn upkept_after(
     Some((if again { retry } else { wall }, again))
 }
 
+/// What a whole survey offered, as the holders' check reads it: each
+/// offer's path, its size, and whether a pass would clear it now.
+fn offered(offers: &[Offer]) -> crate::holders::Offers {
+    crate::holders::Offers::new(
+        offers
+            .iter()
+            .map(|offer| crate::holders::Offered {
+                path: offer.candidate.path.clone(),
+                size: offer.candidate.size,
+                now: crate::plan::clears(&offer.candidate),
+            })
+            .collect(),
+    )
+}
+
 impl Guard {
     /// What reads this machine's processes for `me`, vouched for by the
     /// system daemon under every source's roots when there is one.
@@ -248,16 +263,29 @@ impl Guard {
         tick: &Tick,
         part: Option<&Config>,
     ) -> io::Result<(Scan, Vec<Offer>, Walked)> {
-        let walk = Walk::start();
-        let (scan, offers) = self.survey(tick, part)?;
-        Ok((scan, offers, walk.end()))
+        self.offers_within(tick, part, None)
     }
 
-    /// What `offers` answers, untimed.
-    pub(super) fn survey(
+    /// What `offers` answers, but with `only`, each root walked only
+    /// within those folders, as a tree's end surveys just that tree.
+    pub(super) fn offers_within(
         &mut self,
         tick: &Tick,
         part: Option<&Config>,
+        only: Option<&[PathBuf]>,
+    ) -> io::Result<(Scan, Vec<Offer>, Walked)> {
+        let walk = Walk::start();
+        let (scan, offers) = self.survey(tick, part, only)?;
+        Ok((scan, offers, walk.end()))
+    }
+
+    /// What `offers_within` answers, untimed, for the sources `part` names,
+    /// or all of them, each root walked within `only` when it's given.
+    fn survey(
+        &mut self,
+        tick: &Tick,
+        part: Option<&Config>,
+        only: Option<&[PathBuf]>,
     ) -> io::Result<(Scan, Vec<Offer>)> {
         let me = std::process::id();
         let mut scan = self.scan(me);
@@ -328,8 +356,10 @@ impl Guard {
             counted: std::cell::RefCell::default(),
             sizes: std::cell::RefCell::new(std::mem::take(&mut self.sizes)),
             walked: 0,
+            only,
             // Every walk that finished is whole, in a survey of part of
-            // the sources or one a stop ended later, so all are kept.
+            // the sources or one a stop ended later, so all are kept; but
+            // one walked within `only`, which keeps none.
             marks: &mut self.marks,
             stop: &*self.stop,
         };
@@ -368,16 +398,7 @@ impl Guard {
             return Ok((scan, offers));
         }
         self.kept = kept;
-        self.offered = Some(crate::holders::Offers::new(
-            offers
-                .iter()
-                .map(|offer| crate::holders::Offered {
-                    path: offer.candidate.path.clone(),
-                    size: offer.candidate.size,
-                    now: crate::plan::clears(&offer.candidate),
-                })
-                .collect(),
-        ));
+        self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
         offers.extend(self.garbage_offers(tick));
         offers.extend(self.asked_offers());

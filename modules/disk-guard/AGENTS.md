@@ -45,11 +45,14 @@ or launchd, and [`home.nix`][2] the account's.
   disk. A filling store's waits six hours for room at most, then begins
   at idle priority anyway, so a machine that never quiets still lists it
   before it's nearly full. Nearly full, it can't wait for room. It comes
-  at once, too, when an owner ends: the guard looks each minute, and a
-  tree newly spent, a new boot, a guard with new
-  rules or a path a producer watches saying something new since it last
-  ran makes upkeep due, so what an owner leaves never waits hours for the
-  routine. What a path says is a link's target, a file's length and
+  at once, too, on a new boot, a guard with new rules or a path a
+  producer watches saying something new since it last ran. A tree newly
+  spent, its last holder or quest ended, is noted in memory instead, and
+  at the next spare moment a pass surveys only the sources that reach
+  into it, walking each root only there, so what an owner leaves never
+  waits hours for the routine. On 2 December each session's end brought
+  a survey of every source, 12 GB read to free nothing, six in three
+  hours. What a path says is a link's target, a file's length and
   start, and a folder's names three levels down, not when it was
   written, since a tool that rewrites its links unchanged each round
   would otherwise set off a walk of every source each time. A producer
@@ -71,8 +74,8 @@ or launchd, and [`home.nix`][2] the account's.
   spaced by what it walked too. A disk worse than filling never waits,
   nor one forecast to be within a pass, whose pass starts early so it's
   done before the band arrives, nor the store's garbage, which needs no
-  survey, nor upkeep for builds whose owner ended or that went an hour
-  unused in a snapshot, which go within a minute. Those mark every disk
+  survey, nor upkeep for builds that went an hour unused in a snapshot,
+  which go within a minute. Those mark every disk
   watched, and each disk's mark goes only with an upkeep or a reach there
   after a survey of every source, since a pass is offered only what lies
   on its own disk: a producers' or a clear's pass, which walks only its

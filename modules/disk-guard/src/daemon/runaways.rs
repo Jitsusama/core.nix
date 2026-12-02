@@ -300,14 +300,15 @@ impl Guard {
         self.writers_held = held;
     }
 
-    /// Makes upkeep due at once when an owner has ended since the last look:
-    /// a tree's last holder or the quest it was kept for, a boot, which
-    /// ends every program and so everything they left in temp, or a guard
-    /// with new rules, which may judge more spent. What an owner leaves is
-    /// spent the moment it ends, so waiting six hours for routine upkeep
-    /// only keeps bytes nobody will read. A producer whose watched files
-    /// said something new, as a cache gaining a version ends an old one's
-    /// use, is run on its own instead, since only it has news.
+    /// Makes upkeep due at once when a boot has ended every program, and so
+    /// everything they left in temp, or a guard with new rules starts,
+    /// which may judge more spent. What an owner leaves is spent the moment
+    /// it ends, so waiting six hours for routine upkeep only keeps bytes
+    /// nobody will read. A tree whose last holder or quest ended since the
+    /// last look is noted for a pass of its own over that tree alone, as a
+    /// producer whose watched files said something new, as a cache gaining
+    /// a version ends an old one's use, is run on its own, since only it
+    /// has news.
     pub(super) fn watch_owners(&mut self, tick: &Tick) {
         if self
             .owners_at
@@ -380,16 +381,32 @@ impl Guard {
             self.budget_looked = Some(tick.wall);
             self.upkeep_due();
         }
-        let ended = self.memory.owners.as_ref().is_none_or(|before| {
-            before.boot != seen.boot
-                || before.guard != seen.guard
-                || seen.spent.iter().any(|tree| !before.spent.contains(tree))
-        });
+        // On 2 December each session's end made upkeep due past a survey's
+        // spacing, and its survey walked every source, 12 GB, to free
+        // nothing: six of them in three hours. A tree's end has a pass of
+        // its own over that tree, which `clear_ended` runs.
+        let ended = self
+            .memory
+            .owners
+            .as_ref()
+            .is_none_or(|before| before.boot != seen.boot || before.guard != seen.guard);
+        // A new boot's upkeep goes past the spacing and judges them all.
+        if let Some(before) = self.memory.owners.as_ref()
+            && before.boot == seen.boot
+        {
+            let fresh = seen
+                .spent
+                .iter()
+                .filter(|tree| !before.spent.contains(*tree));
+            self.memory.ended.extend(fresh.cloned());
+        }
         // A guard's own restart makes upkeep due too, but spends nothing, so
-        // only trees spent since, or a new boot, go past a survey's spacing.
-        let spent = self.memory.owners.as_ref().is_some_and(|before| {
-            before.boot != seen.boot || seen.spent.iter().any(|tree| !before.spent.contains(tree))
-        });
+        // only a new boot goes past a survey's spacing.
+        let spent = self
+            .memory
+            .owners
+            .as_ref()
+            .is_some_and(|before| before.boot != seen.boot);
         if ended {
             self.upkeep_due();
             if spent {
