@@ -2587,7 +2587,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::Holds => hold::held(&held).iter().try_for_each(print_line),
         Tree::Held(id) => match hold::held(&held).into_iter().find(|one| one.id == id) {
             Some(one) => print_line(&one),
-            None => Err(not_held(&id)),
+            None => Err(not_held(&held, &id)),
         },
         Tree::Hold {
             folder,
@@ -2685,12 +2685,25 @@ fn builders_of(socket: &Path) -> Option<Vec<Builder>> {
     }
 }
 
-/// That nothing is held as `id`, and where to look for what is.
-fn not_held(id: &str) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::NotFound,
-        format!("nothing is held as {id}; `mycelium holds` lists what is"),
-    )
+/// That nothing is held as `id` in `dir`: how it ended and the last its
+/// program showed when its holder kept them, else where to look for what
+/// is held.
+fn not_held(dir: &Path, id: &str) -> io::Error {
+    let said = match hold::outcome::read(dir, id) {
+        Some(ended) if ended.tail.is_empty() => format!(
+            "nothing is held as {id}: it {} at {}, showing nothing",
+            ended.how(),
+            ended.at,
+        ),
+        Some(ended) => format!(
+            "nothing is held as {id}: it {} at {}, its last words:\n  {}",
+            ended.how(),
+            ended.at,
+            ended.tail.join("\n  "),
+        ),
+        None => format!("nothing is held as {id}; `mycelium holds` lists what is"),
+    };
+    io::Error::new(io::ErrorKind::NotFound, said)
 }
 
 /// Prints what the node says of `groups` as it says it, after the
@@ -4550,7 +4563,7 @@ fn be_holder(holding: &hold::holder::Holding<'_>) -> io::Result<()> {
 fn attach(dir: &Path, id: &str) -> io::Result<()> {
     let socket = hold::socket(dir, id);
     if !socket.exists() {
-        return Err(not_held(id));
+        return Err(not_held(dir, id));
     }
     let runtime = runtime()?;
     let joined = runtime.block_on(hold::attach::join_here(&socket));

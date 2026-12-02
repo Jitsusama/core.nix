@@ -5864,6 +5864,17 @@ work. The holder is its own process, in a session of its own, rather
 than the node's: restarting the node's service stops everything the node
 started, and a closing window hangs up on its own session only.
 
+A holder whose program has ended for good keeps how, beside where its
+record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
+"at", "code"?, "signal"?, "tail"?}`, `code` its exit code, `signal`
+what killed it, neither for one that never started, and `tail` at most
+the last 12 lines of the last 8 KiB it showed, stripped of escapes and
+each cut to 200 characters. `mycelium holds <id>` and its `attach`,
+asked after it, fail saying how it ended, when, and those lines, so a
+hold that died as it started says why. A hold taken again as that id
+forgets it, and one past a week goes as the next holder ends. It stays
+on its machine: nothing of it crosses a link.
+
 `mycelium holds <id> end` asks the node `{"End": {"held"}}` to end a
 held session for good, on whichever machine holds it: here, or over the
 link reaching that machine (`End` above), never by SSH. The person's

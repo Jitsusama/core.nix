@@ -12,8 +12,12 @@
 //! again as the same id takes its old one away.
 
 use std::collections::VecDeque;
-use std::io;
+use std::fs;
+use std::io::{self, Read as _, Write as _};
+use std::iter::Peekable;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
+use std::str::Chars;
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
@@ -27,6 +31,10 @@ pub const TAIL_LINES: usize = 12;
 
 /// The most characters of each of those lines.
 pub const LINE_MOST: usize = 200;
+
+/// The most of an outcome file read, far past what [`TAIL_LINES`] of
+/// [`LINE_MOST`] and a program's words come to.
+const READ_MOST: u64 = 64 * 1024;
 
 /// How long an outcome is kept once its hold ended.
 pub const KEPT_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -57,7 +65,11 @@ impl Outcome {
     /// How it ended, in words that follow "it", as "exited 127".
     #[must_use]
     pub fn how(&self) -> String {
-        String::new()
+        match (self.code, self.signal) {
+            (Some(code), _) => format!("exited {code}"),
+            (None, Some(signal)) => format!("was killed by signal {signal}"),
+            (None, None) => "ended before its program started".to_owned(),
+        }
     }
 }
 
@@ -74,7 +86,20 @@ pub fn path(dir: &Path, id: &str) -> PathBuf {
 ///
 /// Where the file can't be written.
 pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
-    let _ = outcome;
+    // Written beside it under a name no reader takes, then put in its
+    // place, so a reader finds all of it or none.
+    let writing = dir.join(format!(".{}.ended.part", outcome.id));
+    // One a holder left part-written keeps its own mode, so it goes first.
+    let _ = fs::remove_file(&writing);
+    let mut file = fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&writing)?;
+    file.write_all(&serde_json::to_vec(outcome).map_err(io::Error::other)?)?;
+    drop(file);
+    fs::rename(&writing, path(dir, &outcome.id))?;
     prune(dir, SystemTime::now());
     Ok(())
 }
@@ -82,20 +107,42 @@ pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
 /// The outcome kept of the hold `id` in `dir`, if one is.
 #[must_use]
 pub fn read(dir: &Path, id: &str) -> Option<Outcome> {
-    let _ = (dir, id);
-    None
+    let mut said = Vec::new();
+    fs::File::open(path(dir, id))
+        .ok()?
+        .take(READ_MOST)
+        .read_to_end(&mut said)
+        .ok()?;
+    serde_json::from_slice(&said).ok()
 }
 
 /// Takes away the outcome kept of the hold `id` in `dir`, as a hold
 /// started again as that id does, so it is never read as the new one's.
 pub fn forget(dir: &Path, id: &str) {
-    let _ = (dir, id);
+    // One never kept leaves nothing to take away.
+    let _ = fs::remove_file(path(dir, id));
 }
 
 /// Takes away every outcome in `dir` last written before `now` less
 /// [`KEPT_FOR`].
 fn prune(dir: &Path, now: SystemTime) {
-    let _ = (dir, now);
+    let Some(before) = now.checked_sub(KEPT_FOR) else {
+        return;
+    };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        let old = entry
+            .metadata()
+            .and_then(|metadata| metadata.modified())
+            .is_ok_and(|written| written < before);
+        if old && path.extension().is_some_and(|ext| ext == "ended") {
+            // Another holder ending may take it away first.
+            let _ = fs::remove_file(path);
+        }
+    }
 }
 
 /// The last of a program's output, at most [`TAIL_BYTES`], as it came.
@@ -110,15 +157,24 @@ pub struct Tail {
 impl Tail {
     /// Keeps `bytes`, as the program showed them next.
     pub fn keep(&mut self, bytes: &[u8]) {
-        let _ = bytes;
+        let kept = &bytes[bytes.len().saturating_sub(TAIL_BYTES)..];
+        let over = (self.bytes.len() + kept.len()).saturating_sub(TAIL_BYTES);
+        self.cut |= over > 0 || kept.len() < bytes.len();
+        self.bytes.drain(..over.min(self.bytes.len()));
+        self.bytes.extend(kept);
     }
 
     /// What is kept, as the lines a terminal shows of it ([`plain`]),
     /// a first line cut short left out.
     #[must_use]
     pub fn lines(&self) -> Vec<String> {
-        let _ = (&self.bytes, self.cut);
-        Vec::new()
+        let (front, back) = self.bytes.as_slices();
+        let mut bytes = [front, back].concat();
+        if self.cut {
+            let first = bytes.iter().position(|byte| *byte == b'\n');
+            bytes.drain(..first.map_or(bytes.len(), |first| first + 1));
+        }
+        plain(&bytes)
     }
 }
 
@@ -128,8 +184,59 @@ impl Tail {
 /// but a newline drawing the line again, and blank lines left out.
 #[must_use]
 pub fn plain(bytes: &[u8]) -> Vec<String> {
-    let _ = bytes;
-    Vec::new()
+    let text = String::from_utf8_lossy(bytes);
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(next) = chars.next() {
+        match next {
+            '\u{1b}' => past_escape(&mut chars),
+            '\n' => lines.push(std::mem::take(&mut line)),
+            '\r' if chars.peek() != Some(&'\n') => line.clear(),
+            '\t' => line.push(' '),
+            control if control.is_control() => {}
+            shown => line.push(shown),
+        }
+    }
+    lines.push(line);
+    let lines: Vec<String> = lines
+        .into_iter()
+        .map(|line| line.trim_end().chars().take(LINE_MOST).collect::<String>())
+        .filter(|line| !line.is_empty())
+        .collect();
+    let skipped = lines.len().saturating_sub(TAIL_LINES);
+    lines.into_iter().skip(skipped).collect()
+}
+
+/// Reads `chars` past the escape whose `ESC` was just read: a control
+/// sequence to its final byte, a string such as a title to its `BEL` or
+/// string terminator, a character set's choice to its one letter, and any
+/// other to the one character after `ESC`.
+fn past_escape(chars: &mut Peekable<Chars<'_>>) {
+    match chars.next() {
+        Some('[') => {
+            for next in chars.by_ref() {
+                if ('\u{40}'..='\u{7e}').contains(&next) {
+                    break;
+                }
+            }
+        }
+        Some(']' | 'P' | '_' | '^' | 'X') => {
+            while let Some(next) = chars.next() {
+                if next == '\u{7}' {
+                    break;
+                }
+                if next == '\u{1b}' && chars.peek() == Some(&'\\') {
+                    chars.next();
+                    break;
+                }
+            }
+        }
+        Some('(' | ')' | '*' | '+') => {
+            chars.next();
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]

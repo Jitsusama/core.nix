@@ -27,6 +27,7 @@ use tokio::task::JoinSet;
 use super::environment::{Environment, keeping_path};
 use super::journal::{Ended, How, Journal, TooOften};
 use super::modes::Modes;
+use super::outcome::{self, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::{
@@ -571,6 +572,8 @@ pub async fn hold(
     // ends it as well, rather than the holder alone.
     let mut told = Told::listening(holding.ending)?;
     let socket = node::bind(&socket(holding.dir, holding.id))?;
+    // How an earlier hold as this id ended says nothing of this one.
+    outcome::forget(holding.dir, holding.id);
     let files = Files::fresh(holding.dir, holding.id);
     let (pty, end, starts) = ChildEnd::open(FIRST_SIZE)?;
     // The holder keeps the terminal's other end, so a parked program's
@@ -629,6 +632,7 @@ pub async fn hold(
         saying: Mutex::new(None),
         log: logs,
         drew: watch::Sender::new(0),
+        tail: Mutex::new(Tail::default()),
     });
     // Said before the program's output is read, so it comes first.
     if first.is_some() {
@@ -667,7 +671,7 @@ pub async fn hold(
         (None, None) => None,
     };
     // Told to end as it waited, it ends having started nothing.
-    let code = if let Some(mut child) = first {
+    let last = if let Some(mut child) = first {
         // How many runs in a row have ended with their pi host gone, and
         // when the latest began, which comes with each child started.
         let mut gone_runs = 0u32;
@@ -801,10 +805,11 @@ pub async fn hold(
             };
             record.runs(child.id().unwrap_or_default(), &command);
         };
-        status.code()
+        Some(status)
     } else {
         None
     };
+    let code = last.and_then(|status| status.code());
     // The terminal's other end goes with the program, so its last output
     // ends as it did, then whoever is joined is let go.
     drop(end);
@@ -815,6 +820,22 @@ pub async fn hold(
     drop(files);
     if tokio::time::timeout(LAST_WORDS, &mut reader).await.is_err() {
         reader.abort();
+    }
+    // Kept once its last output is read, so its last words are among it.
+    let ended = Outcome {
+        id: holding.id.to_owned(),
+        command,
+        since: held.since,
+        at: jiff::Timestamp::now().to_string(),
+        code,
+        signal: last.and_then(|status| status.signal()),
+        tail: shown.last_words(),
+    };
+    if let Err(error) = outcome::write(holding.dir, &ended) {
+        logs(&format!(
+            "mycelium: {} ended, but how wasn't kept: {error}",
+            holding.id.as_bytes().escape_ascii(),
+        ));
     }
     // Each window holds what is shown as long as it's joined, so it is
     // told the program is over rather than left to find out, which it
@@ -1449,6 +1470,9 @@ struct Shown {
     /// was typed, so a resume is timed to its first drawing and never to
     /// a line of the holder's own.
     drew: watch::Sender<u64>,
+    /// The last of the program's output, kept so how its hold ended can
+    /// say what it showed last ([`outcome`]).
+    tail: Mutex<Tail>,
 }
 
 /// The most of what took [`STARTING_LINE`] away that the log quotes.
@@ -1489,6 +1513,14 @@ impl Shown {
         self.over.send_replace(true);
     }
 
+    /// The last lines the program showed, as a terminal shows them.
+    fn last_words(&self) -> Vec<String> {
+        self.tail
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .lines()
+    }
+
     /// Passes `bytes` to every joined terminal, reading them for modes
     /// and a title. While a line stands, it is passed again after them,
     /// with focus reporting on: the ended run's last output may be read
@@ -1499,6 +1531,10 @@ impl Shown {
     /// Whether any of `bytes` was more than the echo of what was typed,
     /// which, of the program's output, is it drawing.
     fn show(&self, bytes: &[u8]) -> bool {
+        self.tail
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .keep(bytes);
         // Past the bound, what came is the echo of what was typed, which
         // `unsays_start` never quotes, as a key was typed to be echoed:
         // it alone decides what the log quotes.
@@ -3286,6 +3322,7 @@ mod tests {
             saying: Mutex::new(None),
             log: logged,
             drew: watch::Sender::new(0),
+            tail: Mutex::new(Tail::default()),
         }
     }
 
