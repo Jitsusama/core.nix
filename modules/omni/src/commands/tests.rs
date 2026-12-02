@@ -152,26 +152,45 @@ fn a_word_that_isnt_one_of_a_nouns_actions_is_refused_with_the_nearest() {
 }
 
 #[test]
-fn bare_omni_runs_system_and_passes_on_the_answers_form() {
-    assert_eq!(answered(""), Ok(Answer::Run(words("system"))));
-    assert_eq!(
-        answered("--json"),
-        Ok(Answer::Run(words("system --format json")))
+fn bare_omni_says_its_help_listing_status_first() {
+    let Ok(Answer::Say(said)) = answered("") else {
+        panic!("bare omni said no help");
+    };
+    let status = said.find("status").expect("bare omni lists no status");
+    let solum = said.find("solum").expect("bare omni lists no solum");
+    assert!(status < solum, "status isn't listed first: {said}");
+}
+
+#[test]
+fn bare_omni_asked_for_json_points_at_status() {
+    let refused = answered("--json");
+    assert!(
+        matches!(
+            &refused,
+            Err((Exit::Usage, said)) if said.contains("omni status --json")
+        ),
+        "bare omni --json wasn't pointed at status: {refused:?}"
     );
 }
 
 #[test]
-fn a_noun_alone_runs_its_list_else_its_show() {
-    assert_eq!(answered("cells"), Ok(Answer::Run(words("mycelium cells"))));
+fn omni_status_runs_system_status_and_passes_on_the_answers_form() {
+    assert_eq!(answered("status"), Ok(Answer::Run(words("system status"))));
     assert_eq!(
-        answered("mycelium cell"),
-        Ok(Answer::Run(words("mycelium cells")))
+        answered("status --json"),
+        Ok(Answer::Run(words("system status --format json")))
     );
-    assert_eq!(
-        answered("disk"),
-        Ok(Answer::Run(words("disk-guard status")))
-    );
-    assert_eq!(answered("vita"), Ok(Answer::Run(words("health"))));
+}
+
+#[test]
+fn a_noun_alone_says_its_actions_unless_it_runs_whole() {
+    for line in ["cells", "mycelium cell", "disk", "vita"] {
+        let said = answered(line);
+        assert!(
+            matches!(&said, Ok(Answer::Say(help)) if help.contains("list") || help.contains("show")),
+            "{line} alone didn't say its actions: {said:?}"
+        );
+    }
     assert_eq!(answered("eero"), Ok(Answer::Run(words("eero"))));
 }
 

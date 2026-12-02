@@ -3,7 +3,8 @@
 //! takes, so all omni answers is read in one help; each part lists its
 //! nouns, each noun its actions, and each action says the command it
 //! runs. A noun also answers alone under the whole, since it's typed
-//! alone (docs/commands.md, One Command); a part sharing a noun's name
+//! alone (docs/commands.md, One Command), and alone says its actions; a
+//! part sharing a noun's name
 //! lists that noun's actions beside its other nouns.
 
 use std::ffi::OsString;
@@ -28,8 +29,9 @@ pub enum Answer {
 /// omni's whole help.
 pub fn help(table: &Table) -> Help {
     let mut root = Help::new("omni", ABOUT)
+        .example("omni", "this help: every part, noun and action")
         .example(
-            "omni",
+            &format!("omni {STATUS}"),
             &format!("{}, as {} says", table.about, table.system.join(" ")),
         )
         .example("omni cell list", "every cell, as mycelium cells says")
@@ -45,6 +47,9 @@ pub fn help(table: &Table) -> Help {
     // Every part, then each of its nouns with the actions it takes, so
     // the whole of what omni answers is read in one help. The parts are
     // listed here rather than by their own helps, which still answer.
+    root = root
+        .command(STATUS, &table.about)
+        .subcommand(status_help(table).unlisted());
     for part in &table.parts {
         root = listing(root, part);
         root = root.subcommand(part_help(part).unlisted());
@@ -177,6 +182,25 @@ fn action_help(noun: &str, action: &Action) -> Help {
         .passes(&format!("{program}'s own code"))
 }
 
+/// The word that says how the whole system stands, omni's one action of
+/// its own.
+const STATUS: &str = "status";
+
+fn status_help(table: &Table) -> Help {
+    let runs = table.system.join(" ");
+    Help::new(STATUS, &table.about)
+        .example(&format!("omni {STATUS}"), &format!("runs {runs}"))
+        .example(
+            &format!("omni {STATUS} --json"),
+            &format!("runs {runs} --format json"),
+        )
+        .exit(
+            Exit::Unavailable,
+            &format!("{} isn't on this machine", table.system[0]),
+        )
+        .passes(&format!("{}'s own code", table.system[0]))
+}
+
 /// What a noun typed alone does, as its help's example says it.
 fn bare(noun: &Noun) -> String {
     match bare_runs(noun) {
@@ -185,18 +209,19 @@ fn bare(noun: &Noun) -> String {
     }
 }
 
-/// What a noun typed alone runs: the whole command, its list action, or
-/// its show; a noun with neither shows its help.
+/// What a noun typed alone runs: only a whole command, whose own words
+/// follow it. A noun with actions says them, since a bare command or group
+/// only says what it takes and a word names what it does (Joel,
+/// 2026-12-01: "we should always type a leaf command through it to get
+/// anything but help").
 fn bare_runs(noun: &Noun) -> Option<&[String]> {
-    noun.whole
-        .as_deref()
-        .or_else(|| noun.action("list").map(|action| action.runs.as_slice()))
-        .or_else(|| noun.action("show").map(|action| action.runs.as_slice()))
+    noun.whole.as_deref()
 }
 
-/// What a line the kit has read asks for: bare `omni` runs system, a part
-/// shows its nouns, and a noun alone runs its list or show. A line naming
-/// an action never reaches here, since resolve.rs sends it on.
+/// What a line the kit has read asks for: bare `omni`, a part or a noun
+/// alone says its help, `omni status` runs system's, and a noun run whole
+/// runs. A line naming an action never reaches here, since resolve.rs
+/// sends it on.
 pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, Failure> {
     let (flags, words): (Vec<String>, Vec<String>) = context
         .args
@@ -208,7 +233,17 @@ pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, F
     let run = |runs: &[String]| Answer::Run(runs.iter().chain(&passed).cloned().collect());
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let noun = match words.as_slice() {
-        [] => return Ok(run(&table.system)),
+        // A reader that asked for the record bare, as one did before it
+        // moved to `status`, is told where it is, never handed help to
+        // parse as JSON.
+        [] if context.format().is_json() => {
+            return Err(
+                Failure::new(Exit::Usage, "omni says the system's record under a command")
+                    .try_this(format!("omni {STATUS} --json")),
+            );
+        }
+        [] => return Ok(Answer::Say(listed(help, context)?)),
+        [status] if *status == STATUS => return Ok(run(&table.system)),
         [one] => match table.part(one) {
             Some(part) => part.noun(&part.name),
             None => table.noun(one),

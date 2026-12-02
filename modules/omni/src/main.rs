@@ -2,10 +2,11 @@
 //! in rather than a hundred names (docs/commands.md, One Command).
 //!
 //! ```text
-//! omni                          how the whole system stands, as system says
+//! omni                          this help: every part, noun and action
+//! omni status                   how the whole system stands, as system status says
 //! omni <part>                   the part's nouns
 //! omni <part> <noun> ...        the noun, reached through its part
-//! omni <noun>                   its things, by its list action, else its show
+//! omni <noun>                   its actions, or the command it runs whole
 //! omni <noun> <action> [words]  the action's command, given the words after it
 //! ```
 //!

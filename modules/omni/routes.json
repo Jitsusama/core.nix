@@ -1,6 +1,6 @@
 {
   "system": {
-    "runs": ["system"],
+    "runs": ["system", "status"],
     "about": "how the whole system stands"
   },
   "parts": [

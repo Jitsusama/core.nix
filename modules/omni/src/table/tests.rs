@@ -38,7 +38,7 @@ fn parts(solum: &str, vita: &str) -> String {
 fn cores_own_table_reads() {
     let table = Table::read(include_str!("../../routes.json"));
     let table = table.unwrap_or_else(|why| panic!("core's routes.json was refused: {why}"));
-    assert_eq!(table.system, ["system"]);
+    assert_eq!(table.system, ["system", "status"]);
 }
 
 // Every part holding a noun is the reader's rule, not core's table's

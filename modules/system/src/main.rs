@@ -3,9 +3,10 @@
 //! command (the crate's lib.rs says why).
 //!
 //! ```text
-//! system          a line for each part, counting what it holds
-//! system machines every machine too, its ties, and where to go deeper
-//! system --json   the whole record, as system.view/1
+//! system                this help, since a bare command only says what it takes
+//! system status         a line for each part, counting what it holds
+//! system status --json  the whole record, as system.view/1
+//! system machines       every machine too, its ties, and where to go deeper
 //! system machine NAME   one machine whole, and what can be done with it
 //! system serve    the record held ready on its socket (serve.rs)
 //! ```
@@ -43,14 +44,14 @@ fn help() -> Help {
         "how the whole system stands: the machines, the mycelium, the network and the code",
     )
     .example(
-        "system",
+        "system status",
         "a line for each part, counting what it holds and naming what's wrong",
     )
     .example(
         "system machines",
         "every machine too, with its ties, and where each part goes deeper",
     )
-    .example("system --json", "the whole record, as system.view/1")
+    .example("system status --json", "the whole record, as system.view/1")
     .example(
         "system machine NAME",
         "one machine whole: its cells, network and code, and what can be done with it",
@@ -74,7 +75,26 @@ fn run(context: &Context) -> Result<(), Failure> {
         return serve::run(rest);
     }
     let written = match context.args.as_slice() {
+        // A bare command or group only says what it takes; a word names
+        // what it does (Joel, 2026-12-01: "we should always type a leaf
+        // command through it to get anything but help").
+        // A reader that asked for the record bare, as one did before the
+        // record moved to `status`, is told where it is, never handed help
+        // to parse as JSON.
+        [] if context.format().is_json() => {
+            return Err(
+                Failure::new(Exit::Usage, "system says its record under a command")
+                    .try_this("system status --json"),
+            );
+        }
         [] => {
+            let mut text = help().text(&context.out, context.room);
+            if !text.ends_with('\n') {
+                text.push('\n');
+            }
+            context.say(&text)
+        }
+        [status] if status == "status" => {
             let (system, _) = read();
             if context.format().is_json() {
                 context.answer(&system.json())
