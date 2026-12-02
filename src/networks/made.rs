@@ -400,6 +400,20 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium
     Ok(Mycelium::whole(realm, &teams, sessions, &machines, &receptors, &builders).with_ties(&tied))
 }
 
+/// Reads the mycelium of this machine alone through the worker socket
+/// at `socket`, as a session the node holds on a room may, which can't
+/// open the node's own socket: the node's sessions on this machine and
+/// the machine itself, with no teams, receptors, builders or ties.
+///
+/// # Errors
+///
+/// When no node answers there, or it refuses, as it does a process it
+/// holds in no hold.
+pub fn read_here(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium> {
+    let _ = (socket, realm, within);
+    Err(io::Error::other("not yet read"))
+}
+
 /// The most subjects a cell is held to declare, as the harness reads
 /// them. Twelve cut off the areas a cell's merges led behind its title's
 /// words. In a replay of 450 of the mesh's needs, 80 of them labelled

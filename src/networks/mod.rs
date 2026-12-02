@@ -33,7 +33,7 @@ pub mod woven;
 
 pub use shape::Shape;
 
-pub use made::{FORMED, MOST_SUBJECTS, SUBJECT_MOST, read, subject_key, subjects};
+pub use made::{FORMED, MOST_SUBJECTS, SUBJECT_MOST, read, read_here, subject_key, subjects};
 pub use shown::{cell, cells, network, overview};
 pub use subjects::Subjects;
 

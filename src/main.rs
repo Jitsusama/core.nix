@@ -3714,6 +3714,20 @@ fn drawn_networks(socket: &Path, realm: &str, asked: &NetworksAsked) -> io::Resu
     networks::network(&mycelium, &name, &look, asked.all).map_err(not_found)
 }
 
+/// The worker socket a read of the cells goes through in place of the
+/// node's socket `node`: the one the node named to this process, as it
+/// names it to a session it holds on a room, where that session runs as
+/// an account of its own with no node socket, and only where none is
+/// `named` and no node's socket is there.
+fn worker_socket_for_cells(
+    named: bool,
+    node: &Path,
+    worker: Option<std::ffi::OsString>,
+) -> Option<PathBuf> {
+    let _ = (named, node, worker);
+    None
+}
+
 /// Lists every cell, or says the one `asked` names, a machine as
 /// `machines NAME` says it, or prints each as a JSON line.
 fn cells(socket: &Path, realm: &str, asked: &CellsAsked) -> io::Result<()> {
@@ -4887,6 +4901,34 @@ mod tests {
     use std::path::Path;
 
     use mycelium::wire::Request;
+
+    #[test]
+    fn cells_are_read_through_the_worker_socket_only_where_no_node_socket_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let absent = dir.path().join("work.sock");
+        let worker = || Some(std::ffi::OsString::from("/run/mycelium-worker/socket"));
+        assert_eq!(
+            super::worker_socket_for_cells(false, &absent, worker()),
+            Some(std::path::PathBuf::from("/run/mycelium-worker/socket")),
+            "a session with no node socket reads through its worker socket"
+        );
+        assert_eq!(
+            super::worker_socket_for_cells(true, &absent, worker()),
+            None,
+            "a socket named is the one asked"
+        );
+        assert_eq!(
+            super::worker_socket_for_cells(false, &absent, None),
+            None,
+            "no worker socket was named to it"
+        );
+        std::fs::write(&absent, "").expect("a node's socket stands");
+        assert_eq!(
+            super::worker_socket_for_cells(false, &absent, worker()),
+            None,
+            "a node's own socket is asked where it stands"
+        );
+    }
 
     #[test]
     fn the_steer_help_names_every_act_a_node_takes() {

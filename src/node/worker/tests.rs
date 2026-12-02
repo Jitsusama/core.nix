@@ -506,6 +506,84 @@ async fn a_session_ends_its_own_hold_and_none_other() {
 }
 
 #[tokio::test]
+async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    store.start_here("01a1", presence("01a1", "4UHC5Q"), true);
+    let mut far = presence("02f9", "FAR001");
+    far["machine"] = json!("tern");
+    store
+        .put_presence("02f9", "tern", &far)
+        .expect("a session of tern's is kept");
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(4242)));
+    tokio::task::spawn_blocking(move || {
+        let began = Instant::now();
+        let cells = loop {
+            let mut reader = Client::connect(&worker);
+            let read = reader.ask(&json!({"Cells": {}}));
+            let sessions = read["Ok"]["Cells"]["sessions"].as_array().cloned();
+            if sessions.is_some_and(|sessions| sessions.iter().any(|one| one["id"] == "01a1")) {
+                break read["Ok"]["Cells"].clone();
+            }
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "its own session was never read: {read}"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let machines: Vec<&Value> = cells["machines"]
+            .as_array()
+            .expect("its machines")
+            .iter()
+            .map(|machine| &machine["name"])
+            .collect();
+        assert_eq!(machines, ["skiff"], "its own machine alone: {cells}");
+        let sessions = cells["sessions"].as_array().expect("its sessions");
+        assert!(
+            sessions.iter().all(|one| one["machine"] == "skiff"),
+            "no session of another machine's: {cells}"
+        );
+        assert_eq!(
+            cells.get("teams"),
+            None,
+            "no team, which would name sessions elsewhere"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), None));
+    tokio::task::spawn_blocking(move || {
+        let mut reader = Client::connect(&worker);
+        let refused = reader.ask(&json!({"Cells": {}}));
+        assert_eq!(
+            refused,
+            json!({"Err": "this process runs in no hold here"}),
+            "only a session the node holds reads its cells"
+        );
+        let mut wider = Client::connect(&worker);
+        let refused = wider.ask(&json!({"Cells": {"realm": "home"}}));
+        assert!(
+            refused["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("names nothing")),
+            "a read names nothing: {refused}"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+#[tokio::test]
 async fn a_process_below_no_hold_ends_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");

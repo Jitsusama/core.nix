@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::kept::{EARLY, RECORD, WOVEN, answered, paths, pruned};
 use super::made::{KEEPING, asks};
-use super::{Is, Mycelium, Shape, cell, cells, network, overview};
+use super::{Is, Mycelium, Shape, cell, cells, network, overview, read_here};
 use crate::daemon::fields::{MOST_FIELDS, projected};
 use crate::forage::one_line;
 use crate::swarm::{ASKS_FIT, Look, Shapes, WHOLE, together};
@@ -274,6 +274,69 @@ fn records() -> [Vec<Value>; 3] {
         json!({"name": "dinghy", "state": "ready"}),
     ];
     [teams, vec![asking, busy, parked, gone], machines]
+}
+
+/// A worker socket in a folder of its own that answers its one client's
+/// line with `answer`, and hands back what that client asked.
+fn worker_answering(
+    answer: Value,
+) -> (
+    tempfile::TempDir,
+    std::path::PathBuf,
+    std::thread::JoinHandle<String>,
+) {
+    use std::io::{BufRead as _, Write as _};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("worker.sock");
+    let listening = std::os::unix::net::UnixListener::bind(&socket).expect("it binds");
+    let answering = std::thread::spawn(move || {
+        let (stream, _) = listening.accept().expect("a client comes");
+        let mut asked = String::new();
+        std::io::BufReader::new(&stream)
+            .read_line(&mut asked)
+            .expect("it asks");
+        let mut line = answer.to_string();
+        line.push('\n');
+        (&stream)
+            .write_all(line.as_bytes())
+            .expect("it is answered");
+        asked
+    });
+    (dir, socket, answering)
+}
+
+#[test]
+fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() {
+    let [_, sessions, machines] = records();
+    let answer = json!({"Ok": {"Cells": {
+        "sessions": [sessions[1].clone()],
+        "machines": [machines[0].clone()],
+    }}});
+    let (_dir, socket, answering) = worker_answering(answer);
+    let mycelium =
+        read_here(&socket, "work", std::time::Duration::from_secs(10)).expect("its cells are read");
+    assert_eq!(
+        answering.join().expect("the worker's run"),
+        "{\"Cells\":{}}\n",
+        "it asks for the cells alone, naming nothing more"
+    );
+    let names: Vec<&str> = mycelium
+        .cells
+        .iter()
+        .map(|cell| cell.name.as_str())
+        .collect();
+    assert_eq!(names, ["BUSY01", "skiff"], "its session, then its machine");
+    assert_eq!(mycelium.realm, "work");
+
+    let refused = json!({"Err": "this process runs in no hold here"});
+    let (_dir, socket, answering) = worker_answering(refused);
+    let error = read_here(&socket, "work", std::time::Duration::from_secs(10))
+        .expect_err("a refusal is no mycelium");
+    answering.join().expect("the worker's run");
+    assert!(
+        error.to_string().contains("runs in no hold here"),
+        "the node's reason is said: {error}"
+    );
 }
 
 #[test]
