@@ -89,6 +89,7 @@ mod link_end;
 mod network;
 mod once;
 pub use network::{Holding, Standing, records as network_records};
+mod secret_asks;
 mod signals;
 mod spares;
 pub use spares::Trees;
@@ -1711,6 +1712,9 @@ pub struct Given {
     pub gates: Option<Arc<crate::gate::Gates>>,
     /// What it takes a signed build with when asked (`take`).
     pub builds: crate::take::Given,
+    /// The command it runs, its words whole, for each secret a session on
+    /// another machine asks for (`secret_asks`); empty, it runs none.
+    pub secret_asks: Vec<String>,
 }
 
 /// How long a machine made has to link: a provider's machine is ready in
@@ -2013,6 +2017,8 @@ where
                 // A session seen arriving where it was carried may let the
                 // trees it left here go.
                 shared.settle_moved();
+                // A room's session may have raised or lowered a secret ask.
+                shared.ask_secrets();
                 // A held session going idle, or busy, may let it sleep.
                 awake.keep(awake::wanted(working, power.as_ref()));
             }
@@ -3365,6 +3371,9 @@ struct Shared<S> {
     gates: Option<Arc<crate::gate::Gates>>,
     /// What it takes a signed build with when asked.
     builds: crate::take::Given,
+    /// What it runs for each secret a session on another machine asks
+    /// for, and the asks it ran, if it runs any (`secret_asks`).
+    secret_asks: Option<Arc<secret_asks::Asking>>,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -3566,6 +3575,7 @@ impl<S: Clone> Clone for Shared<S> {
             handed: Arc::clone(&self.handed),
             gates: self.gates.clone(),
             builds: self.builds.clone(),
+            secret_asks: self.secret_asks.clone(),
             launches_as: self.launches_as,
             launches_home: self.launches_home.clone(),
             spoken: Arc::clone(&self.spoken),
@@ -5082,6 +5092,7 @@ impl<S: Store> Shared<S> {
             worker,
             gates,
             builds,
+            secret_asks,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
         let launches_as = worker
@@ -5177,6 +5188,7 @@ impl<S: Store> Shared<S> {
             handed: Arc::new(crate::lend::lender::Lender::handed()),
             gates,
             builds,
+            secret_asks: secret_asks::Asking::new(secret_asks).map(Arc::new),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
@@ -5592,6 +5604,60 @@ impl<S: Store> Shared<S> {
                     notice.cell.escape_debug()
                 ),
             }
+        }
+    }
+
+    /// Runs the command given for secrets once for each secret ask a
+    /// session on another machine raised since last looked at, and stops
+    /// each whose want was lowered (`secret_asks`). What each run answers
+    /// goes back to its session as the answer to its want; the log says
+    /// only who asked and how it went, never what was answered.
+    fn ask_secrets(&self) {
+        let Some(asking) = self.secret_asks.clone() else {
+            return;
+        };
+        let sessions = self.lock().state.sessions();
+        let mut asked = secret_asks::asked(&sessions, &self.machine);
+        asked.linked = self
+            .others()
+            .into_iter()
+            .filter(|one| one.state != Readiness::Unreachable)
+            .map(|one| one.name)
+            .collect();
+        for (ask, stopped) in asking.moved(&asked) {
+            let (shared, asking) = (self.clone(), Arc::clone(&asking));
+            tokio::spawn(async move {
+                let words = asking.words(&ask);
+                // A room names its want, so it is said escaped, as a line
+                // of this node's own it can't be made to look like.
+                let who = format!(
+                    "{} on {}",
+                    ask.address.escape_debug(),
+                    ask.machine.escape_debug()
+                );
+                said!(
+                    "a secret ask from {who} ({}) is put to the person",
+                    ask.want.escape_debug()
+                );
+                let line = match secret_asks::run(&words, &ask.asked, stopped).await {
+                    Ok(Some(line)) => line,
+                    Ok(None) => {
+                        asking.ended(&ask);
+                        said!("the secret ask from {who} was lowered, so it was taken back");
+                        return;
+                    }
+                    Err(why) => {
+                        said!("the secret ask from {who} wasn't put: {why}");
+                        secret_asks::unasked(&why)
+                    }
+                };
+                asking.ended(&ask);
+                let answer = secret_asks::answer(&ask.want, &line);
+                match shared.steer(&ask.address, &answer).await {
+                    Ok(_) => said!("the secret ask from {who} was answered"),
+                    Err(error) => said!("the secret ask from {who} can't be answered: {error}"),
+                }
+            });
         }
     }
 
@@ -14382,6 +14448,7 @@ mod tests {
             worker: None,
             gates: None,
             builds: crate::take::Given::here(Path::new("/nowhere"), Arc::new(|| ())),
+            secret_asks: Vec::new(),
         }
     }
 
@@ -14739,6 +14806,7 @@ mod tests {
             worker: None,
             gates: None,
             builds: builds_of(socket),
+            secret_asks: Vec::new(),
         }
     }
 

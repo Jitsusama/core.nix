@@ -1092,6 +1092,28 @@ struct Node {
     /// them all.
     #[arg(long, requires = "answers_with")]
     answers_for: Option<PathBuf>,
+    /// The command run once for each secret a session on another machine
+    /// asks for, as a JSON list of its words, the program first: the ask
+    /// goes on its input, `--from ROOM --session ADDRESS` and the quest
+    /// follow its words, and the first line it prints answers the ask.
+    #[arg(long, value_name = "JSON", value_parser = words_of)]
+    secret_asks_with: Option<Words>,
+}
+
+/// A command's words, as a flag gives them in JSON.
+type Words = Vec<String>;
+
+/// The words of a command, from a JSON list of them, the program first.
+fn words_of(said: &str) -> Result<Words, String> {
+    let words: Words = serde_json::from_str(said)
+        .map_err(|error| format!("a command is a JSON list of its words: {error}"))?;
+    if words
+        .first()
+        .is_none_or(|program| program.trim().is_empty())
+    {
+        return Err("a command names its program first".to_owned());
+    }
+    Ok(words)
 }
 
 /// A machines file of builders to dial, as `--builders` gives it.
@@ -2938,8 +2960,9 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let (store, membership, shares) = open(here, realm)?;
     place::record_machine(&state, &membership.machine)?;
     builds.linked = linked_by(&store, &membership.machine);
-    let scratch = Some(shares.scratch.clone());
     let mut given = node::Given {
+        // Read before the shares go to `sharing`, in the order written.
+        scratch: Some(shares.scratch.clone()),
         sharing: Some(shares),
         refusals: Refusals::kept_in(state.join("refused")),
         steers,
@@ -2969,7 +2992,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         builders,
         placements: Some(mycelium::placements::Log::at(state.join("placements"))),
         health: node.health_socket,
-        scratch,
         eases: node.easing.given(&state),
         settles: Some(settles_kept(&state, &membership.name)),
         lends_from: node.lends_from,
@@ -2979,6 +3001,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         worker: worker_given(node.worker_socket, node.worker_uid),
         gates: gates_given(node.answers_with, node.answers_for)?,
         builds: builds.clone(),
+        secret_asks: node.secret_asks_with.unwrap_or_default(),
     };
     tell!(
         "mycelium: {}",
@@ -5063,7 +5086,7 @@ mod tests {
         asked_wrongly_by, demand_given, ended_line, gone_before_joining, held_through, in_place,
         is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
         orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width, within,
-        write_line,
+        words_of, write_line,
     };
 
     // Round council-20261202T074457221-000004: an attach said only that
@@ -5119,6 +5142,19 @@ mod tests {
             "nothing is held as t1: it exited 3 at 2026-12-01T19:00:01Z; what it showed \
              isn't kept, as a key was typed in it"
         );
+    }
+
+    #[test]
+    fn a_secret_asks_command_is_a_json_list_naming_its_program_first() {
+        assert_eq!(
+            words_of(r#"["/bin/ask", "file", "--told", "card"]"#),
+            Ok(["/bin/ask", "file", "--told", "card"]
+                .map(str::to_owned)
+                .to_vec())
+        );
+        for wrong in ["/bin/ask file", "[]", r#"[" ", "file"]"#] {
+            assert!(words_of(wrong).is_err(), "{wrong} is refused");
+        }
     }
 
     #[test]
