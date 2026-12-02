@@ -759,7 +759,11 @@ mod tests {
         let beside = format!("{}tail\nnext\n", "x".repeat(most));
         let mut heard = Vec::new();
         said_beside(beside.as_bytes(), |line| heard.push(line.to_owned()));
-        assert_eq!(heard, ["x".repeat(most), "next".to_owned()], "cut, then the next whole");
+        assert_eq!(
+            heard,
+            ["x".repeat(most), "next".to_owned()],
+            "cut, then the next whole"
+        );
     }
 
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
