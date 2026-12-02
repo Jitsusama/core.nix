@@ -1469,7 +1469,8 @@ impl<'a> Air<'a> {
         if let Some(frequency) = point.frequency()
             && let Err(error) = self.seen.borrow_mut().joined(&heard.name, frequency)
         {
-            eprintln!("<4>can't keep where {} was joined: {error}", heard.name);
+            let name = heard.name.escape_debug();
+            eprintln!("<4>can't keep where {name} was joined: {error}");
         }
         Some(heard.bssid)
     }

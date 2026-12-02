@@ -369,7 +369,8 @@ mod tests {
             // No card's name opens with a quote, so no minute's head can
             // open a line the network's name opens.
             assert!(
-                line.get(3..).is_some_and(|line| line.starts_with('"')),
+                line.split_once('>')
+                    .is_some_and(|(_, line)| line.starts_with('"')),
                 "a network's name opened wifid's line unquoted: {line:?}"
             );
         }

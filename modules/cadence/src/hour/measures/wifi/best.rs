@@ -39,8 +39,11 @@ const SLOW_MS: f64 = 40.0;
 const LOSSY: f64 = 2.0;
 
 /// Past this, wifid waited on the CPU long enough in a minute to have
-/// slowed its own timing past `SLOW_MS`: three of a minute's sixty echoes,
-/// its slowest 5%, each held about 30 ms past a quick radio's 10 ms.
+/// slowed its own timing past `SLOW_MS`. A line's p95 covers wifid's span
+/// of two minutes at an echo a second, so its slowest 5% is six of about
+/// 120 echoes; each held about 30 ms past a quick radio's 10 ms is 180 ms
+/// over the span, about 90 ms a minute. It's derived, not yet seen in a
+/// starved minute.
 const STARVED_MS: f64 = 100.0;
 
 /// How far apart two of a card's minute lines may be and still be
