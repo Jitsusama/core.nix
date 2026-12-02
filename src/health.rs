@@ -337,6 +337,7 @@ mod tests {
         let mut osprey = machine("osprey", Readiness::Stopped);
         osprey.stopped = Some(crate::facts::Stopped {
             since: 1_794_470_000,
+            said: 1_794_470_000,
             by: "TERMINATED".to_owned(),
         });
         let machines = [machine("skiff", Readiness::Ready), osprey];

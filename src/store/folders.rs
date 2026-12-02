@@ -4113,4 +4113,41 @@ mod tests {
             "the moved message is still read from its day"
         );
     }
+
+    // A machine said stopped is written as the wire says it and read back
+    // the same, so a node opening again, or a session reading the file,
+    // reads it stopped since when and on whose word.
+    #[test]
+    fn a_stopped_machine_is_kept_as_stopped() {
+        let (dir, store) = store();
+        let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        tern.state = crate::facts::Readiness::Stopped;
+        tern.stopped = Some(crate::facts::Stopped {
+            since: 1_796_180_000,
+            said: 1_796_190_000,
+            by: "TERMINATED".to_owned(),
+        });
+        store.put_machine(&tern).expect("its way in keeps it");
+        let record = dir.path().join("claims").join(format!("tern{SAID}"));
+        let written: Value =
+            serde_json::from_slice(&fs::read(&record).expect("written")).expect("JSON");
+        assert_eq!(
+            (&written["state"], &written["stopped"]),
+            (
+                &json!("stopped"),
+                &json!({"since": 1_796_180_000, "said": 1_796_190_000, "by": "TERMINATED"})
+            ),
+            "written as the wire says it"
+        );
+        let kept = store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "tern")
+            .expect("it is read back");
+        assert_eq!(
+            (kept.state, kept.stopped),
+            (tern.state, tern.stopped),
+            "and read back the same"
+        );
+    }
 }

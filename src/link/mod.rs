@@ -11518,8 +11518,16 @@ mod tests {
             tern.state = Readiness::Stopped;
             tern.stopped = Some(facts::Stopped {
                 since: 1,
+                said: 1,
                 by: "TERMINATED".to_owned(),
             });
+            // Its way in said it stopped before, so its link coming up
+            // is what clears that.
+            let said = facts::Machine {
+                worker,
+                ..tern.clone()
+            };
+            skiff.put_machine(&said).expect("said stopped");
             says(
                 &mut far_writing,
                 &[
@@ -11536,7 +11544,7 @@ mod tests {
                 store
                     .machines()
                     .iter()
-                    .any(|machine| machine.name == "tern")
+                    .any(|machine| machine.name == "tern" && machine.state == Readiness::Ready)
             })
             .await;
             let kept = skiff

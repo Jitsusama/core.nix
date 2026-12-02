@@ -3542,18 +3542,34 @@ pub(crate) mod tests {
     fn work_never_goes_to_a_machine_said_stopped() {
         let mut tern = machine("tern", "linux", 12, &["home"]);
         tern.state = Readiness::Stopped;
+        tern.stopped = Some(crate::facts::Stopped {
+            since: 1_796_180_000,
+            said: 1_796_180_000,
+            by: "TERMINATED".to_owned(),
+        });
         let realm = [tern];
-        let work = needing(Vec::new());
-        let Placement::Refused { misses } = place(&work, &realm) else {
-            panic!("work isn't placed on a stopped machine")
+        // Work that may wait waits only for a machine a dial may mend,
+        // which a stopped one isn't.
+        let work = Work {
+            may_wait: true,
+            ..needing(Vec::new())
         };
+        let Placement::Refused { misses } = place(&work, &realm) else {
+            panic!("work isn't placed on a stopped machine, nor waits for one")
+        };
+        let since = jiff::Timestamp::from_second(1_796_180_000).expect("a time");
         assert_eq!(
             misses,
             [Miss {
                 machine: "tern".to_owned(),
-                because: vec![Because::Unreachable],
+                because: vec![Because::Stopped(Some(since))],
             }],
-            "no link reaches a stopped machine, as none reaches one out of reach"
+            "no link reaches a stopped machine, and it is said stopped, since when"
+        );
+        assert_eq!(
+            said(&misses),
+            format!("tern is stopped, since {since}"),
+            "in words, rather than as out of reach"
         );
     }
 

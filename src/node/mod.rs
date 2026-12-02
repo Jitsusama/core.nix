@@ -14680,6 +14680,7 @@ mod tests {
             known("tern", Readiness::Unreachable),
             known("kestrel", Readiness::Ready),
             known("osprey", Readiness::Unreachable),
+            known("gull", Readiness::Stopped),
         ];
         let lately = |name: &str| name != "osprey";
         let named = |name: &str| work(vec![Need::Machine(name.to_owned())]);
@@ -14697,6 +14698,11 @@ mod tests {
             redial_awaited(&named("kestrel"), "skiff", &machines, lately),
             None,
             "kestrel is linked, so nothing waits"
+        );
+        assert_eq!(
+            redial_awaited(&named("gull"), "skiff", &machines, lately),
+            None,
+            "gull is stopped, which no dial mends, so nothing waits"
         );
         assert_eq!(
             redial_awaited(&work(Vec::new()), "skiff", &machines, lately),
@@ -14792,7 +14798,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_waiting_for_a_link_ends_once_its_machine_is_back_or_gone() {
+    fn a_start_waiting_for_a_link_ends_once_its_machine_is_back_gone_or_stopped() {
         let known = |name: &str, state| facts::Machine {
             state,
             ..facts::measure(name, &facts::Sources::nowhere())
@@ -14800,7 +14806,13 @@ mod tests {
         let machines = [
             known("tern", Readiness::Unreachable),
             known("kestrel", Readiness::Ready),
+            known("osprey", Readiness::Stopped),
         ];
+        assert_eq!(
+            link_back(&machines, "osprey", false),
+            Back::Stopped,
+            "a machine said stopped meanwhile isn't waited on, since no dial mends a stop"
+        );
         assert_eq!(
             link_back(&machines, "tern", false),
             Back::Unreachable,
@@ -15660,6 +15672,67 @@ mod tests {
             .await
             .expect("named afresh, it is dialled again")
             .expect("the link is kept");
+        keeping.abort();
+    }
+
+    // A machine said stopped that answered its next dial by turning this
+    // one away read stopped still, so its refusal, which wants a look,
+    // was never said.
+    #[tokio::test(start_paused = true)]
+    async fn a_stopped_machine_that_turns_this_one_away_reads_out_of_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let store = Memory::default();
+        let mut wren = fenced("wren", &["remote"]);
+        wren.declared = Some(crate::declared::Declared::default());
+        wren.state = Readiness::Stopped;
+        wren.stopped = Some(facts::Stopped {
+            since: 1_796_180_000,
+            said: 1_796_180_000,
+            by: "wren is TERMINATED".to_owned(),
+        });
+        store.put_machine(&wren).expect("wren is kept");
+        let kept = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|one| one.name == "wren")
+                .expect("wren stays among the machines")
+        };
+        let (_naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(Saying {
+                named: true,
+                said: refused::Said::TurnedAway(
+                    "someone@wren: Permission denied (publickey).".to_owned(),
+                ),
+                ..Saying::gone(dialled, false)
+            }),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        tokio::time::timeout(PATIENCE, async {
+            while kept(&store).state == Readiness::Stopped {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("a machine that turns this one away isn't stopped");
+        let said = kept(&store);
+        assert_eq!(
+            (said.state, said.stopped),
+            (Readiness::Unreachable, None),
+            "it reads out of reach, so its refusal is said as any other's is"
+        );
         keeping.abort();
     }
 
@@ -16752,33 +16825,48 @@ esac
     }
 
     // A machine stopped on purpose was said refused, which the day's read
-    // takes for one broken, and told Joel it was unreachable.
+    // takes for one broken, and told Joel it was unreachable; but one
+    // said stopped before the node began may since be lost.
     #[tokio::test]
     async fn a_machine_said_stopped_is_no_source_refused() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let mut wren = fenced("wren", &["remote"]);
-        wren.state = Readiness::Stopped;
-        wren.stopped = Some(facts::Stopped {
-            since: 1_796_180_000,
-            by: "wren is TERMINATED".to_owned(),
-        });
-        store.put_machine(&wren).expect("wren is kept");
+        let stopped_at = |name: &str, said: i64| {
+            let mut one = fenced(name, &["remote"]);
+            one.state = Readiness::Stopped;
+            one.stopped = Some(facts::Stopped {
+                since: 1_796_180_000,
+                said,
+                by: format!("{name} is TERMINATED"),
+            });
+            store.put_machine(&one).expect("it is kept");
+        };
+        stopped_at("wren", 1_796_180_000);
         let (_stop, _node) = alone(&store, "skiff", &socket);
         let (mut client, _) = Speaking::hello(&socket).await;
+        stopped_at("tern", jiff::Timestamp::now().as_second());
         client.ask(json!({"id": 2, "ask": "health"})).await;
         let health = client.next().await;
-        let wrens: Vec<&Value> = health["sources"]
-            .as_array()
-            .expect("its sources")
-            .iter()
-            .filter(|source| source["name"] == "wren")
-            .collect();
+        let source = |name: &str| -> Vec<Value> {
+            health["sources"]
+                .as_array()
+                .expect("its sources")
+                .iter()
+                .filter(|source| source["name"] == name)
+                .cloned()
+                .collect()
+        };
         assert_eq!(
-            wrens,
-            [&json!({"name": "wren", "state": "stopped", "why": "wren is TERMINATED"})],
-            "a start leaves it stopped, and says so in its way in's words: {health}"
+            source("tern"),
+            [json!({"name": "tern", "state": "stopped", "why": "tern is TERMINATED"})],
+            "one said stopped since the start is stopped, in its way in's words: {health}"
+        );
+        let wrens = source("wren");
+        assert_eq!(
+            wrens.iter().map(|one| &one["state"]).collect::<Vec<_>>(),
+            ["refused"],
+            "one said stopped only before the start is out of reach: {health}"
         );
     }
 
@@ -35214,6 +35302,7 @@ esac
         for (name, state) in [
             ("tern", Readiness::Ready),
             ("kestrel", Readiness::Unreachable),
+            ("osprey", Readiness::Stopped),
         ] {
             store
                 .put_machine(&facts::Machine {
@@ -35222,11 +35311,15 @@ esac
                 })
                 .expect("what it said is kept");
         }
-        let released = ["tern", "kestrel", "wren"].map(str::to_owned);
+        let released = ["tern", "kestrel", "osprey", "wren"].map(str::to_owned);
         assert_eq!(
             unreached(released.into(), &store),
-            std::collections::BTreeSet::from(["kestrel".to_owned(), "wren".to_owned()]),
-            "one unreachable or unlisted is let go of; tern, linked, stays"
+            std::collections::BTreeSet::from([
+                "kestrel".to_owned(),
+                "osprey".to_owned(),
+                "wren".to_owned()
+            ]),
+            "one unreachable, stopped or unlisted is let go of; tern, linked, stays"
         );
     }
 
