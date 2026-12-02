@@ -1691,6 +1691,34 @@ mod tests {
         assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
     }
 
+    // #712's round (A): a carry asked since the refusal last changed
+    // passed it over unread yet forgot its error, so a session carried
+    // twice had one bad refusal said again at every judgement.
+    #[test]
+    fn a_refusal_passed_over_unread_is_not_said_again() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let before: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let after = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = |since| {
+            refused(handover, "s-odd", since, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        fs::write(
+            handover.join("s-odd.refused.json"),
+            r#"{"session": "s-since", "why": "a lease", "at": "2026-11-15T16:00:02Z"}"#,
+        )
+        .expect("another's name");
+        for _ in 0..2 {
+            read(before);
+            assert_eq!(read(after), None, "changed before it was asked");
+        }
+        assert_eq!(heard.borrow().len(), 1, "said once: {heard:?}");
+    }
+
     #[test]
     fn each_unreadable_refusal_is_said_once() {
         let unreadable = Unreadable::default();
