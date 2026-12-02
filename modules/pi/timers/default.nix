@@ -195,9 +195,13 @@ in
           "${lib.getExe sweepRoom} /proc/pressure /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
         ];
-        # Level with agents' own commands for the disk, each a unit at
-        # systemd's weight of 100 in the same slice, rather than below
-        # them: the trees a sweep takes are what a full disk waits on. At
+        # Level for the disk with each unit an agent starts beside it in
+        # jobs-work.slice, at systemd's weight of 100, rather than below
+        # them. A quest's commands sit in tier slices beside it too, each
+        # half the one before from 320 (modules/slices/tiers.nix), so it
+        # outweighs the later tiers: the trees a sweep takes are what
+        # every tier's work waits on once the disk fills, and its read
+        # cap below keeps it from taking the disk from them. At
         # a weight of 1, on 2 December, io.cost held its git children so
         # that the unit stalled on the disk 44% of the time, about 9 s a
         # tree judged, while each read only about 5 MB; raised to 100 in
