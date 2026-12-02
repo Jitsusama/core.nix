@@ -2704,11 +2704,17 @@ fn not_held(dir: &Path, id: &str) -> io::Error {
             ended.how(),
             ended.at,
         ),
+        // One line, as every line said is, each of its words quoted.
         Ok(Some(ended)) => format!(
-            "nothing is held as {id}: it {} at {}, its last words:\n  {}",
+            "nothing is held as {id}: it {} at {}, its last words: {}",
             ended.how(),
             ended.at,
-            ended.tail.join("\n  "),
+            ended
+                .tail
+                .iter()
+                .map(|line| format!("{line:?}"))
+                .collect::<Vec<_>>()
+                .join(", "),
         ),
     };
     io::Error::new(io::ErrorKind::NotFound, said)

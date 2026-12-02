@@ -52,7 +52,7 @@ fn a_hold_that_ended_says_how_and_what_it_showed_last() {
         assert_eq!(ran.status.code(), Some(1), "{asked:?} fails: {stderr}");
         assert!(
             stderr.contains("nothing is held as gone1: it exited 127 at 2026-12-01T19:00:01Z")
-                && stderr.contains("\n  starting\n  sh: pi: command not found"),
+                && stderr.contains(r#"its last words: "starting", "sh: pi: command not found""#),
             "{asked:?} says how it ended and its last words: {stderr}"
         );
     }
