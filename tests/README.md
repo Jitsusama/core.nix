@@ -19,6 +19,8 @@ The rest of the tests sit beside the code they prove, in `src/`.
   not to
 - `declared.rs`: a node given `--declared` saying its machine as that
   file declares, never as the account's own declaration says
+- `ended.rs`: `holds <id>` and its `attach` asked of a hold that ended,
+  saying how and the last its program showed
 - `forages.rs`: the node's forage records made for ten thousand cells
   within 64 MB, what was read for them included, in time that grows
   with the cells; short of the 30 MB target while each record carries

@@ -4896,4 +4896,48 @@ mod tests {
             "a kill is said with its signal: {entry:?}"
         );
     }
+
+    // A hold that dies as it starts, as one whose launcher can't find its
+    // program does, said only "nothing is held" to whoever asked after it
+    // (1 December, a strict start on a room ending 127 at once).
+    #[tokio::test]
+    async fn a_hold_that_ends_keeps_how_and_the_last_its_program_showed() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        let script = "echo starting; echo 'sh: pi: not found' >&2; exit 127";
+        let command = ["sh", "-c", script].map(str::to_owned);
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "ends2",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        assert_eq!(said.ok().flatten(), Some(127), "it answers its code");
+        let kept = super::super::outcome::read(&dir, "ends2").expect("how it ended is kept");
+        assert_eq!(
+            (kept.id.as_str(), kept.code, kept.signal, &kept.command[..]),
+            ("ends2", Some(127), None, &command[..]),
+            "its code and program are kept"
+        );
+        assert_eq!(
+            kept.tail,
+            vec!["starting", "sh: pi: not found"],
+            "and the last it showed, its errors among it"
+        );
+        assert!(
+            kept.at.parse::<jiff::Timestamp>().is_ok()
+                && kept.since.parse::<jiff::Timestamp>().is_ok(),
+            "with when it began and ended: {kept:?}"
+        );
+    }
 }

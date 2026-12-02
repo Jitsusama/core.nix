@@ -36,6 +36,8 @@
 //! - [`environment`]: the person's environment as it is now, which each
 //!   start of a held program is given
 //! - [`journal`]: where a holder says how each run of its program ended
+//! - [`outcome`]: how a hold ended, and the last its program showed, kept
+//!   once it is gone as `<id>.ended`
 //! - [`steering`]: the steers a parked program wakes for
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
 //!
@@ -50,6 +52,7 @@ pub mod holder;
 pub mod journal;
 pub mod kept_path;
 pub mod modes;
+pub mod outcome;
 pub mod start;
 pub mod steering;
 pub mod title;
