@@ -293,12 +293,16 @@
       !(someDrawn && faded(part, block.contains(part) ? block : scope)) &&
       !forEarsOnly(part) &&
       !part.closest("[aria-hidden='true']");
-    // A field or a named picture, or a judged box drawn inline, read in lines
-    // of its own but drawn in this one.
-    const kept = [...scope.querySelectorAll(`${company}, ${judged}`)].some((part) => {
+    // A field or a named picture, or a judged box or an inline flex or grid
+    // box drawn inline, read in lines of its own but drawn in this one: such
+    // a box places its words in pieces of their own, yet sits in the line as
+    // one unit.
+    const kept = [...scope.querySelectorAll("*")].some((part) => {
+      const { display } = getComputedStyle(part);
+      const unit = part.matches(judged) || ["inline-flex", "inline-grid"].includes(display);
       const counts = part.matches(company)
         ? named(part)
-        : getComputedStyle(part).display.startsWith("inline-") && part.textContent.trim() !== "";
+        : unit && display.startsWith("inline-") && part.textContent.trim() !== "";
       return (
         counts &&
         !lone.nodes.some((node) => part.contains(node)) &&
