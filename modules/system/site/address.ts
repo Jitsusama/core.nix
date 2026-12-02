@@ -81,6 +81,12 @@ function askedOf(hash: string): string | undefined {
   }
 }
 
+/** The machines drawn apart from those in reach: out of reach, each a row, and stopped, one row. */
+interface Apart {
+  readonly away?: readonly Keyed[];
+  readonly stopped?: readonly Keyed[];
+}
+
 /** Where an address naming `name`, a machine stopped on purpose, lands: the line naming them. */
 function stoppedLanding(name: string): Landing {
   return {
@@ -93,9 +99,8 @@ function stoppedLanding(name: string): Landing {
 
 /**
  * Where the cursor lands for `name`, among `machines` in reach in the order
- * they are drawn, or `away`, those out of reach, each a row of its own, or
- * `stopped`, those stopped on purpose, named together in one row, as the
- * `records` that may name it stand. The name is the node's own, as the
+ * they are drawn, or those drawn `apart`, as the `records` that may name
+ * it stand. The name is the node's own, as the
  * map and the launcher link by, so it finds the machine by its key: one
  * shown alike, by the same plain name or unnamed, is never taken for it.
  * Failing that, the name is taken as a key past its kind, as the home of
@@ -105,8 +110,7 @@ function landingOf(
   machines: readonly Keyed[],
   name: string,
   records: Records,
-  away: readonly Keyed[] = [],
-  stopped: readonly Keyed[] = [],
+  { away = [], stopped = [] }: Apart = {},
 ): Landing {
   const keys = [keyOf("machine", name), `machine:${name}`];
   const known = (each: string) =>

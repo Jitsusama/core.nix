@@ -171,7 +171,8 @@ it("a stopped machine's own looks stay, leading to the line naming it, and colou
 
 it("an address naming a stopped machine lands on the line naming it, saying so", () => {
   const read = system(FIVE);
-  assert.deepEqual(landingOf(reachedOf(read), "kite", "in", awayOf(read), stoppedOf(read)), {
+  const apart = { away: awayOf(read), stopped: stoppedOf(read) };
+  assert.deepEqual(landingOf(reachedOf(read), "kite", "in", apart), {
     row: STOPPED_ROW,
     note: "kite is stopped on purpose, so it is only named here; the map has it.",
   });

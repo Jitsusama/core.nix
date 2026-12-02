@@ -185,11 +185,11 @@ it("the places go to the machines in reach, then those out of reach, then across
 
 it("an address for one out of reach lands on its row there", () => {
   const read = system(FOURTEEN);
-  assert.deepEqual(landingOf(reachedOf(read), "cloud-3", "in", awayOf(read)), {
+  assert.deepEqual(landingOf(reachedOf(read), "cloud-3", "in", { away: awayOf(read) }), {
     row: "machine:cloud-3",
   });
   const fleet = Array.from({ length: 30 }, (_, at) => away(`cloud-${at + 1}`));
-  assert.deepEqual(landingOf([], "cloud-30", "in", fleet), {
+  assert.deepEqual(landingOf([], "cloud-30", "in", { away: fleet }), {
     row: "away:more",
     note: "cloud-30 is out of reach, past the first 24 named here; the map has it.",
   });

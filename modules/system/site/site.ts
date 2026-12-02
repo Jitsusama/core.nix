@@ -283,7 +283,8 @@ function landAsked(read: System, overdue = Date.now() - askedSince >= PATIENCE):
     return;
   }
   const records = recordsOf(read, machineWatch(), overdue);
-  const landing = landingOf(reachedOf(read), asked, records, awayOf(read), stoppedOf(read));
+  const apart = { away: awayOf(read), stopped: stoppedOf(read) };
+  const landing = landingOf(reachedOf(read), asked, records, apart);
   if (landing.waits) {
     return;
   }
