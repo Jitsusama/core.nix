@@ -197,6 +197,26 @@ fn a_questions_only_name_answers_it_only_beside_a_word_of_what_it_asks() {
         Vec::<String>::new(),
         "a word any message holds answered what a question asks"
     );
+    // Nor are the words that frame an ask, whatever it asks.
+    let framed = [
+        (
+            "Can you please look at #7485?",
+            "#7485: please rebase onto main.",
+        ),
+        (
+            "Is #7485 already in, do you think?",
+            "I think #7485 already needs a rebase.",
+        ),
+    ];
+    for (question, said_before) in framed {
+        let framing = heard("80ECO2", 600, "fyi", "aaaa000b", said_before);
+        let m = answered(&said(question), &[framing], "WCJQSG");
+        assert_eq!(
+            m.behind,
+            Vec::<String>::new(),
+            "a word framing the ask answered {question:?}"
+        );
+    }
     // A name's own letters are no word of what is asked, or any message
     // naming it would bring one.
     let gone = heard("9R6RA6", 600, "fyi", "aaaa0008", "fresh4 is gone.");
