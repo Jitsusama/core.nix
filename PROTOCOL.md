@@ -4808,13 +4808,20 @@ a page or its findings. Of a worker named, one a line, in the node's
 node asks for each file in it, as it asks for a gate's, and needs no
 gate to. A file's name is at most 100 letters, digits, dots, dashes
 and underscores, beginning with a letter or a digit, so no folder
-and no hidden name; it holds at most 4 MiB, and a quest's outbox
-takes 64 files at most here, each written as a gate's is, never over
-one already there. With no `outbox-from`, a node takes no outbox and
-says nothing of each; a worker it doesn't name is refused, as
-`unnamed`, and a file past the outbox's count as `many`. A file taken
-stays beside the quest's record, never in it, for a session here to
-read and pass on.
+and no hidden name; it holds at most 4 MiB. Each lands in
+`outbox.from-<worker>/` in the quest's scratch here, a folder never
+shared on, whose worker's name is as plain as a file's. It is
+written 0600 by a hidden name, then renamed over the copy the worker
+sent before, and asked for again only once the worker's copy changes.
+A quest's outbox takes 64 files at most here: past it no new file is
+asked for, though a new copy of one held is, and a hidden name left
+over an hour by a killed node is taken away. With no `outbox-from`,
+or one naming nobody, a node takes no outbox and says nothing of
+each; one that won't read takes none and says so once. A worker it
+doesn't name is refused, as `unnamed`, a file past the count as
+`many`, and a file pushed unasked as `unasked`, each said once a
+file. A file taken stays beside the quest's record, never in it, for
+a session here to read and pass on.
 
 ### A Hosted Session's Spawner
 

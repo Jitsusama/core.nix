@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -573,6 +573,14 @@ pub struct Exchange {
     /// The gates' files asked of the worker and not yet taken, by quest
     /// and file.
     gate_wanted: BTreeSet<(String, String)>,
+    /// What this end said of the outbox, each once: an outbox file's
+    /// refusal, by quest, file and why, and the list unread (by no
+    /// quest), so a worker holding its files says nothing again at every
+    /// look.
+    outbox_said: BTreeSet<(String, String, String)>,
+    /// The hash of each outbox file taken here, by quest and file, so a
+    /// copy held is asked for again only once the worker's changes.
+    outbox_hashes: BTreeMap<(String, String), String>,
 }
 
 /// A shared quest's README, as its ledger keys it.
@@ -744,6 +752,8 @@ impl Exchange {
             passed_over: BTreeSet::new(),
             gates: None,
             gate_wanted: BTreeSet::new(),
+            outbox_said: BTreeSet::new(),
+            outbox_hashes: BTreeMap::new(),
         }
     }
 
@@ -888,17 +898,27 @@ impl Exchange {
     /// outbox file not here yet, while the node's outbox list does.
     fn gates_wanted(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let mut wants = Vec::new();
+        // The outbox files this end holds of `id`, and asks for now.
+        let mut outbox_held = None;
         for (key, state) in files {
-            let Ok(file) = gate::sent(key) else {
+            let Ok(file) = gate::sent_by(key, &self.other) else {
                 continue;
             };
             let asked = (id.to_owned(), key.clone());
-            if state.hash.is_none() || self.gate_wanted.contains(&asked) {
+            let Some(hash) = state.hash.as_deref() else {
+                continue;
+            };
+            if self.gate_wanted.contains(&asked) {
                 continue;
             }
-            // One here already is never asked for, so never written over.
+            if file.outbox && !self.outbox_listed() {
+                continue;
+            }
             let here = self.places.scratch.join(id).join(file.within());
-            if fs::symlink_metadata(here).is_ok() {
+            let held = fs::symlink_metadata(&here).is_ok();
+            // A gate's file here already is never asked for, so never
+            // written over; an outbox's only once the worker's copy moves.
+            if held && (!file.outbox || self.outbox_holds(&asked, &here, hash)) {
                 continue;
             }
             match self.sends(&file) {
@@ -906,9 +926,23 @@ impl Exchange {
                 // Taking none of the kind, this end says nothing of each.
                 Err(None) => continue,
                 Err(Some(why)) => {
-                    self.gate_refused(id, key, why);
+                    if file.outbox {
+                        self.outbox_refused(id, key, &why);
+                    } else {
+                        self.gate_refused(id, key, why);
+                    }
                     continue;
                 }
+            }
+            if file.outbox && !held {
+                let landing = here.parent().map(Path::to_path_buf).unwrap_or_default();
+                let count = outbox_held.get_or_insert_with(|| outbox_count(&landing));
+                // Past its most, no new file crosses only to be refused.
+                if *count >= gate::outbox::MOST {
+                    self.outbox_refused(id, key, &Refused::Many);
+                    continue;
+                }
+                *count += 1;
             }
             self.gate_wanted.insert(asked);
             wants.push(Say::Want {
@@ -946,6 +980,49 @@ impl Exchange {
     /// machine's gates name it, an outbox's while the node's outbox list
     /// does. Refused, why, or nothing where this end takes none of its
     /// kind from any worker.
+    /// Whether the node's outbox list reads, saying once where it won't,
+    /// so no outbox is taken while its list can't be read.
+    fn outbox_listed(&mut self) -> bool {
+        let Err(why) = gate::outbox::lists(&self.places.state, &self.other) else {
+            return true;
+        };
+        let once = (String::new(), String::new(), why.clone());
+        if self.outbox_said.insert(once) {
+            said!(
+                "outbox: takes nothing from {}, a worker, since {} won't read: {why}",
+                self.other,
+                gate::outbox::FROM
+            );
+        }
+        false
+    }
+
+    /// Whether the outbox file `asked` held `here` is the worker's copy
+    /// of `hash` already, read once from the disk where this end hasn't
+    /// taken it since it started.
+    fn outbox_holds(&mut self, asked: &(String, String), here: &Path, hash: &str) -> bool {
+        if !self.outbox_hashes.contains_key(asked) {
+            let Ok(body) = fs::read(here) else {
+                return false;
+            };
+            self.outbox_hashes
+                .insert(asked.clone(), content(&body).hash);
+        }
+        self.outbox_hashes
+            .get(asked)
+            .is_some_and(|held| held == hash)
+    }
+
+    /// Says once why the outbox file `key` of quest `id` isn't taken from
+    /// the worker, and lets its ask go.
+    fn outbox_refused(&mut self, id: &str, key: &str, why: &Refused) {
+        self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
+        let once = (id.to_owned(), key.to_owned(), why.to_string());
+        if self.outbox_said.insert(once) {
+            said!("{}", gate_refusal(key, id, &self.other, &why.to_string()));
+        }
+    }
+
     fn sends(&self, file: &gate::GateFile) -> Result<(), Option<Refused>> {
         let (listed, unlisted) = if file.outbox {
             (
@@ -1030,9 +1107,13 @@ impl Exchange {
             self.gate_refused(id, key, Refused::Hash);
             return;
         }
-        match gate::take(&self.places.scratch, id, key, body) {
+        match gate::take_from(&self.places.scratch, id, key, &self.other, body) {
             Ok(_) => {
                 self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
+                if gate::kind(key) == "outbox" {
+                    self.outbox_hashes
+                        .insert((id.to_owned(), key.to_owned()), hash.to_owned());
+                }
                 said!(
                     "{}: took {key} of {id} from {}, a worker",
                     gate::kind(key),
@@ -1046,6 +1127,10 @@ impl Exchange {
     /// Says why the gate's file `key` of quest `id` isn't taken from the
     /// worker, and lets its ask go.
     fn gate_refused(&mut self, id: &str, key: &str, why: Refused) {
+        if gate::kind(key) == "outbox" {
+            self.outbox_refused(id, key, &why);
+            return;
+        }
         self.gate_wanted.remove(&(id.to_owned(), key.to_owned()));
         said!("{}", gate_refusal(key, id, &self.other, &why.to_string()));
     }
@@ -2903,6 +2988,17 @@ fn untaken_quest(other: &str, id: &str, given: &str) -> String {
 /// The line saying the gate's file `key` of quest `id` from `other`, a
 /// worker, isn't taken, for `why`, which may quote them, all escaped as
 /// in [`untaken_quest`].
+/// How many files the outbox's folder `landing` holds, but a writing's
+/// hidden ones; none where it isn't made yet.
+fn outbox_count(landing: &Path) -> usize {
+    fs::read_dir(landing).map_or(0, |entries| {
+        entries
+            .filter_map(Result::ok)
+            .filter(|entry| !entry.file_name().as_encoded_bytes().starts_with(b"."))
+            .count()
+    })
+}
+
 fn gate_refusal(key: &str, id: &str, other: &str, why: &str) -> String {
     let kind = gate::kind(key);
     crate::declared::controls_escaped(&format!(

@@ -8,6 +8,7 @@
 //! the same words ([`super::Refused`]).
 
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use super::{GateFile, Refused};
@@ -40,15 +41,7 @@ pub(super) const KEYED: &str = "scratch/handover/outbox/";
 ///
 /// When `name` is any other.
 pub fn sent(name: &str) -> Result<GateFile, Refused> {
-    let plain = name.len() <= LONGEST
-        && name
-            .bytes()
-            .next()
-            .is_some_and(|first| first.is_ascii_alphanumeric())
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'));
-    if !plain {
+    if !plain(name) {
         return Err(Refused::Name);
     }
     Ok(GateFile {
@@ -69,8 +62,27 @@ pub fn sent(name: &str) -> Result<GateFile, Refused> {
 ///
 /// When `worker` is no plain name.
 pub fn landing(worker: &str) -> Result<String, Refused> {
-    let _ = worker;
-    Ok(KEYED["scratch/".len()..].trim_end_matches('/').to_owned())
+    if !plain(worker) {
+        return Err(Refused::Name);
+    }
+    // A `.from-` folder is never shared on (`may_name`), so what a worker
+    // sends goes no further than the machine that gave it the quest.
+    Ok(format!("outbox.from-{worker}"))
+}
+
+/// Whether `name` is plain: at most [`LONGEST`] letters, digits, dots,
+/// dashes and underscores, beginning with a letter or a digit, so it is
+/// hidden from no listing, never a folder and never a writing's hidden
+/// name.
+fn plain(name: &str) -> bool {
+    name.len() <= LONGEST
+        && name
+            .bytes()
+            .next()
+            .is_some_and(|first| first.is_ascii_alphanumeric())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
 }
 
 /// Whether the node whose state folder is `state` takes `worker`'s
@@ -81,10 +93,16 @@ pub fn landing(worker: &str) -> Result<String, Refused> {
 ///
 /// When the list is there but can't be read.
 pub fn lists(state: &Path, worker: &str) -> Result<Option<bool>, String> {
-    let Ok(names) = fs::read_to_string(state.join(FROM)) else {
+    let names = match fs::read_to_string(state.join(FROM)) {
+        Ok(names) => names,
+        Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(why) => return Err(format!("{FROM} won't read: {why}")),
+    };
+    let mut named = names.lines().map(str::trim).filter(|name| !name.is_empty());
+    let Some(first) = named.next() else {
         return Ok(None);
     };
-    Ok(Some(names.lines().any(|name| name.trim() == worker)))
+    Ok(Some(first == worker || named.any(|name| name == worker)))
 }
 
 #[cfg(test)]
