@@ -33,7 +33,19 @@ let
   # The door nix-offload opens for agents' builds, where the machine lends
   # builders (modules/nix-offload/nixos.nix), or null. Twice on
   # 30 November an agent's build ran on this machine, at load 64 to 80.
-  agentsDoor = osConfig.jitsusama.nix-offload.agentsDoor or null;
+  # The door opens to nix-offload's own account alone, and as an untrusted
+  # caller's, so it takes back what a builder built only signed: another
+  # account, or builders that sign with no key, keep the daemon.
+  offload = osConfig.jitsusama.nix-offload or { };
+  agentsDoor =
+    if
+      (offload.agentsDoor or null) != null
+      && offload.account == config.home.username
+      && offload.builderKeys != [ ]
+    then
+      offload.agentsDoor
+    else
+      null;
 
   launch = import ./host-launch.nix { inherit lib; };
   inherit (launch) kinds loadsCode stopSeconds;
@@ -248,11 +260,14 @@ let
           );
         }
         // lib.optionalAttrs (agentsDoor != null) {
-          # A conversation's Nix, and its commands', goes through the
+          # A host conversation's Nix, and its commands', goes through the
           # agents' door, which names the lent builders for any build, so
-          # what an agent builds goes to one while one has room. It runs
-          # here as before while none is lent or all are full. A fenced
-          # command is handed the sandboxes' door in its place.
+          # what an agent builds goes to one while one has room. It builds
+          # here while none is lent or all are full, but fails while the
+          # door itself is down, as a fenced command's Nix does at its own
+          # door. The fence hands a fenced command that door in this one's
+          # place. A session a window holds isn't a host's and keeps the
+          # daemon.
           NIX_REMOTE = "unix://${agentsDoor}";
         }
       ) own
