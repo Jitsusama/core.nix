@@ -233,16 +233,7 @@ pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, F
     let run = |runs: &[String]| Answer::Run(runs.iter().chain(&passed).cloned().collect());
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let noun = match words.as_slice() {
-        // A reader that asked for the record bare, as one did before it
-        // moved to `status`, is told where it is, never handed help to
-        // parse as JSON.
-        [] if context.format().is_json() => {
-            return Err(
-                Failure::new(Exit::Usage, "omni says the system's record under a command")
-                    .try_this(format!("omni {STATUS} --json")),
-            );
-        }
-        [] => return Ok(Answer::Say(listed(help, context)?)),
+        [] => return said(help, context, format!("omni {STATUS} --json")),
         [status] if *status == STATUS => return Ok(run(&table.system)),
         [one] => match table.part(one) {
             Some(part) => part.noun(&part.name),
@@ -251,9 +242,10 @@ pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, F
         [part, noun] => table.part(part).and_then(|part| part.noun(noun)),
         _ => None,
     };
+    let line = words.join(" ");
     let Some(noun) = noun else {
         return if words.len() == 1 {
-            Ok(Answer::Say(listed(help, context)?))
+            said(help, context, format!("omni {line} --help"))
         } else {
             Err(
                 Failure::new(Exit::Bug, "omni reached a line it has no route for")
@@ -261,10 +253,28 @@ pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, F
             )
         };
     };
-    match bare_runs(noun) {
-        Some(runs) => Ok(run(runs)),
-        None => Ok(Answer::Say(listed(help, context)?)),
+    if let Some(runs) = bare_runs(noun) {
+        return Ok(run(runs));
     }
+    let answers = noun.action("list").or_else(|| noun.action("show"));
+    let hint = answers.map_or_else(
+        || format!("omni {line} --help"),
+        |action| format!("omni {line} {} --json", action.name),
+    );
+    said(help, context, hint)
+}
+
+/// The help the words name, or, where the reader asked for JSON, a refusal
+/// naming `hint`, the line that answers it: a reader that asked for a
+/// record bare, as one did before bare lines said help, is told where the
+/// record is, never handed help to parse as JSON.
+fn said(help: &Help, context: &Context, hint: String) -> Result<Answer, Failure> {
+    if context.format().is_json() {
+        return Err(
+            Failure::new(Exit::Usage, "omni says a record only under an action").try_this(hint),
+        );
+    }
+    Ok(Answer::Say(listed(help, context)?))
 }
 
 /// The whole help of what the words name, as a part typed alone shows it:

@@ -156,9 +156,15 @@ fn bare_omni_says_its_help_listing_status_first() {
     let Ok(Answer::Say(said)) = answered("") else {
         panic!("bare omni said no help");
     };
-    let status = said.find("status").expect("bare omni lists no status");
-    let solum = said.find("solum").expect("bare omni lists no solum");
-    assert!(status < solum, "status isn't listed first: {said}");
+    // The commands follow their label, after the examples, which name
+    // status too.
+    let (_, commands) = said
+        .split_once("\nCOMMANDS\n")
+        .unwrap_or_else(|| panic!("bare omni lists no commands: {said}"));
+    assert!(
+        commands.trim_start().starts_with("status "),
+        "status isn't the first command: {said}"
+    );
 }
 
 #[test]
@@ -174,6 +180,21 @@ fn bare_omni_asked_for_json_points_at_status() {
 }
 
 #[test]
+fn a_part_or_noun_alone_asked_for_json_points_at_what_answers_it() {
+    for (line, hint) in [
+        ("disk --json", "omni disk show --json"),
+        ("cells --json", "omni cell list --json"),
+        ("radix --json", "omni radix --help"),
+    ] {
+        let refused = answered(line);
+        assert!(
+            matches!(&refused, Err((Exit::Usage, said)) if said.contains(hint)),
+            "{line} wasn't pointed at {hint}: {refused:?}"
+        );
+    }
+}
+
+#[test]
 fn omni_status_runs_system_status_and_passes_on_the_answers_form() {
     assert_eq!(answered("status"), Ok(Answer::Run(words("system status"))));
     assert_eq!(
@@ -184,11 +205,17 @@ fn omni_status_runs_system_status_and_passes_on_the_answers_form() {
 
 #[test]
 fn a_noun_alone_says_its_actions_unless_it_runs_whole() {
-    for line in ["cells", "mycelium cell", "disk", "vita"] {
+    // Each says the noun's own help, titled with its path, never omni's.
+    for (line, title) in [
+        ("cells", "omni cell "),
+        ("mycelium cell", "omni mycelium cell "),
+        ("disk", "omni disk "),
+        ("vita", "omni vita "),
+    ] {
         let said = answered(line);
         assert!(
-            matches!(&said, Ok(Answer::Say(help)) if help.contains("list") || help.contains("show")),
-            "{line} alone didn't say its actions: {said:?}"
+            matches!(&said, Ok(Answer::Say(help)) if help.starts_with(title)),
+            "{line} alone didn't say its own help: {said:?}"
         );
     }
     assert_eq!(answered("eero"), Ok(Answer::Run(words("eero"))));
