@@ -148,7 +148,11 @@ fn a_noun_a_part_held_before_still_runs_through_it() {
     for line in ["solum key list", "solum keys list"] {
         assert_eq!(planned(line), runs("passwords keys", "list"), "{line}");
     }
-    assert_eq!(planned("arboretum lan show"), Plan::Kit, "held only by solum");
+    assert_eq!(
+        planned("arboretum lan show"),
+        Plan::Kit,
+        "held only by solum"
+    );
 }
 
 #[test]

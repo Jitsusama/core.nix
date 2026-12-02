@@ -104,7 +104,10 @@ impl Table {
                 .filter(|other| other.name != part.name)
                 .any(|other| other.nouns.iter().any(|noun| noun.name == *word));
             if !elsewhere {
-                return Err(format!("{} had {word}, which no other part holds", part.name));
+                return Err(format!(
+                    "{} had {word}, which no other part holds",
+                    part.name
+                ));
             }
         }
         Ok(())
@@ -290,8 +293,9 @@ fn action(value: &Value, noun: &str) -> Result<Action, String> {
 fn words(value: &Value, key: &str, whose: &str) -> Result<Vec<String>, String> {
     match &value[key] {
         Value::Null => Ok(Vec::new()),
-        words => runs(words, whose)
-            .map_err(|_| format!("{whose}'s {key} holds an empty word or none")),
+        words => {
+            runs(words, whose).map_err(|_| format!("{whose}'s {key} holds an empty word or none"))
+        }
     }
 }
 

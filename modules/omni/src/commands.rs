@@ -84,7 +84,7 @@ fn part_help(table: &Table, part: &Part) -> Help {
     let mut help = Help::new(&part.name, &part.about).group();
     if let Some(own) = part.noun(&part.name) {
         for action in &own.actions {
-            help = with_action(help, &way, action, own.unsaid);
+            help = with_action(help, &way, action);
         }
         // Reached as `omni vita vita` too, as any noun is through its part.
         help = with_noun(help, &way, own, false);
@@ -110,14 +110,11 @@ fn with_noun(parent: Help, way: &str, noun: &Noun, listed: bool) -> Help {
 }
 
 /// `parent` holding an action's help, listed, and an unlisted copy by each
-/// word it went by before; each saying no word back where `unsaid`, as its
-/// noun says none, since the words after a mistyped action are the
-/// command's.
-fn with_action(parent: Help, way: &str, action: &Action, unsaid: bool) -> Help {
-    let said = |help: Help| if unsaid { help.words_unsaid() } else { help };
-    let mut parent = parent.subcommand(said(action_help(way, action, &action.name)));
+/// word it went by before.
+fn with_action(parent: Help, way: &str, action: &Action) -> Help {
+    let mut parent = parent.subcommand(action_help(way, action, &action.name));
     for old in &action.was {
-        parent = parent.subcommand(said(action_help(way, action, old)).unlisted());
+        parent = parent.subcommand(action_help(way, action, old).unlisted());
     }
     parent
 }
@@ -155,7 +152,7 @@ fn noun_help(noun: &Noun, way: &str, word: &str) -> Help {
     }
     help = help.group();
     for action in &noun.actions {
-        help = with_action(help, &typed, action, noun.unsaid);
+        help = with_action(help, &typed, action);
     }
     help
 }

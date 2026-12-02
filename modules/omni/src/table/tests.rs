@@ -214,8 +214,7 @@ fn a_noun_a_part_held_before_is_another_parts() {
             &format!(r#""name": "vita", "about": "how it lives", "had": [{words}],"#),
         )
     };
-    let table =
-        Table::read(&had(r#""disk""#)).unwrap_or_else(|why| panic!("refused: {why}"));
+    let table = Table::read(&had(r#""disk""#)).unwrap_or_else(|why| panic!("refused: {why}"));
     assert_eq!(
         table.part("vita").map(|part| part.had.clone()),
         Some(vec!["disk".to_owned()])

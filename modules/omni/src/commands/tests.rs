@@ -261,7 +261,10 @@ fn a_noun_a_part_held_before_answers_under_it_unlisted() {
     let solum = listed(&record("solum"));
     for moved in ["lan", "wifi", "key"] {
         assert!(!solum.contains(&moved.to_owned()), "{moved}: {solum:?}");
-        assert!(listed(&record("radix")).contains(&moved.to_owned()), "{moved}");
+        assert!(
+            listed(&record("radix")).contains(&moved.to_owned()),
+            "{moved}"
+        );
     }
 }
 
@@ -346,7 +349,7 @@ fn a_refused_flag_before_a_word_no_route_answers_goes_unsaid() {
 #[test]
 fn words_past_two_dashes_after_a_mistyped_word_go_unsaid() {
     // They're for the command omni would have run, a reason among them,
-    // so the line put right is the help of what was meant, never them.
+    // so the refusal says none of them back.
     for line in [
         "secret akk -- --item REF --why REASON",
         "cll -- --why REASON",
@@ -388,9 +391,8 @@ fn a_misspelt_part_holding_a_secret_is_put_right_to_its_help() {
     // none of it back and the line put right is mycelium's own help.
     let ending = helped("mycelum session list");
     assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
-    let tried = |said: &str| {
-        said.trim().strip_prefix("try").map(str::trim) == Some("omni mycelium --help")
-    };
+    let tried =
+        |said: &str| said.trim().strip_prefix("try").map(str::trim) == Some("omni mycelium --help");
     assert!(
         ending.stderr.contains("did you mean mycelium?") && ending.stderr.lines().any(tried),
         "{}",
