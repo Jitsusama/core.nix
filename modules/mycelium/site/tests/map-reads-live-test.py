@@ -2874,16 +2874,32 @@ KEY_PAINTED = """async (pace) => {
 # tree are written whole by design, so only the map is watched. A network that unfolds adds its
 # cells' marks to the layer already there (view.js's refoldMarks), while making the map again
 # writes the layer whole with every hub in it, so the hubs say a remake whatever a key unfolds,
-# and the count of elements says how much else a key made.
+# and the count of elements says how much else a key made. Every mark carries its data-key, so
+# each key's puts are counted too, beside the keys the map held when the count began: a fold
+# takes a network's marks out and an unfold puts each of its marks in once, where the map held
+# none, but a mark written again, in place of the old one or beside it, puts in a key the map
+# already held or puts the same key in twice, however few. A gathered group of loose cells is
+# the exception today: its fold takes no marks out (view.js marks its cells within no network),
+# so its unfold writes them again beside the old; the twin gathers none.
 COUNT_MADE = """() => {
   window.made = { elements: 0, hubs: 0 };
+  window.marksHeld = () =>
+    new Set([...document.querySelectorAll("#world [data-key]")].map((mark) => mark.dataset.key));
+  window.marksBefore = window.marksHeld();
+  window.marksIn = new Map();
   const remade = ".hub, g.nodes";
+  const put = (into, key) => into.set(key, (into.get(key) ?? 0) + 1);
+  const keysOf = (node, into) => {
+    if (node.matches("[data-key]")) put(into, node.dataset.key);
+    for (const mark of node.querySelectorAll("[data-key]")) put(into, mark.dataset.key);
+  };
   window.tallyMade = (changes) => {
     for (const change of changes) {
       for (const node of change.addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
         window.made.elements += 1 + node.getElementsByTagName("*").length;
         window.made.hubs += (node.matches(remade) ? 1 : 0) + node.querySelectorAll(remade).length;
+        keysOf(node, window.marksIn);
       }
     }
   };
@@ -2922,8 +2938,13 @@ MADE_SINCE = (
     + SETTLED
     + """)(patience);
   window.tallyMade(window.madeWatch.takeRecords());
-  const made = window.made;
+  const rewritten = [...window.marksIn].filter(
+    ([key, puts]) => puts > 1 || window.marksBefore.has(key),
+  ).length;
+  const made = { ...window.made, rewritten };
   window.made = { elements: 0, hubs: 0 };
+  window.marksBefore = window.marksHeld();
+  window.marksIn = new Map();
   return made;
 }"""
 )
@@ -3037,12 +3058,21 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         assert made[0][1]["elements"] > 0, f"the count saw Return make nothing: {made[0]}"
         for keys, count in made:
             assert count["hubs"] == 0, f"{keys} made the map again, {count} of its {marks}"
+        # A key could also write marks again without making the map again, which the hubs can't
+        # see and no count of elements can tell from a correct unfold: opening a cell centres it,
+        # and a pan may rightly unfold what comes into view. So each key is judged by whether it
+        # put in a mark the map already held, or put one in twice. A key that folded a network and
+        # unfolded it again within its window would read as a rewrite too, failing a map that may
+        # be correct rather than passing one that isn't, and nothing here tells the two apart.
+        for keys, count in made:
+            assert count["rewritten"] == 0, f"{keys} wrote marks again: {count} of its {marks}"
         # Showing the machines lays the map out anew (view.js draws again whole when the
         # machines' showing changes), so the count is seen to catch a remake it is meant to.
         page.keyboard.press("m")
         expect(builders, "m drew no builders").to_have_count(len(BUILDERS), timeout=TWIN_MS)
         remade = page.evaluate(MADE_SINCE, TWIN_MS)
         assert remade["hubs"] > 0, f"the count never saw m make the map again: {remade}"
+        assert remade["rewritten"] > 0, f"the count never saw m write marks again: {remade}"
     finally:
         opened.close()
 
