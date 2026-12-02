@@ -11,7 +11,7 @@ use std::ffi::OsString;
 
 use terminal_kit::{Context, Exit, Failure, Help, tree};
 
-use crate::resolve;
+use crate::resolve::{self, Plan};
 use crate::table::{Action, Noun, Part, Table};
 
 /// What omni is, its help's first line.
@@ -220,9 +220,20 @@ fn bare_runs(noun: &Noun) -> Option<&[String]> {
 
 /// What a line the kit has read asks for: bare `omni`, a part or a noun
 /// alone says its help, `omni status` runs system's, and a noun run whole
-/// runs. A line naming an action never reaches here, since resolve.rs
-/// sends it on.
+/// runs. A line naming an action as typed never reaches here, since
+/// resolve.rs sends it on; one naming it by a word cut short does, spelt
+/// whole by the kit, and goes where resolve.rs would have sent it.
 pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, Failure> {
+    // The kit reads a cut only at a terminal, so `omni cell lis` there is
+    // `omni cell list` by now, with the shared flags it took out given
+    // back first, where resolve.rs passes them on as it would any.
+    let mut read = resolve::shared_passed_on(&context.shared);
+    read.extend(context.args.iter().cloned());
+    match resolve::plan(table, &read) {
+        Plan::Run { words, .. } => return Ok(Answer::Run(words)),
+        Plan::Refuse { flag, .. } => return Err(resolve::refusal(&flag)),
+        Plan::Kit => {}
+    }
     let (flags, words): (Vec<String>, Vec<String>) = context
         .args
         .iter()

@@ -382,11 +382,13 @@ Any word help lists may be cut short while it stays the only listed word
 it begins, as `ip a` is `ip address`. A whole word always wins, listed or
 not, so `show` is never read as a cut of `shows`. A cut that fits several
 is refused, naming each. Only the tree's words are cut, never an option or
-a name. A cut is for a person at a terminal: where stdin isn't one it's
-refused, naming the whole word, so no script or agent comes to depend on a
-cut that a new command can end or a renamed one can move. The line to try
-there spells every cut in it whole, so it's refused for no second one. A
-page spells every word whole too.
+a name, nor the word straight after an option no level takes, which is
+most likely that option's value, so the option is what's refused. A cut is
+for a person at a terminal: where stdin isn't one it's refused, naming the
+whole word, so no script or agent comes to depend on a cut that a new
+command can end or a renamed one can move. The line to try there spells
+every cut in it whole, so it's refused for no second one. A page spells
+every word whole too.
 
 Before:
 

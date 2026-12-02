@@ -428,19 +428,23 @@ fn typed_path(root: &Help, typed: &[String]) -> String {
     }
 }
 
+/// The flag no level knows that the word at `at` comes straight after. A
+/// word there is most likely that flag's value, so the flag is what was
+/// mistyped, and the word is never read as a command cut short.
+fn follows_unknown<'a>(root: &Help, args: &'a [String], at: usize) -> Option<&'a String> {
+    let before = at.checked_sub(1).and_then(|before| args.get(before));
+    before.filter(|flag| {
+        flag.len() > 1 && flag.starts_with('-') && !flag.contains('=') && !knows_flag(root, flag)
+    })
+}
+
 /// What refuses a stray word, which no subcommand of its level answers to
 /// and no argument takes: `typed` is the command's words as far as it,
 /// and `unsaid` whether a mark keeps its words from being said back.
 fn left_over(stray: &Stray<'_>, path: &str, mut typed: Vec<String>, unsaid: bool) -> Failure {
     let (root, here, args, at) = (stray.root, stray.here, stray.args, stray.at);
     let word = stray.word();
-    // A word left over after a flag no level knows is most likely that
-    // flag's value, so the flag is what was mistyped.
-    let before = at.checked_sub(1).and_then(|before| args.get(before));
-    let unknown = before.filter(|flag| {
-        flag.len() > 1 && flag.starts_with('-') && !flag.contains('=') && !knows_flag(root, flag)
-    });
-    let failure = if let Some(flag) = unknown {
+    let failure = if let Some(flag) = follows_unknown(root, args, at) {
         let known = here.every_option();
         let names: Vec<&str> = known
             .iter()
@@ -564,15 +568,19 @@ pub(crate) fn walk_formed<'a>(
             masked,
         };
         // A whole word always wins, so a cut is looked for only where
-        // none answers, and it's read only as a subcommand help lists.
-        // A level that only lists its commands reads them its own way.
+        // none answers, and it's read only as a word help lists, whether
+        // help lists the subcommand or a line the level wrote for it. A
+        // level that only lists its commands reads them its own way, and
+        // a word after a flag no level knows is that flag's to explain.
         let whole = old.or_else(|| here.subs.iter().find(answers));
         let begun = match whole {
-            None if !here.subs.is_empty() => begins(here, word),
+            None if !here.subs.is_empty() && follows_unknown(root, args, at).is_none() => {
+                begins(here, word)
+            }
             _ => Vec::new(),
         };
         let cut = match begun.as_slice() {
-            [only] => here.subs.iter().find(|sub| sub.listed && sub.name == *only),
+            [only] => here.subs.iter().find(|sub| sub.name == *only),
             _ => None,
         };
         if begun.len() > 1 || (cut.is_some() && cuts == Cuts::Refused) {
@@ -1174,6 +1182,67 @@ mod tests {
         assert_eq!(
             failure.what, "no thing command called ",
             "an empty word was read as a cut of the only command"
+        );
+    }
+
+    #[test]
+    fn a_word_help_lists_by_a_line_of_its_own_is_cut_too() {
+        // A command that lists its words itself, grouped its own way,
+        // keeps their help in subcommands help doesn't list a second time.
+        let help = Help::new("omni", "one command for everything")
+            .command("solum", "the ground it all runs on")
+            .subcommand(Help::new("solum", "the ground it all runs on").unlisted())
+            .subcommand(Help::new("soil", "an old word for it").unlisted());
+        assert_eq!(
+            read(&help, "so"),
+            Ok(words("solum")),
+            "a word help lists wasn't cut, or one it doesn't list was counted"
+        );
+        assert_eq!(
+            read(&help, "soi"),
+            Err("no omni command called soi".to_owned()),
+            "an unlisted subcommand was reached by a cut"
+        );
+    }
+
+    #[test]
+    fn a_word_after_a_flag_no_level_knows_is_never_a_cut() {
+        // It's most likely the flag's value, so reading it as a command
+        // would run a line that wasn't asked for.
+        let help = fleet();
+        for cuts in [Cuts::Read, Cuts::Refused] {
+            for line in ["solum machine --frob li", "solum machine --frob s"] {
+                let failure = walk_formed(&help, &words(line), &[], cuts);
+                let failure = failure.expect_err("--frob is no option");
+                assert_eq!(
+                    failure.what, "omni solum machine takes no --frob",
+                    "{line}: the word after the flag was read as a cut"
+                );
+            }
+        }
+        assert_eq!(
+            read(&help, "solum machine --all li"),
+            Ok(words("solum machine --all list")),
+            "a cut after a flag a level knows wasn't read"
+        );
+        assert_eq!(
+            read(&help, "solum machine --frob=1 li"),
+            Ok(words("solum machine --frob=1 list")),
+            "a cut after a flag holding its own value wasn't read"
+        );
+    }
+
+    #[test]
+    fn a_line_spelt_whole_quotes_a_name_as_the_shell_reads_it() {
+        let typed: Vec<String> = ["nodes", "Living Room", "dev"].map(str::to_owned).to_vec();
+        let failure = walk(&eero(), &typed).expect_err("a cut off a terminal");
+        assert_eq!(
+            (failure.what.as_str(), failure.then.as_deref()),
+            (
+                "dev is short for devices",
+                Some("eero nodes 'Living Room' devices")
+            ),
+            "the name lost its quotes in the line to try"
         );
     }
 

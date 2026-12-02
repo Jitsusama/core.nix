@@ -25,21 +25,21 @@ fn typed(line: &str) -> Vec<OsString> {
     words(line).into_iter().map(OsString::from).collect()
 }
 
-/// What omni's body answers a line the kit has read.
+/// What omni's body answers a line the kit has read, typed by a script.
 fn answered(line: &str) -> Result<Answer, (Exit, String)> {
+    answered_in(line, &Environment::of([false; 3], &[]))
+}
+
+/// What omni's body answers a line the kit has read, typed where
+/// `environment` says.
+fn answered_in(line: &str, environment: &Environment) -> Result<Answer, (Exit, String)> {
     let table = core();
     let help = help_for(&table, &typed(line));
     let mut seen = None;
-    let ending = run(
-        &help,
-        "1.0",
-        &Environment::of([false; 3], &[]),
-        words(line),
-        |context| {
-            seen = Some(answer(&table, &help, context)?);
-            Ok(())
-        },
-    );
+    let ending = run(&help, "1.0", environment, words(line), |context| {
+        seen = Some(answer(&table, &help, context)?);
+        Ok(())
+    });
     seen.ok_or((ending.exit, ending.stderr))
 }
 
@@ -145,6 +145,37 @@ fn a_word_that_isnt_one_of_a_nouns_actions_is_refused_with_the_nearest() {
         "no nearest action: {}",
         ending.stderr
     );
+}
+
+#[test]
+fn a_word_cut_short_at_a_terminal_runs_what_the_whole_word_runs() {
+    // The kit spells a cut whole, so the line reaches omni's body naming
+    // an action resolve.rs would have sent on had it been typed whole.
+    // Without the plan made again there, the body had no route for it.
+    let terminal = Environment::of([true, false, false], &[]);
+    for (line, runs) in [
+        ("cell lis", "mycelium cells"),
+        ("so ma li", "mycelium machines"),
+        ("solum machine li --all", "mycelium machines --all"),
+        ("cell lis --json", "mycelium cells --format json"),
+        ("cell lis -- --help", "mycelium cells --help"),
+    ] {
+        assert_eq!(
+            answered_in(line, &terminal),
+            Ok(Answer::Run(words(runs))),
+            "{line}"
+        );
+    }
+    let (exit, said) = answered_in("-n cell lis", &terminal).expect_err("-n is refused");
+    assert_eq!(exit, Exit::Usage);
+    assert!(
+        said.contains("omni won't take -n before the action"),
+        "a flag omni won't pass on reached the command after a cut: {said}"
+    );
+    let (exit, said) = answered("cell lis").expect_err("a cut typed by a script");
+    assert_eq!(exit, Exit::Usage);
+    assert!(said.contains("lis is short for list"), "{said}");
+    assert!(said.contains("try  omni cell list"), "{said}");
 }
 
 #[test]
