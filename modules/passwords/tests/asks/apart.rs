@@ -160,7 +160,9 @@ fn no_yes_stands_for_an_ask_from_another_machine() {
         "the yes ran nothing"
     );
     // It covers no ask from another machine, though the item and the
-    // command are the same and its file names that very tree.
+    // command are the same: such an ask names no tree for a yes to
+    // stand in, and the grants' own tests hold that none would cover
+    // it if it did.
     put_up_from(&running, &tree, there, &argv);
     let row = row_of(&mut running.client(), there);
     assert_eq!(

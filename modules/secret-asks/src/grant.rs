@@ -141,8 +141,12 @@ impl Grants {
     /// Grants what a yes to `ask` from `tree`, its command come to
     /// `program`, covers, from `now`, renewing a grant for the same;
     /// nothing where the tree is in no repository a grant can name, or
-    /// its origin is on no forge the engine names.
+    /// its origin is on no forge the engine names, and never for an ask
+    /// from another machine, whose yes is for that one run.
     pub fn grant(&mut self, ask: &Ask, tree: &Tree, program: &Path, now: i64) -> Option<Grant> {
+        if ask.from.is_some() {
+            return None;
+        }
         let (repository, origin) = pinned(tree)?;
         let id = id_of(&ask.item, &ask.argv, program, &repository, origin);
         self.0.retain(|one| one.id != id);
@@ -161,9 +165,14 @@ impl Grants {
 
     /// The grant covering an ask from `tree` at `now`, its command come
     /// to `program`, if one does. Whether the tree's code is on main is
-    /// the engine's to ask, since only the forge and git can say.
+    /// the engine's to ask, since only the forge and git can say. None
+    /// covers an ask from another machine, whatever tree it is read
+    /// with: a yes given to work here is none for words sent from there.
     #[must_use]
     pub fn covering(&self, ask: &Ask, tree: &Tree, program: &Path, now: i64) -> Option<&Grant> {
+        if ask.from.is_some() {
+            return None;
+        }
         let (repository, origin) = pinned(tree)?;
         self.0
             .iter()
@@ -314,6 +323,25 @@ mod tests {
                 .is_none(),
             "a grant outlasted its week"
         );
+    }
+
+    #[test]
+    fn a_grant_neither_covers_nor_comes_of_an_ask_from_another_machine() {
+        let far = Ask {
+            from: Some("room-8".to_owned()),
+            ..ask(ITEM, PUBLISH)
+        };
+        let here = worktree_of("/src/a/.git");
+        assert!(
+            granted().covering(&far, &here, npm(), 0).is_none(),
+            "a yes given here covered the same ask from another machine"
+        );
+        let mut grants = Grants::default();
+        assert!(
+            grants.grant(&far, &here, npm(), 0).is_none(),
+            "a yes to an ask from another machine made a grant"
+        );
+        assert_eq!(grants.iter().count(), 0, "a grant was kept all the same");
     }
 
     #[test]

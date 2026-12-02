@@ -245,9 +245,6 @@ impl Engine {
     /// the command comes to, and the tree is in a repository whose
     /// origin a forge it names serves.
     fn lasts(&self, ask: &Ask, tree: &Tree) -> Option<String> {
-        if ask.from.is_some() {
-            return None;
-        }
         self.grants.as_ref()?;
         self.releaser.program(ask)?;
         tree.origin.as_ref()?;
@@ -665,10 +662,9 @@ impl Engine {
         one.state = State::Releasing;
         one.since_ms = self.now();
         let ask = one.ask.clone();
+        // An ask from another machine makes no grant: the grants refuse
+        // one, and its tree pins none.
         let granted = match (self.releaser.program(&ask), self.grants()) {
-            // An ask from another machine makes no grant, said here as
-            // well as by its tree, which pins none.
-            _ if ask.from.is_some() => false,
             (Some(program), Some(mut grants)) => {
                 grants.grant(&ask, &tree, &program, self.now()).is_some()
             }

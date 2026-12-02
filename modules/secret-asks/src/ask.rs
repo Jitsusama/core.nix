@@ -166,17 +166,19 @@ impl Ask {
     }
 
     /// The ask as its file says it; one asked here says no `from`, as
-    /// every ask did before one could.
+    /// every ask did before one could, and one from another machine
+    /// says no `tree`, as its file must to be read as an ask.
     pub fn said(&self) -> Value {
         let mut said = json!({
             "version": VERSION, "id": self.id, "asked_ms": self.asked_ms,
             "session": self.session,
             "quest": self.quest.as_ref().map(|(id, title)| json!({"id": id, "title": title})),
-            "item": self.item, "why": self.why, "argv": self.argv, "tree": self.tree,
+            "item": self.item, "why": self.why, "argv": self.argv,
             "given": self.given, "minutes": self.minutes,
         });
-        if let Some(machine) = &self.from {
-            said["from"] = json!(machine);
+        match &self.from {
+            Some(machine) => said["from"] = json!(machine),
+            None => said["tree"] = json!(self.tree),
         }
         said
     }
@@ -288,7 +290,7 @@ mod tests {
         let ask = Ask::read(ID, &elsewhere.to_string()).expect("the ask reads");
         assert_eq!(ask.from.as_deref(), Some("room-8.example"));
         assert_eq!(ask.tree, "", "it was given a tree");
-        assert_eq!(ask.said()["from"], "room-8.example");
+        assert_eq!(ask.said(), elsewhere, "it didn't read back as said");
         assert_eq!(ask.place(), "apart, for room-8.example");
         let here = Ask::read(ID, &said().to_string()).expect("the ask reads");
         assert_eq!(here.from, None);
