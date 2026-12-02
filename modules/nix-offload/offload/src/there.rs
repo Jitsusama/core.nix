@@ -3800,7 +3800,11 @@ fn in_one_of_turns(command: &str, at_once: u32) -> String {
 /// with its run. On 2 December a home zone's `nix flake check` under
 /// `timeout` went on past its gate's caller on a lent builder, seen 66
 /// minutes in and holding 16.7 GB. A shell leading no session, as in a
-/// test, and a Mac, which has no /proc, keep to the group.
+/// test, and a Mac, which has no /proc, keep to the group. The watch is in
+/// the session too, so it ends here and the group's `kill -TERM 0` after it
+/// doesn't run, which loses nothing, since the group is in the session. It
+/// asks only while the shell runs: once the shell has gone, its command
+/// ended, and what that command left in the session is left, as before.
 const SESSION_ENDED: &str = "[ \"$(cut -d' ' -f6 /proc/$$/stat 2>/dev/null)\" = \"$$\" ] \
      && pkill -TERM -s $$ 2>/dev/null;";
 
@@ -8549,6 +8553,9 @@ mod tests {
         assert!(cleaned.exists(), "it cleaned up as it ended");
     }
 
+    // A Mac's run keeps to its group, having no /proc to find its session
+    // leader by, so this holds on Linux alone.
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_run_ends_what_left_its_group_once_its_caller_is_gone() {
         // The run leads a session of its own, as sshd starts it, and its
