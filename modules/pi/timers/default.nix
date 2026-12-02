@@ -203,11 +203,12 @@ in
         # so it sits under the first three tiers and over the rest: the
         # trees a sweep takes are what every tier's work waits on once the
         # disk fills, and the cap below bounds its reads. At a weight of
-        # 1, on 2 December, io.cost held its git children so that the
-        # unit stalled on the disk 44% of the time, about 9 s a tree
-        # judged, while each read only about 5 MB, and an idle tree took
-        # about 71 s. Raised to 100 in the same run, it stalled under 5%,
-        # and took idle trees about two a minute.
+        # 1, on 2 December, an idle tree took about 71 s in the 11:00
+        # run, and in the 14:15 run io.cost held its git children so that
+        # the unit stalled on the disk 44% of the time, about 9 s a tree
+        # judged, while each read only about 5 MB. Raised to 100 at 14:26,
+        # in that run, it stalled under 5% and took idle trees about two
+        # a minute.
         # A weight counts only where the disk is shared by weight, by BFQ
         # or io.cost; elsewhere only a cap holds a sweep back, so its
         # reads are capped too: on 27 November a sweep read 107 MB/s,
