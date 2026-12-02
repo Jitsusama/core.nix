@@ -1391,6 +1391,26 @@ mod tests {
             (owned(&["bash", "-c", "pi"]), "another shell"),
             (owned(&["/tmp/pi"]), "pi by a path anyone writes"),
             (guarded, "a sprout whose guard runs more"),
+            (
+                owned(&["env", "PI_SANDBOX=none", "pi"]),
+                "no sandbox at all",
+            ),
+            (
+                owned(&["env", "QUEST_WORKFLOW_ORCHESTRATE=1", "pi"]),
+                "a variable no held spawn sets",
+            ),
+            (
+                owned(&["env", "QUEST_WORKFLOW_FIRST_TEXT= /resume", "pi"]),
+                "a command of pi's behind a space",
+            ),
+            (
+                owned(&["env", "QUEST_WORKFLOW_FIRST_TEXT=   ", "pi"]),
+                "first text of spaces alone",
+            ),
+            (
+                crate::sprout::command(" !pi --session s-gone", None),
+                "a sprout's shell command behind a space",
+            ),
         ] {
             assert!(!opens_a_new_pi(&command), "{why}: {command:?}");
         }

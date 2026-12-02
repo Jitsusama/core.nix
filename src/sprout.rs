@@ -2925,6 +2925,14 @@ pub(crate) mod tests {
             !is_a_sprouts(&command("/reload", None)),
             "first words pi runs"
         );
+        assert!(
+            !is_a_sprouts(&command("  /reload", None)),
+            "first words pi runs, behind spaces"
+        );
+        assert!(
+            !is_a_sprouts(&command("   ", None)),
+            "first words of spaces alone"
+        );
     }
 
     #[test]
