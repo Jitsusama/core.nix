@@ -96,6 +96,11 @@ enum Asked {
     /// kernel names it, on a connection of its own: its words, and at most
     /// a folder within that hold's tree.
     Sprout(sprout::Sprouting),
+    /// The cells of this machine alone, as `mycelium cells` draws them,
+    /// for a process the node holds in a hold here, as the first and only
+    /// ask of a connection of its own. It names nothing, so a read can't
+    /// reach past this machine (ISXEG8, 2 December).
+    Cells(serde_json::Map<String, Value>),
     /// The messages within its reach, on a connection of its own.
     Watch {
         /// The session, present through this process, whose reach it is.
@@ -126,6 +131,12 @@ enum Said {
     Ending,
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
+    /// The cells of this machine: the node's records of the sessions
+    /// here and of this machine, as the daemon interface lists them.
+    Cells {
+        sessions: Vec<Value>,
+        machines: Vec<Value>,
+    },
 }
 
 /// The node's answer to one ask.
@@ -313,6 +324,10 @@ pub(super) async fn serve<S: Store>(
                 });
             let _ = write(&mut writing, &reply).await;
         }
+        Ok(Asked::Cells(named)) => {
+            let reply = cells_here(&shared, pid, &named);
+            let _ = write(&mut writing, &reply).await;
+        }
         Ok(Asked::Send { .. } | Asked::End { .. }) => {
             let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
             let _ = write(&mut writing, &refused).await;
@@ -365,8 +380,8 @@ impl<S: Store> Present<'_, S> {
                             Said::Ending
                         })
                     }
-                    Ok(Asked::Watch { .. }) => {
-                        Err("a watch is asked on a connection of its own".to_owned())
+                    Ok(Asked::Watch { .. } | Asked::Cells(_)) => {
+                        Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
                     Ok(Asked::Sprout(_)) => {
                         Err("a sprout is asked on a connection of its own".to_owned())
@@ -497,6 +512,36 @@ impl<S: Store> Present<'_, S> {
             Err(error) => Err(format!("the store refused {id}: {error}")),
         }
     }
+}
+
+/// The cells of this machine alone, read for process `pid`, which runs
+/// in a hold the node keeps here, its ask naming nothing as `named`. The
+/// log says which hold read them, never what they held.
+fn cells_here<S: Store>(
+    shared: &Shared<S>,
+    pid: i32,
+    named: &serde_json::Map<String, Value>,
+) -> Reply {
+    use crate::daemon::Holds as _;
+    if !named.is_empty() {
+        return Err("a read of the cells names nothing".to_owned());
+    }
+    let held = own::hold_of(&shared.held, pid, &shared.processes)?;
+    let here = |record: &Value, field: &str| record[field].as_str() == Some(&shared.machine);
+    let records = |kind: &str, field: &str| -> Vec<Value> {
+        let kept = shared.records(kind).unwrap_or_default();
+        kept.values()
+            .map(crate::daemon::Record::value)
+            .filter(|record| here(record, field))
+            .collect()
+    };
+    let sessions = records("session", "machine");
+    let machines = records("machine", "name");
+    said!(
+        "the worker's session in {held} read this machine's cells: {} sessions",
+        sessions.len()
+    );
+    Ok(Said::Cells { sessions, machines })
 }
 
 /// The session `presence` is of, and its reach, if it names one.

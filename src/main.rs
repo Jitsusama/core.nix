@@ -2384,7 +2384,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             names,
         } => in_swarm(&socket, &realm, &words, output.json(), names),
         Action::Networks(asked) => networks(&socket, &realm, &asked),
-        Action::Cells(asked) => cells(&socket, &realm, &asked),
+        Action::Cells(asked) => cells(&socket, named.is_some(), &realm, &asked),
         Action::Forage(asked) => forage(&socket, &asked),
         Action::Receptors(ReceptorsAsked {
             act: ReceptorAct::Say(said),
@@ -3724,19 +3724,34 @@ fn worker_socket_for_cells(
     node: &Path,
     worker: Option<std::ffi::OsString>,
 ) -> Option<PathBuf> {
-    let _ = (named, node, worker);
-    None
+    if named || node.exists() {
+        return None;
+    }
+    worker.map(PathBuf::from)
+}
+
+/// The mycelium a read of the cells draws: the node's at `socket`, else
+/// this machine's alone through the worker socket the node named to this
+/// process ([`worker_socket_for_cells`]).
+fn cells_read(socket: &Path, named: bool, realm: &str) -> io::Result<mycelium::networks::Mycelium> {
+    let worker = std::env::var_os(hold::start::WORKER_SOCKET_SAID);
+    match worker_socket_for_cells(named, socket, worker) {
+        Some(worker) => mycelium::networks::read_here(&worker, realm, SWARM_WITHIN),
+        None => mycelium::networks::read(socket, realm, SWARM_WITHIN),
+    }
 }
 
 /// Lists every cell, or says the one `asked` names, a machine as
-/// `machines NAME` says it, or prints each as a JSON line.
-fn cells(socket: &Path, realm: &str, asked: &CellsAsked) -> io::Result<()> {
-    use mycelium::networks::{self, Is};
+/// `machines NAME` says it, or prints each as a JSON line. Where no
+/// node's socket stands and none is `named`, this machine's cells alone
+/// are read through the worker socket ([`cells_read`]).
+fn cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> io::Result<()> {
+    use mycelium::networks::Is;
     if asked.watching.watch {
-        return watched(|| drawn_cells(socket, realm, asked));
+        return watched(|| drawn_cells(socket, named, realm, asked));
     }
     if asked.output.json() {
-        let mycelium = networks::read(socket, realm, SWARM_WITHIN)?;
+        let mycelium = cells_read(socket, named, realm)?;
         let name = asked.words.join(" ");
         if name.is_empty() {
             let cells = mycelium.cells.iter();
@@ -3752,15 +3767,15 @@ fn cells(socket: &Path, realm: &str, asked: &CellsAsked) -> io::Result<()> {
         }
         return print_line(cell);
     }
-    let shown = drawn_cells(socket, realm, asked)?;
+    let shown = drawn_cells(socket, named, realm, asked)?;
     writeln!(io::stdout().lock(), "{shown}")
 }
 
 /// Every cell, or the one `asked` names, as [`mycelium::networks`] draws
 /// them to this terminal now; a machine as `machines NAME` says it.
-fn drawn_cells(socket: &Path, realm: &str, asked: &CellsAsked) -> io::Result<String> {
+fn drawn_cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> io::Result<String> {
     use mycelium::networks::{self, Is};
-    let mycelium = networks::read(socket, realm, SWARM_WITHIN)?;
+    let mycelium = cells_read(socket, named, realm)?;
     let name = asked.words.join(" ");
     if name.is_empty() {
         return Ok(networks::cells(

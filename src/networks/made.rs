@@ -410,8 +410,31 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium
 /// When no node answers there, or it refuses, as it does a process it
 /// holds in no hold.
 pub fn read_here(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium> {
-    let _ = (socket, realm, within);
-    Err(io::Error::other("not yet read"))
+    use std::io::{BufRead as _, Write as _};
+    let stream = std::os::unix::net::UnixStream::connect(socket).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("no node answers at {}: {error}", socket.display()),
+        )
+    })?;
+    stream.set_read_timeout(Some(within))?;
+    stream.set_write_timeout(Some(within))?;
+    (&stream).write_all(b"{\"Cells\":{}}\n")?;
+    let mut line = String::new();
+    io::BufReader::new(&stream).read_line(&mut line)?;
+    let answer: Value = serde_json::from_str(&line).map_err(io::Error::other)?;
+    if let Some(why) = answer["Err"].as_str() {
+        return Err(io::Error::other(format!(
+            "the node won't say this machine's cells: {why}"
+        )));
+    }
+    let cells = &answer["Ok"]["Cells"];
+    let mut sessions = Sessions::default();
+    for session in cells["sessions"].as_array().into_iter().flatten() {
+        sessions.add(session);
+    }
+    let machines = cells["machines"].as_array().cloned().unwrap_or_default();
+    Ok(Mycelium::whole(realm, &[], sessions, &machines, &[], &[]))
 }
 
 /// The most subjects a cell is held to declare, as the harness reads
