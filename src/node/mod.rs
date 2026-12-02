@@ -7286,15 +7286,11 @@ impl<S: Store> Shared<S> {
                 .map_err(|error| format!("who asks couldn't be told: {error}"))??;
         let mut steer = Steer::new(address, said)?;
         steer.checked = checked;
-        // The person's words are kept, and go with a talk, so whether they
-        // were taken up and answered is its session's own word.
+        // The person's words and acts are kept, and go with a talk, so
+        // whether they were taken up and answered is its session's own
+        // word; a park, which carries nothing else, is kept without one.
         let person = steer::claims_the_person(said) && !steer.only_wakes();
-        let says = steer
-            .body
-            .get("text")
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(|text| !text.trim().is_empty());
-        if person && says && !steer.body.contains_key("act") && steer.talk().is_none() {
+        if person && steer.may_talk() && steer.talk().is_none() {
             steer.body.insert("id".to_owned(), words::talk_id().into());
         }
         let address = steer.address.clone();
@@ -16721,6 +16717,57 @@ esac
         );
     }
 
+    // 85PKB2, 2 Dec: the person's answer read "not taken up" in Said for
+    // good, since an act went with no talk for its session to mark.
+    #[tokio::test]
+    async fn the_persons_act_goes_with_a_talk_but_a_park_with_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let presence = listening("here", &["HERE12"]);
+        store.start_here("here", presence, true);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let answer = json!({
+            "act": "answer", "want": "question@2026-12-02T19:00:00Z", "other": "yes",
+            "from": "joel",
+        });
+        let park = json!({"act": "park", "at": "2026-12-02T19:01:00Z", "from": "joel"});
+        for (id, steer) in [(2, answer), (3, park)] {
+            client
+                .ask(json!({"id": id, "ask": "steer", "address": "HERE12", "steer": steer}))
+                .await;
+            let steered = client.next().await;
+            assert!(steered.get("error").is_none(), "steered: {steered}");
+        }
+        let inbox: Vec<Value> = held_in(&inboxes(&socket).join("HERE12"));
+        let talk = inbox
+            .iter()
+            .find(|steer| steer["act"] == json!("answer"))
+            .and_then(|steer| steer["id"].as_str())
+            .expect("the person's answer goes with a talk")
+            .to_owned();
+        assert!(
+            inbox
+                .iter()
+                .any(|steer| steer["act"] == json!("park") && steer.get("id").is_none()),
+            "a park carries only its act, its time and who asks: {inbox:?}"
+        );
+        client
+            .ask(json!({"id": 4, "ask": "list", "kind": "said"}))
+            .await;
+        let records = client.next().await["records"].clone();
+        assert!(
+            records
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|record| record["key"] == json!(format!("said:{talk}"))),
+            "the answer is kept by its talk, so its session's mark reaches it: {records}"
+        );
+    }
+
     #[tokio::test]
     async fn an_agent_is_refused_a_steer_as_the_person_and_let_say_its_own() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -21640,7 +21687,15 @@ esac
                     .expect("it is JSON")
             })
             .collect();
-        assert_eq!(inbox, [said], "what was said is in its inbox, once");
+        // The person's pause goes with a talk the node opens for it.
+        let mut talked = said.clone();
+        talked["id"] = inbox
+            .first()
+            .and_then(|steer| steer.get("id"))
+            .filter(|id| id.as_str().is_some_and(|id| id.starts_with("said-")))
+            .cloned()
+            .expect("it goes with a talk");
+        assert_eq!(inbox, [talked], "what was said is in its inbox, once");
 
         let talk = json!({"text": "what now?", "id": "talk-1", "from": "joel"});
         client

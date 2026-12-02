@@ -5351,20 +5351,20 @@ person that has words, its newest 200. It holds the `address` it went
 to, the `machine` running that session, its `text`, `at`, its `act`
 where it had one, and its `talk`, and from that talk's lines, when it
 was `taken_up` (delivered into the session's turn), `answered`
-(replied) or `failed` (`at` and `why`). Words sent with no talk of their
-own are given one, its id `said-<milliseconds>-<eight hex>`, so their
-session says what became of them. Only a talk's delivered line marks
-them taken up: a session's presence is written for more than its turns,
-and an act such as a pause opens no talk, so it is never marked taken
-up. It changes with the sessions, so a talk written while no session
-changes shows with the next one that does; a talk is read again only
-once its file's length or time written moves. The node keeps them in
-`said.jsonl` in its own folder, readable by its account alone, and
-written again with its newest 500 once it passes 1,000 lines. They are
-this machine's own: no link carries them, and each machine serves only
-what was said through it. The node hides none of their text, as it
-hides nothing while a screen is shared; a reader showing them decides
-that.
+(replied) or `failed` (`at` and `why`). Words or an act sent with no
+talk of their own are given one, its id `said-<milliseconds>-<eight
+hex>`, so their session says what became of them. Only a talk's
+delivered line marks them taken up: a session's presence is written for
+more than its turns, and a park, which carries only its act, `at` and
+`from`, opens no talk, so it is never marked taken up. It changes with
+the sessions, so a talk written while no session changes shows with
+the next one that does; a talk is read again only once its file's
+length or time written moves. The node keeps them in `said.jsonl` in
+its own folder, readable by its account alone, and written again with
+its newest 500 once it passes 1,000 lines. They are this machine's
+own: no link carries them, and each machine serves only what was said
+through it. The node hides none of their text, as it hides nothing
+while a screen is shared; a reader showing them decides that.
 
 The `event` kind holds each thing a session's `events` say it did, keyed
 by its session's id and its `at`: the `cell` that did it by its address,
