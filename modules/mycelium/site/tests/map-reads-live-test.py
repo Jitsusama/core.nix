@@ -2890,17 +2890,38 @@ COUNT_MADE = """() => {
   window.madeWatch = new MutationObserver(window.tallyMade);
   window.madeWatch.observe(document.getElementById("world"), { childList: true, subtree: true });
 }"""
-# The elements made since it was last asked. It waits first for the work the map puts off past
-# a paint (view.js's afterPaint, a frame and then a task), and one task more, so a key's late
-# work counts; then the observer's records are taken, so a change not yet delivered counts too.
-MADE_SINCE = """async () => {
-  await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
-  await new Promise((done) => setTimeout(done, 0));
+# The work the map puts off past a paint (view.js's afterPaint, a frame and then a task), and one
+# task more, waited out. A page that never paints again would hold it for ever, so it fails after
+# `patience` ms, which only guards against a hang; its clock is cleared once the wait is over, so
+# it can't fire later.
+SETTLED = """async (patience) => {
+  let clock;
+  const hung = new Promise((_, fail) => {
+    clock = setTimeout(() => fail(new Error(`no frame came within ${patience} ms`)), patience);
+  });
+  const settled = (async () => {
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    await new Promise((done) => setTimeout(done, 0));
+  })();
+  try {
+    await Promise.race([settled, hung]);
+  } finally {
+    clearTimeout(clock);
+  }
+}"""
+# The elements made since it was last asked. It waits first until the map has settled, so a key's
+# late work counts; then the observer's records are taken, so a change not yet delivered counts.
+MADE_SINCE = (
+    """async (patience) => {
+  await ("""
+    + SETTLED
+    + """)(patience);
   window.tallyMade(window.madeWatch.takeRecords());
   const made = window.made;
   window.made = { elements: 0, hubs: 0 };
   return made;
 }"""
+)
 
 
 def words_of(at: Locator) -> str:
@@ -2944,16 +2965,16 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         drawn, took = round(drew["at"]), round(drew["took"])
         # The builders are watched apart, and their first answer lays the map out again, so
         # the keys are counted only once m has shown them standing on it and hidden them again.
-        # Each m lays out all ten thousand cells, so it waits with the twin's patience.
+        # Of the kinds the site watches apart, only the builders are in what the layout hangs
+        # on (layout.ts's layoutKeyOf), so no other late answer can lay it out again. Each m
+        # lays out all ten thousand cells, so it waits with the twin's patience.
         page.locator("#map-view").focus()
         builders = page.locator(".labels .t-builder")
         page.keyboard.press("m")
         expect(builders, "the builders never stood").to_have_count(len(BUILDERS), timeout=TWIN_MS)
         page.keyboard.press("m")
         expect(builders, "m didn't hide the builders").to_have_count(0, timeout=TWIN_MS)
-        page.evaluate(
-            "() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))"
-        )
+        page.evaluate(SETTLED, TWIN_MS)
         marks = page.evaluate("() => document.querySelectorAll('#world *').length")
         page.evaluate(WATCH_LONG)
         page.evaluate(COUNT_MADE)
@@ -2968,7 +2989,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
                 "Opened", timeout=PACE_MS
             ),
         )
-        made.append(("Return", page.evaluate(MADE_SINCE)))
+        made.append(("Return", page.evaluate(MADE_SINCE, TWIN_MS)))
         # Return again opens that cell; j then walks to its neighbour and Return opens that one.
         # The twin's cells all read alike, so the address tells the two apart: j went somewhere
         # only if the cell opened isn't the first. Saying it again is a mutation of its own, so
@@ -2977,7 +2998,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         page.keyboard.press("Enter")
         expect(where, "Return opened no cell").not_to_have_text(opened_network, timeout=PACE_MS)
         opened_first = page.evaluate("() => location.hash")
-        made.append(("Return on its cell", page.evaluate(MADE_SINCE)))
+        made.append(("Return on its cell", page.evaluate(MADE_SINCE, TWIN_MS)))
         step = answered_in(
             page,
             "j Enter",
@@ -2986,7 +3007,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
                 "(was) => location.hash !== was", arg=opened_first, timeout=PACE_MS
             ),
         )
-        made.append(("j and Return", page.evaluate(MADE_SINCE)))
+        made.append(("j and Return", page.evaluate(MADE_SINCE, TWIN_MS)))
         title = page.locator("#panel-title")
         now = answered_in(
             page,
@@ -2994,7 +3015,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
             {"selector": "#panel-title", "is": "Now", "within": "#panel"},
             lambda: expect(title, ". opened no Now").to_have_text("Now", timeout=PACE_MS),
         )
-        made.append((".", page.evaluate(MADE_SINCE)))
+        made.append((".", page.evaluate(MADE_SINCE, TWIN_MS)))
         # The times are said, past pytest's capture, for whoever reads how fast the map is, and
         # judged by no assert: a time on a shared builder measures the builder as much as the
         # map. What is judged is the work each key did.
@@ -3009,7 +3030,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         # machines' showing changes), so the count is seen to catch a remake it is meant to.
         page.keyboard.press("m")
         expect(builders, "m drew no builders").to_have_count(len(BUILDERS), timeout=TWIN_MS)
-        remade = page.evaluate(MADE_SINCE)
+        remade = page.evaluate(MADE_SINCE, TWIN_MS)
         assert remade["hubs"] > 0, f"the count never saw m make the map again: {remade}"
     finally:
         opened.close()
