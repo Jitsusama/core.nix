@@ -97,7 +97,7 @@ def test_the_same_row_of_links_is_named_once_its_words_wrap(tab: Page) -> None:
 
 
 # A link whose one line is four pieces of text: plain, bold, italic and code.
-PIECES = 'Sign-In <b>Only</b> on the <i>Night</i> <code>Fleet</code>'
+PIECES = "Sign-In <b>Only</b> on the <i>Night</i> <code>Fleet</code>"
 
 
 def test_one_line_set_in_several_pieces_of_text_is_not_squeezed(tab: Page) -> None:
