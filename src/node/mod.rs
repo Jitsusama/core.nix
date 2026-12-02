@@ -5803,6 +5803,12 @@ impl<S: Store> Shared<S> {
             }
             return BTreeMap::new();
         }
+        // The markers read, so a later outage of them is said again,
+        // though its error be the same.
+        self.unreadable.read_again(&format!(
+            "no end is told, as the park markers in {} ",
+            self.parked.display()
+        ));
         let parked = standing::parked(&self.parked);
         // Where the carries can't be read, which ended for one can't be
         // told, so none is.
