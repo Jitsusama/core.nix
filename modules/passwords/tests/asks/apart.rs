@@ -177,7 +177,8 @@ fn no_yes_stands_for_an_ask_from_another_machine() {
     // And a yes to it makes none: the same ask from that machine waits
     // on Joel again.
     let mut client = running.client();
-    client.ask(&yes(&row_of(&mut client, there), 812));
+    let row = row_of(&mut client, there);
+    client.ask(&yes(&row, 812));
     let answered = answer(&running, there);
     assert_eq!(
         (&answered["state"], &answered["granted"]),

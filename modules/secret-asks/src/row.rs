@@ -213,6 +213,39 @@ fn outcome(held: &Held, words: &Words) -> Option<Value> {
     Some(fact)
 }
 
+/// Who asks, as the line opens: the session and its quest, after the
+/// machine where the ask came from another, said before anything else,
+/// since what asked it reads what that machine reads, not this one.
+fn asker(ask: &Ask, words: &Words) -> String {
+    let asker = match &ask.quest {
+        Some((_, title)) => words.fill("from", &[("session", &ask.session), ("quest", title)]),
+        None => ask.session.clone(),
+    };
+    match &ask.from {
+        Some(machine) => words.fill("elsewhere", &[("machine", machine), ("asker", &asker)]),
+        None => asker,
+    }
+}
+
+/// Where an ask's command runs, as its In fact says: its tree and the
+/// commit it's at, or, for one from another machine, apart from all
+/// that's here.
+fn place(held: &Held, home: &str, words: &Words) -> String {
+    if held.ask.from.is_some() {
+        return words.fill("apart", &[]);
+    }
+    let path = homed(&held.ask.tree, home);
+    let short = held
+        .tree
+        .commit
+        .as_deref()
+        .map(|commit| &commit[..commit.len().min(12)]);
+    match short {
+        Some(commit) => words.fill("at", &[("path", &path), ("commit", commit)]),
+        None => words.fill("notGit", &[("path", &path)]),
+    }
+}
+
 /// The row for an ask, without its order, which the kept rows give it.
 /// `says_commits` has it say where a release can't commit, for a releaser
 /// whose command writes a worktree's history alone.
@@ -235,27 +268,8 @@ pub fn row_lasting(
     // An act names the ask alone, by its thing, never by its row's key
     // too, so a forged act has one form to match, not two.
     let thing = format!("ask:{}", ask.id);
-    let asker = match &ask.quest {
-        Some((_, title)) => words.fill("from", &[("session", &ask.session), ("quest", title)]),
-        None => ask.session.clone(),
-    };
-    // An ask from another machine says so before anything else, since
-    // what asked it reads what that machine reads, not this one.
-    let eyebrow = match &ask.from {
-        Some(machine) => words.fill("elsewhere", &[("machine", machine), ("asker", &asker)]),
-        None => asker,
-    };
-    let path = homed(&ask.tree, home);
-    let short = held
-        .tree
-        .commit
-        .as_deref()
-        .map(|commit| &commit[..commit.len().min(12)]);
-    let place = match (&ask.from, short) {
-        (Some(_), _) => words.fill("apart", &[]),
-        (None, Some(commit)) => words.fill("at", &[("path", &path), ("commit", commit)]),
-        (None, None) => words.fill("notGit", &[("path", &path)]),
-    };
+    let eyebrow = asker(ask, words);
+    let place = place(held, home, words);
     let mut facts = vec![
         // Each identifies what runs, so the drawer lays it whole, never cut.
         json!({
