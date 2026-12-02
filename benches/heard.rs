@@ -207,6 +207,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                     Path::new("/nowhere"),
                     std::sync::Arc::new(|| ()),
                 ),
+                secret_asks: Vec::new(),
             },
             bound,
             until_stopped,

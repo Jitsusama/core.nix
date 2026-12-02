@@ -2950,8 +2950,9 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let (store, membership, shares) = open(here, realm)?;
     place::record_machine(&state, &membership.machine)?;
     builds.linked = linked_by(&store, &membership.machine);
-    let scratch = Some(shares.scratch.clone());
     let mut given = node::Given {
+        // Read before the shares go to `sharing`, in the order written.
+        scratch: Some(shares.scratch.clone()),
         sharing: Some(shares),
         refusals: Refusals::kept_in(state.join("refused")),
         steers,
@@ -2981,7 +2982,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         builders,
         placements: Some(mycelium::placements::Log::at(state.join("placements"))),
         health: node.health_socket,
-        scratch,
         eases: node.easing.given(&state),
         settles: Some(settles_kept(&state, &membership.name)),
         lends_from: node.lends_from,
