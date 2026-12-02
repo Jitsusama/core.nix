@@ -14,6 +14,7 @@ use jiff::tz::TimeZone;
 use serde_json::Value;
 
 use super::super::{Class, Measure, count, lines};
+use super::headed;
 
 /// What the measure is known by from one hour to the next.
 pub const KEY: &str = "wifi-best-effort-slow";
@@ -90,8 +91,7 @@ fn time(said: &str) -> Option<f64> {
 fn minute(entry: &Value) -> Option<Minute> {
     let message = entry["MESSAGE"].as_str()?;
     let micros: i64 = entry["__REALTIME_TIMESTAMP"].as_str()?.parse().ok()?;
-    let (card, rest) = message.split_once(" on ")?;
-    let (bssid, rest) = rest.split_once(": gateway ")?;
+    let (card, bssid, rest) = headed(message)?;
     let (_, rest) = rest.split_once(" at p50, ")?;
     let (p95, rest) = rest.split_once(" at p95, ")?;
     let (lost, _) = rest.split_once("% of ")?;
@@ -119,9 +119,13 @@ fn minute(entry: &Value) -> Option<Minute> {
 /// or none where it couldn't be read. A slow minute is set aside where the
 /// card's own traffic slowed it, or where wifid waited on the CPU past
 /// `STARVED_MS` in it or in the card's minute before, as its figures reach
-/// back two minutes. Behind the figure, each access point with slow
-/// minutes, most first, with its worst. An hour with the journal unread,
-/// no wifid line or no Wi-Fi minute is unjudged and says why.
+/// back two minutes. A slow minute judged with its own wait unread, so
+/// with nothing to show it wasn't starved, is counted beside the figure.
+/// Behind the figure, each access point with slow minutes, most first,
+/// with its worst. An hour judging under half its
+/// Wi-Fi minutes still shows what those held, but is held to no target,
+/// so an hour set aside or unread isn't read as met. One with the journal
+/// unread, no wifid line or no Wi-Fi minute is unjudged and says why.
 #[must_use]
 pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
     let Some(journal) = journal else {
@@ -134,7 +138,7 @@ pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
         lines_read += 1;
         if !entry["MESSAGE"]
             .as_str()
-            .is_some_and(|m| m.contains(": gateway "))
+            .is_some_and(|m| headed(m).is_some())
         {
             continue;
         }
@@ -153,6 +157,7 @@ pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
         judged,
         own,
         starved,
+        unguarded,
     } = sorted(&minutes);
     let mut points: BTreeMap<&str, Vec<&Minute>> = BTreeMap::new();
     for m in &judged {
@@ -172,6 +177,7 @@ pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
         (own, "set aside, slowed by what the card moved"),
         (starved, "set aside, wifid waiting on the CPU"),
         (unread, "unread"),
+        (unguarded, "slow judged with wifid's wait unread"),
     ]
     .into_iter()
     .filter(|(n, _)| *n > 0)
@@ -182,15 +188,21 @@ pub fn slow(journal: Option<&str>, zone: &TimeZone) -> Measure {
     } else {
         format!(" ({})", left.join("; "))
     };
+    let enough = judged.len() * 2 >= wifi;
+    let few = if enough {
+        ""
+    } else {
+        ", too few to hold to a target"
+    };
     Measure {
         key: KEY.to_owned(),
         class: Class::Apps,
         says: format!(
-            "{SAYS}, {} of {wifi} Wi-Fi minutes judged{left}",
+            "{SAYS}, {} of {wifi} Wi-Fi minutes judged{left}{few}",
             judged.len()
         ),
         now: count(slow),
-        target: Some(TARGET),
+        target: enough.then_some(TARGET),
         owner: OWNER.to_owned(),
         behind: behind.into_iter().map(|(_, line)| line).collect(),
     }
@@ -201,6 +213,9 @@ struct Sorted<'a> {
     judged: Vec<&'a Minute>,
     own: usize,
     starved: usize,
+    /// Of those judged, the slow ones whose own wait went unread, so
+    /// nothing shows wifid wasn't starved in them.
+    unguarded: usize,
 }
 
 /// `minutes`, in the order wifid wrote them, judged or set aside: each
@@ -211,6 +226,7 @@ fn sorted(minutes: &[Minute]) -> Sorted<'_> {
         judged: Vec::new(),
         own: 0,
         starved: 0,
+        unguarded: 0,
     };
     for (i, m) in minutes.iter().enumerate() {
         let before = minutes[..i]
@@ -223,6 +239,9 @@ fn sorted(minutes: &[Minute]) -> Sorted<'_> {
         } else if m.slow() && (m.starved() || before.is_some_and(Minute::starved)) {
             sorted.starved += 1;
         } else {
+            if m.slow() && m.wait.is_none() {
+                sorted.unguarded += 1;
+            }
             sorted.judged.push(m);
         }
     }

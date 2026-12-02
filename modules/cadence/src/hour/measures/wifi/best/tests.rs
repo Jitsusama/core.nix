@@ -121,10 +121,14 @@ fn a_slow_minute_wifid_waited_on_the_cpu_in_or_just_before_is_set_aside() {
     assert_eq!(
         (m.says, m.now.to_string()),
         (
-            format!("{SAYS}, 3 of 5 Wi-Fi minutes judged (2 set aside, wifid waiting on the CPU)"),
+            format!(
+                "{SAYS}, 3 of 5 Wi-Fi minutes judged (2 set aside, wifid waiting on the CPU; 1 \
+                 slow judged with wifid's wait unread)"
+            ),
             "2".to_owned(),
         ),
-        "a slow minute wifid was starved in, or just before, was judged"
+        "a slow minute wifid was starved in, or just before, was judged, or one judged \
+         unguarded went unsaid"
     );
     let apart = [entry(0, &quick("400.0 ms")), entry(2, &slow("0.0 ms"))].join("\n");
     assert_eq!(
@@ -148,13 +152,58 @@ fn a_minute_slowed_by_what_the_card_moved_is_set_aside() {
         (
             format!(
                 "{SAYS}, 0 of 2 Wi-Fi minutes judged (1 set aside, slowed by what the card \
-                 moved; 1 unread)"
+                 moved; 1 unread), too few to hold to a target"
             ),
             "0".to_owned(),
-            Some(TARGET),
+            None,
         ),
-        "a minute slowed by the card's own traffic was judged, or one unread not counted"
+        "a minute slowed by the card's own traffic was judged, one unread not counted, or \
+         an hour judging none of its minutes held to its target"
     );
+}
+
+#[test]
+fn an_hour_judging_under_half_its_minutes_is_held_to_no_target() {
+    let slow = said_by_wifid(NEAR, "48.0 ms", "0.0", Some("0.0 ms"));
+    let starved = said_by_wifid(NEAR, "48.0 ms", "0.0", Some("400.0 ms"));
+    let target = |hour: &[String]| {
+        let m = slow_measure(&hour.join("\n"));
+        (m.now.to_string(), m.target)
+    };
+    assert_eq!(
+        target(&[entry(0, &starved), entry(2, &slow)]),
+        ("1".to_owned(), Some(TARGET)),
+        "an hour judging half its minutes was held to no target"
+    );
+    assert_eq!(
+        target(&[entry(0, &starved), entry(2, &starved), entry(4, &slow)]),
+        ("1".to_owned(), None),
+        "an hour judging a third of its minutes was held to its target"
+    );
+}
+
+#[test]
+fn a_line_not_opening_as_wifid_writes_a_minute_is_no_wifi_minute() {
+    let real = said_by_wifid(NEAR, "48.0 ms", "0.0", Some("0.0 ms"));
+    let forged = [
+        format!("sign-in page at http://portal.example/?a {real}"),
+        real.replace(NEAR, "02:00:00:00:00"),
+        real.replace(NEAR, "02:00:00:00:00:0g"),
+        real.replace("wlp0s20f3", "wlp0s20f3wlp0s20f3"),
+    ];
+    for line in &forged {
+        assert_eq!(
+            read(line),
+            None,
+            "a forged line was read as a minute: {line}"
+        );
+        assert_eq!(
+            slow_measure(&entry(0, line)).says,
+            format!("{SAYS}: no Wi-Fi minute"),
+            "a forged line was counted as a Wi-Fi minute: {line}"
+        );
+    }
+    assert!(read(&real).is_some(), "wifid's own line wasn't read");
 }
 
 #[test]
