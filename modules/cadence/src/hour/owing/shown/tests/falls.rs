@@ -92,14 +92,16 @@ fn a_fall_once_its_named_change_had_its_two_days_still_drops_its_word() {
 #[test]
 fn a_fall_kept_unfiled_drops_a_disproved_fix_and_keeps_one_awaiting_a_switch() {
     for wait in [None, Some(false), Some(true)] {
-        a_fall_kept_unfiled_drops(wait);
+        a_fall_kept_unfiled_from(wait);
     }
 }
 
-/// `wait` is none for a fix said with `cadence owe --done`, which holds no
-/// wait, so a word the fall failed to drop would close the line back in;
-/// otherwise it says whether a merged change's wait was carried.
-fn a_fall_kept_unfiled_drops(wait: Option<bool>) {
+/// A fall kept unfiled on a line whose fix holds `wait`, within the two
+/// days and after them. `wait` is none for a fix said with `cadence owe
+/// --done`, which holds no wait, so a word the fall failed to drop would
+/// close the line back in; otherwise it says whether a merged change's
+/// wait was carried.
+fn a_fall_kept_unfiled_from(wait: Option<bool>) {
     let pains = |past: f64| measure("pains-open", Class::Pains, past, Some(0.0));
     let mut ledger = Vec::new();
     file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
