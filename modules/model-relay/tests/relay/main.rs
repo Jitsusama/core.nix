@@ -2235,6 +2235,15 @@ enum Drains {
     FirstGoesDeaf,
     /// None, and every connection goes deaf, as `FirstGoesDeaf`'s first.
     EveryGoesDeaf,
+    /// None; its first connection goes deaf, as `FirstGoesDeaf`'s, and it
+    /// takes no other, as a path that lets no new connection through.
+    FirstGoesDeafThenNoneOpen,
+    /// None; its first connection goes deaf, and every later one shows a
+    /// certificate the relay doesn't trust, so none is fit to carry.
+    FirstGoesDeafThenUntrusted,
+    /// None; its first connection goes deaf, and every later one is reset
+    /// beneath the first request it reads, as a tunnel resetting a flow.
+    FirstGoesDeafThenResets,
     /// Every other, the first of each pair, as rotations crossing each
     /// request's first try would.
     EveryOther,
@@ -2266,13 +2275,31 @@ async fn draining_origin(drains: Drains, tls: Tls) -> Draining {
     let address = listener.local_addr().expect("its address");
     let (asked, left_out) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let (counted, dropped) = (Arc::clone(&asked), Arc::clone(&left_out));
+    // A root of its own, which the relay was never told to trust.
+    let stranger =
+        matches!(drains, Drains::FirstGoesDeafThenUntrusted).then(|| crate::tls().acceptor);
     tokio::spawn(async move {
         let mut accepted = 0;
         while let Ok((stream, _)) = listener.accept().await {
-            let acceptor = tls.acceptor.clone();
+            let later = accepted > 0;
+            let acceptor = match &stranger {
+                Some(stranger) if later => stranger.clone(),
+                _ => tls.acceptor.clone(),
+            };
             let (asked, left_out) = (Arc::clone(&counted), Arc::clone(&dropped));
-            let deaf = matches!(drains, Drains::EveryGoesDeaf)
-                || (matches!(drains, Drains::FirstGoesDeaf) && accepted == 0);
+            let first_goes_deaf = matches!(
+                drains,
+                Drains::FirstGoesDeaf
+                    | Drains::FirstGoesDeafThenNoneOpen
+                    | Drains::FirstGoesDeafThenUntrusted
+                    | Drains::FirstGoesDeafThenResets
+            );
+            let deaf = matches!(drains, Drains::EveryGoesDeaf) || (first_goes_deaf && !later);
+            if later && matches!(drains, Drains::FirstGoesDeafThenResets) {
+                socket2::SockRef::from(&stream)
+                    .set_linger(Some(Duration::ZERO))
+                    .expect("a connection that ends in a reset");
+            }
             accepted += 1;
             tokio::spawn(async move {
                 if let Ok(mut stream) = acceptor.accept(stream).await {
@@ -2280,6 +2307,10 @@ async fn draining_origin(drains: Drains, tls: Tls) -> Draining {
                     Box::pin(drained).await;
                 }
             });
+            // The listener goes with the loop, so later dials are refused.
+            if matches!(drains, Drains::FirstGoesDeafThenNoneOpen) {
+                break;
+            }
         }
     });
     Draining {
@@ -2322,6 +2353,7 @@ async fn drain_frames<S>(
     {
         return;
     }
+    let resets = !deaf && matches!(drains, Drains::FirstGoesDeafThenResets);
     let (mut read, mut at, mut said_goodbye) = (Vec::new(), PREFACE, false);
     let mut piece = [0; 16_384];
     loop {
@@ -2345,6 +2377,9 @@ async fn drain_frames<S>(
                 PING if flags & END_STREAM_OR_ACK == 0 => {
                     [vec![0, 0, 8, PING, END_STREAM_OR_ACK, 0, 0, 0, 0], payload].concat()
                 }
+                // Left with the request read, the connection ends in the
+                // reset its socket was set to end in.
+                HEADERS | DATA if flags & END_STREAM_OR_ACK != 0 && resets => return,
                 // Once it has said goodbye, the client fails what it sends
                 // after on its own.
                 HEADERS | DATA if flags & END_STREAM_OR_ACK != 0 && !said_goodbye => {
