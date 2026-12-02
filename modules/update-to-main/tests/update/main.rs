@@ -6600,10 +6600,16 @@ fn plans_elsewhere(world: &World, builders: &str) {
 fn a_commit_is_built_where_its_own_settings_say() {
     let mut world = World::new();
     world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed-gone".to_owned());
     plans_elsewhere(&world, "ssh://its-own");
     let head = world.signed("one");
     world.system(&head);
     assert_eq!(world.update().1, done(&head));
+    assert!(
+        !world.read("away").contains("installed-gone"),
+        "the builders the commit replaced were still used"
+    );
     let planned = world.read("planned");
     assert!(
         planned.contains(&format!(
