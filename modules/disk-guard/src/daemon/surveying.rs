@@ -260,16 +260,16 @@ impl Guard {
         only: Option<&[PathBuf]>,
     ) -> io::Result<(Scan, Vec<Offer>, Walked)> {
         let walk = Walk::start();
-        let (scan, offers) = self.survey(tick, part, only)?;
+        let (scan, offers) = self.survey(tick, (part, only))?;
         Ok((scan, offers, walk.end()))
     }
 
-    /// What `offers_within` answers, untimed.
+    /// What `offers_within` answers, untimed, for the sources `part` names,
+    /// or all of them, each root walked within `only` when it's given.
     fn survey(
         &mut self,
         tick: &Tick,
-        part: Option<&Config>,
-        only: Option<&[PathBuf]>,
+        (part, only): (Option<&Config>, Option<&[PathBuf]>),
     ) -> io::Result<(Scan, Vec<Offer>)> {
         let me = std::process::id();
         let mut scan = self.scan(me);

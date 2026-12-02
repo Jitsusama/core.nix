@@ -169,9 +169,9 @@ impl Guard {
     /// at a spare moment, saying whether any were there. Only those trees
     /// are surveyed, each root walked within them: on 2 December each
     /// session's end brought a survey of every source, 12 GB read in
-    /// minutes to free nothing, six of them in three hours, and kept
-    /// optimus's disk busy beside everything Joel ran. Like a producer's
-    /// pass, it plans as upkeep would and leaves upkeep due when it was.
+    /// minutes to free nothing, six of them in three hours, and kept the
+    /// disk busy beside everything Joel ran. Like a producer's pass, it
+    /// plans as upkeep would and leaves upkeep due when it was.
     pub(super) fn clear_ended(&mut self, tick: &Tick, spare: bool) -> io::Result<bool> {
         if self.memory.ended.is_empty() || self.writers_held || !spare {
             return Ok(false);
@@ -188,15 +188,11 @@ impl Guard {
         if let Err(error) = self.write_status(tick.wall) {
             say!("disk-guard: writing the status before an ended tree's pass: {error}");
         }
+        // A survey a stop or a failure cut short leaves them for the next
+        // guard, which reads them from memory.
         let (mut scan, offers, surveyed) = self
             .offers_within(tick, Some(&part), Some(&trees))
             .inspect_err(|_| self.memory.ended.extend(trees.iter().cloned()))?;
-        // A survey a stop cut short leaves them for the next guard, which
-        // reads them from memory.
-        if (self.stop)() {
-            self.memory.ended.extend(trees);
-            return Ok(true);
-        }
         let inside: Vec<Offer> = offers
             .into_iter()
             .filter(|offer| {
