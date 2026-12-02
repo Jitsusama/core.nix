@@ -33991,6 +33991,40 @@ esac
         );
     }
 
+    // #703's round (A): a made machine's name is its provider's word, and
+    // the node said it raw as it let the machine go, so a line's end in it
+    // could write a line that reads as the node's own into the journal.
+    #[test]
+    fn a_made_machine_let_go_is_said_with_its_name_escaped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let now = jiff::Timestamp::now();
+        let forged = "kestrel\nmycelium: tern";
+        let ended = now - jiff::SignedDuration::from_mins(60);
+        book.made(&made_by("/usr/bin/lend", forged, ended))
+            .expect("the make is kept");
+        let store = Memory::default();
+        store
+            .put_machine(&facts::Machine {
+                state: Readiness::Unreachable,
+                declared: Some(crate::declared::Declared {
+                    costs_money: true,
+                    ..crate::declared::Declared::default()
+                }),
+                ..facts::measure(forged, &facts::Sources::nowhere())
+            })
+            .expect("what it said is kept");
+
+        let_go_ended(&book, &store, now);
+
+        let said = crate::lines::said();
+        assert!(
+            said.iter().any(|line| line
+                == "kestrel\\nmycelium: tern was let go: its time was up and no link reached it"),
+            "its name is said escaped, on the one line: {said:?}"
+        );
+    }
+
     #[test]
     fn a_machine_made_whose_time_is_up_leaves_once_no_link_reaches_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
