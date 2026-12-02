@@ -7,7 +7,11 @@
 //! the machine shares with every process stays in its reach, the Nix
 //! daemon's socket among it, which a trusted account's command can ask
 //! for more than the home hides (R-apart-run-reaches-nix-daemon, open
-//! until its own fix). Its folder
+//! until its own fix), and the terminal's remote control, an abstract
+//! socket any process in the same network namespace reaches: a command
+//! wrapped as this one is read kitty's window list through it on
+//! 2 December, and what kitty starts runs outside the fence
+//! (R-apart-run-reaches-kitty, open until its own fix). Its folder
 //! is in the daemon's own folder of the runtime folder, which no fenced
 //! command writes, so none can lay a link there for a release to write
 //! through. That is memory, which suits a command that calls a service
