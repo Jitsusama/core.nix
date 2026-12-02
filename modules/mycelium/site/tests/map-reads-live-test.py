@@ -2874,16 +2874,29 @@ KEY_PAINTED = """async (pace) => {
 # tree are written whole by design, so only the map is watched. A network that unfolds adds its
 # cells' marks to the layer already there (view.js's refoldMarks), while making the map again
 # writes the layer whole with every hub in it, so the hubs say a remake whatever a key unfolds,
-# and the count of elements says how much else a key made.
+# and the count of elements says how much else a key made. Every mark carries its data-key, and
+# the keys taken out and put in are kept too: a fold takes a network's marks out and an unfold
+# puts new ones in, but no correct key takes a mark out and puts the same one back, which is
+# what writing marks again does, however few or many and however the view has folded.
 COUNT_MADE = """() => {
   window.made = { elements: 0, hubs: 0 };
+  window.marksOut = new Set();
+  window.marksIn = new Set();
   const remade = ".hub, g.nodes";
+  const keysOf = (node, into) => {
+    if (node.matches("[data-key]")) into.add(node.dataset.key);
+    for (const mark of node.querySelectorAll("[data-key]")) into.add(mark.dataset.key);
+  };
   window.tallyMade = (changes) => {
     for (const change of changes) {
       for (const node of change.addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
         window.made.elements += 1 + node.getElementsByTagName("*").length;
         window.made.hubs += (node.matches(remade) ? 1 : 0) + node.querySelectorAll(remade).length;
+        keysOf(node, window.marksIn);
+      }
+      for (const node of change.removedNodes) {
+        if (node.nodeType === Node.ELEMENT_NODE) keysOf(node, window.marksOut);
       }
     }
   };
@@ -2917,8 +2930,11 @@ MADE_SINCE = (
     + SETTLED
     + """)(patience);
   window.tallyMade(window.madeWatch.takeRecords());
-  const made = window.made;
+  const rewritten = [...window.marksIn].filter((key) => window.marksOut.has(key)).length;
+  const made = { ...window.made, rewritten };
   window.made = { elements: 0, hubs: 0 };
+  window.marksOut = new Set();
+  window.marksIn = new Set();
   return made;
 }"""
 )
@@ -3032,20 +3048,19 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         assert made[0][1]["elements"] > 0, f"the count saw Return make nothing: {made[0]}"
         for keys, count in made:
             assert count["hubs"] == 0, f"{keys} made the map again, {count} of its {marks}"
-        # A key could also write every cell's mark again without making the map again, which the
-        # hubs can't see. That adds at least one element a cell, while Return unfolds one network
-        # and what nests in it, far fewer, so the bound fails the one and never the other.
-        assert made[0][1]["elements"] < TWIN_CELLS, f"Return wrote every cell again: {made[0]}"
-        # Opening a cell, walking to its neighbour and opening Now write the drawer and the tree,
-        # never the map, so none of them adds anything to it.
-        for keys, count in made[1:]:
-            assert count["elements"] == 0, f"{keys} wrote into the map: {count} of its {marks}"
+        # A key could also write marks again without making the map again, which the hubs can't
+        # see and no count of elements can tell from a correct unfold: opening a cell centres it,
+        # and a pan may rightly unfold what comes into view. So each key is judged by whether it
+        # took a mark out and put the same one back.
+        for keys, count in made:
+            assert count["rewritten"] == 0, f"{keys} wrote marks again: {count} of its {marks}"
         # Showing the machines lays the map out anew (view.js draws again whole when the
         # machines' showing changes), so the count is seen to catch a remake it is meant to.
         page.keyboard.press("m")
         expect(builders, "m drew no builders").to_have_count(len(BUILDERS), timeout=TWIN_MS)
         remade = page.evaluate(MADE_SINCE, TWIN_MS)
         assert remade["hubs"] > 0, f"the count never saw m make the map again: {remade}"
+        assert remade["rewritten"] > 0, f"the count never saw m write marks again: {remade}"
     finally:
         opened.close()
 
