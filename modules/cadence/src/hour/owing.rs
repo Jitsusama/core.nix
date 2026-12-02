@@ -26,7 +26,7 @@ use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, Measure, SLIPS, UNRUN, UNSEEN, UNTESTED, apps,
     at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site, spared, told_late,
-    unproven, worst,
+    unproven, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -1477,10 +1477,12 @@ pub fn file_asking(
     // that runs, the findings and each count past its ceiling of the way
     // the calls go out are filed with the rest. The claims of his rule are
     // asked of their senders apart, by [`ask_claims`], which holds them to
-    // their cap.
+    // their cap. A worn drive isn't asked of anyone, as only replacing it
+    // moves it, so it stays red on the card.
     dragging.extend(measures.iter().filter(|m| {
         !matches!(m.class, Class::Queues | Class::Pains)
             && m.key != ruled::KEY
+            && m.key != wear::WORN
             && m.past().is_some()
     }));
     // The worst queue is asked for its next change once a day, as Joel
@@ -2208,6 +2210,22 @@ mod tests {
             to("FOURTH").contains("a measure past its target is yours")
                 && !to("FOURTH").contains("first work"),
             "the fourth worst was told it's first work, or not told at all: {told:?}"
+        );
+    }
+
+    #[test]
+    fn a_worn_drive_is_asked_of_no_one() {
+        let mut ledger = Vec::new();
+        let lead = measure("slips", Class::Slip, 3.0, Some(0.0));
+        let mut worn = measure(wear::WORN, Class::Functional, 95.0, Some(80.0));
+        worn.owner = "WORN01".to_owned();
+        let told = file(&mut ledger, &[lead, worn], "2026-11-26", 1000);
+        assert!(
+            ledger
+                .iter()
+                .all(|e| e.key != format!("hour:{}", wear::WORN))
+                && told.iter().all(|(to, _)| to != "WORN01"),
+            "a worn drive, which only replacing moves, was asked of its owner"
         );
     }
 

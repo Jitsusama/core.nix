@@ -66,6 +66,7 @@ const READ_WITHIN: Duration = Duration::from_secs(30);
 const UDISKS: &str = "org.freedesktop.UDisks2";
 const CONTROLLER: &str = "org.freedesktop.UDisks2.NVMe.Controller";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
+const BLOCK: &str = "org.freedesktop.UDisks2.Block";
 
 const WORN_SAYS: &str = "percent of its rated life the most worn drive says it has used";
 const WRITTEN_SAYS: &str = "TB written to the drives in the last day";
@@ -301,19 +302,33 @@ fn plain(serial: &str) -> String {
         .to_owned()
 }
 
-/// Each object with an NVMe controller in UDisks2's managed objects but a
-/// drive plugged in, by its path, with its drive's serial on one line, or its path where the
-/// serial is unsaid, blank or another drive's too, so two drives aren't
-/// kept as one, and when its log was last read, 0 where it doesn't say;
-/// or none when the answer isn't busctl's json of the objects, so the card
-/// says UDisks2 didn't say rather than that it holds no drive.
+/// Each object with an NVMe controller in UDisks2's managed objects, but
+/// for a drive plugged in, by its path, with its drive's serial on one
+/// line, or its path where the serial is unsaid, blank or another drive's
+/// too, so two drives aren't kept as one, and when its log was last read,
+/// 0 where it doesn't say; or none when the answer isn't busctl's json of
+/// the objects, so the card says UDisks2 didn't say rather than that it
+/// holds no drive.
 #[must_use]
 pub fn controllers(objects: &str) -> Option<Vec<(String, String, i64)>> {
+    controllers_in(objects, Path::new("/sys"))
+}
+
+/// [`controllers`], with the kernel's devices read under `sys`.
+#[must_use]
+pub fn controllers_in(objects: &str, sys: &Path) -> Option<Vec<(String, String, i64)>> {
     let said = serde_json::from_str::<Value>(objects).ok()?;
     let objects = said["data"][0].as_object()?;
+    let devices = block_devices(objects);
     let found: Vec<_> = objects
         .iter()
-        .filter(|(_, faces)| faces.get(CONTROLLER).is_some() && !plugged_in(&faces[DRIVE]))
+        .filter(|(path, faces)| {
+            faces.get(CONTROLLER).is_some()
+                && !plugged_in(&faces[DRIVE])
+                && !devices
+                    .get(path.as_str())
+                    .is_some_and(|device| behind_a_removable_port(sys, device))
+        })
         .map(|(path, faces)| {
             let serial = faces[DRIVE]["Serial"]["data"]
                 .as_str()
@@ -337,9 +352,48 @@ pub fn controllers(objects: &str) -> Option<Vec<(String, String, i64)>> {
     )
 }
 
+/// Each drive's block device by the drive's path, as its Block object
+/// names it: `nvme0n1` for `/dev/nvme0n1`.
+fn block_devices(objects: &serde_json::Map<String, Value>) -> BTreeMap<&str, String> {
+    objects
+        .values()
+        .filter_map(|faces| {
+            let block = faces.get(BLOCK)?;
+            let drive = block["Drive"]["data"].as_str().filter(|d| *d != "/")?;
+            let bytes: Vec<u8> = block["Device"]["data"]
+                .as_array()?
+                .iter()
+                .map_while(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
+                .take_while(|b| *b != 0)
+                .collect();
+            let device = String::from_utf8(bytes).ok()?;
+            let name = device.strip_prefix("/dev/")?;
+            Some((drive, name.to_owned()))
+        })
+        .collect()
+}
+
+/// Whether the kernel says a device above `device`'s is behind a port a
+/// device can be plugged into and taken from, as it does for a Thunderbolt
+/// enclosure's PCI Express: such a device's `removable` reads `removable`. UDisks2
+/// reads one as built in, and the machine's own drive has none above it.
+fn behind_a_removable_port(sys: &Path, device: &str) -> bool {
+    let (Ok(sys), Ok(at)) = (
+        fs::canonicalize(sys),
+        fs::canonicalize(sys.join("class/block").join(device)),
+    ) else {
+        return false;
+    };
+    at.ancestors()
+        .take_while(|dir| dir.starts_with(&sys) && *dir != sys)
+        .any(|dir| {
+            fs::read_to_string(dir.join("removable")).is_ok_and(|said| said.trim() == "removable")
+        })
+}
+
 /// Whether UDisks2 says a drive can be taken away, or sits on a bus
-/// other than the machine's own, as a Thunderbolt enclosure or a USB
-/// bridge does: the built-in drive says neither.
+/// other than the machine's own, as a USB, Firewire or card reader's
+/// does: the built-in drive says neither.
 fn plugged_in(drive: &Value) -> bool {
     drive["Removable"]["data"].as_bool() == Some(true)
         || drive["ConnectionBus"]["data"]
@@ -405,14 +459,17 @@ pub fn judged_missing(
                 .iter()
                 .cloned()
                 .partition(|d| d.updated > now - FRESH_WITHIN);
-            let unseen: Vec<String> =
-                missed
-                    .iter()
-                    .map(|path| format!("{path}'s health log didn't read"))
-                    .chain(stale.iter().map(|d| {
+            let unseen: Vec<String> = missed
+                .iter()
+                .map(|path| format!("{path}'s health log didn't read"))
+                .chain(stale.iter().map(|d| {
+                    if d.updated > 0 {
                         format!("{}'s health log not read again in the last hour", d.serial)
-                    }))
-                    .collect();
+                    } else {
+                        format!("{}'s health log never read by UDisks2", d.serial)
+                    }
+                }))
+                .collect();
             // A log never read has no share to say; one an hour old does.
             let ever: Vec<Drive> = drives.iter().filter(|d| d.updated > 0).cloned().collect();
             let mut worn = worn(&ever);

@@ -120,6 +120,96 @@ fn the_controllers_are_the_objects_with_an_nvme_controller_each_with_its_drives_
     );
 }
 
+/// A kernel's devices under `sys` with `name`'s block device at `path`,
+/// below the PCI Express devices it names, and `class/block` naming it, as
+/// `/sys` does.
+fn a_block_device(sys: &Path, name: &str, path: &str) {
+    let at = sys.join("devices").join(path).join(name);
+    fs::create_dir_all(&at).expect("the device's folder");
+    fs::write(at.join("removable"), "0\n").expect("the block device's own removable");
+    fs::create_dir_all(sys.join("class/block")).expect("class/block");
+    std::os::unix::fs::symlink(&at, sys.join("class/block").join(name))
+        .expect("class/block names it");
+}
+
+/// UDisks2's objects for drives `one` and `enclosed`, each with a block
+/// device, `nvme0n1` and `nvme1n1`, that UDisks2 reads as built in.
+fn two_built_in_drives() -> String {
+    let block = |drive: &str, device: &str| {
+        let mut bytes: Vec<u8> = device.bytes().collect();
+        bytes.push(0);
+        json!({"org.freedesktop.UDisks2.Block": {
+            "Drive": {"type": "o", "data": drive},
+            "Device": {"type": "ay", "data": bytes},
+        }})
+    };
+    let drive = |serial: &str| {
+        json!({
+            CONTROLLER: {"SmartUpdated": {"type": "t", "data": NOW}},
+            DRIVE: {
+                "Serial": {"type": "s", "data": serial},
+                "Removable": {"type": "b", "data": false},
+                "ConnectionBus": {"type": "s", "data": ""},
+            },
+        })
+    };
+    json!({"type": "a{oa{sa{sv}}}", "data": [{
+        "/org/freedesktop/UDisks2/drives/one": drive(SERIAL),
+        "/org/freedesktop/UDisks2/drives/enclosed": drive("SERIAL-ENCLOSED"),
+        "/org/freedesktop/UDisks2/block_devices/nvme0n1":
+            block("/org/freedesktop/UDisks2/drives/one", "/dev/nvme0n1"),
+        "/org/freedesktop/UDisks2/block_devices/nvme1n1":
+            block("/org/freedesktop/UDisks2/drives/enclosed", "/dev/nvme1n1"),
+    }]})
+    .to_string()
+}
+
+#[test]
+fn a_drive_behind_a_port_the_kernel_calls_removable_isnt_the_machines() {
+    let sys = tempfile::tempdir().expect("a scratch folder");
+    let sys = sys.path();
+    a_block_device(
+        sys,
+        "nvme0n1",
+        "pci0000:00/0000:00:06.0/0000:01:00.0/nvme/nvme0",
+    );
+    let port = sys.join("devices/pci0000:00/0000:00:07.0");
+    a_block_device(
+        sys,
+        "nvme1n1",
+        "pci0000:00/0000:00:07.0/0000:05:00.0/0000:06:00.0/nvme/nvme1",
+    );
+    fs::write(port.join("removable"), "fixed\n").expect("the port fixed");
+    let serials = |sys: &Path| -> Vec<String> {
+        controllers_in(&two_built_in_drives(), sys)
+            .expect("the objects read")
+            .into_iter()
+            .map(|(_, serial, _)| serial)
+            .collect()
+    };
+    assert_eq!(
+        serials(sys),
+        ["SERIAL-ENCLOSED", SERIAL],
+        "a drive behind a port the kernel calls fixed was left out"
+    );
+    fs::write(
+        sys.join("devices/pci0000:00/0000:00:07.0/0000:05:00.0/removable"),
+        "removable\n",
+    )
+    .expect("the enclosure's bridge removable");
+    assert_eq!(
+        serials(sys),
+        [SERIAL],
+        "a drive behind a port the kernel calls removable, as a Thunderbolt \
+         enclosure's is, was read as the machine's"
+    );
+    assert_eq!(
+        serials(&sys.join("nowhere")),
+        ["SERIAL-ENCLOSED", SERIAL],
+        "with no kernel devices to read, a drive was left out"
+    );
+}
+
 #[test]
 fn a_drives_health_is_its_share_used_and_its_bytes_written_or_none_without_both() {
     let said = json!({"type": "a{sv}", "data": [{
@@ -174,12 +264,16 @@ fn a_log_unread_for_an_hour_or_never_leaves_the_day_unread_and_the_share_judged_
         assert_eq!((worn.now, worn.target), (81.0, Some(WORN_TARGET)));
         assert!(worn.past().is_some(), "81% read within 80");
         let stale_says = (updated > 0).then_some("SERIAL-ONE: 10% used, 0.0 TB written in all");
+        let unseen = if updated > 0 {
+            "SERIAL-ONE's health log not read again in the last hour"
+        } else {
+            "SERIAL-ONE's health log never read by UDisks2"
+        };
+        let unseen_behind = format!("{unseen}, so the most used may be more");
         let behind: Vec<&str> = ["SERIAL-TWO: 81% used, 0.0 TB written in all"]
             .into_iter()
             .chain(stale_says)
-            .chain([
-                "SERIAL-ONE's health log not read again in the last hour, so the most used may be more",
-            ])
+            .chain([unseen_behind.as_str()])
             .collect();
         assert_eq!(
             worn.behind, behind,
@@ -193,16 +287,13 @@ fn a_log_unread_for_an_hour_or_never_leaves_the_day_unread_and_the_share_judged_
             "the share used read as a tick with a drive's log stale"
         );
         assert!(
-            worn.says
-                .contains("unread: SERIAL-ONE's health log not read again"),
+            worn.says.contains(&format!("unread: {unseen}")),
             "{}",
             worn.says
         );
         assert_eq!(written.target, None, "the day was judged from a stale log");
         assert!(
-            written
-                .says
-                .contains("unread: SERIAL-ONE's health log not read again"),
+            written.says.contains(&format!("unread: {unseen}")),
             "{}",
             written.says
         );

@@ -796,7 +796,9 @@ mod tests {
     #[test]
     fn a_worn_drive_never_leads_and_a_days_writes_past_still_do() {
         let measures = [
-            measure(wear::WORN, Class::Functional, 95.0, Some(80.0)),
+            // Further past than the day's writes, so only leaving it out
+            // lets them lead.
+            measure(wear::WORN, Class::Functional, 200.0, Some(80.0)),
             measure(wear::WRITTEN, Class::Functional, 1.2, Some(0.9)),
             measure("far", Class::Clean, 30.0, Some(10.0)),
         ];
