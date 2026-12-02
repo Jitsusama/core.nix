@@ -164,7 +164,9 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
     // setsid makes the shell lead one: a home zone's gate runs its check
     // under coreutils' timeout, which takes a group of its own, and went
     // on past its caller on 2 December. Inside their subshells `$$` is
-    // still the run's shell, which leads the session they sweep.
+    // still the run's shell, which leads the session they sweep. The clock
+    // says why it ended the run before it sweeps, since the sweep's second
+    // look comes after the follower has read the status and gone.
     let apart = format!(
         "run=$1; leaves=$2; \
          (trap '' TERM; while sleep 2; do [ -d \"$run\" ] || exit 0; \
@@ -175,8 +177,9 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
          </dev/null >/dev/null 2>&1 & \
          (trap 'kill $sleeping 2>/dev/null; exit 0' TERM; \
          sleep {longest} 2>/dev/null & sleeping=$!; wait $sleeping; \
-         trap '' PIPE TERM; kill -TERM 0; {SESSION_ENDED} \
-         echo \"nix-offload: the command ran past {longest} s, so it ends\" >&2) \
+         trap '' PIPE TERM; kill -TERM 0; \
+         echo \"nix-offload: the command ran past {longest} s, so it ends\" >&2; \
+         {SESSION_ENDED}) \
          </dev/null >/dev/null & clock=$!; trap : TERM; \
          WORK_RUNS_ELSEWHERE=1 {}; \
          ended=$?; kill $clock 2>/dev/null; wait $clock 2>/dev/null; \
