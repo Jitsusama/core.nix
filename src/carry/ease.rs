@@ -2764,8 +2764,29 @@ pub(super) mod tests {
                 saturated(a_room("tern", 4.6)),
                 "has its processors saturated",
             ),
-            (over(a_room("tern", 4.6)), "is past a limit of its queue's"),
+            // #619's second Mac round, F30: over by a taint it declares,
+            // as here, not by a limit its queue says.
+            (over(a_room("tern", 4.6)), "is past one of its limits"),
         ]
+    }
+
+    // #619's second Mac round, F32: a room placement judged unheard,
+    // saturated or over that takes the session after all is said to take
+    // it though it is, never to have room.
+    #[test]
+    fn a_tainted_room_taking_a_session_is_said_to_take_it_though_it_is() {
+        for (room, said) in tainted_rooms() {
+            let realm = vec![machine("skiff", 86.0), room];
+            let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+            else {
+                panic!("expected a carry");
+            };
+            assert_eq!(to, "tern", "with no other machine, the room takes it");
+            assert!(
+                why.ends_with(&format!(" while tern takes it though it {said}")),
+                "and the reason says how it stands: {why}"
+            );
+        }
     }
 
     #[test]
