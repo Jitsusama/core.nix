@@ -3216,10 +3216,8 @@ fn run_link(here: Here, realm: String, socket: PathBuf, far: Option<String>) -> 
         parked: place::parked(),
         // A dialled link runs apart from the node, so asks it.
         health: None,
+        // A dialled link asks the node for its machine, room and all.
         sources: None,
-        kit: None,
-        // A dialled link asks the node for its room, verdict and all.
-        saturation: None,
         // Nor measures as a node: it asks its node instead.
         measure: None,
         // A dialled link lends nothing: its machine is lent to, not lending.
