@@ -2384,7 +2384,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             names,
         } => in_swarm(&socket, &realm, &words, output.json(), names),
         Action::Networks(asked) => networks(&socket, &realm, &asked),
-        Action::Cells(asked) => cells(&socket, &realm, &asked),
+        Action::Cells(asked) => cells(&socket, named.is_some(), &realm, &asked),
         Action::Forage(asked) => forage(&socket, &asked),
         Action::Receptors(ReceptorsAsked {
             act: ReceptorAct::Say(said),
@@ -3714,15 +3714,55 @@ fn drawn_networks(socket: &Path, realm: &str, asked: &NetworksAsked) -> io::Resu
     networks::network(&mycelium, &name, &look, asked.all).map_err(not_found)
 }
 
+/// The worker socket a read of the cells goes through in place of the
+/// node's socket `node`: the one the node named to this process, as it
+/// names it to a session it holds on a room, where that session runs as
+/// an account of its own with no node socket, and only where none is
+/// `named` and no node's socket is there.
+fn worker_socket_for_cells(
+    named: bool,
+    node: &Path,
+    worker: Option<std::ffi::OsString>,
+) -> Option<PathBuf> {
+    if named || node.exists() {
+        return None;
+    }
+    worker.map(PathBuf::from)
+}
+
+/// The mycelium a read of the cells draws: the node's at `socket`, else
+/// this machine's alone through the worker socket the node named to this
+/// process ([`worker_socket_for_cells`]), and whether it was read so, when
+/// no node's socket answers anything more.
+fn cells_read(
+    socket: &Path,
+    named: bool,
+    realm: &str,
+) -> io::Result<(mycelium::networks::Mycelium, bool)> {
+    let worker = std::env::var_os(hold::start::WORKER_SOCKET_SAID);
+    match worker_socket_for_cells(named, socket, worker) {
+        Some(worker) => Ok((
+            mycelium::networks::read_here(&worker, realm, SWARM_WITHIN)?,
+            true,
+        )),
+        None => Ok((
+            mycelium::networks::read(socket, realm, SWARM_WITHIN)?,
+            false,
+        )),
+    }
+}
+
 /// Lists every cell, or says the one `asked` names, a machine as
-/// `machines NAME` says it, or prints each as a JSON line.
-fn cells(socket: &Path, realm: &str, asked: &CellsAsked) -> io::Result<()> {
-    use mycelium::networks::{self, Is};
+/// `machines NAME` says it, or prints each as a JSON line. Where no
+/// node's socket stands and none is `named`, this machine's cells alone
+/// are read through the worker socket ([`cells_read`]).
+fn cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> io::Result<()> {
+    use mycelium::networks::Is;
     if asked.watching.watch {
-        return watched(|| drawn_cells(socket, realm, asked));
+        return watched(|| drawn_cells(socket, named, realm, asked));
     }
     if asked.output.json() {
-        let mycelium = networks::read(socket, realm, SWARM_WITHIN)?;
+        let (mycelium, apart) = cells_read(socket, named, realm)?;
         let name = asked.words.join(" ");
         if name.is_empty() {
             let cells = mycelium.cells.iter();
@@ -3732,21 +3772,22 @@ fn cells(socket: &Path, realm: &str, asked: &CellsAsked) -> io::Result<()> {
                 .try_for_each(print_line);
         }
         let cell = mycelium.named_cell(&name).map_err(not_found)?;
-        if cell.is == Is::Machine {
+        // Read apart, no node's socket says more of a machine than its cell.
+        if cell.is == Is::Machine && !apart {
             let machines = Client::connect(socket)?.ask(&Request::Machines)?;
             return print_line(&one_machine(machines, Vec::new(), &cell.name)?);
         }
         return print_line(cell);
     }
-    let shown = drawn_cells(socket, realm, asked)?;
+    let shown = drawn_cells(socket, named, realm, asked)?;
     writeln!(io::stdout().lock(), "{shown}")
 }
 
 /// Every cell, or the one `asked` names, as [`mycelium::networks`] draws
 /// them to this terminal now; a machine as `machines NAME` says it.
-fn drawn_cells(socket: &Path, realm: &str, asked: &CellsAsked) -> io::Result<String> {
+fn drawn_cells(socket: &Path, named: bool, realm: &str, asked: &CellsAsked) -> io::Result<String> {
     use mycelium::networks::{self, Is};
-    let mycelium = networks::read(socket, realm, SWARM_WITHIN)?;
+    let (mycelium, apart) = cells_read(socket, named, realm)?;
     let name = asked.words.join(" ");
     if name.is_empty() {
         return Ok(networks::cells(
@@ -3757,7 +3798,7 @@ fn drawn_cells(socket: &Path, realm: &str, asked: &CellsAsked) -> io::Result<Str
         ));
     }
     let cell = mycelium.named_cell(&name).map_err(not_found)?;
-    if cell.is == Is::Machine {
+    if cell.is == Is::Machine && !apart {
         let machines = Client::connect(socket)?.ask(&Request::Machines)?;
         return serde_json::to_string(&one_machine(machines, Vec::new(), &cell.name)?)
             .map_err(io::Error::other);
@@ -4887,6 +4928,34 @@ mod tests {
     use std::path::Path;
 
     use mycelium::wire::Request;
+
+    #[test]
+    fn cells_are_read_through_the_worker_socket_only_where_no_node_socket_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let absent = dir.path().join("work.sock");
+        let worker = || Some(std::ffi::OsString::from("/run/mycelium-worker/socket"));
+        assert_eq!(
+            super::worker_socket_for_cells(false, &absent, worker()),
+            Some(std::path::PathBuf::from("/run/mycelium-worker/socket")),
+            "a session with no node socket reads through its worker socket"
+        );
+        assert_eq!(
+            super::worker_socket_for_cells(true, &absent, worker()),
+            None,
+            "a socket named is the one asked"
+        );
+        assert_eq!(
+            super::worker_socket_for_cells(false, &absent, None),
+            None,
+            "no worker socket was named to it"
+        );
+        std::fs::write(&absent, "").expect("a node's socket stands");
+        assert_eq!(
+            super::worker_socket_for_cells(false, &absent, worker()),
+            None,
+            "a node's own socket is asked where it stands"
+        );
+    }
 
     #[test]
     fn the_steer_help_names_every_act_a_node_takes() {

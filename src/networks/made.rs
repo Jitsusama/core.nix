@@ -400,6 +400,52 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium
     Ok(Mycelium::whole(realm, &teams, sessions, &machines, &receptors, &builders).with_ties(&tied))
 }
 
+/// Reads the mycelium of this machine alone through the worker socket
+/// at `socket`, as a session the node holds on a room may, which can't
+/// open the node's own socket: the node's sessions on this machine and
+/// the machine itself, with no teams, receptors, builders or ties.
+///
+/// # Errors
+///
+/// When no node answers there, or it refuses, as it does a process it
+/// holds in no hold.
+pub fn read_here(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium> {
+    use std::io::{BufRead as _, Write as _};
+    let stream = std::os::unix::net::UnixStream::connect(socket).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("no node answers at {}: {error}", socket.display()),
+        )
+    })?;
+    stream.set_read_timeout(Some(within))?;
+    stream.set_write_timeout(Some(within))?;
+    (&stream).write_all(b"{\"Cells\":{}}\n")?;
+    let mut line = String::new();
+    io::BufReader::new(&stream).read_line(&mut line)?;
+    let answer: Value = serde_json::from_str(&line).map_err(io::Error::other)?;
+    if let Some(why) = answer["Err"].as_str() {
+        return Err(io::Error::other(format!(
+            "the node won't say this machine's cells: {why}"
+        )));
+    }
+    let cells = &answer["Ok"]["Cells"];
+    // The socket is told by whichever node started this process, so a
+    // read asked of another realm would draw that node's cells under a
+    // name they aren't of.
+    let its = cells["realm"].as_str().unwrap_or("none it names");
+    if its != realm {
+        return Err(io::Error::other(format!(
+            "the worker socket here is of the realm {its}, not {realm}"
+        )));
+    }
+    let mut sessions = Sessions::default();
+    for session in cells["sessions"].as_array().into_iter().flatten() {
+        sessions.add(session);
+    }
+    let machines = cells["machines"].as_array().cloned().unwrap_or_default();
+    Ok(Mycelium::whole(realm, &[], sessions, &machines, &[], &[]))
+}
+
 /// The most subjects a cell is held to declare, as the harness reads
 /// them. Twelve cut off the areas a cell's merges led behind its title's
 /// words. In a replay of 450 of the mesh's needs, 80 of them labelled
