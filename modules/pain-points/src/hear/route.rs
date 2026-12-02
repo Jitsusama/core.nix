@@ -189,8 +189,10 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
     }
     #[derive(Deserialize)]
     struct Known {
+        // Each session is read on its own, so one the mycelium prints in
+        // a shape this doesn't know leaves the others' cells known.
         #[serde(rename = "Sessions")]
-        sessions: Vec<Session>,
+        sessions: Vec<serde_json::Value>,
     }
     #[derive(Deserialize)]
     struct Session {
@@ -200,28 +202,26 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
         state: String,
         #[serde(default)]
         working_on: Option<String>,
-        // Read as absent where null, so one session's null leaves the
-        // others' cells known.
-        #[serde(default)]
-        presence: Option<Presence>,
-    }
-    #[derive(Deserialize)]
-    struct Presence {
-        #[serde(default)]
-        addresses: Option<Vec<String>>,
     }
     serde_json::from_str::<Printed>(printed)
         .map(|p| p.ok.sessions)
         .unwrap_or_default()
         .into_iter()
-        .map(|s| {
+        .filter_map(|one| {
+            let s = Session::deserialize(&one).ok()?;
+            Some((s, one))
+        })
+        .map(|(s, one)| {
             let live = s.state != "ended";
-            let before = s
-                .presence
-                .and_then(|presence| presence.addresses)
-                .unwrap_or_default()
+            // Its addresses are read as they come, any not words left out.
+            let before = one
+                .pointer("/presence/addresses")
+                .and_then(serde_json::Value::as_array)
                 .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
                 .filter(|was| !was.eq_ignore_ascii_case(&s.address))
+                .map(str::to_owned)
                 .collect();
             (
                 s.id,

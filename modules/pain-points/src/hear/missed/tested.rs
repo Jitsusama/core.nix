@@ -1126,7 +1126,7 @@ mod tests {
         // A check its owner's fix named is taken back with the rest.
         let checked =
             format!("{{\"at\":\"{AT}\",\"owner\":\"8VBQXO\",\"test\":\"t\",\"check\":\"c\"}}\n");
-        let path = ledger("checked", &checked);
+        let path = ledger("opened-checked", &checked);
         named(&flags(&path, &[("--open", why)])).expect("a checked miss opened");
         let line: Value =
             serde_json::from_str(fs::read_to_string(&path).expect("the ledger").trim())
@@ -1141,7 +1141,7 @@ mod tests {
             "{{\"at\":\"{AT}\",\"owner\":\"8VBQXO\",\"test\":\"t\",\
              \"check\":\"c\",\"closed_by\":\"abc\"}}\n"
         );
-        let path = ledger("landed", &landed);
+        let path = ledger("opened-landed", &landed);
         let failed = named(&flags(&path, &[("--open", why)])).expect_err("opened a landed miss");
         assert!(
             matches!(failed.exit, Exit::Usage)
