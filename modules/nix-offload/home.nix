@@ -316,12 +316,12 @@ in
               example = 6;
               description = ''
                 How many VM tests each VM builder runs at once, told to both
-                VM lenders' helpers as OFFLOAD_MAX_JOBS. With none warm,
-                `there` sends what's past that to the second, `more`, rather
-                than leave it waiting its turn; while one stands warm, VM
-                tests wait for room on the warm ones. Past both, or with no
-                second, a run's VM tests wait here for room. Unset, `there`
-                counts 4.
+                VM lenders' helpers as OFFLOAD_MAX_JOBS. While any stands
+                warm, VM tests go only to the warm ones, whichever they are,
+                and wait for room there. With none warm, `there` sends what's
+                past the first's room to the second, `more`, rather than
+                leave it waiting its turn. Past both, or with no second, a
+                run's VM tests wait here for room. Unset, `there` counts 4.
               '';
             };
             more = lib.mkOption {
@@ -350,11 +350,12 @@ in
               default = null;
               description = ''
                 A second builder for VM tests, lent by the same helper. While
-                one stands warm, VM tests go only to warm ones, and this one
-                is asked for, to warm ahead of the next run, once the warm
-                ones and those still coming would have less than a whole
-                builder's room free after a run's VM tests
-                (`there::to_warm`). With none warm, it takes the VM tests
+                any VM builder stands warm, VM tests go only to warm ones,
+                this one included once it's warm. Then each cold one, the
+                first included, is asked for in order, to warm ahead of the
+                next run, once the warm ones and those still coming would
+                have less than a whole builder's room free after a run's VM
+                tests (`there::to_warm`). With none warm, it takes the VM tests
                 past the first's `builds`, counting those every run here has
                 sent it, so none waits its turn behind them. It's given back
                 once unused for `idle`.
@@ -387,10 +388,11 @@ in
               description = ''
                 VM builders past the second, at most ${toString extraVmLenders},
                 the first of them lent from /run/nix-offload-vm-3, each lent
-                in order as the second is: asked for to warm ahead while a
-                warm one stands, or taking what's past the room of those
-                before it while none does. On 5 November VM runs waited a
-                median of 23 to 27 minutes on two.
+                as the second is: while one stands warm, it takes VM tests
+                once warm itself, and is asked for in order to warm ahead;
+                while none does, it takes what's past the room of those
+                before it. On 5 November VM runs waited a median of 23 to 27
+                minutes on two.
               '';
             };
           };
