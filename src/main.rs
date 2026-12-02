@@ -632,6 +632,10 @@ enum Action {
         id: String,
         #[arg(long)]
         folder: PathBuf,
+        /// Begins it in the folder exactly as the node judged it, whole and
+        /// with no link in it, refusing one that leads elsewhere by now.
+        #[arg(long)]
+        exactly: bool,
         /// Runs each start of it through the person's login shell.
         #[arg(long)]
         login: bool,
@@ -2441,11 +2445,15 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Holder {
             id,
             folder,
+            exactly,
             login,
             kit,
             within,
             command,
         } => {
+            if exactly {
+                enter_exactly(&folder)?;
+            }
             let within = within.map(|Within(words)| words).unwrap_or_default();
             let through = held_through(&within, login, &realm, kit.as_deref());
             hold_here(&realm, &id, &folder, &through, &command, &socket)
@@ -4386,12 +4394,30 @@ fn hold(
         // own socket.
         worker_socket: None,
     };
-    let id = starter.start(realm, &folder, (&[], command), false)?;
+    let id = starter.start(realm, &folder, (&[], command), false, false)?;
     if detached {
         writeln!(io::stdout().lock(), "{id}")
     } else {
         attach(&place::held(realm), &id)
     }
+}
+
+/// Stands this holder in `folder`, so its program begins in the folder
+/// it enters now rather than finding it again by name, once the kernel
+/// says it is the folder as named: a folder judged whole, with no link in
+/// it, that a link took the place of since leads elsewhere, and is
+/// refused.
+fn enter_exactly(folder: &Path) -> io::Result<()> {
+    std::env::set_current_dir(folder)?;
+    let entered = std::env::current_dir()?;
+    if entered != folder {
+        return Err(io::Error::other(format!(
+            "{} isn't where it was judged to be, as it leads to {} now, so nothing starts there",
+            folder.display(),
+            entered.display()
+        )));
+    }
+    Ok(())
 }
 
 /// Holds `command` here as the session `id`, in `folder`, each start of

@@ -169,7 +169,9 @@ impl Starter {
     /// the node's environment. Each runs `within` a fence's launcher too,
     /// where one is named, outside the login shell, as a run is, so a
     /// command the program names for its next start, or its profile,
-    /// runs inside the fence as well.
+    /// runs inside the fence as well. `exactly`, the folder is entered as
+    /// it was judged, whole and with no link in it, and refused where it
+    /// leads elsewhere by then, as a lane a session sprouted is.
     ///
     /// # Errors
     ///
@@ -181,6 +183,7 @@ impl Starter {
         folder: &Path,
         (within, command): (&[String], &[String]),
         login: bool,
+        exactly: bool,
     ) -> io::Result<String> {
         let id = super::new_id();
         let mut holder = self.scope.command(&self.program, &id);
@@ -189,6 +192,9 @@ impl Starter {
         crate::open_files::as_started(&mut holder);
         self.tell_worker_socket(&mut holder);
         self.name(&mut holder, realm, &id, folder, login);
+        if exactly {
+            holder.arg("--exactly");
+        }
         if !within.is_empty() {
             // One word, so none of the launcher's is read as the holder's.
             let words = serde_json::to_string(within).map_err(io::Error::other)?;

@@ -463,9 +463,15 @@ fn starting(
     let person = holding.environment.now();
     let proxy = agents_proxy(&person, std::env::var("XDG_RUNTIME_DIR").ok().as_deref());
     let mut command = tokio::process::Command::new(program);
+    // A holder standing in its folder already, as one told to start
+    // exactly where the node judged does, lets its program begin where it
+    // stands, never finding the folder again by a name that may lead
+    // elsewhere by then.
+    if std::env::current_dir().ok().as_deref() != Some(holding.folder) {
+        command.current_dir(holding.folder);
+    }
     command
         .args(arguments)
-        .current_dir(holding.folder)
         .envs(keeping_path(person, std::env::var("PATH").ok().as_deref()))
         .env("MYCELIUM_REALM", holding.realm)
         .env("MYCELIUM_HELD", holding.id)

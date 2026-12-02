@@ -12305,10 +12305,16 @@ impl<S: Store> Shared<S> {
         let realm = self.realm.clone();
         let begins = folder.clone();
         let command = asked.command;
+        // A sprout's folder was judged within its asker's tree, which the
+        // asker writes, so the holder enters it only as it was judged.
+        let exactly = self
+            .vouched
+            .as_ref()
+            .is_some_and(|vouched| vouched.sprouted_from.is_some());
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let held = tokio::task::spawn_blocking(move || {
-            starter.start(&realm, &begins, (&within, &command), true)
+            starter.start(&realm, &begins, (&within, &command), true, exactly)
         })
         .await
         .map_err(|error| format!("its start stopped: {error}"))?

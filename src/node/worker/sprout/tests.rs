@@ -179,6 +179,10 @@ async fn a_session_sprouts_a_strict_lane_below_its_hold_counted_as_its_own() {
         ran.contains(words) && ran.contains("7WRKR1"),
         "its first words carry the words and who sprouted it: {ran}"
     );
+    assert!(
+        ran.lines().any(|word| word == "--exactly"),
+        "begun only in its folder as judged: {ran}"
+    );
     let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
     let line: Value = book
         .lines()

@@ -4738,7 +4738,10 @@ bare `pi` told those words as a peer's, in the strict fence on this
 machine, through its own start as any agent's, counted toward the
 session in that hold and its quest, waiting for no room, so the
 person's stop, agents' limits and the machine's most sessions refuse
-it at once. It answers `{"Ok": {"Sprouted": {"machine", "held"}}}`
+it at once. Its holder enters the folder as it was judged, whole and
+with no link in it, and refuses one a link took the place of since,
+so the asker can't lead it into a tree it doesn't write. It answers
+`{"Ok": {"Sprouted": {"machine", "held"}}}`
 or `{"Err": "why"}`, one line. Its line in `starts.jsonl` names the
 hold it sprouted from as `sprouted_from`, and the node's log says
 who asked, in which hold and folder, never the words. A sprout on a
