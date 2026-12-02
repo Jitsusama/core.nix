@@ -1784,6 +1784,33 @@ mod tests {
         assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
     }
 
+    // #716's round (A): a refusal held unreadable and then gone was never
+    // forgotten, since only one read as its own forgot it, so its outage
+    // when it came back went unsaid.
+    #[test]
+    fn a_refusal_gone_while_passed_over_is_said_again_when_it_breaks() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let before: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let after = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = |since| {
+            refused(handover, "s-odd", since, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        let path = handover.join("s-odd.refused.json");
+        let another = r#"{"session": "s-since", "why": "a lease", "at": "2026-11-15T16:00:02Z"}"#;
+        fs::write(&path, another).expect("another's name");
+        read(before);
+        fs::remove_file(&path).expect("it goes");
+        assert_eq!(read(after), None, "nothing is there");
+        fs::write(&path, another).expect("another's name again");
+        read(before);
+        assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
+    }
+
     #[test]
     fn each_unreadable_refusal_is_said_once() {
         let unreadable = Unreadable::default();
