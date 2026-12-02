@@ -6,8 +6,17 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import { landingOf } from "../address.ts";
 import { bridgeOf } from "../bridge.ts";
-import { awayOf, MACHINES_DRAWN, partsOf, placesOf, reachedOf, stoppedOf } from "../draw.ts";
+import {
+  awayOf,
+  MACHINES_DRAWN,
+  partsOf,
+  placesOf,
+  reachedOf,
+  STOPPED_ROW,
+  stoppedOf,
+} from "../draw.ts";
 import { looksOf } from "../looks.ts";
 import { machineHeadline } from "../machine.ts";
 import { keyOf, type System, type Thing } from "../model.ts";
@@ -21,17 +30,20 @@ function reached(name: string, health: Thing["health"], side: string[] = []): Th
   return { kind: "machine", key, name, health, says: "", side, address: undefined, ties };
 }
 
-/** A machine the node says was stopped, as the daemon says one (machines.rs). */
-function stopped(name: string): Thing {
+/**
+ * A machine the node says was stopped, as the daemon says one (machines.rs):
+ * good, unless its record says something worth a look for `side`.
+ */
+function stopped(name: string, health: Thing["health"] = "good", side: string[] = []): Thing {
   const ties = tiesOf({ reached: false, stopped: true });
   const key = keyOf("machine", name);
   return {
     kind: "machine",
     key,
     name,
-    health: "good",
+    health,
     says: "is stopped",
-    side: [],
+    side,
     address: undefined,
     ties,
   };
@@ -140,6 +152,33 @@ it("one stopped is said alone, and many past what the line names are counted", (
   const drawn = partsOf(system(fleet), when);
   assert.ok(drawn.includes("cloud-24 and 3 more</span>."), drawn);
   assert.ok(!drawn.includes("cloud-25"), "past those named, counted");
+});
+
+it("a stopped machine's own looks stay, leading to the line naming it, and colour the headline", () => {
+  const read = system([reached("plover", "good"), stopped("kite", "bad", ["disk nearly full"])]);
+  assert.deepEqual(
+    looksOf(read, MACHINES_DRAWN).looks.map((look) => [look.whose, look.words, look.href]),
+    [["kite", "Disk nearly full", "#stopped"]],
+    "stopped, its disk is still Joel's to know of",
+  );
+  assert.deepEqual(
+    machineHeadline(read),
+    { machines: "Two machines", stand: "one stopped", health: "bad" },
+    "a stopped machine with a fault isn't called good",
+  );
+  assert.ok(partsOf(read, when).includes('id="stopped"'), "the line its look leads to");
+});
+
+it("an address naming a stopped machine lands on the line naming it, saying so", () => {
+  const read = system(FIVE);
+  assert.deepEqual(landingOf(reachedOf(read), "kite", "in", awayOf(read), stoppedOf(read)), {
+    row: STOPPED_ROW,
+    note: "kite is stopped on purpose, so it is only named here; the map has it.",
+  });
+  assert.ok(
+    partsOf(read, when).includes(`data-row="${STOPPED_ROW}" href="../mycelium/"`),
+    "a row the cursor lands on, leading to the map, where those past the named are",
+  );
 });
 
 it("a machine from a daemon that doesn't say it's stopped isn't", () => {
