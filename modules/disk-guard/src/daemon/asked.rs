@@ -184,25 +184,43 @@ impl Guard {
         if trees.is_empty() {
             return Ok(false);
         }
-        let part = crate::survey::inside(&self.config, &trees);
         if let Err(error) = self.write_status(tick.wall) {
             say!("disk-guard: writing the status before an ended tree's pass: {error}");
         }
-        // A survey a stop or a failure cut short leaves them for the next
-        // guard, which reads them from memory.
-        let (mut scan, offers, surveyed) = self
-            .offers_within(tick, Some(&part), Some(&trees))
-            .inspect_err(|_| self.memory.ended.extend(trees.iter().cloned()))?;
+        let cleared = self.clear_inside(tick, &trees);
+        // A pass a stop or a failure cut short leaves them noted, for the
+        // next spare moment or the next guard, which reads them from
+        // memory, saved now as a stop ends the step before it saves. A
+        // failure is said rather than ending the step, so the passes the
+        // bands ask for still come.
+        if cleared.is_err() || (self.stop)() {
+            self.memory.ended.extend(trees);
+            if let Err(error) = crate::state::save(&self.memory_path, &self.memory) {
+                say!("disk-guard: saving the trees whose owners ended: {error}");
+            }
+        }
+        match cleared {
+            Err(error) if error.kind() != io::ErrorKind::Interrupted => {
+                say!("disk-guard: clearing the trees whose owners ended: {error}");
+                Ok(false)
+            }
+            cleared => cleared.map(|()| true),
+        }
+    }
+
+    /// The pass over what the survey of `trees` alone offers inside them.
+    fn clear_inside(&mut self, tick: &Tick, trees: &[PathBuf]) -> io::Result<()> {
+        let part = crate::survey::inside(&self.config, trees);
+        let (mut scan, offers, surveyed) = self.offers_within(tick, Some(&part), Some(trees))?;
         let inside: Vec<Offer> = offers
             .into_iter()
             .filter(|offer| {
-                let path = &offer.candidate.path;
-                let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-                trees.iter().any(|tree| resolved.starts_with(tree))
+                trees
+                    .iter()
+                    .any(|tree| lies_in(&offer.candidate.path, tree))
             })
             .collect();
-        self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan)?;
-        Ok(true)
+        self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan)
     }
 
     /// A clear's passes over `inside`, one on each filesystem it spans,
@@ -289,4 +307,17 @@ impl Guard {
             &mut scan,
         ))
     }
+}
+
+/// Whether `path` lies in `tree`, with the folder holding it resolved but
+/// not the path itself: a store root is a link into the store, which
+/// lies in the tree that holds the link.
+fn lies_in(path: &Path, tree: &Path) -> bool {
+    let resolved = match (path.parent(), path.file_name()) {
+        (Some(folder), Some(name)) => fs::canonicalize(folder).map(|folder| folder.join(name)),
+        _ => fs::canonicalize(path),
+    };
+    resolved
+        .unwrap_or_else(|_| path.to_path_buf())
+        .starts_with(tree)
 }

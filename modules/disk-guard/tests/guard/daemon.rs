@@ -3134,6 +3134,28 @@ fn a_guard_restarted_before_an_ended_tree_s_pass_still_takes_its_build() {
 }
 
 #[test]
+fn a_stop_during_an_ended_tree_s_pass_leaves_the_tree_noted_for_the_next_guard() {
+    // The pass may have left the tree's other builds, and the guard after
+    // it, finding no owner newly ended, would leave them to upkeep.
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    let taken = built.clone();
+    guard.stop_when(Box::new(move || !taken.exists()));
+    // Whether the step ends in the stop is not what is asked here.
+    let _ = guard.step(&tick_at(3661.0), &CALM);
+    assert!(!built.exists(), "the pass took the build before the stop");
+    let tree = fs::canonicalize(home.root.join("trees/app")).unwrap();
+    assert_eq!(
+        home.memory()["ended"][0].as_str(),
+        tree.to_str(),
+        "a pass a stop cut short forgot its tree"
+    );
+}
+
+#[test]
 fn a_guard_restarted_before_an_ended_owner_s_builds_were_judged_still_takes_them() {
     // A stop cuts a survey short and saves the guard's memory, and the
     // guard after it, finding no owner newly ended, would otherwise wait
