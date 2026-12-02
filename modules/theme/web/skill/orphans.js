@@ -8,8 +8,8 @@
 //   two lines or more, on a line holding one word. A run is the words between two forced
 //   breaks: a <br> drawn at this width, a line break its style keeps, or the edge of a box
 //   set as a block or a flex or grid piece, empty or passed over included, since balancing
-//   can't move a word across one. A box set in its line as one unit, as an inline block
-//   or a one-line inline flex pill is, ends no run. It judges lines as drawn, not text.
+//   can't move a word across one. A box drawn on one line as one unit, as an inline block
+//   or flex pill often is, ends no run. It judges lines as drawn, not text.
 // - A word is what's drawn between spaces: code and the full stop after it are one word.
 //   Punctuation alone, or a word of one or two letters, still strands, and so does what
 //   follows the hyphen a word wrapped at: a dash, a soft hyphen, or anywhere in a word of
@@ -77,18 +77,16 @@
       .replace(/\s+/gu, " ")
       .replaceAll('"', "'")
       .trim();
-    // Cut between whole characters, so neither a character drawn from two units nor a letter and
-    // its accent is halved. Each keeps at most eight code points, enough for an emoji joined from
-    // several, so marks piled on one letter can't stretch the quote.
+    // Cut between whole characters, neither halving one drawn from two units nor a letter and its
+    // accent; each keeps at most eight code points, enough for a joined emoji, not a pile of marks.
     return [...characters.segment(plain)]
       .slice(0, 40)
       .map((character) => [...character.segment].slice(0, 8).join(""))
       .join("");
   };
-  // A word, field or picture at no opacity inside the block draws nothing a
-  // reader sees, as a word shown on hover, so it keeps no word company. The
-  // block, or what holds it, waiting at 0 to fade in has its lines set where
-  // they land. A box drawn as its children alone has no opacity to fade.
+  // A word, field or picture at no opacity inside the block draws nothing a reader sees, as a
+  // word shown on hover, so it keeps no word company. The block, or what holds it, waiting at 0
+  // to fade in has its lines set where they land. A box drawn as its children alone can't fade.
   const faded = (element, block) => {
     for (let at = element; at !== null && at !== block; at = at.parentElement) {
       const { display, opacity } = getComputedStyle(at);
@@ -98,9 +96,8 @@
     }
     return false;
   };
-  // Whether some of the block's words are drawn now. When none are, they all
-  // wait to fade in together, as a reveal inside the block does, and are
-  // judged where they land; only beside drawn words is a faded one on hover.
+  // Whether some of the block's words are drawn now. When none are, they all wait to fade in
+  // together and are judged where they land; only beside drawn words is a faded one on hover.
   const drawnNow = (block) => {
     const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
@@ -110,10 +107,9 @@
     }
     return false;
   };
-  // An element drawn as its children alone, with display: contents, has no
-  // box to be seen in, so what it holds is shown where its parent is.
-  // Opacity moves no line break, and a section waiting at 0 to fade in as it
-  // scrolls into view is already set where it lands, so only visibility hides.
+  // An element drawn as its children alone, with display: contents, has no box to be seen in, so
+  // what it holds is shown where its parent is. Opacity moves no line break, and a section at 0
+  // waiting to fade in is already set where it lands, so only visibility hides.
   const shown = (element) => {
     let at = element;
     while (at?.isConnected === true && getComputedStyle(at).display === "contents") {
@@ -142,32 +138,40 @@
     }
     return false;
   };
-  // Whether `element` sits in its line as one unit: an inline block or
-  // table, or an inline flex or grid box drawn on one line, each of its
-  // pieces crossing its middle. A column of pieces is boxes of their own.
+  // Whether `element` sits in its line as one unit: an inline block, table, flex or grid box
+  // whose words a reader sees all cross its middle, so drawn on one line. One that wraps, or a
+  // column of pieces, draws lines of its own; words hidden or for the ear alone draw none.
+  const units = new Map();
   const unit = (element) => {
-    const { display } = getComputedStyle(element);
-    if (!["inline-flex", "inline-grid"].includes(display)) {
-      return ["inline-block", "inline-table"].includes(display);
+    if (!units.has(element)) {
+      const inline = /^inline-(block|table|flex|grid)$/.test(getComputedStyle(element).display);
+      const { top, bottom } = element.getBoundingClientRect();
+      const middle = (top + bottom) / 2;
+      const off = (rect) => rect.top >= middle - 1 || rect.bottom <= middle + 1;
+      let one = inline;
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let text = texts.nextNode(); one && text !== null; text = texts.nextNode()) {
+        const at = text.parentElement;
+        const read = text.data.trim() !== "" && shown(at) && !forEarsOnly(at);
+        one = !(read && drawn(text, 0, text.length).some(off));
+      }
+      units.set(element, one);
     }
-    const { top, bottom } = element.getBoundingClientRect();
-    const middle = (top + bottom) / 2;
-    const across = (piece) => piece.top <= middle && piece.bottom >= middle;
-    return [...element.children].every((piece) => across(piece.getBoundingClientRect()));
+    return units.get(element);
   };
   // The box of `block` whose lines `element` is set in: the nearest one between them laid out as
-  // a block or as a flex or grid piece, or the block itself. Words in another box start a line of
-  // their own. What a unit holds, at any depth, is drawn in its line, as one with it.
+  // a block, a flex or grid piece or an inline box of lines of its own, or the block. Words in
+  // another box start a line of their own; what a unit holds is drawn in its line, as one.
   const setIn = (element, block) => {
     let start = element;
-    for (let at = element.parentElement; at && at !== block; at = at.parentElement) {
-      start = unit(at) ? at : start;
+    for (let at = element; at && at !== block; at = at.parentElement) {
+      start = at !== element && unit(at) ? at : start;
     }
     for (let at = start; at && at !== block; at = at.parentElement) {
       const { display } = getComputedStyle(at);
       const parent = at.parentElement && getComputedStyle(at.parentElement).display;
       const placed = parent && (parent.includes("flex") || parent.includes("grid"));
-      if (placed || (display !== "contents" && !display.startsWith("inline"))) {
+      if (placed || !(["inline", "contents"].includes(display) || unit(at))) {
         return at;
       }
     }
@@ -183,8 +187,7 @@
     }
     return at;
   };
-  // Whether `element`'s style keeps the line breaks in its text, each ending
-  // the run as a drawn <br> does.
+  // Whether `element`'s style keeps the line breaks in its text, each ending the run as <br> does.
   const keeps = (element) =>
     ["pre", "pre-wrap", "pre-line", "break-spaces"].includes(getComputedStyle(element).whiteSpace);
   // Whether what's passed over whole still draws a line break its style
@@ -219,8 +222,7 @@
     }
     return feet.get(element);
   };
-  // The rects `node` draws from `start` to `end` that a reader sees, leaving
-  // out empty ones and lines starting below a box that cuts them off.
+  // The rects `node` draws from `start` to `end` that a reader sees: none empty or cut off below.
   const drawn = (node, start, end) => {
     const range = document.createRange();
     range.setStart(node, start);
@@ -253,19 +255,19 @@
     return null;
   };
   // Whether a reader sees some of the words `part` holds.
-  const seen = (part) => {
+  const seen = (part, someDrawn) => {
     const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
       const at = text.parentElement;
-      const hidden = !shown(at) || faded(at, part) || forEarsOnly(at) || at.closest(unread);
+      const hidden =
+        !shown(at) || (someDrawn && faded(at, part)) || forEarsOnly(at) || at.closest(unread);
       if (text.data.trim() !== "" && !hidden && drawn(text, 0, text.length).length > 0) {
         return true;
       }
     }
     return false;
   };
-  // A run's last line holding one word, unless that word is a broken word's
-  // tail or something drawn on the line keeps it company.
+  // A run's last line holding one word, unless it's a broken word's tail or has company there.
   const alone = (block, run, someDrawn) => {
     const last = run[run.length - 1];
     const middle = (last.top + last.bottom) / 2;
@@ -299,7 +301,7 @@
       const whole = part.matches(judged) || ["inline-flex", "inline-grid"].includes(display);
       const counts = part.matches(company)
         ? named(part)
-        : whole && display.startsWith("inline-") && seen(part);
+        : whole && display.startsWith("inline-") && seen(part, someDrawn);
       return (
         counts &&
         !lone.nodes.some((node) => part.contains(node)) &&
@@ -328,9 +330,8 @@
     }
     return lone.tail ?? lone.word;
   };
-  // Whether `block`'s words are read in lines of its own: it's shown, it
-  // isn't in what's unread, and, set inline or as its contents alone, no
-  // judged element above it already reads them in its lines.
+  // Whether `block`'s words are read in lines of its own: it's shown, it isn't in what's unread,
+  // and, set inline or as its contents alone, no judged element above reads them in its lines.
   const readsOwn = new Map();
   const ownLines = (block) => {
     if (!readsOwn.has(block)) {

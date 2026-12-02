@@ -465,6 +465,50 @@ def test_what_an_inline_block_or_table_holds_at_any_depth_is_drawn_in_its_line(t
     assert probed(tab, f"<ul><li>{row(*FIVE)} {table}</li></ul>") == []
 
 
+def test_an_inline_box_drawn_on_two_lines_draws_lines_of_its_own(tab: Page) -> None:
+    """A column of two equal pieces, or two blocks stacked in an inline block, joins no run.
+
+    A /how/ row's state under its name read as one word alone when the column joined the
+    item's run; a lone word in the first of two stacked blocks went unnamed.
+    """
+    for display in ("inline-flex", "inline-grid"):
+        column = f'<a href="#" style="display: {display}; flex-direction: column">'
+        pieces = f"{column}<span>Two</span><span>weaker</span></a>"
+        assert probed(tab, f"<ul><li>{row(*FIVE[:4])} {pieces}</li></ul>") == [], display
+    block = '<span style="display: block">{}</span>'
+    stacked = block.format(row(*FIVE)) + block.format(row("and", "more", "words", "here"))
+    named(tab, f'<p>Intro <span style="display: inline-block">{stacked}</span></p>', "alone")
+
+
+def test_a_pill_keeps_its_run_whatever_it_holds_for_the_ear_alone(tab: Page) -> None:
+    """A one-line pill holding a screen reader's words still sits in its run as one unit."""
+    pill = '<span style="display: inline-flex"><span class="w">new</span>{}</span>'
+    for ear in ('<span class="sr">opens a tab</span>', "<span hidden>soon</span>"):
+        body = f"<p>{row('One', 'two', 'three')} {pill.format(ear)} {row('alone')}</p>"
+        named(tab, body, "alone")
+
+
+def test_a_judged_block_in_an_inline_block_keeps_its_fields_company(tab: Page) -> None:
+    """A paragraph in an inline block in an item reads its own lines, its field beside."""
+    field = '<input aria-label="Name" style="width: 120px">'
+    inner = f'<p style="margin: 0">{row(*FIVE)} {field}</p>'
+    unit = f'<span style="display: inline-block">{inner}</span>'
+    assert probed(tab, f"<ul><li>Intro {unit}</li></ul>") == []
+
+
+def test_a_box_fading_in_with_all_its_blocks_words_keeps_company(tab: Page) -> None:
+    """A heading set inline-block, waiting at 0 with every word beside it, is judged as drawn.
+
+    Hidden, it keeps no word company.
+    """
+    wait = '<span style="opacity: 0">{}</span>'
+    heading = '<h3 style="display: inline-block; margin: 0">{}</h3>'
+    faded = f"<ul><li>{wait.format(row(*FIVE))} {heading.format(wait.format('New'))}</li></ul>"
+    assert probed(tab, faded) == []
+    hidden = heading.format('<span style="visibility: hidden">New</span>')
+    named(tab, f"<ul><li>{row(*FIVE)} {hidden}</li></ul>", "alone")
+
+
 def test_lines_a_box_cuts_off_arent_read(tab: Page) -> None:
     """A blurb held to its first line, cut or clamped, ends where a reader stops seeing it.
 
