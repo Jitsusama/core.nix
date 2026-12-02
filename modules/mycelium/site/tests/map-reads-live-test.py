@@ -2904,11 +2904,10 @@ KEY_PAINTED = """async (pace) => {
 # writes the layer whole with every hub in it, so the hubs say a remake whatever a key unfolds,
 # and the count of elements says how much else a key made. Every mark carries its data-key, so
 # each key's puts are counted too, beside the keys the map held when the count began: a fold
-# takes a network's marks out and an unfold puts each of its marks in once, where the map held
-# none, but a mark written again, in place of the old one or beside it, puts in a key the map
-# already held or puts the same key in twice, however few. A gathered group of loose cells is
-# the exception today: its fold takes no marks out (view.js marks its cells within no network),
-# so its unfold writes them again beside the old; the twin gathers none.
+# takes its home's marks out, a network's or a gathering of loose cells', and an unfold puts
+# each of them in once, where the map held none, but a mark written again, in place of the old
+# one or beside it, puts in a key the map already held or puts the same key in twice, however
+# few.
 COUNT_MADE = """() => {
   window.made = { elements: 0, hubs: 0 };
   window.marksHeld = () =>
