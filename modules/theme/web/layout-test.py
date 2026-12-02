@@ -139,12 +139,13 @@ def test_narrow_cells_holding_two_parts_stacked_are_squeezed(tab: Page) -> None:
     one line, so only the stacking can name it.
     """
     parts = "<p>Night fleet</p><p>Reached the cache alone</p>"
-    cells = "".join(f'<div style="font-size: 14px">{parts}</div>' for _ in range(3))
+    count = 3
+    cells = "".join(f'<div style="font-size: 14px">{parts}</div>' for _ in range(count))
     row = grid("repeat(3, 200px)", cells)
     assert len("Night fleet" + "Reached the cache alone") > CELL_FLOOR
     found = [line for line in probed(tab, row) if SQUEEZED in line]
     heights = list(tab.eval_on_selector_all("main p", "all => all.map(e => e.offsetHeight)"))
-    assert len(heights) == 6, heights
+    assert len(heights) == 2 * count, heights
     assert all(height <= 14 * 1.5 + 1 for height in heights), heights
     assert len(found) == 1, found
 
