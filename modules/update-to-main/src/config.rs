@@ -2,6 +2,11 @@
 //! store: where main is, what to build from it, whose signatures count and
 //! how to tell the machine is whole again. Nothing an asker sends can change
 //! any of it.
+//!
+//! Long because the config and the plan a commit gives are one schema the
+//! module writes and this reads field by field, and their tests share the
+//! machine's config they read: split, a field's reader and its test would
+//! sit apart.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -236,6 +241,23 @@ impl Plan {
             kept,
             here: self.here,
             batches: self.batches,
+            ..config.clone()
+        }
+    }
+
+    /// `config` as it is, but keeping the names these settings keep as well,
+    /// at its own kept builders: the settings planned by when the commit's
+    /// builders can't be read yet, whose kept names still mustn't reach
+    /// builders.
+    pub fn keeping_its_names(self, config: &Config) -> Config {
+        let mut kept = config.kept.clone();
+        for name in self.kept.names {
+            if !kept.names.contains(&name) {
+                kept.names.push(name);
+            }
+        }
+        Config {
+            kept,
             ..config.clone()
         }
     }
@@ -695,6 +717,38 @@ mod tests {
         assert!(
             !here.over(&installed).builds_here_alone(),
             "a plan keeping nothing and building nothing elsewhere took no builders"
+        );
+    }
+
+    #[test]
+    fn a_plan_whose_builders_arent_here_still_keeps_its_names() {
+        let (_dir, path) = written(&machines_config());
+        let mut installed = Config::read(&path).expect("a machine's config reads");
+        installed.kept = Kept {
+            names: vec!["secret*".to_owned()],
+            builders: Some("@/etc/installed-kept".to_owned()),
+        };
+        let plan: Plan = serde_json::from_value(serde_json::json!({
+            "elsewhere": true,
+            "builders": "ssh://its-own",
+            "kept": { "names": ["key*", "secret*"], "builders": "@/etc/not-written" },
+            "here": null,
+            "batches": null,
+        }))
+        .expect("a plan keeping names reads");
+        let planned = plan.keeping_its_names(&installed);
+        assert_eq!(
+            (
+                planned.kept.names,
+                planned.kept.builders.as_deref(),
+                planned.builders
+            ),
+            (
+                vec!["secret*".to_owned(), "key*".to_owned()],
+                Some("@/etc/installed-kept"),
+                installed.builders
+            ),
+            "the commit's kept names were dropped, or its builders taken"
         );
     }
 

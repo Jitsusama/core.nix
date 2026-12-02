@@ -89,7 +89,7 @@ pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<Pa
 /// naming a file that isn't here, when it builds elsewhere (`missing`):
 /// one in the store the commit hasn't built yet, or one in /run or /etc
 /// the installed system doesn't write, which nix would read as no
-/// builders. A builders file that's here is read as the installed system
+/// builders; the names the commit keeps are kept then too. A builders file that's here is read as the installed system
 /// left it. An update stopped while the settings are read
 /// says so rather than that they didn't read, and stops at its next command.
 fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
@@ -109,19 +109,31 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     if let Some(file) = read.as_ref().ok().and_then(missing) {
         eprintln!(
             "planning by the installed build settings, as the commit's builders name {file}, \
-             which isn't here yet"
+             which isn't here yet, keeping the names it keeps"
         );
-        return installed.clone();
+        // The names a commit keeps stay kept even so: a first install, or a
+        // commit keeping a new name, mustn't send that piece to builders.
+        return read.map_or_else(
+            |_| installed.clone(),
+            |plan| plan.keeping_its_names(installed),
+        );
     }
     match read {
         Ok(plan) => {
+            let planned = plan.over(installed);
+            // What the build takes, not what the commit said: keeping names
+            // with elsewhere off, it takes no builders at all.
+            let builders = if !planned.elsewhere && planned.builds_here_alone() {
+                "none, as it keeps names"
+            } else {
+                planned.builders.as_deref().unwrap_or("the daemon's")
+            };
             eprintln!(
                 "planning by the commit's own build settings, read in {took}s: elsewhere {}, \
-                 builders {}",
-                plan.elsewhere,
-                plan.builders.as_deref().unwrap_or("the daemon's")
+                 builders {builders}",
+                planned.elsewhere
             );
-            plan.over(installed)
+            planned
         }
         Err(_) if run::stopping() => {
             eprintln!("the update was stopped while reading the commit's build settings");
