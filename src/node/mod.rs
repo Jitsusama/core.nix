@@ -7286,15 +7286,11 @@ impl<S: Store> Shared<S> {
                 .map_err(|error| format!("who asks couldn't be told: {error}"))??;
         let mut steer = Steer::new(address, said)?;
         steer.checked = checked;
-        // The person's words are kept, and go with a talk, so whether they
-        // were taken up and answered is its session's own word.
+        // The person's words and acts are kept, and go with a talk, so
+        // whether they were taken up and answered is its session's own
+        // word; a park, which carries nothing else, is kept without one.
         let person = steer::claims_the_person(said) && !steer.only_wakes();
-        let says = steer
-            .body
-            .get("text")
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(|text| !text.trim().is_empty());
-        if person && says && !steer.body.contains_key("act") && steer.talk().is_none() {
+        if person && steer.may_talk() && steer.talk().is_none() {
             steer.body.insert("id".to_owned(), words::talk_id().into());
         }
         let address = steer.address.clone();

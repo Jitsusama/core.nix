@@ -196,6 +196,21 @@ impl Steer {
         self.body.get("act").and_then(Value::as_str) == Some(WAKE)
     }
 
+    /// Whether it may go with a talk, which its session marks as taken up
+    /// and answered: words, or an act other than a park, which carries
+    /// only its act, time and asker, or a wake, which says nothing.
+    #[must_use]
+    pub fn may_talk(&self) -> bool {
+        match self.body.get("act").and_then(Value::as_str) {
+            None => self
+                .body
+                .get("text")
+                .and_then(Value::as_str)
+                .is_some_and(|text| !text.trim().is_empty()),
+            Some(act) => act != PARK && act != WAKE,
+        }
+    }
+
     /// The talk it opens, if it opens one.
     #[must_use]
     pub fn talk(&self) -> Option<&str> {
