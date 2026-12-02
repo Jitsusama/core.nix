@@ -470,6 +470,13 @@ impl Dial for Way {
             Self::Program(program) => program.machine(),
         }
     }
+
+    fn lasting(&self) -> Option<String> {
+        match self {
+            Self::Ssh(ssh) => ssh.lasting(),
+            Self::Program(program) => program.lasting(),
+        }
+    }
 }
 
 /// Runs `command` with the link over its input and output, passing on
