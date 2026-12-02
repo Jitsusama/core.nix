@@ -8,7 +8,7 @@
 //! its newest [`KEPT_LINES`]. It is this machine's own and crosses no
 //! link: each machine serves what was said through its own node.
 //!
-//! Words and acts go with a talk, as the launcher's do, so the session's
+//! Words and acts go with a talk, as the launcher's words do, so the
 //! harness says in the talk's file when it took them (`delivered`) and
 //! when it answered (`replied`, or `failed`); the node gives those that
 //! come without one a talk of their own. A talk to another machine's

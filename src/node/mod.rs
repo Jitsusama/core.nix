@@ -21687,7 +21687,15 @@ esac
                     .expect("it is JSON")
             })
             .collect();
-        assert_eq!(inbox, [said], "what was said is in its inbox, once");
+        // The person's pause goes with a talk the node opens for it.
+        let mut talked = said.clone();
+        talked["id"] = inbox
+            .first()
+            .and_then(|steer| steer.get("id"))
+            .filter(|id| id.as_str().is_some_and(|id| id.starts_with("said-")))
+            .cloned()
+            .expect("it goes with a talk");
+        assert_eq!(inbox, [talked], "what was said is in its inbox, once");
 
         let talk = json!({"text": "what now?", "id": "talk-1", "from": "joel"});
         client
