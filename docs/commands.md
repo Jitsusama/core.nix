@@ -1,23 +1,504 @@
 # Commands
 
 A command here is a program of ours typed into the shell, by Joel or by an
-agent: `night-shift`, `nix-offload`, `update-to-main`, `launcher`, `mycelium`
-and every other one core.nix, a machine repository or the harness builds.
-Each has two readers. Joel reads it in kitty, so it's a surface like any
-other and is held to [design.md][design] and [the aesthetic skill][taste];
-an agent or a script reads it through a pipe, so it's a contract, and a
-contract doesn't move. This page says the shape every command takes for
-both, so learning one teaches them all, and [the terminal kit][kit] gives
-each Rust command that shape for free.
+agent: `omni`, `eero`, `mycelium`, `nix-offload` and every other one
+core.nix, a machine repository or the harness builds. Each has two readers.
+Joel reads it in kitty, so it's a surface like any other and is held to
+[design.md][design] and [the aesthetic skill][taste]; an agent or a script
+reads it through a pipe, so it's a contract, and a contract doesn't move.
+[The terminal kit][kit] gives each Rust command the shape this page sets.
 
-It's built from the research in the quest that wrote it: [clig.dev][clig],
-Heroku's style guide, no-color.org and force-color.org, gh, cargo, ripgrep,
-jj, kitty and libxo. Where this page and one of them differ, this page
-says why.
+The page was first written from our own taste, and Joel didn't want to use
+what it made. On 1 December 2026 he said our commands "really are not
+intuitive in how they look when they run something" and "are filled with
+noise", and that he barely used them. So [The Rules](#the-rules) are his,
+from the commands he named as the ones he loves, and they win over anything
+below that disagrees. The sections after them say how an answer is drawn
+and what a script may rely on.
+
+## The Models
+
+His words, the same night: "i love ping, ip, kubectl, git, docker, lsd, quite
+a bit, for different reasons. i like the combination of great outputs,
+flexibility, great help, and clear organization of various CLIs. terraform
+is also a decent one." kubectl and docker are the models for how commands
+are grouped and helped. Each of the seven gives a rule:
+
+| Tool      | What it's loved for                                   | The rule it gives                    |
+| --------- | ----------------------------------------------------- | ------------------------------------ |
+| docker    | groups with commands under them, and its help's shape | [Only a Leaf Acts][leaf], [Help][helps] |
+| kubectl   | aligned tables, a typo answered, Tab completing       | [Lists][lists], [Tab][tab]           |
+| git       | help for every command, "did you mean"                | [Help][helps], [A Wrong Word][wrong] |
+| ip        | a thing then what to do to it, any word cut short     | [Groups][groups], [Short Words][short] |
+| ping      | a plain line as each thing happens, then a summary    | [A Run][run]                         |
+| terraform | what will change said before it does                  | [A Run][run]                         |
+| lsd       | colour and marks that carry meaning                   | [Lists][lists]                       |
+
+Under them sit the conventions those tools share: [clig.dev][clig], POSIX's
+usage notation, GNU's `--help` and `--version`, Heroku's style guide,
+no-color.org and force-color.org. Where a rule of his and one of them
+differ, his wins, and the rule says so.
+
+## The Rules
+
+Each rule has what a command of ours printed on the night he said it, and
+what the rule asks instead. Machine names in them are made up; line counts,
+sizes and timings are as measured. A Before stays as he saw it that night,
+though some are put right since, as omni's help is, which now lists every
+noun.
+
+### Only a Leaf Acts
+
+"we should always type a leaf command through it to get anything but help."
+A command with words under it, typed bare, and a group typed bare, print
+their help on stdout, exit 0 and start nothing. What a bare run used to show
+has a leaf of its own, `status`.
+
+- **A command with no words under it is its own leaf.** `lock-screen`
+  locks, and one that asks yes or no still answers by its exit.
+- **A bare run a program reads keeps its answer until every reader types
+  the leaf.** `system` reads `repos --json` and `net --json` today. The
+  `status` leaf lands first, each reader moves to it, and the bare run
+  turns to help last, each change naming the readers it moves. The last
+  one moves the check's view of the bare run to the leaf, so the view
+  still proves an answer rather than passing on help.
+- **A bare run asked for a machine's form is never help.** Once it has
+  turned, a command with words under it, typed bare with `--json` or a
+  `--format` other than text, is refused with 64, naming its help. A
+  reader that was missed then fails loudly rather than taking help for a
+  record. Help itself is still asked in a machine's form, as
+  `--help --format json`.
+
+Before, 209 lines and 19 KB in up to 2.8 s, two of its lines 2,002 and
+1,183 characters long, cut here at 80:
+
+```text
+$ omni
+system · read on desk
+
+✕ machines  bad    cloud-7 is out of reach, runs no session; cloud-8 is out of r
+✕ mycelium  bad    the link to cloud-7, cloud-8, cloud-9, cloud-10, cloud-11, cl
+```
+
+After, 25 lines at once, and `omni status` for how things stand:
+
+```text
+$ omni
+Usage:  omni [OPTIONS] COMMAND
+
+One command for your agents, machines, code and network
+
+Commands:
+  status      Is anything wrong, and where
+  completion  Print a shell's completion script
+
+Groups:
+  mycelium    Agents: sessions, what waits on you, messages, spend
+  solum       Machines: the fleet, this one's disks, devices and desk
+  arboretum   Code: repositories and the checks that prove a change
+  radix       Home network and accounts: devices, routers, wifi, passwords
+  flumen      Logs: what the machines record as they run
+  vita        Health: memory, lag, services, what died
+
+Global Options:
+      --json           Print JSON instead of text
+      --format FORMAT  Print as text, json or jsonl (default text)
+      --color WHEN     Colour the output: auto, always or never (default auto)
+  -v, --verbose        Say more, as a failure's causes
+  -h, --help           Show help
+      --version        Show the version
+
+Run 'omni COMMAND --help' for more on a command.
+```
+
+### Groups
+
+"grouping commands into sub-commands is super useful for me so I can find
+things easier." Commands sit in groups named for what
+they hold, a group's children are plain nouns, and a noun's children are
+what can be done to it, as `ip link show` and `docker container ls` read.
+
+- **Three words at most** after the command's name: group, noun, action. A
+  group with many children sets them under headings in its help rather than
+  adding a fourth word.
+- **A name keeps its meaning in plain words beside it.** A group's line in
+  help opens with the plain word for it, as `mycelium` opens with Agents.
+  He kept omni's Latin names ("keep the latin names!") on those terms.
+- **An action is one word everywhere**, so what lists one thing lists
+  every thing: `list`, `show`, `new`, `edit`, `end`, `watch`. `list` is
+  typed, never implied by the noun alone, which is where his rule and
+  Heroku's guide differ.
+- **One word, one thing**, across a whole tree, so a typo has one answer.
+- **What was typed before keeps working**, unlisted, so no script breaks,
+  with two exceptions. A bare run is turned to help by
+  [Only a Leaf Acts][leaf] once its readers have moved. And the word after
+  a noun is only ever read as an action, never as a name, so a name someone
+  else chose, as a device's on the network is, can't run one.
+  `eero device Pixel` shows a device today; it's refused once `device`
+  takes actions, in the change that names its readers, and a device called
+  `list` is reached as `eero device show list`.
+
+Before, `mycelium --help` listed 43 commands in one run of 88 lines, and
+`omni --help` named six parts and none of the 46 nouns under them:
+
+```text
+COMMANDS
+  mycelium                   the network of cells, machines and messages
+  solum                      the machines and what's plugged into them
+```
+
+After, every level names what is under it:
+
+```text
+$ omni solum
+Usage:  omni solum COMMAND
+
+Machines: the fleet, this one's disks, devices and desk
+
+The fleet:
+  machine     The machines your agents run on
+  file        Files on another machine
+
+This machine:
+  disk        Disk space and what guards it
+  device      What is plugged in or paired
+  boot        How it started, and what failed
+  firmware    Its firmware and settings
+  screen      The screen and its lock
+  light       The desk light
+  keyboard    Keyboard layers and flashing
+  launcher    Any place or row the launcher holds
+  dictation   Typing by voice
+  capture     Screenshots and the camera
+  call        Whether a call is on
+  location    Where this machine is
+
+Run 'omni solum COMMAND --help' for more on a command.
+```
+
+### Help at Every Level
+
+"useful help is vital." Every command and every group answers `-h`, `--help`
+and `help` with the same layout, docker's, in this order:
+
+1. `Usage:` and the line to type, in POSIX's notation: `[ ]` for what may be
+   left out, capitals for what he fills in.
+2. One line saying what it's for.
+3. `Commands:`, then `Groups:` or headings that name what each set holds, a
+   line each, in Sentence case with no full stop: the word, then what it
+   does.
+4. `Examples:`, lines that run as written. A leaf has at least one; a level
+   that lists commands has them where its lines don't say enough.
+5. `Options:`, the command's own, then at the root `Global Options:`, the
+   ones every command takes. "global options and command specific options
+   are useful."
+6. One closing line naming the next help to run.
+
+- **One screen:** 24 lines of 80 columns for any level that lists commands,
+  and 32 for the root, which alone carries the global options. One that
+  outgrows it sheds its examples first, then sets its commands under groups
+  of its own. A leaf's help may run longer, never wider.
+- **An option's words say what it does**, as a sentence would: "Print JSON
+  instead of text", "Show help". A value is a capital word, and its choices
+  and its default are in the words.
+- **Global options are taken wherever they stand before a `--`**, ahead of
+  the leaf or after it, as kubectl's are; what follows a `--` is the
+  leaf's own. Help lists them once, at the root, and a leaf's help closes
+  by naming the root's.
+- **Exit codes leave the text**, and stay in `--help --format json` for
+  scripts. A person reads what went wrong in a failure's own three lines,
+  and looks a code up in [Exit Codes](#exit-codes)' table.
+
+Before:
+
+```text
+OPTIONS
+  --format text|json|jsonl   the answer's form; --json is json
+  --color never|always|auto  whether to ink; NO_COLOR and FORCE_COLOR too
+  -h, --help                 this
+  --version                  its version
+
+EXIT
+  0 done · 64 asked wrongly · 69 the command it runs isn't on this machine
+  N N the command's own code, since omni becomes it
+```
+
+After:
+
+```text
+$ omni solum machine --help
+Usage:  omni solum machine COMMAND
+
+The machines your agents run on
+
+Commands:
+  list        List the machines that are up, with their load
+  offer       What a provider could make
+  balance     How evenly the machines carry work
+  update      Take this machine to the newest main
+
+Examples:
+  omni solum machine list
+  omni solum machine list --all     Stopped and unreachable machines too
+
+Run 'omni solum machine COMMAND --help' for more on a command.
+```
+
+### Lists
+
+"text alignment is vital." A list is a table, kubectl's: a head in capitals
+over each column, columns aligned by space, one record a line so `grep`
+keeps a whole record, sorted by name.
+
+- **It shows what is live**, and `--all` adds the rest, as `docker ps` does.
+- **A state is a word**, and on a terminal it wears its mark and colour, as
+  lsd's listings do, set by [Colour and Marks](#colour-and-marks).
+- **Figures line up on the right**, words on the left. A unit every row
+  shares sits in the column's label, as [How It Reads](#how-it-reads) sets.
+
+Before, bare `omni` gave each machine four lines, three of them the
+same for every machine it couldn't reach, and `omni machines` printed 77 KB
+of JSON on two lines:
+
+```text
+✕ machine cloud-7  bad   is out of reach, runs no session
+  cloud-7 cells          none busy or idle
+  cloud-7 network        not seen on the home network
+  cloud-7 code           not read from here
+```
+
+After, set here without the mark and colour a terminal gives each state:
+
+```text
+$ omni solum machine list
+NAME     STATE     BUSY  IDLE  MEMORY GB  DISK FREE GB
+cloud-1  ready        0     1        173            48
+cloud-2  ready        0    11         86            47
+desk     strained    35    26         62           179
+laptop   ready        1     2         48           177
+```
+
+### A Run
+
+A command that does something says each thing as it's done, a line each,
+and closes with one line summing up, as ping does. Every line of it, the
+closing one too, goes to stderr, where [The Convention](#the-convention)
+puts what's said on the way and what changed; stdout stays for an answer
+that was asked for, as the record `--json` gives. On a terminal each line
+wears the mark [Colour and Marks](#colour-and-marks) gives it. A step that
+fails ends the run with a failure in its three parts; the closing line
+still counts what was done, what failed and what was left untried, so he
+knows what to run again, and the exit is the failure's. One that changes
+more than one thing says what it will change before it does, as terraform
+does: `--dry-run` prints that and stops.
+
+Before, `cadence axes` and bare `spend-watch` each said nothing for 45 s.
+After, as it reads through a pipe:
+
+```text
+$ omni solum machine update
+main is at 3f8d72a, 14 commits past this machine's 1e6657e
+built 3f8d72a in 3 m 12 s
+switched to 3f8d72a
+
+1 machine updated, 0 failed, in 3 m 40 s
+```
+
+[Waiting](#waiting) sets the line a single long step draws while it runs.
+
+### A Wrong Word
+
+"obvious typos getting reported and alternatives offered is super useful."
+A word or an option the command doesn't take is refused before anything
+starts, with exit 64, in the three parts every failure has: his own word
+and where it was read, the nearest word there is or else the words there
+are, and the corrected line to run. Only a word help lists is offered as
+nearest. It's looked for at that level first, then through the whole
+tree; with none near, the last line is the help to run.
+
+The corrected line says back what he typed, each word quoted so that a
+shell pasting it runs nothing more. So a command whose words may be
+private, as a password's entry or a reason given to an option is, is marked
+so, and its refusal says back nothing that was typed: not the word, not a
+name before it, not what followed it, not an option's value. The nearest
+word is still offered, being the command's own, and the corrected line
+stops at it, with a name given as what it's called, as `ENTRY`.
+
+Before, the nearest wasn't offered, and an option's refusal, its first
+line cut here, named a command he hadn't typed; `repos frobnicate` took
+28 s to refuse:
+
+```text
+$ omni cels
+✕ no command called cels
+  the commands are mycelium, solum, arboretum, radix, flumen and vita
+  try  omni --help
+
+$ omni cell list --frobnicate
+✕ unexpected argument '--frobnicate' found tip: to pass '--frobnicate' as a value, use
+  try  mycelium cells --help
+```
+
+After:
+
+```text
+$ omni solum mahcine list
+✕ no omni solum command called mahcine
+  did you mean machine?
+  try  omni solum machine list
+
+$ omni mycelium session list --frobnicate
+✕ omni mycelium session list takes no --frobnicate
+  its options are --all and --mine
+  try  omni mycelium session list --help
+```
+
+### Short Words
+
+Any word help lists may be cut short while it stays the only listed word
+it begins, as `ip a` is `ip address`. A whole word always wins, listed or
+not, so `show` is never read as a cut of `shows`. A cut that fits several
+is refused, naming each. Only the tree's words are cut, never an option or
+a name. A cut is for a person at a terminal: where stdin isn't one it's
+refused, naming the whole word, so no script or agent comes to depend on a
+cut that a new command can end or a renamed one can move. A page spells
+every word whole too.
+
+Before:
+
+```text
+$ omni cell lis
+✕ no command called lis
+  did you mean list?
+  try  omni cell --help
+```
+
+After, `omni so ma li` is `omni solum machine list`, and:
+
+```text
+$ omni s
+✕ s is short for both status and solum
+  a short word has to fit one command
+  try  omni --help
+```
+
+### Tab
+
+"tab completion is vital." Every command with words under it has a
+`completion` leaf that takes the shell's name, as kubectl's does:
+`omni completion zsh` prints its zsh completion, which its module installs.
+A command that is its own leaf gains no word: its completion is written as
+it's built, and installed the same way. Either is written from the
+declaration its help is, so the two can't differ.
+
+- **Words and options come from the declaration**, each with its meaning.
+  They read no state, so they're offered within 100 ms.
+- **A value is asked of the command**: a machine, a session, a device. It
+  answers from what it holds within a second, or offers nothing. It gives
+  one value a line, leaving out any that holds a control character, and
+  the script never evaluates one: each goes to the shell's own completing
+  function, which quotes it as it's put on the line, as zsh's `compadd`
+  does, or is quoted by the script where the shell's doesn't, as in bash.
+
+Before, omni had none, and `omni completion` was refused. After:
+
+```text
+$ omni solum <Tab>
+machine    -- The machines your agents run on
+disk       -- Disk space and what guards it
+device     -- What is plugged in or paired
+```
+
+### Every Line Is an Answer
+
+"making sure that the output is clean and understandable and not a mess is
+vital." A line is there because he asked for what it says. Nothing is told
+twice, nothing points elsewhere, and no line needs its author to read it.
+
+- **No footer of other places to look.** That is help's work.
+- **No line past the terminal's edge**, as
+  [Width and What Gives Way](#width-and-what-gives-way) sets.
+- **A count says what it counts**, in words he'd use.
+
+Before, bare `omni` closed with a table of three other places to look, and
+`omni ask list` counted things without saying what they were:
+
+```text
+DEEPER    COMMAND            SITE                                   LAUNCHER
+machines  mycelium machines  http://sites.localhost:8484/mycelium/  Agents › Networks › Machines
+
+p Agents          13
+r History  1048 kept
+```
+
+After, the table is gone, since help says where things are, and each count
+is a line naming what it counts.
+
+### Quick
+
+"it needs to be light and quick." Help, a refusal and Tab's words read no
+state, so on his machine they answer within 100 ms. A `status` leaf answers
+within a second on his machine at rest, and names a source that's late
+rather than wait for it, with what that source last gave and how old it is
+where one is kept. A source too slow ever to answer inside the second is
+read on its own time, by a daemon or a timer that keeps its last answer,
+since a run that ended it each time would never hear from it. Any other
+leaf answers within a second, or says within 100 ms what it's waiting on.
+A shared builder is slower than his machine, so the bar a check can hold
+there is a second for help, at its best of three.
+
+Before, bare `system` took 23 s, bare `repos` 12 s and bare `omni` up to
+2.8 s. After, each is help, at once, and the `status` leaf under each keeps
+to the second.
+
+## Not Yet Kept
+
+The rules were written on 2 December 2026, ahead of the commands, so the
+sections below still say what the kit and omni do. These are the passages a
+rule overrides, each rewritten in the change that makes its rule true:
+
+- [Help](#help): its layout, its examples first and its EXIT group, and a
+  bare command showing what's true now, by [Help at Every Level][helps]
+  and [Only a Leaf Acts][leaf];
+- [Subcommands](#subcommands): a thing spelt as a plural that lists when
+  typed bare, by [Groups][groups] and [Only a Leaf Acts][leaf];
+- [One Command](#one-command): omni's bare run, and what a bare part or
+  noun does, by [Only a Leaf Acts][leaf]; a noun that shares its part's
+  name, and one two parts hold, by [Groups][groups]' one word, one thing;
+  and omni becoming the command it runs before a leaf's option is read, so
+  that the command refuses it under its own name, by [A Wrong Word][wrong];
+- [Exit Codes](#exit-codes): a command listing its codes in its help's
+  EXIT group, by [Help at Every Level][helps];
+- [How It Reads](#how-it-reads): the Label row's headings in capitals,
+  USAGE and EXAMPLES, by [Help at Every Level][helps]. A column's label
+  stays in capitals;
+- [When a Command Doesn't Agree Yet](#when-a-command-doesnt-agree-yet):
+  the check's `helps` and `subcommands` points asking an example at every
+  level, by [Help at Every Level][helps], which asks one of a leaf alone.
+
+Until then a new command is built on the kit as it draws today, and keeps
+the check's points from its first commit. By itself, now, it keeps the
+rules that ask nothing of the kit: [Only a Leaf Acts][leaf],
+[Groups][groups] but for its headings in help, [Lists][lists],
+[A Run][run], [Every Line Is an Answer](#every-line-is-an-answer) and
+[Quick](#quick). No check holds those six yet, so they're held at review:
+a change that adds a command says how it keeps each.
+[Help at Every Level][helps], [A Wrong Word][wrong], [Short Words][short]
+and [Tab][tab] reach it in the change that teaches the kit each.
+
+The `commands-agree` check holds
+[the points it lists](#when-a-command-doesnt-agree-yet) and none of the
+rules yet. A rule joins the check, as a point, where a command's own run
+can show it kept, and stays at review where only a reader can judge it, as
+[Every Line Is an Answer](#every-line-is-an-answer) does. The commands
+that break a new point go on [the waiting list][waiting] by name, once, in
+that change, and after it the list only shrinks. When every rule is held
+and every passage rewritten, this section goes.
 
 ## The Convention
 
-Every command keeps these points. The terminal kit's tests hold them for
+Under the rules, these are the points held today, for both readers of a
+command. The terminal kit's tests hold them for
 every command built on it, and the `commands-agree` check holds every
 command to the kit, as [When a Command Doesn't Agree Yet](#when-a-command-doesnt-agree-yet)
 says:
@@ -357,6 +838,10 @@ The words are the launcher's:
 
 ## Help
 
+This is the help the kit draws today. [Help at Every Level][helps] replaces
+its layout and [Only a Leaf Acts][leaf] its bare run; what it says of
+mistakes and of common flags stands.
+
 Help is a surface too, set in the levels above, with examples first, since
 people copy an example before they read a flag (clig). The launcher's, as
 it reads keeping this page:
@@ -401,6 +886,12 @@ EXIT
 
 ### Subcommands
 
+This is how the kit's commands spell a thing today. [Groups][groups]
+replaces it: a thing is a singular noun and what's done to it is the word
+after, so `eero devices` becomes `eero device list`, and today's spelling
+stays as one a caller still types, but for the singular followed by a
+name, which [Groups][groups] ends.
+
 A command with subcommands answers help for each alone, at every depth:
 `eero devices --help`, `eero devices -h` and `eero help devices` all give
 `eero devices`'s first line, examples, arguments, options and exits, never
@@ -440,8 +931,12 @@ command on the kit and fails one whose help is its parent's.
 `omni` is one command over every command of ours, so Joel learns one way
 in rather than a hundred names: it routes and replaces nothing, and each
 command keeps its own name, help and answers. Its words are Omnipotus's,
-as [the glossary][omnipotus] names them: eight parts, each holding nouns,
-and one set of actions.
+as [the glossary][omnipotus] names them: parts, six of its eight so far,
+each holding nouns, and one set of actions.
+
+This is what omni does today. The rules move its bare run to `omni status`,
+make a bare part or noun print help, and list each noun under its part;
+this section changes with omni.
 
 ```text
 omni                          how the whole system stands, as system says
@@ -509,6 +1004,9 @@ the order they're read, the most useful last, where the eye ends:
   try  nix-offload there --here-when-idle . checks.x86_64-linux.example-nixos
 ```
 
+A word the command doesn't take is a failure like any other, in the same
+three parts, as [A Wrong Word][wrong] shows.
+
 - **What failed**, after the failed mark in alert: one line, naming the
   thing in the glossary's words.
 - **Why**, muted: the cause as the system said it, made plain where it can
@@ -548,6 +1046,10 @@ command passes through from a program it runs:
 | 77   | `refused`     | not done on purpose: a guard, a permission, a question answered no or with no one to answer it |
 | 78   | `config`      | its configuration is wrong, and it names the setting                     |
 | 130  |               | interrupted by Ctrl+C, as 128 plus the signal                            |
+
+The EXIT group named below is in the help the kit draws today.
+[Help at Every Level][helps] takes the codes out of text help and leaves
+them in `--help --format json`.
 
 - **A question answers in 0 and 1.** A command that asks yes or no, as
   `test` and `grep -q` do (is a call on, is this commit known), exits 0
@@ -719,9 +1221,22 @@ program as it's typed, so its exits and inks count as the program's.
 Commands written before this page wait in
 [`tests/rules/commands-agree-waiting/`][waiting], each with the points
 it still breaks. The list only shrinks: a command that keeps a point takes
-it off, and a new command keeps every point from its first commit.
+it off, and a new command keeps every point from its first commit. A point
+that joins the check lists the commands that break it once, in the change
+that adds it, and shrinks from there. A repository built on core meets a
+new point when it takes that core: its own check fails then on its
+commands that break it, and they go on its own waiting list in the change
+that takes the core.
 
 [design]: design.md
+[leaf]: #only-a-leaf-acts
+[groups]: #groups
+[helps]: #help-at-every-level
+[lists]: #lists
+[run]: #a-run
+[wrong]: #a-wrong-word
+[short]: #short-words
+[tab]: #tab
 [taste]: ../modules/theme/SKILL.md
 [kit]: ../modules/terminal-kit/Cargo.toml
 [check]: ../tests/rules/commands-agree.py
