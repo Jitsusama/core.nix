@@ -94,8 +94,13 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
         {"id":"s-gone","address":"NEW003","state":"ended",
          "presence":{"addresses":["NEW003","GONE01","SHARE1"]}},
         {"id":"s-shares","address":"LIVE02","state":"idle",
-         "presence":{"addresses":["LIVE02","SHARE1","noid01"]}},
-        {"address":"NOID01","state":"idle"}]}}"#;
+         "presence":{"addresses":["LIVE02","SHARE1","noid01","oddid1"]}},
+        {"address":"NOID01","state":"idle"},
+        {"id":7,"address":"ODDID1","state":"idle"},
+        {"id":"s-a-was","address":"LIVE03","state":"ended",
+         "presence":{"addresses":["LIVE03","SAME01"]}},
+        {"id":"s-b-now","address":"LIVE03","state":"idle",
+         "presence":{"addresses":["LIVE03","SAME01"]}}]}}"#;
     let cells = cells(printed);
     assert_eq!(
         cells.get("s-moved").map(|c| c.before.clone()),
@@ -107,16 +112,24 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
             cells.get("s-null").map(|c| c.before.len()),
             cells.get("s-odd").map(|c| c.before.clone()),
         ),
-        (14, Some(0), Some(vec!["odd002".to_owned()]),),
-        "a session with no presence, none of its addresses, or no id, lost the cells"
+        (15, Some(0), Some(vec!["odd002".to_owned()]),),
+        "a session with no presence, or none of its addresses, lost the cells, or one with no \
+         id to read became one"
     );
-    let renamed = renamed(&cells, &routes());
+    let unnamed = unnamed(printed);
+    assert_eq!(
+        unnamed,
+        BTreeSet::from(["NOID01".to_owned(), "ODDID1".to_owned()]),
+        "a session with no id to read, missing or odd, lost its address"
+    );
+    let renamed = renamed(&cells, &unnamed, &routes());
     assert_eq!(
         renamed,
         BTreeMap::from([
             ("7DAD4CD8".to_owned(), "8VBQXO".to_owned()),
             ("IHHRPH".to_owned(), "8VBQXO".to_owned()),
             ("ODD002".to_owned(), "ODD001".to_owned()),
+            ("SAME01".to_owned(), "LIVE03".to_owned()),
         ]),
         "an address another cell has now, an ended, odd or unnamed one included, two cells \
          went by, an ended one among them, an ended one did, or one to a cell never sent to \

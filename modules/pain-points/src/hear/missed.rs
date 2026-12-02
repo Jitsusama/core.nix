@@ -385,19 +385,16 @@ fn renamed(line: &mut Value, renamed: &BTreeMap<String, String>) -> bool {
 }
 
 /// Whether the miss on `line` asks nothing more of its owner, as cadence
-/// reads one: its landing closed it, or its owner said, with when, that
-/// it was none, or fixed with no check to run. A test named, or a check,
-/// is still asked after until it runs here, so that miss is still owed,
-/// as is a word said with no time, which cadence holds open.
+/// reads one: its owner said, with when, that it was none, or fixed with
+/// no check to run. Any other is asked after for a test that runs here,
+/// one its landing closed among them, so it is still owed, as is a word
+/// said with no time, which cadence holds open.
 fn settled(line: &Value) -> bool {
     let said = |field: &str, at: &str| {
         line[field].as_str().is_some_and(|w| !w.trim().is_empty()) && line[at].is_i64()
     };
     let checked = line.get("check").is_some_and(|check| !check.is_null());
-    line.get("closed_by")
-        .is_some_and(|commit| !commit.is_null())
-        || said("none", "none_at_ms")
-        || (said("fixed", "fixed_at_ms") && !checked)
+    said("none", "none_at_ms") || (said("fixed", "fixed_at_ms") && !checked)
 }
 
 /// A pain's line, as the keeper writes a miss: when he said it, his words

@@ -44,14 +44,20 @@ pub struct Cell {
 
 /// The address each live cell went by before, read whatever its case, to
 /// the one it has now: none another cell has now, ended or not, since its
-/// misses are that cell's, nor one two cells went by, an ended one among
-/// them, since a quest's short taken up again names a new cell, nor to
-/// one the `routes` say never to send to, as no pain goes there.
+/// misses are that cell's, nor one of the sessions `unnamed` holds, nor
+/// one two cells went by, an ended one among them, since a quest's short
+/// taken up again names a new cell, nor to one the `routes` say never to
+/// send to, as no pain goes there.
 #[must_use]
-pub fn renamed(cells: &BTreeMap<String, Cell>, routes: &Routes) -> BTreeMap<String, String> {
+pub fn renamed(
+    cells: &BTreeMap<String, Cell>,
+    unnamed: &BTreeSet<String>,
+    routes: &Routes,
+) -> BTreeMap<String, String> {
     let now: BTreeSet<String> = cells
         .values()
         .map(|cell| cell.address.to_uppercase())
+        .chain(unnamed.iter().map(|address| address.to_uppercase()))
         .collect();
     // Each address gone by, to the one cell that went by it and whether
     // that cell is live, or none for two.
@@ -181,9 +187,9 @@ impl Routes {
     }
 }
 
-/// Each session the mycelium knows, by its id, from what
-/// `mycelium sessions` prints.
-pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
+/// Each session `mycelium sessions` prints, read on its own, so one in a
+/// shape this doesn't know leaves the others known.
+fn sessions(printed: &str) -> Vec<serde_json::Value> {
     #[derive(Deserialize)]
     struct Printed {
         #[serde(rename = "Ok")]
@@ -191,30 +197,40 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
     }
     #[derive(Deserialize)]
     struct Known {
-        // Each session is read on its own, so one the mycelium prints in
-        // a shape this doesn't know leaves the others' cells known.
         #[serde(rename = "Sessions")]
         sessions: Vec<serde_json::Value>,
     }
-    // Its address alone is read whole; the rest as they come, so an odd
-    // id, state or purpose leaves its cell, and its address, known. One
-    // with no id to read is kept by its address, which no session id is
-    // read as, so no pain finds its session there, while its address
-    // still guards its misses.
-    let text = |one: &serde_json::Value, key: &str| {
-        one.get(key)
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_owned)
-    };
     serde_json::from_str::<Printed>(printed)
         .map(|p| p.ok.sessions)
         .unwrap_or_default()
+}
+
+/// What a session's `key` says, where it is words.
+fn text(one: &serde_json::Value, key: &str) -> Option<String> {
+    one.get(key)
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+}
+
+/// The address of each session `printed` with no id to read: no cell, as
+/// no pain's session can be found by it, but an address a cell has now,
+/// which its misses stay with, so `renamed` gives it to no other.
+pub fn unnamed(printed: &str) -> BTreeSet<String> {
+    sessions(printed)
+        .iter()
+        .filter(|one| text(one, "id").is_none())
+        .filter_map(|one| text(one, "address"))
+        .collect()
+}
+
+/// Each session the mycelium knows, by its id, from what
+/// `mycelium sessions` prints.
+pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
+    // Its id and address alone are read whole; the rest as they come, so
+    // an odd state or purpose leaves its cell, and its address, known.
+    sessions(printed)
         .into_iter()
-        .filter_map(|one| {
-            let address = text(&one, "address")?;
-            let id = text(&one, "id").unwrap_or_else(|| format!("(no id) {address}"));
-            Some((id, address, one))
-        })
+        .filter_map(|one| Some((text(&one, "id")?, text(&one, "address")?, one)))
         .map(|(id, address, one)| {
             let live = text(&one, "state").as_deref() != Some("ended");
             // Its addresses are read as they come, any not words left out.
