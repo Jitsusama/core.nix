@@ -177,9 +177,9 @@ in
       Service = {
         Type = "oneshot";
         # A sweep waits up to 15 minutes for a machine stalled on memory or
-        # I/O, reading it every 30 s, and skips the hour if the stall
-        # outlasts the wait, but only while the run at the next top of
-        # the hour can still start before the hosts, as two skipped hours
+        # I/O, reading it every 30 s, and skips this run if the stall
+        # outlasts the wait, but only while the run at the next quarter
+        # hour can still start before the hosts, as two skipped hours
         # hand sweeping to them (sweep-room.sh). The hosts take over two
         # hours after the last whole sweep ended, by the stamp the
         # harness's pi-sweep.ts dates as each run ends (markSweptOutside),
@@ -295,9 +295,8 @@ in
         # other hour pass, as on 2 December, when the 11:00 run ended at
         # 12:21 and the next began at 13:00, with about 1,430 trees against
         # a goal of 800. A quarter's run starts within 15 minutes of the
-        # last one's end. The room's wait still judges a skip by the next
-        # top of the hour, the latest the next run can come, so a skip still
-        # leaves a later run its turn before the hosts.
+        # last one's end. The room's wait judges a skip by the next quarter
+        # hour, when the timer next runs it.
         OnCalendar = "*:0/15";
         # An hour the machine was off or logged out through runs once it's
         # back, as waking already does for a realtime timer.
