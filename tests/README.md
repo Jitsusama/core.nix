@@ -14,6 +14,9 @@ The rest of the tests sit beside the code they prove, in `src/`.
   showing its help and ending 64, help, the version and bare
   `mycelium` 0, and a run's own failure still 1 with its line, marked
   where stderr is the journal's
+- `counted.rs`: the node the command starts counting how busy its
+  machine's processors are, as a test's node built in the crate is told
+  not to
 - `declared.rs`: a node given `--declared` saying its machine as that
   file declares, never as the account's own declaration says
 - `forages.rs`: the node's forage records made for ten thousand cells
@@ -53,7 +56,7 @@ The rest of the tests sit beside the code they prove, in `src/`.
 - `piped.rs`: a machine's page drawn into a pipe against a node of its
   own, saying when it was measured with its day, date and zone
 - `process/`: the `mycelium` command with its folders under a test's own
-  home, and the wait for a path it makes, that `declared.rs`,
+  home, and the wait for a path it makes, that `counted.rs`, `declared.rs`,
   `named.rs`, `piped.rs`, `stopped.rs` and `unanswered.rs` share
 - `realm/`: the realm of ten thousand cells these are built for, and the
   bar they are held to, with the counting allocator and thread time

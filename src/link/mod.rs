@@ -1026,13 +1026,18 @@ async fn asked_of(
     }
 }
 
-/// Where this machine's facts are read from: the node's own sources, for a
-/// link it keeps, so both say the machine alike; the node itself, for a
-/// link another machine dialled; the account's own for a link with no
-/// node behind it, which says only facts.
+/// Where this machine's facts are read from: the node's own measure, for a
+/// link it keeps, so both say the machine alike; the sources it was given,
+/// for a link given those alone; the node itself, for a link another
+/// machine dialled; the account's own for a link with no node behind it,
+/// which says only facts.
 fn declared_of(starting: Option<&Starting>) -> Declaring {
     match starting {
         None => Declaring::Sources(Box::new(facts::Sources::here()), None, None),
+        Some(Starting {
+            measure: Some(measure),
+            ..
+        }) => Declaring::Measured(measure.clone()),
         Some(Starting {
             sources: Some(sources),
             kit,
@@ -1085,6 +1090,9 @@ enum Declaring {
         Option<hold::start::Kit>,
         Option<Arc<crate::placement::Saturation>>,
     ),
+    /// As the node keeping the link measures it, each fact it folds in
+    /// among them.
+    Measured(starts::Measure),
     /// From the node on this socket, asked for what it measures this
     /// machine to be, as a link another machine dialled does, since it
     /// runs apart from the node and is started by whatever SSH runs.
@@ -3297,6 +3305,16 @@ impl<S: Store> End<S> {
         let (sources, kit, saturation) = match &self.declared {
             Declaring::Sources(sources, kit, saturation) => {
                 ((**sources).clone(), kit.clone(), saturation.clone())
+            }
+            Declaring::Measured(measure) => {
+                let measure = measure.clone();
+                let mut machine = tokio::task::spawn_blocking(move || measure())
+                    .await
+                    .map_err(io::Error::other)?;
+                // The node reads its own file, so a machine declaring
+                // nothing truly does, as one a node answers for.
+                machine.declares_nothing = machine.declared.is_none();
+                return self.say_machine(machine, writing).await;
             }
             Declaring::Node(node) => match measured_by(node).await {
                 // The node answered, so a machine declaring nothing truly
@@ -6948,6 +6966,7 @@ mod tests {
             sources: Some(facts::Sources::declaring(dir.path().join("declared.json"))),
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -7115,6 +7134,7 @@ mod tests {
             sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
             kit: None,
             saturation,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -7159,6 +7179,7 @@ mod tests {
             sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
             kit: Some(kit),
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -7398,6 +7419,7 @@ mod tests {
             sources: None,
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         }
@@ -7847,6 +7869,7 @@ mod tests {
             sources: None,
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -8613,6 +8636,7 @@ mod tests {
             sources: None,
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -8692,6 +8716,7 @@ mod tests {
             sources: None,
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -8881,6 +8906,7 @@ mod tests {
             sources: None,
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -9621,6 +9647,7 @@ mod tests {
             sources: Some(facts::Sources::declaring(declared)),
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         };
@@ -11106,6 +11133,7 @@ mod tests {
             sources: Some(facts::Sources::declaring(dir.join("declared.json"))),
             kit: None,
             saturation: None,
+            measure: None,
             lender: None,
             gates: None,
         }
