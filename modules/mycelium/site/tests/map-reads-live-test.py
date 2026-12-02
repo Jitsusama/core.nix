@@ -2877,8 +2877,10 @@ KEY_PAINTED = """async (pace) => {
 # and the count of elements says how much else a key made.
 COUNT_MADE = """() => {
   window.made = { elements: 0, hubs: 0 };
+  window.changesSeen = 0;
   const remade = ".hub, g.nodes";
   window.tallyMade = (changes) => {
+    window.changesSeen += changes.length;
     for (const change of changes) {
       for (const node of change.addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
@@ -2909,14 +2911,23 @@ SETTLED = """async (patience) => {
     clearTimeout(clock);
   }
 }"""
-# The elements made since it was last asked. It waits first until the map has settled, so a key's
-# late work counts; then the observer's records are taken, so a change not yet delivered counts.
+# The elements made since it was last asked. It settles the map again and again until a settle
+# sees no change, whether the observer was handed it or it is still waiting to be taken, so a
+# key's late work counts however many frames deep it was put off. Only a remake and
+# a network's unfolding add to the map, so a map at rest goes quiet; the whole wait is still held
+# to `patience`, which only guards against a page that never does.
 MADE_SINCE = (
     """async (patience) => {
-  await ("""
+  const settle = ("""
     + SETTLED
-    + """)(patience);
-  window.tallyMade(window.madeWatch.takeRecords());
+    + """);
+  const until = performance.now() + patience;
+  for (;;) {
+    const seen = window.changesSeen;
+    await settle(Math.max(0, until - performance.now()));
+    window.tallyMade(window.madeWatch.takeRecords());
+    if (window.changesSeen === seen) break;
+  }
   const made = window.made;
   window.made = { elements: 0, hubs: 0 };
   return made;
