@@ -504,7 +504,7 @@ struct Counts {
     /// their answers began, sent once more and answered, so the ones a
     /// resend saved; those reset or left out it didn't save are with the
     /// failed ones reset or left out, and those lost to their pings with
-    /// the failed alone, as nothing reset them.
+    /// the failed alone, unless a reset ended them as they went again.
     again: AtomicU64,
     cancelled: AtomicU64,
     /// Answers the relay cut as it was stopped, rather than pi, so a
@@ -1459,7 +1459,8 @@ impl<S: Sender> Slot<S> {
 
 /// How a request was first lost, before it went again: said in the lines
 /// about it, and counted with the resets but for a ping's silence, which
-/// is no reset of the origin's or the tunnel's.
+/// is no reset of the origin's or the tunnel's; one lost so is counted
+/// reset only if a reset ends it as it goes again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FirstLost {
     /// The origin or the tunnel reset it.
@@ -1492,7 +1493,8 @@ impl FirstLost {
         }
     }
 
-    /// Whether a request lost so, then failed, counts as a reset one.
+    /// Whether a request lost so, then failed some way other than a
+    /// reset, counts as a reset one.
     fn counts_as_reset(self) -> bool {
         self != FirstLost::Unanswered
     }
