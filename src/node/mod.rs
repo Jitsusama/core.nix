@@ -37852,15 +37852,15 @@ esac
         .expect("declared");
         let telling = |cpu: f64, saturated: Option<bool>| {
             let now = jiff::Timestamp::now();
-            let room = crate::room::Room {
+            let room = room::Room {
                 said_at: now.to_string(),
                 memory_available: 8 << 30,
-                pressure: crate::room::Pressure {
+                pressure: room::Pressure {
                     cpu,
                     memory: 0.0,
                     io: 0.0,
                 },
-                takes: crate::room::Takes {
+                takes: room::Takes {
                     builds: 1,
                     vm_tests: 1,
                 },
@@ -37870,12 +37870,12 @@ esac
                 memory_full_minute: None,
                 io_full_minute: None,
             };
-            let said = crate::within::Said {
+            let said = within::Said {
                 at: now,
                 power: None,
                 room: Some(room),
             };
-            crate::within::tell(&host_says, &said).expect("told");
+            within::tell(&host_says, &said).expect("told");
         };
         // The verdict a link kept by a fresh node says, its measure taken
         // from a clone of the node, as each task saying it is given one,
