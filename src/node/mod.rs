@@ -12524,9 +12524,11 @@ impl<S: Store> Shared<S> {
         // its presence, which its own process writes; it goes with the run
         // to whichever machine runs it. One asked from elsewhere keeps the
         // quest its node said, which counts only where it is shared with
-        // that machine.
+        // that machine. The person's run sent to a room elsewhere as an
+        // agent's was asked by no session, so none is sought for it.
+        let sought = recast.is_none() || machine == self.machine;
         let session = match by {
-            By::Agent(_) if asked.from.is_none() => self
+            By::Agent(_) if asked.from.is_none() && sought => self
                 .session_alone()
                 .await
                 .inspect_err(|why| {
