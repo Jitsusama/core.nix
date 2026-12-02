@@ -103,17 +103,16 @@ fn a_fall_kept_unfiled_drops(wait: Option<bool>) {
     file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
     file(&mut ledger, &[pains(0.0)], "2026-11-14", NOW + 3600);
     let carried = wait.unwrap_or(false);
-    let (said, fell, day) = match wait {
-        None => (Said::Fix("core #7196".to_owned()), NOW + 7200, "2026-11-14"),
-        Some(_) => {
-            // Only a reply naming a merged change begins a wait, as one
-            // carried from an earlier reply has.
-            let said = Said::Change {
-                text: "core #7196".to_owned(),
-                live: Live::Merged,
-            };
-            (said, NOW + 5400 + LIVE_WITHIN, "2026-11-16")
-        }
+    let (said, fell, day) = if wait.is_none() {
+        (Said::Fix("core #7196".to_owned()), NOW + 7200, "2026-11-14")
+    } else {
+        // Only a reply naming a merged change begins a wait, as one
+        // carried from an earlier reply has.
+        let said = Said::Change {
+            text: "core #7196".to_owned(),
+            live: Live::Merged,
+        };
+        (said, NOW + 5400 + LIVE_WITHIN, "2026-11-16")
     };
     ledger[0].shown.word = Some(Word {
         said,
