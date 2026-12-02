@@ -26,17 +26,6 @@ pub fn tell(line: &str) {
     said_to(&mut log(), &crate::declared::controls_escaped(line));
 }
 
-/// Writes each line of `text` to stderr as [`tell`] writes one, each
-/// starting `mark`, all in one write: a failure of several lines kept as
-/// its lines, as the journal marks each with how bad it is.
-pub fn tell_each(text: &str, mark: &str) {
-    let lines: Vec<String> = text
-        .lines()
-        .map(|line| format!("{mark}{}", crate::declared::controls_escaped(line)))
-        .collect();
-    said_to(&mut log(), &lines.join("\n"));
-}
-
 /// Writes `controls` to stderr as they are, only where it is a terminal:
 /// the escapes that put a terminal back as it was, which no line carries
 /// and nowhere else wants.
@@ -158,6 +147,24 @@ mod tests {
             [b"from ter\\nn\\u{1b}[2J\\u{202e}\n"],
             "escaped, as said! escapes a line, with its newline, in one write"
         );
+    }
+
+    // #711's round (C): a lend's and a push's lines are JSON a reader
+    // parses, and the log's own escapes, such as `\u{2028}`, aren't JSON's,
+    // so a branch or a refusal holding one broke the line.
+    #[test]
+    fn a_json_line_stays_json_with_each_control_escaped() {
+        let value = serde_json::json!({"why": "a\u{2028}b\u{7f}c\u{85}d\u{202e}e\u{e0001}"});
+        super::say_json("mycelium-lend: ", &value);
+        let said = super::said();
+        assert_eq!(
+            said,
+            [r#"mycelium-lend: {"why":"a\u2028b\u007fc\u0085d\u202ee\udb40\udc01"}"#],
+            "each escaped as JSON escapes it"
+        );
+        let read: serde_json::Value =
+            serde_json::from_str(&said[0]["mycelium-lend: ".len()..]).expect("JSON");
+        assert_eq!(read, value, "and it reads back as it was");
     }
 
     // #709's round (A) and #711's (A): a command's closing failure went to
