@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { landingOf } from "../address.ts";
-import { bridgeOf } from "../bridge.ts";
+import { bridgeOfSystem } from "../bridge.ts";
 import {
   awayOf,
   MACHINES_DRAWN,
@@ -129,8 +129,9 @@ it("the stopped are named in one quiet line, with no section, row or place", () 
   );
   const places = placesOf(read);
   assert.ok(!(places.includes("kite") || places.includes("wren")), places);
-  const bridge = bridgeOf(reachedOf(read), awayOf(read).length);
+  const bridge = bridgeOfSystem(read);
   assert.ok(!bridge.includes(">kite<"), "a stopped machine stands no pier");
+  assert.ok(bridge.includes("One machine out of reach, named below."), "the stopped not counted");
 });
 
 it("no stopped machine is a look, and one lost beside them still is", () => {
@@ -195,4 +196,38 @@ it("an address naming a stopped machine lands on the line naming it, saying so",
 
 it("a machine from a daemon that doesn't say it's stopped isn't", () => {
   assert.equal(tiesOf({ reached: false }).stopped, false);
+});
+
+it("a machine is counted once, stopped or in reach, whatever its record leaves out", () => {
+  const alone = tiesOf({ stopped: true });
+  assert.deepEqual([alone.reached, alone.stopped], [false, true], "stopped, so not in reach");
+  const both = tiesOf({ reached: true, stopped: true });
+  assert.deepEqual([both.reached, both.stopped], [true, false], "a link up is the last word");
+  const kite = { ...stopped("kite"), ties: alone };
+  const read = system([reached("plover", "good"), kite]);
+  assert.deepEqual(machineHeadline(read), {
+    machines: "Two machines",
+    stand: "one stopped",
+    health: "good",
+  });
+  assert.ok(!placesOf(read).includes("kite"), "no place for one stopped");
+  assert.ok(!bridgeOfSystem(read).includes(">kite<"), "no pier for one stopped");
+});
+
+it("the stopped line names three or more with commas, and all of 24 with none counted", () => {
+  const three = partsOf(system([stopped("kite"), stopped("wren"), stopped("tern")]), when);
+  assert.ok(three.includes("kite, wren and tern</span>."), three);
+  const fleet = Array.from({ length: 24 }, (_, at) => stopped(`cloud-${at + 1}`));
+  const drawn = partsOf(system(fleet), when);
+  assert.ok(drawn.includes("cloud-23 and cloud-24</span>."), drawn);
+  assert.ok(!drawn.includes("more</span>"), "none past those named");
+});
+
+it("a look's link puts the cursor on a machine drawn here, those out of reach or the stopped", () => {
+  assert.equal(sectionOf("#machine-3"), "machine-3");
+  assert.equal(sectionOf("#away"), "away");
+  assert.equal(sectionOf("#stopped"), "stopped");
+  for (const elsewhere of ["../mycelium/", "#machine-", "#stopped-1", "../mycelium/#stopped"]) {
+    assert.equal(sectionOf(elsewhere), undefined, elsewhere);
+  }
 });

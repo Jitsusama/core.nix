@@ -14,9 +14,9 @@
 // displayed. The whole of it is hidden from a screen reader, by the figure
 // it is drawn in, since every word in it is said by the sections below.
 
-import { escaped, MACHINES_DRAWN } from "./draw.ts";
+import { awayOf, escaped, MACHINES_DRAWN, reachedOf } from "./draw.ts";
 import { placeWords, standing } from "./machine.ts";
-import { capital, numbered, type Thing } from "./model.ts";
+import { capital, numbered, type System, type Thing } from "./model.ts";
 
 /** One way of drawing the bridge: how wide, how many piers, how many dots. */
 interface Variant {
@@ -261,4 +261,12 @@ function bridgeOf(things: readonly Thing[], away = 0): string {
   return [WIDE, NARROW].map((variant) => variantOf(things, variant, away)).join("");
 }
 
-export { bridgeOf };
+/**
+ * The bridge over a system's machines in reach, saying how many are out of
+ * reach; the stopped are neither, so they stand no pier and go uncounted.
+ */
+function bridgeOfSystem(system: System): string {
+  return bridgeOf(reachedOf(system), awayOf(system).length);
+}
+
+export { bridgeOf, bridgeOfSystem };
