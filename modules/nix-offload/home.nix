@@ -133,13 +133,13 @@ let
   # looks in, all three reading offload/last-vm-lane.txt: on 9 November
   # eight were full for twenty minutes, and VM runs waited a median of 7
   # minutes for them, and at 06:12 on 22 November 55 of sixteen builders'
-  # 64 VM tests ran while six runs waited. While one stands warm, each is
-  # lent once those before it would have less than a builder's room free
-  # after a run's tests (`there::to_warm`), which for the second is at a
-  # run's first VM test, so one stands ahead while a warm one does. With
-  # none warm, a run's VM tests go to cold ones by room, so one is lent
-  # only for what's past the room of those before it. Each goes once unused
-  # for vmTests.idle.
+  # 64 VM tests ran while six runs waited. While one stands warm, VM tests
+  # go only to warm ones, and a cold one is asked for, to warm, once the
+  # warm ones and those still coming would have less than a builder's room
+  # free after a run's tests (`there::to_warm`): with one warm and none
+  # coming, at a run's first VM test. With none warm, a run's VM tests go
+  # to cold ones by room, so one is lent only for what's past the room of
+  # those before it. Each goes once unused for vmTests.idle.
   extraVmLenders = lib.toInt (lib.fileContents ./offload/last-vm-lane.txt) - 2;
   # The lender of the VM builder numbered `number`, from 3, while
   # vmTests.extra has one for it.
@@ -151,7 +151,7 @@ let
     in
     lib.mkIf (cfg.helper != null && lends) {
       Unit = {
-        Description = "Lends another builder for VM tests before those ahead of it fill";
+        Description = "Lends another builder for VM tests, to warm ahead or take overflow";
       }
       // reloaded;
       Service = {
@@ -316,10 +316,12 @@ in
               example = 6;
               description = ''
                 How many VM tests each VM builder runs at once, told to both
-                VM lenders' helpers as OFFLOAD_MAX_JOBS, so `there` sends
-                what's past that to the second, `more`, rather than leave it
-                waiting its turn. Past both, or with no second, a run's VM
-                tests wait here for room. Unset, `there` counts 4.
+                VM lenders' helpers as OFFLOAD_MAX_JOBS. With none warm,
+                `there` sends what's past that to the second, `more`, rather
+                than leave it waiting its turn; while one stands warm, VM
+                tests wait for room on the warm ones. Past both, or with no
+                second, a run's VM tests wait here for room. Unset, `there`
+                counts 4.
               '';
             };
             more = lib.mkOption {
@@ -347,14 +349,14 @@ in
               );
               default = null;
               description = ''
-                A second builder for VM tests, lent by the same helper while
-                a `nix-offload there` build sends it VM tests, or, while the
-                first stands warm, once the first would have less than a
-                whole builder's room free after a run's VM tests
-                (`there::to_warm`), which is at its first VM test, so it
-                warms ahead of the next run. It takes the VM tests past
-                the first's `builds`, counting those every run here has sent
-                it, so none waits its turn behind them, and it's given back
+                A second builder for VM tests, lent by the same helper. While
+                one stands warm, VM tests go only to warm ones, and this one
+                is asked for, to warm ahead of the next run, once the warm
+                ones and those still coming would have less than a whole
+                builder's room free after a run's VM tests
+                (`there::to_warm`). With none warm, it takes the VM tests
+                past the first's `builds`, counting those every run here has
+                sent it, so none waits its turn behind them. It's given back
                 once unused for `idle`.
               '';
             };
@@ -385,11 +387,10 @@ in
               description = ''
                 VM builders past the second, at most ${toString extraVmLenders},
                 the first of them lent from /run/nix-offload-vm-3, each lent
-                as the second is: for VM tests past the room of those before
-                it, or, while one stands warm, once the warm ones would have
-                less than a whole builder's room free after a run's VM tests:
-                on 5 November VM runs waited a median of 23 to 27 minutes on
-                two.
+                in order as the second is: asked for to warm ahead while a
+                warm one stands, or taking what's past the room of those
+                before it while none does. On 5 November VM runs waited a
+                median of 23 to 27 minutes on two.
               '';
             };
           };
@@ -706,7 +707,7 @@ in
         lib.mkIf (cfg.helper != null && cfg.vmTests.more or null != null)
           {
             Unit = {
-              Description = "Lends a second builder for VM tests before the first fills";
+              Description = "Lends a second builder for VM tests, to warm ahead or take overflow";
             }
             // reloaded;
             Service = {
