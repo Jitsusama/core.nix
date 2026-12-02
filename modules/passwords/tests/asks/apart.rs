@@ -16,8 +16,9 @@ use crate::common::{Running, until};
 const MACHINE: &str = "room-8";
 
 /// Puts an ask up as `put_up` does, said to come from `MACHINE`. It
-/// names a tree as any ask does, which the daemon must never run it in.
-fn put_up_from(running: &Running, id: &str, argv: &[&str]) {
+/// names `tree` as any ask names one, which the daemon must never run
+/// it in, nor read as where it's from.
+fn put_up_from(running: &Running, tree: &Path, id: &str, argv: &[&str]) {
     let asks = running.asks();
     std::fs::create_dir_all(&asks).unwrap();
     let asked_ms = std::time::SystemTime::now()
@@ -28,7 +29,7 @@ fn put_up_from(running: &Running, id: &str, argv: &[&str]) {
         "version": 1, "id": id, "asked_ms": u64::try_from(asked_ms).unwrap(),
         "session": "TESTER", "quest": null, "item": LISTED,
         "why": "To try the line.", "argv": argv,
-        "tree": running.folder.to_str().unwrap(), "given": "GIVEN", "minutes": 1,
+        "tree": tree.to_str().unwrap(), "given": "GIVEN", "minutes": 1,
         "from": MACHINE,
     });
     let aside = asks.join(format!(".{id}.writing"));
@@ -61,7 +62,8 @@ fn an_ask_from_another_machine_runs_apart_with_the_home_emptied_whole() {
     let bash = stored_bash();
     // Every variable it was handed, as bash says them, then its home.
     let says = "export -p; printf 'home %s\\n' \"$HOME\"";
-    put_up_from(&running, id, &[bash.to_str().unwrap(), "-c", says]);
+    let named = running.folder.clone();
+    put_up_from(&running, &named, id, &[bash.to_str().unwrap(), "-c", says]);
     let mut client = running.client();
     let row = row_of(&mut client, id);
     assert_eq!(
@@ -135,6 +137,10 @@ fn an_ask_from_another_machine_runs_apart_with_the_home_emptied_whole() {
         "it may write more than its own folder: {args:?}"
     );
     holds(&args, &[Path::new("--chdir"), &folder]);
+    assert!(
+        !args.iter().any(|arg| Path::new(arg) == named),
+        "the tree its file named was bound: {args:?}"
+    );
     // What the fence's list names through a link out of the home is
     // still there once the home is emptied, so it's hidden as before.
     holds(
@@ -170,8 +176,8 @@ fn no_yes_stands_for_an_ask_from_another_machine() {
         "the yes ran nothing"
     );
     // It covers no ask from another machine, though the item and the
-    // command are the same.
-    put_up_from(&running, there, &argv);
+    // command are the same and its file names that very tree.
+    put_up_from(&running, &tree, there, &argv);
     let row = row_of(&mut running.client(), there);
     assert_eq!(
         row["state"], "waiting",
@@ -193,7 +199,7 @@ fn no_yes_stands_for_an_ask_from_another_machine() {
         (&json!("ran"), &Value::Null),
         "the yes: {answered}"
     );
-    put_up_from(&running, again, &argv);
+    put_up_from(&running, &tree, again, &argv);
     assert_eq!(
         row_of(&mut running.client(), again)["state"],
         "waiting",
