@@ -62,11 +62,12 @@ has a leaf of its own, `status`.
   turns to help last, each change naming the readers it moves. The last
   one moves the check's view of the bare run to the leaf, so the view
   still proves an answer rather than passing on help.
-- **A bare run asked for a machine's form is never help.** Typed bare with
-  `--json`, or a `--format` other than text, a command with words under it
-  is refused with 64, naming its help. A reader that was missed then fails
-  loudly rather than taking help for a record. Help itself is still asked
-  in a machine's form, as `--help --format json`.
+- **A bare run asked for a machine's form is never help.** Once it has
+  turned, a command with words under it, typed bare with `--json` or a
+  `--format` other than text, is refused with 64, naming its help. A
+  reader that was missed then fails loudly rather than taking help for a
+  record. Help itself is still asked in a machine's form, as
+  `--help --format json`.
 
 Before, 209 lines and 19 KB in up to 2.8 s, two of its lines 2,002 and
 1,183 characters long, cut here at 80:
