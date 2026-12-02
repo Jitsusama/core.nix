@@ -1078,15 +1078,16 @@ fn opens_none(one: &Posted) -> bool {
             .is_some_and(|start| start.eq_ignore_ascii_case(NONE))
 }
 
-/// Whether `words` say why, in a word of prose: one holding a small letter,
-/// as no address does, that isn't all hex digits, as an id's end is.
+/// Whether `words` say why, in a word of prose: letters alone, with no
+/// digit as an id holds, a small one as no address has, and not the eight
+/// hex digits an id's end can be all in letters.
 fn reasoned(words: &str) -> bool {
     words.split_whitespace().any(|word| {
-        word.chars().any(|c| c.is_ascii_lowercase())
-            && !word
-                .trim_matches(|c: char| !c.is_ascii_alphanumeric())
-                .chars()
-                .all(|c| c.is_ascii_hexdigit())
+        let word = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        word.chars()
+            .all(|c| c.is_ascii_alphabetic() || c == '-' || c == '\'')
+            && word.chars().any(|c| c.is_ascii_lowercase())
+            && !(word.len() >= 8 && word.chars().all(|c| c.is_ascii_hexdigit()))
     })
 }
 
@@ -1096,14 +1097,12 @@ fn named_by_none(one: &Posted, posted: &BTreeMap<String, Posted>) -> Option<Stri
     if !says_none(one) {
         return None;
     }
-    let mut words = opening(one)[NONE.len()..].split_whitespace();
-    let name = words
+    // No name reads as a reason, so why is said after it; and a finding is
+    // named only once said.
+    let name = opening(one)[NONE.len()..]
+        .split_whitespace()
         .next()?
         .trim_matches(|c: char| !c.is_ascii_alphanumeric());
-    // Why goes after the name, and a finding is named only once said.
-    if !reasoned(&words.collect::<Vec<_>>().join(" ")) {
-        return None;
-    }
     let mut named = posted.values().filter(|it| {
         is_finding(it) && it.written <= one.written && (it.id == name || short_of(&it.id) == name)
     });

@@ -549,12 +549,18 @@ fn a_none_closes_only_with_a_reason_and_only_what_it_answers_or_names() {
         &[GROUP],
         &format!("WCJQSG: None: {}", short_of(&gone.id)),
     );
-    // An address is no reason, nor is a whole id, small letters and all.
-    let addressed = format!("WCJQSG: None: {} P9R1KI", short_of(&gone.id));
+    // An address is no reason, nor is a whole id, small letters and all,
+    // nor an id's end all in letters.
+    let addressed = format!("WCJQSG: None: {} WCJQSG", short_of(&gone.id));
     let addressed = sent(8_490, "WCJQSG", "fyi", &[GROUP], &addressed);
     let whole = finding(8_550, "ikq63g", "ikq63g finding for WCJQSG: f");
-    let whole_bare = format!("WCJQSG: None: {}", whole.id);
-    let whole_bare = sent(8_450, "WCJQSG", "fyi", &[GROUP], &whole_bare);
+    let whole_bare = answer(
+        8_450,
+        "WCJQSG",
+        &format!("WCJQSG: None: {}", whole.id),
+        &whole,
+    );
+    let hexed = answer(8_440, "WCJQSG", "WCJQSG: None: deadbeef", &bare);
     // A None naming a finding said only after it names nothing.
     let early = sent(
         8_400,
@@ -576,7 +582,15 @@ fn a_none_closes_only_with_a_reason_and_only_what_it_answers_or_names() {
             gone.clone(),
             whole.clone(),
         ],
-        vec![no_why, addressed, whole_bare, early, late.clone(), loose],
+        vec![
+            no_why,
+            addressed,
+            whole_bare,
+            hexed,
+            early,
+            late.clone(),
+            loose,
+        ],
     );
     assert_eq!(
         ids,
