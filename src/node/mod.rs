@@ -5051,6 +5051,9 @@ impl<S: Store> Shared<S> {
             builds,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
+        let launches_as = worker
+            .map(|worker| worker.uid)
+            .filter(|uid| *uid != rustix::process::geteuid().as_raw());
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner::after(&flows, &hello.realm)));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
@@ -5141,10 +5144,8 @@ impl<S: Store> Shared<S> {
             handed: Arc::new(crate::lend::lender::Lender::handed()),
             gates,
             builds,
-            launches_as: worker
-                .map(|worker| worker.uid)
-                .filter(|uid| *uid != rustix::process::geteuid().as_raw()),
-            launches_home: None,
+            launches_as,
+            launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
             refused: Arc::default(),
             idle_told: Arc::default(),
@@ -12276,7 +12277,11 @@ impl<S: Store> Shared<S> {
         let Some(starter) = self.starter.clone() else {
             return Err(format!("{machine}{STARTS_NO_SESSIONS}"));
         };
-        let Some(home) = std::env::home_dir() else {
+        // Where its launcher runs it as another account, a worker's, the
+        // folder it names is found under that account's home, since the
+        // node's own is closed to it and holds none of its checkouts.
+        let theirs = self.launches_home.clone().filter(|_| launched);
+        let Some(home) = theirs.or_else(std::env::home_dir) else {
             return Err(format!("{machine}{NO_HOME_TO_START}"));
         };
         let folder = start::begins_strictly(

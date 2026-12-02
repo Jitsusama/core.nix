@@ -2833,7 +2833,11 @@ begins in that machine's home; a sprout's command then ends itself
 there ten seconds on, saying that machine has no such folder.
 Where that machine's node is given a worker account other than its
 own (`--worker-uid`, The Worker Socket), the launcher of a start's
-fence runs it as that account, so one within that launcher is refused
+fence runs it as that account. So a folder such a start names from
+home, as `src/reef`, is found under that account's home as
+`/etc/passwd` gives it, where the checkouts it works in are, not the
+node's own, which is closed to it; with no home recorded, the node's
+own is used. One within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
 it, by its owner's bits where the account owns it, by its group's

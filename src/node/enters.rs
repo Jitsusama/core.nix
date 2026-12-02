@@ -21,6 +21,22 @@ const GROUPS: &str = "/etc/group";
 /// after it ([`Account::refusal`]).
 pub(super) const CANT_BEGIN_IN: &str = " can't begin this in ";
 
+/// The home the machine's records give account `uid`: none where they
+/// can't be read, don't hold it, or name no home for it.
+pub(super) fn home_of(uid: u32) -> Option<PathBuf> {
+    home_in(uid, &fs::read_to_string(ACCOUNTS).ok()?)
+}
+
+/// The home `accounts`, read as `/etc/passwd` is, gives account `uid`.
+fn home_in(uid: u32, accounts: &str) -> Option<PathBuf> {
+    accounts.lines().find_map(|line| {
+        let fields: Vec<&str> = line.split(':').collect();
+        let said = fields.get(2)?.parse::<u32>().ok()?;
+        let home = fields.get(5).filter(|home| !home.is_empty())?;
+        (said == uid).then(|| PathBuf::from(*home))
+    })
+}
+
 /// An account, as the kernel judges it entering a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Account {
