@@ -1431,7 +1431,10 @@ mod tests {
     }
 
     /// A socket whose first `silent` connections are held open unanswered,
-    /// as a daemon still starting holds them, and whose next is answered.
+    /// as a daemon still starting holds them, and whose next is answered
+    /// once its ask is read, as daemon-serve answers. Answering before then
+    /// could hang up before the client set its timeouts, which a Mac then
+    /// refuses as an invalid argument, so the test failed on some runs.
     fn socket_answering_after(silent: usize) -> (tempfile::TempDir, std::path::PathBuf) {
         let folder = tempfile::tempdir().expect("no folder for the socket");
         let path = folder.path().join("d.sock");
@@ -1444,6 +1447,8 @@ mod tests {
                     continue;
                 }
                 let mut stream = stream;
+                let mut ask = String::new();
+                let _ = BufReader::new(&stream).read_line(&mut ask);
                 let _ = stream.write_all(b"{\"state\":\"answering\"}\n");
             }
         });

@@ -86,9 +86,11 @@ fn a_fall_once_its_named_change_had_its_two_days_still_drops_its_word() {
 
 /// A fall disproves the fix named while back, so a line kept open unfiled
 /// drops it, as one filed again does, though it keeps its questions: the
-/// next hour back in finds no fix shown and closes nothing.
+/// next hour back in finds no fix shown and closes nothing. A merged change
+/// within its two days awaits a switch, so a fall then disproves nothing,
+/// and the line keeps its word and its wait until the two days are out.
 #[test]
-fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
+fn a_fall_kept_unfiled_drops_a_disproved_fix_and_keeps_one_awaiting_a_switch() {
     for wait in [None, Some(false), Some(true)] {
         a_fall_kept_unfiled_drops(wait);
     }
@@ -139,14 +141,30 @@ fn a_fall_kept_unfiled_drops(wait: Option<bool>) {
         let kept = &waiting[0].shown;
         assert_eq!(
             (
+                waiting[0].open,
+                kept.red_at,
                 waiting[0].back.is_none(),
                 kept.word.is_some(),
                 kept.merged_at,
                 kept.merged_carried
             ),
-            (true, true, Some(NOW + 5400), carried),
-            "a fall while its change awaited a switch kept the line back, or dropped its \
-             word or wait, carried: {carried}"
+            (
+                true,
+                Some(NOW + 7200),
+                true,
+                true,
+                Some(NOW + 5400),
+                carried
+            ),
+            "a fall while its change awaited a switch closed the line, left it unred or \
+             back, or dropped its word or wait, carried: {carried}"
+        );
+        // Nor is it a fall of the run, which a later reply is heard after.
+        assert_eq!(
+            (kept.fell_at, kept.ended.is_none()),
+            (None, true),
+            "a fall while its change awaited a switch was kept as the run's fall or \
+             ended its run, carried: {carried}"
         );
     }
     file(&mut ledger, &[pains(2.0), red("drift")], day, fell);

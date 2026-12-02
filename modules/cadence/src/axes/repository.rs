@@ -922,7 +922,7 @@ mod tests {
         // It names this folder and keeps its locks, so only its missing
         // merges can refuse it.
         fs::create_dir_all(kept.parent().expect("a folder")).expect("the folder made");
-        let old = serde_json::json!({
+        let mut old = serde_json::json!({
             "at": "main1", "folder": DOTS, "locks": "", "main": "aaa 1 A", "reverts": "",
         });
         fs::write(&*kept, old.to_string()).expect("the old log seeded");
@@ -930,6 +930,14 @@ mod tests {
             kept_walk(&kept, DOTS),
             None,
             "a log without its merges kept reads as no walk kept"
+        );
+        // With its merges it reads as kept, so they alone refused it.
+        old["merges"] = "aaa 1 A".into();
+        fs::write(&*kept, old.to_string()).expect("the log seeded with its merges");
+        assert_eq!(
+            kept_walk(&kept, DOTS).map(|(at, walk)| (at, walk.merges)),
+            Some(("main1".to_owned(), "aaa 1 A".to_owned())),
+            "the old log refused for more than its missing merges"
         );
     }
 
@@ -939,12 +947,20 @@ mod tests {
         // It names this folder and keeps its merges, so only its missing
         // locks can refuse it.
         fs::create_dir_all(kept.parent().expect("a folder")).expect("the folder made");
-        let old = serde_json::json!({"at": "main1", "folder": DOTS, "merges": "aaa 1 A"});
+        let mut old = serde_json::json!({"at": "main1", "folder": DOTS, "merges": "aaa 1 A"});
         fs::write(&*kept, old.to_string()).expect("the lockless log seeded");
         assert_eq!(
             kept_walk(&kept, DOTS),
             None,
             "a log without its locks kept reads as no walk kept"
+        );
+        // With its locks it reads as kept, so they alone refused it.
+        old["locks"] = "".into();
+        fs::write(&*kept, old.to_string()).expect("the log seeded with its locks");
+        assert_eq!(
+            kept_walk(&kept, DOTS).map(|(at, walk)| (at, walk.merges)),
+            Some(("main1".to_owned(), "aaa 1 A".to_owned())),
+            "the lockless log refused for more than its missing locks"
         );
     }
 
