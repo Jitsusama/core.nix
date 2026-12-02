@@ -24,10 +24,29 @@
   config,
   lib,
   pkgs,
+  osConfig ? { },
   ...
 }:
 let
   cfg = config.jitsusama.pi.hosts;
+
+  # The door nix-offload opens for agents' builds, where the machine lends
+  # builders (modules/nix-offload/nixos.nix), or null. Twice on
+  # 30 November an agent's build ran on this machine, at load 64 to 80.
+  # The door opens to nix-offload's own account alone, and takes its caller
+  # as untrusted, so what `nix-offload there` copies back through it must be
+  # signed, where the daemon takes it unchecked from a trusted caller: another
+  # account, or builders that sign with no key, keep the daemon.
+  offload = osConfig.jitsusama.nix-offload or { };
+  agentsDoor =
+    if
+      (offload.agentsDoor or null) != null
+      && offload.account == config.home.username
+      && offload.builderKeys != [ ]
+    then
+      offload.agentsDoor
+    else
+      null;
 
   launch = import ./host-launch.nix { inherit lib; };
   inherit (launch) kinds loadsCode stopSeconds;
@@ -240,6 +259,19 @@ let
           CHROME_PATH = doubledPercent (
             config.home.sessionVariables.CHROME_PATH or (lib.getExe pkgs.chromium)
           );
+        }
+        // lib.optionalAttrs (agentsDoor != null) {
+          # A host conversation's Nix, and its commands', goes through the
+          # agents' door, which names the lent builders for any build, so
+          # what an agent builds goes to one while one has room. It builds
+          # here while none is lent or all are full, but fails while the
+          # door itself is down, as a fenced command's Nix does at its own
+          # door. The fence names a fenced command's door itself, this one
+          # where its socket is the account's. A session a window holds isn't a host's and keeps the
+          # daemon. Since a switch keeps a running host, a machine that
+          # stops lending leaves it naming the gone door until it starts
+          # again.
+          NIX_REMOTE = "unix://${agentsDoor}";
         }
       ) own
     );

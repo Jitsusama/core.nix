@@ -1,7 +1,7 @@
 # The checks of pi's shared hosts, which pi's checks.nix gathers beside its
 # own: the units host.nix renders for each realm and the proof each realm's pi
 # needs, kept apart since they change with host.nix and nothing else.
-{
+args@{
   account,
   bareDarwin,
   bareNixos,
@@ -744,6 +744,9 @@ in
         && lib.all (check: check.assertion) (naming bareNixos self.nixosModules.workstation).assertions
       );
 }
+# Where the hosts point their conversations' Nix changes with nix-offload's
+# agents' door and the hosts' NIX_REMOTE alone, so its check sits beside these.
+// import ./agents-door-checks.nix (args // { inherit proofOf; })
 # The refusal of a code-loading variable changes with its words alone, so its
 # check sits beside these.
 // import ./code-loading-checks.nix {

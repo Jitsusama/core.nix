@@ -34,11 +34,15 @@
 # so a compile an agent starts goes to a builder rather than onto the
 # machine Joel works at. Twice on 30 November an
 # agent's build ran here by mistake, at load 64 to 80. The door tells an
-# agent's build from his only by the socket it comes through. A session
-# comes through it with `NIX_REMOTE=unix:///run/nix-offload-agents.sock`
-# and `NIX_CONFIG='max-jobs = 0'`; with no builder lent, what no cache
-# holds is refused rather than built here. Without that max-jobs a build
-# runs here, as through Nix's own socket: a daemon takes each caller's
+# agent's build from his only by the socket it comes through. The pi
+# hosts point their conversations at it, by NIX_REMOTE, through
+# `agentsDoor` (modules/pi/host.nix); the harness's fence clears
+# NIX_REMOTE and names this door to a fenced command where the socket is
+# its account's, else the sandboxes' door. A build goes to a lent builder
+# while one has room, and runs here as before while none is lent or all are full,
+# since Nix builds here what its builders decline. A caller with
+# `NIX_CONFIG='max-jobs = 0'` never builds here: with no builder lent,
+# what no cache holds is refused instead. A daemon takes each caller's
 # max-jobs over a door's, so no door can hold it. Every build it sends,
 # private work included, goes to the lent builders, as `nix-offload
 # there` already sends private checks to them; the standing builders get
@@ -96,8 +100,9 @@ let
   # here is the caller's to say: a daemon takes each caller's max-jobs over
   # its own, trusted or not. On 30 November a door given `max-jobs 0`
   # still built a caller's derivation here, and a caller's own
-  # `max-jobs = 0` refused it. So an agent comes through it with
-  # `max-jobs = 0`, and anything no lent builder takes is refused.
+  # `max-jobs = 0` refused it. So a caller coming through it with
+  # `max-jobs = 0` has anything no lent builder takes refused, and one
+  # without, as the pi hosts' conversations come for now, builds it here.
   agentsDoor = "/run/nix-offload-agents.sock";
   impureNames = config.jitsusama.nix-daemon.untrustedImpureEnvNames or [ ];
   agentsDoorCommand = doorNaming [ "--option builders @${linesFolder}/${forAnyWork}" ];
@@ -181,6 +186,21 @@ in
   options.jitsusama.nix-offload.account = lib.mkOption {
     type = lib.types.str;
     description = "The account whose nix-offload lends the builder, and so writes its line.";
+  };
+
+  # Read by the pi hosts (modules/pi/host.nix), which point their
+  # conversations' Nix at it, so an agent's build goes to a lent builder
+  # rather than onto the machine Joel works at.
+  options.jitsusama.nix-offload.agentsDoor = lib.mkOption {
+    type = lib.types.nullOr lib.types.str;
+    readOnly = true;
+    default = if lines == null then null else agentsDoor;
+    defaultText = lib.literalExpression ''if lines == null then null else "${agentsDoor}"'';
+    description = ''
+      The socket of the agents' door to the lent builders, or null where
+      `lines` is unset and there is none. Set by the module, never by a
+      machine.
+    '';
   };
 
   options.jitsusama.nix-offload.builderKeys = lib.mkOption {
