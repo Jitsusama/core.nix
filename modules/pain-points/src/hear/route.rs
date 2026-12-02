@@ -43,12 +43,16 @@ pub struct Cell {
 }
 
 /// The address each live cell went by before, read whatever its case, to
-/// the one it has now: none another live cell has now, nor one two cells
-/// went by, since a quest's short taken up again names a new cell.
+/// the one it has now: none another cell has now, ended or not, since its
+/// misses are that cell's, nor one two cells went by, since a quest's
+/// short taken up again names a new cell.
 #[must_use]
 pub fn renamed(cells: &BTreeMap<String, Cell>) -> BTreeMap<String, String> {
     let live = || cells.values().filter(|cell| cell.live);
-    let now: BTreeSet<String> = live().map(|cell| cell.address.to_uppercase()).collect();
+    let now: BTreeSet<String> = cells
+        .values()
+        .map(|cell| cell.address.to_uppercase())
+        .collect();
     let mut to: BTreeMap<String, Option<String>> = BTreeMap::new();
     for cell in live() {
         for was in cell.before.iter().map(|was| was.to_uppercase()) {
@@ -196,13 +200,15 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
         state: String,
         #[serde(default)]
         working_on: Option<String>,
+        // Read as absent where null, so one session's null leaves the
+        // others' cells known.
         #[serde(default)]
-        presence: Presence,
+        presence: Option<Presence>,
     }
-    #[derive(Deserialize, Default)]
+    #[derive(Deserialize)]
     struct Presence {
         #[serde(default)]
-        addresses: Vec<String>,
+        addresses: Option<Vec<String>>,
     }
     serde_json::from_str::<Printed>(printed)
         .map(|p| p.ok.sessions)
@@ -212,7 +218,8 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
             let live = s.state != "ended";
             let before = s
                 .presence
-                .addresses
+                .and_then(|presence| presence.addresses)
+                .unwrap_or_default()
                 .into_iter()
                 .filter(|was| !was.eq_ignore_ascii_case(&s.address))
                 .collect();

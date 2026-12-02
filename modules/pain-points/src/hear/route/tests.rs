@@ -77,7 +77,11 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
          "presence":{"addresses":["8VBQXO","IHHRPH","7DAD4CD8"]}},
         {"id":"s-taken","address":"OLD001","state":"idle"},
         {"id":"s-was","address":"NEW001","state":"idle",
-         "presence":{"addresses":["NEW001","old001","twice1"]}},
+         "presence":{"addresses":["NEW001","old001","twice1","held01"]}},
+        {"id":"s-holds","address":"HELD01","state":"ended"},
+        {"id":"s-null","address":"NULL01","state":"idle","presence":null},
+        {"id":"s-none","address":"NONE01","state":"idle",
+         "presence":{"addresses":null}},
         {"id":"s-also","address":"NEW002","state":"idle",
          "presence":{"addresses":["NEW002","TWICE1"]}},
         {"id":"s-gone","address":"NEW003","state":"ended",
@@ -87,6 +91,11 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
         cells.get("s-moved").map(|c| c.before.clone()),
         Some(vec!["IHHRPH".to_owned(), "7DAD4CD8".to_owned()])
     );
+    assert_eq!(
+        (cells.len(), cells.get("s-null").map(|c| c.before.len())),
+        (8, Some(0)),
+        "a session with no presence, or none of its addresses, lost the cells"
+    );
     let renamed = renamed(&cells);
     assert_eq!(
         renamed,
@@ -94,7 +103,8 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
             ("7DAD4CD8".to_owned(), "8VBQXO".to_owned()),
             ("IHHRPH".to_owned(), "8VBQXO".to_owned()),
         ]),
-        "an address another cell has now, two cells went by, or an ended one did moved"
+        "an address another cell has now, an ended one included, two cells went by, \
+         or an ended one did moved"
     );
 }
 
