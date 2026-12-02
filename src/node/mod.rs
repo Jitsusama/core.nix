@@ -31411,7 +31411,11 @@ esac
                     title: None,
                     owner: None,
                     work: work(Vec::new()),
-                    folder: None,
+                    // A folder every account may search, since a node
+                    // whose sessions run as another account starts a
+                    // strict one within its launcher, which won't begin
+                    // at home.
+                    folder: Some(PathBuf::from("/")),
                     strict: false,
                     command: vec!["pi".to_owned()],
                     may_cost: false,
