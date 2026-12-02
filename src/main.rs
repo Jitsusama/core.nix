@@ -2594,7 +2594,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             detached,
             command,
         } => hold(realm, folder, detached, &command),
-        Tree::Attach(id) => attach(&held, &id, Attaching::Here),
+        Tree::Attach(id) => attach(&held, &id, Joining::Here),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
@@ -3330,7 +3330,7 @@ fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Re
     match mycelium::ssh::asked(original.as_deref(), &realm) {
         Ok(KeyAsked::Link) => run_link(here, realm, socket, Some(from)).map(|()| ExitCode::SUCCESS),
         Ok(KeyAsked::Attach(id)) => {
-            attach(&place::held(&realm), &id, Attaching::OverALink).map(|()| ExitCode::SUCCESS)
+            attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(&realm, &host, &session),
         Err(why) => {
@@ -4455,7 +4455,7 @@ fn hold(
     if detached {
         writeln!(io::stdout().lock(), "{id}")
     } else {
-        attach(&place::held(realm), &id, Attaching::Here)
+        attach(&place::held(realm), &id, Joining::Here)
     }
 }
 
@@ -4564,7 +4564,7 @@ fn be_holder(holding: &hold::holder::Holding<'_>) -> io::Result<()> {
 
 /// Who joins a hold, which decides what they are told once it has ended.
 #[derive(Clone, Copy)]
-enum Attaching {
+enum Joining {
     /// This login, from a terminal here: told how it ended and its last
     /// words, which are its own.
     Here,
@@ -4573,11 +4573,11 @@ enum Attaching {
     OverALink,
 }
 
-/// That nothing is held as `id` in `dir`, said as `attaching` is told it.
-fn ended_for(dir: &Path, id: &str, attaching: Attaching) -> io::Error {
-    match attaching {
-        Attaching::Here => not_held(dir, id),
-        Attaching::OverALink => io::Error::new(
+/// That nothing is held as `id` in `dir`, said as `joining` is told it.
+fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
+    match joining {
+        Joining::Here => not_held(dir, id),
+        Joining::OverALink => io::Error::new(
             io::ErrorKind::NotFound,
             format!("nothing is held as {id}; `mycelium holds` lists what is"),
         ),
@@ -4585,10 +4585,10 @@ fn ended_for(dir: &Path, id: &str, attaching: Attaching) -> io::Error {
 }
 
 /// Joins the session held as `id` from this terminal until it ends.
-fn attach(dir: &Path, id: &str, attaching: Attaching) -> io::Result<()> {
+fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
     let socket = hold::socket(dir, id);
     if !socket.exists() {
-        return Err(ended_for(dir, id, attaching));
+        return Err(ended_for(dir, id, joining));
     }
     let runtime = runtime()?;
     let joined = runtime.block_on(hold::attach::join_here(&socket));
@@ -4596,12 +4596,12 @@ fn attach(dir: &Path, id: &str, attaching: Attaching) -> io::Result<()> {
     // press now.
     runtime.shutdown_background();
     match joined {
-        Err(error) if gone_before_joining(&error) => return Err(ended_for(dir, id, attaching)),
+        Err(error) if gone_before_joining(&error) => return Err(ended_for(dir, id, joining)),
         joined => joined?,
     }
-    let kept = match attaching {
-        Attaching::Here => hold::outcome::read(dir, id),
-        Attaching::OverALink => Ok(None),
+    let kept = match joining {
+        Joining::Here => hold::outcome::read(dir, id),
+        Joining::OverALink => Ok(None),
     };
     tell!("{}", ended_line(id, kept));
     Ok(())

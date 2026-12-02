@@ -426,7 +426,7 @@ mod tests {
     fn a_hold_told_to_end_is_marked_as_asked_before_its_program_is_told() {
         let dir = tempfile::tempdir().expect("a folder");
         let told = dir.path().join("told");
-        let marked = crate::hold::ending(dir.path(), "ending2");
+        let marked = ending(dir.path(), "ending2");
         let program = program(&format!(
             "trap 'test -e {} && echo asked > {}; exit 0' TERM; echo ready; \
              while :; do sleep 0.05; done",

@@ -5077,7 +5077,7 @@ mod tests {
             .create(&dir)
             .expect("the held folder");
         // As `holds ID end` does: the mark, then the program's signal.
-        let marked = super::super::ending(&dir, "asked1");
+        let marked = ending(&dir, "asked1");
         let command = ["sh", "-c", r#"touch "$0"; kill -TERM $$"#].map(str::to_owned);
         let command = [&command[..], &[marked.display().to_string()]].concat();
         let holding = Holding {
