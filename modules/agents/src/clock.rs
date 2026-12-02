@@ -5,6 +5,8 @@
 //! since the harness starts a session's figures over each day and dates
 //! them by it, and Landed counts what landed each day.
 
+use std::time::Duration;
+
 use serde_json::Value;
 
 /// Milliseconds since 1970 of a time the harness writes: a count of
@@ -136,6 +138,45 @@ pub fn date_of(ms: i64) -> String {
     terminal_kit::local::at(ms.div_euclid(1000)).map_or_else(String::new, |local| local.date())
 }
 
+/// How long from `ms` since 1970 until the day where Joel is ends, as a
+/// session's figures start over; none where the C library can't say.
+pub fn day_ends_in(ms: i64) -> Option<Duration> {
+    let today = terminal_kit::local::at(ms.div_euclid(1000))?;
+    let whole = |value: u32| i32::try_from(value).ok();
+    // Day 32 of a month is the next one's first, as mktime reads it.
+    let next = terminal_kit::local::moment(
+        today.year,
+        whole(today.month)?,
+        whole(today.day)?.checked_add(1)?,
+        0,
+        0,
+        0,
+    )?;
+    let ends = next.checked_mul(1000)?;
+    Some(Duration::from_millis(
+        u64::try_from(ends.saturating_sub(ms)).unwrap_or(0),
+    ))
+}
+
+/// How long the loop waits for something to be said: for the windows to
+/// be still as `still` asks, or else the soonest of the `timed` waits for
+/// a time, each a second at least so one already past can't wake it over
+/// and over. Never past a minute, since a sleep stops the wait's clock
+/// but not the wall's, and each wake weighs what came due by the wall's.
+pub fn wait_for(still: Option<Duration>, timed: &[Option<Duration>]) -> Duration {
+    let timed = timed
+        .iter()
+        .flatten()
+        .map(|wait| (*wait).max(Duration::from_secs(1)))
+        .min();
+    [still, timed]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(Duration::MAX)
+        .min(Duration::from_mins(1))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -153,6 +194,60 @@ mod tests {
             let ms = ms_of(&json!(text)).expect("a time");
             assert_eq!(text_of(ms), text, "{ms} written back");
         }
+    }
+
+    // Noon in July, which no zone's daylight saving skips, and a minute
+    // before midnight, so each holds in whatever zone the tests run in.
+    #[test]
+    fn a_day_ends_at_midnight_where_joel_is() {
+        let at = |hour, minute, second| {
+            terminal_kit::local::moment(2026, 7, 15, hour, minute, second).expect("a moment") * 1000
+        };
+        assert_eq!(
+            day_ends_in(at(12, 0, 0)),
+            Some(Duration::from_hours(12)),
+            "from noon"
+        );
+        assert_eq!(
+            day_ends_in(at(23, 59, 30) + 250),
+            Some(Duration::from_millis(29_750)),
+            "from half a minute before"
+        );
+    }
+
+    // The waits for a time run on a clock a sleep stops, so the loop wakes
+    // at least each minute to weigh the wall's, and one already past
+    // waits a second rather than waking it over and over.
+    #[test]
+    fn a_wait_is_a_second_at_least_and_a_minute_at_most() {
+        let (second, minute) = (Duration::from_secs(1), Duration::from_mins(1));
+        assert_eq!(wait_for(None, &[None, None]), minute, "nothing waited for");
+        assert_eq!(
+            wait_for(None, &[Some(Duration::ZERO)]),
+            second,
+            "a time already past"
+        );
+        assert_eq!(
+            wait_for(None, &[Some(Duration::from_hours(2))]),
+            minute,
+            "a time hours off"
+        );
+        assert_eq!(
+            wait_for(
+                None,
+                &[Some(Duration::from_secs(10)), Some(Duration::from_secs(5))]
+            ),
+            Duration::from_secs(5),
+            "the soonest"
+        );
+        assert_eq!(
+            wait_for(
+                Some(Duration::from_millis(200)),
+                &[Some(Duration::from_secs(30))]
+            ),
+            Duration::from_millis(200),
+            "the windows waited on to be still, as they ask"
+        );
     }
 
     #[test]

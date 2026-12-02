@@ -263,9 +263,9 @@ fn first_sentence(line: &str) -> (String, &str) {
 /// nobody tries 778 things; an ask he took too long on should go (Joel,
 /// 2026-11-11: "if it is no longer applicable because i took too long
 /// and things have changed, it should disappear"). A day holds about 50.
-/// It's weighed each time the rows are made, which a session changing
-/// does every few seconds.
-const TRY_FOR_MS: i64 = 24 * 60 * 60 * 1000;
+/// It's weighed each time the rows are made, and they're made again as
+/// the day of one ends (`Inputs::landed_due`).
+pub(crate) const TRY_FOR_MS: i64 = 24 * 60 * 60 * 1000;
 
 /// Who landed a landing, as its row and drawer say it.
 struct Lander {

@@ -6,6 +6,13 @@
 //! only which keys moved and what they now read. Each is followed on a
 //! thread of its own ([`follow`]), its answers handed to the daemon's one
 //! loop.
+//!
+//! Long because over half of it is its tests, one for each shape a
+//! change on the wire takes; the following itself is under 400 lines.
+//! It changes with the daemon interface, and with how the node says a
+//! session again as its presence is written (`says_again`), the one
+//! daemon's records read apart, since telling a change from that is
+//! what every daemon following the node's sessions needs.
 
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Write};
@@ -21,7 +28,7 @@ use serde_json::{Map, Value, json};
 #[derive(Debug, Default)]
 pub struct Held {
     records: BTreeMap<String, Value>,
-    /// How many answers named a record or took one away, so a daemon
+    /// How many answers moved a record or took one away, so a daemon
     /// making something of what's held knows by one number whether it may
     /// need making again.
     taken: u64,
@@ -53,18 +60,20 @@ impl Held {
             .map(|(key, record)| (key.as_str(), record))
     }
 
-    /// How many answers have named a record, or taken one away: the same
-    /// while none does, and more once one does, even one restating records
-    /// as they already read. So a reader keyed on it may make something
-    /// again for nothing, but never keeps it stale.
+    /// How many answers have moved a record, or taken one away: the same
+    /// while none does, or while they restate records as they already
+    /// read, and more once one does. So a reader keyed on it makes
+    /// something again only once what it's made from moved.
     pub fn taken(&self) -> u64 {
         self.taken
     }
 
     /// Takes one answer to a watch: its records whole, which stand for
     /// every record it holds, those it no longer names gone; then each
-    /// change mended into the record it names; then the keys gone. An
-    /// answer to anything else moves nothing.
+    /// change mended into the record it names; then the keys gone. A key
+    /// is said moved only once its record reads otherwise, as a node says
+    /// each session again whenever its presence is written, most of it as
+    /// it was. An answer to anything else moves nothing.
     pub fn took(&mut self, answer: &Value) -> Moved {
         let mut moved = Moved::default();
         if let Some(records) = answer.get("records").and_then(Value::as_array) {
@@ -79,7 +88,9 @@ impl Held {
                 self.records.remove(key);
             }
             for record in records {
-                if let Some(key) = key_of(record) {
+                if let Some(key) = key_of(record)
+                    && self.records.get(key) != Some(record)
+                {
                     self.records.insert(key.to_owned(), record.clone());
                     moved.changed.push(key.to_owned());
                 }
@@ -94,12 +105,14 @@ impl Held {
             let (Some(key), Some(fields)) = (key_of(change), change.as_object()) else {
                 continue;
             };
+            // A record new here moves, as its change names its key.
             let record = self
                 .records
                 .entry(key.to_owned())
                 .or_insert_with(|| json!({}));
-            mend(record, fields);
-            moved.changed.push(key.to_owned());
+            if mend(record, fields) {
+                moved.changed.push(key.to_owned());
+            }
         }
         for key in answer
             .get("gone")
@@ -118,24 +131,77 @@ impl Held {
         }
         moved
     }
+
+    /// Whether `answer`, to a node's watch of its sessions, only says
+    /// sessions held again as they read, but for when each was heard and
+    /// said, as the node says each again whenever its presence is written.
+    /// Each change names a session held, every field but `heard` reads as
+    /// it did, its presence too but for its `at`, and its own `at` is its
+    /// presence's. A session's own `at` said otherwise moves, as a closed
+    /// session's end is read from it; records whole or gone always move.
+    pub fn says_again(&self, answer: &Value) -> bool {
+        if answer.get("records").is_some() || answer.get("gone").is_some() {
+            return false;
+        }
+        let Some(changes) = answer.get("changed").and_then(Value::as_array) else {
+            return false;
+        };
+        changes.iter().all(|change| {
+            let was = key_of(change).and_then(|key| self.records.get(key));
+            let (Some(was), Some(fields)) = (was, change.as_object()) else {
+                return false;
+            };
+            let said_at = change.pointer("/presence/at");
+            fields.iter().all(|(field, value)| match field.as_str() {
+                "heard" => true,
+                "at" => said_at == Some(value),
+                "presence" => same_but_when(was.get("presence"), value),
+                _ => was.get(field) == Some(value),
+            })
+        })
+    }
+
+    /// Takes an answer to a node's watch of its sessions, saying whether
+    /// it moved a session by more than saying it again: weighed before
+    /// it's taken, as once taken every session reads as held already.
+    pub fn took_moving(&mut self, answer: &Value) -> bool {
+        let again = self.says_again(answer);
+        !self.took(answer).is_empty() && !again
+    }
+}
+
+/// Whether a presence reads as it did, but for when it was said.
+fn same_but_when(was: Option<&Value>, now: &Value) -> bool {
+    let (Some(was), Some(now)) = (was.and_then(Value::as_object), now.as_object()) else {
+        return false;
+    };
+    was.len() == now.len()
+        && was.contains_key("at") == now.contains_key("at")
+        && now
+            .iter()
+            .all(|(field, value)| field == "at" || was.get(field) == Some(value))
 }
 
 fn key_of(record: &Value) -> Option<&str> {
     record.get("key").and_then(Value::as_str)
 }
 
-/// A change's fields laid over its record, a null taking the field away.
-fn mend(record: &mut Value, fields: &Map<String, Value>) {
+/// A change's fields laid over its record, a null taking the field away,
+/// saying whether any field now reads otherwise.
+fn mend(record: &mut Value, fields: &Map<String, Value>) -> bool {
     let Some(record) = record.as_object_mut() else {
-        return;
+        return false;
     };
+    let mut moved = false;
     for (field, value) in fields {
         if value.is_null() {
-            record.remove(field);
-        } else {
+            moved |= record.remove(field).is_some();
+        } else if record.get(field) != Some(value) {
             record.insert(field.clone(), value.clone());
+            moved = true;
         }
     }
+    moved
 }
 
 /// A watch held open on a daemon's socket.
@@ -361,6 +427,135 @@ mod tests {
         assert_eq!(held.records().count(), 1);
     }
 
+    // A node says a session again at every presence it writes, the fields
+    // it says the same each time, so a holder taking every key named as
+    // moved made its rows again about four times a second (perf of the
+    // launcher's agents, 2026-12-02).
+    #[test]
+    fn an_answer_saying_records_as_they_already_read_moves_nothing() {
+        let mut held = Held::default();
+        held.took(&json!({"records": [{"key": "a", "said": 1}]}));
+        assert!(
+            held.took(&json!({"records": [{"key": "a", "said": 1}]}))
+                .is_empty(),
+            "the records whole as they're held"
+        );
+        assert!(
+            held.took(&json!({"changed": [{"key": "a", "said": 1, "never": null}]}))
+                .is_empty(),
+            "a change to what a record reads, a field it never had taken away"
+        );
+        assert_eq!(
+            held.took(&json!({"changed": [{"key": "a", "said": 2}]}))
+                .changed,
+            ["a"],
+            "a change that moves a field"
+        );
+        assert_eq!(
+            held.took(&json!({"records": [{"key": "a", "said": 2}, {"key": "b"}]}))
+                .changed,
+            ["b"],
+            "the records whole, one of them new"
+        );
+    }
+
+    // A session said again, about four times a second across them, made
+    // the launcher's agents and quests daemons make their rows each time.
+    #[test]
+    fn a_session_said_again_but_for_when_is_said_again() {
+        let said = |at: &str, busy: bool| json!({"session": "a", "at": at, "busy": busy});
+        let (first, again) = ("2026-12-02T07:00:00.000Z", "2026-12-02T07:00:05.000Z");
+        let mut held = Held::default();
+        held.took(
+            &json!({"records": [{"key": "session:a", "standing": "running",
+            "heard": 1, "at": first, "presence": said(first, false)}]}),
+        );
+        let change = |fields: Value| json!({"changed": [fields]});
+        assert!(
+            held.says_again(&change(json!({"key": "session:a", "heard": 2, "at": again,
+                "presence": said(again, false)}))),
+            "heard again, with only when it was said moved"
+        );
+        assert!(
+            !held.says_again(&change(json!({"key": "session:a", "heard": 2, "at": again,
+                "presence": said(again, true)}))),
+            "a session gone busy"
+        );
+        assert!(
+            !held.says_again(&change(json!({"key": "session:a", "at": again}))),
+            "a time of its own, as a closed session's end is read"
+        );
+        assert!(
+            !held.says_again(&change(json!({"key": "session:a", "standing": "parked"}))),
+            "a session standing otherwise"
+        );
+        assert!(
+            !held.says_again(&change(json!({"key": "session:b", "heard": 2}))),
+            "a session not held"
+        );
+        assert!(
+            !held.says_again(&json!({"records": [], "gone": ["session:a"]})),
+            "records whole, or one gone"
+        );
+        assert!(
+            !held.says_again(&json!({"id": 1, "version": 1})),
+            "an answer to anything else"
+        );
+    }
+
+    // Weighed after the answer is taken, every session said again reads as
+    // held already, so both daemons that make rows of sessions take an
+    // answer through one door that weighs it first.
+    #[test]
+    fn a_session_moves_only_by_more_than_being_said_again() {
+        let said = |at: &str, busy: bool| json!({"session": "a", "at": at, "busy": busy});
+        let (first, again) = ("2026-12-02T07:00:00.000Z", "2026-12-02T07:00:05.000Z");
+        let mut held = Held::default();
+        assert!(
+            held.took_moving(&json!({"records": [
+                {"key": "session:a", "standing": "running", "heard": 1, "at": first,
+                 "presence": said(first, false)},
+                {"key": "session:b", "standing": "running", "heard": 1, "at": first,
+                 "presence": said(first, false)}]})),
+            "two sessions first heard"
+        );
+        let quiet = said(again, false);
+        let again_of = |key: &str| json!({"key": key, "heard": 2, "at": again, "presence": quiet});
+        assert!(
+            !held.took_moving(&json!({"changed": [again_of("session:a"), again_of("session:b")]})),
+            "both said again at once, only when each was said new"
+        );
+        assert_eq!(
+            held.get("session:b").map(|one| one["heard"].clone()),
+            Some(json!(2)),
+            "held as said again all the same"
+        );
+        assert!(
+            held.took_moving(&json!({"changed": [again_of("session:a"),
+                {"key": "session:b", "heard": 3, "at": again, "presence": said(again, true)}]})),
+            "one said again beside one gone busy"
+        );
+        assert!(
+            held.took_moving(
+                &json!({"changed": [{"key": "session:a", "heard": 4, "at": again,
+                "presence": {"session": "a", "at": again}}]})
+            ),
+            "a presence that lost a field"
+        );
+        assert!(
+            held.took_moving(&json!({"changed": [{"key": "session:a", "standing": null}]})),
+            "a field taken away by a null"
+        );
+        assert!(
+            held.took_moving(&json!({"gone": ["session:b"]})),
+            "a session gone alone"
+        );
+        assert!(
+            !held.took_moving(&json!({"gone": ["session:b"]})),
+            "one gone already"
+        );
+    }
+
     #[test]
     fn an_answer_to_anything_else_moves_nothing() {
         let mut held = Held::default();
@@ -381,9 +576,9 @@ mod tests {
         held.took(&json!({"changed": [{"key": "a", "step": 2}]}));
         assert_eq!(held.taken(), 2, "a change moved it again");
         held.took(&json!({"changed": [{"key": "a", "step": 2}]}));
-        assert_eq!(held.taken(), 3, "a change restating a record counts too");
+        assert_eq!(held.taken(), 2, "a change restating a record moves nothing");
         held.took(&json!({"gone": ["a"]}));
-        assert_eq!(held.taken(), 4, "a record taken away counts");
+        assert_eq!(held.taken(), 3, "a record taken away counts");
     }
 
     #[test]

@@ -4,6 +4,10 @@
 //! the shell says over the daemon's own socket. A daemon's watch is
 //! followed as every daemon of the shell follows one (daemon-serve's
 //! `watch`).
+//!
+//! Long because over half of it is its tests, each source's run of
+//! answers played through to the loop; the sources themselves are about
+//! 400 lines, and change together when the loop's inputs do.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -11,6 +15,7 @@ use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::Instant;
 
+use daemon_serve::watch::Held;
 pub use daemon_serve::watch::{follow, follow_asking};
 use serde_json::Value;
 
@@ -221,60 +226,76 @@ impl Inputs {
     /// failed, at the shell's word or here, are tried again soon though
     /// the shell says nothing more, whether or not the windows are still,
     /// as they don't hang on where windows sit.
-    pub fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) {
-        if still.due(now)
-            && let Some(let_go) = self.keep_places(&paths.arrangement)
-        {
+    /// Says whether it kept or tried anything, which may move a row.
+    pub fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) -> bool {
+        let due = still.due(now);
+        if due && let Some(let_go) = self.keep_places(&paths.arrangement) {
             let ms = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
             still.again(now + arrangement::again_in(let_go, ms));
         }
-        if still.retried(now) {
+        let retried = still.retried(now);
+        if retried {
             self.keep_kept_places(&paths.kept_places);
         }
         if let Some(again) = self.kept_places_again_in() {
             still.retry(now + again);
         }
+        due || retried
     }
 
-    /// Takes what a source said into the part of the inputs it changes.
-    pub fn hear(&mut self, heard: Heard, paths: &Paths) {
+    /// Takes everything said at `at` (now, and the wall's milliseconds)
+    /// into the inputs, saying whether the rows are to be made again.
+    pub fn heard_all(
+        &mut self,
+        said: Vec<Heard>,
+        still: &mut Still,
+        paths: &Paths,
+        at: (Instant, i64),
+    ) -> bool {
+        let (now, ms) = at;
+        // A wait that ended moves nothing by itself: what came due by then
+        // is weighed below.
+        let mut moved = false;
+        for one in said {
+            let places = one.moves_places();
+            let heard = self.hear(one, paths);
+            // Only windows that moved are waited on to be still, or every
+            // session said again would make the rows once they were.
+            if places && heard {
+                still.moved(now);
+            }
+            moved |= heard;
+        }
+        moved |= self.keep_when_still(still, paths, now);
+        // The wait's clock stops in a sleep, but the sessions said again
+        // on waking weigh the wall's.
+        moved |= self.came_due(ms);
+        if moved {
+            self.made_on = clock::date_of(ms);
+            self.made_at = ms;
+        }
+        moved
+    }
+
+    /// Takes what a source said into the part of the inputs it changes,
+    /// saying whether anything the rows read may have moved: a watch's
+    /// answer only once a record reads otherwise, and a session said again
+    /// only when it moved by more than when it was said.
+    pub fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
+        let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
         match heard {
-            Heard::Sessions(answer) => {
-                self.sessions.took(&answer);
-            }
-            Heard::Jobs(answer) => {
-                self.jobs.took(&answer);
-            }
-            Heard::Landings(answer) => {
-                self.landings.took(&answer);
-            }
-            Heard::Quests(answer) => {
-                self.quests.took(&answer);
-            }
-            Heard::Talks(answer) => {
-                self.talks.took(&answer);
-            }
-            Heard::Teams(answer) => {
-                self.teams.took(&answer);
-            }
-            Heard::Networks(answer) => {
-                self.networks.took(&answer);
-            }
-            Heard::Carries(answer) => {
-                self.carries.took(&answer);
-            }
-            Heard::ToDos(answer) => {
-                self.to_dos.took(&answer);
-            }
-            Heard::Windows(answer) => {
-                self.windows.took(&answer);
-            }
-            Heard::Workspaces(answer) => {
-                self.workspaces.took(&answer);
-            }
-            Heard::Screens(answer) => {
-                self.screens.took(&answer);
-            }
+            Heard::Sessions(answer) => return self.sessions.took_moving(&answer),
+            Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
+            Heard::Landings(answer) => return watched(&mut self.landings, &answer),
+            Heard::Quests(answer) => return watched(&mut self.quests, &answer),
+            Heard::Talks(answer) => return watched(&mut self.talks, &answer),
+            Heard::Teams(answer) => return watched(&mut self.teams, &answer),
+            Heard::Networks(answer) => return watched(&mut self.networks, &answer),
+            Heard::Carries(answer) => return watched(&mut self.carries, &answer),
+            Heard::ToDos(answer) => return watched(&mut self.to_dos, &answer),
+            Heard::Windows(answer) => return watched(&mut self.windows, &answer),
+            Heard::Workspaces(answer) => return watched(&mut self.workspaces, &answer),
+            Heard::Screens(answer) => return watched(&mut self.screens, &answer),
             Heard::Files(landed) => {
                 for path in landed {
                     self.read(&path, paths);
@@ -323,6 +344,7 @@ impl Inputs {
             }
             Heard::StartsMoved => {}
         }
+        true
     }
 
     /// Writes what Joel said, saying when it can't, as the next start
@@ -451,6 +473,142 @@ mod tests {
         assert_eq!(inputs.orchestrators, None, "a file not there holds nothing");
         assert!(inputs.sharing, "the shell's sharing held");
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    // The node says every live session again each time its presence is
+    // written, about four times a second across them, and the rows were
+    // made whole at each: 57 to 85% of a core (perf, 2026-12-02).
+    #[test]
+    fn a_session_heard_again_with_nothing_new_moves_no_row() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-heard-again-unwritten"));
+        let mut inputs = Inputs::default();
+        let said = |at: &str, busy: bool| json!({"session": "a", "at": at, "busy": busy});
+        let first = "2026-12-02T07:00:00.000Z";
+        let again = "2026-12-02T07:00:05.000Z";
+        assert!(
+            inputs.hear(
+                Heard::Sessions(
+                    json!({"records": [{"key": "session:a", "standing": "running",
+                    "heard": 1, "at": first, "presence": said(first, false)}]})
+                ),
+                &paths,
+            ),
+            "a session first heard"
+        );
+        assert!(
+            !inputs.hear(
+                Heard::Sessions(json!({"changed": [{"key": "session:a", "heard": 2,
+                    "at": again, "presence": said(again, false)}]})),
+                &paths,
+            ),
+            "heard again, with only when it was said moved"
+        );
+        assert_eq!(
+            inputs
+                .sessions
+                .get("session:a")
+                .map(|one| one["heard"].clone()),
+            Some(json!(2)),
+            "held as heard again all the same"
+        );
+        assert!(
+            inputs.hear(
+                Heard::Sessions(json!({"changed": [{"key": "session:a", "heard": 3,
+                    "at": again, "presence": said(again, true)}]})),
+                &paths,
+            ),
+            "a session gone busy"
+        );
+        assert!(
+            inputs.hear(
+                Heard::Sessions(json!({"changed": [{"key": "session:a",
+                    "at": "2026-12-02T07:10:00.000Z"}]})),
+                &paths,
+            ),
+            "a time of its own, as a closed session's end is read"
+        );
+        assert!(
+            inputs.hear(Heard::Sessions(json!({"gone": ["session:a"]})), &paths),
+            "a session gone"
+        );
+        assert!(
+            inputs.hear(
+                Heard::Sessions(json!({"changed": [{"key": "session:b", "heard": 1,
+                    "at": again, "presence": said(again, false)}]})),
+                &paths,
+            ),
+            "a session new to a change"
+        );
+        assert!(
+            !inputs.hear(Heard::Jobs(json!({"records": []})), &paths),
+            "no jobs, as none were held"
+        );
+    }
+
+    // A session said again went on starting the wait for the windows to be
+    // still, so the rows were made whole two seconds after each anyway.
+    #[test]
+    fn a_session_said_again_makes_no_rows_now_or_once_still() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-said-again-still"));
+        let mut inputs = Inputs::default();
+        let mut still = Still::default();
+        let now = Instant::now();
+        let ms = 1_794_312_000_000;
+        // Made a moment ago, so only the session can move them.
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        let said = |at: &str| json!({"session": "a", "at": at});
+        let (first, again) = ("2026-12-02T07:00:00.000Z", "2026-12-02T07:00:05.000Z");
+        let session = |at: &str, heard: u64| {
+            Heard::Sessions(
+                json!({"changed": [{"key": "session:a", "standing": "running",
+                "heard": heard, "at": at, "presence": said(at)}]}),
+            )
+        };
+        assert!(
+            inputs.heard_all(vec![session(first, 1)], &mut still, &paths, (now, ms)),
+            "a session first heard"
+        );
+        assert_eq!(inputs.made_on, clock::date_of(ms), "made on the day heard");
+        let mut still = Still::default();
+        assert!(
+            !inputs.heard_all(vec![session(again, 2)], &mut still, &paths, (now, ms)),
+            "said again"
+        );
+        assert_eq!(still.wait(now), None, "nor waited on to be still");
+        assert!(
+            inputs.heard_all(
+                vec![session(again, 3)],
+                &mut still,
+                &paths,
+                (now, ms + 24 * 60 * 60 * 1000)
+            ),
+            "said again a day on, the drawers' day moved"
+        );
+    }
+
+    // The loop wakes each minute at least, so a wait that ends with
+    // nothing said makes the rows only once a time came due.
+    #[test]
+    fn a_wait_that_ends_makes_the_rows_only_once_a_time_came_due() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-wait-ended"));
+        let mut inputs = Inputs::default();
+        let mut still = Still::default();
+        let now = Instant::now();
+        let ms = 1_794_312_000_000;
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        assert!(
+            !inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 1_000)),
+            "a wait ended with nothing due"
+        );
+        assert!(
+            inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 60_000)),
+            "a wait ended a minute on"
+        );
+        assert_eq!(inputs.made_at, ms + 60_000, "made then");
+        assert!(
+            !inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 61_000)),
+            "and not again within the minute"
+        );
     }
 
     #[test]

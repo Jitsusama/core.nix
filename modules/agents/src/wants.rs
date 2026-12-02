@@ -154,6 +154,15 @@ impl PutOff {
         self.0.insert(known.to_owned(), now_ms + PUT_OFF_FOR_MS);
     }
 
+    /// Whether a want's hour ended after `after_ms` and by `by_ms`, so it
+    /// needs Joel again though no wait for it ended, as a sleep or a
+    /// session said first leaves it.
+    pub fn ended_between(&self, after_ms: u128, by_ms: u128) -> bool {
+        self.0
+            .values()
+            .any(|until| *until > after_ms && *until <= by_ms)
+    }
+
     /// Whether the want `known` is put off at `now_ms`.
     pub fn holds(&self, known: &str, now_ms: u128) -> bool {
         self.0.get(known).is_some_and(|until| *until > now_ms)

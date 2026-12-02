@@ -43,7 +43,7 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::{Exit, Failure, Help};
 
@@ -443,31 +443,29 @@ fn follow_windows(windows: &Path, to: &mpsc::Sender<Heard>) {
     );
 }
 
-/// The sooner of two waits, either none.
-fn soonest(one: Option<Duration>, other: Option<Duration>) -> Option<Duration> {
-    match (one, other) {
-        (Some(one), Some(other)) => Some(one.min(other)),
-        (one, other) => one.or(other),
-    }
-}
-
-/// Everything said, at least one, waiting on nothing but what's said
-/// unless something waits for a time, places to be kept once the windows
-/// are still or a want's hour to end; none once that wait ends, and an
-/// error once nothing can be said any more.
+/// Everything said, waiting at most a minute for it, or less where
+/// places are to be kept once the windows are still, or a want's hour, a
+/// landing's day or Joel's day ends ([`clock::wait_for`]); none once
+/// that wait ends, and an error once nothing can be said any more.
 fn hear(
     heard: &mpsc::Receiver<Heard>,
     still: &Still,
-    put_off: &PutOff,
+    inputs: &Inputs,
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
-    let wait = soonest(still.wait(Instant::now()), put_off.wait(clock::now_ms()));
-    let first = match wait {
-        None => Some(heard.recv().map_err(|_| RecvTimeoutError::Disconnected)?),
-        Some(wait) => match heard.recv_timeout(wait) {
-            Ok(first) => Some(first),
-            Err(RecvTimeoutError::Timeout) => None,
-            Err(gone) => return Err(gone),
-        },
+    let now = clock::now_ms();
+    let ms = i64::try_from(now).unwrap_or(i64::MAX);
+    let wait = clock::wait_for(
+        still.wait(Instant::now()),
+        &[
+            inputs.put_off.wait(now),
+            inputs.landed_due(ms),
+            clock::day_ends_in(ms),
+        ],
+    );
+    let first = match heard.recv_timeout(wait) {
+        Ok(first) => Some(first),
+        Err(RecvTimeoutError::Timeout) => None,
+        Err(gone) => return Err(gone),
     };
     let mut said: Vec<Heard> = first.into_iter().collect();
     // Everything said meanwhile is taken before the rows are made, so
@@ -607,14 +605,16 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut served = Served::default();
     let mut held_landed = Rc::clone(served.landed());
     let mut still = Still::default();
-    while let Ok(said) = hear(&heard, &still, &inputs.put_off) {
-        for one in said {
-            if one.moves_places() {
-                still.moved(Instant::now());
-            }
-            inputs.hear(one, &paths);
+    while let Ok(said) = hear(&heard, &still, &inputs) {
+        // The rows are made again only once something they read may have
+        // moved, or a time came due, as a want put off needs Joel again:
+        // the node says each live session again as its presence is
+        // written, and making them at each kept the daemon at 57 to 85%
+        // of a core (perf, 2026-12-02).
+        let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
+        if !inputs.heard_all(said, &mut still, &paths, (Instant::now(), ms)) {
+            continue;
         }
-        inputs.keep_when_still(&mut still, &paths, Instant::now());
         let moved = served.take(inputs.made());
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every
