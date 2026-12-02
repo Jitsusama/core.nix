@@ -705,7 +705,9 @@ in
       configFile = pkgs.writeText "update-to-main.json" (
         builtins.toJSON (
           # Named one by one, not the whole of planWith, so a field a later
-          # change adds there never reaches a config older binaries refuse.
+          # change adds at its top never reaches a config older binaries
+          # refuse. One added inside kept, here or batches does, and an older
+          # binary then plans by the installed settings, saying so.
           {
             inherit (cfg.planWith)
               elsewhere

@@ -153,14 +153,21 @@ fn missing(plan: &Plan) -> Option<&str> {
         .find_map(missing_file)
 }
 
-/// The first file a builders setting names, as an `@/...` entry among
-/// those `;` or a new line part does, when it isn't there: nix would read
-/// a missing file as no builders, and a build that may only go elsewhere
-/// would then fail.
+/// The first file a builders setting names, among the entries `;` or a
+/// new line part, when it isn't there: an `@/...` entry's file, which nix
+/// would read as no builders, or an inline entry's ssh key, its third
+/// field, which nix couldn't sign in with. A build that may only go
+/// elsewhere would then fail. An ssh alias only a new ssh config names
+/// can't be seen from here.
 fn missing_file(builders: &str) -> Option<&str> {
     builders
         .split([';', '\n'])
-        .filter_map(|entry| entry.trim().strip_prefix('@'))
+        .filter_map(|entry| {
+            let entry = entry.trim();
+            entry
+                .strip_prefix('@')
+                .or_else(|| entry.split_whitespace().nth(2))
+        })
         .find(|file| file.starts_with('/') && !Path::new(file).exists())
 }
 
@@ -1738,6 +1745,21 @@ mod tests {
             missing_file("ssh://its-own"),
             None,
             "builders written inline"
+        );
+        assert_eq!(
+            missing_file(&format!("ssh://its-own x86_64-linux {here} 4")),
+            None,
+            "an inline builder whose key is here"
+        );
+        assert_eq!(
+            missing_file("ssh://its-own x86_64-linux - 4"),
+            None,
+            "an inline builder naming no key"
+        );
+        assert_eq!(
+            missing_file("ssh://its-own x86_64-linux /etc/00000000-key-not-written 4"),
+            Some("/etc/00000000-key-not-written"),
+            "an inline builder whose key the installed system doesn't write"
         );
         assert_eq!(
             missing_file(&format!(

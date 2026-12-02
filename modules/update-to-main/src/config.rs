@@ -210,12 +210,30 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// `config` planning by these settings in place of its own.
+    /// `config` planning by these settings in place of its own, but for
+    /// the names it keeps: a name either keeps stays kept, since the build
+    /// still runs on the installed daemon's builders, which a commit
+    /// lifting its rule may not have meant. They go to the commit's kept
+    /// builders where it keeps a name, else to the installed ones.
     pub fn over(self, config: &Config) -> Config {
+        let kept = if self.kept.names.is_empty() {
+            config.kept.clone()
+        } else {
+            let mut names = self.kept.names;
+            for name in &config.kept.names {
+                if !names.contains(name) {
+                    names.push(name.clone());
+                }
+            }
+            Kept {
+                names,
+                builders: self.kept.builders,
+            }
+        };
         Config {
             elsewhere: self.elsewhere,
             builders: self.builders,
-            kept: self.kept,
+            kept,
             here: self.here,
             batches: self.batches,
             ..config.clone()
@@ -586,7 +604,7 @@ mod tests {
         let plan: Plan = serde_json::from_value(serde_json::json!({
             "elsewhere": false,
             "builders": null,
-            "kept": { "names": [], "builders": null },
+            "kept": { "names": ["secret*"], "builders": null },
             "here": null,
             "batches": null,
         }))
@@ -600,6 +618,47 @@ mod tests {
         assert!(
             planned.here.is_none() && planned.batches.is_none(),
             "the installed here or batches were kept over the plan's null"
+        );
+    }
+
+    #[test]
+    fn a_name_the_installed_settings_keep_stays_kept() {
+        let (_dir, path) = written(&machines_config());
+        let mut installed = Config::read(&path).expect("a machine's config reads");
+        installed.kept = Kept {
+            names: vec!["secret*".to_owned()],
+            builders: Some("@/etc/installed-kept".to_owned()),
+        };
+        let lifted: Plan = serde_json::from_value(serde_json::json!({
+            "elsewhere": true,
+            "builders": null,
+            "kept": { "names": [], "builders": null },
+            "here": null,
+            "batches": null,
+        }))
+        .expect("a plan keeping nothing reads");
+        let planned = lifted.over(&installed);
+        assert_eq!(
+            (planned.kept.names, planned.kept.builders.as_deref()),
+            (vec!["secret*".to_owned()], Some("@/etc/installed-kept")),
+            "a plan keeping nothing lifted the installed kept rule"
+        );
+        let its_own: Plan = serde_json::from_value(serde_json::json!({
+            "elsewhere": true,
+            "builders": null,
+            "kept": { "names": ["key*"], "builders": "@/etc/its-kept" },
+            "here": null,
+            "batches": null,
+        }))
+        .expect("a plan keeping its own names reads");
+        let planned = its_own.over(&installed);
+        assert_eq!(
+            (planned.kept.names, planned.kept.builders.as_deref()),
+            (
+                vec!["key*".to_owned(), "secret*".to_owned()],
+                Some("@/etc/its-kept")
+            ),
+            "the installed kept names didn't join the plan's, at its kept builders"
         );
     }
 
