@@ -779,27 +779,57 @@ mod tests {
     // #714's second round (A): a read that failed ended the reading and
     // dropped the pipe, so pi-carry, still settling, could meet a closed
     // pipe at its next line and end part way.
+    // #714's third round (B): nothing more is said after it, either.
     #[test]
     fn a_failed_read_beside_reads_on_to_the_end() {
-        struct Failing<'a> {
-            failed: bool,
-            rest: &'a [u8],
-        }
-        impl Read for Failing<'_> {
-            fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
-                if !self.failed {
-                    self.failed = true;
-                    return Err(io::Error::other("a failed read"));
-                }
-                self.rest.read(into)
+        let mut beside = Failing::after(b"");
+        let mut heard = Vec::new();
+        let _ = said_beside(&mut beside, |line| heard.push(line.to_owned()));
+        assert!(beside.rest.is_empty(), "read to its end");
+        assert!(heard.is_empty(), "said nothing more: {heard:?}");
+    }
+
+    // #714's third round (A): a read that failed while reading past a
+    // line cut short still ended the reading and dropped the pipe.
+    #[test]
+    fn a_failed_read_past_a_long_line_reads_on_to_the_end() {
+        let most = usize::try_from(super::BESIDE_MOST).expect("a size");
+        let long = vec![b'x'; most + 100];
+        let mut beside = Failing::after(&long);
+        let mut heard = Vec::new();
+        let _ = said_beside(&mut beside, |line| heard.push(line.len()));
+        assert!(beside.rest.is_empty(), "read to its end");
+        assert_eq!(heard, [most], "its first part said alone");
+    }
+
+    /// A pipe that gives `before`, then fails once, then gives the rest.
+    struct Failing<'a> {
+        before: &'a [u8],
+        failed: bool,
+        rest: &'a [u8],
+    }
+
+    impl<'a> Failing<'a> {
+        fn after(before: &'a [u8]) -> Self {
+            Self {
+                before,
+                failed: false,
+                rest: b"more\nand more\n",
             }
         }
-        let mut beside = Failing {
-            failed: false,
-            rest: b"more\nand more\n",
-        };
-        said_beside(&mut beside, |_| ());
-        assert!(beside.rest.is_empty(), "read to its end");
+    }
+
+    impl Read for Failing<'_> {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            if !self.before.is_empty() {
+                return self.before.read(into);
+            }
+            if !self.failed {
+                self.failed = true;
+                return Err(io::Error::other("a failed read"));
+            }
+            self.rest.read(into)
+        }
     }
 
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
