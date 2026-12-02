@@ -151,6 +151,25 @@ pub enum Verdict {
     Limited,
 }
 
+impl Verdict {
+    /// The journal line saying what the check found of `network` on
+    /// `card`, its priority first. The network's name and its sign-in page
+    /// are the network's own words, so each is escaped: a newline in one
+    /// would otherwise open a journal record of the network's choosing,
+    /// which could pass for one of wifid's own minutes.
+    pub fn said(&self, network: &str, card: &str) -> String {
+        let network = network.escape_debug();
+        match self {
+            Verdict::Online => format!("<6>{network} on {card} reaches beyond itself"),
+            Verdict::SignIn { page } => format!(
+                "<5>{network} on {card} wants a sign-in at {}",
+                page.escape_debug()
+            ),
+            Verdict::Limited => format!("<4>{network} on {card} reaches no further"),
+        }
+    }
+}
+
 /// Reads the check page's answer, which is empty when nothing stood in the
 /// way.
 pub fn verdict(answer: &[u8], page: &Page) -> Verdict {
@@ -314,6 +333,27 @@ mod tests {
         Verdict::SignIn {
             page: page.to_string(),
         }
+    }
+
+    #[test]
+    fn a_network_s_own_words_say_no_line_of_their_own() {
+        let forged = "\nwlp0s20f3 on 02:00:00:00:00:0a: gateway 1.0 ms at p50, 90.0 ms at p95";
+        let said = [
+            signing_in(&format!("https://front-desk.inn/terms{forged}")).said("Lantern", "wlan0"),
+            Verdict::Online.said(&format!("Lantern{forged}"), "wlan0"),
+        ];
+
+        for line in said {
+            assert!(
+                !line.contains(['\n', '\r']),
+                "a network's words broke wifid's line in two: {line:?}"
+            );
+        }
+        assert_eq!(
+            signing_in("https://front-desk.inn/terms").said("Lantern", "wlan0"),
+            "<5>Lantern on wlan0 wants a sign-in at https://front-desk.inn/terms",
+            "a plain page wasn't said as it is"
+        );
     }
 
     #[test]

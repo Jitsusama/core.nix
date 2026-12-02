@@ -2185,12 +2185,7 @@ async fn check_network(
 
 fn say(link: &Link, verdict: &Verdict) {
     let network = link.ssid.as_deref().unwrap_or("The network");
-    let card = &link.name;
-    match verdict {
-        Verdict::Online => println!("<6>{network} on {card} reaches beyond itself"),
-        Verdict::SignIn { page } => println!("<5>{network} on {card} wants a sign-in at {page}"),
-        Verdict::Limited => println!("<4>{network} on {card} reaches no further"),
-    }
+    println!("{}", verdict.said(network, &link.name));
 }
 
 /// What networkd describes: every Wi-Fi card's link, and whether a cable
