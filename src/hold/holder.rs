@@ -31,8 +31,8 @@ use super::outcome::{self, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::{
-    GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, gone, next, parked,
-    reached, socket, steers, turn, wake,
+    GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, ending, gone, next,
+    parked, reached, socket, steers, turn, wake,
 };
 use crate::node;
 use crate::record::Window;
@@ -403,6 +403,8 @@ struct Files {
     parked: PathBuf,
     /// Where it says its pi host's socket is here, kept from run to run.
     reached: PathBuf,
+    /// Where an end asked for is marked just before the program is told.
+    ending: PathBuf,
 }
 
 impl Files {
@@ -417,6 +419,7 @@ impl Files {
             gone: gone(dir, id),
             parked: parked(dir, id),
             reached: reached(dir, id),
+            ending: ending(dir, id),
         };
         files.take_away();
         files
@@ -434,6 +437,7 @@ impl Files {
             &self.gone,
             &self.parked,
             &self.reached,
+            &self.ending,
         ] {
             let _ = fs::remove_file(left);
         }
@@ -656,6 +660,21 @@ pub async fn hold(
                         Err(error) => {
                             resuming.finished("start");
                             times_resume(holding, &command, resuming, None);
+                            // Kept, as nothing else says why a hold the
+                            // node started went.
+                            keeps(
+                                holding,
+                                &Outcome {
+                                    id: holding.id.to_owned(),
+                                    command: command.clone(),
+                                    since: held.since.clone(),
+                                    at: jiff::Timestamp::now().to_string(),
+                                    code: None,
+                                    signal: None,
+                                    tail: vec![error.to_string()],
+                                    asked: false,
+                                },
+                            );
                             return Err(error);
                         }
                     };
@@ -719,6 +738,9 @@ pub async fn hold(
             let said_parked = fs::remove_file(&files.parked).is_ok();
             let parking = said_parked || status.code() == Some(PARKED);
             let quit_unasked = !gone && !parking && ended_unasked(status);
+            // An end asked for tells the program before its holder, so its
+            // mark, rather than the holder's own signal, may say so.
+            let telling = fs::remove_file(&files.ending).is_ok() || telling;
             // Told to end, a program that parked as it saved stays down.
             if telling || (!gone && !parking && !quit_unasked) {
                 break (status, telling);
@@ -836,8 +858,18 @@ pub async fn hold(
     if tokio::time::timeout(LAST_WORDS, &mut reader).await.is_err() {
         reader.abort();
     }
+    let first = ended.clone();
     ended.tail = shown.last_words();
-    keeps(holding, &ended);
+    // Only over what it kept first, as a hold started again as its id
+    // since keeps its own.
+    if ended != first
+        && let Err(error) = outcome::rewrite(holding.dir, &first, &ended)
+    {
+        logs(&format!(
+            "mycelium: {} ended, but its last words weren't kept: {error}",
+            holding.id.as_bytes().escape_ascii(),
+        ));
+    }
     // Each window holds what is shown as long as it's joined, so it is
     // told the program is over rather than left to find out, which it
     // never would: a holder told to end would wait out its windows'
@@ -856,7 +888,7 @@ pub async fn hold(
 /// parked, or before its program ever started, as only being told ends
 /// a wait for its turn.
 fn asked_of(last: Option<(ExitStatus, bool)>) -> bool {
-    last.is_some_and(|(_, asked)| asked)
+    last.is_none_or(|(_, asked)| asked)
 }
 
 /// Keeps how the hold `holding` ended, saying on its log where it can't.
@@ -1620,6 +1652,13 @@ impl Shown {
     /// Keeps what a window gave the program while [`STARTING_LINE`]
     /// stands, so the terminal's echo of it is told apart from drawing.
     fn keeps_typed(&self, given: &[u8]) {
+        if !given.is_empty() {
+            // Its echo, or the program's drawing of it, may follow.
+            self.tail
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .typed();
+        }
         let modes = self.modes.lock().unwrap_or_else(PoisonError::into_inner);
         let said = *self.said.lock().unwrap_or_else(PoisonError::into_inner);
         if said == Some(STARTING_LINE) {

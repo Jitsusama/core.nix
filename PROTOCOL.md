@@ -5868,18 +5868,26 @@ A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
 "at", "code"?, "signal"?, "tail"?, "asked"?}`, `code` its exit code,
 `signal` what killed it, neither for one that never started, `asked`
-true where it was ended as asked, and `tail` at most the last 12 lines
-of the last 8 KiB its program showed, never the holder's own lines or
-the echo of what was typed, stripped of escapes and of marks that
-reorder a line, each cut to 200 characters. It is written before the
-record goes and again once the last output is read. `mycelium holds
-<id>` and its `attach`, asked after it, fail saying how it ended, when,
-and those lines, so a hold that died as it started says why; one that
-won't read is said to have ended. A hold taken again as that id forgets
-it, and one past a week goes, with any left part written, as the next
-hold starts or ends; on Linux the runtime folder holding it is cleared
-at logout too. The node sends none of it over a link; only what runs as
-this login reads it, as an attach over SSH does.
+true where it was ended as asked, `command` at most its first 32 words,
+each cut to 200 characters, and `tail` at most the last 12 lines of the
+last 8 KiB its program showed before any key was typed, never the
+holder's own lines, stripped of escapes and of marks that reorder a
+line, each cut to 200 characters. A program that can't be started again
+keeps why as its tail. `holds <id> end` marks `<id>.ending` before it
+tells the program, so a program that ends on being told is kept as
+asked, as is a hold ended before its program started. It is written
+before the record goes and again, only over what was written first,
+once the last output is read. `mycelium holds <id>` and its `attach`,
+asked after it, fail saying how it ended, when, and those lines, so a
+hold that died as it started says why; one that won't read, or that
+isn't a plain file, is said to have ended. A hold taken again as that id
+forgets it, and one past a week goes, with any left part written, as
+the next hold starts or ends. It lives in the login's runtime folder,
+which a login that lingers keeps until a reboot, or else the temporary
+folder where there is none, or a Mac's cache folder, on disk all week.
+The node sends none of it over a link; only what runs as this login
+reads it. An attach asked through a machine's link key is told only that
+nothing is held, and that the session ended, never how.
 
 `mycelium holds <id> end` asks the node `{"End": {"held"}}` to end a
 held session for good, on whichever machine holds it: here, or over the

@@ -9,9 +9,13 @@
 //! terminal as it is. It stays on this machine, in a folder only its
 //! login reads, as the journal's account of each run does: the node sends
 //! none of it over a link, and only what runs as this login, as an attach
-//! over SSH does, reads it. Each is kept for [`KEPT_FOR`], or until the
-//! folder is cleared, as a runtime folder is at logout, and a hold started
-//! again as the same id takes its old one away.
+//! over SSH does, reads it. Each is kept for [`KEPT_FOR`] wherever the
+//! folder is: the login's runtime folder, which a login that lingers, as a
+//! node's does on a cloud room, keeps until a reboot, the temporary
+//! folder where there is none, or a Mac's cache folder, on disk. A hold
+//! started again as the same id takes its old one away. Nothing is kept
+//! of what the program shows once a key is typed, as its echo or its
+//! drawing may hold what was typed.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -37,6 +41,10 @@ pub const LINE_MOST: usize = 200;
 /// The most of an outcome file read, far past what [`TAIL_LINES`] of
 /// [`LINE_MOST`] and a program's words come to.
 const READ_MOST: u64 = 64 * 1024;
+
+/// The most words of a program kept, each cut to [`LINE_MOST`], so an
+/// outcome stays well inside [`READ_MOST`] whatever it was started with.
+const WORDS_MOST: usize = 32;
 
 /// How long an outcome is kept once its hold ended.
 pub const KEPT_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -107,7 +115,16 @@ pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
         .create_new(true)
         .mode(0o600)
         .open(&writing)?;
-    file.write_all(&serde_json::to_vec(outcome).map_err(io::Error::other)?)?;
+    let kept = Outcome {
+        command: outcome
+            .command
+            .iter()
+            .take(WORDS_MOST)
+            .map(|word| word.chars().take(LINE_MOST).collect())
+            .collect(),
+        ..outcome.clone()
+    };
+    file.write_all(&serde_json::to_vec(&kept).map_err(io::Error::other)?)?;
     drop(file);
     fs::rename(&writing, path(dir, &outcome.id))?;
     prune(dir, SystemTime::now());
@@ -122,8 +139,19 @@ pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
 ///
 /// Where the file can't be written.
 pub fn rewrite(dir: &Path, was: &Outcome, now: &Outcome) -> io::Result<()> {
-    let _ = was;
-    write(dir, now)
+    // Read as it was kept, its words cut as `write` cuts them.
+    let mut kept = was.clone();
+    kept.command = kept
+        .command
+        .into_iter()
+        .take(WORDS_MOST)
+        .map(|word| word.chars().take(LINE_MOST).collect())
+        .collect();
+    cleaned(&mut kept);
+    match read(dir, &was.id) {
+        Ok(Some(there)) if there == kept => write(dir, now),
+        _ => Ok(()),
+    }
 }
 
 /// The outcome kept of the hold `id` in `dir`, if one is.
@@ -132,19 +160,36 @@ pub fn rewrite(dir: &Path, was: &Outcome, now: &Outcome) -> io::Result<()> {
 ///
 /// Where one is kept but won't read.
 pub fn read(dir: &Path, id: &str) -> io::Result<Option<Outcome>> {
-    let file = match fs::File::open(path(dir, id)) {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error),
+    use rustix::fs::{Mode, OFlags};
+    // Never a link followed, a pipe waited on or a terminal taken, since
+    // anything of this login may have put one there.
+    let flags =
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    let file = match rustix::fs::open(path(dir, id), flags, Mode::empty()) {
+        Ok(file) => fs::File::from(file),
+        Err(rustix::io::Errno::NOENT) => return Ok(None),
+        Err(error) => return Err(error.into()),
     };
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "it isn't a plain file",
+        ));
+    }
     let mut said = Vec::new();
     file.take(READ_MOST).read_to_end(&mut said)?;
     let mut outcome: Outcome = serde_json::from_slice(&said).map_err(io::Error::other)?;
-    // Cleaned again, since anything of this login may have written it.
-    for line in &mut outcome.tail {
-        *line = line.chars().filter(|shown| shows(*shown)).collect();
-    }
+    cleaned(&mut outcome);
     Ok(Some(outcome))
+}
+
+/// Takes out of every word of `outcome` it prints what a terminal would
+/// act on, since anything of this login may have written it.
+fn cleaned(outcome: &mut Outcome) {
+    let words = outcome.tail.iter_mut().chain(&mut outcome.command);
+    for word in words.chain([&mut outcome.id, &mut outcome.since, &mut outcome.at]) {
+        *word = word.chars().filter(|shown| shows(*shown)).collect();
+    }
 }
 
 /// Takes away the outcome kept of the hold `id` in `dir`, as a hold
@@ -187,11 +232,16 @@ pub struct Tail {
     /// Whether what was let go before what is kept ended partway through
     /// a line, so its first line is only the end of one.
     mid_line: bool,
+    /// Whether a key was given the program, after which nothing is kept.
+    typed: bool,
 }
 
 impl Tail {
     /// Keeps `bytes`, as the program showed them next.
     pub fn keep(&mut self, bytes: &[u8]) {
+        if self.typed {
+            return;
+        }
         let start = bytes.len().saturating_sub(TAIL_BYTES);
         let kept = &bytes[start..];
         if start > 0 {
@@ -208,7 +258,9 @@ impl Tail {
 
     /// Keeps nothing more, as a key was given the program, whose echo
     /// or drawing may hold it.
-    pub fn typed(&mut self) {}
+    pub fn typed(&mut self) {
+        self.typed = true;
+    }
 
     /// What is kept, as the lines a terminal shows of it ([`plain`]),
     /// a first line cut short left out where a whole one follows it.
@@ -218,6 +270,7 @@ impl Tail {
         let mut bytes = [front, back].concat();
         if self.mid_line
             && let Some(first) = bytes.iter().position(|byte| *byte == b'\n')
+            && !plain(&bytes[first + 1..]).is_empty()
         {
             bytes.drain(..=first);
         }

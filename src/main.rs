@@ -2594,7 +2594,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             detached,
             command,
         } => hold(realm, folder, detached, &command),
-        Tree::Attach(id) => attach(&held, &id),
+        Tree::Attach(id) => attach(&held, &id, Attaching::Here),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
@@ -3329,7 +3329,9 @@ fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Re
     let original = std::env::var("SSH_ORIGINAL_COMMAND").ok();
     match mycelium::ssh::asked(original.as_deref(), &realm) {
         Ok(KeyAsked::Link) => run_link(here, realm, socket, Some(from)).map(|()| ExitCode::SUCCESS),
-        Ok(KeyAsked::Attach(id)) => attach(&place::held(&realm), &id).map(|()| ExitCode::SUCCESS),
+        Ok(KeyAsked::Attach(id)) => {
+            attach(&place::held(&realm), &id, Attaching::OverALink).map(|()| ExitCode::SUCCESS)
+        }
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(&realm, &host, &session),
         Err(why) => {
             let state = here.state.unwrap_or_else(place::state);
@@ -4453,7 +4455,7 @@ fn hold(
     if detached {
         writeln!(io::stdout().lock(), "{id}")
     } else {
-        attach(&place::held(realm), &id)
+        attach(&place::held(realm), &id, Attaching::Here)
     }
 }
 
@@ -4560,11 +4562,33 @@ fn be_holder(holding: &hold::holder::Holding<'_>) -> io::Result<()> {
     held.map(|_| ())
 }
 
+/// Who joins a hold, which decides what they are told once it has ended.
+#[derive(Clone, Copy)]
+enum Attaching {
+    /// This login, from a terminal here: told how it ended and its last
+    /// words, which are its own.
+    Here,
+    /// A machine through its link key: told only that nothing is held,
+    /// since what the program last showed is this login's.
+    OverALink,
+}
+
+/// That nothing is held as `id` in `dir`, said as `attaching` is told it.
+fn ended_for(dir: &Path, id: &str, attaching: Attaching) -> io::Error {
+    match attaching {
+        Attaching::Here => not_held(dir, id),
+        Attaching::OverALink => io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("nothing is held as {id}; `mycelium holds` lists what is"),
+        ),
+    }
+}
+
 /// Joins the session held as `id` from this terminal until it ends.
-fn attach(dir: &Path, id: &str) -> io::Result<()> {
+fn attach(dir: &Path, id: &str, attaching: Attaching) -> io::Result<()> {
     let socket = hold::socket(dir, id);
     if !socket.exists() {
-        return Err(not_held(dir, id));
+        return Err(ended_for(dir, id, attaching));
     }
     let runtime = runtime()?;
     let joined = runtime.block_on(hold::attach::join_here(&socket));
@@ -4572,25 +4596,37 @@ fn attach(dir: &Path, id: &str) -> io::Result<()> {
     // press now.
     runtime.shutdown_background();
     match joined {
-        Err(error) if gone_before_joining(&error) => return Err(not_held(dir, id)),
+        Err(error) if gone_before_joining(&error) => return Err(ended_for(dir, id, attaching)),
         joined => joined?,
     }
-    tell!("{}", ended_line(id, hold::outcome::read(dir, id)));
+    let kept = match attaching {
+        Attaching::Here => hold::outcome::read(dir, id),
+        Attaching::OverALink => Ok(None),
+    };
+    tell!("{}", ended_line(id, kept));
     Ok(())
 }
 
 /// Whether joining a hold failed as `error` says because it ended between
-/// its socket being found and joined.
+/// its socket being found and joined: its socket gone, or no longer
+/// answered.
 fn gone_before_joining(error: &io::Error) -> bool {
-    let _ = error;
-    false
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+    )
 }
 
 /// What attach says once the session held as `id` has ended, with how,
 /// where its holder `kept` it.
 fn ended_line(id: &str, kept: io::Result<Option<hold::outcome::Outcome>>) -> String {
-    let _ = kept;
-    format!("mycelium: the session held as {id} has ended")
+    match kept {
+        Ok(Some(ended)) => format!(
+            "mycelium: the session held as {id} has ended: it {}",
+            ended.how()
+        ),
+        _ => format!("mycelium: the session held as {id} has ended"),
+    }
 }
 
 /// Joins `session` through the pi host `host` of `realm` on this machine

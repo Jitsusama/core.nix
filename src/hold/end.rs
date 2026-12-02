@@ -15,10 +15,11 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use rustix::fs::{Mode, OFlags};
 use rustix::process::{Pid, Signal};
 use serde::{Deserialize, Serialize};
 
-use super::{again, gone, held, next, reached, socket, steers, wake};
+use super::{again, ending, gone, held, next, reached, socket, steers, wake};
 
 /// How long a held program and its holder have, once told to end, to
 /// save what they hold and go before they are killed.
@@ -170,6 +171,11 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
     let holder = pid(one.holder);
     // A parked program runs no process.
     let program = if one.parked { None } else { pid(one.pid) };
+    // Marked first, so the holder, which hears its program end before it
+    // is told itself, keeps the end as asked rather than as a signal.
+    // Where it can't be, the hold still ends, kept as the signal it was.
+    let marking = OFlags::WRONLY | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let _ = rustix::fs::open(ending(dir, id), marking, Mode::RUSR | Mode::WUSR);
     tell(None, program, Signal::TERM);
     let gently = gone_within(None, program, grace);
     if gently {
@@ -215,6 +221,7 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         steers(dir, id),
         gone(dir, id),
         reached(dir, id),
+        ending(dir, id),
     ]
     .iter()
     .filter_map(|left| match fs::remove_file(left) {
