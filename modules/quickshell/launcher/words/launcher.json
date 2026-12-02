@@ -77,7 +77,7 @@
         "elsewhere": "from {machine} · {asker}",
         "at": "{path} at {commit}",
         "notGit": "{path}, not a git folder",
-        "apart": "an empty folder, your home's files and keys out of reach",
+        "apart": "an empty folder; your home is hidden from it, the Nix daemon isn't",
         "trusts": "{tree}'s own code, so its hooks and scripts get the secret too",
         "tagsOnly": "can't from here, only tags",
         "noHistory": "can't from here, nor tags",

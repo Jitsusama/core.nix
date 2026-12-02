@@ -32,7 +32,8 @@
 //! text, so its command is kept from more: it runs in an empty folder
 //! made for it, its home too, with the account's home emptied whole
 //! and nothing of it bound back, so it reads no settings, cache, key or
-//! tree of this machine's. The folder goes once it's answered.
+//! tree from that home. The Nix daemon's socket stays in its reach, as
+//! the `apart` module says. The folder goes once it's answered.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -646,7 +647,8 @@ impl Releaser for Passwords {
         let fence = self.fence()?;
         let path = std::env::join_paths(self.path()).map_err(|why| why.to_string())?;
         // An ask from another machine was written by what reads that
-        // machine's text, so its command gets nothing of this account's:
+        // machine's text, so its command gets nothing of this account's
+        // home, though the Nix daemon stays in its reach (`apart`):
         // a folder made for it is its home and where it runs, and the
         // home itself is emptied whole (ISXEG8, 2 December).
         let apart = match &ask.from {

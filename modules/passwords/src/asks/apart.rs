@@ -3,7 +3,11 @@
 //! the account's home is emptied whole.
 //!
 //! Such an ask was written by what reads another machine's text, so its
-//! command gets nothing of this account's to read or write. Its folder
+//! command gets nothing of this account's home to read or write. What
+//! the machine shares with every process stays in its reach, the Nix
+//! daemon's socket among it, which a trusted account's command can ask
+//! for more than the home hides (R-apart-run-reaches-nix-daemon, open
+//! until its own fix). Its folder
 //! is in the daemon's own folder of the runtime folder, which no fenced
 //! command writes, so none can lay a link there for a release to write
 //! through. That is memory, which suits a command that calls a service
