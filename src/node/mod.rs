@@ -34888,7 +34888,7 @@ esac
         let (link, fenced) = a_room_opening_nothing(dir.path());
         let given = dir.path().join("given");
         let sprout = Start {
-            command: crate::sprout::command("hello", None),
+            command: sprout::command("hello", None),
             ..fenced.clone()
         };
         assert_eq!(
