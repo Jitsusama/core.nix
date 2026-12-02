@@ -738,8 +738,8 @@ def record_of(address: str, under: str | None, stands: str, landings: list[Json]
         "addresses": [address],
         "busy": stands == "working",
         "state": "busy" if stands == "working" else stands,
-        "owns": [f"QEST-20261022-{address}"],
-        "quest": f"QEST-20261022-{address}",  # what it has loaded, read rather than owns
+        # The quest it has loaded, which is how anything finds its quest, never by what it owns.
+        "quest": f"QEST-20261022-{address}",
         "orchestratedBy": under,
         # The orchestrator's record names its repository, which its drawer's eyebrow says as
         # it's written.

@@ -2884,7 +2884,7 @@ ShellRoot {
                 "verb:agent:talk", "verb:on:waiting:go:on:look:h"]),
             JSON.stringify(unnamedActs));
         Sessions.running = [windowed(Object.assign({}, acted, { presence: Object.assign({},
-            acted.presence, { quest: "QEST-2", addresses: ["ACTED", "GONEGO"] }) }))];
+            acted.presence, { addresses: ["ACTED", "GONEGO"] }) }))];
         const listedActs = historyActs({ session: "s-old", address: "GONEGO", quest: "QEST-G",
             cell: null });
         expect("a look done with naming no cell, never one on another quest listing it",
