@@ -131,6 +131,32 @@ def test_one_line_links_holding_words_for_a_screen_reader_are_not_squeezed(tab: 
     assert [line for line in probed(tab, row) if SQUEEZED in line] == []
 
 
+def test_words_set_as_their_wrappers_contents_are_still_read(tab: Page) -> None:
+    """Wrapped words inside a box set as its contents are named.
+
+    Such a box draws nothing of its own, so its empty box is not the .sr
+    pixel, and the words it holds are read where they wrap.
+    """
+    wrapper = f'<span style="display: contents">{WORDS}</span>'
+    cells = "".join(f"<p>{wrapper}</p>" for _ in range(3))
+    found = [line for line in probed(tab, grid("repeat(3, 200px)", cells)) if SQUEEZED in line]
+    assert len(found) == 1, found
+
+
+def test_one_line_links_beside_a_tall_icon_set_at_the_top_are_not_squeezed(tab: Page) -> None:
+    """Links each on one line, led by an icon taller than the line, answer nothing.
+
+    The icon is set top-aligned, so its middle sits below the words' foot;
+    it starts where they do, so it is on their line, not one of its own.
+    """
+    icon = '<svg width="16" height="40" style="vertical-align: top"></svg>'
+    links = "".join(f'<li><a href="#a{at}">{icon}{LINK}</a></li>' for at in range(3))
+    row = f'<ul style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px">{links}</ul>'
+    widths = tab_widths(tab, row, "li")
+    assert all(width < SQUEEZE_BELOW for width in widths), widths
+    assert [line for line in probed(tab, row) if SQUEEZED in line] == []
+
+
 def test_narrow_cells_holding_two_parts_stacked_are_squeezed(tab: Page) -> None:
     """Cells each holding a one-line name over a one-line note are named.
 

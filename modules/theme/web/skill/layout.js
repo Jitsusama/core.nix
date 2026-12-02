@@ -96,17 +96,22 @@
   // when what it holds is wider than its box, cut or spilling rather than
   // wrapped. Only a cell whose words all sit on one line, and fit, is let
   // through. Each piece of text gives a box per line, and so does each
-  // picture, and a box whose middle sits below another's foot is on a later
-  // line, however tight the lines are set or their faces and sizes differ.
+  // picture, and a box starting below another's middle, its own middle below
+  // that one's foot, is on a later line, however tight the lines are set or
+  // their faces and sizes differ; a tall icon set top-aligned beside words
+  // starts with them, on their line.
   // Parts stacked one under another count as lines too: a narrow cell
   // holding two of them, or a picture over its caption, is as squeezed as
   // one whose words wrap. Text kept for a screen reader alone (the kit's
   // .sr, a box of a pixel or less) is no part of what a cell shows, so its
-  // being cut to that pixel is never a spill.
+  // being cut to that pixel is never a spill. A box set as its contents
+  // draws no box of its own, so it's never taken for one cut to a pixel.
   const pictures = "img, svg, picture, video, canvas, iframe";
   const unseen = (part) => {
     const box = part.getBoundingClientRect();
-    return box.width <= 1 && box.height <= 1;
+    return (
+      getComputedStyle(part).display !== "contents" && box.width <= 1 && box.height <= 1
+    );
   };
   const inSight = (cell, node) => {
     for (let part = node; part !== null && part !== cell; part = part.parentElement) {
@@ -136,7 +141,10 @@
       }
     }
     const drawn = lines.filter((box) => box.width > 0 && box.height > 0);
-    return drawn.some((box) => drawn.some((other) => other.top + other.height / 2 > box.bottom));
+    const middle = (box) => box.top + box.height / 2;
+    return drawn.some((box) =>
+      drawn.some((other) => other.top >= middle(box) && middle(other) > box.bottom),
+    );
   };
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
   const rows = [main, ...main.querySelectorAll("*")]
