@@ -2689,7 +2689,7 @@ fn builders_of(socket: &Path) -> Option<Vec<Builder>> {
 /// program showed when its holder kept them, else where to look for what
 /// is held.
 fn not_held(dir: &Path, id: &str) -> io::Error {
-    let said = match hold::outcome::read(dir, id) {
+    let said = match hold::outcome::read(dir, id).ok().flatten() {
         Some(ended) if ended.tail.is_empty() => format!(
             "nothing is held as {id}: it {} at {}, showing nothing",
             ended.how(),

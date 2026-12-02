@@ -59,6 +59,11 @@ pub struct Outcome {
     /// The last lines its program showed, oldest first ([`plain`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tail: Vec<String>,
+    /// Whether it ended as asked, as `holds <id> end` asks, rather than
+    /// on its own: a program ended so exits as a signal or its park makes
+    /// it, which says nothing of a failure.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asked: bool,
 }
 
 impl Outcome {
@@ -105,15 +110,19 @@ pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
 }
 
 /// The outcome kept of the hold `id` in `dir`, if one is.
-#[must_use]
-pub fn read(dir: &Path, id: &str) -> Option<Outcome> {
+///
+/// # Errors
+///
+/// Where one is kept but won't read.
+pub fn read(dir: &Path, id: &str) -> io::Result<Option<Outcome>> {
     let mut said = Vec::new();
-    fs::File::open(path(dir, id))
-        .ok()?
-        .take(READ_MOST)
-        .read_to_end(&mut said)
-        .ok()?;
-    serde_json::from_slice(&said).ok()
+    let Ok(file) = fs::File::open(path(dir, id)) else {
+        return Ok(None);
+    };
+    let Ok(_) = file.take(READ_MOST).read_to_end(&mut said) else {
+        return Ok(None);
+    };
+    Ok(serde_json::from_slice(&said).ok())
 }
 
 /// Takes away the outcome kept of the hold `id` in `dir`, as a hold
@@ -252,7 +261,44 @@ mod tests {
             code: Some(127),
             signal: None,
             tail: vec!["sh: pi: command not found".to_owned()],
+            asked: false,
         }
+    }
+
+    #[test]
+    fn a_line_ended_twice_over_is_kept() {
+        // A program's "\r\n" comes off a terminal as "\r\r\n".
+        assert_eq!(plain(b"first\r\r\nsecond\r\r\n"), vec!["first", "second"]);
+    }
+
+    #[test]
+    fn marks_that_reorder_a_line_are_taken_out() {
+        assert_eq!(
+            plain("a\u{202e}b\u{2066}c\u{200f}d".as_bytes()),
+            vec!["abcd"],
+            "so a line prints as it reads"
+        );
+    }
+
+    #[test]
+    fn a_tail_cut_keeps_what_it_can() {
+        let mut tail = Tail::default();
+        tail.keep(&[b'y'; TAIL_BYTES * 2]);
+        assert_eq!(
+            tail.lines(),
+            vec!["y".repeat(LINE_MOST)],
+            "a last line longer than what is kept is still said"
+        );
+        let mut tail = Tail::default();
+        tail.keep(b"gone\n");
+        tail.keep(b"first\n");
+        // Past the most by "gone\n" alone, so the cut falls on a line's end.
+        tail.keep(&[b'z'; TAIL_BYTES - 6]);
+        assert_eq!(
+            tail.lines(),
+            vec!["first".to_owned(), "z".repeat(LINE_MOST)],
+            "a line whole after the cut is kept"
+        );
     }
 
     #[test]
@@ -319,6 +365,35 @@ mod tests {
     }
 
     #[test]
+    fn one_that_wont_read_is_said_to_be_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::write(path(dir.path(), "torn1"), b"{\"id\": \"torn").expect("a torn one");
+        assert!(read(dir.path(), "torn1").is_err(), "a torn one is an error");
+        assert!(
+            read(dir.path(), "none1").is_ok_and(|kept| kept.is_none()),
+            "none kept is none"
+        );
+    }
+
+    #[test]
+    fn a_part_written_one_past_its_week_goes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let part = dir.path().join(".left1.ended.part");
+        fs::write(&part, b"{").expect("a part written one");
+        let old = SystemTime::now() - KEPT_FOR - Duration::from_secs(60);
+        fs::File::options()
+            .write(true)
+            .open(&part)
+            .and_then(|file| file.set_modified(old))
+            .expect("it is made a week old");
+        write(dir.path(), &ended("new2")).expect("a new one is kept");
+        assert!(
+            !part.exists(),
+            "a holder killed as it wrote leaves nothing for good"
+        );
+    }
+
+    #[test]
     fn how_it_ended_reads_after_it() {
         let mut outcome = ended("a1");
         assert_eq!(outcome.how(), "exited 127");
@@ -327,5 +402,12 @@ mod tests {
         assert_eq!(outcome.how(), "was killed by signal 9");
         outcome.signal = None;
         assert_eq!(outcome.how(), "ended before its program started");
+        outcome.code = Some(75);
+        outcome.asked = true;
+        assert_eq!(
+            outcome.how(),
+            "was ended as asked",
+            "an end asked for says nothing of the code it made"
+        );
     }
 }

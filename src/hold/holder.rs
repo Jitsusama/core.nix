@@ -830,6 +830,7 @@ pub async fn hold(
         code,
         signal: last.and_then(|status| status.signal()),
         tail: shown.last_words(),
+        asked: false,
     };
     if let Err(error) = outcome::write(holding.dir, &ended) {
         logs(&format!(
@@ -1530,6 +1531,10 @@ impl Shown {
     ///
     /// Whether any of `bytes` was more than the echo of what was typed,
     /// which, of the program's output, is it drawing.
+    fn showed(&self, bytes: &[u8]) -> bool {
+        self.show(bytes)
+    }
+
     fn show(&self, bytes: &[u8]) -> bool {
         self.tail
             .lock()
@@ -1882,7 +1887,7 @@ async fn read_output(mut reading: Reading, shown: Arc<Shown>, starts: impl Again
     loop {
         match reading.read(&mut buffer).await {
             Ok(read) if read > 0 => {
-                if shown.show(&buffer[..read]) {
+                if shown.showed(&buffer[..read]) {
                     shown.drew.send_modify(|drawings| *drawings += 1);
                 }
             }
@@ -4962,7 +4967,9 @@ mod tests {
             .await
             .expect("the program ends");
         assert_eq!(said.ok().flatten(), Some(127), "it answers its code");
-        let kept = outcome::read(&dir, "ends2").expect("how it ended is kept");
+        let kept = outcome::read(&dir, "ends2")
+            .expect("it reads")
+            .expect("how it ended is kept");
         assert_eq!(
             (kept.id.as_str(), kept.code, kept.signal, &kept.command[..]),
             ("ends2", Some(127), None, &command[..]),
@@ -4978,5 +4985,66 @@ mod tests {
                 && kept.since.parse::<jiff::Timestamp>().is_ok(),
             "with when it began and ended: {kept:?}"
         );
+        assert!(!kept.asked, "it ended on its own");
+    }
+
+    // Round council-20261202T024058544-000007: nothing showed a hold taken
+    // again as an id forgets how the last one ended.
+    #[tokio::test]
+    async fn a_hold_taken_again_as_an_id_forgets_how_the_last_ended() {
+        use std::os::unix::fs::DirBuilderExt as _;
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&dir)
+            .expect("the held folder");
+        let earlier = Outcome {
+            id: "again1".to_owned(),
+            command: vec!["pi".to_owned()],
+            since: "2026-12-01T19:00:00Z".to_owned(),
+            at: "2026-12-01T19:00:01Z".to_owned(),
+            code: Some(127),
+            signal: None,
+            tail: Vec::new(),
+            asked: false,
+        };
+        outcome::write(&dir, &earlier).expect("the earlier one is kept");
+        // It exits 0 only where the earlier word is gone as it runs.
+        let kept = outcome::path(&dir, "again1");
+        let script = r#"test ! -e "$0""#;
+        let command = ["sh", "-c", script].map(str::to_owned);
+        let command = [&command[..], &[kept.display().to_string()]].concat();
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "again1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        assert_eq!(
+            said.ok().flatten(),
+            Some(0),
+            "the earlier word is gone while the new hold runs"
+        );
+    }
+
+    // Round council-20261202T024058544-000007: the holder's own lines, as
+    // the one saying it parked, were kept as its program's last words.
+    #[test]
+    fn a_programs_last_words_are_its_own() {
+        let shown = shown();
+        shown.showed(b"the program said this\r\n");
+        shown.show(b"\r\nParked, its memory given back. A key or a message wakes it.\r\n");
+        assert_eq!(shown.last_words(), vec!["the program said this"]);
     }
 }
