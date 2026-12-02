@@ -395,7 +395,7 @@ fn serve() -> Help {
     )
     .option("--beside PATH", "the builders beside them")
     .option("--dir DIR", "its folder, /run/nix-offload unless named")
-    .option("--only-there", "lends only while a there build waits")
+    .option("--only-there", "lends only while a there build asks for it")
     .option("--warm WORDS", "what each builder builds before VM tests")
     .option(
         "--outlasting PROGRAM",

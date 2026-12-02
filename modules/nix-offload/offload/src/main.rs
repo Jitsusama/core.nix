@@ -270,8 +270,9 @@ fn scratch() -> PathBuf {
         .map_or_else(env::temp_dir, PathBuf::from)
         .join("nix-offload-there")
 }
-/// The folder of the lender whose builder takes the VM tests past the
-/// first VM builder's room, when one runs, as `serve --dir` it with
+/// The folder of the second VM lender, whose builder takes the VM tests
+/// past the first VM builder's room while none stands warm, or stands
+/// warm ahead of the next run, when one runs, as `serve --dir` it with
 /// `--only-there`.
 const VM_MORE_DIR: &str = "/run/nix-offload-vm-more";
 /// Where the machine queue reads the builder being made, to hold the
@@ -359,8 +360,8 @@ struct Settings {
     /// The folder its files are written in, `/run/nix-offload` unless
     /// `--dir` names another.
     dir: PathBuf,
-    /// Whether it lends only while a `there` build waits for its builder,
-    /// as `--only-there` says.
+    /// Whether it lends only while a `there` build asks for its builder,
+    /// to send it VM tests or have it warm ahead, as `--only-there` says.
     only_there: bool,
     /// What each builder it stands builds for itself before taking VM
     /// tests, as `--warm` names them, space-separated.
@@ -1439,7 +1440,9 @@ fn own_vm_extra_dirs() -> Vec<PathBuf> {
 /// The VM tests `vm` split between the VM builders of `vm_dirs`, a part
 /// for each, those past the first's room going on to the next while a
 /// lender runs in its folder to make one, counting what other runs still
-/// going have sent each and wait to send it. With no lender past the
+/// going have sent each and wait to send it. While a warm one stands,
+/// only the warm ones take a part, and cold ones are asked for to warm
+/// ahead ([`warm_of`]). With no lender past the
 /// first, all go to the first. Those waiting count, since a run sent
 /// where others wait goes only after them: on 4 November ten runs waited
 /// 51 minutes on the first builder, with 2 of its 4 claimed, while the

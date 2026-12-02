@@ -315,13 +315,14 @@ in
               default = null;
               example = 6;
               description = ''
-                How many VM tests each VM builder runs at once, told to both
-                VM lenders' helpers as OFFLOAD_MAX_JOBS. While any stands
+                How many VM tests each VM builder runs at once, told to every
+                VM lender's helper as OFFLOAD_MAX_JOBS. While any stands
                 warm, VM tests go only to the warm ones, whichever they are,
                 and wait for room there. With none warm, `there` sends what's
-                past the first's room to the second, `more`, rather than
-                leave it waiting its turn. Past both, or with no second, a
-                run's VM tests wait here for room. Unset, `there` counts 4.
+                past each one's room on to the next, `more` then `extra`,
+                rather than leave it waiting its turn. Past every VM
+                builder's room, a run's VM tests wait here for room. Unset,
+                `there` counts 4.
               '';
             };
             more = lib.mkOption {
