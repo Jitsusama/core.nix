@@ -491,6 +491,14 @@ fn a_half_write_left_an_hour_ago_is_taken_away_and_never_counted() {
     take_from(dir.path(), QUEST, &outbox_key("page.md"), "tern", b"a page").expect("taken");
     assert!(!old.exists(), "a half write a killed node left goes");
     assert!(new.exists(), "one that may still be written stays");
+    // Round council-20261202T082338884-000005: nothing showed the one
+    // still written goes uncounted, so the outbox fills to its most.
+    for file in 1..outbox::MOST {
+        let name = format!("{file:03}.md");
+        take_from(dir.path(), QUEST, &outbox_key(&name), "tern", b"one")
+            .expect("a writing's hidden file isn't counted");
+    }
+    assert!(new.exists(), "and it stays");
 }
 
 #[test]
