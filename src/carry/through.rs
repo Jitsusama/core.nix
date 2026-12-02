@@ -523,16 +523,22 @@ pub fn refused(
     say: impl FnOnce(&str),
 ) -> Option<String> {
     let path = handover.join(format!("{session}{REFUSED}"));
-    // Passed over unread, it leaves what was said of it as it was.
+    // Each error names the file first.
+    let about = path.display().to_string();
     if !changed_since(&path, since) {
+        // Passed over, it's read only while an outage of it is held, to
+        // learn whether that outage ended, whoever asks.
+        if unreadable.holds(&about) && matches!(own_refusal(&path, session), Ok(Some(_))) {
+            unreadable.read_again(&about);
+        }
         return None;
     }
     match own_refusal(&path, session) {
         Ok(None) => None,
         Ok(Some(one)) => {
             // Read, so a later outage of it is said again, though its
-            // error be the same; each error names the file first.
-            unreadable.read_again(&path.display().to_string());
+            // error be the same.
+            unreadable.read_again(&about);
             (one.at >= since).then_some(one.why)
         }
         Err(error) => {
@@ -557,6 +563,16 @@ impl Unreadable {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(error.to_owned())
+    }
+
+    /// Whether an error said that begins with `about` is held.
+    #[must_use]
+    pub fn holds(&self, about: &str) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .any(|said| said.starts_with(about))
     }
 
     /// Forgets each error said that begins with `about`, once what it
