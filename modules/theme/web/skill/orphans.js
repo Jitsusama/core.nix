@@ -30,7 +30,7 @@
   const root = document.documentElement;
   const found = [];
   const drawnBetweenSpaces = /\S+/gu;
-  const inlineBox = /^inline-(?:block|table|flex|grid)$/u;
+  const inlineBoxes = new Set(["inline-block", "inline-table", "inline-flex", "inline-grid"]);
   // The marks a line may wrap after; a no-break hyphen offers none. Each
   // string here is set into a character class, so `-` stays first.
   const dashes = "-\u00ad\u2010\u2013\u2014";
@@ -145,7 +145,7 @@
   const units = new Map();
   const unit = (element) => {
     if (!units.has(element)) {
-      const inline = inlineBox.test(getComputedStyle(element).display);
+      const inline = inlineBoxes.has(getComputedStyle(element).display);
       const { top, bottom } = element.getBoundingClientRect();
       const middle = (top + bottom) / 2;
       const off = (rect) => rect.top >= middle - 1 || rect.bottom <= middle + 1;
