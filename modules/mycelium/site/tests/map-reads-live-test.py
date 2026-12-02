@@ -3032,6 +3032,14 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         assert made[0][1]["elements"] > 0, f"the count saw Return make nothing: {made[0]}"
         for keys, count in made:
             assert count["hubs"] == 0, f"{keys} made the map again, {count} of its {marks}"
+        # A key could also write every cell's mark again without making the map again, which the
+        # hubs can't see. That adds at least one element a cell, while Return unfolds one network
+        # and what nests in it, far fewer, so the bound fails the one and never the other.
+        assert made[0][1]["elements"] < TWIN_CELLS, f"Return wrote every cell again: {made[0]}"
+        # Opening a cell, walking to its neighbour and opening Now write the drawer and the tree,
+        # never the map, so none of them adds anything to it.
+        for keys, count in made[1:]:
+            assert count["elements"] == 0, f"{keys} wrote into the map: {count} of its {marks}"
         # Showing the machines lays the map out anew (view.js draws again whole when the
         # machines' showing changes), so the count is seen to catch a remake it is meant to.
         page.keyboard.press("m")
