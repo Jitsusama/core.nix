@@ -37818,9 +37818,12 @@ esac
             };
             let _ = link::run(heard, &there, piped(far), None, None).await;
         });
+        let mut changes = kestrel
+            .changes()
+            .expect("a memory store tells its changes");
         tokio::time::timeout(PATIENCE, async {
             while kestrel.machines().is_empty() {
-                tokio::time::sleep(Duration::from_millis(10)).await;
+                changes.changes.recv().await;
             }
         })
         .await
