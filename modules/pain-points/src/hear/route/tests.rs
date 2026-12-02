@@ -92,7 +92,10 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
         {"id":"s-also","address":"NEW002","state":"idle",
          "presence":{"addresses":["NEW002","TWICE1"]}},
         {"id":"s-gone","address":"NEW003","state":"ended",
-         "presence":{"addresses":["NEW003","GONE01"]}}]}}"#;
+         "presence":{"addresses":["NEW003","GONE01","SHARE1"]}},
+        {"id":"s-shares","address":"LIVE02","state":"idle",
+         "presence":{"addresses":["LIVE02","SHARE1","noid01"]}},
+        {"address":"NOID01","state":"idle"}]}}"#;
     let cells = cells(printed);
     assert_eq!(
         cells.get("s-moved").map(|c| c.before.clone()),
@@ -104,8 +107,8 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
             cells.get("s-null").map(|c| c.before.len()),
             cells.get("s-odd").map(|c| c.before.clone()),
         ),
-        (12, Some(0), Some(vec!["odd002".to_owned()]),),
-        "a session with no presence, or none of its addresses, lost the cells"
+        (14, Some(0), Some(vec!["odd002".to_owned()]),),
+        "a session with no presence, none of its addresses, or no id, lost the cells"
     );
     let renamed = renamed(&cells, &routes());
     assert_eq!(
@@ -115,8 +118,9 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
             ("IHHRPH".to_owned(), "8VBQXO".to_owned()),
             ("ODD002".to_owned(), "ODD001".to_owned()),
         ]),
-        "an address another cell has now, an ended or odd one included, two cells went by, \
-         an ended one did, or one to a cell never sent to moved"
+        "an address another cell has now, an ended, odd or unnamed one included, two cells \
+         went by, an ended one among them, an ended one did, or one to a cell never sent to \
+         moved"
     );
 }
 

@@ -44,33 +44,33 @@ pub struct Cell {
 
 /// The address each live cell went by before, read whatever its case, to
 /// the one it has now: none another cell has now, ended or not, since its
-/// misses are that cell's, nor one two cells went by, since a quest's
-/// short taken up again names a new cell, nor to one the `routes` say
-/// never to send to, as no pain goes there.
+/// misses are that cell's, nor one two cells went by, an ended one among
+/// them, since a quest's short taken up again names a new cell, nor to
+/// one the `routes` say never to send to, as no pain goes there.
 #[must_use]
 pub fn renamed(cells: &BTreeMap<String, Cell>, routes: &Routes) -> BTreeMap<String, String> {
-    let live = || cells.values().filter(|cell| cell.live);
     let now: BTreeSet<String> = cells
         .values()
         .map(|cell| cell.address.to_uppercase())
         .collect();
-    let mut to: BTreeMap<String, Option<String>> = BTreeMap::new();
-    for cell in live() {
+    // Each address gone by, to the one cell that went by it and whether
+    // that cell is live, or none for two.
+    let mut to: BTreeMap<String, Option<(String, bool)>> = BTreeMap::new();
+    for cell in cells.values() {
         for was in cell.before.iter().map(|was| was.to_uppercase()) {
             if now.contains(&was) {
                 continue;
             }
             to.entry(was)
-                .and_modify(|at| {
-                    if at.as_deref() != Some(&*cell.address) {
-                        *at = None;
-                    }
+                .and_modify(|at| match at {
+                    Some((address, live)) if *address == cell.address => *live |= cell.live,
+                    _ => *at = None,
                 })
-                .or_insert_with(|| Some(cell.address.clone()));
+                .or_insert_with(|| Some((cell.address.clone(), cell.live)));
         }
     }
     to.into_iter()
-        .filter_map(|(was, at)| Some((was, at?)))
+        .filter_map(|(was, at)| at.filter(|(_, live)| *live).map(|(at, _)| (was, at)))
         .filter(|(_, at)| !routes.refuses(at))
         .collect()
 }
@@ -196,13 +196,11 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
         #[serde(rename = "Sessions")]
         sessions: Vec<serde_json::Value>,
     }
-    // Its id and address alone are read whole; the rest as they come, so
-    // an odd state or purpose leaves its cell, and its address, known.
-    #[derive(Deserialize)]
-    struct Session {
-        id: String,
-        address: String,
-    }
+    // Its address alone is read whole; the rest as they come, so an odd
+    // id, state or purpose leaves its cell, and its address, known. One
+    // with no id to read is kept by its address, which no session id is
+    // read as, so no pain finds its session there, while its address
+    // still guards its misses.
     let text = |one: &serde_json::Value, key: &str| {
         one.get(key)
             .and_then(serde_json::Value::as_str)
@@ -213,10 +211,11 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
         .unwrap_or_default()
         .into_iter()
         .filter_map(|one| {
-            let s = Session::deserialize(&one).ok()?;
-            Some((s, one))
+            let address = text(&one, "address")?;
+            let id = text(&one, "id").unwrap_or_else(|| format!("(no id) {address}"));
+            Some((id, address, one))
         })
-        .map(|(s, one)| {
+        .map(|(id, address, one)| {
             let live = text(&one, "state").as_deref() != Some("ended");
             // Its addresses are read as they come, any not words left out.
             let before = one
@@ -225,13 +224,13 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
                 .into_iter()
                 .flatten()
                 .filter_map(serde_json::Value::as_str)
-                .filter(|was| !was.eq_ignore_ascii_case(&s.address))
+                .filter(|was| !was.eq_ignore_ascii_case(&address))
                 .map(str::to_owned)
                 .collect();
             (
-                s.id,
+                id,
                 Cell {
-                    address: s.address,
+                    address,
                     live,
                     purpose: text(&one, "working_on").filter(|p| !p.trim().is_empty()),
                     before,
