@@ -1,7 +1,7 @@
 use disk_guard::clock::Awake;
 use disk_guard::plan::Class;
 use disk_guard::scratch::{
-    Entry, candidate, entries, heard_beside, heard_entry, heard_folders, heard_through_scratch,
+    Entry, candidate, entries, heard_beside, heard_entry, heard_folders, heard_open,
 };
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
 use std::fs;
@@ -87,31 +87,29 @@ fn what_is_opened_in_a_quests_tmp_is_filed_under_the_entry_a_survey_offers() {
 // entry alone.
 #[test]
 fn an_open_deeper_than_the_scratch_marks_reach_dates_a_build_too() {
-    let workspaces = Path::new("/workspaces");
-    let quest = workspaces.join("QEST-20200101-ABCDEF");
-    for alone in [
-        quest.join("lend.sh"),
-        quest.join("relay/on.sh"),
-        quest.join("tmp/run.sh"),
-        quest.join("tmp/lab/run.sh"),
-    ] {
-        assert!(
-            heard_through_scratch(workspaces, &alone),
-            "{} wasn't taken as heard through a scratch mark",
-            alone.display()
+    let roots = [PathBuf::from("/other"), PathBuf::from("/workspaces")];
+    let quest = roots[1].join("QEST-20200101-ABCDEF");
+    let cases = [
+        ("lend.sh", "lend.sh", true),
+        ("relay/on.sh", "relay", true),
+        ("tmp/run.sh", "tmp/run.sh", true),
+        ("tmp/lab/run.sh", "tmp/lab", true),
+        ("core.nix/target/debug/guard", "core.nix", false),
+        ("relay/bin/on.sh", "relay", false),
+        ("tmp/lab/bin/run.sh", "tmp/lab", false),
+    ];
+    for (opened, entry, alone) in cases {
+        assert_eq!(
+            heard_open(&roots, &quest.join(opened)),
+            Some((quest.join(entry), alone)),
+            "an open of {opened} wasn't filed under {entry}, dating it {}",
+            if alone { "alone" } else { "and its build" }
         );
     }
-    for deeper in [
-        quest.join("core.nix/target/debug/guard"),
-        quest.join("tmp/lab/bin/run.sh"),
-        PathBuf::from("/elsewhere/QEST-20200101-ABCDEF/lend.sh"),
-    ] {
-        assert!(
-            !heard_through_scratch(workspaces, &deeper),
-            "{} was taken as heard through a scratch mark alone",
-            deeper.display()
-        );
-    }
+    assert_eq!(
+        heard_open(&roots, Path::new("/elsewhere/QEST-20200101-ABCDEF/lend.sh")),
+        None
+    );
 }
 
 // What a link in tmp/ points at is no quest's scratch, so nothing is

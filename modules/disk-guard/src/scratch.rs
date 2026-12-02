@@ -215,11 +215,20 @@ pub fn heard_entry(workspaces: &Path, opened: &Path) -> Option<PathBuf> {
     Some(quest.join(entry).join(parts.next()?))
 }
 
+/// The scratch entry under any of `workspaces` that an open of `opened`
+/// dates, and whether it dates that entry alone: only an open right in a
+/// folder the scratch marks cover does, as one deeper can only have come
+/// through a build's mark, so it dates that build too.
+pub fn heard_open(workspaces: &[PathBuf], opened: &Path) -> Option<(PathBuf, bool)> {
+    workspaces.iter().find_map(|root| {
+        let entry = heard_entry(root, opened)?;
+        Some((entry, heard_through_scratch(root, opened)))
+    })
+}
+
 /// Whether `opened` lies right in a folder the scratch marks cover: a
-/// quest's own, one right in it, or one right in its `tmp/`. An open
-/// deeper than those can only have come through a build's mark, so it
-/// dates that build as well as its scratch entry.
-pub fn heard_through_scratch(workspaces: &Path, opened: &Path) -> bool {
+/// quest's own, one right in it, or one right in its `tmp/`.
+fn heard_through_scratch(workspaces: &Path, opened: &Path) -> bool {
     let Some(Ok(folder)) = opened.parent().map(|dir| dir.strip_prefix(workspaces)) else {
         return false;
     };
