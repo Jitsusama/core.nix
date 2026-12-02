@@ -720,6 +720,7 @@ fn skipped_past_its_end(beside: &mut impl io::BufRead) -> io::Result<()> {
 mod tests {
     use std::collections::HashMap;
     use std::fs;
+    use std::io::{self, Read};
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, mpsc};
     use std::time::Duration;
@@ -764,6 +765,32 @@ mod tests {
             ["x".repeat(most), "next".to_owned()],
             "cut, then the next whole"
         );
+    }
+
+    // #714's second round (A): a read that failed ended the reading and
+    // dropped the pipe, so pi-carry, still settling, could meet a closed
+    // pipe at its next line and end part way.
+    #[test]
+    fn a_failed_read_beside_reads_on_to_the_end() {
+        struct Failing<'a> {
+            failed: bool,
+            rest: &'a [u8],
+        }
+        impl Read for Failing<'_> {
+            fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+                if !self.failed {
+                    self.failed = true;
+                    return Err(io::Error::other("a failed read"));
+                }
+                self.rest.read(into)
+            }
+        }
+        let mut beside = Failing {
+            failed: false,
+            rest: b"more\nand more\n",
+        };
+        said_beside(&mut beside, |_| ());
+        assert!(beside.rest.is_empty(), "read to its end");
     }
 
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
