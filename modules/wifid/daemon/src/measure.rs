@@ -274,9 +274,15 @@ impl Measures {
     /// within `within` of now, those taken while its card looked for
     /// networks aside and those that couldn't be sent as its link was down
     /// among them, and its signal as the kernel last said it within then,
-    /// its average where it says one, for whether a call's link is fading
-    /// (fading.rs). A reading older than that says nothing of the link
-    /// now.
+    /// for whether a call's link is fading (fading.rs). A reading older
+    /// than that says nothing of the link now.
+    ///
+    /// The signal is the louder of the last frame's and the kernel's
+    /// average, so the link reads faint only when both say so. A moment's
+    /// shadow dips one frame's, and the card's average is sometimes
+    /// nonsense: from 10:30 to 13:03 on 1 Dec 2026 it read -79 to -127 dBm
+    /// eleven times during calls whose minutes read -33 to -36 dBm, and
+    /// each time wifid called the link faded.
     pub fn lately(&self, point: &str, now: Instant, within: Duration) -> (usize, Option<i32>) {
         let Some(kept) = self.points.get(point) else {
             return (0, None);
@@ -298,7 +304,7 @@ impl Measures {
             .counts
             .back()
             .filter(|(at, _)| now.duration_since(*at) <= within)
-            .and_then(|(_, counts)| counts.average.or(counts.signal));
+            .and_then(|(_, counts)| counts.average.max(counts.signal));
         (lost, signal)
     }
 
@@ -1254,21 +1260,31 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn lately_says_the_kernel_s_average_signal_and_none_from_an_old_reading() {
+    fn lately_says_the_louder_of_the_frame_and_the_average_and_none_from_an_old_reading() {
         let start = Instant::now();
-        let mut kept = Measures::default();
-        let averaged = Counts {
-            average: Some(-70),
-            ..counts(10, 0, 0)
-        };
-        kept.counted(DESK, start, averaged);
         let within = Duration::from_secs(10);
+        // The frame's signal, the average, how many seconds on it's asked,
+        // what it says, and why.
+        let cases = [
+            (Some(-80), Some(-70), 10, Some(-70), "a frame's shadow"),
+            (Some(-33), Some(-127), 10, Some(-33), "a nonsense average"),
+            (Some(-78), Some(-75), 10, Some(-75), "both faint"),
+            (None, Some(-70), 10, Some(-70), "the average alone"),
+            (Some(-47), None, 10, Some(-47), "the frame alone"),
+            (Some(-47), Some(-70), 11, None, "a reading 11 s old"),
+        ];
+        for (signal, average, after, says, why) in cases {
+            let mut kept = Measures::default();
+            let read = Counts {
+                signal,
+                average,
+                ..counts(10, 0, 0)
+            };
+            kept.counted(DESK, start, read);
+            let asked = start + Duration::from_secs(after);
 
-        let fresh = kept.lately(DESK, start + Duration::from_secs(10), within);
-        let old = kept.lately(DESK, start + Duration::from_secs(11), within);
-
-        assert_eq!(fresh, (0, Some(-70)), "the average, not one frame's -47");
-        assert_eq!(old, (0, None), "a reading 11 s old says nothing of now");
+            assert_eq!(kept.lately(DESK, asked, within), (0, says), "{why}");
+        }
     }
 
     #[test]

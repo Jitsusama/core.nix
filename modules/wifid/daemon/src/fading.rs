@@ -11,11 +11,11 @@
 //! its last ten seconds lose `DROPPED` echoes, or its signal falls past
 //! `FADED` with another heard `STRONGER` than it.
 //!
-//! The signal is the kernel's average over the frames it hears, read each
-//! second with the echo, rather than one frame's, which a moment's shadow
-//! dips, or threshold events, which only a process holding `CAP_NET_ADMIN`
-//! may set and whose one threshold per card wpa_supplicant may hold
-//! already.
+//! The signal is the louder of the last frame's and the kernel's average,
+//! read each second with the echo (measure.rs): a moment's shadow dips one
+//! frame's, and the card's average is sometimes nonsense. It isn't read
+//! from threshold events, which only a process holding `CAP_NET_ADMIN` may
+//! set and whose one threshold per card wpa_supplicant may hold already.
 
 use tokio::time::Duration;
 
