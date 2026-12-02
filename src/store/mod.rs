@@ -12,6 +12,10 @@
 //! runs on; a store holds its own machine's and copies of others', and a
 //! copy is written and let go only by the one link that holds a claim on
 //! its machine. What another machine says it is has that one writer too.
+//!
+//! Long because [`Store`] is the store's whole interface, each mark a
+//! link keeps said once where it is declared, beside the rules that read
+//! more than one of them.
 
 mod ends;
 pub(crate) mod folder;
@@ -227,6 +231,16 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Forgets why a link with `machine` was refused, once one is admitted.
     fn link_admitted(&self, machine: &str) -> io::Result<()>;
+
+    /// The machine the way in `way` reaches, by the name first said over
+    /// it, as [`Store::keep_named_over`] kept it past the node that heard
+    /// it; none where none was.
+    fn named_over(&self, way: &str) -> Option<String>;
+
+    /// Keeps `machine` as the name first said over the way in `way`, in
+    /// the way's own words, so a node started again knows which machine
+    /// it means before any link over it says.
+    fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()>;
 
     /// Keeps what the link with `machine` has sent since it began, over
     /// what the last link kept.

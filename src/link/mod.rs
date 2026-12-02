@@ -446,7 +446,7 @@ pub async fn run(
         hello_within,
     )
     .await?;
-    pinned(&store, named.as_deref(), &other.machine)?;
+    pinned(&store, named.as_deref(), None, &other.machine)?;
     know_how_it_runs(starting.as_ref(), &other.machine);
     let (claim, asked_before) = takeover::claimed(&store, &other.machine).await?;
     let reach = reach_start(&store, &other.machine);
@@ -1169,7 +1169,12 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// one, pinning the first it says where none was yet, so a machine dialled
 /// as one can't say hello as another; one that does is refused, and why is
 /// kept in `store`.
-fn pinned(store: &impl Store, named: Option<&OnceLock<String>>, said: &str) -> io::Result<()> {
+fn pinned(
+    store: &impl Store,
+    named: Option<&OnceLock<String>>,
+    _way: Option<&str>,
+    said: &str,
+) -> io::Result<()> {
     let Some(named) = named else {
         return Ok(());
     };
@@ -12852,7 +12857,7 @@ mod tests {
         let store = Memory::default();
         let named = OnceLock::from("kestrel".to_owned());
         let refused =
-            pinned(&store, Some(&named), "osprey").expect_err("osprey isn't who was dialled");
+            pinned(&store, Some(&named), None, "osprey").expect_err("osprey isn't who was dialled");
         assert_eq!(
             refused.kind(),
             io::ErrorKind::PermissionDenied,
@@ -12864,22 +12869,47 @@ mod tests {
                 .is_some_and(|why| why.contains("osprey")),
             "and why is kept under the machine dialled"
         );
-        pinned(&store, Some(&named), "kestrel").expect("kestrel may say its own name");
+        pinned(&store, Some(&named), None, "kestrel").expect("kestrel may say its own name");
     }
 
     #[test]
     fn a_redialled_machine_keeps_the_name_it_first_said() {
         let store = Memory::default();
         let named = OnceLock::new();
-        pinned(&store, Some(&named), "tern").expect("the first hello is pinned");
+        pinned(&store, Some(&named), None, "tern").expect("the first hello is pinned");
         assert!(
-            pinned(&store, Some(&named), "skiff").is_err(),
+            pinned(&store, Some(&named), None, "skiff").is_err(),
             "a redial saying another name is refused"
         );
         assert_eq!(
             named.get().map(String::as_str),
             Some("tern"),
             "tern stays pinned"
+        );
+    }
+
+    // The name a given way in pinned lived in memory alone, so a node
+    // started again knew no machine by it till a link over it came up,
+    // and a machine stopped meanwhile never brings one up.
+    #[test]
+    fn the_first_name_a_way_in_pins_is_kept_past_the_node() {
+        let store = Memory::default();
+        let named = OnceLock::new();
+        pinned(&store, Some(&named), Some("lent-link lent-1"), "tern")
+            .expect("the first hello is pinned");
+        assert_eq!(
+            store.named_over("lent-link lent-1").as_deref(),
+            Some("tern"),
+            "kept under its way in"
+        );
+        assert!(
+            pinned(&store, Some(&named), Some("lent-link lent-1"), "skiff").is_err(),
+            "a redial saying another name is refused"
+        );
+        assert_eq!(
+            store.named_over("lent-link lent-1").as_deref(),
+            Some("tern"),
+            "and keeps nothing over it"
         );
     }
 

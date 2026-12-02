@@ -864,6 +864,14 @@ impl Store for Folders {
         }
     }
 
+    fn named_over(&self, _way: &str) -> Option<String> {
+        None
+    }
+
+    fn keep_named_over(&self, _way: &str, _machine: &str) -> io::Result<()> {
+        Ok(())
+    }
+
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
         let file = format!("{}.sent", safe(machine)?);
         let body = serde_json::to_value(tally).map_err(io::Error::other)?;
@@ -3635,6 +3643,40 @@ mod tests {
         again
             .link_admitted("tern")
             .expect("forgetting none is no error");
+    }
+
+    // A given machine said stopped after the node started again read out
+    // of reach, as its way in had no name to say the stop by till a link
+    // over it came up, which a stopped machine's never does.
+    #[test]
+    fn the_name_said_over_a_way_in_outlives_the_node_that_heard_it() {
+        let (dir, store) = store();
+        let way = "/nix/store/x-lent-link/bin/lent-link lent-1";
+        assert_eq!(store.named_over(way), None, "none said yet");
+        store
+            .keep_named_over(way, "kestrel")
+            .expect("the name is kept");
+        let again = Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+            .expect("the store opens again");
+        assert_eq!(
+            again.named_over(way).as_deref(),
+            Some("kestrel"),
+            "kept past the node that heard it"
+        );
+        assert_eq!(
+            again.named_over("lent-link lent-2"),
+            None,
+            "another way's is its own"
+        );
+        assert!(
+            again.keep_named_over(way, "../tern").is_err(),
+            "a name no machine can have is refused"
+        );
+        assert_eq!(
+            again.named_over(way).as_deref(),
+            Some("kestrel"),
+            "and leaves the one kept"
+        );
     }
 
     #[test]

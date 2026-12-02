@@ -15748,6 +15748,61 @@ mod tests {
         keeping.abort();
     }
 
+    // After any restart a given machine still stopped read out of reach,
+    // and so as broken, till someone started it: its way in had learnt no
+    // name this run, as no link over it had come up, so nothing said the
+    // stop by name. The name kept from before the restart says it.
+    #[tokio::test(start_paused = true)]
+    async fn a_given_machine_said_stopped_after_a_restart_reads_stopped_by_its_kept_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let store = Memory::default();
+        let mut wren = fenced("wren", &["remote"]);
+        wren.declared = Some(crate::declared::Declared::default());
+        wren.state = Readiness::Ready;
+        store.put_machine(&wren).expect("wren is kept");
+        let way = stopped(dialled);
+        store
+            .keep_named_over(&way.describe(), "wren")
+            .expect("the name said over its way in before the restart is kept");
+        let (_naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(way),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        let read = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let wren = store
+                    .machines()
+                    .into_iter()
+                    .find(|one| one.name == "wren")
+                    .expect("wren stays among the machines");
+                if wren.state == Readiness::Stopped {
+                    break wren;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("a machine said stopped reads stopped by the name its way in kept");
+        assert_eq!(
+            read.stopped.map(|stopped| stopped.by),
+            Some("wren is TERMINATED".to_owned()),
+            "on its way in's word"
+        );
+        keeping.abort();
+    }
+
     // A machine said stopped that answered its next dial by turning this
     // one away read stopped still, so its refusal, which wants a look,
     // was never said; nor does a dial failing any other way say it is

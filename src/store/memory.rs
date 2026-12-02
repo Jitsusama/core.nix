@@ -589,6 +589,14 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn named_over(&self, _way: &str) -> Option<String> {
+        None
+    }
+
+    fn keep_named_over(&self, _way: &str, _machine: &str) -> io::Result<()> {
+        Ok(())
+    }
+
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
         self.held()
             .tallies
