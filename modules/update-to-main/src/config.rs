@@ -210,6 +210,14 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Whether planning by these settings would let the names `config`
+    /// keeps go to the daemon's builders: names are kept only when building
+    /// elsewhere, so a plan turning elsewhere off lifts the installed rule
+    /// whatever names it keeps.
+    pub fn lifts_kept(&self, config: &Config) -> bool {
+        config.elsewhere && !config.kept.names.is_empty() && !self.elsewhere
+    }
+
     /// `config` planning by these settings in place of its own, but for
     /// the names it keeps: a name either keeps stays kept, since the build
     /// still runs on the installed daemon's builders, which a commit
@@ -659,6 +667,37 @@ mod tests {
                 Some("@/etc/its-kept")
             ),
             "the installed kept names didn't join the plan's, at its kept builders"
+        );
+    }
+
+    #[test]
+    fn a_plan_turning_elsewhere_off_lifts_the_installed_kept_rule() {
+        let (_dir, path) = written(&machines_config());
+        let mut installed = Config::read(&path).expect("a machine's config reads");
+        installed.elsewhere = true;
+        installed.kept.names = vec!["secret*".to_owned()];
+        let plan = |elsewhere: bool| -> Plan {
+            serde_json::from_value(serde_json::json!({
+                "elsewhere": elsewhere,
+                "builders": null,
+                "kept": { "names": ["secret*"], "builders": null },
+                "here": null,
+                "batches": null,
+            }))
+            .expect("a plan reads")
+        };
+        assert!(
+            plan(false).lifts_kept(&installed),
+            "a plan building nothing elsewhere was taken as keeping the installed names"
+        );
+        assert!(
+            !plan(true).lifts_kept(&installed),
+            "a plan building elsewhere was taken as lifting the installed names"
+        );
+        installed.kept.names.clear();
+        assert!(
+            !plan(false).lifts_kept(&installed),
+            "installed settings keeping no names were taken as lifted"
         );
     }
 
