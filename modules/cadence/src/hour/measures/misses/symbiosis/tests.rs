@@ -767,6 +767,7 @@ fn a_past_orchestrators_none_closes_only_what_it_said_while_it_held_the_role() {
     let orchestrators = Orchestrators {
         now: "KP0L6A".to_owned(),
         past: [("P9R1KI".to_owned(), (NOW - 100) * 1000)].into(),
+        from: BTreeMap::new(),
     };
     let posted = [then, said_then, since.clone(), said_since, now, said_now];
     let open: Vec<(String, String)> = super::open_findings(&posted, &orchestrators, &known())
@@ -898,6 +899,41 @@ fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
         ),
         "the outgoing orchestrator kept the role past the handoff, so a None it said after \
          closed its finding"
+    );
+}
+
+#[test]
+fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [("OUT001".to_owned(), (NOW - 7_200) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    // Each names its owner, so the orchestrator closes it only as that.
+    let early = finding(9_000, "IKQ63G", "IKQ63G for A2VLJN: the relay drops a turn");
+    put(&messages, &early, 9_000);
+    // Said while OUT001 still held the role, before IN0001 took it.
+    let before = answer(8_000, "IN0001", "IN0001: None: superseded", &early);
+    put(&messages, &before, 8_000);
+    let gap = finding(6_000, "A2VLJN", "A2VLJN for IKQ63G: the lock drifts");
+    put(&messages, &gap, 6_000);
+    // Said after OUT001's last hour, as the role moved, it still closes.
+    let moving = answer(5_000, "IN0001", "IN0001: None: the lock is pinned", &gap);
+    put(&messages, &moving, 5_000);
+    read(&messages, NOW - 3_600, &kept, Some("IN0001")).expect("the handoff");
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let open: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
+    assert_eq!(
+        open,
+        [early.id.as_str()],
+        "a None said before its sender held the role closed a finding, or one said as it \
+         took the role didn't"
     );
 }
 

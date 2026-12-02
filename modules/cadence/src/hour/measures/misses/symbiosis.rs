@@ -173,27 +173,80 @@ struct Kept {
     posted: Vec<Posted>,
     known: BTreeSet<String>,
     orchestrators: BTreeMap<String, i64>,
+    orchestrators_from: BTreeMap<String, i64>,
 }
 
 /// Who may close a finding beside its owner: the orchestrator `now`, and
 /// each one the hour has run under, by the last time it did, in ms, so a
 /// None it said while it held the role still closes what it closed once
-/// another holds it, and one it says after closes nothing.
+/// another holds it, and one it says after closes nothing. `from` holds
+/// when one new to the role took it, in ms, so what it said before then
+/// closes nothing either; one kept before that was known is taken to have
+/// held it throughout.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Orchestrators {
     now: String,
     past: BTreeMap<String, i64>,
+    from: BTreeMap<String, i64>,
 }
 
 impl Orchestrators {
+    /// Those kept, `past` and `from`, with the hour's `orchestrator` taking
+    /// the role at `now_ms`, or the latest kept for a look by hand.
+    fn kept(
+        mut past: BTreeMap<String, i64>,
+        mut from: BTreeMap<String, i64>,
+        orchestrator: Option<&str>,
+        now_ms: i64,
+    ) -> Self {
+        let now_one = orchestrator.map(str::to_owned).or_else(|| {
+            past.iter()
+                .max_by_key(|(_, last)| **last)
+                .map(|(address, _)| address.clone())
+        });
+        if let Some(address) = orchestrator {
+            // The one before held the role until the first hour run under
+            // another, so what it said since its own last hour still
+            // counts. It is held just short of now, so the two never tie
+            // and the role moves only once; one already the latest takes no
+            // handoff.
+            let latest = past
+                .iter()
+                .max_by_key(|(_, last)| **last)
+                .map(|(was, last)| (was.clone(), *last));
+            if let Some((before, last)) = latest {
+                let holds = past.get(address).is_some_and(|&mine| mine >= last);
+                // One new to the role took it at some time after the last
+                // hour run under another, so what it said since counts.
+                if !past.contains_key(address) {
+                    from.entry(address.to_owned()).or_insert(last);
+                }
+                if !holds {
+                    past.insert(before, now_ms - 1);
+                }
+            }
+            past.insert(address.to_owned(), now_ms);
+        }
+        Self {
+            now: now_one.unwrap_or_else(|| ANY_ORCHESTRATOR.to_owned()),
+            past,
+            from,
+        }
+    }
+
     /// Whether `one` was said by the orchestrator now, or by one before
-    /// while it was.
+    /// while it was, and not before it took the role.
     fn said(&self, one: &Posted) -> bool {
-        one.from == self.now
-            || self
-                .past
-                .get(&one.from)
-                .is_some_and(|&last| one.written <= last)
+        let began = self
+            .from
+            .get(&one.from)
+            .is_none_or(|&first| one.written >= first);
+        began
+            && (one.from == self.now
+                || self
+                    .past
+                    .get(&one.from)
+                    .is_some_and(|&last| one.written <= last))
     }
 }
 
@@ -201,7 +254,7 @@ impl From<&str> for Orchestrators {
     fn from(now: &str) -> Self {
         Self {
             now: now.to_owned(),
-            past: BTreeMap::new(),
+            ..Self::default()
         }
     }
 }
@@ -528,33 +581,12 @@ fn read(
     let (listed, mut known) = listed(messages, from_ms, now_ms - WITHIN * 1000)
         .map_err(|error| format!("the mesh's messages can't be listed: {error}"))?;
     known.extend(kept.known);
-    let mut past = kept.orchestrators;
-    let now_one = orchestrator.map(str::to_owned).or_else(|| {
-        past.iter()
-            .max_by_key(|(_, last)| **last)
-            .map(|(address, _)| address.clone())
-    });
-    if let Some(address) = orchestrator {
-        // The one before held the role until the first hour run under
-        // another, so what it said since its own last hour still counts.
-        // It is held just short of now, so the two never tie and the role
-        // moves only once; one already the latest takes no handoff.
-        let latest = past
-            .iter()
-            .max_by_key(|(_, last)| **last)
-            .map(|(was, last)| (was.clone(), *last));
-        if let Some((before, last)) = latest {
-            let holds = past.get(address).is_some_and(|&mine| mine >= last);
-            if !holds {
-                past.insert(before, now_ms - 1);
-            }
-        }
-        past.insert(address.to_owned(), now_ms);
-    }
-    let mut orchestrators = Orchestrators {
-        now: now_one.unwrap_or_else(|| ANY_ORCHESTRATOR.to_owned()),
-        past,
-    };
+    let mut orchestrators = Orchestrators::kept(
+        kept.orchestrators,
+        kept.orchestrators_from,
+        orchestrator,
+        now_ms,
+    );
     let opened = opened(listed, now_ms, mark);
     let posted = kept_beside(kept.posted, opened.posted, now_ms, &known, &orchestrators);
     // One last seen past what is kept is forgotten, unless a thread kept
@@ -566,6 +598,10 @@ fn read(
                 .iter()
                 .any(|one| one.from == *address && one.written <= *last)
     });
+    let held = &orchestrators.past;
+    orchestrators
+        .from
+        .retain(|address, _| held.contains_key(address));
     known.extend(posted.iter().map(|one| one.from.clone()));
     if orchestrator.is_some() {
         let kept = Kept {
@@ -574,6 +610,7 @@ fn read(
             posted: posted.clone(),
             known: known.clone(),
             orchestrators: orchestrators.past.clone(),
+            orchestrators_from: orchestrators.from.clone(),
         };
         // A failure to keep only costs the next reading its opens.
         if let Err(error) = serde_json::to_string(&kept)
