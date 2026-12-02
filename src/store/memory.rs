@@ -15,7 +15,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::folders::sent_since;
+use super::folders::{safe, sent_since};
 use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
@@ -56,6 +56,8 @@ struct Held {
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
     links_refused: BTreeMap<String, String>,
+    /// The machine each way in reached, by the name first said over it.
+    named_over: BTreeMap<String, String>,
     /// What each machine's last link sent, as it last kept it.
     tallies: BTreeMap<String, Tally>,
     machines: BTreeMap<String, Machine>,
@@ -589,11 +591,14 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn named_over(&self, _way: &str) -> Option<String> {
-        None
+    fn named_over(&self, way: &str) -> Option<String> {
+        self.held().named_over.get(way).cloned()
     }
 
-    fn keep_named_over(&self, _way: &str, _machine: &str) -> io::Result<()> {
+    fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
+        self.held()
+            .named_over
+            .insert(way.to_owned(), safe(machine)?.to_owned());
         Ok(())
     }
 

@@ -428,6 +428,7 @@ pub async fn run(
         releases,
         worker,
         named,
+        way,
         hello_within,
         ..
     } = connection;
@@ -446,7 +447,7 @@ pub async fn run(
         hello_within,
     )
     .await?;
-    pinned(&store, named.as_deref(), None, &other.machine)?;
+    pinned(&store, named.as_deref(), way.as_deref(), &other.machine)?;
     know_how_it_runs(starting.as_ref(), &other.machine);
     let (claim, asked_before) = takeover::claimed(&store, &other.machine).await?;
     let reach = reach_start(&store, &other.machine);
@@ -1168,18 +1169,30 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// Holds the other end to the name its way in pinned, `named`, if it pins
 /// one, pinning the first it says where none was yet, so a machine dialled
 /// as one can't say hello as another; one that does is refused, and why is
-/// kept in `store`.
+/// kept in `store`. A name pinned now is kept in `store` under `way`, what
+/// names the way in past this node, so a node started again can say a
+/// stop of its machine by name before any link over it comes up.
 fn pinned(
     store: &impl Store,
     named: Option<&OnceLock<String>>,
-    _way: Option<&str>,
+    way: Option<&str>,
     said: &str,
 ) -> io::Result<()> {
     let Some(named) = named else {
         return Ok(());
     };
-    let pinned = named.get_or_init(|| said.to_owned());
+    let mut now = false;
+    let pinned = named.get_or_init(|| {
+        now = true;
+        said.to_owned()
+    });
     if pinned == said {
+        if let Some(way) = way.filter(|_| now)
+            && store.named_over(way).as_deref() != Some(said)
+            && let Err(error) = store.keep_named_over(way, said)
+        {
+            said!("{said} isn't kept as the machine {way} reaches: {error}");
+        }
         return Ok(());
     }
     let why = format!("{pinned} said hello as {said}, which its way in doesn't reach");
@@ -4938,6 +4951,7 @@ mod tests {
             worker: false,
             hello_within: Some(dial::HELLO_WITHIN),
             named: None,
+            way: None,
         }
     }
 

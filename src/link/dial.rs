@@ -45,6 +45,10 @@ pub struct Connection {
     /// that way. None for a way whose ends prove their own names, as
     /// SSH's known hosts and the realm's keys do.
     pub named: Option<Arc<OnceLock<String>>>,
+    /// What names the way in past its node ([`Dial::lasting`]), where it
+    /// pins a name: the first said over it is kept by this in the store,
+    /// so a node started again knows the machine before any link says it.
+    pub way: Option<String>,
     /// How long the other end has to say hello before the link gives up:
     /// [`HELLO_WITHIN`] for an end that answers at once,
     /// [`NAMED_HELLO_WITHIN`] for a provider's machine already named, or
@@ -341,6 +345,7 @@ impl Dial for Program {
             releases: true,
             worker: self.worker,
             named: Some(self.named.clone()),
+            way: self.lasting(),
             hello_within,
             ..connection
         }))
@@ -356,6 +361,15 @@ impl Dial for Program {
 
     fn machine(&self) -> Option<String> {
         self.named.get().cloned()
+    }
+
+    fn lasting(&self) -> Option<String> {
+        // Its file name alone, as an update moves the rest of its path.
+        let program = std::path::Path::new(&self.program)
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .unwrap_or(&self.program);
+        Some(format!("{program} {}", self.place))
     }
 
     async fn release(&self) -> Option<io::Result<()>> {
@@ -483,6 +497,7 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
         releases: false,
         worker: false,
         named: None,
+        way: None,
         hello_within: Some(HELLO_WITHIN),
     })
 }

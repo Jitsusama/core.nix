@@ -2258,7 +2258,11 @@ since the epoch, and `by`, its provider's own words; never said by the
 machine itself, nor cleared by a timer, but cleared once a link to it
 comes up or its way in says anything else of it, as turning this
 machine away; a node reads it only where its own way in said so since
-it began, and reads any other out of reach), `os`, `system` (`linux` or
+it began, and reads any other out of reach; a way in knows which
+machine it stops by the name first said over it, which its node keeps
+for itself past a restart and an update, so a machine still stopped
+when its node starts again is said by name before any link to it
+comes up), `os`, `system` (`linux` or
 `macos`, `null` from a node too old to say it), `arch`, `model` (a
 Mac's is its identifier, such as `Mac14,2`), `model_name`, its kind in
 words (`MacBook Air`, absent from a node too old to say it), `cpu`

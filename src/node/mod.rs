@@ -2691,17 +2691,21 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
 /// machine stopped on purpose as one out of reach, with no mark of the
 /// node's, so its next link's word of it stands
 /// ([`store::stopped_unheld`]). One another link holds, as one that
-/// dialled in, stays as that link says; one whose name no link has said
-/// since the node started can't be said by name, so it reads as it last
-/// did.
+/// dialled in, stays as that link says. One whose name no link has said
+/// since the node started is said by the name kept when one last did
+/// ([`Store::named_over`]), so a restart doesn't read a machine still
+/// stopped as out of reach; one no link over its way ever named reads as
+/// it last did.
 async fn stood_aside(dial: &impl Dial, store: &impl Store, whose: &Whose, write: u64, said: &str) {
     let Whose::Given(named) = whose else {
         return;
     };
     let (at, by) = (jiff::Timestamp::now(), refused::stopped_by(said));
-    let Some(machine) = dial.machine() else {
+    let kept = || dial.lasting().and_then(|way| store.named_over(&way));
+    let Some(machine) = dial.machine().or_else(kept) else {
         said!(
-            "{} is said stopped, but no link has named its machine, so it reads as it did",
+            "{} is said stopped, but no link over it has named its machine, so it reads as \
+             it did",
             dial.describe()
         );
         named.afresh(write).await;
@@ -15446,6 +15450,7 @@ mod tests {
             releases: false,
             worker: false,
             named: None,
+            way: None,
             hello_within: Some(link::dial::HELLO_WITHIN),
         }
     }

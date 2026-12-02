@@ -864,12 +864,13 @@ impl Store for Folders {
         }
     }
 
-    fn named_over(&self, _way: &str) -> Option<String> {
-        None
+    fn named_over(&self, way: &str) -> Option<String> {
+        let name: String = read(&self.claims.join(way_file(way)))?;
+        safe(&name).is_ok().then_some(name)
     }
 
-    fn keep_named_over(&self, _way: &str, _machine: &str) -> io::Result<()> {
-        Ok(())
+    fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
+        write_whole(&self.claims, &way_file(way), &Value::from(safe(machine)?))
     }
 
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
@@ -1661,6 +1662,12 @@ struct Gone {
 /// Now, in milliseconds since the epoch.
 fn now() -> i64 {
     jiff::Timestamp::now().as_millisecond()
+}
+
+/// The file a way in's machine name is kept in, named by the way's hash,
+/// as its words hold spaces and any character a program's name may.
+fn way_file(way: &str) -> String {
+    format!("{}.way", blake3::hash(way.as_bytes()).to_hex())
 }
 
 /// Writes `body` to `dir/file` whole: staged under a name no other write
