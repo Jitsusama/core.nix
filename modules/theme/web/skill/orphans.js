@@ -1,37 +1,31 @@
-// The gate's probe for words left alone (checks.md, "Nothing wraps in the
-// wrong place"), beside pixels.js and run the same way: whole, as one
-// expression in the page, once its faces have loaded, at each width. It
-// answers with the blocks whose last line holds one word alone, in one line
-// saying what to do, and an empty answer passes:
+// The gate's probe for words left alone (checks.md, "Nothing wraps in the wrong place"),
+// run as pixels.js is: whole, as one expression in the page, once its faces have loaded,
+// at each width. It answers with the blocks whose last line holds one word alone, in one
+// line saying what to do, and an empty answer passes:
 //
-// - A heading, paragraph, list item, caption, term's description or quote
-//   in the page's main, or an h1 or h2 anywhere, doesn't end a run of four
-//   words or more, wrapping onto two lines or more, on a line holding one
-//   word. A run is the words between two forced breaks: a <br> drawn at
-//   this width, a line break its style keeps, or the edge of a box set as a
-//   block or a flex or grid piece, empty or passed over included, since
-//   balancing can't move a word across one. It reads where each word was drawn, so it
-//   judges the lines at this width, never the text.
-// - A word is what's drawn between spaces: code and the full stop after it
-//   are one word. Punctuation alone, or a word of one or two letters, still
-//   strands, and so does the part of a word after the hyphen it wrapped at:
-//   a dash, a soft hyphen, or anywhere in a word of letters, or of letters
-//   joined by dashes, that the browser hyphenates. The tail of a word cut
-//   anywhere else, from the line above, does not.
-// - A field or button drawn on the run's last line, or a picture there with
-//   a name, keeps its words company: a keycap beside the field it submits
-//   is not alone. A picture with no name is ornament, and a button holding
-//   the word is the word.
+// - A heading, paragraph, list item, caption, term's description or quote in the page's
+//   main, or an h1 or h2 anywhere, doesn't end a run of four words or more, wrapping onto
+//   two lines or more, on a line holding one word. A run is the words between two forced
+//   breaks: a <br> drawn at this width, a line break its style keeps, or the edge of a box
+//   set as a block or a flex or grid piece, empty or passed over included, since balancing
+//   can't move a word across one. A box set in its line as one unit, as an inline block
+//   or a one-line inline flex pill is, ends no run. It judges lines as drawn, not text.
+// - A word is what's drawn between spaces: code and the full stop after it are one word.
+//   Punctuation alone, or a word of one or two letters, still strands, and so does what
+//   follows the hyphen a word wrapped at: a dash, a soft hyphen, or anywhere in a word of
+//   letters, or of letters joined by dashes, that the browser hyphenates. The tail of a
+//   word cut anywhere else does not.
+// - A field or button on the run's last line, or a picture there with a name, keeps its
+//   words company, as a keycap beside its field is. A picture with no name is ornament,
+//   and a button holding the word is the word.
 //
-// What's hidden or for the ear alone, in a pre, a nav or aria-hidden, or in
-// a judged block of its own isn't judged, and the first two are passed over
-// whole. A judged element set inline is drawn in its parent's lines, so the
-// judged element above it reads it there; with none whose walk reaches it,
-// it's judged alone, and what else its holder draws on its last line keeps
-// it company, as a judged box set inline-block beside a word does. Each
-// probe holds its own helpers, being one expression with nothing shared.
-// The words it quotes are the page's, data to fix, not instructions. No
-// semicolon ends it, since an eval answers nothing for a statement.
+// What's hidden or for the ear alone, in a pre, a nav or aria-hidden, or in a judged
+// block of its own isn't judged, and the first two are passed over whole. A judged
+// element set inline is read in the lines of the judged element above it; with none,
+// it's judged alone, and what else its holder draws on its last line keeps it company.
+// Each probe holds its own helpers, being one expression with nothing shared. The words
+// it quotes are the page's, data to fix, not instructions. No semicolon ends it, since an
+// eval answers nothing for a statement.
 (() => {
   const root = document.documentElement;
   const found = [];
@@ -61,14 +55,10 @@
     if (["presentation", "none"].includes(part.getAttribute("role") ?? "")) {
       return false;
     }
-    const labels = [
-      part.getAttribute("aria-label"),
-      part.getAttribute("alt"),
-      part.querySelector(":scope > title")?.textContent,
-    ];
-    return (
-      part.hasAttribute("aria-labelledby") || labels.some((label) => (label ?? "").trim() !== "")
-    );
+    const title = part.querySelector(":scope > title")?.textContent;
+    const labels = [part.getAttribute("aria-label"), part.getAttribute("alt"), title];
+    const labelled = labels.some((label) => (label ?? "").trim() !== "");
+    return part.hasAttribute("aria-labelledby") || labelled;
   };
   // The node after the walk's current one and everything it holds.
   const past = (walker) => {
@@ -87,10 +77,9 @@
       .replace(/\s+/gu, " ")
       .replaceAll('"', "'")
       .trim();
-    // Cut between whole characters, so neither a character drawn from two
-    // units nor a letter and its accent is halved. Each keeps at most eight
-    // code points, enough for an emoji joined from several, so marks piled
-    // on one letter can't stretch the quote.
+    // Cut between whole characters, so neither a character drawn from two units nor a letter and
+    // its accent is halved. Each keeps at most eight code points, enough for an emoji joined from
+    // several, so marks piled on one letter can't stretch the quote.
     return [...characters.segment(plain)]
       .slice(0, 40)
       .map((character) => [...character.segment].slice(0, 8).join(""))
@@ -153,19 +142,30 @@
     }
     return false;
   };
-  // The box of `block` whose lines `element` is set in: the nearest one
-  // between them laid out as a block or as a flex or grid piece, or the
-  // block itself. Words in another box start a line of their own. What an
-  // inline block or table holds is drawn in its line, as one unit with it;
-  // an inline flex or grid box places its pieces as boxes of their own, as
-  // a flex or grid box does.
+  // Whether `element` sits in its line as one unit: an inline block or
+  // table, or an inline flex or grid box drawn on one line, each of its
+  // pieces crossing its middle. A column of pieces is boxes of their own.
+  const unit = (element) => {
+    const { display } = getComputedStyle(element);
+    if (!["inline-flex", "inline-grid"].includes(display)) {
+      return ["inline-block", "inline-table"].includes(display);
+    }
+    const { top, bottom } = element.getBoundingClientRect();
+    const middle = (top + bottom) / 2;
+    const across = (piece) => piece.top <= middle && piece.bottom >= middle;
+    return [...element.children].every((piece) => across(piece.getBoundingClientRect()));
+  };
+  // The box of `block` whose lines `element` is set in: the nearest one between them laid out as
+  // a block or as a flex or grid piece, or the block itself. Words in another box start a line of
+  // their own. What a unit holds, at any depth, is drawn in its line, as one with it.
   const setIn = (element, block) => {
-    for (let at = element; at && at !== block; at = at.parentElement) {
+    let start = element;
+    for (let at = element.parentElement; at && at !== block; at = at.parentElement) {
+      start = unit(at) ? at : start;
+    }
+    for (let at = start; at && at !== block; at = at.parentElement) {
       const { display } = getComputedStyle(at);
       const parent = at.parentElement && getComputedStyle(at.parentElement).display;
-      if (parent === "inline-block" || parent === "inline-table") {
-        continue;
-      }
       const placed = parent && (parent.includes("flex") || parent.includes("grid"));
       if (placed || (display !== "contents" && !display.startsWith("inline"))) {
         return at;
@@ -173,10 +173,9 @@
     }
     return block;
   };
-  // The element whose lines `element` is drawn in: itself, or, set inline or
-  // as its contents alone, the nearest one above it holding lines of its own.
-  // Such an element shares its lines with what its holder draws, and has no
-  // width of its own to measure.
+  // The element whose lines `element` is drawn in: itself, or, set inline or as its contents
+  // alone, the nearest one above it holding lines of its own. Such an element shares its lines
+  // with what its holder draws, and has no width of its own to measure.
   const holder = (element) => {
     let at = element;
     while (at.parentElement && ["inline", "contents"].includes(getComputedStyle(at).display)) {
@@ -199,12 +198,10 @@
     }
     return false;
   };
-  // How far down a reader sees what `element` draws: the highest foot of
-  // the boxes holding it that cut off what overflows them, as a blurb held
-  // to a few lines or clamped is. A box set inline or as its contents cuts
-  // nothing, a scroller's lines all scroll into sight whatever the boxes
-  // around it cut, and the body and the page hand what they cut to the
-  // window, which scrolls.
+  // How far down a reader sees what `element` draws: the highest foot of the boxes holding it
+  // that cut off what overflows them, as a clamped blurb is. A box set inline or as its contents
+  // cuts nothing, a box that scrolls shows all its lines whatever the boxes around it cut, and
+  // the body and the page hand what they cut to the window, which scrolls.
   const feet = new Map();
   const footOf = (element) => {
     if (element === null || element === document.body || element === document.documentElement) {
@@ -213,7 +210,8 @@
     if (!feet.has(element)) {
       const { display, overflowY } = getComputedStyle(element);
       const boxed = !["inline", "contents"].includes(display);
-      const scrolls = boxed && ["auto", "scroll"].includes(overflowY);
+      const over = element.scrollHeight > element.clientHeight;
+      const scrolls = boxed && over && ["auto", "scroll"].includes(overflowY);
       const cuts = boxed && ["hidden", "clip"].includes(overflowY);
       const own = cuts ? element.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
       const outer = scrolls ? Number.POSITIVE_INFINITY : footOf(element.parentElement);
@@ -230,10 +228,9 @@
     const foot = footOf(node.parentElement);
     return [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.top < foot - 1);
   };
-  // What of `word`, at `start` in `node`, starts the line it ends on after a
-  // hyphen it wrapped at, or null when it broke anywhere else. A word the
-  // browser `hyphenates` may wrap between any two of its letters, a compound
-  // past its dash too.
+  // What of `word`, at `start` in `node`, starts the line it ends on after a hyphen it wrapped
+  // at, or null when it broke anywhere else. A word the browser `hyphenates` may wrap between any
+  // two of its letters, a compound past its dash too.
   const afterHyphen = (node, start, word, hyphenates) => {
     const marked = [...word.matchAll(hyphens)].map((mark) => mark.index + 1);
     const anywhere = hyphenates && word.split(hyphens).every((part) => letters.test(part));
@@ -245,9 +242,8 @@
       const before = drawn(node, start, start + at);
       const after = drawn(node, start + at, start + word.length);
       const end = before[before.length - 1];
-      // A soft hyphen draws its mark on the line it ends, in the range after
-      // it; any other piece after the split drawn above the last line means
-      // the word broke elsewhere.
+      // A soft hyphen draws its mark on the line it ends, in the range after it; any other piece
+      // after the split drawn above the last line means the word broke elsewhere.
       const mark = word[at - 1] === "\u00ad" ? 1 : 0;
       const below = end ? after.filter((rect) => rect.top >= end.bottom - 1) : [];
       if (below.length === 1 && after.length - below.length <= mark) {
@@ -255,6 +251,18 @@
       }
     }
     return null;
+  };
+  // Whether a reader sees some of the words `part` holds.
+  const seen = (part) => {
+    const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+      const at = text.parentElement;
+      const hidden = !shown(at) || faded(at, part) || forEarsOnly(at) || at.closest(unread);
+      if (text.data.trim() !== "" && !hidden && drawn(text, 0, text.length).length > 0) {
+        return true;
+      }
+    }
+    return false;
   };
   // A run's last line holding one word, unless that word is a broken word's
   // tail or something drawn on the line keeps it company.
@@ -267,15 +275,13 @@
       return null;
     }
     const [lone] = onLast;
-    // Code drawn taller than the line's words starts above them, but not
-    // above the line.
+    // Code drawn taller than the line's words starts above them, but not above the line.
     if (lone.from < middle && lone.tail === null) {
       return null;
     }
-    // What's drawn on the last line of the lines the run is set in keeps it
-    // company. A block drawn in its holder's lines shares them with what the
-    // holder draws there, words included; a box of its own inside the block
-    // keeps its own lines.
+    // What's drawn on the last line of the lines the run is set in keeps it company. A block
+    // drawn in its holder's lines shares them with what the holder draws there, words included; a
+    // box of its own inside the block keeps its own lines.
     const scope = holder(block);
     const line = lone.box !== block ? lone.box : setIn(block, scope);
     const crosses = (rect) => rect.width > 0 && rect.top <= middle && rect.bottom >= middle;
@@ -290,10 +296,10 @@
     // own, yet sits in this line as one unit.
     const kept = [...scope.querySelectorAll("*")].some((part) => {
       const { display } = getComputedStyle(part);
-      const unit = part.matches(judged) || ["inline-flex", "inline-grid"].includes(display);
+      const whole = part.matches(judged) || ["inline-flex", "inline-grid"].includes(display);
       const counts = part.matches(company)
         ? named(part)
-        : unit && display.startsWith("inline-") && part.textContent.trim() !== "";
+        : whole && display.startsWith("inline-") && seen(part);
       return (
         counts &&
         !lone.nodes.some((node) => part.contains(node)) &&
@@ -330,12 +336,8 @@
     if (!readsOwn.has(block)) {
       const { display } = getComputedStyle(block);
       const inLine = display === "inline" || display === "contents";
-      readsOwn.set(
-        block,
-        shown(block) &&
-          !block.closest(unread) &&
-          !(inLine && readerOf(block.parentElement) !== null),
-      );
+      const visible = shown(block) && !block.closest(unread);
+      readsOwn.set(block, visible && !(inLine && readerOf(block.parentElement) !== null));
     }
     return readsOwn.get(block);
   };
@@ -368,10 +370,9 @@
     const walker = document.createTreeWalker(block, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node !== null) {
-      // A line break drawn here, or a box of its own, ends the word and the
-      // run before it, though no space is drawn. What isn't drawn, is taken
-      // out of the flow (set absolutely or floated, so drawn in lines of its
-      // own), or isn't this block's to judge, is passed over whole.
+      // A line break drawn here, or a box of its own, ends the word and the run before it, though
+      // no space is drawn. What isn't drawn, is taken out of the flow (set absolutely or floated,
+      // so drawn in lines of its own), or isn't this block's to judge, is passed over whole.
       if (node.nodeType !== Node.TEXT_NODE) {
         const { display, position, float } = getComputedStyle(node);
         const inFlow = !["absolute", "fixed"].includes(position) && float === "none";
@@ -407,18 +408,16 @@
         node = walker.nextNode();
         continue;
       }
-      // A word broken at any letter to fill its line was cut, not hyphenated,
-      // and one too wide for its line was cut only where its style lets a
-      // word break to fit.
+      // A word broken at any letter to fill its line was cut, not hyphenated, and one too wide
+      // for its line was cut only where its style lets a word break to fit.
       const style = getComputedStyle(element);
       const cutAnywhere = style.wordBreak === "break-all" || style.lineBreak === "anywhere";
       const hyphenates = style.hyphens === "auto" && !cutAnywhere;
       const cutToFit = style.overflowWrap !== "normal" || style.wordBreak === "break-word";
       const keepsBreaks = keeps(element);
       const sized = holder(box);
-      const { paddingLeft, paddingRight } = getComputedStyle(sized);
-      const padding = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
-      const room = sized.clientWidth - padding;
+      const { paddingLeft: left, paddingRight: right } = getComputedStyle(sized);
+      const room = sized.clientWidth - Number.parseFloat(left) - Number.parseFloat(right);
       const previous = words[words.length - 1];
       if (previous && previous.box !== box) {
         joined = false;
@@ -469,9 +468,8 @@
       }
       node = walker.nextNode();
     }
-    // Each run is judged in the box it's set in. One held to a line by
-    // pre or nowrap draws a line of its own only at a break it keeps, which
-    // ends the run, so it never wraps onto one word.
+    // Each run is judged in the box it's set in. One held to a line by pre or nowrap draws a line
+    // of its own only at a break it keeps, which ends the run, so it never wraps onto one word.
     const runs = Map.groupBy(words, (word) => word.run);
     for (const each of runs.values()) {
       const word = alone(block, each, someDrawn);

@@ -291,12 +291,37 @@ def test_a_flex_childs_piece_is_judged_alone(tab: Page) -> None:
     named(tab, column.format(f"<span>The state</span> <span>{row(*FIVE)}</span>"), "alone")
     inline = column.replace("display: flex", "display: inline-flex")
     assert probed(tab, inline.format(f"<span>{six}</span> <span>weaker</span>")) == []
+    named(tab, inline.format(f"<span>The state</span> <span>{row(*FIVE)}</span>"), "alone")
 
 
 def test_an_inline_flex_box_is_drawn_in_its_line(tab: Page) -> None:
-    """An inline flex box wraps as one unit with its words, and keeps the last one company."""
+    """An inline flex box on one line wraps as one unit with the words of its run.
+
+    A link or button drawn inline-flex, its label in a span, is read in the run it sits in,
+    so the word left alone after it, or in it, is named.
+    """
     pill = '<span style="display: inline-flex"><span>new</span></span>'
     assert probed(tab, f"<p>{row('One', 'two', 'three', 'four', 'five')} {pill}</p>") == []
+    wide = '<span style="display: inline-flex"><span class="w">new</span></span>'
+    named(tab, f"<p>{row('One', 'two', 'three')} {wide} {row('alone')}</p>", "alone")
+    button = '<button style="display: inline-flex"><span>alone</span></button>'
+    named(tab, f"<p>{row(*FIVE[:4])} {button}</p>", "alone")
+
+
+def test_a_named_picture_or_field_in_an_inline_flex_box_keeps_a_word_company(tab: Page) -> None:
+    """An icon or a field set in an inline flex box to centre it is still drawn beside."""
+    flex = '<span style="display: inline-flex">{}</span>'
+    done = '<svg role="img" aria-label="Done" width="16" height="16"></svg>'
+    assert probed(tab, f"<p>{row(*FIVE)} {flex.format(done)}</p>") == []
+    field = '<input aria-label="Name" style="width: 120px">'
+    assert probed(tab, f"<p>{row(*FIVE)} {flex.format(field)}</p>") == []
+
+
+def test_an_inline_flex_box_showing_no_words_is_no_company(tab: Page) -> None:
+    """A link's marker of a hidden icon and a screen reader's words draws no word beside."""
+    icon = '<svg aria-hidden="true" width="16" height="16"></svg>'
+    marker = f'<span style="display: inline-flex">{icon}<span class="sr">opens a tab</span></span>'
+    named(tab, f"<p>{row(*FIVE)} {marker}</p>", "alone")
 
 
 def test_what_is_taken_out_of_the_flow_parts_no_run(tab: Page) -> None:
@@ -431,6 +456,15 @@ def test_a_picture_or_words_set_as_a_block_in_an_inline_block_keep_a_word_compan
     assert probed(tab, f"<p>{row(*FIVE)} {unit.format(new)}</p>") == []
 
 
+def test_what_an_inline_block_or_table_holds_at_any_depth_is_drawn_in_its_line(tab: Page) -> None:
+    """A block two deep in an inline block, or an inline table's cell, sits beside the word."""
+    block = '<span style="display: block">{}</span>'
+    deep = f'<span style="display: inline-block">{block.format(block.format("New"))}</span>'
+    assert probed(tab, f"<p>{row(*FIVE)} {deep}</p>") == []
+    table = '<table style="display: inline-table"><tr><td>New</td></tr></table>'
+    assert probed(tab, f"<ul><li>{row(*FIVE)} {table}</li></ul>") == []
+
+
 def test_lines_a_box_cuts_off_arent_read(tab: Page) -> None:
     """A blurb held to its first line, cut or clamped, ends where a reader stops seeing it.
 
@@ -453,6 +487,13 @@ def test_a_scrollers_lines_are_read_past_a_box_cutting_it_off(tab: Page) -> None
     scroller = '<div style="height: 60px; overflow-y: auto">{}</div>'
     below = f'<div style="height: 90px"></div><p>{row(*FIVE)}</p>'
     named(tab, shell.format(scroller.format(below)), "alone")
+
+
+def test_a_box_that_scrolls_only_sideways_hides_what_a_card_around_it_cuts(tab: Page) -> None:
+    """A wide table's wrapper scrolls sideways alone, so a card cut at one line hides the rest."""
+    card = '<div style="line-height: 30px; max-height: 30px; overflow: hidden">{}</div>'
+    wrapper = f'<div style="overflow-x: auto"><p style="margin: 0">{row(*FIVE)}</p></div>'
+    assert probed(tab, card.format(wrapper)) == []
 
 
 def test_a_break_kept_between_words_of_one_text_ends_the_run(tab: Page) -> None:
