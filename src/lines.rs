@@ -26,6 +26,17 @@ pub fn tell(line: &str) {
     said_to(&mut log(), &crate::declared::controls_escaped(line));
 }
 
+/// Writes each line of `text` to stderr as [`tell`] writes one, each
+/// starting `mark`, all in one write: a failure of several lines kept as
+/// its lines, as the journal marks each with how bad it is.
+pub fn tell_each(text: &str, mark: &str) {
+    let lines: Vec<String> = text
+        .lines()
+        .map(|line| format!("{mark}{}", crate::declared::controls_escaped(line)))
+        .collect();
+    said_to(&mut log(), &lines.join("\n"));
+}
+
 /// Writes `controls` to stderr as they are, only where it is a terminal:
 /// the escapes that put a terminal back as it was, which no line carries
 /// and nowhere else wants.
