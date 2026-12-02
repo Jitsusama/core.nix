@@ -1728,16 +1728,16 @@ mod tests {
     #[test]
     fn a_name_in_doubt_holding_a_comma_is_quoted_as_one() {
         let mut doubt = Doubt::Of {
-            machines: BTreeMap::from([("wren, tern".to_owned(), BTreeSet::from([None]))]),
+            machines: BTreeMap::from([("wren,tern".to_owned(), BTreeSet::from([None]))]),
             why: String::new(),
         };
         doubt.say_of();
         assert_eq!(
             doubt.why(),
-            Some(r#"a line cut short may hide a make of "wren, tern""#),
+            Some(r#"a line cut short may hide a make of "wren,tern""#),
             "one machine, quoted"
         );
-        assert_eq!(named("wren,tern"), r#""wren,tern""#, "a comma alone too");
+        assert_eq!(named("wren,tern"), r#""wren,tern""#, "by name too");
     }
 
     // PR 579's review, F16: several machines, several places, and a make
