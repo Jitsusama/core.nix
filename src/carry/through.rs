@@ -754,31 +754,62 @@ const ERRORS_SAID: usize = 1000;
 
 /// `text`, something `pi-carry` said, as [`failed_why`] quotes it: its
 /// control characters escaped, its newlines among them, so it can't pass
-/// as the node's own words or break the log's one line, then cut to
+/// as the node's own words or break the log's one line, and its
+/// backslashes doubled, so its words can't show an escape, then cut to
 /// `most` characters, so it can't swamp the log. Escaped before it is
-/// cut, so the cut counts what the log is given; a cut through an
-/// escape leaves part of it, never the character it stood for.
+/// cut, so the cut counts what the log is given, and cut between whole
+/// escapes, so a character whose escape the cut would split is left out
+/// whole rather than leaving part of it, which could read as another.
 fn escaped_and_cut(text: &str, most: usize) -> String {
-    let escaped = crate::declared::controls_escaped(text);
-    if escaped.chars().count() <= most {
-        return escaped;
+    let (each, whole) = fitting(text.chars(), most);
+    if whole {
+        each.concat()
+    } else {
+        format!("{}...", each.concat())
     }
-    let cut: String = escaped.chars().take(most).collect();
-    format!("{cut}...")
 }
 
 /// `text` as [`escaped_and_cut`] quotes it, but cut from its middle: the
 /// first half of `most` characters and the last, with `...` between, so
 /// a trace keeps what was running as it began and the cause it ends on.
 fn escaped_and_cut_between(text: &str, most: usize) -> String {
-    let escaped = crate::declared::controls_escaped(text);
-    let count = escaped.chars().count();
-    if count <= most {
-        return escaped;
+    let (each, whole) = fitting(text.chars(), most);
+    if whole {
+        return each.concat();
     }
-    let head: String = escaped.chars().take(most / 2).collect();
-    let tail: String = escaped.chars().skip(count - (most - most / 2)).collect();
-    format!("{head}...{tail}")
+    let head = fitting(text.chars(), most / 2).0.concat();
+    let mut tail = fitting(text.chars().rev(), most - most / 2).0;
+    tail.reverse();
+    format!("{head}...{}", tail.concat())
+}
+
+/// One character `pi-carry` said as it is escaped for the log, so a cut
+/// can fall only between them.
+fn escaped(said: char) -> String {
+    if said == '\\' {
+        r"\\".to_owned()
+    } else {
+        crate::declared::controls_escaped(said.encode_utf8(&mut [0; 4]))
+    }
+}
+
+/// As many of `chars`, in the order given, as fit in `most` characters
+/// once [`escaped`], and whether that was all of them. Escaped one at a
+/// time and only as far as the cut, so however much `pi-carry` said, a
+/// quote of it costs no more than `most`.
+fn fitting(chars: impl Iterator<Item = char>, most: usize) -> (Vec<String>, bool) {
+    let mut room = most;
+    let mut each = Vec::new();
+    for said in chars {
+        let one = escaped(said);
+        let count = one.chars().count();
+        if count > room {
+            return (each, false);
+        }
+        room -= count;
+        each.push(one);
+    }
+    (each, true)
 }
 
 /// Whether the node's `answer` to `"Takes"` finds the starts taken: only
@@ -813,9 +844,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        ERRORS_SAID, LAST_SAID, UNREADABLE_REFUSAL, Unreadable, WHY_SAID, failed_why, forget_stale,
-        handover, left, mark_started, put_brought, refusals, refused, short_host, unstarted,
-        untaken,
+        ERRORS_SAID, LAST_SAID, UNREADABLE_REFUSAL, Unreadable, WHY_SAID, escaped_and_cut,
+        escaped_and_cut_between, failed_why, forget_stale, handover, left, mark_started,
+        put_brought, refusals, refused, short_host, unstarted, untaken,
     };
     use crate::carry::cell::Brought;
     use crate::carry::{Refused, Untaken, ground};
@@ -1819,6 +1850,58 @@ mod tests {
             why.chars().count(),
             ERRORS_SAID + "...".len(),
             "and cut, so its errors can't swamp the node's log"
+        );
+    }
+
+    // Our round on #612 (2026-11-29, F51): the cut counted the escaped
+    // text, so it could end inside an escape and leave a stray `\u{20`,
+    // which reads as another one.
+    #[test]
+    fn a_cut_never_splits_an_escape() {
+        let text = format!("{}\u{1b}{}", "x".repeat(LAST_SAID - 3), "x".repeat(10));
+        assert_eq!(
+            escaped_and_cut(&text, LAST_SAID),
+            format!("{}...", "x".repeat(LAST_SAID - 3)),
+            "an escape the cut would split is left out whole"
+        );
+        let text = format!(
+            "{}\u{1b}{}\u{202e}{}",
+            "a".repeat(8),
+            "b".repeat(30),
+            "c".repeat(8)
+        );
+        assert_eq!(
+            escaped_and_cut_between(&text, 20),
+            format!("{}...{}", "a".repeat(8), "c".repeat(8)),
+            "at either cut"
+        );
+        let text = format!("{}\u{1b}", "x".repeat(LAST_SAID - 6));
+        assert_eq!(
+            escaped_and_cut(&text, LAST_SAID),
+            format!("{}\\u{{1b}}", "x".repeat(LAST_SAID - 6)),
+            "and one that fits is kept whole"
+        );
+    }
+
+    // #700's round (B): a backslash went through as it was, so pi-carry
+    // saying `\u{1b}` in words read in the log as an escape it never sent.
+    #[test]
+    fn a_backslash_pi_carry_said_is_quoted_so_it_reads_as_no_escape() {
+        assert_eq!(
+            escaped_and_cut(r"a \u{1b} b", LAST_SAID),
+            r"a \\u{1b} b",
+            "its backslash is doubled"
+        );
+        assert_eq!(
+            escaped_and_cut("a \u{1b} b", LAST_SAID),
+            r"a \u{1b} b",
+            "while an escape the log makes keeps one"
+        );
+        let text = format!("{}\\", "x".repeat(LAST_SAID - 1));
+        assert_eq!(
+            escaped_and_cut(&text, LAST_SAID),
+            format!("{}...", "x".repeat(LAST_SAID - 1)),
+            "and a doubled backslash is cut whole"
         );
     }
 
