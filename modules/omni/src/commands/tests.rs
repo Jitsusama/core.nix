@@ -2,14 +2,15 @@ use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt as _;
 
 use serde_json::Value;
-use terminal_kit::{Environment, Exit, run, run_os};
+use terminal_kit::{Ending, Environment, Exit, run, run_os};
 
-use super::{Answer, answer, help_for};
+use super::{answer, help_for};
 use crate::testing::{core, words};
 
 /// What the kit answers a line, never starting omni's body, given the
-/// help omni gives it for that line.
-fn helped(line: &str) -> terminal_kit::Ending {
+/// help omni gives it for that line. Into a pipe, so help is set at the
+/// 80 columns commands-agree reads it at.
+fn helped(line: &str) -> Ending {
     let table = core();
     run(
         &help_for(&table, &typed(line)),
@@ -25,8 +26,8 @@ fn typed(line: &str) -> Vec<OsString> {
     words(line).into_iter().map(OsString::from).collect()
 }
 
-/// What omni's body answers a line the kit has read.
-fn answered(line: &str) -> Result<Answer, (Exit, String)> {
+/// The command omni's body becomes for a line the kit has read.
+fn answered(line: &str) -> Result<Vec<String>, (Exit, String)> {
     let table = core();
     let help = help_for(&table, &typed(line));
     let mut seen = None;
@@ -36,11 +37,43 @@ fn answered(line: &str) -> Result<Answer, (Exit, String)> {
         &Environment::of([false; 3], &[]),
         words(line),
         |context| {
-            seen = Some(answer(&table, &help, context)?);
+            seen = Some(answer(&table, context)?);
             Ok(())
         },
     );
     seen.ok_or((ending.exit, ending.stderr))
+}
+
+/// The help/1 record a line's help answers.
+fn record(line: &str) -> Value {
+    let ending = helped(&format!("{line} --help --format json"));
+    serde_json::from_str(&ending.stdout)
+        .unwrap_or_else(|error| panic!("{line} --help answered no JSON: {error}"))
+}
+
+/// The words a help/1 record lists under it, each by its first word.
+fn listed(record: &Value) -> Vec<String> {
+    record["commands"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no commands: {record}"))
+        .iter()
+        .filter_map(|entry| entry["name"].as_str()?.split(' ').next().map(str::to_owned))
+        .collect()
+}
+
+/// Every group omni has, as the words typed for it: the root, each part,
+/// and each noun with actions under its part.
+fn groups() -> Vec<String> {
+    let mut groups = vec![String::new()];
+    for part in &core().parts {
+        groups.push(part.name.clone());
+        for noun in part.nouns.iter().filter(|noun| noun.whole.is_none()) {
+            if noun.name != part.name {
+                groups.push(format!("{} {}", part.name, noun.name));
+            }
+        }
+    }
+    groups
 }
 
 #[test]
@@ -54,15 +87,9 @@ fn every_action_answers_help_under_its_path_saying_what_it_runs() {
                 format!("{} {}", part.name, noun.name)
             };
             for action in &noun.actions {
-                let line = format!("{path} {} --help --format json", action.name);
-                let ending = helped(&line);
-                let json: Value = serde_json::from_str(&ending.stdout)
-                    .unwrap_or_else(|error| panic!("{line} answered no JSON: {error}"));
-                assert_eq!(
-                    json["name"],
-                    format!("omni {path} {}", action.name),
-                    "{line}"
-                );
+                let line = format!("{path} {}", action.name);
+                let json = record(&line);
+                assert_eq!(json["name"], format!("omni {line}"), "{line}");
                 let says = format!("runs {}", action.runs.join(" "));
                 assert!(
                     json["examples"]
@@ -76,55 +103,152 @@ fn every_action_answers_help_under_its_path_saying_what_it_runs() {
 }
 
 #[test]
-fn omnis_help_lists_every_noun_with_the_actions_it_takes() {
-    let ending = helped("--help --format json");
-    let json: Value = serde_json::from_str(&ending.stdout).expect("omni's help as JSON");
-    let listed = json["commands"].as_array().expect("omni's commands");
-    for part in &core().parts {
-        assert_eq!(
-            listed
-                .iter()
-                .filter(|entry| entry["name"] == part.name.as_str())
-                .count(),
-            1,
-            "omni's help lists the part {} once: {json}",
-            part.name
+fn omnis_help_lists_status_help_and_the_parts_alone() {
+    let table = core();
+    let root = record("");
+    let mut want = vec!["status".to_owned(), "help".to_owned()];
+    want.extend(table.parts.iter().map(|part| part.name.clone()));
+    assert_eq!(listed(&root), want, "{root}");
+    assert_eq!(root["group"], true, "{root}");
+}
+
+#[test]
+fn omnis_help_opens_each_part_with_its_plain_word() {
+    // Joel keeps the Latin names ("keep the latin names!", 2026-12-01),
+    // so each part's line says in a plain word what it holds.
+    let said = helped("--help").stdout;
+    for (part, plain) in [
+        ("mycelium", "Agents:"),
+        ("solum", "Machines:"),
+        ("arboretum", "Code:"),
+        ("radix", "Home network and accounts:"),
+        ("flumen", "Logs:"),
+        ("vita", "Health:"),
+    ] {
+        assert!(
+            said.lines().any(|line| line.trim_start().starts_with(part) && line.contains(plain)),
+            "{part} isn't listed as {plain}: {said}"
         );
-        for noun in &part.nouns {
-            let entry = listed
-                .iter()
-                .find(|entry| entry["name"] == noun.name.as_str())
-                .unwrap_or_else(|| panic!("omni's help lists no {}: {json}", noun.name));
-            let words = entry["words"].as_str().unwrap_or_default();
-            let takes: Vec<&str> = match &noun.whole {
-                Some(whole) => vec![whole[0].as_str()],
-                None => noun
-                    .actions
-                    .iter()
-                    .map(|action| action.name.as_str())
-                    .collect(),
-            };
-            for word in takes {
-                assert!(
-                    words.split([',', ' ']).any(|said| said == word),
-                    "{} is listed without {word}: {words:?}",
-                    noun.name
-                );
-            }
-        }
     }
 }
 
 #[test]
+fn each_part_lists_its_nouns_and_the_actions_of_one_it_shares_a_name_with() {
+    for part in &core().parts {
+        let mut want: Vec<String> = part
+            .noun(&part.name)
+            .map(|own| own.actions.iter().map(|action| action.name.clone()).collect())
+            .unwrap_or_default();
+        want.extend(
+            part.nouns
+                .iter()
+                .filter(|noun| noun.name != part.name)
+                .map(|noun| noun.name.clone()),
+        );
+        let mut got = listed(&record(&part.name));
+        got.sort();
+        want.sort();
+        assert_eq!(got, want, "{}", part.name);
+    }
+}
+
+#[test]
+fn every_help_that_lists_commands_fits_a_screen() {
+    // commands-agree's screen: 24 lines, or 32 at the root, 80 wide.
+    for group in groups() {
+        let said = helped(&format!("{group} --help")).stdout;
+        let lines = said.trim_end().lines().count();
+        let most = if group.is_empty() { 32 } else { 24 };
+        assert!(lines <= most, "omni {group} --help is {lines} lines: {said}");
+        assert!(
+            said.lines().all(|line| line.chars().count() <= 80),
+            "omni {group} --help runs past 80 columns: {said}"
+        );
+    }
+}
+
+#[test]
+fn every_group_typed_bare_answers_its_help_alone() {
+    // Old words and a noun typed without its part are groups too.
+    let mut bare = groups();
+    bare.extend(["cell", "cells", "sessions", "mycelium cell", "disk"].map(str::to_owned));
+    for group in bare {
+        let alone = helped(&group);
+        let asked = helped(&format!("{group} --help"));
+        assert_eq!(alone.exit, Exit::Done, "omni {group}: {}", alone.stderr);
+        assert_eq!(alone.stderr, "", "omni {group} said more than its help");
+        assert_eq!(alone.stdout, asked.stdout, "omni {group} isn't its --help");
+    }
+}
+
+#[test]
+fn a_group_typed_bare_asked_for_json_is_refused() {
+    for group in ["", "solum", "mycelium session", "vita", "cells"] {
+        let asked = helped(&format!("{group} --json"));
+        assert_eq!(asked.exit, Exit::Usage, "omni {group} --json: {}", asked.stdout);
+        assert_eq!(asked.stdout, "", "omni {group} --json answered something");
+    }
+}
+
+#[test]
+fn help_before_a_line_answers_as_help_after_it() {
+    for line in ["solum", "solum disk", "mycelium session list", "status"] {
+        assert_eq!(
+            helped(&format!("help {line}")).stdout,
+            helped(&format!("{line} --help")).stdout,
+            "omni help {line}"
+        );
+    }
+}
+
+#[test]
+fn a_mistyped_word_at_any_level_is_refused_with_the_line_put_right() {
+    for (line, right) in [
+        ("statsu", "omni status"),
+        ("slum", "omni solum"),
+        ("solum dsk", "omni solum disk"),
+        ("mycelium session lst", "omni mycelium session list"),
+        ("vita memroy", "omni vita memory"),
+    ] {
+        let refused = helped(line);
+        assert_eq!(refused.exit, Exit::Usage, "{line}");
+        let tried = |said: &str| said.trim().strip_prefix("try").map(str::trim) == Some(right);
+        assert!(
+            refused.stderr.lines().any(tried),
+            "{line} wasn't put right as {right}: {}",
+            refused.stderr
+        );
+    }
+}
+
+#[test]
+fn a_noun_or_action_answers_by_the_word_it_went_by() {
+    // `cell` was `session`'s word until 2 December 2026, and `call` was
+    // vita's `call-load`; neither is listed, both still answer.
+    assert_eq!(record("cell list")["name"], "omni cell list");
+    assert_eq!(record("vita call")["name"], "omni vita call");
+    let mycelium = listed(&record("mycelium"));
+    assert!(
+        mycelium.contains(&"session".to_owned()) && !mycelium.contains(&"cell".to_owned()),
+        "{mycelium:?}"
+    );
+    let vita = listed(&record("vita"));
+    assert!(
+        vita.contains(&"call-load".to_owned()) && !vita.contains(&"call".to_owned()),
+        "{vita:?}"
+    );
+}
+
+#[test]
 fn every_help_of_omnis_says_the_code_it_passes_on_once() {
-    // A noun with actions runs nothing of its own, so its help passes no
-    // code on; each that becomes a command says that command's once. Codes
-    // are in help's record, not its text, so the record is what's read.
+    // A group runs nothing of its own, so its help passes no code on;
+    // each that becomes a command says that command's once. Codes are in
+    // help's record, not its text, so the record is what's read.
     for (line, passed) in [
         ("--help", 1),
-        ("cell --help", 0),
-        ("cell list --help", 1),
-        ("eero --help", 1),
+        ("mycelium session --help", 0),
+        ("mycelium session list --help", 1),
+        ("radix eero --help", 1),
     ] {
         let ending = helped(&format!("{line} --json"));
         assert_eq!(
@@ -137,19 +261,8 @@ fn every_help_of_omnis_says_the_code_it_passes_on_once() {
 }
 
 #[test]
-fn a_word_that_isnt_one_of_a_nouns_actions_is_refused_with_the_nearest() {
-    let ending = helped("cell lst");
-    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
-    assert!(
-        ending.stderr.contains("list"),
-        "no nearest action: {}",
-        ending.stderr
-    );
-}
-
-#[test]
 fn a_word_cut_short_by_a_script_is_refused_with_the_line_spelt_whole() {
-    let ending = helped("cell lis");
+    let ending = helped("mycelium session lis");
     assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
     assert!(
         ending.stderr.contains("lis is short for list"),
@@ -157,124 +270,36 @@ fn a_word_cut_short_by_a_script_is_refused_with_the_line_spelt_whole() {
         ending.stderr
     );
     assert!(
-        ending.stderr.contains("try  omni cell list"),
+        ending.stderr.contains("try  omni mycelium session list"),
         "{}",
         ending.stderr
     );
 }
 
 #[test]
-fn bare_omni_says_its_help_listing_status_first() {
-    let Ok(Answer::Say(said)) = answered("") else {
-        panic!("bare omni said no help");
-    };
-    // The commands follow their label, ahead of the examples, which name
-    // status too.
-    let (_, commands) = said
-        .split_once("\nCommands:\n")
-        .unwrap_or_else(|| panic!("bare omni lists no commands: {said}"));
-    assert!(
-        commands.trim_start().starts_with("status "),
-        "status isn't the first command: {said}"
-    );
-}
-
-#[test]
-fn bare_omni_asked_for_json_points_at_status() {
-    let refused = answered("--json");
-    assert!(
-        matches!(
-            &refused,
-            Err((Exit::Usage, said)) if said.contains("omni status --json")
-        ),
-        "bare omni --json wasn't pointed at status: {refused:?}"
-    );
-}
-
-#[test]
-fn a_part_or_noun_alone_asked_for_json_points_at_what_answers_it() {
-    for (line, hint) in [
-        ("disk --json", "omni disk show --json"),
-        ("cells --json", "omni cell list --json"),
-        ("radix --json", "omni radix --help"),
-    ] {
-        let refused = answered(line);
-        assert!(
-            matches!(&refused, Err((Exit::Usage, said)) if said.contains(hint)),
-            "{line} wasn't pointed at {hint}: {refused:?}"
-        );
-    }
-}
-
-#[test]
 fn omni_status_runs_system_status_and_passes_on_the_answers_form() {
-    assert_eq!(answered("status"), Ok(Answer::Run(words("system status"))));
+    assert_eq!(answered("status"), Ok(words("system status")));
     assert_eq!(
         answered("status --json"),
-        Ok(Answer::Run(words("system status --format json")))
+        Ok(words("system status --format json"))
     );
 }
 
 #[test]
-fn a_noun_alone_says_its_actions_unless_it_runs_whole() {
-    // Each says the noun's own help, opening with its path, never omni's.
-    for (line, title) in [
-        ("cells", "Usage:  omni cell "),
-        ("mycelium cell", "Usage:  omni mycelium cell "),
-        ("disk", "Usage:  omni disk "),
-        ("vita", "Usage:  omni vita "),
-    ] {
-        let said = answered(line);
+fn a_noun_run_whole_runs_its_command_alone() {
+    assert_eq!(answered("eero"), Ok(words("eero")));
+    assert_eq!(answered("radix eero"), Ok(words("eero")));
+}
+
+#[test]
+fn a_flag_before_a_bare_noun_is_refused_saying_no_value_back() {
+    for line in ["-n disk", "-wREASON disk", "--why=REASON disk"] {
+        let refused = helped(line);
+        assert_eq!(refused.exit, Exit::Usage, "{line}: {}", refused.stdout);
         assert!(
-            matches!(&said, Ok(Answer::Say(help)) if help.starts_with(title)),
-            "{line} alone didn't say its own help: {said:?}"
-        );
-    }
-    assert_eq!(answered("eero"), Ok(Answer::Run(words("eero"))));
-}
-
-#[test]
-fn a_part_alone_says_its_nouns() {
-    let Ok(Answer::Say(said)) = answered("radix") else {
-        panic!("radix alone said nothing");
-    };
-    assert!(
-        said.contains("eero") && said.contains("onepassword"),
-        "radix didn't list its nouns: {said}"
-    );
-}
-
-#[test]
-fn a_noun_with_no_list_or_show_says_its_actions() {
-    let Ok(Answer::Say(said)) = answered("flumen") else {
-        panic!("flumen alone said nothing");
-    };
-    assert!(
-        said.contains("span"),
-        "flumen didn't list its actions: {said}"
-    );
-}
-
-#[test]
-fn a_flag_that_would_seem_to_hold_before_a_bare_noun_is_refused() {
-    let refused = answered("-n disk");
-    assert!(
-        matches!(
-            &refused,
-            Err((Exit::Usage, said)) if said.contains("omni won't take -n before the action")
-        ),
-        "-n disk wasn't refused by omni: {refused:?}"
-    );
-}
-
-#[test]
-fn a_refused_flag_before_a_bare_noun_is_said_back_without_its_value() {
-    for line in ["-wREASON disk", "--why=REASON disk"] {
-        let refused = answered(line);
-        let by_name = |said: &str| said.contains("doesn't take -") && !said.contains("REASON");
-        assert!(
-            matches!(&refused, Err((Exit::Usage, said)) if by_name(said)),
-            "{line} wasn't refused by name alone: {refused:?}"
+            !refused.stderr.contains("REASON"),
+            "{line} said its value back: {}",
+            refused.stderr
         );
     }
 }
@@ -337,7 +362,7 @@ fn a_line_holding_a_word_that_isnt_text_says_none_back() {
 
 #[test]
 fn a_line_with_only_flags_omni_takes_still_says_the_word_it_refuses() {
-    let ending = helped("--json cell lst");
+    let ending = helped("--json session lst");
     assert!(
         ending.stderr.contains("lst"),
         "the mistyped word went unsaid: {}",

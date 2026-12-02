@@ -108,6 +108,30 @@ fn a_noun_runs_the_same_by_its_plural_or_through_its_part() {
 }
 
 #[test]
+fn a_renamed_noun_or_action_runs_the_same_by_its_old_word() {
+    for line in [
+        "session list",
+        "sessions list",
+        "mycelium session list",
+        "cell list",
+        "cells list",
+        "mycelium cell list",
+    ] {
+        assert_eq!(planned(line), runs("mycelium cells", "list"), "{line}");
+    }
+    assert_eq!(planned("vita call-load"), runs("call-under-load", "call-load"));
+    assert_eq!(planned("vita call"), runs("call-under-load", "call"));
+}
+
+#[test]
+fn the_networks_and_keys_are_radixs() {
+    assert_eq!(planned("radix lan show"), runs("net", "show"));
+    assert_eq!(planned("radix wifi sign-in"), runs("wifid-sign-in", "sign-in"));
+    assert_eq!(planned("radix key list"), runs("passwords keys", "list"));
+    assert_eq!(planned("solum lan show"), Plan::Kit);
+}
+
+#[test]
 fn a_noun_sharing_its_parts_name_takes_its_action_either_way() {
     assert_eq!(planned("vita memory"), runs("health memory", "memory"));
     assert_eq!(planned("vita vita memory"), runs("health memory", "memory"));

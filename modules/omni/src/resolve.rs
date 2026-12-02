@@ -1,6 +1,7 @@
 //! Where a line of omni's goes, read before the kit sees it: to the kit,
-//! which answers omni's own help, version and refusals and runs a bare
-//! part or noun, or straight to the command an action routes to, which
+//! which answers omni's own help, version and refusals, a part or noun
+//! typed bare with its help, and `omni status`, or straight to the
+//! command an action or a noun run whole routes to, which
 //! omni becomes with every word after the action, its flags included
 //! (docs/commands.md, One Command). The kit can't make that split
 //! itself, since it reads `--format` after a word that hands words on
@@ -145,8 +146,8 @@ fn flag_name(flag: &str) -> String {
 
 /// Whether the kit may say back the words of a line it reads: not when the
 /// line holds a flag omni won't pass on, whose value may be joined to it
-/// (`-wREASON`), since the kit's refusal of a mistyped word names the
-/// flag before it whole.
+/// (`-wREASON`), since the kit's refusal of a mistyped word says the line
+/// back put right, each flag in it whole.
 pub fn says_words(args: &[String]) -> bool {
     args.iter()
         .take_while(|word| *word != "--")

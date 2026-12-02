@@ -23,23 +23,35 @@ pub struct Part {
 }
 
 /// A thing a command acts on. One that runs a whole command, as eero,
-/// hands it every word after its name; any other takes an action.
+/// hands it every word after its name; any other takes an action. `was`
+/// holds the words it went by before, still answered but never listed,
+/// so a line typed before the rename keeps working; `unsaid` marks one
+/// given words that may be private, which a refusal never says back.
 #[derive(Debug)]
 pub struct Noun {
     pub name: String,
     pub plural: Option<String>,
+    pub was: Vec<String>,
+    pub unsaid: bool,
     pub about: String,
     pub whole: Option<Vec<String>>,
     pub actions: Vec<Action>,
 }
 
-/// What a noun's action runs: a program and the words it starts with.
+/// What a noun's action runs: a program and the words it starts with,
+/// and the words it went by before, as a noun's are.
 #[derive(Debug)]
 pub struct Action {
     pub name: String,
+    pub was: Vec<String>,
     pub runs: Vec<String>,
     pub about: String,
 }
+
+/// The words omni and its kit answer at its root, which no part or noun
+/// may take, since typed alone it would never be reached: `completion`
+/// is the kit's, kept before the kit answers it so no noun takes it first.
+const OWN: [&str; 3] = ["status", "help", "completion"];
 
 impl Table {
     /// Reads a table from its JSON, refusing one whose words clash.
@@ -66,18 +78,22 @@ impl Table {
         self.parts.iter().find(|part| part.name == word)
     }
 
-    /// The noun a word names, by its name or its plural, in any part.
+    /// The noun a word names, by any word it answers to, in any part.
     pub fn noun(&self, word: &str) -> Option<&Noun> {
         self.parts.iter().find_map(|part| part.noun(word))
     }
 
-    /// Refuses a noun two parts hold, since typing it alone would reach
-    /// only one; a noun named as another part is, which typing alone
-    /// would never reach; an action a noun holds twice; and, under a part
-    /// that shares a noun's name, a noun its own noun's action would hide.
+    /// Refuses a part or noun taking a word omni answers itself; a noun
+    /// two parts hold, since typing it alone would reach only one; a noun
+    /// named as another part is, which typing alone would never reach; an
+    /// action a noun holds twice; and, under a part that shares a noun's
+    /// name, a noun its own noun's action would hide.
     fn clashes(&self) -> Result<(), String> {
         let mut seen: Vec<(&str, &str)> = Vec::new();
         for part in &self.parts {
+            if OWN.contains(&part.name.as_str()) {
+                return Err(format!("{} is omni's own word, so no part may take it", part.name));
+            }
             if self
                 .parts
                 .iter()
@@ -88,11 +104,14 @@ impl Table {
                 return Err(format!("the part {} is in the table twice", part.name));
             }
             for noun in &part.nouns {
-                for word in std::iter::once(&noun.name).chain(&noun.plural) {
-                    if *word != part.name && self.part(word).is_some() {
+                for word in noun.words() {
+                    if OWN.contains(&word) {
+                        return Err(format!("{word} is omni's own word, so no noun may take it"));
+                    }
+                    if word != part.name && self.part(word).is_some() {
                         return Err(format!("{word} is a noun of {} and a part", part.name));
                     }
-                    match seen.iter().find(|(had, _)| *had == word.as_str()) {
+                    match seen.iter().find(|(had, _)| *had == word) {
                         Some((_, other)) if *other == part.name => {
                             return Err(format!("{word} names two nouns of {other}"));
                         }
@@ -107,26 +126,25 @@ impl Table {
                     seen.push((word, &part.name));
                 }
                 for action in &noun.actions {
-                    if noun
-                        .actions
-                        .iter()
-                        .filter(|other| other.name == action.name)
-                        .count()
-                        > 1
-                    {
-                        return Err(format!(
-                            "{} has the action {} twice",
-                            noun.name, action.name
-                        ));
+                    for word in action.words() {
+                        if noun
+                            .actions
+                            .iter()
+                            .filter(|other| other.words().any(|had| had == word))
+                            .count()
+                            > 1
+                        {
+                            return Err(format!("{} has the action {word} twice", noun.name));
+                        }
                     }
                 }
             }
             if let Some(own) = part.noun(&part.name) {
-                for action in &own.actions {
-                    if part.noun(&action.name).is_some() {
+                for word in own.actions.iter().flat_map(Action::words) {
+                    if part.noun(word).is_some() {
                         return Err(format!(
-                            "{} {} is both {}'s action and a noun of the part",
-                            part.name, action.name, own.name
+                            "{} {word} is both {}'s action and a noun of the part",
+                            part.name, own.name
                         ));
                     }
                 }
@@ -137,18 +155,36 @@ impl Table {
 }
 
 impl Part {
-    /// The noun of this part a word names, by its name or its plural.
+    /// The noun of this part a word names, by any word it answers to.
     pub fn noun(&self, word: &str) -> Option<&Noun> {
         self.nouns
             .iter()
-            .find(|noun| noun.name == word || noun.plural.as_deref() == Some(word))
+            .find(|noun| noun.words().any(|had| had == word))
     }
 }
 
 impl Noun {
-    /// The action of this noun a word names.
+    /// The action of this noun a word names, by its name or a word it
+    /// went by before.
     pub fn action(&self, word: &str) -> Option<&Action> {
-        self.actions.iter().find(|action| action.name == word)
+        self.actions
+            .iter()
+            .find(|action| action.words().any(|had| had == word))
+    }
+
+    /// Every word it answers to: its name, its plural and what it was.
+    pub fn words(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(&self.name)
+            .chain(&self.plural)
+            .chain(&self.was)
+            .map(String::as_str)
+    }
+}
+
+impl Action {
+    /// Every word it answers to: its name and what it was.
+    pub fn words(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(&self.name).chain(&self.was).map(String::as_str)
     }
 }
 
@@ -187,10 +223,17 @@ fn noun(value: &Value, part: &str) -> Result<Noun, String> {
         Value::Null => None,
         _ => Some(text(value, "plural", &name)?),
     };
+    let unsaid = match &value["unsaid"] {
+        Value::Null => false,
+        Value::Bool(unsaid) => *unsaid,
+        _ => return Err(format!("{name}'s unsaid is neither true nor false")),
+    };
     Ok(Noun {
         about: text(value, "about", &name)?,
+        was: was(value, &name)?,
         name,
         plural,
+        unsaid,
         whole,
         actions,
     })
@@ -202,8 +245,19 @@ fn action(value: &Value, noun: &str) -> Result<Action, String> {
     Ok(Action {
         runs: runs(&value["runs"], &whose)?,
         about: text(value, "about", &whose)?,
+        was: was(value, &whose)?,
         name,
     })
+}
+
+/// The words a noun or action went by before, none empty; none at all
+/// where it has kept its name.
+fn was(value: &Value, whose: &str) -> Result<Vec<String>, String> {
+    match &value["was"] {
+        Value::Null => Ok(Vec::new()),
+        _ => runs(&value["was"], whose)
+            .map_err(|_| format!("{whose}'s was holds an empty word or none")),
+    }
 }
 
 fn text(value: &Value, key: &str, whose: &str) -> Result<String, String> {
