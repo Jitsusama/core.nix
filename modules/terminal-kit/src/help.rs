@@ -1,22 +1,36 @@
-//! A command's help, declared once and set two ways: as text in the
-//! levels, examples first, its groups under labels and every name in one
-//! column; and as JSON, `help/1`, the same declaration for the
-//! `commands-agree` check to read (docs/commands.md, Help). The shared
-//! flags are added to every command's options, so none forgets one. A
-//! subcommand declared with `subcommand` has a help of its own, which the kit
-//! finds and answers (tree.rs).
+//! A command's help, declared once and set two ways: as text in docker's
+//! layout, the line to type first, then what it's for, what's under it,
+//! its examples and its options, each under a heading; and as JSON,
+//! `help/1`, the same declaration for the `commands-agree` check to read
+//! (docs/commands.md, Help at Every Level). The options every command
+//! takes are added to each, so none forgets one, and listed apart from
+//! its own. A subcommand declared with `subcommand` has a help of its own,
+//! which the kit finds and answers (tree.rs).
+//!
+//! Long because its cases hold whole helps as text, line for line, which
+//! is the only way a layout is proven.
 
 use serde_json::{Value, json};
 
 use crate::failure::Exit;
 use crate::ink::Pen;
-use crate::layout::{self, GAP, ITEMS, Room};
+use crate::layout::{self, GAP, Room};
 
 /// A name and what it's for: an example's command, a subcommand, a flag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub name: String,
     pub words: String,
+}
+
+/// What a command or one of its levels does typed bare.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bare {
+    /// It does its own work, as a leaf or a collection that lists.
+    Acts,
+    /// It answers its help and starts nothing: it's a group, and only
+    /// what's under it acts (docs/commands.md, Only a Leaf Acts).
+    Helps,
 }
 
 /// A command's help, as it declares it.
@@ -34,6 +48,9 @@ pub struct Help {
     /// The words it takes before any subcommand of its own, as `<name>`,
     /// each optional; one ending `...` takes every word left.
     pub arguments: Vec<Entry>,
+    /// The arguments that are words typed as they stand, by name, which
+    /// a usage line leaves in small letters (`Help::word`).
+    pub stands: Vec<String>,
     /// Its subcommands that have a help of their own, in the order its
     /// help lists them.
     pub subs: Vec<Help>,
@@ -58,14 +75,33 @@ pub struct Help {
     /// runs, the words past which even `--help` is that program's
     /// (`handing.rs`).
     pub hands_on: Option<Vec<String>>,
+    /// What it does typed bare: a group answers its help.
+    pub bare: Bare,
+    /// The heading its parent's help lists it under, in place of Commands
+    /// or Groups, where the parent holds too many for one run.
+    pub heading: Option<String>,
+    /// What follows its name on its usage line, where what the kit works
+    /// out from its arguments and subcommands isn't the line to type.
+    pub usage: Option<String>,
+    /// The command it's a level of, where it's shown as one
+    /// (`Walked::shown`): the options every command takes are listed in
+    /// that command's own help, and a level's names where they are.
+    pub whole: Option<String>,
 }
 
 /// The widest a name's column grows before a long name's words go on the
 /// line under it, so one long flag doesn't push every other's words right.
 const NAMES: usize = 30;
 
-/// The inset of a group's entries under its label.
+/// The inset of a section's entries under its heading.
 const INSET: usize = 2;
+
+/// How far a flag with no short form sits in from one that has, so the
+/// long names line up, as docker's and git's do.
+const SHORT: usize = 4;
+
+/// What opens the usage line, and the line's inset where it wraps.
+const USAGE: &str = "Usage:  ";
 
 /// The fewest cells an entry's words are set in beside its name; fewer,
 /// and they go under it.
@@ -91,6 +127,7 @@ impl Help {
             forms: Vec::new(),
             exits: Vec::new(),
             arguments: Vec::new(),
+            stands: Vec::new(),
             subs: Vec::new(),
             aliases: Vec::new(),
             listed: true,
@@ -98,7 +135,42 @@ impl Help {
             ends_done: true,
             says_words: true,
             hands_on: None,
+            bare: Bare::Acts,
+            heading: None,
+            usage: None,
+            whole: None,
         }
+    }
+
+    /// The same, as a group: only the commands under it act, so typed
+    /// bare it answers its help on stdout, ends done and starts nothing.
+    /// Its parent's help lists it under Groups.
+    #[must_use]
+    pub fn group(mut self) -> Self {
+        self.bare = Bare::Helps;
+        self
+    }
+
+    /// Whether it's a group: typed bare it answers its help.
+    #[must_use]
+    pub fn is_group(&self) -> bool {
+        self.bare == Bare::Helps
+    }
+
+    /// The same, listed in its parent's help under a heading of its own,
+    /// as `The fleet`, beside every other subcommand given that heading.
+    #[must_use]
+    pub fn heading(mut self, heading: &str) -> Self {
+        self.heading = Some(heading.to_owned());
+        self
+    }
+
+    /// The same, with the words after its name on its usage line said
+    /// outright, as `[OPTIONS] GROUP COMMAND`.
+    #[must_use]
+    pub fn usage(mut self, words: &str) -> Self {
+        self.usage = Some(words.to_owned());
+        self
     }
 
     /// The same, handing every word after its name on to the program it
@@ -134,6 +206,26 @@ impl Help {
     pub fn argument(mut self, name: &str, words: &str) -> Self {
         self.arguments.push(entry(name, words));
         self
+    }
+
+    /// The same, taking a word typed as it stands where a name would go,
+    /// as `[changes]` after a repository's name: an argument its usage
+    /// line and its help leave in small letters, since capitals there
+    /// would say it's his to fill in. A word that takes no brackets, as
+    /// `on|off`, is left alone as an `argument` already.
+    #[must_use]
+    pub fn word(mut self, name: &str, words: &str) -> Self {
+        self.stands.push(name.to_owned());
+        self.argument(name, words)
+    }
+
+    /// An argument's name as a usage line types it.
+    fn shown(&self, name: &str) -> String {
+        if self.stands.iter().any(|stands| stands == name) {
+            name.to_owned()
+        } else {
+            filled(name)
+        }
     }
 
     /// The same, with a subcommand that has a help of its own, named by
@@ -249,26 +341,114 @@ impl Help {
             .collect()
     }
 
-    /// Its options and the shared flags every command takes.
-    pub fn every_option(&self) -> Vec<Entry> {
+    /// The options every command takes, in words that say what each does.
+    pub fn shared_options(&self) -> Vec<Entry> {
         let forms: Vec<&str> = ["text", "json", "jsonl"]
             .into_iter()
             .chain(self.forms.iter().map(String::as_str))
             .collect();
+        vec![
+            entry("--json", "Print JSON instead of text"),
+            entry(
+                "--format FORMAT",
+                &format!("Print as {} (default text)", crate::flags::or(&forms)),
+            ),
+            entry(
+                "--color WHEN",
+                "Colour the output: auto, always or never (default auto)",
+            ),
+            entry("-h, --help", "Show help"),
+            entry("--version", "Show the version"),
+        ]
+    }
+
+    /// Its options and the ones every command takes.
+    pub fn every_option(&self) -> Vec<Entry> {
         let mut options = self.options.clone();
-        options.extend([
-            entry(
-                &format!("--format {}", forms.join("|")),
-                "the answer's form; --json is json",
-            ),
-            entry(
-                "--color never|always|auto",
-                "whether to ink; NO_COLOR and FORCE_COLOR too",
-            ),
-            entry("-h, --help", "this"),
-            entry("--version", "its version"),
-        ]);
+        options.extend(self.shared_options());
         options
+    }
+
+    /// Its name as a usage line types it: each word, and each name the
+    /// way down to it needs in capitals, as `eero nodes NAME devices`.
+    fn path(&self) -> String {
+        let words: Vec<String> = self.name.split(' ').map(filled).collect();
+        words.join(" ")
+    }
+
+    /// Whether its help lists anything under it.
+    fn has_children(&self) -> bool {
+        !self.commands.is_empty() || self.subs.iter().any(|sub| sub.listed)
+    }
+
+    /// The line to type, in POSIX's notation: its name, `[OPTIONS]` where
+    /// it takes any of its own or is the command itself, each argument in
+    /// capitals, and `COMMAND` where something is under it, in brackets
+    /// unless it's a group, since only a group needs one.
+    pub fn usage_line(&self) -> String {
+        let name = self.path();
+        if let Some(tail) = &self.usage {
+            return format!("{name} {tail}");
+        }
+        let mut words = vec![name];
+        if self.whole.is_none() || !self.options.is_empty() {
+            words.push("[OPTIONS]".to_owned());
+        }
+        words.extend(
+            self.arguments
+                .iter()
+                .map(|argument| self.shown(&argument.name)),
+        );
+        if self.has_children() {
+            let command = if self.is_group() {
+                "COMMAND"
+            } else {
+                "[COMMAND]"
+            };
+            words.push(command.to_owned());
+        }
+        words.join(" ")
+    }
+
+    /// What's under it as its help lists it: the commands, then the
+    /// groups, then each heading a subcommand names, in the order met.
+    fn sections(&self) -> Vec<(String, Vec<Entry>)> {
+        let mut sections = vec![
+            ("Commands".to_owned(), self.commands.clone()),
+            ("Groups".to_owned(), Vec::new()),
+        ];
+        for sub in self.subs.iter().filter(|sub| sub.listed) {
+            let name = match sub.aliases.first() {
+                Some(alias) => format!("{} (or {alias})", sub.name),
+                None => sub.name.clone(),
+            };
+            let heading = match &sub.heading {
+                Some(heading) => heading.as_str(),
+                None if sub.is_group() => "Groups",
+                None => "Commands",
+            };
+            let listed = entry(&name, &sub.about);
+            match sections.iter_mut().find(|(had, _)| had == heading) {
+                Some((_, entries)) => entries.push(listed),
+                None => sections.push((heading.to_owned(), vec![listed])),
+            }
+        }
+        sections
+    }
+
+    /// The last line, naming the next help to run: a command's under it,
+    /// or, for a level with nothing under it, the whole command's, where
+    /// the options every command takes are listed.
+    fn closing(&self) -> Option<String> {
+        if self.has_children() {
+            let path = self.path();
+            return Some(format!(
+                "Run '{path} COMMAND --help' for more on a command."
+            ));
+        }
+        self.whole
+            .as_ref()
+            .map(|whole| format!("Run '{whole} --help' for the options every command takes."))
     }
 
     /// Every code it exits with: 0 and 64, which every command has, and
@@ -290,94 +470,69 @@ impl Help {
         exits
     }
 
-    /// Its first line: the name as the title, what it's for in muted.
+    /// Its first line: `Usage:`, muted, then the line to type, its words
+    /// past the room hung under its first.
     fn head(&self, pen: &Pen, measure: usize) -> String {
-        let lead = layout::width(&self.name) + GAP;
-        let about = layout::hung(&self.about, lead, Room::Cells(measure));
-        let about: Vec<String> = about
+        let lead = layout::width(USAGE);
+        let usage = layout::hung(&self.usage_line(), lead, Room::Cells(measure));
+        let usage: Vec<String> = usage
             .split('\n')
             .map(|line| {
                 let words = line.trim_start();
                 let pad = &line[..line.len() - words.len()];
-                format!("{pad}{}", pen.role("muted", words))
+                format!("{pad}{}", pen.role("text", words))
             })
             .collect();
-        format!("{}  {}", pen.title(&self.name), about.join("\n"))
+        format!("{}{}", pen.role("muted", USAGE), usage.join("\n"))
     }
 
     /// As a person reads it: set at the reading measure, whatever the
-    /// room.
+    /// room, in the order docker's is. The codes it exits with are a
+    /// script's to read, so they're in `json` alone.
     pub fn text(&self, pen: &Pen, room: Room) -> String {
         let measure = room.measure();
-        let options = self.every_option();
-        let commands = self.every_command();
-        let groups: [(&str, &[Entry]); 4] = [
-            ("Examples", &self.examples),
-            ("Arguments", &self.arguments),
-            ("Commands", &commands),
-            ("Options", &options),
-        ];
-        let column = groups
+        let about: Vec<String> = layout::wrapped(&sentence(&self.about), measure)
             .iter()
-            .flat_map(|(_, entries)| entries.iter())
-            .map(|entry| layout::width(&entry.name))
-            .filter(|width| *width <= NAMES)
-            .max()
-            .unwrap_or(0)
-            + GAP;
-        let mut blocks = vec![vec![self.head(pen, measure)]];
-        for (label, entries) in groups {
-            if entries.is_empty() {
-                continue;
-            }
-            let mut block = vec![pen.label(label)];
-            block.extend(
-                entries
-                    .iter()
-                    .flat_map(|entry| entered(entry, column, measure, pen)),
-            );
-            blocks.push(block);
-        }
-        let exits: Vec<String> = self
-            .every_exit()
-            .iter()
-            .map(|(exit, words)| format!("{} {words}", exit.code()))
-            .chain(self.passes.iter().map(|words| format!("N {words}")))
+            .map(|line| pen.role("text", line))
             .collect();
-        let mut block = vec![pen.label("Exit")];
-        block.extend(
-            layout::wrapped(&exits.join(ITEMS), measure.saturating_sub(INSET))
-                .iter()
-                .map(|line| format!("{}{}", " ".repeat(INSET), pen.role("muted", line))),
-        );
-        blocks.push(block);
+        let arguments: Vec<Entry> = self
+            .arguments
+            .iter()
+            .map(|argument| entry(&self.shown(&argument.name), &argument.words))
+            .collect();
+        let mut blocks = vec![vec![self.head(pen, measure)], about];
+        blocks.push(section("Arguments", &arguments, &[], measure, pen));
+        for (heading, entries) in self.sections() {
+            blocks.push(section(&heading, &entries, &[], measure, pen));
+        }
+        blocks.push(section("Examples", &self.examples, &[], measure, pen));
+        // The command's own options and the ones every command takes are
+        // one list under two headings, so they share a column.
+        let shared = if self.whole.is_none() {
+            self.shared_options()
+        } else {
+            Vec::new()
+        };
+        blocks.push(section("Options", &self.options, &shared, measure, pen));
+        blocks.push(section(
+            "Global Options",
+            &shared,
+            &self.options,
+            measure,
+            pen,
+        ));
+        if let Some(closing) = self.closing() {
+            let lines = layout::wrapped(&closing, measure);
+            blocks.push(lines.iter().map(|line| pen.role("muted", line)).collect());
+        }
         layout::joined(blocks)
     }
 
-    /// What a bare command shows where it has no state to: the first
-    /// line, the examples, and where the rest is.
+    /// What a bare command shows where it has no state to: its help,
+    /// whole, as a group's bare run answers (docs/commands.md, Only a Leaf
+    /// Acts). It was a shorter page of its own before that rule.
     pub fn brief(&self, pen: &Pen, room: Room) -> String {
-        let column = self
-            .examples
-            .iter()
-            .map(|entry| layout::width(&entry.name))
-            .max()
-            .unwrap_or(0)
-            + GAP;
-        let mut blocks = vec![vec![self.head(pen, room.measure())]];
-        if !self.examples.is_empty() {
-            let mut block = vec![pen.label("Examples")];
-            block.extend(
-                self.examples
-                    .iter()
-                    .flat_map(|entry| entered(entry, column, room.measure(), pen)),
-            );
-            blocks.push(block);
-        }
-        blocks.push(vec![
-            pen.voice(&format!("{} --help says everything", self.name)),
-        ]);
-        layout::joined(blocks)
+        self.text(pen, room)
     }
 
     /// As the check reads it.
@@ -401,6 +556,8 @@ impl Help {
         let mut value = json!({
             "schema": "help/1",
             "name": self.name,
+            "usage": self.usage_line(),
+            "group": self.is_group(),
             "about": self.about,
             "examples": entries(&self.examples),
             "arguments": entries(&self.arguments),
@@ -418,13 +575,84 @@ impl Help {
     }
 }
 
-/// One entry's lines: its name, then its words in muted at the column,
-/// wrapped under themselves; a name past the column puts its words on
-/// the line under it. Where the column would leave the words fewer than
-/// `FEWEST_WORDS` cells, as in a narrow terminal, every entry's words go
-/// under its name, two cells in, rather than down a sliver beside it.
-fn entered(entry: &Entry, column: usize, measure: usize, pen: &Pen) -> Vec<String> {
-    let inset = " ".repeat(INSET);
+/// A word of a usage line as POSIX writes one to fill in: `<name>` as
+/// `NAME` and `[words]...` as `[WORDS]...`. A word typed as it stands,
+/// as `on|off` or a subcommand's name, is left alone.
+fn filled(word: &str) -> String {
+    if word.starts_with('<') || word.starts_with('[') {
+        word.replace(['<', '>'], "").to_uppercase()
+    } else {
+        word.to_owned()
+    }
+}
+
+/// Words opening with a capital, as a sentence does, where they open with
+/// a small letter; a flag or a figure opening them is left alone.
+fn sentence(words: &str) -> String {
+    let mut letters = words.chars();
+    match letters.next() {
+        Some(first) if first.is_lowercase() => first.to_uppercase().chain(letters).collect(),
+        _ => words.to_owned(),
+    }
+}
+
+/// Whether an option's name opens with a short form, as `-h, --help`.
+fn has_short(name: &str) -> bool {
+    name.starts_with('-') && !name.starts_with("--")
+}
+
+/// One section's lines: its heading, muted, then each entry in a column
+/// of the section's own, or one it shares with the section `beside` it.
+/// Where any flag in either has a short form, those without sit in under
+/// it, so every long name starts in one place.
+fn section(
+    heading: &str,
+    entries: &[Entry],
+    beside: &[Entry],
+    measure: usize,
+    pen: &Pen,
+) -> Vec<String> {
+    if entries.is_empty() {
+        return Vec::new();
+    }
+    let shorts = entries
+        .iter()
+        .chain(beside)
+        .any(|entry| has_short(&entry.name));
+    let lead = |entry: &Entry| {
+        if shorts && entry.name.starts_with("--") {
+            SHORT
+        } else {
+            0
+        }
+    };
+    let column = entries
+        .iter()
+        .chain(beside)
+        .map(|entry| lead(entry) + layout::width(&entry.name))
+        .filter(|width| *width <= NAMES)
+        .max()
+        .unwrap_or(0)
+        + GAP;
+    let mut block = vec![pen.role("muted", &format!("{heading}:"))];
+    block.extend(entries.iter().flat_map(|entry| {
+        let said = Entry {
+            name: entry.name.clone(),
+            words: sentence(&entry.words),
+        };
+        entered(&said, lead(entry), column, measure, pen)
+    }));
+    block
+}
+
+/// One entry's lines: its name, `lead` cells in from the section's inset,
+/// then its words in muted at the column, wrapped under themselves; a
+/// name past the column puts its words on the line under it. Where the
+/// column would leave the words fewer than `FEWEST_WORDS` cells, as in a
+/// narrow terminal, every entry's words go under its name, two cells in,
+/// rather than down a sliver beside it.
+fn entered(entry: &Entry, lead: usize, column: usize, measure: usize, pen: &Pen) -> Vec<String> {
+    let inset = " ".repeat(INSET + lead);
     let column = if measure.saturating_sub(INSET + column) < FEWEST_WORDS {
         GAP
     } else {
@@ -432,7 +660,7 @@ fn entered(entry: &Entry, column: usize, measure: usize, pen: &Pen) -> Vec<Strin
     };
     let at = INSET + column;
     let words = layout::wrapped(&entry.words, measure.saturating_sub(at).max(1));
-    let name_width = layout::width(&entry.name);
+    let name_width = lead + layout::width(&entry.name);
     let under = " ".repeat(at);
     let mut lines = Vec::new();
     let mut words = words.iter().filter(|line| !line.is_empty());
@@ -446,10 +674,12 @@ fn entered(entry: &Entry, column: usize, measure: usize, pen: &Pen) -> Vec<Strin
     } else {
         // A name too long for a line of its own wraps at its words, each
         // further line under its first, as an example's command does.
-        let named = layout::wrapped(&entry.name, measure.saturating_sub(INSET).max(1));
+        let room = measure.saturating_sub(INSET + lead).max(1);
+        let named = layout::wrapped(&entry.name, room);
         lines.extend(named.iter().enumerate().map(|(at, line)| {
-            let lead = if at == 0 { INSET } else { INSET + GAP };
-            format!("{}{}", " ".repeat(lead), pen.role("text", line))
+            let hung = if at == 0 { 0 } else { GAP };
+            let pad = " ".repeat(INSET + lead + hung);
+            format!("{pad}{}", pen.role("text", line))
         }));
     }
     lines.extend(words.map(|line| format!("{under}{}", pen.role("muted", line))));
@@ -477,42 +707,189 @@ mod tests {
         .exit(Exit::Unavailable, "the desktop isn't answering")
     }
 
+    /// A help's text, from its lines.
+    fn lines(lines: &[&str]) -> String {
+        format!("{}\n", lines.join("\n"))
+    }
+
     #[test]
-    fn help_reads_examples_first_every_name_in_one_column() {
+    fn help_opens_with_the_line_to_type_and_sets_each_section_in_its_own_column() {
         assert_eq!(
             launcher().text(&Pen::plain(), Room::Cells(100)),
-            "launcher  any place, row or drawer the launcher holds, in a terminal\n\
-             \n\
-             EXAMPLES\n  \
-             launcher show machine disk  the disk's row and what it holds\n  \
-             launcher show --drawers     home, with every row's drawer\n\
-             \n\
-             COMMANDS\n  \
-             show                        a place or a row, as the launcher shows it\n  \
-             do                          what a row does on Return\n\
-             \n\
-             OPTIONS\n  \
-             --yes                       do an act that asks first, unasked\n  \
-             --format text|json|jsonl    the answer's form; --json is json\n  \
-             --color never|always|auto   whether to ink; NO_COLOR and FORCE_COLOR too\n  \
-             -h, --help                  this\n  \
-             --version                   its version\n\
-             \n\
-             EXIT\n  \
-             0 done \u{b7} 64 asked wrongly \u{b7} 66 no such row \u{b7} 69 the desktop isn't answering\n"
+            lines(&[
+                "Usage:  launcher [OPTIONS] [COMMAND]",
+                "",
+                "Any place, row or drawer the launcher holds, in a terminal",
+                "",
+                "Commands:",
+                "  show  A place or a row, as the launcher shows it",
+                "  do    What a row does on Return",
+                "",
+                "Examples:",
+                "  launcher show machine disk  The disk's row and what it holds",
+                "  launcher show --drawers     Home, with every row's drawer",
+                "",
+                "Options:",
+                "      --yes            Do an act that asks first, unasked",
+                "",
+                "Global Options:",
+                "      --json           Print JSON instead of text",
+                "      --format FORMAT  Print as text, json or jsonl (default text)",
+                "      --color WHEN     Colour the output: auto, always or never (default auto)",
+                "  -h, --help           Show help",
+                "      --version        Show the version",
+                "",
+                "Run 'launcher COMMAND --help' for more on a command.",
+            ])
+        );
+    }
+
+    fn fleet() -> Help {
+        Help::new("omni", "one command for everything")
+            .subcommand(Help::new("status", "is anything wrong"))
+            .subcommand(
+                Help::new("solum", "machines: the fleet and this one")
+                    .group()
+                    .subcommand(
+                        Help::new("machine", "the machines your agents run on")
+                            .group()
+                            .heading("The fleet")
+                            .subcommand(
+                                Help::new("list", "list the machines that are up")
+                                    .option("--all", "stopped machines too"),
+                            ),
+                    )
+                    .subcommand(
+                        Help::new("disk", "disk space")
+                            .group()
+                            .heading("This machine"),
+                    )
+                    .subcommand(
+                        Help::new("file", "files on another machine")
+                            .group()
+                            .heading("The fleet"),
+                    ),
+            )
+            .group()
+    }
+
+    fn shown(help: &Help, line: &str) -> String {
+        let words: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+        crate::tree::walk(help, &words)
+            .expect("the words name a level")
+            .shown()
+            .text(&Pen::plain(), Room::Cells(80))
+    }
+
+    #[test]
+    fn a_groups_help_lists_commands_apart_from_groups() {
+        let text = fleet().text(&Pen::plain(), Room::Cells(80));
+        assert!(
+            text.starts_with(&lines(&[
+                "Usage:  omni [OPTIONS] COMMAND",
+                "",
+                "One command for everything",
+                "",
+                "Commands:",
+                "  status  Is anything wrong",
+                "",
+                "Groups:",
+                "  solum  Machines: the fleet and this one",
+                "",
+                "Global Options:",
+            ])),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_level_lists_what_is_under_it_by_the_headings_they_name() {
+        assert_eq!(
+            shown(&fleet(), "solum"),
+            lines(&[
+                "Usage:  omni solum COMMAND",
+                "",
+                "Machines: the fleet and this one",
+                "",
+                "The fleet:",
+                "  machine  The machines your agents run on",
+                "  file     Files on another machine",
+                "",
+                "This machine:",
+                "  disk  Disk space",
+                "",
+                "Run 'omni solum COMMAND --help' for more on a command.",
+            ]),
+            "a level under the command listed the options every command takes, or lost a heading"
+        );
+    }
+
+    #[test]
+    fn a_leafs_help_says_where_the_options_every_command_takes_are() {
+        assert_eq!(
+            shown(&fleet(), "solum machine list"),
+            lines(&[
+                "Usage:  omni solum machine list [OPTIONS]",
+                "",
+                "List the machines that are up",
+                "",
+                "Options:",
+                "  --all  Stopped machines too",
+                "",
+                "Run 'omni --help' for the options every command takes.",
+            ])
+        );
+    }
+
+    #[test]
+    fn a_usage_line_fills_each_name_in_capitals() {
+        let help = Help::new("eero", "the home network").subcommand(
+            Help::new("nodes", "every node, or one")
+                .argument("<name>", "a node's location")
+                .subcommand(Help::new("sqm", "calls and games first").argument("on|off", "which"))
+                .subcommand(Help::new("run", "runs it").argument("[words]...", "what to run")),
+        );
+        let usage = |line: &str| {
+            let text = shown(&help, line);
+            text.lines().next().unwrap_or_default().to_owned()
+        };
+        assert_eq!(usage("nodes"), "Usage:  eero nodes NAME [COMMAND]");
+        assert_eq!(
+            usage("nodes Study sqm"),
+            "Usage:  eero nodes NAME sqm on|off"
+        );
+        assert_eq!(
+            usage("nodes Study run"),
+            "Usage:  eero nodes NAME run [WORDS]..."
+        );
+        let said = Help::new("omni", "one command").usage("[OPTIONS] GROUP COMMAND");
+        assert_eq!(said.usage_line(), "omni [OPTIONS] GROUP COMMAND");
+        // A word in brackets that's typed as it stands isn't his to fill
+        // in, so capitals would send him looking for what to put there.
+        let stands = Help::new("repos", "every repository")
+            .argument("[<name>]", "a repository")
+            .word("[changes]", "its open changes");
+        assert_eq!(stands.usage_line(), "repos [OPTIONS] [NAME] [changes]");
+        let text = stands.text(&Pen::plain(), Room::Cells(80));
+        assert!(
+            text.contains("\n  [changes]") && !text.contains("CHANGES"),
+            "a word typed as it stands was listed in capitals:\n{text}"
         );
     }
 
     #[test]
     fn words_too_long_for_the_measure_wrap_under_themselves() {
-        let help = Help::new("x", "y").command("go", "one two three four five six");
-        let text = help.text(&Pen::plain(), Room::Cells(54));
+        let help = Help::new("x", "y").command(
+            "go",
+            "one two three four five six seven eight nine ten eleven twelve",
+        );
+        let text = help.text(&Pen::plain(), Room::Cells(40));
         assert!(
-            text.contains("  go                         one two three four\n"),
+            text.contains("  go  One two three four five six seven\n"),
             "{text}"
         );
         assert!(
-            text.contains("\n                             five six\n"),
+            text.contains("\n      eight nine ten eleven twelve\n"),
             "{text}"
         );
     }
@@ -527,36 +904,20 @@ mod tests {
             .command("go", "one two three four five six");
         let text = help.text(&Pen::plain(), Room::Cells(30));
         assert!(
-            text.starts_with(
-                "launcher  any place, row or\n          drawer the\n          launcher holds\n"
-            ),
-            "{text}"
+            text.starts_with("Usage:  launcher [OPTIONS]\n        [COMMAND]\n"),
+            "the usage line's words didn't hang under its first: {text}"
         );
         assert!(
             text.contains(
-                "\n  launcher show machine\n    disk --drawers\n    the disk and its drawers\n"
+                "\n  launcher show machine\n    disk --drawers\n    The disk and its drawers\n"
             ),
             "{text}"
         );
         assert!(
-            text.contains("\n  go\n    one two three four\n    five six\n"),
+            text.contains("\n      --json\n    Print JSON instead of text\n"),
             "{text}"
         );
         assert!(text.lines().all(|line| layout::width(line) <= 30), "{text}");
-    }
-
-    #[test]
-    fn a_bare_command_shows_its_examples_and_where_the_rest_is() {
-        assert_eq!(
-            launcher().brief(&Pen::plain(), Room::Cells(100)),
-            "launcher  any place, row or drawer the launcher holds, in a terminal\n\
-             \n\
-             EXAMPLES\n  \
-             launcher show machine disk  the disk's row and what it holds\n  \
-             launcher show --drawers     home, with every row's drawer\n\
-             \n\
-             launcher --help says everything\n"
-        );
     }
 
     #[test]
@@ -573,11 +934,27 @@ mod tests {
             .iter()
             .filter_map(|option| option["name"].as_str())
             .collect();
-        assert!(
-            options.contains(&"--format text|json|jsonl|markdown"),
-            "{options:?}"
+        assert_eq!(
+            options,
+            [
+                "--yes",
+                "--json",
+                "--format FORMAT",
+                "--color WHEN",
+                "-h, --help",
+                "--version"
+            ],
+            "its own options weren't first, or one every command takes was missing"
         );
-        assert!(options.contains(&"-h, --help"), "{options:?}");
+        assert_eq!(
+            value["options"][2]["words"],
+            "Print as text, json, jsonl or markdown (default text)"
+        );
+        assert_eq!(
+            (value["usage"].as_str(), value["group"].as_bool()),
+            (Some("launcher [OPTIONS] [COMMAND]"), Some(false)),
+            "the line to type, or whether it's a group, wasn't said"
+        );
         let codes: Vec<u64> = value["exits"]
             .as_array()
             .expect("exits are a list")
@@ -589,12 +966,12 @@ mod tests {
     }
 
     #[test]
-    fn a_stand_ins_code_is_said_last_and_beside_the_tables() {
+    fn the_codes_are_a_scripts_to_read_a_stand_ins_beside_the_tables() {
         let help = Help::new("wrap", "runs a job").passes("the job's own code");
         let text = help.text(&Pen::plain(), Room::Cells(100));
         assert!(
-            text.ends_with("EXIT\n  0 done \u{b7} 64 asked wrongly \u{b7} N the job's own code\n"),
-            "the stand-in's code wasn't the last exit: {text}"
+            !text.contains("64") && !text.contains("own code"),
+            "the text a person reads listed its exit codes: {text}"
         );
         let value = help.json();
         assert_eq!(
@@ -619,7 +996,5 @@ mod tests {
             .map(|(exit, _)| exit.code())
             .collect();
         assert_eq!(codes, [64], "{:?}", help.every_exit());
-        let text = help.text(&Pen::plain(), Room::Cells(80));
-        assert!(!text.contains("0 done"), "{text}");
     }
 }

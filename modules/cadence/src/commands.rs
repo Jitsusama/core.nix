@@ -276,7 +276,7 @@ mod tests {
     fn a_command_asked_wrongly_ends_64_naming_its_help() {
         for (words, named) in [
             (&[][..], "cadence --help"),
-            (&["tock"], "cadence --help"),
+            (&["tock"], "try  cadence tick"),
             (&["tick", "--sideways", "x"], "cadence tick --help"),
             (&["day", "--to", "O"], "cadence day --help"),
             (&["units", "--at", "soon"], "cadence units --help"),

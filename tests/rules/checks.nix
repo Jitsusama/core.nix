@@ -222,10 +222,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # is in our shape is run for it at the same widths. lag-watch, the first,
   # builds only on Linux, as
   # github-broker and session-backup do. Those
-  # that broke a point before the rule wait in
+  # that broke a point before the check held it wait in
   # tests/rules/commands-agree-waiting/, with the points each still
   # breaks, and the check fails once one keeps a point it waits on, so the
-  # list only shrinks.
+  # list only shrinks after the change that adds a point.
   commands-agree = self.lib.commandsAgree pkgs {
     src = ../..;
     commands =

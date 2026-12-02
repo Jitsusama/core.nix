@@ -44,7 +44,10 @@ fn each_subcommand_answers_its_own_help_before_it_reads_a_word() {
             output.status,
             said(&output.stderr)
         );
-        assert!(help.starts_with(title), "{asked:?}'s help opened {help:?}");
+        assert!(
+            help.starts_with(&format!("Usage:  {title}")),
+            "{asked:?}'s help opened {help:?}"
+        );
         assert!(help.contains(names), "{asked:?}'s help never named {names}");
         assert!(
             output.stderr.is_empty(),
@@ -56,10 +59,20 @@ fn each_subcommand_answers_its_own_help_before_it_reads_a_word() {
 
 #[test]
 fn a_mistyped_word_or_flag_is_refused_naming_the_nearest() {
-    for (asked, nearest) in [
-        (&["stauts"][..], "did you mean status?"),
-        (&["watch", "--folow", "here"], "did you mean --follow?"),
-        (&["needs", "--bsae", "main"], "did you mean --base?"),
+    // A word is put right as the line to type, and a flag sent to the
+    // help that lists it.
+    for (asked, nearest, then) in [
+        (&["stauts"][..], "did you mean status?", "merge-net status"),
+        (
+            &["watch", "--folow", "here"],
+            "did you mean --follow?",
+            "--help",
+        ),
+        (
+            &["needs", "--bsae", "main"],
+            "did you mean --base?",
+            "--help",
+        ),
     ] {
         let output = ran(asked);
         let why = said(&output.stderr);
@@ -71,8 +84,8 @@ fn a_mistyped_word_or_flag_is_refused_naming_the_nearest() {
         );
         assert!(why.contains(nearest), "{asked:?}'s refusal said {why:?}");
         assert!(
-            why.contains("--help"),
-            "{asked:?}'s refusal never said where to look: {why}"
+            why.contains(then),
+            "{asked:?}'s refusal never said what to type: {why}"
         );
         assert!(
             output.stdout.is_empty(),

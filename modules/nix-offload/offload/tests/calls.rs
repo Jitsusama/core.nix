@@ -101,9 +101,12 @@ fn each_call_its_units_and_gates_make_reaches_its_subcommand() {
         let (ran, said) = asked(words);
         assert_eq!(ran.status.code(), Some(code), "{words:?}: {said}");
         assert!(said.contains(says), "{words:?} should say {says:?}: {said}");
+        // The kit's own refusals, as it words them: an option's, by
+        // either of its two, a command's and a word too many's.
         for refusal in [
             "no option called",
-            "no command called",
+            " takes no -",
+            " command called ",
             "takes no more words",
         ] {
             assert!(

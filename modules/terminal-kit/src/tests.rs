@@ -43,11 +43,291 @@ fn help_is_answered_and_nothing_starts() {
     let ending = ran("go --help", |_| panic!("help started the command"));
     assert_eq!(ending.exit, Exit::Done);
     assert!(
-        ending.stdout.starts_with("thing  does a thing\n"),
+        ending
+            .stdout
+            .starts_with("Usage:  thing [OPTIONS] [COMMAND]\n\nDoes a thing\n"),
         "{}",
         ending.stdout
     );
     assert_eq!(ending.stderr, "");
+}
+
+fn grouped() -> Help {
+    Help::new("thing", "does a thing")
+        .subcommand(
+            Help::new("rows", "the rows")
+                .group()
+                .subcommand(Help::new("list", "every row").option("--all", "hidden rows too")),
+        )
+        .group()
+}
+
+fn ran_grouped(line: &str) -> Ending {
+    let args = line.split_whitespace().map(str::to_owned).collect();
+    run(
+        &grouped(),
+        "1.0",
+        &Environment::of([false; 3], &[]),
+        args,
+        |context| {
+            assert_eq!(context.args, ["rows", "list"], "a group started the body");
+            Ok(())
+        },
+    )
+}
+
+#[test]
+fn a_group_typed_bare_answers_its_help_and_starts_nothing() {
+    for (line, opens) in [
+        ("", "Usage:  thing [OPTIONS] COMMAND\n"),
+        ("rows", "Usage:  thing rows COMMAND\n"),
+        ("rows --verbose", "Usage:  thing rows COMMAND\n"),
+    ] {
+        let ending = ran_grouped(line);
+        assert_eq!(
+            (ending.exit, ending.stderr.as_str()),
+            (Exit::Done, ""),
+            "{line:?} bare didn't end done, saying nothing on stderr"
+        );
+        assert!(
+            ending.stdout.starts_with(opens),
+            "{line:?} bare didn't answer its help: {}",
+            ending.stdout
+        );
+    }
+    let ending = ran_grouped("rows --help --json");
+    let value: Value = serde_json::from_str(&ending.stdout).expect("a group's help is JSON");
+    assert_eq!(
+        (value["name"].as_str(), value["group"].as_bool()),
+        (Some("thing rows"), Some(true)),
+        "a group asked for its help as JSON didn't answer it"
+    );
+    let ending = ran_grouped("rows list");
+    assert_eq!(
+        (ending.exit, ending.stdout.as_str()),
+        (Exit::Done, ""),
+        "a leaf under a group answered help in place of running"
+    );
+}
+
+#[test]
+fn a_bare_group_asked_for_a_machines_form_is_refused_rather_than_helped() {
+    // A program that read a record here, before the bare run turned to
+    // help, would take help ending 0 for one. A stream of records still
+    // closes with its last, which says it failed.
+    let closing = "{\"exit\":64,\"outcome\":\"failed\",\"type\":\"end\"}\n";
+    for (line, stdout) in [
+        ("--json", ""),
+        ("rows --json", ""),
+        ("rows --format jsonl", closing),
+    ] {
+        let ending = ran_grouped(line);
+        assert_eq!(
+            (ending.exit, ending.stdout.as_str()),
+            (Exit::Usage, stdout),
+            "{line:?} bare was answered: {}",
+            ending.stderr
+        );
+        let value: Value = serde_json::from_str(&ending.stderr).expect("the refusal is JSON");
+        let path = if line.starts_with("rows") {
+            "thing rows"
+        } else {
+            "thing"
+        };
+        assert_eq!(
+            (value["what"].as_str(), value["try"].as_str()),
+            (
+                Some(format!("{path} answers nothing typed bare").as_str()),
+                Some(format!("{path} --help").as_str())
+            ),
+            "{line:?} wasn't refused naming its help"
+        );
+    }
+}
+
+#[test]
+fn a_group_still_says_the_commands_version() {
+    assert_eq!(ran_grouped("--version").stdout, "thing 1.0\n");
+    assert_eq!(ran_grouped("rows --version").stdout, "thing 1.0\n");
+}
+
+#[test]
+fn an_option_no_level_takes_beside_a_bare_group_is_refused() {
+    let ending = ran_grouped("rows --frobnicate");
+    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stdout);
+    assert_eq!(
+        ending.stderr,
+        "\u{2715} thing rows takes no --frobnicate\n  \
+         it only holds commands, and an option goes after the one it's for\n  \
+         try  thing rows --help\n",
+        "the refusal didn't have its three parts"
+    );
+    let ending = ran_grouped("rows --al");
+    assert_eq!(
+        ending.stderr,
+        "\u{2715} thing rows takes no --al\n  did you mean --all?\n  try  thing rows --help\n",
+        "the nearest option any level takes wasn't offered"
+    );
+    let ending = ran_grouped("rows --all");
+    assert_eq!(
+        ending.exit,
+        Exit::Done,
+        "an option a level under the group takes was refused: {}",
+        ending.stderr
+    );
+}
+
+#[test]
+fn a_marked_groups_stray_option_is_refused_without_a_word_of_it() {
+    let help = Help::new("asks", "what waits on him")
+        .group()
+        .words_unsaid()
+        .subcommand(Help::new("show", "one ask").option("--why REASON", "why it's read"));
+    let ran = |line: &str| {
+        let args = line.split_whitespace().map(str::to_owned).collect();
+        let environment = Environment::of([false; 3], &[]);
+        run(&help, "1.0", &environment, args, |_| {
+            panic!("a group started the body")
+        })
+    };
+    let ending = ran("--lighthouse=Hidden");
+    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stdout);
+    assert_eq!(
+        ending.stderr,
+        "\u{2715} asks takes no such option, the one given not said here\n  \
+         it only holds commands, and an option goes after the one it's for\n  \
+         try  asks --help\n",
+        "the refusal said what was typed, or lost a part"
+    );
+    let ending = ran("--wyh");
+    assert!(
+        ending.stderr.contains("did you mean --why?") && !ending.stderr.contains("wyh"),
+        "the nearest option wasn't offered, or the one typed was said: {}",
+        ending.stderr
+    );
+}
+
+#[test]
+fn a_group_reads_nothing_past_two_dashes() {
+    // Only a leaf reads what follows `--`, so a group given words there
+    // has no leaf named: its body would otherwise start with them.
+    for (line, path) in [("-- rows list", "thing"), ("rows -- list", "thing rows")] {
+        let ending = ran_grouped(line);
+        assert_eq!(
+            (ending.exit, ending.stdout.as_str()),
+            (Exit::Usage, ""),
+            "{line:?} wasn't refused"
+        );
+        assert_eq!(
+            ending.stderr,
+            format!(
+                "\u{2715} {path} reads nothing past --\n  \
+                 it only holds commands, and none was named before it\n  \
+                 try  {path} --help\n"
+            ),
+        );
+    }
+    let ending = ran_grouped("rows --");
+    assert_eq!(
+        (ending.exit, ending.stderr.as_str()),
+        (Exit::Done, ""),
+        "a group closed with -- and nothing after didn't answer its help"
+    );
+}
+
+#[test]
+fn a_group_whose_commands_are_only_listed_is_bare_without_a_word() {
+    // Its body reads its words its own way, so the kit can't walk them:
+    // a word is the body's, and an option's value isn't a word.
+    let help = Help::new("thing", "does a thing")
+        .group()
+        .command("go", "does it")
+        .option("--since WHEN", "from when");
+    let ran = |line: &str| {
+        let args = line.split_whitespace().map(str::to_owned).collect();
+        let environment = Environment::of([false; 3], &[]);
+        let mut reached = false;
+        let ending = run(&help, "1.0", &environment, args, |_| {
+            reached = true;
+            Ok(())
+        });
+        (ending, reached)
+    };
+    for line in ["", "--verbose", "--since today"] {
+        let (ending, reached) = ran(line);
+        assert!(
+            !reached && ending.exit == Exit::Done && ending.stdout.starts_with("Usage:  thing "),
+            "{line:?} bare didn't answer its help: {}{}",
+            ending.stdout,
+            ending.stderr
+        );
+    }
+    for line in ["--json", "-- go", "--since today -- go"] {
+        let (ending, reached) = ran(line);
+        assert!(
+            !reached && ending.exit == Exit::Usage && ending.stdout.is_empty(),
+            "{line:?} bare wasn't refused: {}{}",
+            ending.stdout,
+            ending.stderr
+        );
+    }
+    for line in ["go", "--since today go", "go -- more"] {
+        let (ending, reached) = ran(line);
+        assert!(
+            reached && ending.exit == Exit::Done,
+            "{line:?} didn't reach the body: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
+fn a_wrong_word_is_refused_with_the_line_put_right() {
+    let ending = ran_grouped("rows lis --all");
+    assert_eq!(ending.exit, Exit::Usage);
+    assert_eq!(
+        ending.stderr,
+        "\u{2715} no thing rows command called lis\n  did you mean list?\n  try  thing rows list --all\n"
+    );
+    // The line is run as it reads, so it holds everything that was
+    // typed: an option before the word, and the form that was asked.
+    let ending = ran_grouped("--all rows lis");
+    assert!(
+        ending.stderr.ends_with("  try  thing --all rows list\n"),
+        "an option typed before the word was left out: {}",
+        ending.stderr
+    );
+    let ending = ran_grouped("rows lis --color never --json");
+    let value: Value = serde_json::from_str(&ending.stderr).expect("the refusal is JSON");
+    assert_eq!(
+        value["try"].as_str(),
+        Some("thing rows list --json --color never"),
+        "the form asked wasn't said back"
+    );
+}
+
+#[test]
+fn a_mistyped_line_that_asked_for_help_is_put_right_into_help() {
+    // The help flag is taken out before the words are walked, so a line
+    // put right without it would start what was only asked about.
+    for line in ["rows lis --help", "-h rows lis", "help rows lis"] {
+        let ending = ran_grouped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        assert!(
+            ending.stderr.ends_with("  try  thing rows list --help\n"),
+            "{line} was put right into a line that runs: {}",
+            ending.stderr
+        );
+    }
+    // A group put right with nothing after it would be refused a
+    // machine's form, so its line is its help.
+    let ending = ran_grouped("rosw --json");
+    let value: Value = serde_json::from_str(&ending.stderr).expect("the refusal is JSON");
+    assert_eq!(
+        value["try"].as_str(),
+        Some("thing rows --help"),
+        "a group was put right into a line the kit refuses"
+    );
 }
 
 #[test]
@@ -277,13 +557,17 @@ fn each_way_of_asking_for_a_subcommands_help_answers_it_alone() {
         let ending = ran_tree(line, |_| panic!("{line} started the command"));
         assert_eq!(ending.exit, Exit::Done, "{line}: {}", ending.stderr);
         assert!(
-            ending.stdout.starts_with("thing rows  every row, or one\n"),
+            ending
+                .stdout
+                .starts_with("Usage:  thing rows NAME\n\nEvery row, or one\n"),
             "{line} didn't answer rows' help: {}",
             ending.stdout
         );
         assert!(
-            ending.stdout.contains("66 no such row"),
-            "{line} lost its parent's exits: {}",
+            ending
+                .stdout
+                .ends_with("\nRun 'thing --help' for the options every command takes.\n"),
+            "{line} didn't say where the options every command takes are: {}",
             ending.stdout
         );
     }
@@ -292,6 +576,10 @@ fn each_way_of_asking_for_a_subcommands_help_answers_it_alone() {
     assert_eq!(
         value["name"], "thing rows",
         "the JSON named the wrong command"
+    );
+    assert_eq!(
+        value["exits"][2]["words"], "no such row",
+        "rows lost its parent's exits: {value}"
     );
 }
 

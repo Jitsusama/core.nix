@@ -69,7 +69,7 @@ fn its_help_opens_with_its_name_and_names_what_its_unit_hands_it() {
         "help ended {:?}",
         output.status
     );
-    assert!(help.starts_with("notices"), "help opened {help:?}");
+    assert!(help.starts_with("Usage:  notices"), "help opened {help:?}");
     for flag in [
         "--socket",
         "--state",

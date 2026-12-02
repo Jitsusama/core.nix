@@ -56,18 +56,9 @@ const SIXTY: f64 = 1000.0 / 60.0;
 
 fn main() -> ExitCode {
     let help = cli::help();
-    terminal_kit::main(
-        &help,
-        env!("CARGO_PKG_VERSION"),
-        |context| match cli::asked(&context.args)? {
-            Some(settings) => sample(&settings),
-            None => context
-                .say(&help.brief(&context.out, context.room))
-                .map_err(|why| {
-                    Failure::new(Exit::Failed, "it couldn't say its help").because(why.to_string())
-                }),
-        },
-    )
+    terminal_kit::main(&help, env!("CARGO_PKG_VERSION"), |context| {
+        sample(&cli::asked(&context.args)?)
+    })
 }
 
 /// A thread read every tick, by files held open and read again from

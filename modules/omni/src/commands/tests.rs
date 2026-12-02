@@ -118,19 +118,15 @@ fn omnis_help_lists_every_noun_with_the_actions_it_takes() {
 #[test]
 fn every_help_of_omnis_says_the_code_it_passes_on_once() {
     // A noun with actions runs nothing of its own, so its help passes no
-    // code on; each that becomes a command says that command's once.
+    // code on; each that becomes a command says that command's once. Codes
+    // are in help's record, not its text, so the record is what's read.
     for (line, passed) in [
         ("--help", 1),
         ("cell --help", 0),
         ("cell list --help", 1),
         ("eero --help", 1),
     ] {
-        let ending = helped(line);
-        assert!(
-            !ending.stdout.contains("N N "),
-            "{line} says the passed code twice: {}",
-            ending.stdout
-        );
+        let ending = helped(&format!("{line} --json"));
         assert_eq!(
             ending.stdout.matches("own code").count(),
             passed,
@@ -156,10 +152,10 @@ fn bare_omni_says_its_help_listing_status_first() {
     let Ok(Answer::Say(said)) = answered("") else {
         panic!("bare omni said no help");
     };
-    // The commands follow their label, after the examples, which name
+    // The commands follow their label, ahead of the examples, which name
     // status too.
     let (_, commands) = said
-        .split_once("\nCOMMANDS\n")
+        .split_once("\nCommands:\n")
         .unwrap_or_else(|| panic!("bare omni lists no commands: {said}"));
     assert!(
         commands.trim_start().starts_with("status "),
@@ -205,12 +201,12 @@ fn omni_status_runs_system_status_and_passes_on_the_answers_form() {
 
 #[test]
 fn a_noun_alone_says_its_actions_unless_it_runs_whole() {
-    // Each says the noun's own help, titled with its path, never omni's.
+    // Each says the noun's own help, opening with its path, never omni's.
     for (line, title) in [
-        ("cells", "omni cell "),
-        ("mycelium cell", "omni mycelium cell "),
-        ("disk", "omni disk "),
-        ("vita", "omni vita "),
+        ("cells", "Usage:  omni cell "),
+        ("mycelium cell", "Usage:  omni mycelium cell "),
+        ("disk", "Usage:  omni disk "),
+        ("vita", "Usage:  omni vita "),
     ] {
         let said = answered(line);
         assert!(
@@ -275,6 +271,24 @@ fn a_refused_flag_before_a_word_no_route_answers_goes_unsaid() {
         assert!(
             !ending.stderr.contains("REASON") && ending.stderr.contains("not said here"),
             "{line} said its value back: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
+fn words_past_two_dashes_after_a_mistyped_word_go_unsaid() {
+    // They're for the command omni would have run, a reason among them,
+    // so the line put right is the help of what was meant, never them.
+    for line in [
+        "secret akk -- --item REF --why REASON",
+        "cll -- --why REASON",
+    ] {
+        let ending = helped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        assert!(
+            !ending.stderr.contains("REASON") && !ending.stderr.contains("REF"),
+            "{line} said back what followed --: {}",
             ending.stderr
         );
     }

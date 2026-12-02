@@ -111,7 +111,9 @@ mod tests {
             let ending = ran(line, |_| panic!("{line} started the command"));
             assert_eq!(ending.exit, Exit::Done, "{line}: {}", ending.stderr);
             assert!(
-                ending.stdout.starts_with("offload there  builds"),
+                ending
+                    .stdout
+                    .starts_with("Usage:  offload there [OPTIONS]\n\nBuilds"),
                 "{line} didn't answer there's help: {}",
                 ending.stdout
             );

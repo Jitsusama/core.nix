@@ -60,6 +60,34 @@ pub struct Shared {
     pub version: bool,
 }
 
+impl Shared {
+    /// The shared flags, as a line types them again: they're taken out
+    /// before the words are walked, so a line put right has to be given
+    /// them back. Without its form it would answer in another, and
+    /// without the help or the version it asked for it would run the
+    /// command that was only asked about.
+    pub(crate) fn typed_again(&self) -> Vec<String> {
+        let form = match &self.format {
+            Format::Text => vec![],
+            Format::Json => vec!["--json"],
+            own => vec!["--format", own.name()],
+        };
+        let colour = match self.colour {
+            Colour::Auto => vec![],
+            Colour::Always => vec!["--color", "always"],
+            Colour::Never => vec!["--color", "never"],
+        };
+        let help = self.help.then_some("--help");
+        let version = self.version.then_some("--version");
+        form.into_iter()
+            .chain(colour)
+            .chain(help)
+            .chain(version)
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
 /// The shared flags taken from `args`, and what's left for the command,
 /// in its order. `forms` names the forms of its own a command offers
 /// beside the three.
@@ -209,6 +237,20 @@ pub fn unknown(what: &str, word: &str, known: &[&str]) -> Failure {
     }
 }
 
+/// The failure for an option a command doesn't take, named by the command
+/// as it was typed, with the nearest option it does take where one is
+/// near, and else the ones it takes, so the refusal has its why either
+/// way (docs/commands.md, A Wrong Word).
+pub fn no_option(command: &str, option: &str, known: &[&str]) -> Failure {
+    let failure = Failure::new(Exit::Usage, format!("{command} takes no {option}"));
+    match (nearest(option, known), known) {
+        (Some(near), _) => failure.because(format!("did you mean {near}?")),
+        (None, []) => failure.because("it takes no options of its own"),
+        (None, [only]) => failure.because(format!("its one option is {only}")),
+        (None, _) => failure.because(format!("its options are {}", and(known))),
+    }
+}
+
 /// As `unknown`, never saying the word, for a level whose words may be
 /// private (`Help::words_unsaid`): the nearest known one is still offered,
 /// since it says only what the command knows.
@@ -256,6 +298,28 @@ mod tests {
             taken("--format markdown").0.format,
             Format::Own("markdown".into())
         );
+    }
+
+    #[test]
+    fn the_form_asked_is_typed_again_as_a_line_would() {
+        let again = |line: &str| taken(line).0.typed_again().join(" ");
+        assert_eq!(again("show"), "");
+        assert_eq!(again("show --format text --color auto"), "");
+        assert_eq!(again("--format=json show"), "--json");
+        assert_eq!(
+            again("--color=never show --format markdown"),
+            "--format markdown --color never"
+        );
+        assert_eq!(
+            again("--format jsonl --color always"),
+            "--format jsonl --color always"
+        );
+        assert_eq!(
+            again("-h show --json"),
+            "--json --help",
+            "a help asked was left out, so the line would run what was asked about"
+        );
+        assert_eq!(again("show --version"), "--version");
     }
 
     #[test]

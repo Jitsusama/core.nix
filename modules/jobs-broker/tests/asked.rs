@@ -61,7 +61,10 @@ fn its_help_opens_with_its_name_and_names_its_commands() {
         "help ended {:?}",
         output.status
     );
-    assert!(help.starts_with("jobs-broker"), "help opened {help:?}");
+    assert!(
+        help.starts_with("Usage:  jobs-broker"),
+        "help opened {help:?}"
+    );
     for word in ["run", "status", "serve"] {
         assert!(help.contains(word), "help never named {word}: {help}");
     }
@@ -83,7 +86,7 @@ fn each_command_answers_help_of_its_own() {
             output.status
         );
         assert!(
-            help.starts_with(&format!("jobs-broker {command}")),
+            help.starts_with(&format!("Usage:  jobs-broker {command}")),
             "{command}'s help opened {help:?}"
         );
         assert!(help.contains(word), "{command}'s help never named {word}");
@@ -97,7 +100,7 @@ fn a_mistyped_command_names_the_nearest_and_is_refused_as_asked_wrongly() {
         &["stats", "jobs.slice"],
         64,
         "status",
-        "jobs-broker --help",
+        "try  jobs-broker status jobs.slice",
     );
 }
 

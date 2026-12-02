@@ -191,7 +191,7 @@ fn each_form_answers_its_own_help_and_starts_nothing() {
     let ran = stand_in.run(&["--help"]);
 
     assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
-    for word in ["--name-only", "keep-main", "75"] {
+    for word in ["--name-only", "keep-main"] {
         assert!(
             text(&ran.stdout).contains(word),
             "its help leaves out {word}: {}",
@@ -199,11 +199,22 @@ fn each_form_answers_its_own_help_and_starts_nothing() {
         );
     }
 
+    // The codes it ends with are a script's to read, so they're in the
+    // help a script asks for and not the one a person does.
+    let ran = stand_in.run(&["--help", "--json"]);
+
+    assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stdout).contains("75"),
+        "its help leaves out 75: {}",
+        text(&ran.stdout)
+    );
+
     let ran = stand_in.run(&["keep-main", "--help"]);
 
     assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
     assert!(
-        text(&ran.stdout).starts_with("changed-checks keep-main")
+        text(&ran.stdout).starts_with("Usage:  changed-checks keep-main")
             && text(&ran.stdout).contains("--follow PATH"),
         "keep-main's help isn't its own: {}",
         text(&ran.stdout)

@@ -23,6 +23,7 @@ pub struct Settings {
 /// What `pi-keys --help` says: `sample`, which its timer runs.
 pub fn help() -> Help {
     Help::new("pi-keys", "samples what a key typed into pi waits on")
+        .group()
         .example(
             "pi-keys sample",
             "ten minutes at pi windows, kept in today's file",
@@ -43,26 +44,38 @@ pub fn help() -> Help {
         )
 }
 
-/// The settings `args` ask a sample for, or none for a bare `pi-keys`,
-/// which shows its help's first lines. The kit has walked them, so the
-/// first word is `sample` and nothing past its flags is left.
-pub fn asked(args: &[String]) -> Result<Option<Settings>, Failure> {
-    let Some((_, flagged)) = args.split_first() else {
-        return Ok(None);
-    };
+/// The settings `args` ask a sample for. The kit has walked them,
+/// answered a bare `pi-keys` with its help and refused words past `--`
+/// that no command stands before, so `sample` is among them, its
+/// options on either side of it, as the kit's own line put right types
+/// them. It's checked all the same: a sample runs for minutes and writes
+/// a file, so nothing but its own word may start one.
+pub fn asked(args: &[String]) -> Result<Settings, Failure> {
     let mut settings = Settings {
         minutes: 10.0,
         wait: 60.0,
         call_check: None,
     };
-    let mut flagged = flagged.iter();
+    let mut named = false;
+    let mut flagged = args.iter();
     while let Some(arg) = flagged.next() {
+        if arg == "sample" && !named {
+            named = true;
+            continue;
+        }
         let (flag, value) = match arg.split_once('=') {
             Some((flag, value)) => (flag, Some(value)),
             None => (arg.as_str(), None),
         };
         if !FLAGS.contains(&flag) {
-            return Err(flags::unknown("option", flag, &FLAGS));
+            // Past `--`, or at a word before `sample`, nothing here is
+            // an option mistyped: its command was never named.
+            let option = named || (flag.starts_with('-') && flag != "--");
+            return Err(if option {
+                flags::unknown("option", flag, &FLAGS)
+            } else {
+                unnamed()
+            });
         }
         let value = value
             .or_else(|| flagged.next().map(String::as_str))
@@ -76,7 +89,14 @@ pub fn asked(args: &[String]) -> Result<Option<Settings>, Failure> {
             _ => settings.call_check = Some(PathBuf::from(value)),
         }
     }
-    Ok(Some(settings))
+    if named { Ok(settings) } else { Err(unnamed()) }
+}
+
+/// The refusal for a line that never names `sample`.
+fn unnamed() -> Failure {
+    Failure::new(Exit::Usage, "pi-keys takes a command")
+        .because("sample is the one it has, and it wasn't typed")
+        .try_this("pi-keys sample --help")
 }
 
 /// A count of minutes past none, as `--minutes` and `--wait` take.
@@ -95,7 +115,7 @@ fn minutes(flag: &str, value: &str) -> Result<f64, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use terminal_kit::{Pen, Room};
+    use terminal_kit::{Environment, Pen, Room};
 
     fn words(line: &str) -> Vec<String> {
         line.split_whitespace().map(str::to_owned).collect()
@@ -117,11 +137,11 @@ mod tests {
         let settings = asked(&words("sample --call-check /run/calls")).expect("its line is taken");
         assert_eq!(
             settings,
-            Some(Settings {
+            Settings {
                 minutes: 10.0,
                 wait: 60.0,
                 call_check: Some(PathBuf::from("/run/calls")),
-            }),
+            },
             "its timer's line should sample ten minutes, waiting an hour"
         );
     }
@@ -130,19 +150,90 @@ mod tests {
     fn minutes_and_wait_are_taken_either_way_theyre_written() {
         let settings = asked(&words("sample --minutes 2 --wait=0.5")).expect("both are taken");
         assert_eq!(
-            settings.map(|settings| (settings.minutes, settings.wait)),
-            Some((2.0, 0.5)),
+            (settings.minutes, settings.wait),
+            (2.0, 0.5),
             "--minutes 2 and --wait=0.5 should both be read"
         );
     }
 
     #[test]
-    fn a_bare_pi_keys_samples_nothing() {
+    fn a_line_that_never_names_sample_asks_for_none() {
+        for line in [
+            "",
+            "-- --minutes 1",
+            "-- sample",
+            "--minutes 1",
+            "--call-check sample",
+        ] {
+            let failure = refused(line);
+            assert_eq!(failure.exit, Exit::Usage, "{line:?} should end 64");
+            assert_eq!(
+                failure.what, "pi-keys takes a command",
+                "{line:?} wasn't refused for naming no command"
+            );
+        }
+        let failure = refused("sample sample");
+        assert_eq!(failure.exit, Exit::Usage, "a second sample should end 64");
+    }
+
+    #[test]
+    fn sample_is_taken_with_its_options_on_either_side() {
+        let settings = asked(&words("--minutes 5 sample --wait 2")).expect("both are taken");
         assert_eq!(
-            asked(&[]).expect("bare is taken"),
-            None,
-            "a bare pi-keys should only show"
+            (settings.minutes, settings.wait),
+            (5.0, 2.0),
+            "an option before sample should be read as one after it is"
         );
+    }
+
+    #[test]
+    fn the_line_the_kit_puts_right_is_one_it_takes() {
+        // The kit says back an option typed before a mistyped word, so
+        // the line it offers has to be one sample reads.
+        let environment = Environment::of([false; 3], &[]);
+        let typed = words("--minutes 5 sampl");
+        let ending = terminal_kit::run(&help(), "1.0", &environment, typed, |_| Ok(()));
+        assert!(
+            ending
+                .stderr
+                .ends_with("  try  pi-keys --minutes 5 sample\n"),
+            "the kit put the line right some other way: {}",
+            ending.stderr
+        );
+        let settings = asked(&words("--minutes 5 sample")).expect("the line put right is taken");
+        assert!(
+            (settings.minutes - 5.0).abs() < f64::EPSILON,
+            "the line put right sampled {} minutes",
+            settings.minutes
+        );
+    }
+
+    #[test]
+    fn only_sample_typed_reaches_the_body() {
+        // A bare pi-keys answers its help, and words past -- with no
+        // command before them are refused, so neither samples for ten
+        // minutes unasked.
+        let environment = Environment::of([false; 3], &[]);
+        for (line, exit, reaches) in [
+            ("", Exit::Done, false),
+            ("-- --minutes 1", Exit::Usage, false),
+            ("-- sample", Exit::Usage, false),
+            ("sample --minutes 1", Exit::Done, true),
+            ("--minutes 1 sample", Exit::Done, true),
+        ] {
+            let mut reached = false;
+            let ending = terminal_kit::run(&help(), "1.0", &environment, words(line), |_| {
+                reached = true;
+                Ok(())
+            });
+            assert_eq!(
+                (ending.exit, reached),
+                (exit, reaches),
+                "{line:?} ended otherwise: {}{}",
+                ending.stdout,
+                ending.stderr
+            );
+        }
     }
 
     #[test]
@@ -187,8 +278,8 @@ mod tests {
     fn its_help_names_sample_and_what_its_timer_hands_it() {
         let text = help().text(&Pen::plain(), Room::Cells(60));
         assert!(
-            text.starts_with("pi-keys"),
-            "help should open with its name: {text}"
+            text.starts_with("Usage:  pi-keys"),
+            "help should open with the line to type: {text}"
         );
         let help = help();
         let sample = help.subs.iter().find(|sub| sub.name == "sample");

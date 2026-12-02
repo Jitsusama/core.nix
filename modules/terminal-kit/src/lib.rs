@@ -8,7 +8,9 @@
 //! parts, as text or as JSON, and a panic as a bug, 70. A command whose
 //! help declares subcommands of its own has its words walked down them
 //! first (tree.rs): each answers its own help, and a word none answers to
-//! is refused before the body starts. A command that asks yes or no hands
+//! is refused before the body starts. A level declared a group answers
+//! its help when it's typed bare, since only what's under it acts. A
+//! command that asks yes or no hands
 //! `ask` its body instead, which answers 0 for yes and 1 for no, saying
 //! nothing for no, so a no never reads as broken.
 //!
@@ -44,7 +46,7 @@ use serde_json::{Value, json};
 pub use environment::Environment;
 pub use failure::{Exit, Failure};
 pub use flags::{Colour, Format, Shared};
-pub use help::Help;
+pub use help::{Bare, Help};
 pub use ink::{Ink, Pen};
 pub use layout::{Align, Room, Row};
 pub use wait::Wait;
@@ -252,11 +254,19 @@ pub fn run_question(
         None
     } else {
         asked_for_help(help, &mut context);
-        match tree::walk(help, &context.args) {
+        match tree::walk_formed(help, &context.args, &context.shared.typed_again()) {
             Ok(walked) => Some(walked),
             Err(failure) => return failed(&context, environment, &failure),
         }
     };
+    // Help and the version are answered whatever else is on the line.
+    if !context.shared.help && !context.shared.version {
+        let machine = context.shared.format != Format::Text;
+        match bare_group(help, walked.as_ref(), &context.args, machine) {
+            Ok(bare) => context.shared.help = bare,
+            Err(failure) => return failed(&context, environment, &failure),
+        }
+    }
     if context.shared.help {
         let shown = walked.as_ref().map(tree::Walked::shown);
         let shown = shown.as_ref().unwrap_or(help);
@@ -287,6 +297,75 @@ pub fn run_question(
         Ok(true) => ended(&context, (Exit::Done, None), "done", String::new()),
         Ok(false) => ended(&context, (Exit::Failed, None), "no", String::new()),
         Err(failure) => failed(&context, environment, &failure),
+    }
+}
+
+/// Whether the words stop at a group typed bare, which answers its help
+/// rather than starting anything (docs/commands.md, Only a Leaf Acts).
+///
+/// # Errors
+///
+/// Asked wrongly, 64, for an option beside a bare group that no level of
+/// the command takes: a group reads none of its own, so it's a mistake,
+/// and help in its place would hide it. For words past `--` with no leaf
+/// named before it, since only a leaf reads them and the group's body
+/// would start with them. And for a bare group asked for a `machine`'s
+/// form, since a program that reads a record there would otherwise take
+/// help, ending 0, for one.
+fn bare_group(
+    help: &Help,
+    walked: Option<&tree::Walked<'_>>,
+    args: &[String],
+    machine: bool,
+) -> Result<bool, Failure> {
+    let (group, left, past, path) = if let Some(walked) = walked {
+        let deepest = walked.chain.last();
+        let group = deepest.is_some_and(|deepest| deepest.is_group());
+        (group, walked.left, walked.past, walked.path())
+    } else {
+        let (left, past) = tree::unwalked(help, args);
+        let group = help.is_group() && help.hands_on.is_none();
+        (group, left, past, help.name.clone())
+    };
+    if !group || left {
+        return Ok(false);
+    }
+    let stray = args
+        .iter()
+        .take_while(|arg| *arg != "--")
+        .filter(|arg| arg.starts_with('-') && arg.len() > 1)
+        .map(|arg| arg.split('=').next().unwrap_or(arg))
+        .find(|flag| !matches!(*flag, "-v" | "--verbose") && !tree::knows_flag(help, flag));
+    let refused = |what: String| Failure::new(Exit::Usage, what);
+    // The nearest option is the command's own word, so it's offered even
+    // where the one typed can't be said.
+    let why = |flag: &str| {
+        let known = tree::every_flag(help);
+        let known: Vec<&str> = known.iter().map(String::as_str).collect();
+        flags::nearest(flag, &known).map_or_else(
+            || "it only holds commands, and an option goes after the one it's for".to_owned(),
+            |near| format!("did you mean {near}?"),
+        )
+    };
+    match stray {
+        Some(flag) if help.keeps_any_unsaid() => Err(refused(format!(
+            "{path} takes no such option, the one given not said here"
+        ))
+        .because(why(flag))
+        .try_this(format!("{path} --help"))),
+        Some(flag) => Err(refused(format!("{path} takes no {flag}"))
+            .because(why(flag))
+            .try_this(format!("{path} --help"))),
+        None if past => Err(refused(format!("{path} reads nothing past --"))
+            .because("it only holds commands, and none was named before it")
+            .try_this(format!("{path} --help"))),
+        None if machine => Err(Failure::new(
+            Exit::Usage,
+            format!("{path} answers nothing typed bare"),
+        )
+        .because("it only holds commands, so it has no record to give")
+        .try_this(format!("{path} --help"))),
+        None => Ok(true),
     }
 }
 

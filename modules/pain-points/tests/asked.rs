@@ -50,7 +50,10 @@ fn reads_help_names_what_its_unit_hands_it() {
         "help ended {:?}",
         output.status
     );
-    assert!(help.starts_with("pain-points read"), "help opened {help:?}");
+    assert!(
+        help.starts_with("Usage:  pain-points read"),
+        "help opened {help:?}"
+    );
     for flag in [
         "--trials",
         "--sessions",
@@ -139,7 +142,10 @@ fn hears_help_names_what_its_unit_hands_it() {
         "help ended {:?}",
         output.status
     );
-    assert!(help.starts_with("pain-points hear"), "help opened {help:?}");
+    assert!(
+        help.starts_with("Usage:  pain-points hear"),
+        "help opened {help:?}"
+    );
     for flag in [
         "--sessions",
         "--ledgers",
