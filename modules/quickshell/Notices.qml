@@ -170,7 +170,7 @@ Singleton {
         let chimes = false;
         let alarms = false;
         let nowFront = front;
-        let nowRaised = null;
+        const raises = [];
         for (const key of gone) {
             if (key === frontKey) {
                 nowFront = noFront;
@@ -220,7 +220,7 @@ Singleton {
             // Raised since it was last heard, not as the shell first
             // hears it, so a restart raises none.
             if (was && notice.raisedAt && notice.raisedAt !== was.raisedAt) {
-                nowRaised = { id: id, at: notice.raisedAt };
+                raises.push({ id: id, at: notice.raisedAt });
                 chimes = chimes || now.chimes;
             }
         }
@@ -239,8 +239,9 @@ Singleton {
         // Last, so the stack that brings it back reads its new words and how it stands now.
         // The daemon can send a notice's new words and its raise in one batch, and a raise
         // said before them read its old words, or missed one first heard open in that batch.
-        if (nowRaised !== null)
-            raised = nowRaised;
+        // Each is said in turn, so two raised in one batch are both announced.
+        for (const each of raises)
+            raised = each;
         for (const id of arrivals)
             came(live[id], made[id]);
         chime(chimes, alarms);
