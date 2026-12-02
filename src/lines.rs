@@ -98,6 +98,19 @@ mod tests {
         );
     }
 
+    // #696's round (A): a line a command told went to stderr as given, so
+    // a far machine's or a worker's words it quoted could start a line of
+    // their own or turn the terminal it showed in.
+    #[test]
+    fn a_line_told_reaches_the_log_escaped() {
+        super::tell("from ter\nn\u{1b}[2J\u{202e}");
+        assert_eq!(
+            super::WRITTEN.with_borrow(Clone::clone),
+            [b"from ter\\nn\\u{1b}[2J\\u{202e}\n"],
+            "escaped, as said! escapes a line, with its newline, in one write"
+        );
+    }
+
     /// A log that refuses every write, as a journal gone away does.
     struct Gone;
 
