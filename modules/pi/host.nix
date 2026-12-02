@@ -266,8 +266,8 @@ let
           # what an agent builds goes to one while one has room. It builds
           # here while none is lent or all are full, but fails while the
           # door itself is down, as a fenced command's Nix does at its own
-          # door. The fence hands a fenced command that door in this one's
-          # place. A session a window holds isn't a host's and keeps the
+          # door. The fence names a fenced command's door itself, this one
+          # where its socket is the account's. A session a window holds isn't a host's and keeps the
           # daemon. Since a switch keeps a running host, a machine that
           # stops lending leaves it naming the gone door until it starts
           # again.
