@@ -2689,19 +2689,20 @@ fn builders_of(socket: &Path) -> Option<Vec<Builder>> {
 /// program showed when its holder kept them, else where to look for what
 /// is held.
 fn not_held(dir: &Path, id: &str) -> io::Error {
-    let said = match hold::outcome::read(dir, id).ok().flatten() {
-        Some(ended) if ended.tail.is_empty() => format!(
+    let said = match hold::outcome::read(dir, id) {
+        Err(error) => format!("nothing is held as {id}: it ended, but how can't be read: {error}"),
+        Ok(None) => format!("nothing is held as {id}; `mycelium holds` lists what is"),
+        Ok(Some(ended)) if ended.tail.is_empty() => format!(
             "nothing is held as {id}: it {} at {}, showing nothing",
             ended.how(),
             ended.at,
         ),
-        Some(ended) => format!(
+        Ok(Some(ended)) => format!(
             "nothing is held as {id}: it {} at {}, its last words:\n  {}",
             ended.how(),
             ended.at,
             ended.tail.join("\n  "),
         ),
-        None => format!("nothing is held as {id}; `mycelium holds` lists what is"),
     };
     io::Error::new(io::ErrorKind::NotFound, said)
 }

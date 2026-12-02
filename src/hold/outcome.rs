@@ -7,8 +7,10 @@
 //! Its last output is kept as the lines a terminal shows of it, its
 //! escapes and control characters taken out, so it can be printed to any
 //! terminal as it is. It stays on this machine, in a folder only its
-//! login reads, as the journal's account of each run does; nothing here
-//! crosses a link. Each is kept for [`KEPT_FOR`], and a hold started
+//! login reads, as the journal's account of each run does: the node sends
+//! none of it over a link, and only what runs as this login, as an attach
+//! over SSH does, reads it. Each is kept for [`KEPT_FOR`], or until the
+//! folder is cleared, as a runtime folder is at logout, and a hold started
 //! again as the same id takes its old one away.
 
 use std::collections::VecDeque;
@@ -70,6 +72,9 @@ impl Outcome {
     /// How it ended, in words that follow "it", as "exited 127".
     #[must_use]
     pub fn how(&self) -> String {
+        if self.asked {
+            return "was ended as asked".to_owned();
+        }
         match (self.code, self.signal) {
             (Some(code), _) => format!("exited {code}"),
             (None, Some(signal)) => format!("was killed by signal {signal}"),
@@ -94,12 +99,12 @@ pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
     // Written beside it under a name no reader takes, then put in its
     // place, so a reader finds all of it or none.
     let writing = dir.join(format!(".{}.ended.part", outcome.id));
-    // One a holder left part-written keeps its own mode, so it goes first.
+    // One a holder left part-written keeps its own mode, so it goes first,
+    // and one put there since is refused rather than followed.
     let _ = fs::remove_file(&writing);
     let mut file = fs::File::options()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(0o600)
         .open(&writing)?;
     file.write_all(&serde_json::to_vec(outcome).map_err(io::Error::other)?)?;
@@ -115,14 +120,19 @@ pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
 ///
 /// Where one is kept but won't read.
 pub fn read(dir: &Path, id: &str) -> io::Result<Option<Outcome>> {
+    let file = match fs::File::open(path(dir, id)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
     let mut said = Vec::new();
-    let Ok(file) = fs::File::open(path(dir, id)) else {
-        return Ok(None);
-    };
-    let Ok(_) = file.take(READ_MOST).read_to_end(&mut said) else {
-        return Ok(None);
-    };
-    Ok(serde_json::from_slice(&said).ok())
+    file.take(READ_MOST).read_to_end(&mut said)?;
+    let mut outcome: Outcome = serde_json::from_slice(&said).map_err(io::Error::other)?;
+    // Cleaned again, since anything of this login may have written it.
+    for line in &mut outcome.tail {
+        *line = line.chars().filter(|shown| shows(*shown)).collect();
+    }
+    Ok(Some(outcome))
 }
 
 /// Takes away the outcome kept of the hold `id` in `dir`, as a hold
@@ -130,10 +140,12 @@ pub fn read(dir: &Path, id: &str) -> io::Result<Option<Outcome>> {
 pub fn forget(dir: &Path, id: &str) {
     // One never kept leaves nothing to take away.
     let _ = fs::remove_file(path(dir, id));
+    prune(dir, SystemTime::now());
 }
 
 /// Takes away every outcome in `dir` last written before `now` less
-/// [`KEPT_FOR`].
+/// [`KEPT_FOR`], and every one a holder killed as it wrote left part
+/// written.
 fn prune(dir: &Path, now: SystemTime) {
     let Some(before) = now.checked_sub(KEPT_FOR) else {
         return;
@@ -147,7 +159,9 @@ fn prune(dir: &Path, now: SystemTime) {
             .metadata()
             .and_then(|metadata| metadata.modified())
             .is_ok_and(|written| written < before);
-        if old && path.extension().is_some_and(|ext| ext == "ended") {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if old && (name.ends_with(".ended") || name.ends_with(".ended.part")) {
             // Another holder ending may take it away first.
             let _ = fs::remove_file(path);
         }
@@ -158,33 +172,52 @@ fn prune(dir: &Path, now: SystemTime) {
 #[derive(Debug, Default)]
 pub struct Tail {
     bytes: VecDeque<u8>,
-    /// Whether some came before what is kept, so its first line may be
-    /// only the end of one.
-    cut: bool,
+    /// Whether what was let go before what is kept ended partway through
+    /// a line, so its first line is only the end of one.
+    mid_line: bool,
 }
 
 impl Tail {
     /// Keeps `bytes`, as the program showed them next.
     pub fn keep(&mut self, bytes: &[u8]) {
-        let kept = &bytes[bytes.len().saturating_sub(TAIL_BYTES)..];
-        let over = (self.bytes.len() + kept.len()).saturating_sub(TAIL_BYTES);
-        self.cut |= over > 0 || kept.len() < bytes.len();
-        self.bytes.drain(..over.min(self.bytes.len()));
+        let start = bytes.len().saturating_sub(TAIL_BYTES);
+        let kept = &bytes[start..];
+        if start > 0 {
+            self.bytes.clear();
+            self.mid_line = bytes[start - 1] != b'\n';
+        } else {
+            let over = (self.bytes.len() + kept.len()).saturating_sub(TAIL_BYTES);
+            if let Some(last) = self.bytes.drain(..over).last() {
+                self.mid_line = last != b'\n';
+            }
+        }
         self.bytes.extend(kept);
     }
 
     /// What is kept, as the lines a terminal shows of it ([`plain`]),
-    /// a first line cut short left out.
+    /// a first line cut short left out where a whole one follows it.
     #[must_use]
     pub fn lines(&self) -> Vec<String> {
         let (front, back) = self.bytes.as_slices();
         let mut bytes = [front, back].concat();
-        if self.cut {
-            let first = bytes.iter().position(|byte| *byte == b'\n');
-            bytes.drain(..first.map_or(bytes.len(), |first| first + 1));
+        if self.mid_line
+            && let Some(first) = bytes.iter().position(|byte| *byte == b'\n')
+        {
+            bytes.drain(..=first);
         }
         plain(&bytes)
     }
+}
+
+/// Whether `shown` is printed as it is: not a control character, nor one
+/// of the marks that reorder a line, which would make it read as what it
+/// isn't.
+fn shows(shown: char) -> bool {
+    !shown.is_control()
+        && !matches!(
+            shown,
+            '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+        )
 }
 
 /// `bytes` as the last [`TAIL_LINES`] lines a terminal shows of them, each
@@ -201,10 +234,18 @@ pub fn plain(bytes: &[u8]) -> Vec<String> {
         match next {
             '\u{1b}' => past_escape(&mut chars),
             '\n' => lines.push(std::mem::take(&mut line)),
-            '\r' if chars.peek() != Some(&'\n') => line.clear(),
+            '\r' => {
+                // A terminal's "\r\n" may come as "\r\r\n", one line end.
+                while chars.peek() == Some(&'\r') {
+                    chars.next();
+                }
+                if chars.peek() != Some(&'\n') {
+                    line.clear();
+                }
+            }
             '\t' => line.push(' '),
-            control if control.is_control() => {}
-            shown => line.push(shown),
+            shown if shows(shown) => line.push(shown),
+            _ => {}
         }
     }
     lines.push(line);

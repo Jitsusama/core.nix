@@ -5866,14 +5866,20 @@ started, and a closing window hangs up on its own session only.
 
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
-"at", "code"?, "signal"?, "tail"?}`, `code` its exit code, `signal`
-what killed it, neither for one that never started, and `tail` at most
-the last 12 lines of the last 8 KiB it showed, stripped of escapes and
-each cut to 200 characters. `mycelium holds <id>` and its `attach`,
-asked after it, fail saying how it ended, when, and those lines, so a
-hold that died as it started says why. A hold taken again as that id
-forgets it, and one past a week goes as the next holder ends. It stays
-on its machine: nothing of it crosses a link.
+"at", "code"?, "signal"?, "tail"?, "asked"?}`, `code` its exit code,
+`signal` what killed it, neither for one that never started, `asked`
+true where it was ended as asked, and `tail` at most the last 12 lines
+of the last 8 KiB its program showed, never the holder's own lines or
+the echo of what was typed, stripped of escapes and of marks that
+reorder a line, each cut to 200 characters. It is written before the
+record goes and again once the last output is read. `mycelium holds
+<id>` and its `attach`, asked after it, fail saying how it ended, when,
+and those lines, so a hold that died as it started says why; one that
+won't read is said to have ended. A hold taken again as that id forgets
+it, and one past a week goes, with any left part written, as the next
+hold starts or ends; on Linux the runtime folder holding it is cleared
+at logout too. The node sends none of it over a link; only what runs as
+this login reads it, as an attach over SSH does.
 
 `mycelium holds <id> end` asks the node `{"End": {"held"}}` to end a
 held session for good, on whichever machine holds it: here, or over the

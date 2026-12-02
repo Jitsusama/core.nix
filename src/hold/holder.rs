@@ -678,7 +678,8 @@ pub async fn hold(
         let mut began = Instant::now();
         // When each recent run that quit unasked ended.
         let mut unasked = Vec::new();
-        let status = 'held: loop {
+        // How its program last ended, and whether as asked.
+        let ended_as = 'held: loop {
             let pid = child.id().unwrap_or_default();
             let run = told.before(child.wait());
             let (status, telling) = match joining_until(run, &socket, &mut joined, &serving).await {
@@ -720,7 +721,7 @@ pub async fn hold(
             let quit_unasked = !gone && !parking && ended_unasked(status);
             // Told to end, a program that parked as it saved stays down.
             if telling || (!gone && !parking && !quit_unasked) {
-                break status;
+                break (status, telling);
             }
             // One quitting as it starts is parked, saying why, rather than
             // started again forever; its window stays, so the person sees
@@ -769,7 +770,7 @@ pub async fn hold(
                     // to end then ends only the holder.
                     let Some(woken) = joining_until(woke, &socket, &mut joined, &serving).await
                     else {
-                        break 'held status;
+                        break 'held (status, true);
                     };
                     // What stood until now no longer does, so it isn't drawn
                     // over what the program shows as it starts.
@@ -805,11 +806,25 @@ pub async fn hold(
             };
             record.runs(child.id().unwrap_or_default(), &command);
         };
-        Some(status)
+        Some(ended_as)
     } else {
         None
     };
-    let code = last.and_then(|status| status.code());
+    let code = last.and_then(|(status, _)| status.code());
+    let mut ended = Outcome {
+        id: holding.id.to_owned(),
+        command,
+        since: held.since,
+        at: jiff::Timestamp::now().to_string(),
+        code,
+        signal: last.and_then(|(status, _)| status.signal()),
+        tail: shown.last_words(),
+        asked: last.is_some_and(|(_, asked)| asked),
+    };
+    // Kept before the record goes, so nobody asking after the hold finds
+    // neither, and again once its last output is read, with its last
+    // words among it.
+    keeps(holding, &ended);
     // The terminal's other end goes with the program, so its last output
     // ends as it did, then whoever is joined is let go.
     drop(end);
@@ -821,23 +836,8 @@ pub async fn hold(
     if tokio::time::timeout(LAST_WORDS, &mut reader).await.is_err() {
         reader.abort();
     }
-    // Kept once its last output is read, so its last words are among it.
-    let ended = Outcome {
-        id: holding.id.to_owned(),
-        command,
-        since: held.since,
-        at: jiff::Timestamp::now().to_string(),
-        code,
-        signal: last.and_then(|status| status.signal()),
-        tail: shown.last_words(),
-        asked: false,
-    };
-    if let Err(error) = outcome::write(holding.dir, &ended) {
-        logs(&format!(
-            "mycelium: {} ended, but how wasn't kept: {error}",
-            holding.id.as_bytes().escape_ascii(),
-        ));
-    }
+    ended.tail = shown.last_words();
+    keeps(holding, &ended);
     // Each window holds what is shown as long as it's joined, so it is
     // told the program is over rather than left to find out, which it
     // never would: a holder told to end would wait out its windows'
@@ -849,6 +849,16 @@ pub async fn hold(
     })
     .await;
     Ok(code)
+}
+
+/// Keeps how the hold `holding` ended, saying on its log where it can't.
+fn keeps(holding: &Holding<'_>, ended: &Outcome) {
+    if let Err(error) = outcome::write(holding.dir, ended) {
+        logs(&format!(
+            "mycelium: {} ended, but how wasn't kept: {error}",
+            holding.id.as_bytes().escape_ascii(),
+        ));
+    }
 }
 
 /// Waits until the node at `node` gives `session` its turn, or a key typed
@@ -1531,15 +1541,19 @@ impl Shown {
     ///
     /// Whether any of `bytes` was more than the echo of what was typed,
     /// which, of the program's output, is it drawing.
-    fn showed(&self, bytes: &[u8]) -> bool {
-        self.show(bytes)
+    fn show(&self, bytes: &[u8]) -> bool {
+        self.shows(bytes, false)
     }
 
-    fn show(&self, bytes: &[u8]) -> bool {
-        self.tail
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .keep(bytes);
+    /// Shows `bytes` the program wrote, as [`Self::show`] does, keeping
+    /// what it drew among its last words, the echo of what was typed left
+    /// out, as the log leaves it out.
+    fn showed(&self, bytes: &[u8]) -> bool {
+        self.shows(bytes, true)
+    }
+
+    /// Shows `bytes`, kept among the program's last words where `its`.
+    fn shows(&self, bytes: &[u8], its: bool) -> bool {
         // Past the bound, what came is the echo of what was typed, which
         // `unsays_start` never quotes, as a key was typed to be echoed:
         // it alone decides what the log quotes.
@@ -1550,6 +1564,12 @@ impl Shown {
         // A read that is only echo leaves the line standing.
         let drew = echo == 0 || echo < bytes.len();
         if drew {
+            if its {
+                self.tail
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .keep(&bytes[echo..]);
+            }
             self.unsays_start(why, Some(&bytes[echo..]));
             self.passes(&bytes[echo..], None);
         }
