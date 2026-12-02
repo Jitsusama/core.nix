@@ -19539,9 +19539,33 @@ esac
         );
     }
 
-    // PR 587's review, F5 and F11: the node says once that no end is told
-    // while the park markers can't be read, and never forgot it, so a
-    // later outage of them, after they had read, went unsaid.
+    // PR 660's review, F9: the node says once that what settling carries
+    // came to can't be read, and never forgot it, so a later outage of
+    // that record, after it had read, went unsaid.
+    #[tokio::test]
+    async fn settling_unread_is_said_again_once_it_reads() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let settles = socket.with_file_name("settles.jsonl");
+        fs::create_dir(&settles).expect("a folder where the record is read");
+        let error = fs::read_to_string(&settles).expect_err("it can't be read");
+        let why = format!("what settling carries came to can't be read: {error}");
+        let now = jiff::Timestamp::now();
+        shared.carries_here_read(now).expect("the carries read");
+        assert!(!shared.unreadable.first(&why), "it was said: {why}");
+        fs::remove_dir(&settles).expect("the folder goes");
+        shared.carries_here_read(now).expect("the carries read");
+        assert!(
+            shared.unreadable.first(&why),
+            "so the same outage again is said again: {why}"
+        );
+    }
+
+    // PR 587's review, F5 and F11, and 660's, F9: the node says once that
+    // no end is told while the park markers can't be read, and never
+    // forgot it, so a later outage of them, after they had read, went
+    // unsaid.
     #[tokio::test]
     async fn no_end_told_for_park_markers_unread_is_said_again_once_they_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");

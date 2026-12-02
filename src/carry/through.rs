@@ -1588,7 +1588,7 @@ mod tests {
         let handover = handover.path();
         let before: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
         let refused = |handover: &Path, session: &str, since| {
-            refused(handover, session, since, |error| {
+            refused(handover, session, since, &Unreadable::default(), |error| {
                 panic!("{session}'s refusal was read: {error}")
             })
         };
@@ -1623,7 +1623,10 @@ mod tests {
         .expect("another's name");
         let mut heard = None;
         assert_eq!(
-            super::refused(handover, "s-odd", before, |error| heard = Some(error)).as_deref(),
+            super::refused(handover, "s-odd", before, &Unreadable::default(), |error| {
+                heard = Some(error.to_owned());
+            })
+            .as_deref(),
             Some(UNREADABLE_REFUSAL),
             "one that can't be told as its own says so plainly, with no path"
         );
@@ -1646,6 +1649,38 @@ mod tests {
             (None, false),
             "neither counts for a carry ordered after"
         );
+    }
+
+    // PR 660's review, F9: a refusal that couldn't be read was said once
+    // and never forgotten, so a later outage of it, after it had read,
+    // went unsaid.
+    #[test]
+    fn an_unread_refusal_is_said_once_and_again_once_it_reads() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let before: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || {
+            refused(handover, "s-odd", before, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        let path = handover.join("s-odd.refused.json");
+        let another = r#"{"session": "s-since", "why": "a lease", "at": "2026-11-15T16:00:02Z"}"#;
+        fs::write(&path, another).expect("another's name");
+        read();
+        read();
+        assert_eq!(heard.borrow().len(), 1, "said once in a row: {heard:?}");
+        fs::write(
+            &path,
+            r#"{"session": "s-odd", "why": "a lease", "at": "2026-11-15T16:00:02Z"}"#,
+        )
+        .expect("its own name");
+        assert_eq!(read().as_deref(), Some("a lease"), "it reads");
+        fs::write(&path, another).expect("another's name again");
+        read();
+        assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
     }
 
     #[test]
