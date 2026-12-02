@@ -158,6 +158,11 @@ pub fn day_ends_in(ms: i64) -> Option<Duration> {
     ))
 }
 
+/// Stands in for how long the loop waits, until it is weighed.
+pub fn wait_for(_still: Option<Duration>, _timed: &[Option<Duration>]) -> Duration {
+    Duration::ZERO
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -193,6 +198,41 @@ mod tests {
             day_ends_in(at(23, 59, 30) + 250),
             Some(Duration::from_millis(29_750)),
             "from half a minute before"
+        );
+    }
+
+    // The waits for a time run on a clock a sleep stops, so the loop wakes
+    // at least each minute to weigh the wall's, and one already past
+    // waits a second rather than waking it over and over.
+    #[test]
+    fn a_wait_is_a_second_at_least_and_a_minute_at_most() {
+        let (second, minute) = (Duration::from_secs(1), Duration::from_mins(1));
+        assert_eq!(wait_for(None, &[None, None]), minute, "nothing waited for");
+        assert_eq!(
+            wait_for(None, &[Some(Duration::ZERO)]),
+            second,
+            "a time already past"
+        );
+        assert_eq!(
+            wait_for(None, &[Some(Duration::from_hours(2))]),
+            minute,
+            "a time hours off"
+        );
+        assert_eq!(
+            wait_for(
+                None,
+                &[Some(Duration::from_secs(10)), Some(Duration::from_secs(5))]
+            ),
+            Duration::from_secs(5),
+            "the soonest"
+        );
+        assert_eq!(
+            wait_for(
+                Some(Duration::from_millis(200)),
+                &[Some(Duration::from_secs(30))]
+            ),
+            Duration::from_millis(200),
+            "the windows waited on to be still, as they ask"
         );
     }
 

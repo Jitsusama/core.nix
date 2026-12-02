@@ -240,6 +240,9 @@ pub struct Inputs {
     /// The day where Joel is the rows were last made on, as the drawers
     /// say what was spent on it; none before they're made.
     pub made_on: String,
+    /// When the rows were last made, in milliseconds since 1970 on the
+    /// wall's clock; none before they're made.
+    pub made_at: i64,
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.
@@ -1183,7 +1186,7 @@ mod tests {
     }
 
     #[test]
-    fn a_landing_dated_past_all_time_is_never_due() {
+    fn a_landing_dated_past_all_time_is_waited_for_as_long_as_can_be() {
         let mut inputs = inputs();
         inputs.landings.took(&json!({"records": [
             {"key": "landing:s-p:o#1", "session": "s-p", "ref": "o#1", "at": i64::MAX - 10}
@@ -1202,17 +1205,40 @@ mod tests {
     #[test]
     fn a_time_comes_due_by_the_walls_clock() {
         let mut inputs = inputs();
-        inputs.made_on = clock::date_of(NOON);
+        (inputs.made_on, inputs.made_at) = (clock::date_of(NOON), NOON);
         assert!(!inputs.came_due(NOON), "nothing due");
+        assert!(!inputs.came_due(NOON + 59_999), "within the minute");
+        // Rows that read the disk, a folder still there, have nothing to
+        // say it moved, so they're made again each minute.
+        assert!(inputs.came_due(NOON + 60_000), "a minute on");
         assert!(inputs.came_due(NOON + landed::TRY_FOR_MS), "a day on");
+        let noon = u128::try_from(NOON).expect("a time");
+        inputs
+            .put_off
+            .put("p", noon - wants::PUT_OFF_FOR_MS + 30_000);
+        assert!(
+            !inputs.came_due(NOON + 29_999),
+            "a want put off for its hour"
+        );
+        assert!(
+            inputs.came_due(NOON + 30_000),
+            "a want's hour over, though no wait for it ended"
+        );
+    }
+
+    #[test]
+    fn a_landing_comes_due_as_it_leaves_its_day() {
+        let mut inputs = inputs();
+        let made = NOON - 30_000;
+        (inputs.made_on, inputs.made_at) = (clock::date_of(made), made);
         inputs.landings.took(&json!({"records": [
             {"key": "landing:s-p:o#1", "session": "s-p", "ref": "o#1",
-             "at": NOON - landed::TRY_FOR_MS + 30_000}]}));
-        inputs.landed_at(NOON);
-        assert!(!inputs.came_due(NOON), "a landing not yet out of its day");
+             "at": NOON - landed::TRY_FOR_MS - 10_000}]}));
+        inputs.landed_at(made);
+        assert!(!inputs.came_due(made), "a landing not yet out of its day");
         assert!(
-            inputs.came_due(NOON + 120_000),
-            "two minutes on, out of its day"
+            inputs.came_due(NOON),
+            "out of its day, on its minute, within a minute of being made"
         );
     }
 

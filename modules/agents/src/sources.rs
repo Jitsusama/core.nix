@@ -531,6 +531,14 @@ mod tests {
             "a session gone"
         );
         assert!(
+            inputs.hear(
+                Heard::Sessions(json!({"changed": [{"key": "session:b", "heard": 1,
+                    "at": again, "presence": said(again, false)}]})),
+                &paths,
+            ),
+            "a session new to a change"
+        );
+        assert!(
             !inputs.hear(Heard::Jobs(json!({"records": []})), &paths),
             "no jobs, as none were held"
         );
@@ -545,6 +553,8 @@ mod tests {
         let mut still = Still::default();
         let now = Instant::now();
         let ms = 1_794_312_000_000;
+        // Made a moment ago, so only the session can move them.
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
         let said = |at: &str| json!({"session": "a", "at": at});
         let (first, again) = ("2026-12-02T07:00:00.000Z", "2026-12-02T07:00:05.000Z");
         let session = |at: &str, heard: u64| {
@@ -573,9 +583,30 @@ mod tests {
             ),
             "said again a day on, the drawers' day moved"
         );
+    }
+
+    // The loop wakes each minute at least, so a wait that ends with
+    // nothing said makes the rows only once a time came due.
+    #[test]
+    fn a_wait_that_ends_makes_the_rows_only_once_a_time_came_due() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-wait-ended"));
+        let mut inputs = Inputs::default();
+        let mut still = Still::default();
+        let now = Instant::now();
+        let ms = 1_794_312_000_000;
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
         assert!(
-            inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms)),
-            "a wait ended, as a want put off comes due"
+            !inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 1_000)),
+            "a wait ended with nothing due"
+        );
+        assert!(
+            inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 60_000)),
+            "a wait ended a minute on"
+        );
+        assert_eq!(inputs.made_at, ms + 60_000, "made then");
+        assert!(
+            !inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 61_000)),
+            "and not again within the minute"
         );
     }
 
