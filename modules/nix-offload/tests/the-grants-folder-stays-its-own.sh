@@ -51,6 +51,12 @@ bash "${keep}" "${work}/open/nix-offload/granted"
 kept_private "${work}/open/nix-offload/granted" open
 [[ -f "${work}/open/nix-offload/granted/grant" ]] || fail "open: its grant is gone"
 
+# A real folder carrying setgid, which nix-offload refuses as not 700.
+mkdir -p "${work}/setgid/nix-offload/granted"
+chmod 2700 "${work}/setgid/nix-offload/granted"
+bash "${keep}" "${work}/setgid/nix-offload/granted"
+kept_private "${work}/setgid/nix-offload/granted" setgid
+
 # A folder that can't be made, under one this account can't write.
 mkdir -p "${work}/shut/nix-offload"
 chmod 0500 "${work}/shut/nix-offload"

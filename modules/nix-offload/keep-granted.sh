@@ -21,4 +21,6 @@ if [[ -L ${granted} ]] || { [[ -e ${granted} ]] && [[ ! -d ${granted} ]]; }; the
   rm -f -- "${granted}" || left "${granted} can't be removed"
 fi
 mkdir -p -- "${granted}" || left "${granted} can't be made"
-chmod 0700 -- "${granted}" || left "${granted} can't be made 0700"
+# Five digits, since GNU chmod keeps a folder's setgid and setuid bits
+# for a shorter number, and nix-offload refuses a folder at 2700.
+chmod 00700 -- "${granted}" || left "${granted} can't be made 0700"
