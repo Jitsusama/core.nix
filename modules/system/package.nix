@@ -19,6 +19,7 @@ rustPlatform.buildRustPackage rec {
       ../daemon-serve/src
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
+      ./tests
     ];
   };
   sourceRoot = "${src.name}/system";
