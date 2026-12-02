@@ -1722,6 +1722,23 @@ mod tests {
         );
     }
 
+    // #703's round (B): the names in doubt are said joined by ", ", so a
+    // name holding a comma read as two machines.
+    #[test]
+    fn a_name_in_doubt_holding_a_comma_is_quoted_as_one() {
+        let mut doubt = Doubt::Of {
+            machines: BTreeMap::from([("wren, tern".to_owned(), BTreeSet::from([None]))]),
+            why: String::new(),
+        };
+        doubt.say_of();
+        assert_eq!(
+            doubt.why(),
+            Some(r#"a line cut short may hide a make of "wren, tern""#),
+            "one machine, quoted"
+        );
+        assert_eq!(named("wren,tern"), r#""wren,tern""#, "a comma alone too");
+    }
+
     // PR 579's review, F16: several machines, several places, and a make
     // cut short before its place beside ones that say theirs.
     #[test]
