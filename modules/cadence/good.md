@@ -65,13 +65,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: the drive itself taking over 3 ms a read where it usually takes under one, which
   slows every program that reads from it, his among them, and which no slice's weight can mend.
 
-## Wi-Fi Holding a Call's Video
+## Wi-Fi Holding Its Video Class
 
 - Measures: `wifi-video-held`
-- Target: 2 minutes in the hour.
+- Target: none, shown and never judged, since his call on 1 Dec rode best effort, every socket
+  of it unmarked, so the eero holding marked video holds none of his (F8TT8O, 1 Dec).
 - Joel, 19 Nov: "run insanely high quality video and audio while the machine is totally under
   all the pressures"
-- Over costs him: his call's video stutters or freezes over Wi-Fi while the people on it watch.
+- Over costs him: nothing of his own today; it shows the eero's queue for marked traffic, which
+  a call that marks its video would ride.
 
 ## Sessions Here
 

@@ -1,11 +1,14 @@
-//! The Wi-Fi as a call over it meets it, from wifid's minute lines in the
-//! system journal. Each minute wifid times its own echoes to the gateway,
-//! one a second marked as video (TOS 0xa0) as a call's video is, so every
-//! minute on Wi-Fi has a reading, a call on or not (PN2VZC, 23 November).
-//! On 22 November the eero held that class for up to 5 s while best effort
-//! answered in 6 ms, which the call test can't see, since its call never
-//! leaves the machine. Counting the minutes that held it puts the next jam
-//! on the card, in the drag of his apps, before he hears it on a call.
+//! How often the Wi-Fi held its video class, from wifid's minute lines in
+//! the system journal, shown and never judged. Each minute wifid times its
+//! own echoes to the gateway, one a second marked as video (TOS 0xa0), so
+//! every minute on Wi-Fi has a reading, a call on or not (PN2VZC, 23
+//! November). On 22 November the eero held that class for up to 5 s while
+//! best effort answered in 6 ms. It was judged as a call's video until a
+//! call of Joel's on 1 December 2026 showed every socket of the browser's,
+//! and the tunnel carrying them, unmarked: his calls ride best effort, so
+//! a held video class costs him nothing, and wifid judges by best effort
+//! alone. It's still shown, as the eero's queue for marked traffic is
+//! worth watching, but it files no red with anyone.
 
 use std::collections::BTreeMap;
 
@@ -18,10 +21,10 @@ use super::{Class, Measure, count, lines};
 /// What the measure is known by from one hour to the next.
 pub const KEY: &str = "wifi-video-held";
 
-/// Who keeps wifid and the eero, and so moves a held video class.
-const OWNER: &str = "PN2VZC";
+/// Who keeps wifid, which measures the video class.
+const OWNER: &str = "F8TT8O";
 
-/// A minute holds a call's video past this at its 95th percentile, late
+/// A minute holds the video class past this at its 95th percentile, late
 /// answers included, or with over `LATE_PERCENT` of its echoes answered
 /// past a second: PN2VZC's bars of 23 November, well between a clean
 /// point's 14 to 48 ms with none late and a holding one's 2.4 to 3.9 s
@@ -31,12 +34,8 @@ const OWNER: &str = "PN2VZC";
 const HELD_MS: f64 = 100.0;
 const LATE_PERCENT: f64 = 1.0;
 
-/// How many held minutes an hour may have: two, since each line covers
-/// the two minutes before it, so one bad moment shows in two running.
-pub const TARGET: f64 = 2.0;
-
-const SAYS: &str = "minutes the Wi-Fi held a call's video past 100 ms at p95 or over 1% of it \
-                    past 1 s, this hour";
+const SAYS: &str = "minutes the Wi-Fi held its video class past 100 ms at p95 or over 1% of \
+                    it past 1 s, this hour";
 
 /// How long the hour waits for journalctl's reading of wifid's lines
 /// before reading the measure as unread, as every reading of the hour
@@ -157,10 +156,11 @@ fn minute(entry: &Value) -> Option<Minute> {
 /// reads which radio jammed and when. Each Wi-Fi minute not judged is
 /// counted beside the figure by why: its video mostly unanswered, its line
 /// unread, no video echo sent, or a wifid writing no video figure. An hour
-/// judging fewer than half its Wi-Fi minutes is unjudged, saying those
-/// counts, unless already past its target, since what went unjudged could
-/// only add to it; so is one with the journal unread, no wifid line, as
-/// when wired or asleep or the journal unreadable here, or no Wi-Fi minute.
+/// judging few of its Wi-Fi minutes still shows what those held, beside
+/// how few they were, as no target turns a sliver into a red. One with the
+/// journal unread, no wifid line, as when wired or asleep or the journal
+/// unreadable here, or no Wi-Fi minute says only why. No hour is held to a
+/// target, as no call of Joel's rides the video class.
 #[must_use]
 pub fn video(journal: Option<&str>, zone: &TimeZone) -> Measure {
     let Some(mut tally) = journal.map(tallied) else {
@@ -195,15 +195,12 @@ pub fn video(journal: Option<&str>, zone: &TimeZone) -> Measure {
         tally.wifi,
         tally.left(aside.len())
     );
-    if minutes.len() * 2 < tally.wifi && count(held) <= TARGET {
-        return unjudged(&format!(": {judged}"));
-    }
     Measure {
         key: KEY.to_owned(),
         class: Class::Apps,
         says: format!("{SAYS}, {judged}"),
         now: count(held),
-        target: Some(TARGET),
+        target: None,
         owner: OWNER.to_owned(),
         behind: behind.into_iter().map(|(_, line)| line).collect(),
     }

@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use super::measures::{
-    Class, Measure, SAID_FIXED, SAID_NONE, parked, queues, rounds, ruled, spent, unproven,
+    Class, Measure, SAID_FIXED, SAID_NONE, parked, queues, rounds, ruled, spent, unproven, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -57,7 +57,9 @@ fn line(m: &Measure) -> String {
 /// parked on each ruling, so a parking is read while it stands. The merges past
 /// five rounds are named whatever the median reads, each with what its
 /// rounds past five caught, as WCJQSG asked, and so are the asks unproven
-/// that only cadence's sight leaves unjudged, as each stays on the card.
+/// that only cadence's sight leaves unjudged, as each stays on the card,
+/// and the access points the Wi-Fi held its video class on, never judged,
+/// since which radio held it is what that measure is shown for.
 /// The claims of his rule are one a message, not one a cell, so only some
 /// senders are named, as [`ruled_named`] picks them, and the rest counted.
 fn behind(m: &Measure) -> Vec<String> {
@@ -68,7 +70,9 @@ fn behind(m: &Measure) -> Vec<String> {
     {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
-    let named_within = m.key == rounds::KEY || (m.key == unproven::KEY && unproven::sightless(m));
+    let named_within = m.key == rounds::KEY
+        || m.key == wifi::KEY
+        || (m.key == unproven::KEY && unproven::sightless(m));
     if matches!(m.class, Class::Miss | Class::Clean)
         || (m.past().is_none() && !named_within)
         || m.behind.is_empty()
@@ -245,6 +249,20 @@ mod tests {
                 .map(String::as_str),
             Some("  show the card · A"),
             "an ask only cadence's sight holds went off the card"
+        );
+    }
+
+    #[test]
+    fn the_access_points_holding_wifis_video_class_are_named_unjudged() {
+        let mut held = measure(Class::Apps, 2.0, &["on a, 2 of 3 minutes held", "on b"]);
+        held.key = wifi::KEY.to_owned();
+        held.target = None;
+        assert_eq!(
+            shown_lines(Class::Apps, &[&held])
+                .get(1)
+                .map(String::as_str),
+            Some("  on a, 2 of 3 minutes held; on b"),
+            "the access points the video class was held on went off the card"
         );
     }
 

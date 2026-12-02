@@ -76,7 +76,7 @@ fn dark(n: i64) -> String {
 }
 
 #[test]
-fn minutes_not_judged_are_counted_by_why_and_too_many_leave_the_hour_unjudged() {
+fn minutes_not_judged_are_counted_by_why_and_a_short_hour_shows_what_it_read() {
     let on = |n: i64, video: Option<&str>| entry(AT + 60 * n, &said_by_wifid(NEAR, video, false));
     let quick = clause("9.0", "0.0");
     let unread = clause("soon", "0.0");
@@ -96,8 +96,8 @@ fn minutes_not_judged_are_counted_by_why_and_too_many_leave_the_hour_unjudged() 
     assert_eq!(
         (m.says.as_str(), m.now.to_string(), m.behind.as_slice()),
         (
-            "minutes the Wi-Fi held a call's video past 100 ms at p95 or over 1% of it past 1 s, \
-             this hour, 3 of 6 Wi-Fi minutes judged (1 set aside, their video unanswered; 1 \
+            "minutes the Wi-Fi held its video class past 100 ms at p95 or over 1% of it past 1 \
+             s, this hour, 3 of 6 Wi-Fi minutes judged (1 set aside, their video unanswered; 1 \
              unread; 1 from a wifid writing no video figure)",
             "1".to_owned(),
             std::slice::from_ref(&worst),
@@ -112,23 +112,28 @@ fn minutes_not_judged_are_counted_by_why_and_too_many_leave_the_hour_unjudged() 
     ]);
     let m = video(Some(&sliver), &TimeZone::UTC);
     assert_eq!(
-        (m.target.is_none(), m.says),
+        (m.target.is_none(), m.says, m.now.to_string()),
         (
             true,
             format!(
-                "{SAYS}: 1 of 4 Wi-Fi minutes judged (2 set aside, their video unanswered; 1 with \
+                "{SAYS}, 1 of 4 Wi-Fi minutes judged (2 set aside, their video unanswered; 1 with \
                  no video echo sent)"
             ),
+            "1".to_owned(),
         ),
-        "an hour judged on under half its minutes was judged"
+        "an hour judged on under half its minutes was judged, or didn't say how few"
     );
-    let past: Vec<String> = (0..10)
+    let many: Vec<String> = (0..10)
         .map(|n| if n < 3 { dark(n) } else { on(n, Some(NONE)) })
         .collect();
-    let m = video(Some(&journal(&past)), &TimeZone::UTC);
+    let m = video(Some(&journal(&many)), &TimeZone::UTC);
     assert!(
-        m.past().is_some(),
-        "three held minutes went unjudged for the minutes set aside beside them: {m:?}"
+        m.target.is_none()
+            && m.now.to_string() == "3"
+            && m.behind.len() == 1
+            && m.says
+                .ends_with("3 of 10 Wi-Fi minutes judged (7 set aside, their video unanswered)"),
+        "held minutes in an hour judged on under half its minutes weren't shown and named: {m:?}"
     );
 }
 
@@ -202,17 +207,17 @@ fn held_minutes_are_counted_by_access_point_with_each_ones_worst() {
     let m = video(Some(&text), &TimeZone::UTC);
     assert_eq!(
         (m.key.as_str(), m.class, m.owner.as_str()),
-        (KEY, Class::Apps, "PN2VZC"),
-        "the held minutes weren't one of his apps, moved by wifid's owner"
+        (KEY, Class::Apps, "F8TT8O"),
+        "the held minutes weren't one of his apps, shown under wifid's owner"
     );
     assert_eq!(
         m.says,
-        "minutes the Wi-Fi held a call's video past 100 ms at p95 or over 1% of it past 1 s, \
+        "minutes the Wi-Fi held its video class past 100 ms at p95 or over 1% of it past 1 s, \
          this hour, 6 of 7 Wi-Fi minutes judged (1 set aside, their video unanswered)"
     );
     assert!(
-        (m.now - 4.0).abs() < f64::EPSILON && m.target == Some(TARGET) && m.past().is_some(),
-        "four held minutes in the hour didn't read as past its target: {m:?}"
+        (m.now - 4.0).abs() < f64::EPSILON && m.target.is_none(),
+        "four held minutes in the hour weren't shown, or were held to a target: {m:?}"
     );
     assert_eq!(
         m.behind,
@@ -279,7 +284,7 @@ fn a_minute_holds_only_past_the_bars_and_the_point_held_most_leads() {
 }
 
 #[test]
-fn one_moments_two_held_minutes_are_within_and_none_read_is_unjudged_saying_why() {
+fn one_moments_two_held_minutes_are_counted_unjudged_and_none_read_says_why() {
     let (held, quick) = (clause("300.0", "0.0"), clause("9.0", "0.0"));
     let moment = journal(&[
         entry(AT, &said_by_wifid(NEAR, Some(&held), false)),
@@ -288,8 +293,9 @@ fn one_moments_two_held_minutes_are_within_and_none_read_is_unjudged_saying_why(
     ]);
     let m = video(Some(&moment), &TimeZone::UTC);
     assert!(
-        (m.now - 2.0).abs() < f64::EPSILON && m.past().is_none(),
-        "one bad moment, in the two lines covering it, was filed with wifid's owner: {m:?}"
+        (m.now - 2.0).abs() < f64::EPSILON && m.target.is_none() && m.behind.len() == 1,
+        "one bad moment's two held minutes weren't counted and named, or were held to a \
+         target, though no call rides the video class: {m:?}"
     );
     let only = |message: &str| journal(&[entry(AT, message)]);
     let unmeasured = only(&said_by_wifid(NEAR, Some("unmeasured"), false));
@@ -305,21 +311,21 @@ fn one_moments_two_held_minutes_are_within_and_none_read_is_unjudged_saying_why(
         (Some(other.as_str()), ": no Wi-Fi minute"),
         (
             Some(unmeasured.as_str()),
-            ": 0 of 1 Wi-Fi minutes judged (1 with no video echo sent)",
+            ", 0 of 1 Wi-Fi minutes judged (1 with no video echo sent)",
         ),
         (
             Some(older.as_str()),
-            ": 0 of 1 Wi-Fi minutes judged (1 from a wifid writing no video figure)",
+            ", 0 of 1 Wi-Fi minutes judged (1 from a wifid writing no video figure)",
         ),
         (
             Some(first.as_str()),
-            ": 0 of 1 Wi-Fi minutes judged (1 from a wifid writing no video figure)",
+            ", 0 of 1 Wi-Fi minutes judged (1 from a wifid writing no video figure)",
         ),
     ] {
         let m = video(text, &TimeZone::UTC);
         assert!(
-            m.target.is_none() && m.says.ends_with(why),
-            "an hour with no minute read didn't say {why:?} unjudged: {m:?}"
+            m.target.is_none() && m.now.abs() < f64::EPSILON && m.says.ends_with(why),
+            "an hour with no minute read didn't say {why:?}, held none and unjudged: {m:?}"
         );
     }
 }
