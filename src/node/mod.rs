@@ -29748,6 +29748,7 @@ esac
             !in_scratch(&person.out) && !scratch.join("QEST-20261201-PERSON").exists(),
             "the person's run, through no fence, keeps the node's own temporary folder"
         );
+        assert_eq!(person.ended, Some(Ran::Exited(0)), "and still runs");
         // The record of runs keeps the folder each was told, and why one
         // was refused.
         let kept = kept_runs(&socket);
@@ -32764,6 +32765,11 @@ esac
                 &json!(By::Person)
             ),
             "the record of runs keeps who asked beside how it ran"
+        );
+        assert_eq!(
+            started.get("untold"),
+            None,
+            "and, asked by no session, is told of none it lacks"
         );
     }
 
