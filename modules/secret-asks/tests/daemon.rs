@@ -906,6 +906,45 @@ fn an_ask_for_any_other_item_reads_nothing_and_draws_no_row() {
 }
 
 #[test]
+fn an_ask_from_another_machine_is_refused_unseen_by_a_daemon_that_runs_in_its_tree() {
+    let setting = Setting::new("elsewhere");
+    // As any ask is put up, then said to come from another machine: the
+    // experiment runs its checker in the ask's tree, in this machine's
+    // home, which such an ask may never be run in.
+    let id = setting.ask(ITEM);
+    let file = setting.folder.join("asks").join(format!("{id}.ask.json"));
+    let mut said: Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).expect("the ask reads"))
+            .expect("the ask is JSON");
+    let other = "0f".repeat(16);
+    said["id"] = json!(other);
+    said["from"] = json!("room-8");
+    let aside = setting.folder.join("asks").join(".elsewhere.writing");
+    std::fs::write(&aside, said.to_string()).expect("the ask is written");
+    std::fs::rename(
+        &aside,
+        setting.folder.join("asks").join(format!("{other}.ask.json")),
+    )
+    .expect("the ask is put up");
+    let answer = setting.answer(&other);
+    assert_eq!(answer["state"], "refused", "it wasn't refused: {answer}");
+    assert_eq!(
+        answer["why"], "asked on another machine, which this doesn't run for",
+        "it was refused for: {answer}"
+    );
+    let mut client = setting.daemon.client();
+    let held = client.ask(&json!({"id": 1, "ask": "list", "kind": "row"}));
+    let rows: Vec<&Value> = held["records"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["thing"] == format!("ask:{other}"))
+        .collect();
+    assert_eq!(rows, Vec::<&Value>::new(), "it drew a row");
+    assert_eq!(setting.op_ran(), 0, "op ran for another machine's ask");
+}
+
+#[test]
 fn a_yes_for_what_changed_since_it_was_drawn_is_refused_and_drawn_again() {
     let setting = Setting::new("changed");
     let mut client = setting.watching();

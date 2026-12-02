@@ -16,6 +16,11 @@
 //! beside the ask until it's answered, so an ask a restart cut off while
 //! it ran is ended rather than released twice.
 //!
+//! An ask from another machine has no tree here, so no yes to it lasts
+//! and none standing covers it: each is put to Joel, and only by a
+//! releaser that runs it kept from this machine's home
+//! ([`Releaser::keeps_apart`]); any other has it refused unseen.
+//!
 //! Long because what's read before the asks lock is taken, what's done
 //! under it, and what's checked again once it's let go are one ordering,
 //! which reads true only when it's seen whole.
@@ -72,6 +77,9 @@ fn uncommitting(checkout: &Checkout) -> Option<&'static str> {
         Checkout::None | Checkout::Worktree { .. } => None,
     }
 }
+/// Why an ask from another machine is refused by a releaser that would
+/// run it in this machine's home.
+const NOT_KEPT_APART: &str = "asked on another machine, which this doesn't run for";
 /// What an agent is told of a release a grant made, with no row.
 const GRANTED: &str = "Released by a standing grant from Joel's yes to this same ask, without \
      asking him again; he can revoke it in Asks.";
@@ -237,10 +245,23 @@ impl Engine {
     /// the command comes to, and the tree is in a repository whose
     /// origin a forge it names serves.
     fn lasts(&self, ask: &Ask, tree: &Tree) -> Option<String> {
+        if ask.from.is_some() {
+            return None;
+        }
         self.grants.as_ref()?;
         self.releaser.program(ask)?;
         tree.origin.as_ref()?;
         grant::repository(&tree.checkout).map(|repository| grant::named(&repository))
+    }
+
+    /// Why `ask` may not be served at all, where it may not: one from
+    /// another machine by a releaser that doesn't keep such an ask from
+    /// this machine's home, and whatever the releaser itself refuses.
+    fn refused(&self, ask: &Ask) -> Option<String> {
+        if ask.from.is_some() && !self.releaser.keeps_apart() {
+            return Some(NOT_KEPT_APART.to_owned());
+        }
+        self.releaser.refused(ask)
     }
 
     /// The tree `ask` runs in, as read now, and where this engine makes
@@ -249,6 +270,18 @@ impl Engine {
     /// has it covered, since the forge and git are asked only where
     /// that's needed.
     fn tree_of(&self, ask: &Ask, now: i64) -> Tree {
+        // An ask from another machine has no tree here: nothing is read
+        // of git or a forge for it, and with no repository to pin a
+        // grant to, none covers it and its yes makes none.
+        if ask.from.is_some() {
+            return Tree {
+                commit: None,
+                uncommitted: None,
+                checkout: Checkout::None,
+                landed: None,
+                origin: None,
+            };
+        }
         let path = Path::new(&ask.tree);
         let mut tree = tree::read(&self.setting.git, path);
         let Some(program) = self.releaser.program(ask) else {
@@ -415,7 +448,7 @@ impl Engine {
             match self.read(&id) {
                 Err(why) => self.answered(&id, "refused", &format!("not an ask: {why}")),
                 Ok(ask) => {
-                    if let Some(why) = self.releaser.refused(&ask) {
+                    if let Some(why) = self.refused(&ask) {
                         self.reading(&ask, Outcome::Unseen, &Value::Null);
                         self.answered(&id, "refused", &why);
                     } else if !ask.waits_at(now) {
@@ -440,8 +473,11 @@ impl Engine {
                 self.release_by_grant(&mut one, now);
             } else {
                 eprintln!(
-                    "<6>secret-asks: {id} asked by {} for {} to run {:?} in {}",
-                    one.ask.session, one.ask.item, one.ask.argv, one.ask.tree
+                    "<6>secret-asks: {id} asked by {} for {} to run {:?} {}",
+                    one.ask.session,
+                    one.ask.item,
+                    one.ask.argv,
+                    one.ask.place()
                 );
             }
             held.insert(id, one);
@@ -454,8 +490,12 @@ impl Engine {
     fn release_by_grant(self: &Arc<Self>, one: &mut Held, now: i64) {
         let ask = &one.ask;
         eprintln!(
-            "<6>secret-asks: {} released by grant to {} for {} to run {:?} in {}",
-            ask.id, ask.session, ask.item, ask.argv, ask.tree
+            "<6>secret-asks: {} released by grant to {} for {} to run {:?} {}",
+            ask.id,
+            ask.session,
+            ask.item,
+            ask.argv,
+            ask.place()
         );
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;
@@ -558,7 +598,7 @@ impl Engine {
         let read = self
             .read(&id)
             .ok()
-            .filter(|ask| self.releaser.refused(ask).is_none())
+            .filter(|ask| self.refused(ask).is_none())
             .map(|ask| {
                 let tree = self.tree_of(&ask, self.now());
                 (ask, tree)
@@ -626,6 +666,9 @@ impl Engine {
         one.since_ms = self.now();
         let ask = one.ask.clone();
         let granted = match (self.releaser.program(&ask), self.grants()) {
+            // An ask from another machine makes no grant, said here as
+            // well as by its tree, which pins none.
+            _ if ask.from.is_some() => false,
             (Some(program), Some(mut grants)) => {
                 grants.grant(&ask, &tree, &program, self.now()).is_some()
             }

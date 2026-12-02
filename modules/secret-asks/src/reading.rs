@@ -107,6 +107,12 @@ pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
     if let Some(shown) = shown_ms {
         fields.push(("ASK_SHOWN_MS", shown.to_string()));
     }
+    // The machine it was asked on, where that isn't this one, so asks
+    // other machines send can be counted apart. An ask is read only
+    // with a name that's a host's label, so it's a single plain word.
+    if let Some(machine) = &ask.from {
+        fields.push(("ASK_FROM", machine.clone()));
+    }
     fields
         .iter()
         .fold(String::new(), |mut said, (field, value)| {
@@ -141,6 +147,7 @@ mod tests {
             tree: "/tree".to_owned(),
             given: "TOKEN".to_owned(),
             minutes: 1,
+            from: None,
         }
     }
 
@@ -176,6 +183,24 @@ mod tests {
         ] {
             assert!(!said.contains(kept), "{kept} stays out of the line: {said}");
         }
+    }
+
+    #[test]
+    fn says_the_machine_an_ask_came_from_only_where_it_came_from_one() {
+        let here = line(&ask(None), Outcome::Released, None);
+        let elsewhere = Ask {
+            from: Some("room-8".to_owned()),
+            ..ask(None)
+        };
+        let there = line(&elsewhere, Outcome::Released, None);
+        assert!(
+            !here.contains("ASK_FROM"),
+            "an ask from here names a machine: {here}"
+        );
+        assert!(
+            there.contains("ASK_FROM=room-8\n"),
+            "the machine isn't said: {there}"
+        );
     }
 
     #[test]

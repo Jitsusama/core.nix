@@ -31,6 +31,7 @@ fn held(id: &str, asked_ms: i64, state: State, uncommitted: u64) -> Held {
             tree: format!("{HOME}/src/package-index"),
             given: "RELEASED".to_owned(),
             minutes: 1,
+            from: None,
         },
         tree: Tree {
             commit: Some("4f2a91c03b1d7e6a5b4c3d2e1f0a9b8c7d6e5f4a".to_owned()),

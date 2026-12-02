@@ -250,6 +250,7 @@ mod tests {
             tree: "/tree".to_owned(),
             given: "RELEASED".to_owned(),
             minutes: 1,
+            from: None,
         }
     }
 
