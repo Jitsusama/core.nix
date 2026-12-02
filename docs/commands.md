@@ -393,7 +393,7 @@ EXIT
   Joel asked on 1 December 2026 that "we should always type a leaf
   command through it to get anything but help". Asked for JSON bare, it
   exits 64 naming the line that answers it. omni and system keep to
-  this; launcher, health and eero still show a state bare, and move to
+  this today; the other commands that still show a state bare move to
   it as each is rebuilt. No bare command ever changes anything: a change
   always takes a verb.
 - **A mistake suggests**, never runs: an unknown subcommand or flag names
