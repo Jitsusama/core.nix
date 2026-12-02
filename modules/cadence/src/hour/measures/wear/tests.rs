@@ -181,7 +181,13 @@ fn the_machines_devices() -> tempfile::TempDir {
 
 /// The serials of the drives read as the machine's, with `sys`'s devices.
 fn serials(sys: &Path) -> Vec<String> {
-    controllers_in(&two_built_in_drives(), sys)
+    serials_of(&two_built_in_drives(), sys)
+}
+
+/// The serials of the drives `objects` names read as the machine's, with
+/// `sys`'s devices.
+fn serials_of(objects: &str, sys: &Path) -> Vec<String> {
+    controllers_in(objects, sys)
         .expect("the objects read")
         .into_iter()
         .map(|(_, serial, _)| serial)
@@ -249,6 +255,29 @@ fn a_multipath_namespace_behind_a_removable_port_isnt_the_machines() {
         [SERIAL],
         "a multipath drive whose controller is behind a removable port was read as \
          the machine's"
+    );
+    // A partition's folder is below the namespace's, with no controllers
+    // beside it, and its Block object sorts after the whole device's.
+    a_block_device(
+        sys,
+        "nvme1n1p1",
+        "virtual/nvme-subsystem/nvme-subsys1/nvme1n1",
+    );
+    let mut said: Value = serde_json::from_str(&two_built_in_drives()).expect("the objects");
+    let mut bytes: Vec<u8> = b"/dev/nvme1n1p1".to_vec();
+    bytes.push(0);
+    said["data"][0]["/org/freedesktop/UDisks2/block_devices/nvme1n1p1"] = json!({
+        "org.freedesktop.UDisks2.Block": {
+            "Drive": {"type": "o", "data": "/org/freedesktop/UDisks2/drives/enclosed"},
+            "Device": {"type": "ay", "data": bytes},
+        },
+        "org.freedesktop.UDisks2.Partition": {"Number": {"type": "u", "data": 1}},
+    });
+    assert_eq!(
+        serials_of(&said.to_string(), sys),
+        [SERIAL],
+        "a partitioned multipath drive behind a removable port was read as the machine's, \
+         its partition standing in for its whole device"
     );
 }
 

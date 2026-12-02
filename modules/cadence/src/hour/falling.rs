@@ -277,15 +277,23 @@ mod tests {
     }
 
     #[test]
+    fn a_worn_drive_counts_in_none_of_the_hours_counts() {
+        let mut unread = past(wear::WORN);
+        unread.target = None;
+        let this = hour(&[past(wear::WORN), unread], NOW);
+        assert_eq!(
+            (this.red, this.unjudged, this.seen),
+            (0, 0, 0),
+            "a worn drive, red until it's replaced, counted as a red line to fall, an \
+             unjudged one or one seen"
+        );
+    }
+
+    #[test]
     fn it_counts_every_measure_but_itself_and_keeps_a_week_of_hours() {
         let mut unjudged = past("c");
         unjudged.target = None;
         let fruitless = past(&format!("{}core.nix#1", rounds::FRUITLESS));
-        assert_eq!(
-            hour(&[past(wear::WORN)], NOW).red,
-            0,
-            "a worn drive, red until it's replaced, counted as a red line to fall"
-        );
         let measures = [past("a"), past("b"), past(KEY), unjudged, fruitless];
         let this = hour(&measures, NOW);
         assert_eq!(

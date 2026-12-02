@@ -67,6 +67,7 @@ const UDISKS: &str = "org.freedesktop.UDisks2";
 const CONTROLLER: &str = "org.freedesktop.UDisks2.NVMe.Controller";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 const BLOCK: &str = "org.freedesktop.UDisks2.Block";
+const PARTITION: &str = "org.freedesktop.UDisks2.Partition";
 
 const WORN_SAYS: &str = "percent of its rated life the most worn drive says it has used";
 const WRITTEN_SAYS: &str = "TB written to the drives in the last day";
@@ -353,10 +354,14 @@ pub fn controllers_in(objects: &str, sys: &Path) -> Option<Vec<(String, String, 
 }
 
 /// Each drive's block device by the drive's path, as its Block object
-/// names it: `nvme0n1` for `/dev/nvme0n1`.
+/// names it: `nvme0n1` for `/dev/nvme0n1`. A partition's Block names its
+/// drive too, but sits below the whole device, away from the controllers
+/// a multipath namespace's folder links to, so only the whole device's
+/// counts.
 fn block_devices(objects: &serde_json::Map<String, Value>) -> BTreeMap<&str, String> {
     objects
         .values()
+        .filter(|faces| faces.get(PARTITION).is_none())
         .filter_map(|faces| {
             let block = faces.get(BLOCK)?;
             let drive = block["Drive"]["data"].as_str().filter(|d| *d != "/")?;
