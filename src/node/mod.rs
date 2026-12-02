@@ -14147,7 +14147,7 @@ mod tests {
     /// file it answers beside it what it was given to hold. A child process
     /// puts it in place, since another test's fork holding the file open
     /// for writing would keep it from running.
-    fn stand_in_holder(dir: &Path) -> (PathBuf, PathBuf) {
+    pub(super) fn stand_in_holder(dir: &Path) -> (PathBuf, PathBuf) {
         let given = dir.join("given");
         let holder = dir.join("holder");
         crate::stand_in::program(
@@ -14950,7 +14950,7 @@ mod tests {
     /// Where a node on `socket` keeps its runs, beside it, trusting this
     /// account and root to say how a fenced run starts. A build's sandbox
     /// shows root as nobody, 65534.
-    fn runs_of(socket: &Path) -> run::Given {
+    pub(super) fn runs_of(socket: &Path) -> run::Given {
         run::Given {
             journal: socket.with_file_name("runs.jsonl"),
             declarers: vec![0, 65534, rustix::process::getuid().as_raw()],
@@ -29142,7 +29142,7 @@ esac
     /// launcher is `sh`, whose words end with `--`, as a declared
     /// launcher's must; its script drops that `--` and says
     /// `FENCED=strict` to what it starts.
-    fn declares_runs(socket: &Path, runs: bool) {
+    pub(super) fn declares_runs(socket: &Path, runs: bool) {
         declares_launcher(socket, runs.then_some("shift; FENCED=strict exec \"$@\""));
     }
 

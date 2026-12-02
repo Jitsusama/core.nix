@@ -730,6 +730,7 @@ impl Watch {
 
 mod own;
 mod socket;
+mod sprout;
 
 pub(super) use socket::{Listening, accept, bind};
 
