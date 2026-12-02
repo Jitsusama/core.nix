@@ -34027,6 +34027,62 @@ esac
         );
     }
 
+    /// A way in to a made machine whose provider's place, which its
+    /// description carries, holds a line's end, and that never comes up.
+    struct PlacedForged;
+
+    impl Dial for PlacedForged {
+        fn describe(&self) -> String {
+            "/usr/bin/lend p2\nmycelium: tern".to_owned()
+        }
+
+        fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            std::future::ready(Err(io::Error::other("it isn't there")))
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            words.to_vec()
+        }
+    }
+
+    // #703's round (C): a made machine's place is its provider's word, and
+    // every line a kept link says names it through the way in's
+    // description, so it is said escaped there too, not only as let go.
+    #[tokio::test]
+    async fn a_made_machines_link_is_said_with_its_place_escaped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(PlacedForged),
+            Memory::default(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Made,
+            || false,
+        ));
+        let escaped = "the link over /usr/bin/lend p2\\nmycelium: tern failed: ";
+        // A hang guard only: the first dial fails, and says so, at once.
+        let said = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let said = crate::lines::said();
+                if said.iter().any(|line| line.starts_with("the link over ")) {
+                    return said;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the failed dial is said");
+        keeping.abort();
+        assert!(
+            said.iter().any(|line| line.starts_with(escaped)),
+            "its place is said escaped, on the one line: {said:?}"
+        );
+    }
+
     #[test]
     fn a_machine_made_whose_time_is_up_leaves_once_no_link_reaches_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
