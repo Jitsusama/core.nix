@@ -5621,10 +5621,16 @@ impl<S: Store> Shared<S> {
             let (shared, asking) = (self.clone(), Arc::clone(&asking));
             tokio::spawn(async move {
                 let words = asking.words(&ask);
-                let who = format!("{} on {}", ask.address.escape_debug(), ask.machine);
+                // A room names its want, so it is said escaped, as a line
+                // of this node's own it can't be made to look like.
+                let who = format!(
+                    "{} on {}",
+                    ask.address.escape_debug(),
+                    ask.machine.escape_debug()
+                );
                 said!(
                     "a secret ask from {who} ({}) is put to the person",
-                    ask.want
+                    ask.want.escape_debug()
                 );
                 let line = match secret_asks::run(&words, &ask.asked, stopped).await {
                     Ok(Some(line)) => line,

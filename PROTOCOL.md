@@ -4832,27 +4832,35 @@ so a run's log stays on the machine that ran it.
 ### A Worker's Secret Ask
 
 A session on a worker can't reach the person's login, which holds
-the secrets, so it asks for one as a want of kind `secret-ask`, its
-whole ask as the want's `asked`. A node given `--secret-asks-with
-JSON`, the words of a command as a JSON list with the program first,
-sees such a want in a presence a link carries from another machine
-and runs the command once for it. The ask goes on its input byte for
-byte, and `--from MACHINE --session ADDRESS` follow its words, then
-`--quest ID --quest-title TITLE` where the session's presence says
-both. The command shows the person the ask and waits for their word,
+the secrets, so it asks for one as a standing want of kind
+`secret-ask` in its presence's `wanting` list, `{"id":
+"secret-ask@SINCE", "kind", "since", "said", "asked"}`, its whole ask
+as `asked`. A node given `--secret-asks-with JSON`, the words of a
+command as a JSON list with the program first, sees such a want in a
+presence a link carries from a session running on another machine in
+reach, and runs the command once for it. The ask goes on its input
+byte for byte, and `--from MACHINE --session ADDRESS` follow its
+words, then `--quest ID --quest-title TITLE` where the session's
+presence says both. A room, address, quest or title opening with `-`
+would read as a flag, so such an ask isn't run, and such a quest isn't
+said. The command shows the person the ask and waits for their word,
 so the node judges nothing of it.
 
 The first line the command prints, 64 KiB at most, goes back to the
 session as `{"act": "answer", "want": "secret-ask@SINCE", "other":
-LINE, "from": "machine", "by": "mycelium"}`. Where it can't start,
-or ends having printed no line, the line is `{"state": "unasked",
-"why": WHY}`. A want lowered before then sends the command's process
-group `TERM`, which takes the ask back, and nothing is answered.
-Each want runs once for the node's life, however often its presence
-is said again; a session asking again raises a new want. Its error
-output goes nowhere, and the node's log names who asked and how it
-went, never what was answered. A session on the node's own machine
-asks the person itself, so its want is left alone.
+LINE, "from": "machine"}`. Where it can't start, ends having printed
+no line, or prints none within an hour, the line is `{"state":
+"unasked", "why": WHY}`. A want the session lowers before then, by a
+presence that no longer holds it or by its end, sends the command's
+process group `TERM`, which takes the ask back, and nothing is
+answered. A session out of reach or parked says nothing of its wants,
+so its ask runs on. Five seconds after its answer or its stop, and
+as the node drops it, what is left of the group is sent `KILL`. Each
+want runs once for the node's life, however often its presence is said
+again; a session asking again raises a new want. Its error output goes
+nowhere, and the node's log names who asked, escaped, and how it went,
+never what was answered. A session on the node's own machine asks the
+person itself, so its want is left alone.
 
 ### A Hosted Session's Spawner
 

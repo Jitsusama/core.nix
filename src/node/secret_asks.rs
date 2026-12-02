@@ -1,26 +1,32 @@
 //! A secret a room's session asks for, run at home.
 //!
 //! A session on a room can't reach the person's own login, which holds
-//! the secrets, so it says what it wants as a want of kind [`KIND`], its
-//! whole ask as the want's `asked`. A node given a command for these
-//! (`--secret-asks-with`) sees that want in the presence its link carries
-//! and runs the command once for it: the ask byte for byte on its standard
-//! input, the room, the session and its quest named after the command's
-//! own words. The command shows the person the ask and waits for their
-//! yes, so this node judges nothing of what is asked. The first line it
-//! prints goes back to the session as the answer to its want, from the
-//! machine. A want lowered first ends the command's process group with
-//! SIGTERM, which takes the ask back.
+//! the secrets, so it says what it wants as a standing want of kind
+//! [`KIND`] in its presence's `wanting`, its whole ask as the want's
+//! `asked`. A node given a command for these (`--secret-asks-with`) sees
+//! that want in the presence its link carries and runs the command once
+//! for it: the ask byte for byte on its standard input, the room, the
+//! session and its quest named after the command's own words. The
+//! command shows the person the ask and waits for their yes, so this node
+//! judges nothing of what is asked. The first line it prints goes back to
+//! the session as the answer to its want, from the machine. A want the
+//! session lowers first ends the command's process group with SIGTERM,
+//! which takes the ask back, and SIGKILL follows what doesn't end.
 //!
 //! Only a session on another machine is asked for, since a session here
-//! asks the person itself. Each want is run once for the node's life,
-//! however often its presence is said again: a want is named by when it
-//! began, so a session asking again asks with a new one. That record
-//! grows by one key a want and empties when the node starts again.
+//! asks the person itself, and only one whose machine is in reach, since
+//! its answer couldn't be carried to it otherwise. A run goes on while its
+//! session is out of reach or parked, since its want is lowered only by
+//! the session's own word: a presence saying it no longer stands, or the
+//! session's end. Each want is run once for the node's life, however
+//! often its presence is said again: a want is named by when it began, so
+//! a session asking again asks with a new one. That record grows by one
+//! key a want and empties when the node starts again.
 
 use std::collections::{HashMap, HashSet};
 use std::process::Stdio;
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use rustix::process::{Pid, Signal};
 use serde_json::{Value, json};
@@ -35,6 +41,15 @@ pub(super) const KIND: &str = "secret-ask";
 /// The most an ask, or the line answering it, may hold: the command
 /// refuses a longer ask, and its answer carries its output cut to less.
 const LONGEST: usize = 64 * 1024;
+
+/// How long a command told to end, or done answering, has before what is
+/// left of its process group is killed.
+const GRACE: Duration = Duration::from_secs(5);
+
+/// The longest a command may take to answer: past the ask's own bound,
+/// ten minutes and what it asks for, after which the session lowers its
+/// want and the command's own bound has long ended it.
+const LONGEST_WAIT: Duration = Duration::from_secs(60 * 60);
 
 /// One secret a session on another machine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,34 +73,73 @@ impl Ask {
     }
 }
 
-/// Every secret ask a session on a machine other than `here` holds open,
-/// as `sessions` say: a want of [`KIND`] with its ask, from a session
-/// that hasn't ended. A session out of reach still asks, since its want
-/// stands until it says otherwise.
-pub(super) fn asked(sessions: &[Session], here: &str) -> Vec<Ask> {
-    sessions
-        .iter()
-        .filter(|session| session.machine != here && session.state != State::Ended)
-        .filter_map(|session| {
-            let want = session.wants.as_ref().filter(|want| want.kind == KIND)?;
-            let asked = want.asked.clone().filter(|asked| !asked.is_empty())?;
-            let questing = &session.presence["questInfo"];
-            let title = questing["title"].as_str().map(str::to_owned);
-            Some(Ask {
+/// What the sessions say of secret asks: each standing, and the sessions
+/// whose word on their wants is heard now, so an ask of theirs that no
+/// longer stands was lowered.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Asked {
+    /// Every secret ask standing from a session in reach.
+    pub asks: Vec<Ask>,
+    /// The addresses, in capitals, of the sessions whose presence now
+    /// says every want they hold: running in reach, or ended unparked.
+    pub heard: HashSet<String>,
+}
+
+/// What `sessions` on machines other than `here` say of secret asks: a
+/// standing want of [`KIND`] with its ask, from a session running in
+/// reach. A word that could be read as one of the command's own flags
+/// is never passed to it: an ask from a room or address so named is
+/// left, and a quest so named isn't said.
+pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
+    let mut said = Asked::default();
+    for session in sessions.iter().filter(|session| session.machine != here) {
+        let running = matches!(session.state, State::Busy | State::Idle);
+        let parked = session.presence["state"].as_str() == Some("parked");
+        if running || (session.state == State::Ended && !parked) {
+            said.heard.insert(session.address.to_ascii_uppercase());
+        }
+        if !running
+            || [&session.address, &session.machine]
+                .iter()
+                .any(|word| flag(word))
+        {
+            continue;
+        }
+        let title = session.presence["questInfo"]["title"].as_str();
+        let quest = session
+            .quest
+            .clone()
+            .zip(title.map(str::to_owned))
+            .filter(|(quest, title)| !flag(quest) && !flag(title));
+        let wanting = session.presence["wanting"].as_array().into_iter().flatten();
+        for want in wanting.filter(|want| want["kind"].as_str() == Some(KIND)) {
+            let (Some(id), Some(asked)) = (want["id"].as_str(), want["asked"].as_str()) else {
+                continue;
+            };
+            if asked.is_empty() || !id.starts_with(&format!("{KIND}@")) {
+                continue;
+            }
+            said.asks.push(Ask {
                 address: session.address.clone(),
                 machine: session.machine.clone(),
-                want: format!("{KIND}@{}", want.since),
-                asked,
-                quest: session.quest.clone().zip(title),
-            })
-        })
-        .collect()
+                want: id.to_owned(),
+                asked: asked.to_owned(),
+                quest: quest.clone(),
+            });
+        }
+    }
+    said
+}
+
+/// Whether `word` would be read as a flag were it passed as a word.
+fn flag(word: &str) -> bool {
+    word.starts_with('-')
 }
 
 /// The answer a session is steered with for its want `want`, from the
 /// machine, carrying `line` as the person's own words would be.
 pub(super) fn answer(want: &str, line: &str) -> Value {
-    json!({"act": "answer", "want": want, "other": line, "from": "machine", "by": "mycelium"})
+    json!({"act": "answer", "want": want, "other": line, "from": "machine"})
 }
 
 /// The line a session is answered with when the command gave none, as
@@ -112,26 +166,32 @@ impl Asking {
     }
 
     /// The asks in `asked` not run before, each with what tells it to
-    /// stop, and the asks still running that `asked` no longer holds told
-    /// to stop.
-    pub(super) fn moved(&self, asked: &[Ask]) -> Vec<(Ask, oneshot::Receiver<()>)> {
+    /// stop, and the asks still running that a session heard now no
+    /// longer holds told to stop.
+    pub(super) fn moved(&self, asked: &Asked) -> Vec<(Ask, oneshot::Receiver<()>)> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        let standing: HashSet<String> = asked.iter().map(Ask::key).collect();
+        let standing: HashSet<String> = asked.asks.iter().map(Ask::key).collect();
         for (key, stop) in kept.iter_mut() {
-            if !standing.contains(key)
+            let address = key.split(' ').next().unwrap_or_default();
+            if asked.heard.contains(address)
+                && !standing.contains(key)
                 && let Some(stop) = stop.take()
             {
                 // A run already ending has let go of what it heard.
                 let _ = stop.send(());
             }
         }
-        asked
+        let new: Vec<Ask> = asked
+            .asks
             .iter()
             .filter(|ask| !kept.contains_key(&ask.key()))
+            .cloned()
+            .collect();
+        new.into_iter()
             .map(|ask| {
                 let (stop, stopped) = oneshot::channel();
                 kept.insert(ask.key(), Some(stop));
-                (ask.clone(), stopped)
+                (ask, stopped)
             })
             .collect()
     }
@@ -157,14 +217,36 @@ impl Asking {
     }
 }
 
+/// A command's process group, which is killed whole once let go of: on
+/// its answer, its stop, or the node dropping the run.
+struct Group(Option<Pid>);
+
+impl Group {
+    /// Sends `signal` to every process of the group still there.
+    fn signal(&self, signal: Signal) {
+        if let Some(group) = self.0 {
+            // A group already gone has nothing left to tell.
+            let _ = rustix::process::kill_process_group(group, signal);
+        }
+    }
+}
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        self.signal(Signal::KILL);
+    }
+}
+
 /// Runs `words` for an ask, `asked` on its standard input, answering the
 /// first line it prints, or none once `stop` is told first, when its
-/// process group is asked to end.
+/// process group is asked to end. Either way what is left of the group
+/// is killed after [`GRACE`].
 ///
 /// # Errors
 ///
-/// When it can't be started, or ends having printed no line, or a line
-/// past [`LONGEST`], saying why.
+/// When it can't be started, can't be given the ask, or ends having
+/// printed no line, or a line past [`LONGEST`], or prints none within
+/// [`LONGEST_WAIT`], saying why.
 pub(super) async fn run(
     words: &[String],
     asked: &str,
@@ -182,28 +264,37 @@ pub(super) async fn run(
         .kill_on_drop(true)
         .spawn()
         .map_err(|error| format!("{program} didn't start: {error}"))?;
-    let group = child
-        .id()
-        .and_then(|pid| i32::try_from(pid).ok())
-        .and_then(Pid::from_raw);
+    let group = Group(
+        child
+            .id()
+            .and_then(|pid| i32::try_from(pid).ok())
+            .and_then(Pid::from_raw),
+    );
     let mut input = child.stdin.take().ok_or("its input wasn't open")?;
     let output = child.stdout.take().ok_or("its output wasn't open")?;
-    let written = input.write_all(asked.as_bytes()).await;
-    drop(input);
-    written.map_err(|error| format!("the ask wasn't written to it: {error}"))?;
-    tokio::select! {
-        line = first_line(output) => {
-            let _ = child.wait().await;
-            line.map(Some)
-        }
+    let answering = async move {
+        let written = input.write_all(asked.as_bytes()).await;
+        drop(input);
+        written.map_err(|error| format!("the ask wasn't written to it: {error}"))?;
+        first_line(output).await
+    };
+    let answered = tokio::select! {
+        line = answering => line.map(Some),
         Ok(()) = stop => {
-            if let Some(group) = group {
-                let _ = rustix::process::kill_process_group(group, Signal::TERM);
-            }
-            let _ = child.wait().await;
+            group.signal(Signal::TERM);
             Ok(None)
         }
-    }
+        () = tokio::time::sleep(LONGEST_WAIT) => Err(format!(
+            "it answered nothing within {} minutes",
+            LONGEST_WAIT.as_secs() / 60
+        )),
+    };
+    // Its leader, unreaped until now, keeps the group's id from being
+    // given to another while what is left of it is killed.
+    let _ = tokio::time::timeout(GRACE, child.wait()).await;
+    drop(group);
+    let _ = child.wait().await;
+    answered
 }
 
 /// The first line of `output`, without its end.
@@ -227,11 +318,21 @@ async fn first_line(output: tokio::process::ChildStdout) -> Result<String, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::record::Want;
 
     /// The session `address` on `machine`, wanting `kind` with `asked`.
     fn wanting(address: &str, machine: &str, kind: &str, asked: Option<&str>) -> Session {
-        let mut session: Session = serde_json::from_value(json!({
+        let since = "2026-12-02T18:59:00Z";
+        let mut want = json!({
+            "id": format!("{kind}@{since}"),
+            "kind": kind,
+            "since": since,
+            "said": "A secret ask sent to Joel's own machine",
+            "forPerson": false,
+        });
+        if let Some(asked) = asked {
+            want["asked"] = asked.into();
+        }
+        serde_json::from_value(json!({
             "id": address.to_ascii_lowercase(),
             "address": address,
             "machine": machine,
@@ -239,16 +340,14 @@ mod tests {
             "at": "2026-12-02T19:00:00Z",
             "groups": [],
             "quest": "QEST-20261202-AB12CD",
-            "presence": {"questInfo": {"title": "A quest"}},
+            "presence": {"questInfo": {"title": "A quest"}, "wanting": [want]},
         }))
-        .expect("a session");
-        session.wants = Some(Want {
-            kind: kind.to_owned(),
-            since: "2026-12-02T18:59:00Z".to_owned(),
-            said: "Secret ask: op://v/i/f for gh".to_owned(),
-            asked: asked.map(str::to_owned),
-        });
-        session
+        .expect("a session")
+    }
+
+    /// The asks `sessions` say stand, seen from skiff.
+    fn asks(sessions: &[Session]) -> Vec<Ask> {
+        asked(sessions, "skiff").asks
     }
 
     /// The command a test runs for an ask.
@@ -257,20 +356,22 @@ mod tests {
     }
 
     #[test]
-    fn only_a_secret_ask_from_another_machine_is_asked_for() {
+    fn only_a_secret_ask_from_a_running_session_elsewhere_is_asked_for() {
         let body = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
         let mut ended = wanting("EEEEEE", "tern", KIND, Some(body));
         ended.state = State::Ended;
+        let mut away = wanting("FFFFFF", "tern", KIND, Some(body));
+        away.state = State::Unreachable;
         let sessions = [
             wanting("AAAAAA", "tern", KIND, Some(body)),
             wanting("BBBBBB", "skiff", KIND, Some(body)),
             wanting("CCCCCC", "tern", "question", Some(body)),
             wanting("DDDDDD", "tern", KIND, None),
             ended,
+            away,
         ];
-        let asked = asked(&sessions, "skiff");
         assert_eq!(
-            asked,
+            asks(&sessions),
             [Ask {
                 address: "AAAAAA".to_owned(),
                 machine: "tern".to_owned(),
@@ -278,33 +379,96 @@ mod tests {
                 asked: body.to_owned(),
                 quest: Some(("QEST-20261202-AB12CD".to_owned(), "A quest".to_owned())),
             }],
-            "only tern's open secret ask, its body byte for byte"
+            "only tern's open secret ask in reach, its body byte for byte"
         );
     }
 
     #[test]
-    fn an_ask_is_run_once_and_stopped_once_its_want_is_lowered() {
-        let body = r#"{"kind":"secret-ask"}"#;
+    fn no_word_the_command_would_read_as_a_flag_is_passed_to_it() {
+        let mut named = wanting("AAAAAA", "--tern", KIND, Some("{}"));
+        assert!(
+            asks(&[named.clone()]).is_empty(),
+            "a room so named isn't asked for"
+        );
+        named.machine = "tern".to_owned();
+        named.quest = Some("--quest-title".to_owned());
+        let ask = asks(&[named]).pop().expect("the ask, without its quest");
+        assert_eq!(ask.quest, None, "a quest so named isn't said");
+    }
+
+    #[test]
+    fn an_ask_is_run_once_and_stopped_once_its_session_lowers_it() {
         let asking = Asking::new(shell("true")).expect("a command");
-        let asks = asked(&[wanting("AAAAAA", "tern", KIND, Some(body))], "skiff");
-        let mut started = asking.moved(&asks);
+        let standing = asked(&[wanting("AAAAAA", "tern", KIND, Some("{}"))], "skiff");
+        let mut started = asking.moved(&standing);
         assert_eq!(started.len(), 1, "the ask is run");
-        assert!(asking.moved(&asks).is_empty(), "and never run again");
+        assert!(asking.moved(&standing).is_empty(), "and never run again");
         let (_, mut stopped) = started.pop().expect("one");
         assert!(stopped.try_recv().is_err(), "not stopped while it stands");
-        assert!(asking.moved(&[]).is_empty(), "nothing new to run");
+        let lowered = asked(
+            &[wanting("AAAAAA", "tern", "question", Some("{}"))],
+            "skiff",
+        );
+        assert!(asking.moved(&lowered).is_empty(), "nothing new to run");
         assert_eq!(stopped.try_recv(), Ok(()), "lowered, it is stopped");
     }
 
     #[test]
-    fn an_ask_that_ended_is_neither_stopped_nor_run_again() {
-        let body = r#"{"kind":"secret-ask"}"#;
+    fn an_ask_goes_on_while_its_session_is_unheard_and_stops_at_its_end() {
         let asking = Asking::new(shell("true")).expect("a command");
-        let asks = asked(&[wanting("AAAAAA", "tern", KIND, Some(body))], "skiff");
-        let (ask, mut stopped) = asking.moved(&asks).pop().expect("one");
+        let mut session = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let (_, mut stopped) = asking
+            .moved(&asked(&[session.clone()], "skiff"))
+            .pop()
+            .expect("one");
+        session.state = State::Unreachable;
+        let unheard = [
+            Vec::new(),
+            vec![session.clone()],
+            vec![{
+                let mut parked = session.clone();
+                parked.state = State::Ended;
+                parked.presence = json!({"state": "parked"}).into();
+                parked
+            }],
+        ];
+        for sessions in unheard {
+            assert!(
+                asking.moved(&asked(&sessions, "skiff")).is_empty(),
+                "nothing to run"
+            );
+            assert!(
+                stopped.try_recv().is_err(),
+                "an unheard session's ask goes on"
+            );
+        }
+        session.state = State::Ended;
+        session.presence = json!({}).into();
+        assert!(
+            asking.moved(&asked(&[session], "skiff")).is_empty(),
+            "nothing to run"
+        );
+        assert_eq!(
+            stopped.try_recv(),
+            Ok(()),
+            "its session ended, it is stopped"
+        );
+    }
+
+    #[test]
+    fn an_ask_that_ended_is_neither_stopped_nor_run_again() {
+        let asking = Asking::new(shell("true")).expect("a command");
+        let standing = asked(&[wanting("AAAAAA", "tern", KIND, Some("{}"))], "skiff");
+        let (ask, mut stopped) = asking.moved(&standing).pop().expect("one");
         asking.ended(&ask);
-        assert!(asking.moved(&[]).is_empty(), "nothing to run");
-        assert!(asking.moved(&asks).is_empty(), "nor run again");
+        let mut lowered = standing.heard.clone();
+        lowered.insert("AAAAAA".to_owned());
+        let lowered = Asked {
+            asks: Vec::new(),
+            heard: lowered,
+        };
+        assert!(asking.moved(&lowered).is_empty(), "nothing to run");
+        assert!(asking.moved(&standing).is_empty(), "nor run again");
         assert!(
             matches!(
                 stopped.try_recv(),
@@ -322,7 +486,7 @@ mod tests {
     #[test]
     fn the_command_is_told_the_room_the_session_and_its_quest() {
         let asking = Asking::new(shell("true")).expect("a command");
-        let mut ask = asked(&[wanting("AAAAAA", "tern", KIND, Some("{}"))], "skiff")
+        let mut ask = asks(&[wanting("AAAAAA", "tern", KIND, Some("{}"))])
             .pop()
             .expect("one");
         let named: Vec<String> = asking.words(&ask).into_iter().skip(3).collect();
@@ -354,7 +518,6 @@ mod tests {
                 "want": "secret-ask@2026-12-02T18:59:00Z",
                 "other": r#"{"state":"ran"}"#,
                 "from": "machine",
-                "by": "mycelium",
             })
         );
         crate::steer::Steer::new("AAAAAA", &steered).expect("a steer the node takes");
@@ -384,12 +547,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_want_lowered_ends_its_command() {
+    async fn a_want_lowered_ends_its_commands_whole_group() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (ready, heard) = (dir.path().join("ready"), dir.path().join("heard"));
+        // The command's leader waits, on its end, for what it started, so
+        // it ends at once only where that heard the end too: where only
+        // the leader were told, it would wait until killed, and the
+        // started one would never say it heard.
+        let script = format!(
+            "trap 'wait; exit 0' TERM; \
+             (trap 'echo > {heard}; exit 0' TERM; echo > {ready}; \
+              while :; do sleep 1; done) & wait",
+            heard = heard.display(),
+            ready = ready.display(),
+        );
         let (stop, stopped) = oneshot::channel();
+        let running = tokio::spawn(async move { run(&shell(&script), "{}", stopped).await });
+        tokio::time::timeout(Duration::from_secs(60), async {
+            while !ready.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the command started what it waits on");
         stop.send(()).expect("told");
-        // It answers only once its input ends, which the ask's write does
-        // at once, so only the stop can end a command that waits on more.
-        let ran = run(&shell("cat >/dev/null; exec sleep 600"), "{}", stopped).await;
+        let ran = running.await.expect("the run ended");
         assert_eq!(ran, Ok(None), "stopped, it answers nothing");
+        assert!(heard.exists(), "what the command started heard the end too");
     }
 }
