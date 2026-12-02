@@ -527,14 +527,19 @@ pub fn refused(
     let about = path.display().to_string();
     if !changed_since(&path, since) {
         // Passed over, it's read only while an outage of it is held, to
-        // learn whether that outage ended, whoever asks.
-        if unreadable.holds(&about) && matches!(own_refusal(&path, session), Ok(Some(_))) {
+        // learn whether that outage ended, whoever asks: it has once the
+        // file is gone, unfinished or its own.
+        if unreadable.holds(&about) && own_refusal(&path, session).is_ok() {
             unreadable.read_again(&about);
         }
         return None;
     }
     match own_refusal(&path, session) {
-        Ok(None) => None,
+        Ok(None) => {
+            // Not another's now, so a later outage is said again.
+            unreadable.read_again(&about);
+            None
+        }
         Ok(Some(one)) => {
             // Read, so a later outage of it is said again, though its
             // error be the same.
