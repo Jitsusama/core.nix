@@ -69,7 +69,8 @@ pub(super) struct Ask {
 impl Ask {
     /// What names this ask among every other: its session and its want.
     fn key(&self) -> String {
-        format!("{} {}", self.address.to_ascii_uppercase(), self.want)
+        let address = self.address.to_ascii_uppercase();
+        format!("{address} {} {}", self.machine, self.want)
     }
 }
 
@@ -83,6 +84,21 @@ pub(super) struct Asked {
     /// The addresses, in capitals, of the sessions whose presence now
     /// says every want they hold: running in reach, or ended unparked.
     pub heard: HashSet<String>,
+    /// The addresses, in capitals, of every session said at all.
+    pub present: HashSet<String>,
+    /// The machines a link reaches now, which the caller says. A link
+    /// carries no session of another machine once it has ended, so one
+    /// of these no longer saying a session at all says it ended.
+    pub linked: HashSet<String>,
+}
+
+impl Asked {
+    /// Whether the session `address` on `machine` says every want it
+    /// holds: heard now, or gone from a machine a link reaches.
+    fn says(&self, address: &str, machine: &str) -> bool {
+        self.heard.contains(address)
+            || (!self.present.contains(address) && self.linked.contains(machine))
+    }
 }
 
 /// What `sessions` on machines other than `here` say of secret asks: a
@@ -92,6 +108,9 @@ pub(super) struct Asked {
 /// left, and a quest so named isn't said.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
     let mut said = Asked::default();
+    for session in sessions {
+        said.present.insert(session.address.to_ascii_uppercase());
+    }
     for session in sessions.iter().filter(|session| session.machine != here) {
         let running = matches!(session.state, State::Busy | State::Idle);
         let parked = session.presence["state"].as_str() == Some("parked");
@@ -172,8 +191,12 @@ impl Asking {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let standing: HashSet<String> = asked.asks.iter().map(Ask::key).collect();
         for (key, stop) in kept.iter_mut() {
-            let address = key.split(' ').next().unwrap_or_default();
-            if asked.heard.contains(address)
+            let mut words = key.split(' ');
+            let (address, machine) = (
+                words.next().unwrap_or_default(),
+                words.next().unwrap_or_default(),
+            );
+            if asked.says(address, machine)
                 && !standing.contains(key)
                 && let Some(stop) = stop.take()
             {
@@ -456,6 +479,33 @@ mod tests {
     }
 
     #[test]
+    fn an_ask_stops_once_its_session_is_gone_from_a_room_a_link_reaches() {
+        let asking = Asking::new(shell("true")).expect("a command");
+        let (_, mut stopped) = asking
+            .moved(&asked(
+                &[wanting("AAAAAA", "tern", KIND, Some("{}"))],
+                "skiff",
+            ))
+            .pop()
+            .expect("one");
+        let mut elsewhere = asked(&[wanting("BBBBBB", "wren", KIND, None)], "skiff");
+        elsewhere.linked.insert("wren".to_owned());
+        assert!(asking.moved(&elsewhere).is_empty(), "nothing to run");
+        assert!(
+            stopped.try_recv().is_err(),
+            "another room reached says nothing of it"
+        );
+        let mut gone = asked(&[], "skiff");
+        gone.linked.insert("tern".to_owned());
+        assert!(asking.moved(&gone).is_empty(), "nothing to run");
+        assert_eq!(
+            stopped.try_recv(),
+            Ok(()),
+            "its session is gone from a room reached, it is stopped"
+        );
+    }
+
+    #[test]
     fn an_ask_that_ended_is_neither_stopped_nor_run_again() {
         let asking = Asking::new(shell("true")).expect("a command");
         let standing = asked(&[wanting("AAAAAA", "tern", KIND, Some("{}"))], "skiff");
@@ -464,8 +514,8 @@ mod tests {
         let mut lowered = standing.heard.clone();
         lowered.insert("AAAAAA".to_owned());
         let lowered = Asked {
-            asks: Vec::new(),
             heard: lowered,
+            ..Asked::default()
         };
         assert!(asking.moved(&lowered).is_empty(), "nothing to run");
         assert!(asking.moved(&standing).is_empty(), "nor run again");

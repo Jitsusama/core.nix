@@ -4853,8 +4853,10 @@ no line, or prints none within an hour, the line is `{"state":
 "unasked", "why": WHY}`. A want the session lowers before then, by a
 presence that no longer holds it or by its end, sends the command's
 process group `TERM`, which takes the ask back, and nothing is
-answered. A session out of reach or parked says nothing of its wants,
-so its ask runs on. Five seconds after its answer or its stop, and
+answered. A link carries no session of another machine once it has
+ended, so a session gone from a machine a link reaches now has ended.
+A session out of reach or parked says nothing of its wants, so its
+ask runs on. Five seconds after its answer or its stop, and
 as the node drops it, what is left of the group is sent `KILL`. Each
 want runs once for the node's life, however often its presence is said
 again; a session asking again raises a new want. Its error output goes

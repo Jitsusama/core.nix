@@ -5617,7 +5617,14 @@ impl<S: Store> Shared<S> {
             return;
         };
         let sessions = self.lock().state.sessions();
-        for (ask, stopped) in asking.moved(&secret_asks::asked(&sessions, &self.machine)) {
+        let mut asked = secret_asks::asked(&sessions, &self.machine);
+        asked.linked = self
+            .others()
+            .into_iter()
+            .filter(|one| one.state != Readiness::Unreachable)
+            .map(|one| one.name)
+            .collect();
+        for (ask, stopped) in asking.moved(&asked) {
             let (shared, asking) = (self.clone(), Arc::clone(&asking));
             tokio::spawn(async move {
                 let words = asking.words(&ask);
