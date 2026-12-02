@@ -1509,6 +1509,13 @@ Provider {
                 + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
             return;
         }
+        // A row held still on screen (Steady.js) can offer a look's choices after its session
+        // took it back or lowered its want, so a look is answered only while it's listed.
+        if (!looks.waiting.concat(looks.reading).some(each => each.id === one.id)) {
+            console.info(`Now: look ${Presented.quoted(one.id)} was taken back, so it wasn't`
+                + ` answered`);
+            return;
+        }
         // A want answered once is done with, as its session lowers it, though To Read keeps
         // one asking nothing back until it does; one refused or unsent may be answered again.
         if (one.want !== undefined && lookAnswers[one.id] !== undefined
