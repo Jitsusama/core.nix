@@ -93,7 +93,9 @@ impl From<StartsAsked> for StartsAct {
 /// exit code the command means still reaches its caller. The line goes
 /// out in one write, since stderr is unbuffered and `writeln!` writes
 /// each piece of its format apart: in a held window, the holder drawing
-/// its own line between those pieces split the line in two.
+/// its own line between those pieces split the line in two. Each control
+/// and format character in it is escaped, as the words it quotes are
+/// often a far machine's or a worker's.
 macro_rules! tell {
     ($($said:tt)*) => {
         mycelium::lines::tell(&format!($($said)*))

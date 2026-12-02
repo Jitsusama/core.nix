@@ -5,20 +5,25 @@
 
 use std::io::Write;
 
-/// Writes `line` to stderr, keeping it for a test on this thread to read.
-/// Under test it goes where libtest captures what a test prints, shown
-/// only beside a failure.
+/// Writes `line` to stderr as [`tell`] does, keeping it for a test on
+/// this thread to read as it was written. Under test it goes where
+/// libtest captures what a test prints, shown only beside a failure.
 pub fn say(line: &str) {
+    let line = crate::declared::controls_escaped(line);
     #[cfg(test)]
-    SAID.with_borrow_mut(|said| said.push(line.to_owned()));
-    tell(line);
+    SAID.with_borrow_mut(|said| said.push(line.clone()));
+    said_to(&mut log(), &line);
 }
 
-/// Writes `line` to stderr as it stands, as a command tells whoever ran
-/// it, and as the node's log takes each line: whole, in one write, and
-/// never panicking where nobody reads stderr any more.
+/// Writes `line` to stderr, as a command tells whoever ran it, and as the
+/// node's log takes each line: each control and format character escaped
+/// as [`crate::declared::controls_escaped`] does, since most lines quote
+/// what another machine or a worker sent, so those words can't start a
+/// line that reads as this node's own or turn the rest; whole, in one
+/// write; and never panicking where nobody reads stderr any more. Text
+/// already escaped is written as it is.
 pub fn tell(line: &str) {
-    said_to(&mut log(), line);
+    said_to(&mut log(), &crate::declared::controls_escaped(line));
 }
 
 /// The node's log: stderr, which the journal keeps.
@@ -95,6 +100,19 @@ mod tests {
             super::WRITTEN.with_borrow(Clone::clone),
             [b"from ter\\nn\n"],
             "escaped, with its newline, in one write"
+        );
+    }
+
+    // #696's round (A): a line a command told went to stderr as given, so
+    // a far machine's or a worker's words it quoted could start a line of
+    // their own or turn the terminal it showed in.
+    #[test]
+    fn a_line_told_reaches_the_log_escaped() {
+        super::tell("from ter\nn\u{1b}[2J\u{202e}");
+        assert_eq!(
+            super::WRITTEN.with_borrow(Clone::clone),
+            [b"from ter\\nn\\u{1b}[2J\\u{202e}\n"],
+            "escaped, as said! escapes a line, with its newline, in one write"
         );
     }
 

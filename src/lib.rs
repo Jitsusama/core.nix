@@ -82,17 +82,13 @@
 //!   served as records
 //! - [`web`]: a quest's shared space of murmurs and ties, one log folded
 
-/// Says a line in the log as `eprintln!` would, with each control and
-/// format character escaped as [`crate::declared::controls_escaped`] does,
-/// through [`lines`], which a test reads. Most lines quote what another
-/// machine or a worker sent (a machine's name, a quest id, a file's key, a
-/// session id), so those words can't start a line that reads as this
-/// node's own or turn the rest. Text already escaped is said as it is.
-/// Defined before the modules below, it reaches each of them without a
-/// `use`.
+/// Says a line in the log as `eprintln!` would, through [`lines`], which
+/// escapes each control and format character in it and which a test
+/// reads. Defined before the modules below, it reaches each of them
+/// without a `use`.
 macro_rules! said {
     ($($line:tt)*) => {
-        $crate::lines::say(&$crate::declared::controls_escaped(&format!($($line)*)))
+        $crate::lines::say(&format!($($line)*))
     };
 }
 
