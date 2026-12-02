@@ -134,7 +134,21 @@ fn the_networks_and_keys_are_radixs() {
         runs("wifid-sign-in", "sign-in")
     );
     assert_eq!(planned("radix key list"), runs("passwords keys", "list"));
-    assert_eq!(planned("solum lan show"), Plan::Kit);
+}
+
+#[test]
+fn a_noun_a_part_held_before_still_runs_through_it() {
+    // lan, wifi and key were solum's until 2 December 2026, so a line
+    // typed through solum then still runs.
+    assert_eq!(planned("solum lan show"), runs("net", "show"));
+    assert_eq!(
+        planned("solum wifi sign-in"),
+        runs("wifid-sign-in", "sign-in")
+    );
+    for line in ["solum key list", "solum keys list"] {
+        assert_eq!(planned(line), runs("passwords keys", "list"), "{line}");
+    }
+    assert_eq!(planned("arboretum lan show"), Plan::Kit, "held only by solum");
 }
 
 #[test]

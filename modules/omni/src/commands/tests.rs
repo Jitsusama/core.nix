@@ -254,6 +254,18 @@ fn a_noun_or_action_answers_by_the_word_it_went_by() {
 }
 
 #[test]
+fn a_noun_a_part_held_before_answers_under_it_unlisted() {
+    // lan, wifi and key were solum's until 2 December 2026.
+    assert_eq!(record("solum lan")["name"], "omni solum lan");
+    assert_eq!(record("solum key list")["name"], "omni solum key list");
+    let solum = listed(&record("solum"));
+    for moved in ["lan", "wifi", "key"] {
+        assert!(!solum.contains(&moved.to_owned()), "{moved}: {solum:?}");
+        assert!(listed(&record("radix")).contains(&moved.to_owned()), "{moved}");
+    }
+}
+
+#[test]
 fn every_help_of_omnis_says_the_code_it_passes_on_once() {
     // A group runs nothing of its own, so its help passes no code on;
     // each that becomes a command says that command's once. Codes are in
@@ -347,6 +359,43 @@ fn words_past_two_dashes_after_a_mistyped_word_go_unsaid() {
             ending.stderr
         );
     }
+}
+
+#[test]
+fn a_line_meant_for_a_secret_says_none_of_its_words_back() {
+    // secret-asks keeps its own words unsaid, since they name a 1Password
+    // item and why it's wanted, so omni's refusal of a line meant for it
+    // says none back either, whichever of its words is mistyped.
+    for line in [
+        "mycelium secret akk REF REASON",
+        "secret akk REF REASON",
+        "mycelium secre ask REF REASON",
+        "mycelum secret ask REF REASON",
+    ] {
+        let ending = helped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        assert!(
+            !ending.stderr.contains("REASON") && !ending.stderr.contains("REF"),
+            "{line} said its words back: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
+fn a_misspelt_part_holding_a_secret_is_put_right_to_its_help() {
+    // What follows a misspelt mycelium may be a secret's, so the kit says
+    // none of it back and the line put right is mycelium's own help.
+    let ending = helped("mycelum session list");
+    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
+    let tried = |said: &str| {
+        said.trim().strip_prefix("try").map(str::trim) == Some("omni mycelium --help")
+    };
+    assert!(
+        ending.stderr.contains("did you mean mycelium?") && ending.stderr.lines().any(tried),
+        "{}",
+        ending.stderr
+    );
 }
 
 #[test]
