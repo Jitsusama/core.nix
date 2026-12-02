@@ -2815,8 +2815,9 @@ impl Relay {
             // left out again, when it went again, so it's still counted
             // with the requests reset that failed, and said as the 421 or
             // the 502 chosen above. One first lost to its pings wasn't
-            // reset, so it's counted failed alone.
-            if !alone && first.counts_as_reset() {
+            // reset, so it's counted failed alone, unless the tunnel reset
+            // it as it went again.
+            if !alone && (first.counts_as_reset() || lost_with_the_tunnel(why)) {
                 self.counts.reset.fetch_add(1, Ordering::Relaxed);
             }
             let (at, number, _, _) = down;
