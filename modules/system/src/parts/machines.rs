@@ -1042,6 +1042,22 @@ mod tests {
     }
 
     #[test]
+    fn machines_some_ready_count_those_ready_after_what_wants_a_look() {
+        let mut full = laptop(&[], "nearly-full");
+        full["name"] = json!("desk");
+        let part = machines(
+            &Ok(realm(&[laptop(&[], "healthy"), full])),
+            &Err(String::new()),
+            None,
+            None,
+        );
+        assert_eq!(
+            part.says,
+            "desk has a nearly full disk, 279 GB free; 2 machines, 1 ready"
+        );
+    }
+
+    #[test]
     fn machines_all_well_are_counted() {
         let part = machines(
             &Ok(realm(&[laptop(&[], "healthy")])),

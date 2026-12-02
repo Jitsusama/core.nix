@@ -203,12 +203,14 @@ it("a machine is counted once, stopped or in reach, whatever its record leaves o
   assert.deepEqual([alone.reached, alone.stopped], [false, true], "stopped, so not in reach");
   const both = tiesOf({ reached: true, stopped: true });
   assert.deepEqual([both.reached, both.stopped], [true, false], "a link up is the last word");
-  const kite = { ...stopped("kite"), ties: alone };
+  // Worth a look, since a machine in reach and good adds no word to the
+  // headline: counted twice, it would read "one worth a look and one stopped".
+  const kite = { ...stopped("kite", "watch"), ties: alone };
   const read = system([reached("plover", "good"), kite]);
   assert.deepEqual(machineHeadline(read), {
     machines: "Two machines",
     stand: "one stopped",
-    health: "good",
+    health: "watch",
   });
   assert.ok(!placesOf(read).includes("kite"), "no place for one stopped");
   assert.ok(!bridgeOfSystem(read).includes(">kite<"), "no pier for one stopped");
