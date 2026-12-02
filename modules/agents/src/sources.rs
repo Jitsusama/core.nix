@@ -4,6 +4,10 @@
 //! the shell says over the daemon's own socket. A daemon's watch is
 //! followed as every daemon of the shell follows one (daemon-serve's
 //! `watch`).
+//!
+//! Long because over half of it is its tests, each source's run of
+//! answers played through to the loop; the sources themselves are about
+//! 400 lines, and change together when the loop's inputs do.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

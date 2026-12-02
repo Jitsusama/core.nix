@@ -6,6 +6,10 @@
 //! only which keys moved and what they now read. Each is followed on a
 //! thread of its own ([`follow`]), its answers handed to the daemon's one
 //! loop.
+//!
+//! Long because over half of it is its tests, one for each shape a
+//! change on the wire takes; the following itself is under 400 lines,
+//! and changes only with the daemon interface.
 
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Write};
