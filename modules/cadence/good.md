@@ -75,6 +75,17 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing of his own today; it shows the eero's queue for marked traffic, which
   a call that marks its video would ride.
 
+## Wi-Fi Slow for Best Effort
+
+- Measures: `wifi-best-effort-slow`
+- Target: 5 minutes in the hour past 40 ms at p95 or 2% lost, wifid's own bars for leaving a
+  radio; a minute slowed by the card's own traffic, or by wifid waiting on the CPU past 100 ms,
+  is set aside, and an hour with no Wi-Fi minute is unjudged (F8TT8O, 2 Dec).
+- Joel, 19 Nov: "run insanely high quality video and audio while the machine is totally under
+  all the pressures"
+- Over costs him: a call that stutters on Wi-Fi, since his calls ride best effort, as his call
+  on 1 Dec showed; each slow minute is one the radio wifid chose carried badly.
+
 ## Sessions Here
 
 - Measures: `sessions-here`

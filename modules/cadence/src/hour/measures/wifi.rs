@@ -18,6 +18,8 @@ use serde_json::Value;
 
 use super::{Class, Measure, count, lines};
 
+pub mod best;
+
 /// What the measure is known by from one hour to the next.
 pub const KEY: &str = "wifi-video-held";
 

@@ -440,6 +440,7 @@ pub async fn follow(
     told.tick().await;
     let (now, booted) = reading();
     let mut clocks = Clocks::read(now, booted);
+    let mut cpu_wait = CpuWait::here();
     loop {
         tokio::select! {
             _ = each.tick() => {
@@ -462,7 +463,7 @@ pub async fn follow(
                 let hour = learn::hour_here();
                 let joined = state.borrow().joined();
                 let call = calling.borrow().on(now);
-                let cpu = cpu_waited_here();
+                let cpu = cpu_wait.minute();
                 keep_with_cards(&mut choosers, &joined, |card| state.borrow().has_card(card));
                 forget_the_forgotten(&mut learned, &state.borrow().saved_names());
                 for on in joined {
@@ -891,32 +892,67 @@ pub fn ms(time: Option<Duration>) -> String {
     })
 }
 
-/// Where the kernel says how long tasks waited on the CPU.
-const CPU_PRESSURE: &str = "/proc/pressure/cpu";
-
-/// The share of the last minute some task here waited on the CPU, or
-/// none where the kernel's pressure file can't be read.
-fn cpu_waited_here() -> Option<f64> {
-    std::fs::read_to_string(CPU_PRESSURE)
-        .ok()
-        .and_then(|text| cpu_waited(&text))
+/// How long wifid's own tasks waited on the CPU, read each minute and said
+/// beside its figures, so a gateway slowed by wifid waiting to time its
+/// echoes can be told from one slowed by the air. wifid times each echo
+/// as it sends and as it hears the answer, so its own wait is in every
+/// figure; frames sent again, the air's own sign, read 0.00 in 129 of 132
+/// minutes from 22:24 on 1 Dec 2026, so nothing said which it was. Its own
+/// cgroup's count rather than the machine's: early on 2 Dec some task here
+/// waited on the CPU 39% of the minute while wifid's own waited none.
+struct CpuWait {
+    /// Where the kernel counts wifid's wait, or none where it can't be found.
+    file: Option<std::path::PathBuf>,
+    /// The count at the last reading, in microseconds.
+    last: Option<u64>,
 }
 
-/// The share of the last minute some task waited on the CPU, in percent,
-/// from the kernel's pressure file as `text`: its `some` line's `avg60`.
-/// Said beside each minute, so a gateway slowed by a starved machine can be
-/// told from one slowed by the air: frames sent again, the air's own sign,
-/// read 0.00 in 129 of 132 minutes from 22:24 on 1 Dec 2026, so nothing in
-/// the minute said which it was.
-fn cpu_waited(text: &str) -> Option<f64> {
+impl CpuWait {
+    /// wifid's own count, read once now so the first minute has a span.
+    fn here() -> Self {
+        let file = std::fs::read_to_string("/proc/self/cgroup")
+            .ok()
+            .and_then(|text| pressure_file(&text));
+        let mut wait = Self { file, last: None };
+        wait.minute();
+        wait
+    }
+
+    /// How long wifid waited on the CPU since the last reading, or none
+    /// where it's unread now or was then.
+    fn minute(&mut self) -> Option<Duration> {
+        let total = self
+            .file
+            .as_ref()
+            .and_then(|file| std::fs::read_to_string(file).ok())
+            .and_then(|text| cpu_total(&text));
+        since(&mut self.last, total)
+    }
+}
+
+/// The file counting a cgroup's wait on the CPU, from `/proc/self/cgroup`
+/// as `text`, whose unified line reads `0::/system.slice/wifid.service`.
+fn pressure_file(text: &str) -> Option<std::path::PathBuf> {
+    let path = text.lines().find_map(|line| line.strip_prefix("0::"))?;
+    path.starts_with('/')
+        .then(|| format!("/sys/fs/cgroup{path}/cpu.pressure").into())
+}
+
+/// The microseconds some task waited on the CPU in all, from a pressure
+/// file as `text`: its `some` line's `total`.
+fn cpu_total(text: &str) -> Option<u64> {
     let some = text.lines().find_map(|line| line.strip_prefix("some "))?;
-    let avg60 = some
-        .split(' ')
-        .find_map(|field| field.strip_prefix("avg60="))?;
-    avg60
+    some.split(' ')
+        .find_map(|field| field.strip_prefix("total="))?
         .parse()
         .ok()
-        .filter(|share: &f64| (0.0..=100.0).contains(share))
+}
+
+/// How far `total` moved from `last`, keeping it as the next `last`; none
+/// where either is unread, or where it went back, as a new cgroup's would.
+fn since(last: &mut Option<u64>, total: Option<u64>) -> Option<Duration> {
+    let was = std::mem::replace(last, total);
+    Some(Duration::from_micros(total?.checked_sub(was?)?))
 }
 
 /// An access point's figures, as logged: its gateway's in best effort,
@@ -928,7 +964,7 @@ fn said(
     measured: &Measured,
     video: Option<Video>,
     call: bool,
-    cpu: Option<f64>,
+    cpu: Option<Duration>,
 ) -> String {
     // That a card's video echoes don't go is said each minute rather than
     // once, hours back.
@@ -966,8 +1002,8 @@ fn said(
         }
         _ => "frames sent again and lost unknown, uncounted since it joined".into(),
     };
-    let cpu = cpu.map_or("; the CPU's wait unread".into(), |cpu| {
-        format!("; tasks waited on the CPU {cpu:.1}% of the last minute")
+    let cpu = cpu.map_or("; wifid's wait on the CPU unread".into(), |cpu| {
+        format!("; wifid waited on the CPU {} of the minute", ms(Some(cpu)))
     });
     format!(
         "{} on {}: gateway {} at p50, {} at p95, {:.1}% of {} echoes lost{video}; \
@@ -1674,16 +1710,17 @@ pub(crate) mod tests {
             room: None,
         };
 
+        let waited = Some(Duration::from_micros(38_900));
         assert_eq!(
-            said(&on, &measured, None, false, Some(38.89)),
+            said(&on, &measured, None, false, waited),
             "wlan2 on 02:00:00:00:a4:00: gateway 5.1 ms at p50, 15.0 ms at p95, 0.0% of 120 \
              echoes lost; video unmeasured; 1.25 in 100 frames sent again, 0.00 lost; \
-             tasks waited on the CPU 38.9% of the last minute; signal -47 dBm",
+             wifid waited on the CPU 38.9 ms of the minute; signal -47 dBm",
             "one line says all of it, and that video went unmeasured"
         );
         assert!(
             said(&on, &measured, None, false, None)
-                .contains("0.00 lost; the CPU's wait unread; signal -47 dBm"),
+                .contains("0.00 lost; wifid's wait on the CPU unread; signal -47 dBm"),
             "a CPU wait unread wasn't said so"
         );
         assert!(
@@ -2115,35 +2152,54 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_cpu_s_wait_is_the_some_line_s_minute() {
-        let pressure = "some avg10=55.22 avg60=38.89 avg300=23.51 total=84979370801\n\
-                        full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n";
-        let waited = cpu_waited(pressure);
-        assert!(near(waited, 38.89), "the minute's share: {waited:?}");
-        let full_first = "full avg10=1.00 avg60=2.00 avg300=3.00 total=9\n\
-                          some avg10=4.00 avg60=5.00 avg300=6.00 total=9\n";
-        let waited = cpu_waited(full_first);
-        assert!(near(waited, 5.0), "some, not full: {waited:?}");
-        assert_eq!(cpu_waited(""), None, "nothing read");
+    fn wifid_s_wait_on_the_cpu_is_read_from_its_own_cgroup() {
         assert_eq!(
-            cpu_waited("some avg10=1.00 avg300=3.00 total=9\n"),
-            None,
-            "no minute"
+            pressure_file("0::/system.slice/wifid.service\n"),
+            Some("/sys/fs/cgroup/system.slice/wifid.service/cpu.pressure".into()),
+            "the unified line names its cgroup"
         );
         assert_eq!(
-            cpu_waited("some avg10=1.00 avg60=x avg300=3.00 total=9\n"),
-            None,
-            "a minute not a number"
+            pressure_file("1:name=systemd:/x\n0::/system.slice/wifid.service\n"),
+            Some("/sys/fs/cgroup/system.slice/wifid.service/cpu.pressure".into()),
+            "a hybrid's legacy line is passed over"
         );
         assert_eq!(
-            cpu_waited("some avg10=1.00 avg60=100.01 avg300=3.00 total=9\n"),
+            pressure_file("1:name=systemd:/x\n"),
             None,
-            "a share past the whole"
+            "no unified line"
         );
+        assert_eq!(pressure_file("0::x\n"), None, "a path not from the root");
+    }
+
+    #[test]
+    fn the_cpu_s_wait_is_the_some_line_s_total() {
+        let pressure = "some avg10=0.00 avg60=0.00 avg300=0.00 total=4300038\n\
+                        full avg10=0.00 avg60=0.00 avg300=0.00 total=12\n";
+        assert_eq!(cpu_total(pressure), Some(4_300_038), "the some line's");
+        let full_first = "full avg10=1.00 avg60=2.00 avg300=3.00 total=12\n\
+                          some avg10=4.00 avg60=5.00 avg300=6.00 total=99\n";
+        assert_eq!(cpu_total(full_first), Some(99), "some, not full");
+        assert_eq!(cpu_total(""), None, "nothing read");
+        assert_eq!(cpu_total("some avg10=1.00 avg60=2.00\n"), None, "no total");
+        assert_eq!(cpu_total("some total=x\n"), None, "a total not a number");
+    }
+
+    #[test]
+    fn a_minute_s_wait_is_what_the_total_moved_since_the_last() {
+        let mut last = None;
+        assert_eq!(since(&mut last, Some(1_000)), None, "no reading before it");
         assert_eq!(
-            cpu_waited("some avg10=1.00 avg60=NaN avg300=3.00 total=9\n"),
-            None,
-            "no share at all"
+            since(&mut last, Some(39_900)),
+            Some(Duration::from_micros(38_900)),
+            "what it moved"
+        );
+        assert_eq!(since(&mut last, Some(10)), None, "a count gone back");
+        assert_eq!(since(&mut last, None), None, "unread now");
+        assert_eq!(since(&mut last, Some(20)), None, "unread before");
+        assert_eq!(
+            since(&mut last, Some(20)),
+            Some(Duration::ZERO),
+            "no wait is a real nought"
         );
     }
 
