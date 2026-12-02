@@ -54,13 +54,15 @@ kept_private "${work}/open/nix-offload/granted" open
 # A real folder carrying setgid, which nix-offload refuses as not 700.
 # Nix's build sandbox refuses to set setgid at all, so the folder carries
 # it in fakeroot's record alone, which GNU chmod reads and writes as it
-# would the folder's own.
+# would the folder's own. The mode before is said too, so a fakeroot
+# that dropped the bit fails here rather than passing with nothing tested.
 mkdir -p "${work}/setgid/nix-offload/granted"
 cat >"${work}/setgid.sh" <<'SETGID'
-chmod 2700 "$2" && bash "$1" "$2" && stat -c %a -- "$2"
+chmod 2700 "$2" && stat -c %a -- "$2" && bash "$1" "$2" && stat -c %a -- "$2"
 SETGID
-mode=$(fakeroot -- bash "${work}/setgid.sh" "${keep}" "${work}/setgid/nix-offload/granted")
-[[ ${mode} == 700 ]] || fail "setgid: the folder is at ${mode}, not 700"
+modes=$(fakeroot -- bash "${work}/setgid.sh" "${keep}" "${work}/setgid/nix-offload/granted")
+[[ ${modes%%$'\n'*} == 2700 ]] || fail "setgid: the folder starts at ${modes%%$'\n'*}, not 2700"
+[[ ${modes#*$'\n'} == 700 ]] || fail "setgid: the folder is at ${modes#*$'\n'}, not 700"
 
 # A folder that can't be made, under one this account can't write.
 mkdir -p "${work}/shut/nix-offload"
