@@ -328,6 +328,18 @@ fn words_mycelium_itself_refuses_are_marked_errors_in_the_journal() {
     );
 }
 
+// #711's round (D): a failure quotes what it was given or answered, so a
+// newline in that drew a line the journal read as one of its own.
+#[test]
+fn a_failure_says_a_newline_it_quotes_within_its_one_line() {
+    let said = journal_said(&["placements", "--replay", "/nowhere/w\nren"], 1);
+    assert_eq!(said.lines().count(), 1, "one line: {said:?}");
+    assert!(
+        said.starts_with("<3>mycelium: /nowhere/w\\nren: "),
+        "marked, the newline escaped: {said:?}"
+    );
+}
+
 #[test]
 fn a_wrong_ask_said_into_the_journal_marks_every_line_an_error() {
     let said = journal_said(&["netwerks"], 64);

@@ -160,15 +160,16 @@ mod tests {
         );
     }
 
-    // #709's round (A): a command's closing failure went to stderr as its
-    // error read, and the error often quotes a far node's answer.
+    // #709's round (A) and #711's (A): a command's closing failure went to
+    // stderr as its error read, and the error often quotes a far node's
+    // answer, so a newline in it is escaped as any other control is.
     #[test]
-    fn each_line_told_is_escaped_and_marked_in_one_write() {
-        super::tell_each("mycelium: from ter\u{202e}n\nwren\r", "<3>");
+    fn a_line_told_keeps_a_newline_it_quotes_within_it() {
+        super::tell("<3>mycelium: from ter\u{202e}n\nwren\r");
         assert_eq!(
             super::WRITTEN.with_borrow(Clone::clone),
-            [b"<3>mycelium: from ter\\u{202e}n\n<3>wren\\r\n"],
-            "each line escaped and marked, all in one write"
+            [b"<3>mycelium: from ter\\u{202e}n\\nwren\\r\n"],
+            "one line, escaped, in one write"
         );
     }
 
