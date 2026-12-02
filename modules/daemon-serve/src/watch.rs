@@ -124,6 +124,14 @@ impl Held {
         }
         moved
     }
+
+    /// Whether `answer`, to a node's watch of its sessions, only says
+    /// sessions held again as they read, but for when each was heard and
+    /// said, as the node says each again whenever its presence is written.
+    pub fn says_again(&self, answer: &Value) -> bool {
+        let _ = answer;
+        false
+    }
 }
 
 fn key_of(record: &Value) -> Option<&str> {
@@ -400,6 +408,50 @@ mod tests {
                 .changed,
             ["b"],
             "the records whole, one of them new"
+        );
+    }
+
+    // A session said again, about four times a second across them, made
+    // the launcher's agents and quests daemons make their rows each time.
+    #[test]
+    fn a_session_said_again_but_for_when_is_said_again() {
+        let said = |at: &str, busy: bool| json!({"session": "a", "at": at, "busy": busy});
+        let (first, again) = ("2026-12-02T07:00:00.000Z", "2026-12-02T07:00:05.000Z");
+        let mut held = Held::default();
+        held.took(
+            &json!({"records": [{"key": "session:a", "standing": "running",
+            "heard": 1, "at": first, "presence": said(first, false)}]}),
+        );
+        let change = |fields: Value| json!({"changed": [fields]});
+        assert!(
+            held.says_again(&change(json!({"key": "session:a", "heard": 2, "at": again,
+                "presence": said(again, false)}))),
+            "heard again, with only when it was said moved"
+        );
+        assert!(
+            !held.says_again(&change(json!({"key": "session:a", "heard": 2, "at": again,
+                "presence": said(again, true)}))),
+            "a session gone busy"
+        );
+        assert!(
+            !held.says_again(&change(json!({"key": "session:a", "at": again}))),
+            "a time of its own, as a closed session's end is read"
+        );
+        assert!(
+            !held.says_again(&change(json!({"key": "session:a", "standing": "parked"}))),
+            "a session standing otherwise"
+        );
+        assert!(
+            !held.says_again(&change(json!({"key": "session:b", "heard": 2}))),
+            "a session not held"
+        );
+        assert!(
+            !held.says_again(&json!({"records": [], "gone": ["session:a"]})),
+            "records whole, or one gone"
+        );
+        assert!(
+            !held.says_again(&json!({"id": 1, "version": 1})),
+            "an answer to anything else"
         );
     }
 
