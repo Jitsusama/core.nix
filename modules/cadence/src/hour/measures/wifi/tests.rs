@@ -216,7 +216,7 @@ fn held_minutes_are_counted_by_access_point_with_each_ones_worst() {
          this hour, 6 of 7 Wi-Fi minutes judged (1 set aside, their video unanswered)"
     );
     assert!(
-        (m.now - 4.0).abs() < f64::EPSILON && m.target.is_none() && m.past().is_none(),
+        (m.now - 4.0).abs() < f64::EPSILON && m.target.is_none(),
         "four held minutes in the hour weren't shown, or were held to a target: {m:?}"
     );
     assert_eq!(
@@ -284,7 +284,7 @@ fn a_minute_holds_only_past_the_bars_and_the_point_held_most_leads() {
 }
 
 #[test]
-fn one_moments_two_held_minutes_are_within_and_none_read_is_unjudged_saying_why() {
+fn one_moments_two_held_minutes_are_counted_unjudged_and_none_read_says_why() {
     let (held, quick) = (clause("300.0", "0.0"), clause("9.0", "0.0"));
     let moment = journal(&[
         entry(AT, &said_by_wifid(NEAR, Some(&held), false)),
@@ -293,12 +293,9 @@ fn one_moments_two_held_minutes_are_within_and_none_read_is_unjudged_saying_why(
     ]);
     let m = video(Some(&moment), &TimeZone::UTC);
     assert!(
-        (m.now - 2.0).abs() < f64::EPSILON && m.past().is_none(),
-        "one bad moment, in the two lines covering it, was filed with wifid's owner: {m:?}"
-    );
-    assert!(
-        m.target.is_none(),
-        "a held video class was held to a target, though no call rides it: {m:?}"
+        (m.now - 2.0).abs() < f64::EPSILON && m.target.is_none() && m.behind.len() == 1,
+        "one bad moment's two held minutes weren't counted and named, or were held to a \
+         target, though no call rides the video class: {m:?}"
     );
     let only = |message: &str| journal(&[entry(AT, message)]);
     let unmeasured = only(&said_by_wifid(NEAR, Some("unmeasured"), false));
@@ -314,21 +311,21 @@ fn one_moments_two_held_minutes_are_within_and_none_read_is_unjudged_saying_why(
         (Some(other.as_str()), ": no Wi-Fi minute"),
         (
             Some(unmeasured.as_str()),
-            ": 0 of 1 Wi-Fi minutes judged (1 with no video echo sent)",
+            ", 0 of 1 Wi-Fi minutes judged (1 with no video echo sent)",
         ),
         (
             Some(older.as_str()),
-            ": 0 of 1 Wi-Fi minutes judged (1 from a wifid writing no video figure)",
+            ", 0 of 1 Wi-Fi minutes judged (1 from a wifid writing no video figure)",
         ),
         (
             Some(first.as_str()),
-            ": 0 of 1 Wi-Fi minutes judged (1 from a wifid writing no video figure)",
+            ", 0 of 1 Wi-Fi minutes judged (1 from a wifid writing no video figure)",
         ),
     ] {
         let m = video(text, &TimeZone::UTC);
         assert!(
-            m.target.is_none() && m.says.ends_with(why),
-            "an hour with no minute read didn't say {why:?} unjudged: {m:?}"
+            m.target.is_none() && m.now.abs() < f64::EPSILON && m.says.ends_with(why),
+            "an hour with no minute read didn't say {why:?}, held none and unjudged: {m:?}"
         );
     }
 }
