@@ -1117,7 +1117,10 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
         || "has room".to_owned(),
         |why| format!("takes it though it {why}"),
     );
-    format!("{here} over{load}{since} while {} {stands}{refused}", to.machine)
+    format!(
+        "{here} over{load}{since} while {} {stands}{refused}",
+        to.machine
+    )
 }
 
 /// The most refusals a carry's reason names, the rest only counted.
