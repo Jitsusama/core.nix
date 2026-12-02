@@ -55,6 +55,7 @@ fn an_ask_from_another_machine_runs_apart_with_the_home_emptied_whole() {
     // login in the home, and the agent's socket in the runtime folder.
     std::fs::create_dir_all(home.join(".config/gcloud")).unwrap();
     std::fs::write(home.join(".config/gcloud/credentials.db"), "a login").unwrap();
+    std::fs::create_dir_all(&runtime).unwrap();
     std::fs::write(runtime.join("ssh-agent.sock"), "").unwrap();
     let id = "a023456789abcdef0123456789abcdef";
     let bash = stored_bash();
@@ -106,7 +107,10 @@ fn an_ask_from_another_machine_runs_apart_with_the_home_emptied_whole() {
         &[Path::new("--ro-bind"), Path::new("/"), Path::new("/")],
     );
     let emptied = holds(&args, &[tmpfs, &home]);
-    assert!(emptied > whole, "the home was emptied before the disk was bound: {args:?}");
+    assert!(
+        emptied > whole,
+        "the home was emptied before the disk was bound: {args:?}"
+    );
     let bound = holds(&args, &[Path::new("--bind"), &folder, &folder]);
     assert!(
         bound > holds(&args, &[tmpfs, &runtime]),
@@ -160,7 +164,11 @@ fn no_yes_stands_for_an_ask_from_another_machine() {
     let mut client = running.client();
     let row = row_of(&mut client, here);
     client.ask(&yes(&row, 812));
-    assert_eq!(answer(&running, here)["state"], "ran", "the yes ran nothing");
+    assert_eq!(
+        answer(&running, here)["state"],
+        "ran",
+        "the yes ran nothing"
+    );
     // It covers no ask from another machine, though the item and the
     // command are the same.
     put_up_from(&running, there, &argv);

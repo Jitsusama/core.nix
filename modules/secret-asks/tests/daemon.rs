@@ -923,7 +923,10 @@ fn an_ask_from_another_machine_is_refused_unseen_by_a_daemon_that_runs_in_its_tr
     std::fs::write(&aside, said.to_string()).expect("the ask is written");
     std::fs::rename(
         &aside,
-        setting.folder.join("asks").join(format!("{other}.ask.json")),
+        setting
+            .folder
+            .join("asks")
+            .join(format!("{other}.ask.json")),
     )
     .expect("the ask is put up");
     let answer = setting.answer(&other);

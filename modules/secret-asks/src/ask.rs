@@ -52,7 +52,9 @@ pub struct Ask {
 pub fn names_a_machine(name: &str) -> bool {
     let plain = |byte: u8| byte.is_ascii_alphanumeric();
     (1..=LONGEST_MACHINE).contains(&name.len())
-        && name.bytes().all(|byte| plain(byte) || b"-.".contains(&byte))
+        && name
+            .bytes()
+            .all(|byte| plain(byte) || b"-.".contains(&byte))
         && name.bytes().next().is_some_and(plain)
         && name.bytes().last().is_some_and(plain)
 }
