@@ -56,9 +56,10 @@ kept_private "${work}/open/nix-offload/granted" open
 # it in fakeroot's record alone, which GNU chmod reads and writes as it
 # would the folder's own.
 mkdir -p "${work}/setgid/nix-offload/granted"
-# shellcheck disable=SC2016 # The script is for the inner bash to expand.
-mode=$(fakeroot -- bash -c 'chmod 2700 "$2" && bash "$1" "$2" && stat -c %a -- "$2"' \
-  _ "${keep}" "${work}/setgid/nix-offload/granted")
+cat >"${work}/setgid.sh" <<'SETGID'
+chmod 2700 "$2" && bash "$1" "$2" && stat -c %a -- "$2"
+SETGID
+mode=$(fakeroot -- bash "${work}/setgid.sh" "${keep}" "${work}/setgid/nix-offload/granted")
 [[ ${mode} == 700 ]] || fail "setgid: the folder is at ${mode}, not 700"
 
 # A folder that can't be made, under one this account can't write.
