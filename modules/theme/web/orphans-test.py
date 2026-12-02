@@ -530,7 +530,8 @@ def test_a_box_drawn_on_two_lines_beside_the_last_word_keeps_it_company(tab: Pag
         pieces = f'<a href="#" style="display: {display}">{piece.format("Two")}'
         pieces += piece.format("weaker") + "</a>"
         assert probed(tab, f"<p>{row(*FIVE)} {pieces}</p>") == [], display
-        assert len(set(tab.evaluate(tops))) == 2, f"the {display} column's pieces didn't stack"
+        drawn_at = tab.evaluate(tops)
+        assert drawn_at[0] < drawn_at[1], f"the {display} column's pieces didn't stack"
     # A word-by-word reveal waits with every word at 0, the column's own pieces too.
     fading = '<span class="w" style="opacity: 0">{}</span>'
     words = " ".join(fading.format(word) for word in FIVE)
