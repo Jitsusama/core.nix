@@ -432,6 +432,90 @@ async fn an_answer_ending_of_itself_says_how_and_leaves_nothing_running() {
     assert!(!alive.exists(), "what it left behind went with it");
 }
 
+/// The key of the outbox file `name`.
+fn outbox_key(name: &str) -> String {
+    format!("{}{name}", outbox::KEYED)
+}
+
+/// The folder of `QUEST`'s scratch tern's outbox lands in.
+fn landed(scratch: &Path) -> PathBuf {
+    scratch
+        .join(QUEST)
+        .join(outbox::landing("tern").expect("a plain name"))
+}
+
+#[test]
+fn an_outbox_takes_no_new_file_past_its_most_but_a_new_copy_of_one_it_holds() {
+    let dir = scratch();
+    for file in 0..outbox::MOST {
+        let name = format!("{file:03}.md");
+        take_from(dir.path(), QUEST, &outbox_key(&name), "tern", b"one").expect("taken");
+    }
+    assert_eq!(
+        take_from(dir.path(), QUEST, &outbox_key("new.md"), "tern", b"one"),
+        Err(Refused::Many),
+        "a new file past the most is refused"
+    );
+    assert!(!landed(dir.path()).join("new.md").exists());
+    let placed = take_from(dir.path(), QUEST, &outbox_key("000.md"), "tern", b"two")
+        .expect("a new copy of one it holds is taken");
+    assert_eq!(placed, landed(dir.path()).join("000.md"));
+    assert_eq!(fs::read(&placed).expect("read"), b"two");
+    assert_eq!(
+        fs::symlink_metadata(&placed)
+            .expect("its stat")
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+}
+
+#[test]
+fn a_half_write_left_an_hour_ago_is_taken_away_and_never_counted() {
+    let dir = scratch();
+    let folder = landed(dir.path());
+    fs::create_dir_all(&folder).expect("the outbox's folder");
+    let (old, new) = (
+        folder.join(".old.md.taking-1"),
+        folder.join(".new.md.taking-2"),
+    );
+    fs::write(&old, b"half").expect("one left long ago");
+    fs::write(&new, b"half").expect("one being written");
+    let long_ago = std::time::SystemTime::now() - Duration::from_secs(2 * 60 * 60);
+    fs::File::options()
+        .write(true)
+        .open(&old)
+        .and_then(|file| file.set_modified(long_ago))
+        .expect("made two hours old");
+    take_from(dir.path(), QUEST, &outbox_key("page.md"), "tern", b"a page").expect("taken");
+    assert!(!old.exists(), "a half write a killed node left goes");
+    assert!(new.exists(), "one that may still be written stays");
+    // Round council-20261202T082338884-000005: nothing showed the one
+    // still written goes uncounted, so the outbox fills to its most.
+    for file in 1..outbox::MOST {
+        let name = format!("{file:03}.md");
+        take_from(dir.path(), QUEST, &outbox_key(&name), "tern", b"one")
+            .expect("a writing's hidden file isn't counted");
+    }
+    assert!(new.exists(), "and it stays");
+}
+
+#[test]
+fn an_outbox_file_is_taken_only_from_its_worker() {
+    let dir = scratch();
+    assert_eq!(
+        take(dir.path(), QUEST, &outbox_key("page.md"), b"a page"),
+        Err(Refused::Unnamed),
+        "with no worker named, it has nowhere to land"
+    );
+    assert_eq!(
+        take_from(dir.path(), QUEST, &outbox_key("page.md"), "a/b", b"a page"),
+        Err(Refused::Name),
+        "nor where the worker's name is no folder's"
+    );
+}
+
 #[test]
 fn a_quest_with_no_scratch_here_has_one_made_but_no_quests_id_is_refused() {
     let dir = scratch();
