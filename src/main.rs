@@ -1170,6 +1170,7 @@ impl Node {
             destination: destination.clone(),
             options: self.options.clone(),
             command: self.remote_command.clone(),
+            named: None,
         });
         over_ssh
             .map(Way::Ssh)
@@ -4816,6 +4817,7 @@ fn attach_on(
             destination: on.to_owned(),
             options: Vec::new(),
             command: "mycelium".to_owned(),
+            named: None,
         };
         ssh.there(&joins)
     } else {

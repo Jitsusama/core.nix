@@ -9,6 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
@@ -239,10 +240,14 @@ impl Reading {
             Self::Ssh { .. } if line.starts_with('-') || line.contains(char::is_whitespace) => Err(
                 format!("{line} isn't a destination SSH takes, written such as mycelium@192.0.2.5"),
             ),
+            // Pinned to the name its link first says, so that when its
+            // line is taken out, its machine leaves the realm as a vias
+            // line's does, rather than reading ready with nothing linked.
             Self::Ssh { options, command } => Ok(Way::Ssh(Ssh {
                 destination: line.to_owned(),
                 options: options.clone(),
                 command: command.clone(),
+                named: Some(Arc::default()),
             })),
         }
     }
