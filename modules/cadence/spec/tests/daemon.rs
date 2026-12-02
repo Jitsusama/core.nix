@@ -12,6 +12,15 @@ use std::process::Command;
 use daemon_client::Daemon;
 use serde_json::{Value, json};
 
+/// A Mac's temp folder, `/var/folders/xb/` and 28 more before `/T`, is 48
+/// bytes without its closing slash: the longest the daemon's folder sits
+/// under where these tests run, so a name is held to it on any machine.
+const MAC_TEMP: usize = 48;
+
+/// The widest a folder's pid and nanoseconds name it: a Mac's pids reach
+/// five digits, and a second's nanoseconds nine.
+const WIDEST: &str = "99999-999999999";
+
 /// cadence-spec started in a folder of its own, over a stand-in cadence
 /// running `body`, which notes what it was asked in `asked`, with the
 /// launcher's words as cadence's tests hold them, so a headline it makes
@@ -31,12 +40,19 @@ fn started(name: &str, body: &str) -> Daemon {
     let id = std::process::id();
     let folder = std::env::temp_dir().join(format!("cadence-spec-{name}-{id}-{nanos}"));
     let socket = folder.join("cadence-spec.sock");
-    // A Mac's socket path holds 104 bytes with its closing nul, so a longer
-    // one fails here, naming why, rather than as a daemon that won't bind.
+    // A Mac's socket path holds 104 bytes with its closing nul, so a name
+    // that could pass them fails here, naming why, rather than as a daemon
+    // that won't bind on some run. It is measured at its widest, under the
+    // longer of this temp folder and a Mac's, so a name too long fails on
+    // every run and every machine, not only one whose pid runs long.
+    let temp = std::env::temp_dir();
+    let here = temp.to_str().map_or(0, |t| t.trim_end_matches('/').len());
+    let widest =
+        here.max(MAC_TEMP) + format!("/cadence-spec-{name}-{WIDEST}/cadence-spec.sock").len();
     assert!(
-        socket.as_os_str().len() < 104,
-        "the socket path {} passes a Mac's 104 bytes; shorten the name `{name}`",
-        socket.display()
+        widest < 104,
+        "the socket path reaches {widest} bytes at its widest, and a Mac's 104 must hold \
+         it and its closing nul; shorten the name `{name}`"
     );
     fs::DirBuilder::new()
         .mode(0o700)
