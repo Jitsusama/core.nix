@@ -831,7 +831,7 @@ fn ledger_misses(
         return Vec::new();
     }
     let mut owning = missed::owning(ledgers, routes);
-    owning.renamed = route::renamed(cells);
+    owning.renamed = route::renamed(cells, routes);
     owning.apart = kept
         .iter()
         .filter(|h| apart(h))

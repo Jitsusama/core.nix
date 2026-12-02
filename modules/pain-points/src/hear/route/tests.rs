@@ -77,7 +77,10 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
          "presence":{"addresses":["8VBQXO","IHHRPH","7DAD4CD8"]}},
         {"id":"s-taken","address":"OLD001","state":"idle"},
         {"id":"s-was","address":"NEW001","state":"idle",
-         "presence":{"addresses":["NEW001","old001","twice1","held01"]}},
+         "presence":{"addresses":["NEW001","old001","twice1","held01","state1"]}},
+        {"id":"s-state","address":"STATE1","state":7,"working_on":[]},
+        {"id":"s-void","address":"VOID01","state":"idle",
+         "presence":{"addresses":["VOID01","VOIDWAS"]}},
         {"id":"s-holds","address":"HELD01","state":"ended"},
         {"id":"s-null","address":"NULL01","state":"idle","presence":null},
         {"id":"s-none","address":"NONE01","state":"idle",
@@ -101,10 +104,10 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
             cells.get("s-null").map(|c| c.before.len()),
             cells.get("s-odd").map(|c| c.before.clone()),
         ),
-        (10, Some(0), Some(vec!["odd002".to_owned()]),),
+        (12, Some(0), Some(vec!["odd002".to_owned()]),),
         "a session with no presence, or none of its addresses, lost the cells"
     );
-    let renamed = renamed(&cells);
+    let renamed = renamed(&cells, &routes());
     assert_eq!(
         renamed,
         BTreeMap::from([
@@ -112,8 +115,8 @@ fn a_cell_is_known_by_the_address_it_has_now_from_those_it_went_by() {
             ("IHHRPH".to_owned(), "8VBQXO".to_owned()),
             ("ODD002".to_owned(), "ODD001".to_owned()),
         ]),
-        "an address another cell has now, an ended one included, two cells went by, \
-         or an ended one did moved"
+        "an address another cell has now, an ended or odd one included, two cells went by, \
+         an ended one did, or one to a cell never sent to moved"
     );
 }
 

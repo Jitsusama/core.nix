@@ -45,9 +45,10 @@ pub struct Cell {
 /// The address each live cell went by before, read whatever its case, to
 /// the one it has now: none another cell has now, ended or not, since its
 /// misses are that cell's, nor one two cells went by, since a quest's
-/// short taken up again names a new cell.
+/// short taken up again names a new cell, nor to one the `routes` say
+/// never to send to, as no pain goes there.
 #[must_use]
-pub fn renamed(cells: &BTreeMap<String, Cell>) -> BTreeMap<String, String> {
+pub fn renamed(cells: &BTreeMap<String, Cell>, routes: &Routes) -> BTreeMap<String, String> {
     let live = || cells.values().filter(|cell| cell.live);
     let now: BTreeSet<String> = cells
         .values()
@@ -70,6 +71,7 @@ pub fn renamed(cells: &BTreeMap<String, Cell>) -> BTreeMap<String, String> {
     }
     to.into_iter()
         .filter_map(|(was, at)| Some((was, at?)))
+        .filter(|(_, at)| !routes.refuses(at))
         .collect()
 }
 
@@ -194,15 +196,18 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
         #[serde(rename = "Sessions")]
         sessions: Vec<serde_json::Value>,
     }
+    // Its id and address alone are read whole; the rest as they come, so
+    // an odd state or purpose leaves its cell, and its address, known.
     #[derive(Deserialize)]
     struct Session {
         id: String,
         address: String,
-        #[serde(default)]
-        state: String,
-        #[serde(default)]
-        working_on: Option<String>,
     }
+    let text = |one: &serde_json::Value, key: &str| {
+        one.get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned)
+    };
     serde_json::from_str::<Printed>(printed)
         .map(|p| p.ok.sessions)
         .unwrap_or_default()
@@ -212,7 +217,7 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
             Some((s, one))
         })
         .map(|(s, one)| {
-            let live = s.state != "ended";
+            let live = text(&one, "state").as_deref() != Some("ended");
             // Its addresses are read as they come, any not words left out.
             let before = one
                 .pointer("/presence/addresses")
@@ -228,7 +233,7 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
                 Cell {
                     address: s.address,
                     live,
-                    purpose: s.working_on.filter(|p| !p.trim().is_empty()),
+                    purpose: text(&one, "working_on").filter(|p| !p.trim().is_empty()),
                     before,
                 },
             )
