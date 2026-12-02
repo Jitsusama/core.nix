@@ -644,9 +644,12 @@ mod tests {
         let (outcome, own, child) = heard.recv().expect("the thread answers");
         done.send(()).ok();
         worker.join().expect("the thread ends");
-        assert_eq!(own.nice, 3, "it keeps its nice");
+        // Only an ordinary thread holds a nice: at idle policy, as a Nix
+        // daemon that builds at idle runs its tests, the kernel keeps none
+        // and reads it back as 0, so the nice is held only where it asks.
         match outcome {
             Asked::Yes => {
+                assert_eq!(own.nice, 3, "it keeps its nice");
                 assert_eq!(own.runtime, SLICE_NS, "it holds the short slice");
                 assert_eq!(
                     child.expect("its child read").runtime,
@@ -654,7 +657,10 @@ mod tests {
                     "its child inherits"
                 );
             }
-            Asked::Unheard => assert_eq!(own.runtime, 0, "unheard reads no slice at all"),
+            Asked::Unheard => {
+                assert_eq!(own.nice, 3, "it keeps its nice");
+                assert_eq!(own.runtime, 0, "unheard reads no slice at all");
+            }
             Asked::No => assert!(
                 !matches!(own.policy, SCHED_OTHER | SCHED_BATCH),
                 "only a thread that can't ask asks nothing"
