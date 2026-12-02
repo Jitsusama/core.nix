@@ -321,15 +321,61 @@ fn a_reading_a_day_before_a_log_read_late_is_kept_until_it_is_judged() {
 }
 
 #[test]
-fn a_kept_file_that_cant_be_read_is_left_as_it_is() {
+fn a_kept_file_that_cant_be_read_is_set_aside_and_the_day_starts_again() {
     let folder = tempfile::tempdir().expect("a scratch folder");
     let file = folder.path().join(KEPT);
     let torn = b"{\"at\": 1, \"written\": {\xff}}\n";
     fs::write(&file, torn).expect("a kept file that isn't text");
-    let _ = hour(folder.path(), NOW, true);
+    let drives = || Some(vec![drive(SERIAL, 10.0, 5)]);
+    let _ = hour_of(folder.path(), NOW, true, drives);
     assert_eq!(
-        fs::read(&file).expect("the kept file"),
+        fs::read(folder.path().join(SET_ASIDE)).expect("the file set aside"),
         torn,
-        "a kept file that couldn't be read was written over"
+        "a kept file that couldn't be read wasn't set aside as it was"
+    );
+    assert_eq!(
+        fs::read_to_string(&file).expect("a new kept file"),
+        kept(NOW, &[(SERIAL, 5)]),
+        "the day didn't start again after a kept file was set aside"
+    );
+}
+
+#[test]
+fn a_look_by_hand_leaves_a_kept_file_that_cant_be_read_where_it_is() {
+    let folder = tempfile::tempdir().expect("a scratch folder");
+    let file = folder.path().join(KEPT);
+    let torn = b"{\xff}\n";
+    fs::write(&file, torn).expect("a kept file that isn't text");
+    let _ = hour_of(folder.path(), NOW, false, || None);
+    assert_eq!(fs::read(&file).expect("the kept file"), torn);
+    assert!(
+        !folder.path().join(SET_ASIDE).exists(),
+        "a look by hand moved the kept file"
+    );
+}
+
+#[test]
+fn two_drives_saying_one_serial_are_kept_by_their_paths() {
+    let objects = json!({"type": "a{oa{sa{sv}}}", "data": [{
+        "/org/freedesktop/UDisks2/drives/a": {
+            CONTROLLER: {"SmartUpdated": {"type": "t", "data": NOW}},
+            DRIVE: {"Serial": {"type": "s", "data": SERIAL}},
+        },
+        "/org/freedesktop/UDisks2/drives/b": {
+            CONTROLLER: {"SmartUpdated": {"type": "t", "data": NOW}},
+            DRIVE: {"Serial": {"type": "s", "data": SERIAL}},
+        },
+    }]});
+    let keys: Vec<String> = controllers(&objects.to_string())
+        .into_iter()
+        .map(|(_, key, _)| key)
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "/org/freedesktop/UDisks2/drives/a",
+            "/org/freedesktop/UDisks2/drives/b"
+        ],
+        "two drives saying one serial were kept as one"
     );
 }

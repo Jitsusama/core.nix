@@ -35,9 +35,10 @@ pub const WRITTEN: &str = "drive-written";
 /// is near the end its maker rates it for, with time left to replace it.
 pub const WORN_TARGET: f64 = 80.0;
 
-/// The most the drives may be written in a day, in terabytes: what spends
-/// a 1 TB drive's rated life in five years, at the 16 TB a percent one
-/// read on 1 December.
+/// The most the drives may be written in a day together, in terabytes:
+/// what spends a 1 TB drive's rated life in five years, at the 16 TB a
+/// percent one read on 1 December. It is one drive's budget, as each
+/// laptop has one NVMe drive; a second would share it.
 pub const WRITTEN_TARGET: f64 = 0.9;
 
 /// Who keeps the machine's drive, and moves its writers.
@@ -45,6 +46,10 @@ const OWNER: &str = "16V6F4";
 
 /// The readings kept from one hour to the next, in cadence's folder.
 pub const KEPT: &str = "drive-written.jsonl";
+
+/// Where a kept file that can't be read is set aside, so the day's
+/// readings start again rather than staying unread for good.
+pub const SET_ASIDE: &str = "drive-written.jsonl.unreadable";
 
 /// How old the reading a day's writes are judged against may be, in
 /// seconds: an hour either side of a day, so an hour run late still reads.
@@ -59,7 +64,7 @@ const UDISKS: &str = "org.freedesktop.UDisks2";
 const CONTROLLER: &str = "org.freedesktop.UDisks2.NVMe.Controller";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 
-const WORN_SAYS: &str = "% of its rated life the most worn drive says it has used";
+const WORN_SAYS: &str = "percent of its rated life the most worn drive says it has used";
 const WRITTEN_SAYS: &str = "TB written to the drives in the last day";
 
 /// How old a drive's health log may be, in seconds, before the drives
@@ -89,19 +94,39 @@ pub struct Drive {
 /// look by hand keeps nothing.
 #[must_use]
 pub fn hour(folder: &Path, now: i64, keeps: bool) -> [Measure; 2] {
+    hour_of(folder, now, keeps, read)
+}
+
+/// `hour`, with the drives as `drives` reads them.
+fn hour_of(
+    folder: &Path,
+    now: i64,
+    keeps: bool,
+    drives: impl FnOnce() -> Option<Vec<Drive>>,
+) -> [Measure; 2] {
     let file = folder.join(KEPT);
     let (kept, keeps) = match fs::read_to_string(&file) {
         Ok(kept) => (kept, keeps),
         // None kept yet, as in the first hour: the day reads unread.
         Err(e) if e.kind() == ErrorKind::NotFound => (String::new(), keeps),
-        // Kept but unreadable: judged as a first hour is, and left as it
-        // is, so the day's readings aren't written over with this one's.
+        // Kept but unreadable: set aside, not written over, and judged
+        // as a first hour is, so a day on the readings read again.
+        Err(e) if keeps => match fs::rename(&file, folder.join(SET_ASIDE)) {
+            Ok(()) => {
+                eprintln!("cadence: the drives' kept reading didn't read, so set aside: {e}");
+                (String::new(), true)
+            }
+            Err(moved) => {
+                eprintln!("cadence: the drives' kept reading didn't read ({e}) or move: {moved}");
+                (String::new(), false)
+            }
+        },
         Err(e) => {
-            eprintln!("cadence: reading the drives' kept reading, so keeping none: {e}");
+            eprintln!("cadence: reading the drives' kept reading: {e}");
             (String::new(), false)
         }
     };
-    let (measures, keep) = judged(read().as_deref(), &kept, now);
+    let (measures, keep) = judged(drives().as_deref(), &kept, now);
     if !keeps {
         return measures;
     }
@@ -122,8 +147,23 @@ fn read() -> Option<Vec<Drive>> {
     controllers(&objects)
         .into_iter()
         .map(|(path, serial, updated)| {
-            let said = busctl(&[&path, CONTROLLER, "SmartGetAttributes", "a{sv}", "0"])?;
-            health(&said, serial, updated)
+            // Never a prompt on the screen: a call polkit would ask about
+            // fails, and the drives read as unread.
+            let said = busctl(&[
+                &path,
+                CONTROLLER,
+                "SmartGetAttributes",
+                "a{sv}",
+                "1",
+                "auth.no_user_interaction",
+                "b",
+                "true",
+            ])?;
+            let drive = health(&said, serial, updated);
+            if drive.is_none() {
+                eprintln!("cadence: {path}'s health log gave no share used or bytes written");
+            }
+            drive
         })
         .collect()
 }
@@ -140,8 +180,8 @@ fn busctl(call: &[&str]) -> Option<String> {
 
 /// Each object with an NVMe controller in UDisks2's managed objects, by
 /// its path, with its drive's serial on one line, or its path where the
-/// serial is unsaid or blank so two drives aren't kept as one, and when
-/// its log was last read, 0 where it doesn't say.
+/// serial is unsaid, blank or another drive's too, so two drives aren't
+/// kept as one, and when its log was last read, 0 where it doesn't say.
 #[must_use]
 pub fn controllers(objects: &str) -> Vec<(String, String, i64)> {
     let Ok(said) = serde_json::from_str::<Value>(objects) else {
@@ -150,17 +190,25 @@ pub fn controllers(objects: &str) -> Vec<(String, String, i64)> {
     let Some(objects) = said["data"][0].as_object() else {
         return Vec::new();
     };
-    objects
+    let found: Vec<_> = objects
         .iter()
         .filter(|(_, faces)| faces.get(CONTROLLER).is_some())
         .map(|(path, faces)| {
             let serial = faces[DRIVE]["Serial"]["data"]
                 .as_str()
                 .filter(|s| !s.trim().is_empty())
-                .unwrap_or(path);
+                .map_or_else(|| path.clone(), one_line);
             let updated = faces[CONTROLLER]["SmartUpdated"]["data"].as_i64();
             // Unsaid reads as never updated, so the drives read as unread.
-            (path.clone(), one_line(serial), updated.unwrap_or(0))
+            (path.clone(), serial, updated.unwrap_or(0))
+        })
+        .collect();
+    let shared = |serial: &str| found.iter().filter(|(_, s, _)| s == serial).count() > 1;
+    found
+        .iter()
+        .map(|(path, serial, updated)| {
+            let key = if shared(serial) { path } else { serial };
+            (path.clone(), one_line(key), *updated)
         })
         .collect()
 }
@@ -261,7 +309,8 @@ fn written(drives: &[Drive], readings: &[Reading], now: i64) -> Measure {
         .filter(|r| now - r.at >= DAY_FROM && now - r.at <= DAY_TO)
         .min_by_key(|r| (now - r.at - 24 * 3600).abs());
     let Some(then) = then else {
-        let why = "no reading 23 to 25 hours old, as on the first day or after a missed read";
+        let why = "no reading 23 to 25 hours old, as on the first day, after a missed read \
+                   or a kept file set aside";
         return measure(WRITTEN, WRITTEN_SAYS, why);
     };
     let mut bytes = 0;
