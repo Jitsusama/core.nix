@@ -10,7 +10,9 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::grants::on_main;
-use super::{LISTED, answer, holds, put_up_in, row_of, saying, stored_bash, writable, yes};
+use super::{
+    LISTED, answer, holds, put_up_in, put_up_saying, row_of, saying, stored_bash, writable, yes,
+};
 use crate::common::{Running, until};
 
 /// The machine the asks here say they're from.
@@ -20,22 +22,7 @@ const MACHINE: &str = "room-8";
 /// names `tree` as any ask names one, which the daemon must never run
 /// it in, nor read as where it's from.
 fn put_up_from(running: &Running, tree: &Path, id: &str, argv: &[&str]) {
-    let asks = running.asks();
-    std::fs::create_dir_all(&asks).unwrap();
-    let asked_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_millis();
-    let ask = json!({
-        "version": 1, "id": id, "asked_ms": u64::try_from(asked_ms).unwrap(),
-        "session": "TESTER", "quest": null, "item": LISTED,
-        "why": "To try the line.", "argv": argv,
-        "tree": tree.to_str().unwrap(), "given": "GIVEN", "minutes": 1,
-        "from": MACHINE,
-    });
-    let aside = asks.join(format!(".{id}.writing"));
-    std::fs::write(&aside, ask.to_string()).unwrap();
-    std::fs::rename(&aside, asks.join(format!("{id}.ask.json"))).unwrap();
+    put_up_saying(running, tree, id, LISTED, argv, Some(MACHINE));
 }
 
 /// The names of the facts a row's drawer says, with what each says.

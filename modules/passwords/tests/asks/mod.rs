@@ -44,18 +44,34 @@ fn put_up(running: &Running, id: &str, item: &str, argv: &[&str]) {
 
 /// Puts an ask up as `put_up` does, from the tree at `tree`.
 fn put_up_in(running: &Running, tree: &Path, id: &str, item: &str, argv: &[&str]) {
+    put_up_saying(running, tree, id, item, argv, None);
+}
+
+/// Puts an ask up as `put_up_in` does, saying the machine it was asked
+/// on where `from` names one.
+fn put_up_saying(
+    running: &Running,
+    tree: &Path,
+    id: &str,
+    item: &str,
+    argv: &[&str],
+    from: Option<&str>,
+) {
     let asks = running.asks();
     std::fs::create_dir_all(&asks).unwrap();
     let asked_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_millis();
-    let ask = json!({
+    let mut ask = json!({
         "version": 1, "id": id, "asked_ms": u64::try_from(asked_ms).unwrap(),
         "session": "TESTER", "quest": null, "item": item,
         "why": "To try the line.", "argv": argv,
         "tree": tree.to_str().unwrap(), "given": "GIVEN", "minutes": 1,
     });
+    if let Some(machine) = from {
+        ask["from"] = json!(machine);
+    }
     let aside = asks.join(format!(".{id}.writing"));
     std::fs::write(&aside, ask.to_string()).unwrap();
     std::fs::rename(&aside, asks.join(format!("{id}.ask.json"))).unwrap();
