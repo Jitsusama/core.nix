@@ -5271,7 +5271,14 @@ mod tests {
         let _ = shown.shows(b"before\r\n", true);
         shown.keeps_typed(b"hunter2");
         let _ = shown.shows(b"hunter2\r\n", true);
-        assert_eq!(shown.last_words(), vec!["before"]);
+        // What came before the key isn't the program's last words either,
+        // which may come days on, so it is let go of too.
+        assert!(
+            shown.last_words().is_empty(),
+            "nothing is kept once a key is typed: {:?}",
+            shown.last_words()
+        );
+        assert!(shown.typed_in(), "and the key is said to have been typed");
     }
 
     // Round council-20261202T024058544-000007: nothing showed a hold taken
