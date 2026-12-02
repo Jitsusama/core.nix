@@ -125,13 +125,25 @@
       (box.width <= 1 || box.height <= 1)
     );
   };
+  // What a page hides by its own rules, a [hidden] or a fold, is read as the page draws it, from
+  // the nearest part that draws a box, since one set as its contents has none to ask; and a fold
+  // closed inside another closed one shows nothing, its name included.
+  const drawsBox = (element) => {
+    let part = element;
+    while (part.parentElement !== null && getComputedStyle(part).display === "contents") {
+      part = part.parentElement;
+    }
+    return part.checkVisibility();
+  };
   const inSight = (cell, element) => {
-    if (getComputedStyle(element).visibility !== "visible" || element.closest("[hidden]")) {
+    if (getComputedStyle(element).visibility !== "visible" || !drawsBox(element)) {
       return false;
     }
-    const fold = element.closest("details:not([open])");
-    if (fold !== null && element.closest("summary")?.parentElement !== fold) {
-      return false;
+    const folded = (at) => at.parentElement?.closest("details:not([open])") ?? null;
+    for (let fold = folded(element); fold !== null; fold = folded(fold)) {
+      if (element.closest("summary")?.parentElement !== fold) {
+        return false;
+      }
     }
     for (let part = element; part !== null && part !== cell; part = part.parentElement) {
       if (cutsAway(part)) {
@@ -143,7 +155,8 @@
   const past = (box, edges) => box.left < edges.left - 1 || box.right > edges.right + 1;
   const onScreen = (box) => {
     const across = page.documentElement.clientWidth;
-    return box.width > 0 && box.height > 0 && box.right > 0 && box.left < across;
+    const above = box.bottom + scrollY <= 0;
+    return box.width > 0 && box.height > 0 && box.right > 0 && box.left < across && !above;
   };
   // The boxes of what `cell` shows, and whether a part between some shown
   // words and the cell cuts them off at its edge.
@@ -159,7 +172,8 @@
         const boxes = [...range.getClientRects()].filter(onScreen);
         drawnBoxes.push(...boxes);
         for (let part = holder; !cut && part !== cell; part = part.parentElement) {
-          const cuts = getComputedStyle(part).overflowX !== "visible";
+          const style = getComputedStyle(part);
+          const cuts = style.display !== "contents" && style.overflowX !== "visible";
           cut = cuts && boxes.some((box) => past(box, part.getBoundingClientRect()));
         }
       }
@@ -172,16 +186,19 @@
     return { boxes: drawnBoxes.filter(onScreen), cut };
   };
   const middle = (box) => box.top + box.height / 2;
+  // How `cell` is squeezed, said as the line names it, or nothing when it isn't.
   const squeezes = (cell) => {
     const { boxes: drawn, cut } = shownBoxes(cell);
     const edges = cell.getBoundingClientRect();
-    return (
-      cut ||
-      drawn.some((box) => past(box, edges)) ||
-      drawn.some((box) =>
-        drawn.some((other) => other.top >= middle(box) && middle(other) > box.bottom),
-      )
-    );
+    const later = (box) =>
+      drawn.some((other) => other.top >= middle(box) && middle(other) > box.bottom);
+    if (cut) {
+      return "its words cut short";
+    }
+    if (drawn.some((box) => past(box, edges))) {
+      return "its words spilling past it";
+    }
+    return drawn.some(later) ? "its words on more than one line" : "";
   };
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
   const rows = [main, ...main.querySelectorAll("*")]
@@ -214,11 +231,11 @@
         );
       }
     }
-    const squeezed = widest < 256 ? cells.find(squeezes) : undefined;
+    const squeezed = widest < 256 ? cells.find((cell) => squeezes(cell) !== "") : undefined;
     if (squeezed !== undefined) {
       uneven.add(
-        `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(squeezed)}"),` +
-          " squeezed under 256 px: drop a column, one to a row on a phone",
+        `${cells.length} side by side at ${Math.round(widest)} px each ("${quoted(squeezed)}", ` +
+          `${squeezes(squeezed)}), squeezed under 256 px: drop a column, one to a row on a phone`,
       );
     }
   }
