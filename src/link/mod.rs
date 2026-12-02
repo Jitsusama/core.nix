@@ -11550,12 +11550,7 @@ mod tests {
                     machine.state,
                     machine.stopped
                 )),
-                Some((
-                    worker,
-                    facts::HeldFor::AsBooked,
-                    Readiness::Ready,
-                    None
-                )),
+                Some((worker, facts::HeldFor::AsBooked, Readiness::Ready, None)),
                 "tern said it was a worker: {says_it_is}, a room and stopped, but the link's \
                  word is kept"
             );
