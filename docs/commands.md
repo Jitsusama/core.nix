@@ -320,16 +320,25 @@ are, and the corrected line to run. Only a word help lists is offered as
 nearest. It's looked for at that level first, then through the whole
 tree; with none near, the last line is the help to run.
 
-The corrected line says back what he typed, each word quoted so that a
-shell pasting it runs nothing more. So a command whose words may be
-private, as a password's entry or a reason given to an option is, is marked
-so, and its refusal says back nothing that was typed: not the word, not a
-name before it, not what followed it, not an option's value. The nearest
-word is still offered, being the command's own, and the corrected line
-stops at it, with a name given as what it's called, as `ENTRY`. A word
-mistyped at a level above a marked one is the command's own to say back,
-but what followed it was most likely meant for the marked level, so there
-too the corrected line stops at the nearest word.
+The corrected line is run as it reads, so it's whole or it's a help. Whole,
+it says back everything he typed with the one word put right: an option
+before the word as much as what followed it, and the form he asked for,
+each word quoted so that a shell pasting it runs nothing more. A line that
+left an option out would do something other than he asked. Where it can't
+all be said, the last line is the words of the command he meant, ending
+`--help` if he typed anything more, so that nothing runs short of what he
+asked: where the nearest word is found elsewhere in the tree, since what
+he typed around it was for another level; where words follow `--`, which
+are the command's own to read; and where the words may be private.
+
+A command whose words may be private, as a password's entry or a reason
+given to an option is, is marked so, and its refusal says back nothing
+that was typed: not the word, not a name before it, not what followed it,
+not an option's value. The nearest word is still offered, being the
+command's own, with a name given as what it's called, as `ENTRY`. A word
+mistyped above a marked level is the command's own to say back, but where
+the nearest word names that level, or one that holds it, what was typed
+around it was most likely meant for it, so that's left unsaid too.
 
 Before, the nearest wasn't offered, and an option's refusal, its first
 line cut here, named a command he hadn't typed; `repos frobnicate` took
@@ -469,6 +478,12 @@ listed here, each put right in the change that makes its rule true:
 - [Only a Leaf Acts][leaf]: the commands [the waiting list][waiting]
   names under `bare`, which still act typed bare, as the launcher does,
   or answer their help there without being marked as groups;
+- [A Wrong Word][wrong]: an option. The kit refuses one beside a group
+  typed bare, and one no level takes whose value was left over as a word.
+  One a leaf doesn't take is still refused by that command's own code,
+  in its own words. And a mistyped option's last line is the help that
+  lists it, where the rule gives the corrected line, so the check's
+  `wrong` point types a mistyped word and never an option;
 - [Help at Every Level][helps]: `-v, --verbose`, which the kit neither
   takes for every command nor lists under `Global Options:`, so a command
   that takes it reads it its own way;
@@ -880,8 +895,10 @@ Run 'launcher COMMAND --help' for more on a command.
 - **The first line** is the line to type, after `Usage:`, each name it
   takes in capitals: `eero nodes NAME sqm on|off`. `COMMAND` stands in
   brackets where the level also acts typed bare, as the launcher still
-  does, and without them where it's a group. A command whose line the kit
-  can't work out says its own (`Help::usage`).
+  does, and without them where it's a group. A word in brackets that's
+  typed as it stands, as `[changes]` after a repository's name, is
+  declared so (`Help::word`) and keeps its small letters. A command whose
+  line the kit can't work out says its own (`Help::usage`).
 - **What it's for** is one line in the command's own words. The kit
   raises its first letter, and that of each name's words, so a command
   declares them as it always has.
@@ -895,17 +912,22 @@ Run 'launcher COMMAND --help' for more on a command.
   naming a command's help.
 - **The codes it exits with** aren't in the text, since they're a
   script's to read. `--help --format json` holds them, in `help/1`, beside
-  the line to type as `usage` and whether the level is a `group`.
+  the line to type as `usage` and whether the level is a `group`. Its
+  `options` are named as help draws them, a value's word and all, as
+  `--format FORMAT`, so the flag is a name's first word.
 - **A group typed bare** answers its help and exits 0 (`Help::group`),
   by [Only a Leaf Acts][leaf], and what's true now is a leaf of its own,
   such as `system status`. Asked for a machine's form, with `--json` or a
   `--format` other than text, it's refused with 64, since it holds no
-  record to give; `--help --json` still answers `help/1`. omni and system
+  record to give; `--help --json` still answers `help/1`. Given words
+  past `--` with no command named before it, it's refused with 64 too,
+  since only a leaf reads them. omni and system
   answer their bare runs in code of their own, written before the kit's,
   and their refusal names the leaf that holds the record. No bare command
   ever changes anything: a change always takes a verb.
-- **A mistake suggests**, never runs: an unknown subcommand or flag names
-  the nearest one and the line put right, and exits 64, and is never
+- **A mistake suggests**, never runs: an unknown subcommand names the
+  nearest one and the line put right, an unknown flag beside a bare group
+  the nearest one and the help that lists it, and each exits 64, never
   warned about and run on anyway.
 - **Common flags mean one thing everywhere**: `-h/--help`, `--version`,
   `-q/--quiet`, `-v/--verbose`, `-n/--dry-run`, `-y/--yes`, `--no-input`,
@@ -1250,9 +1272,11 @@ reads every program a crate builds, and holds it to twelve points:
   figure's digits, not a column, so it's left alone;
 - **quick:** its `--help` answers within a second, at its best of three
   runs, as [Quick](#quick) says. A second is far past what help takes at
-  rest, so it allows for a busy builder and still fails a help that waits
-  on a daemon, a network or a slow read; one that reads something quick
-  passes, and is held at review.
+  rest, so it allows for a busy builder. The check runs it in an empty
+  home with no daemon and no network to answer, so it shows help quick
+  with nothing there to wait on: one that asks a daemon and is refused at
+  once passes, as one that reads something quick does, and both are held
+  at review.
 
 It reads every script a Nix file outside the tests wraps as a program,
 with `writeShellApplication` or `writeShellScriptBin`, too: the files its

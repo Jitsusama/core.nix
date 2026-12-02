@@ -342,8 +342,11 @@ mod tests {
             "the help's exits aren't the ones the command ends with"
         );
         let brief = help.brief(&Pen::plain(), Room::Cells(60));
+        // Its options list --help too, so only the closing line shows
+        // that a bare run names the next help to ask for.
+        let closing = "Run 'passwords COMMAND --help' for more on a command.";
         assert!(
-            brief.contains("passwords keys") && brief.contains("--help"),
+            brief.contains("passwords keys") && brief.trim_end().ends_with(closing),
             "a bare run doesn't say what to type: {brief}"
         );
     }

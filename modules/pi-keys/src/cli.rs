@@ -44,10 +44,17 @@ pub fn help() -> Help {
         )
 }
 
-/// The settings `args` ask a sample for. The kit has walked them, and
-/// answered a bare `pi-keys` with its help, so the first word is `sample`
-/// and nothing past its flags is left.
+/// The settings `args` ask a sample for. The kit has walked them,
+/// answered a bare `pi-keys` with its help and refused words past `--`
+/// that no command stands before, so the first word is `sample`. It's
+/// checked all the same: a sample runs for minutes and writes a file, so
+/// nothing but its own word may start one.
 pub fn asked(args: &[String]) -> Result<Settings, Failure> {
+    if args.first().map(String::as_str) != Some("sample") {
+        return Err(Failure::new(Exit::Usage, "pi-keys takes its command first")
+            .because("sample is the one it has, and it wasn't the first word")
+            .try_this("pi-keys sample --help"));
+    }
     let flagged = args.get(1..).unwrap_or_default();
     let mut settings = Settings {
         minutes: 10.0,
@@ -94,7 +101,7 @@ fn minutes(flag: &str, value: &str) -> Result<f64, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use terminal_kit::{Pen, Room};
+    use terminal_kit::{Environment, Pen, Room};
 
     fn words(line: &str) -> Vec<String> {
         line.split_whitespace().map(str::to_owned).collect()
@@ -136,11 +143,38 @@ mod tests {
     }
 
     #[test]
-    fn a_bare_pi_keys_is_a_group_which_the_kit_answers_with_help() {
-        assert!(
-            help().is_group(),
-            "a bare pi-keys should only show its help, as a group does"
-        );
+    fn nothing_but_sample_as_the_first_word_asks_for_a_sample() {
+        for line in ["", "-- --minutes 1", "--minutes 1 sample"] {
+            let failure = refused(line);
+            assert_eq!(failure.exit, Exit::Usage, "{line:?} should end 64");
+        }
+    }
+
+    #[test]
+    fn only_sample_typed_reaches_the_body() {
+        // A bare pi-keys answers its help, and words past -- with no
+        // command before them are refused, so neither samples for ten
+        // minutes unasked.
+        let environment = Environment::of([false; 3], &[]);
+        for (line, exit, reaches) in [
+            ("", Exit::Done, false),
+            ("-- --minutes 1", Exit::Usage, false),
+            ("-- sample", Exit::Usage, false),
+            ("sample --minutes 1", Exit::Done, true),
+        ] {
+            let mut reached = false;
+            let ending = terminal_kit::run(&help(), "1.0", &environment, words(line), |_| {
+                reached = true;
+                Ok(())
+            });
+            assert_eq!(
+                (ending.exit, reached),
+                (exit, reaches),
+                "{line:?} ended otherwise: {}{}",
+                ending.stdout,
+                ending.stderr
+            );
+        }
     }
 
     #[test]

@@ -33,6 +33,8 @@ pub struct Walked<'a> {
     /// one its body reads its own way. A group with none left was typed
     /// bare.
     pub(crate) left: bool,
+    /// Whether words follow a `--`, which only a leaf reads.
+    pub(crate) past: bool,
 }
 
 impl Walked<'_> {
@@ -87,7 +89,7 @@ impl Walked<'_> {
 /// any help in the tree declares it with a value, as `--since WHEN`. The
 /// whole tree, not just the way down so far, since a caller may type a
 /// subcommand's flag before the subcommand.
-fn takes_value(root: &Help, word: &str) -> bool {
+pub(crate) fn takes_value(root: &Help, word: &str) -> bool {
     // The shared flags that take one, met where the words are walked
     // before they're taken (`handing.rs`).
     if word == "--format" || word == "--color" {
@@ -182,28 +184,79 @@ fn ways(root: &Help) -> Vec<(&str, Vec<&str>)> {
     out
 }
 
+/// A word the walk couldn't place, with the line it stood in: the words
+/// before it and after, and `formed`, the flags that set the answer's
+/// form, which were taken out of the line before it was walked.
+struct Stray<'a> {
+    root: &'a Help,
+    here: &'a Help,
+    args: &'a [String],
+    at: usize,
+    formed: &'a [String],
+}
+
+impl Stray<'_> {
+    fn word(&self) -> &str {
+        &self.args[self.at]
+    }
+
+    /// Whether more was typed than command words and names: an option
+    /// before the word, anything after it, or an answer's form.
+    fn says_more(&self) -> bool {
+        let before = &self.args[..self.at];
+        before
+            .iter()
+            .any(|arg| arg.starts_with('-') && arg.len() > 1)
+            || self.at + 1 < self.args.len()
+            || !self.formed.is_empty()
+    }
+
+    /// The line to try with `meant` in the word's place. A line put right
+    /// is run as it reads, so it's whole or it's a help. Where `whole`
+    /// allows, everything typed is said back around `meant`: an option
+    /// before the word as much as one after, since a line that left one
+    /// out would do other than was asked. Where it can't all be said (a
+    /// level's words are unsaid, the word was found elsewhere in the
+    /// tree, or words past `--` are the command's own to read), the line
+    /// is `lead` and `meant`, and it ends `--help` if more was typed.
+    fn put_right(&self, lead: &[String], meant: &[&str], whole: bool) -> String {
+        let after = &self.args[self.at + 1..];
+        let quoted = |word: &String| crate::failure::shell_word(word).into_owned();
+        let meant = meant.iter().map(|word| (*word).to_owned());
+        let line: Vec<String> = if whole && !after.iter().any(|word| word == "--") {
+            [self.root.name.clone()]
+                .into_iter()
+                .chain(self.args[..self.at].iter().map(quoted))
+                .chain(meant)
+                .chain(after.iter().map(quoted))
+                .chain(self.formed.iter().cloned())
+                .collect()
+        } else {
+            let help = self.says_more().then(|| "--help".to_owned());
+            lead.iter().cloned().chain(meant).chain(help).collect()
+        };
+        line.join(" ")
+    }
+}
+
 /// The failure for a word no subcommand at its level answers to: the
 /// nearest there, or else the nearest anywhere in the tree, and the line
-/// to type put right, whole. With none near, the level's commands and
-/// its help. `typed` is the words that led there, and `rest` those after
-/// the word.
-fn no_command(root: &Help, here: &Help, typed: &[String], word: &str, rest: &[String]) -> Failure {
+/// to type put right. With none near, the level's commands and its help.
+/// `typed` is the words that led there.
+fn no_command(stray: &Stray<'_>, typed: &[String]) -> Failure {
+    let (root, word) = (stray.root, stray.word());
     let path = typed_path(root, typed);
     let failure = Failure::new(Exit::Usage, format!("no {path} command called {word}"));
-    let names = here.command_names();
+    let names = stray.here.command_names();
     if let Some(near) = flags::nearest(word, &names) {
-        let line: Vec<String> = typed
-            .iter()
-            .cloned()
-            .chain([near.to_owned()])
-            .chain(
-                rest.iter()
-                    .map(|word| crate::failure::shell_word(word).into_owned()),
-            )
-            .collect();
+        // What was typed around the word was meant for the level the
+        // nearest names, so where that level's words may be private, or
+        // those of one under it, none of it is said back.
+        let meant = stray.here.subs.iter().find(|sub| sub.name == near);
+        let whole = meant.is_none_or(|meant| !meant.keeps_any_unsaid());
         return failure
             .because(format!("did you mean {near}?"))
-            .try_this(line.join(" "));
+            .try_this(stray.put_right(typed, &[near], whole));
     }
     let ways = ways(root);
     let known: Vec<&str> = ways.iter().map(|(name, _)| *name).collect();
@@ -213,10 +266,11 @@ fn no_command(root: &Help, here: &Help, typed: &[String], word: &str, rest: &[St
         .copied()
         .or_else(|| flags::nearest(word, &known));
     if let Some((_, way)) = meant.and_then(|meant| ways.iter().find(|(name, _)| *name == meant)) {
-        let way = way.join(" ");
+        // What was typed around the word was for the level it was typed
+        // at, which isn't the one meant, so none of it is carried over.
         return failure
-            .because(format!("did you mean {way}?"))
-            .try_this(format!("{} {way}", root.name));
+            .because(format!("did you mean {}?", way.join(" ")))
+            .try_this(stray.put_right(std::slice::from_ref(&root.name), way, false));
     }
     failure
         .because(format!("the commands are {}", flags::and(&names)))
@@ -233,19 +287,12 @@ fn typed_path(root: &Help, typed: &[String]) -> String {
     }
 }
 
-/// What refuses the word at `at`, which no subcommand of `here` answers to
-/// and no argument takes: `typed` is the line as far as it, and `unsaid`
-/// whether a mark keeps its words from being said back.
-fn left_over(
-    root: &Help,
-    here: &Help,
-    path: &str,
-    args: &[String],
-    at: usize,
-    mut typed: Vec<String>,
-    unsaid: bool,
-) -> Failure {
-    let word = &args[at];
+/// What refuses a stray word, which no subcommand of its level answers to
+/// and no argument takes: `typed` is the command's words as far as it,
+/// and `unsaid` whether a mark keeps its words from being said back.
+fn left_over(stray: &Stray<'_>, path: &str, mut typed: Vec<String>, unsaid: bool) -> Failure {
+    let (root, here, args, at) = (stray.root, stray.here, stray.args, stray.at);
+    let word = stray.word();
     // A word left over after a flag no level knows is most likely that
     // flag's value, so the flag is what was mistyped.
     let before = at.checked_sub(1).and_then(|before| args.get(before));
@@ -272,24 +319,15 @@ fn left_over(
             .because(format!("{word} is one too many"))
     } else if unsaid {
         // The nearest command is the kit's own word, so the line is put
-        // right as far as it, and what followed the word stays unsaid.
+        // right as far as it, and what was typed around it stays unsaid.
         let names = here.command_names();
         let failure = flags::unknown_unsaid("command", word, &names);
         if let Some(near) = flags::nearest(word, &names) {
-            typed.push(near.to_owned());
-            return failure.try_this(typed.join(" "));
+            return failure.try_this(stray.put_right(&typed, &[near], false));
         }
         failure
     } else {
-        // What followed a word mistyped above a marked level was most
-        // likely meant for that level, so the line put right stops at
-        // the word rather than say it back.
-        let rest: &[String] = if here.keeps_any_unsaid() {
-            &[]
-        } else {
-            &args[at + 1..]
-        };
-        return no_command(root, here, &typed, word, rest);
+        return no_command(stray, &typed);
     };
     typed.push("--help".to_owned());
     failure.try_this(typed.join(" "))
@@ -305,12 +343,24 @@ fn left_over(
 /// naming the nearest that does, or for one too many after a level that
 /// takes no more.
 pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> {
+    walk_formed(root, args, &[])
+}
+
+/// As `walk`, for a line whose flags for the answer's form were taken out
+/// before it: `formed` is those, as a line types them, so a line put
+/// right says them back.
+pub(crate) fn walk_formed<'a>(
+    root: &'a Help,
+    args: &[String],
+    formed: &[String],
+) -> Result<Walked<'a>, Failure> {
     let mut walked = Walked {
         chain: vec![root],
         words: args.to_vec(),
         named: Vec::new(),
         handed: None,
         left: false,
+        past: false,
     };
     let mut filled = 0;
     let mut value_next = false;
@@ -323,7 +373,7 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
             continue;
         }
         if word == "--" {
-            walked.left |= at + 1 < args.len();
+            walked.past = at + 1 < args.len();
             break;
         }
         if word.starts_with('-') && word.len() > 1 {
@@ -378,17 +428,59 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
             walked.left = true;
             break;
         }
-        return Err(left_over(
+        let stray = Stray {
             root,
             here,
-            &walked.path(),
             args,
             at,
-            typed,
-            unsaid,
-        ));
+            formed,
+        };
+        return Err(left_over(&stray, &walked.path(), typed, unsaid));
     }
     Ok(walked)
+}
+
+/// Whether the words of a command the kit doesn't walk, since its
+/// subcommands are only listed, hold one for its body to read, and
+/// whether words follow a `--` that no such word stands before. An
+/// option's value isn't a word.
+pub(crate) fn unwalked(root: &Help, args: &[String]) -> (bool, bool) {
+    let mut value_next = false;
+    for (at, arg) in args.iter().enumerate() {
+        if value_next {
+            value_next = false;
+        } else if arg == "--" {
+            return (false, at + 1 < args.len());
+        } else if arg.starts_with('-') && arg.len() > 1 {
+            value_next = !arg.contains('=') && takes_value(root, arg);
+        } else {
+            return (true, false);
+        }
+    }
+    (false, false)
+}
+
+/// Every option any level of the tree takes, and the ones every command
+/// shares, by each flag it's typed as.
+pub(crate) fn every_flag(root: &Help) -> Vec<String> {
+    let mut helps = vec![root];
+    let mut at = 0;
+    while let Some(help) = helps.get(at) {
+        helps.extend(&help.subs);
+        at += 1;
+    }
+    let mut names: Vec<String> = helps
+        .iter()
+        .flat_map(|help| help.every_option())
+        .flat_map(|entry| {
+            flag_names(&entry.name)
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    names.sort();
+    names.dedup();
+    names
 }
 
 #[cfg(test)]
@@ -542,6 +634,12 @@ mod tests {
             ),
             "a word a level below holds wasn't offered by its whole way"
         );
+        let failure = walk(&help, &words("sqmm on")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("eero internet sqm --help"),
+            "a line that left out what followed the word was offered to run"
+        );
         let failure = walk(&help, &words("internet radios")).expect_err("no such command");
         assert_eq!(
             failure.then.as_deref(),
@@ -557,7 +655,63 @@ mod tests {
         assert_eq!(left("internet"), Some(false));
         assert_eq!(left("internet --verbose"), Some(false));
         assert_eq!(left("devices Pixel"), Some(true), "a name wasn't counted");
-        assert_eq!(left("internet -- sqm"), Some(true), "words past -- weren't");
+        let past = |line: &str| walk(&help, &words(line)).map(|walked| walked.past).ok();
+        assert_eq!(
+            (left("internet -- sqm"), past("internet -- sqm")),
+            (Some(false), Some(true)),
+            "words past -- were taken for the group's, or weren't seen"
+        );
+        assert_eq!(past("internet --"), Some(false), "a closing -- was counted");
+    }
+
+    #[test]
+    fn a_line_put_right_says_back_every_option_typed() {
+        // A line that left one out would run as something other than what
+        // was asked, as a stick written with the keys --no-keys held back.
+        let help = eero();
+        let then = |line: &str, formed: &[&str]| {
+            let formed: Vec<String> = formed.iter().map(|flag| (*flag).to_owned()).collect();
+            walk_formed(&help, &words(line), &formed)
+                .expect_err("a word is mistyped")
+                .then
+        };
+        assert_eq!(
+            then("--since today devises Pixel", &[]).as_deref(),
+            Some("eero --since today devices Pixel"),
+            "an option typed before the word was left out"
+        );
+        assert_eq!(
+            then("internet sqn on", &["--json"]).as_deref(),
+            Some("eero internet sqm on --json"),
+            "the answer's form was left out"
+        );
+        assert_eq!(
+            then("node Study devises", &[]).as_deref(),
+            Some("eero node Study devices"),
+            "the words before it weren't said back as typed"
+        );
+        assert_eq!(
+            then("sqmm", &["--json"]).as_deref(),
+            Some("eero internet sqm --help"),
+            "a word found elsewhere was offered to run without the form asked"
+        );
+    }
+
+    #[test]
+    fn words_past_two_dashes_are_never_said_back() {
+        // They're the command's own to read, and may be a reason given to
+        // a program it runs, so the kit can't vouch for saying them.
+        let help = eero();
+        let failure = walk(&help, &words("internet sqn -- --why Hidden")).expect_err("sqn");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("eero internet sqm --help"),
+            "the line put right wasn't the help of what was meant"
+        );
+        assert!(
+            !format!("{failure:?}").contains("Hidden"),
+            "a word past -- was said back: {failure:?}"
+        );
     }
 
     #[test]
@@ -601,8 +755,14 @@ mod tests {
         let failure = walk(&help, &words("shwo Hidden")).expect_err("no such command");
         assert_eq!(
             failure.then.as_deref(),
+            Some("asks show --help"),
+            "the try line didn't put the command right and send the rest to its help"
+        );
+        let failure = walk(&help, &words("shwo")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
             Some("asks show"),
-            "the try line didn't put the command right and leave the rest unsaid"
+            "with nothing else typed, the try line wasn't the line put right"
         );
         let failure = walk(&help, &words("lighthouse")).expect_err("no such command");
         assert_eq!(
@@ -643,7 +803,7 @@ mod tests {
         let failure = walk(&help, &words("vualt show Hidden --why To")).expect_err("no such");
         assert_eq!(
             (failure.what.as_str(), failure.then.as_deref()),
-            ("no asks command called vualt", Some("asks vault")),
+            ("no asks command called vualt", Some("asks vault --help")),
             "a word mistyped above a marked level had what followed it said back"
         );
     }

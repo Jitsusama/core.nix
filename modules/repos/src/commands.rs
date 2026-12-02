@@ -14,11 +14,11 @@ pub fn help() -> Help {
         "[<name>]",
         "a repository's name in any case, owner/name, or its key",
     )
-    .argument(
+    .word(
         "[changes]",
         "after a name: its open changes, with their checks and review",
     )
-    .argument("[trees]", "after a name: every tree cut from it")
+    .word("[trees]", "after a name: every tree cut from it")
     // The word after repos is always a name (docs/commands.md), so no
     // listed subcommand stands there. The timers' refresh and count, and
     // the daemon's serve, are unlisted, which the kit matches before a

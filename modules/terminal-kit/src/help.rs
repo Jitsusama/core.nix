@@ -48,6 +48,9 @@ pub struct Help {
     /// The words it takes before any subcommand of its own, as `<name>`,
     /// each optional; one ending `...` takes every word left.
     pub arguments: Vec<Entry>,
+    /// The arguments that are words typed as they stand, by name, which
+    /// a usage line leaves in small letters (`Help::word`).
+    pub stands: Vec<String>,
     /// Its subcommands that have a help of their own, in the order its
     /// help lists them.
     pub subs: Vec<Help>,
@@ -124,6 +127,7 @@ impl Help {
             forms: Vec::new(),
             exits: Vec::new(),
             arguments: Vec::new(),
+            stands: Vec::new(),
             subs: Vec::new(),
             aliases: Vec::new(),
             listed: true,
@@ -202,6 +206,26 @@ impl Help {
     pub fn argument(mut self, name: &str, words: &str) -> Self {
         self.arguments.push(entry(name, words));
         self
+    }
+
+    /// The same, taking a word typed as it stands where a name would go,
+    /// as `[changes]` after a repository's name: an argument its usage
+    /// line and its help leave in small letters, since capitals there
+    /// would say it's his to fill in. A word that takes no brackets, as
+    /// `on|off`, is left alone as an `argument` already.
+    #[must_use]
+    pub fn word(mut self, name: &str, words: &str) -> Self {
+        self.stands.push(name.to_owned());
+        self.argument(name, words)
+    }
+
+    /// An argument's name as a usage line types it.
+    fn shown(&self, name: &str) -> String {
+        if self.stands.iter().any(|stands| stands == name) {
+            name.to_owned()
+        } else {
+            filled(name)
+        }
     }
 
     /// The same, with a subcommand that has a help of its own, named by
@@ -370,7 +394,11 @@ impl Help {
         if self.whole.is_none() || !self.options.is_empty() {
             words.push("[OPTIONS]".to_owned());
         }
-        words.extend(self.arguments.iter().map(|argument| filled(&argument.name)));
+        words.extend(
+            self.arguments
+                .iter()
+                .map(|argument| self.shown(&argument.name)),
+        );
         if self.has_children() {
             let command = if self.is_group() {
                 "COMMAND"
@@ -470,7 +498,7 @@ impl Help {
         let arguments: Vec<Entry> = self
             .arguments
             .iter()
-            .map(|argument| entry(&filled(&argument.name), &argument.words))
+            .map(|argument| entry(&self.shown(&argument.name), &argument.words))
             .collect();
         let mut blocks = vec![vec![self.head(pen, measure)], about];
         blocks.push(section("Arguments", &arguments, &[], measure, pen));
@@ -836,6 +864,17 @@ mod tests {
         );
         let said = Help::new("omni", "one command").usage("[OPTIONS] GROUP COMMAND");
         assert_eq!(said.usage_line(), "omni [OPTIONS] GROUP COMMAND");
+        // A word in brackets that's typed as it stands isn't his to fill
+        // in, so capitals would send him looking for what to put there.
+        let stands = Help::new("repos", "every repository")
+            .argument("[<name>]", "a repository")
+            .word("[changes]", "its open changes");
+        assert_eq!(stands.usage_line(), "repos [OPTIONS] [NAME] [changes]");
+        let text = stands.text(&Pen::plain(), Room::Cells(80));
+        assert!(
+            text.contains("\n  [changes]") && !text.contains("CHANGES"),
+            "a word typed as it stands was listed in capitals:\n{text}"
+        );
     }
 
     #[test]

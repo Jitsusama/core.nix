@@ -277,6 +277,24 @@ fn a_refused_flag_before_a_word_no_route_answers_goes_unsaid() {
 }
 
 #[test]
+fn words_past_two_dashes_after_a_mistyped_word_go_unsaid() {
+    // They're for the command omni would have run, a reason among them,
+    // so the line put right is the help of what was meant, never them.
+    for line in [
+        "secret akk -- --item REF --why REASON",
+        "cll -- --why REASON",
+    ] {
+        let ending = helped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        assert!(
+            !ending.stderr.contains("REASON") && !ending.stderr.contains("REF"),
+            "{line} said back what followed --: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
 fn a_line_holding_a_word_that_isnt_text_says_none_back() {
     // No flag here is refused, so only the word that isn't text keeps the
     // line unsaid.

@@ -254,7 +254,7 @@ pub fn run_question(
         None
     } else {
         asked_for_help(help, &mut context);
-        match tree::walk(help, &context.args) {
+        match tree::walk_formed(help, &context.args, &context.shared.typed_again()) {
             Ok(walked) => Some(walked),
             Err(failure) => return failed(&context, environment, &failure),
         }
@@ -307,29 +307,25 @@ pub fn run_question(
 ///
 /// Asked wrongly, 64, for an option beside a bare group that no level of
 /// the command takes: a group reads none of its own, so it's a mistake,
-/// and help in its place would hide it. And for a bare group asked for a
-/// `machine`'s form, since a program that reads a record there would
-/// otherwise take help, ending 0, for one.
+/// and help in its place would hide it. For words past `--` with no leaf
+/// named before it, since only a leaf reads them and the group's body
+/// would start with them. And for a bare group asked for a `machine`'s
+/// form, since a program that reads a record there would otherwise take
+/// help, ending 0, for one.
 fn bare_group(
     help: &Help,
     walked: Option<&tree::Walked<'_>>,
     args: &[String],
     machine: bool,
 ) -> Result<bool, Failure> {
-    let (group, left, path) = match walked {
-        Some(walked) => (
-            walked
-                .chain
-                .last()
-                .is_some_and(|deepest| deepest.is_group()),
-            walked.left,
-            walked.path(),
-        ),
-        None => (
-            help.is_group() && help.hands_on.is_none(),
-            args.iter().any(|arg| !arg.starts_with('-') || arg == "-"),
-            help.name.clone(),
-        ),
+    let (group, left, past, path) = if let Some(walked) = walked {
+        let deepest = walked.chain.last();
+        let group = deepest.is_some_and(|deepest| deepest.is_group());
+        (group, walked.left, walked.past, walked.path())
+    } else {
+        let (left, past) = tree::unwalked(help, args);
+        let group = help.is_group() && help.hands_on.is_none();
+        (group, left, past, help.name.clone())
     };
     if !group || left {
         return Ok(false);
@@ -340,13 +336,28 @@ fn bare_group(
         .filter(|arg| arg.starts_with('-') && arg.len() > 1)
         .map(|arg| arg.split('=').next().unwrap_or(arg))
         .find(|flag| !matches!(*flag, "-v" | "--verbose") && !tree::knows_flag(help, flag));
-    match stray {
-        Some(_) if help.keeps_any_unsaid() => Err(Failure::new(
-            Exit::Usage,
-            format!("{path} takes no such option, the one given not said here"),
+    let refused = |what: String| Failure::new(Exit::Usage, what);
+    // The nearest option is the command's own word, so it's offered even
+    // where the one typed can't be said.
+    let why = |flag: &str| {
+        let known = tree::every_flag(help);
+        let known: Vec<&str> = known.iter().map(String::as_str).collect();
+        flags::nearest(flag, &known).map_or_else(
+            || "it only holds commands, and an option goes after the one it's for".to_owned(),
+            |near| format!("did you mean {near}?"),
         )
+    };
+    match stray {
+        Some(flag) if help.keeps_any_unsaid() => Err(refused(format!(
+            "{path} takes no such option, the one given not said here"
+        ))
+        .because(why(flag))
         .try_this(format!("{path} --help"))),
-        Some(flag) => Err(Failure::new(Exit::Usage, format!("{path} takes no {flag}"))
+        Some(flag) => Err(refused(format!("{path} takes no {flag}"))
+            .because(why(flag))
+            .try_this(format!("{path} --help"))),
+        None if past => Err(refused(format!("{path} reads nothing past --"))
+            .because("it only holds commands, and none was named before it")
             .try_this(format!("{path} --help"))),
         None if machine => Err(Failure::new(
             Exit::Usage,

@@ -60,6 +60,25 @@ pub struct Shared {
     pub version: bool,
 }
 
+impl Shared {
+    /// The flags that set the answer's form, as a line types them again:
+    /// they're taken out before the words are walked, so a line put right
+    /// has to be given them back to answer in the form that was asked.
+    pub(crate) fn typed_again(&self) -> Vec<String> {
+        let form = match &self.format {
+            Format::Text => vec![],
+            Format::Json => vec!["--json"],
+            own => vec!["--format", own.name()],
+        };
+        let colour = match self.colour {
+            Colour::Auto => vec![],
+            Colour::Always => vec!["--color", "always"],
+            Colour::Never => vec!["--color", "never"],
+        };
+        form.into_iter().chain(colour).map(str::to_owned).collect()
+    }
+}
+
 /// The shared flags taken from `args`, and what's left for the command,
 /// in its order. `forms` names the forms of its own a command offers
 /// beside the three.
@@ -269,6 +288,22 @@ mod tests {
         assert_eq!(
             taken("--format markdown").0.format,
             Format::Own("markdown".into())
+        );
+    }
+
+    #[test]
+    fn the_form_asked_is_typed_again_as_a_line_would() {
+        let again = |line: &str| taken(line).0.typed_again().join(" ");
+        assert_eq!(again("show"), "");
+        assert_eq!(again("show --format text --color auto"), "");
+        assert_eq!(again("--format=json show"), "--json");
+        assert_eq!(
+            again("--color=never show --format markdown"),
+            "--format markdown --color never"
+        );
+        assert_eq!(
+            again("--format jsonl --color always"),
+            "--format jsonl --color always"
         );
     }
 

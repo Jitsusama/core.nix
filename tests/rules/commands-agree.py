@@ -802,6 +802,30 @@ def screen(name: str, program: str, levels: list[Level]) -> list[str]:
     return some(wrong)
 
 
+def level_of(args: tuple[str, ...], levels: list[Level]) -> tuple[str, ...]:
+    """Give the level a view is typed at: its words, its flags and their values aside.
+
+    A flag takes the word after it where any level's help names it with a
+    value, as `--config FILE`, so that word isn't read as a level's.
+    """
+    valued = {"--format", "--color"}
+    for _, answer in levels:
+        for option in answer.get("options", []):
+            variants = option.get("name", "").split(", ")
+            if " " in variants[-1]:
+                valued.update(variant.split(" ")[0] for variant in variants)
+    words = []
+    value_next = False
+    for arg in args:
+        if value_next:
+            value_next = False
+        elif arg.startswith("-"):
+            value_next = arg in valued
+        else:
+            words.append(arg)
+    return tuple(words)
+
+
 def bare(name: str, program: str, levels: list[Level], views: tuple[View, ...] = ()) -> list[str]:
     """Say which levels that list commands act, or say anything but their help, typed bare."""
     wrong = []
@@ -824,11 +848,10 @@ def bare(name: str, program: str, levels: list[Level], views: tuple[View, ...] =
             asked = ran(program, *path, "--json")
             if asked is None or asked.returncode != USAGE or asked.stdout:
                 wrong.append(f"{typed} --json typed bare wasn't refused with {USAGE}")
-    # A view's flags aside, its words are the level it's typed at.
     wrong.extend(
         f"its view {view.typed} is of a group typed bare, which proves only help"
         for view in views
-        if tuple(word for word in view.args if not word.startswith("-")) in groups
+        if level_of(view.args, levels) in groups
     )
     return some(wrong)
 
