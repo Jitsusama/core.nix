@@ -63,11 +63,13 @@ has a leaf of its own, `status`.
   one moves the check's view of the bare run to the leaf, so the view
   still proves an answer rather than passing on help.
 - **A bare run asked for a machine's form is never help.** Once it has
-  turned, a command with words under it, typed bare with `--json` or a
-  `--format` other than text, is refused with 64, naming its help. A
-  reader that was missed then fails loudly rather than taking help for a
-  record. Help itself is still asked in a machine's form, as
-  `--help --format json`.
+  turned, a command with words under it, or a group at any depth, typed
+  bare with `--json` or a `--format` other than text, is refused with 64,
+  naming its help or the leaf that holds the record. A reader of its
+  record that was missed then fails loudly rather than taking help for
+  one. A reader of its exit alone would still read help's 0 as done, which
+  is why each is moved by name first. Help itself is still asked in a
+  machine's form, as `--help --format json`.
 
 Before, 209 lines and 19 KB in up to 2.8 s, two of its lines 2,002 and
 1,183 characters long, cut here at 80:
@@ -290,7 +292,9 @@ fails ends the run with a failure in its three parts; the closing line
 still counts what was done, what failed and what was left untried, so he
 knows what to run again, and the exit is the failure's. One that changes
 more than one thing says what it will change before it does, as terraform
-does: `--dry-run` prints that and stops.
+does: `--dry-run` prints that and stops. What it would change is then
+the answer asked for, so it goes to stdout, and `--json` gives it as a
+record.
 
 Before, `cadence axes` and bare `spend-watch` each said nothing for 45 s.
 After, as it reads through a pipe:
@@ -322,7 +326,10 @@ private, as a password's entry or a reason given to an option is, is marked
 so, and its refusal says back nothing that was typed: not the word, not a
 name before it, not what followed it, not an option's value. The nearest
 word is still offered, being the command's own, and the corrected line
-stops at it, with a name given as what it's called, as `ENTRY`.
+stops at it, with a name given as what it's called, as `ENTRY`. A word
+mistyped at a level above a marked one is the command's own to say back,
+but what followed it was most likely meant for the marked level, so there
+too the corrected line stops at the nearest word.
 
 Before, the nearest wasn't offered, and an option's refusal, its first
 line cut here, named a command he hadn't typed; `repos frobnicate` took
@@ -453,43 +460,45 @@ to the second.
 
 ## Not Yet Kept
 
-The rules were written on 2 December 2026, ahead of the commands, so the
-sections below still say what the kit and omni do. These are the passages a
-rule overrides, each rewritten in the change that makes its rule true:
+The rules were written on 2 December 2026, ahead of the commands. The kit
+now draws help as [Help at Every Level][helps] sets it, answers a group
+typed bare with its help and puts a wrong word's line right, and the check
+holds every command on it to those. What still stands against a rule is
+listed here, each put right in the change that makes its rule true:
 
-- [Help](#help): its layout, its examples first and its EXIT group, and a
-  bare command showing what's true now, by [Help at Every Level][helps]
-  and [Only a Leaf Acts][leaf];
+- [Only a Leaf Acts][leaf]: the commands [the waiting list][waiting]
+  names under `bare`, which still act typed bare, as the launcher does,
+  or answer their help there without being marked as groups;
+- [Help at Every Level][helps]: `-v, --verbose`, which the kit neither
+  takes for every command nor lists under `Global Options:`, so a command
+  that takes it reads it its own way;
+- [Lists][lists] and [A Run][run]: a mark drawn into a pipe as onto a
+  terminal, where the rules give a line its mark on a terminal alone;
+- [Short Words][short] and [Tab][tab]: the kit cuts no word short and
+  writes no completion, so each command's is written by hand. Tab asks
+  the command for a value off a terminal, with the line as it stands, cut
+  words and all, so the change that teaches the kit both says how a cut
+  is read there;
 - [Subcommands](#subcommands): a thing spelt as a plural that lists when
   typed bare, by [Groups][groups] and [Only a Leaf Acts][leaf];
-- [One Command](#one-command): omni's bare run, and what a bare part or
-  noun does, by [Only a Leaf Acts][leaf]; a noun that shares its part's
-  name, and one two parts hold, by [Groups][groups]' one word, one thing;
-  and omni becoming the command it runs before a leaf's option is read, so
-  that the command refuses it under its own name, by [A Wrong Word][wrong];
-- [Exit Codes](#exit-codes): a command listing its codes in its help's
-  EXIT group, by [Help at Every Level][helps];
-- [How It Reads](#how-it-reads): the Label row's headings in capitals,
-  USAGE and EXAMPLES, by [Help at Every Level][helps]. A column's label
-  stays in capitals;
-- [When a Command Doesn't Agree Yet](#when-a-command-doesnt-agree-yet):
-  the check's `helps` and `subcommands` points asking an example at every
-  level, by [Help at Every Level][helps], which asks one of a leaf alone.
+- [One Command](#one-command): a noun that is a tool's whole command
+  running typed bare, by [Only a Leaf Acts][leaf]; a noun that shares its
+  part's name, and one two parts hold, by [Groups][groups]' one word, one
+  thing; and omni becoming the command it runs before a leaf's option is
+  read, so that the command refuses it under its own name, by
+  [A Wrong Word][wrong].
 
-Until then a new command is built on the kit as it draws today, and keeps
-the check's points from its first commit. By itself, now, it keeps the
-rules that ask nothing of the kit: [Only a Leaf Acts][leaf],
-[Groups][groups] but for its headings in help, [Lists][lists],
-[A Run][run], [Every Line Is an Answer](#every-line-is-an-answer) and
-[Quick](#quick). No check holds those six yet, so they're held at review:
-a change that adds a command says how it keeps each.
-[Help at Every Level][helps], [A Wrong Word][wrong], [Short Words][short]
-and [Tab][tab] reach it in the change that teaches the kit each.
+A new command is built on the kit, marks each level that holds commands
+as a group, and keeps the check's points from its first commit. No check
+holds [Groups][groups], [Lists][lists], [A Run][run] or
+[Every Line Is an Answer](#every-line-is-an-answer) yet, nor
+[Quick](#quick) past help's own second, so they're held at review: a
+change that adds a command says how it keeps each.
 
 The `commands-agree` check holds
-[the points it lists](#when-a-command-doesnt-agree-yet) and none of the
-rules yet. A rule joins the check, as a point, where a command's own run
-can show it kept, and stays at review where only a reader can judge it, as
+[the points it lists](#when-a-command-doesnt-agree-yet). A rule joins the
+check, as a point, where a command's own run can show it kept, and stays
+at review where only a reader can judge it, as
 [Every Line Is an Answer](#every-line-is-an-answer) does. The commands
 that break a new point go on [the waiting list][waiting] by name, once, in
 that change, and after it the list only shrinks. When every rule is held
@@ -690,7 +699,7 @@ was the first command set this way, and this generalises it.
 | Figure | text, right-aligned in its column | a fact's value, a count, a time                        |
 | Words  | muted, after its name             | what a row holds, what a flag does                     |
 | Note   | muted                             | a row's side, units, a hint, a time beside a line      |
-| Label  | muted capitals; a unit after them | a heading: USAGE, EXAMPLES; a column's: POWER dBm      |
+| Label  | muted; a column's in capitals     | help's headings; a column's, its unit after: POWER dBm |
 | Voice  | italic, muted                     | what the command says of itself: nothing found, a tip  |
 
 - **Only the title is bold.** Weight is a level's alone, so bold never
@@ -838,52 +847,66 @@ The words are the launcher's:
 
 ## Help
 
-This is the help the kit draws today. [Help at Every Level][helps] replaces
-its layout and [Only a Leaf Acts][leaf] its bare run; what it says of
-mistakes and of common flags stands.
-
-Help is a surface too, set in the levels above, with examples first, since
-people copy an example before they read a flag (clig). The launcher's, as
-it reads keeping this page:
+Help is a surface too, set in the levels above and laid out as docker's
+is, by [Help at Every Level][helps]: the line to type, what the command is
+for, what's under it, its examples, then its options. The launcher's, 80
+columns wide, which a case in its crate holds to this text:
 
 ```text
-launcher  any place, row or drawer the launcher holds, in a terminal
+Usage:  launcher [OPTIONS] [COMMAND]
 
-EXAMPLES
-  launcher show machine disk     the disk's row and what it holds
-  launcher show --drawers        home, with every row's drawer
-  launcher do programs kitty     what Return does on kitty's row
+The launcher's places, in a terminal
 
-COMMANDS
-  show         a place or a row, as the launcher shows it
-  do           what a row does on Return, or an act a place offers
-  completion   zsh's completion
+Commands:
+  show        A place or a row, as the launcher shows it
+  do          What a row does, or an act a place offers
+  completion  Writes a shell's completion
 
-OPTIONS
-  --yes                       do an act that asks first, unasked
-  --format text|json|jsonl    the answer's form; --json is json
-  --color never|always|auto   whether to ink; NO_COLOR and FORCE_COLOR too
-  -h, --help                  this
+Examples:
+  launcher                    Home, as the launcher opens on it
+  launcher show machine disk  The disk's row and what it holds
+  launcher do programs kitty  What Return does on kitty's row
 
-EXIT
-  0 done · 64 asked wrongly · 66 no such row · 69 the desktop isn't answering
-  77 answered no, no one to ask, or the desktop refused it
+Global Options:
+      --json           Print JSON instead of text
+      --format FORMAT  Print as text, json or jsonl (default text)
+      --color WHEN     Colour the output: auto, always or never (default auto)
+  -h, --help           Show help
+      --version        Show the version
+
+Run 'launcher COMMAND --help' for more on a command.
 ```
 
-- **The first line** is the command's name, then what it's for in its own
-  words, muted. The groups are Labels, their names Names, their words
-  Words, one column for all of them.
-- **A bare command** says its help and exits 0, as a bare group does,
-  and what's true now is a command of its own, such as `system status`:
-  Joel asked on 1 December 2026 that "we should always type a leaf
-  command through it to get anything but help". Asked for JSON bare, it
-  exits 64 naming the line that answers it. omni and system keep to
-  this today; the other commands that still show a state bare move to
-  it as each is rebuilt. No bare command ever changes anything: a change
-  always takes a verb.
+- **The first line** is the line to type, after `Usage:`, each name it
+  takes in capitals: `eero nodes NAME sqm on|off`. `COMMAND` stands in
+  brackets where the level also acts typed bare, as the launcher still
+  does, and without them where it's a group. A command whose line the kit
+  can't work out says its own (`Help::usage`).
+- **What it's for** is one line in the command's own words. The kit
+  raises its first letter, and that of each name's words, so a command
+  declares them as it always has.
+- **What's under it** is listed by kind: `Commands:` holds the leaves and
+  `Groups:` the levels that hold more, or a level names the headings its
+  commands go under, as `The fleet:` and `This machine:`
+  (`Help::heading`). Each list is a column of its own.
+- **Its options** are under `Options:`, and the ones every command takes
+  under `Global Options:`, which the root alone lists. A leaf closes by
+  naming the root's help for them, and a level that lists commands by
+  naming a command's help.
+- **The codes it exits with** aren't in the text, since they're a
+  script's to read. `--help --format json` holds them, in `help/1`, beside
+  the line to type as `usage` and whether the level is a `group`.
+- **A group typed bare** answers its help and exits 0 (`Help::group`),
+  by [Only a Leaf Acts][leaf], and what's true now is a leaf of its own,
+  such as `system status`. Asked for a machine's form, with `--json` or a
+  `--format` other than text, it's refused with 64, since it holds no
+  record to give; `--help --json` still answers `help/1`. omni and system
+  answer their bare runs in code of their own, written before the kit's,
+  and their refusal names the leaf that holds the record. No bare command
+  ever changes anything: a change always takes a verb.
 - **A mistake suggests**, never runs: an unknown subcommand or flag names
-  the nearest one and exits 64, and is never warned about and run on
-  anyway.
+  the nearest one and the line put right, and exits 64, and is never
+  warned about and run on anyway.
 - **Common flags mean one thing everywhere**: `-h/--help`, `--version`,
   `-q/--quiet`, `-v/--verbose`, `-n/--dry-run`, `-y/--yes`, `--no-input`,
   `-o/--output`, `--format`, `--json`, `--color`.
@@ -898,7 +921,7 @@ name, which [Groups][groups] ends.
 
 A command with subcommands answers help for each alone, at every depth:
 `eero devices --help`, `eero devices -h` and `eero help devices` all give
-`eero devices`'s first line, examples, arguments, options and exits, never
+`eero devices`'s line to type, arguments, examples and options, never
 the whole command's, as `git help commit` and `gh pr view --help` do.
 The kit walks the words down the tree the command declares
 (`Help::subcommand`), so no command walks its own.
@@ -1052,9 +1075,9 @@ command passes through from a program it runs:
 | 78   | `config`      | its configuration is wrong, and it names the setting                     |
 | 130  |               | interrupted by Ctrl+C, as 128 plus the signal                            |
 
-The EXIT group named below is in the help the kit draws today.
-[Help at Every Level][helps] takes the codes out of text help and leaves
-them in `--help --format json`.
+A command's codes aren't in the help a person reads, by
+[Help at Every Level][helps]: `--help --format json` lists them, as
+`help/1`'s `exits`.
 
 - **A question answers in 0 and 1.** A command that asks yes or no, as
   `test` and `grep -q` do (is a call on, is this commit known), exits 0
@@ -1064,9 +1087,10 @@ them in `--help --format json`.
   its stand-in (a wrapper, `run` on another machine) exits with that
   program's code, and says so in its help. On the kit, its failure is
   `Failure::passed(code, what)`, whose exit stays the table's 1, and its
-  help's `passes` adds `N the job's own code` to the EXIT group.
-- **Each lists its own.** A command lists the codes it uses in its help's
-  EXIT group, and the kind is the `kind` of its JSON error. One kept only
+  help's `passes` says whose code that is, beside `exits` in `help/1`.
+- **Each lists its own.** A command declares the codes it uses
+  (`Help::exit`), which `help/1` lists, and the kind is the `kind` of its
+  JSON error. One kept only
   to refuse, as an old name saying where its work went, never ends done,
   so it lists no 0 (the kit's `never_done`).
 
@@ -1114,8 +1138,11 @@ It gives:
   command reads past `--`, and the flag goes after it with its value,
   as `ask -- --why --help`;
 - the ink decision above for each stream, and the theme's colours and marks;
-- help set in the levels from what the command declares, and the same
-  declaration as JSON for the check;
+- help laid out as [Help](#help) says from what the command declares, a
+  group's bare run answered with it, and the same declaration as JSON for
+  the check;
+- the walk down the words a command declares, which refuses a wrong one
+  with the nearest and the line put right before the command starts;
 - tables and lists set to How It Reads, fitting the width and giving way;
 - words drawn without their control characters, as Only the command's
   escapes says, `layout::drawn` and `layout::one_line` for a command
@@ -1165,7 +1192,7 @@ change that tightens them needs one too.
 ## When a Command Doesn't Agree Yet
 
 The `commands-agree` check ([`tests/rules/commands-agree.py`][check])
-reads every program a crate builds, and holds it to seven points:
+reads every program a crate builds, and holds it to twelve points:
 
 - **kit:** its crate builds on the terminal kit;
 - **exits:** its own code never ends the process, with `process::exit`
@@ -1182,6 +1209,8 @@ reads every program a crate builds, and holds it to seven points:
   its own name, says nothing on stderr and exits 0 within ten seconds, and
   `--version` answers one line. The check is given each command on the kit
   built, to run it;
+- **usage:** its `--help`, as a person reads it, opens with `Usage:` and
+  the line to type, as [Help at Every Level][helps] says;
 - **fits:** its `--help`, set in a terminal 60, 80, 100 and 140 columns
   wide, runs no line past the edge, keeps each line's inset when it wraps,
   parts no figure from its unit across lines, and reads at 100 and 140 as
@@ -1199,17 +1228,35 @@ reads every program a crate builds, and holds it to seven points:
   fixed path or a settings file is pointed at it. A view may name steps
   to run first in the same state, as `first`, where a person would have
   run one before, such as an import before a report;
+- **screen:** the help of each level that lists commands, set 80 columns
+  wide, is at most 24 lines, or 32 at the root, as
+  [Help at Every Level][helps] says;
 - **subcommands:** each subcommand its help lists answers help of its
-  own at every depth, as [Subcommands](#subcommands) says;
+  own at every depth, as [Subcommands](#subcommands) says, with an
+  example where it lists no commands of its own;
+- **bare:** each level that lists commands is a group, its `help/1`
+  saying so. Typed bare it answers its help on stdout, says nothing on
+  stderr and exits 0; typed bare with `--json` it's refused with 64 and
+  nothing on stdout; and none of the command's views is of a group typed
+  bare, which would prove help and no answer, as
+  [Only a Leaf Acts][leaf] says;
+- **wrong:** a word one letter off a listed subcommand, where no name
+  could stand, is refused with 64 and a try line that is the line put
+  right, never its help, as [A Wrong Word][wrong] says;
 - **tables:** its own code pads no word to a width by hand, as `{:<10}`
   or `{name:>width$}` do, since columns padded so line up only while
   their words stay short and never fit the terminal: the kit's tables
   align them and give way to the width. A zero fill, as `{:0<3}`, sets a
-  figure's digits, not a column, so it's left alone.
+  figure's digits, not a column, so it's left alone;
+- **quick:** its `--help` answers within a second, at its best of three
+  runs, as [Quick](#quick) says. A second is far past what help takes at
+  rest, so it allows for a busy builder and still fails a help that waits
+  on a daemon, a network or a slow read; one that reads something quick
+  passes, and is held at review.
 
 It reads every script a Nix file outside the tests wraps as a program,
 with `writeShellApplication` or `writeShellScriptBin`, too: the files its
-`text` reads or runs and the strings it spells. A script is held to four
+`text` reads or runs and the strings it spells. A script is held to five
 of the points by hand:
 
 - **exits:** every exit it spells with a number is the table's;
@@ -1218,7 +1265,8 @@ of the points by hand:
   name, says nothing on stderr and exits 0 within ten seconds, as the
   check runs it when given its package;
 - **fits:** its help fits each width as a crate's does, which a script
-  meets by setting its help in lines of at most 60 cells.
+  meets by setting its help in lines of at most 60 cells;
+- **quick:** its help answers as soon as a crate's does.
 
 A script by a crate program's own name, telling it its settings, is that
 program as it's typed, so its exits and inks count as the program's.
@@ -1230,8 +1278,9 @@ it off, and a new command keeps every point from its first commit. A point
 that joins the check lists the commands that break it once, in the change
 that adds it, and shrinks from there. A repository built on core meets a
 new point when it takes that core: its own check fails then on its
-commands that break it, and they go on its own waiting list in the change
-that takes the core.
+commands that break it, printing after its failures the waiting list that
+would hold them, and they go on its own waiting list in the change that
+takes the core.
 
 [design]: design.md
 [leaf]: #only-a-leaf-acts
