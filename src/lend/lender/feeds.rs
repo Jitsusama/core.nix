@@ -9,6 +9,10 @@
 //! refused. Tokens are held in memory alone, never logged, and written on
 //! a worker only by [`Folders::write`], which takes away each it wrote
 //! once the lend is taken back or its token runs out.
+//!
+//! Long because minting, holding and writing a token are one life: what
+//! is written on a worker is taken away by the same record that minted it,
+//! and splitting them would let one half forget what the other wrote.
 
 use std::collections::BTreeMap;
 use std::fs;

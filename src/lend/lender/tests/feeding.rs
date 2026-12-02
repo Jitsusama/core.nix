@@ -419,11 +419,7 @@ fn a_fed_token_is_written_for_its_folders_group_alone() {
     let wrote = feeds::write(folder.path(), Hand::Feeds(&first), NOW);
     assert!(wrote.failed.is_empty(), "written again: {wrote:?}");
     let again = fs::metadata(&file).expect("there");
-    assert_eq!(
-        made.ino(),
-        again.ino(),
-        "a token written already is left"
-    );
+    assert_eq!(made.ino(), again.ino(), "a token written already is left");
     let said = [
         fed("delta", "second", NOW + DAY),
         fed("gone", "old", NOW),
@@ -512,7 +508,8 @@ fn a_feed_moved_into_a_folder_of_its_own_leaves_the_shared_one_at_once() {
     let own = tempfile::tempdir().expect("a folder");
     let fed = [handed("gateway", "g", NOW + DAY)];
     let shared = feeds::Folders::from(all.path().to_owned());
-    assert!(shared.write(Hand::Feeds(&fed), NOW).failed.is_empty());
+    let wrote = shared.write(Hand::Feeds(&fed), NOW);
+    assert!(wrote.failed.is_empty(), "written: {wrote:?}");
     assert_eq!(written(all.path()), ["gateway"], "first in the shared");
     let given = [
         all.path().display().to_string(),
@@ -541,7 +538,8 @@ fn a_taken_back_hand_takes_away_each_token_written_in_each_folder() {
         handed("delta", "d", NOW + DAY),
         handed("gateway", "g", NOW + DAY),
     ];
-    assert!(folders.write(Hand::Feeds(&fed), NOW).failed.is_empty());
+    let wrote = folders.write(Hand::Feeds(&fed), NOW);
+    assert!(wrote.failed.is_empty(), "written: {wrote:?}");
     // As a node killed while it wrote leaves one, holding a whole token.
     fs::write(all.path().join(".delta.new"), "d").expect("one left beside");
     let wrote = folders.write(Hand::TakenBack, NOW);
