@@ -133,7 +133,9 @@
     while (part.parentElement !== null && getComputedStyle(part).display === "contents") {
       part = part.parentElement;
     }
-    return part.checkVisibility();
+    // It reads a part's skipped contents off its ancestors alone, so a part hidden until found,
+    // whose own contents are skipped, is asked of itself.
+    return part.checkVisibility() && getComputedStyle(part).contentVisibility !== "hidden";
   };
   const inSight = (cell, element) => {
     if (getComputedStyle(element).visibility !== "visible" || !drawsBox(element)) {
