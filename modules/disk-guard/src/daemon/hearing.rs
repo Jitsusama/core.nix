@@ -185,20 +185,25 @@ impl Guard {
                     for seen in seen {
                         match seen {
                             Seen::Opened(path) => {
-                                let entry = scratch
-                                    .iter()
-                                    .find_map(|root| crate::scratch::heard_entry(root, &path));
-                                if let Some(entry) = &entry {
+                                let heard = scratch.iter().find_map(|root| {
+                                    Some((root, crate::scratch::heard_entry(root, &path)?))
+                                });
+                                if let Some((_, entry)) = &heard {
                                     uses.opened_scratch(entry, now);
                                 }
                                 // Scratch is dated by its entry alone, so a
-                                // busy tmp/ adds no line a file, unless a
-                                // build's folder there was marked too.
+                                // busy quest adds no line a file, unless a
+                                // build's folder there was marked too. One
+                                // deeper than the scratch marks reach came
+                                // through a build's, marked or not yet noted.
                                 let built = || {
                                     path.parent()
                                         .is_some_and(|dir| uses.heard.contains_key(dir))
                                 };
-                                if entry.is_none() || built() {
+                                let scratch_alone = heard.as_ref().is_some_and(|(root, _)| {
+                                    crate::scratch::heard_through_scratch(root, &path)
+                                });
+                                if !scratch_alone || built() {
                                     uses.opened(&path, now);
                                 }
                             }

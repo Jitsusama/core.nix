@@ -215,6 +215,22 @@ pub fn heard_entry(workspaces: &Path, opened: &Path) -> Option<PathBuf> {
     Some(quest.join(entry).join(parts.next()?))
 }
 
+/// Whether `opened` lies right in a folder the scratch marks cover: a
+/// quest's own, one right in it, or one right in its `tmp/`. An open
+/// deeper than those can only have come through a build's mark, so it
+/// dates that build as well as its scratch entry.
+pub fn heard_through_scratch(workspaces: &Path, opened: &Path) -> bool {
+    let Some(Ok(folder)) = opened.parent().map(|dir| dir.strip_prefix(workspaces)) else {
+        return false;
+    };
+    let parts: Vec<_> = folder.components().collect();
+    match parts.as_slice() {
+        [_] | [_, _] => true,
+        [_, tmp, _] => tmp.as_os_str() == "tmp",
+        _ => false,
+    }
+}
+
 /// What a whole walk of a live quest's `tmp/` entry found.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Live {

@@ -1,6 +1,8 @@
 use disk_guard::clock::Awake;
 use disk_guard::plan::Class;
-use disk_guard::scratch::{Entry, candidate, entries, heard_beside, heard_entry, heard_folders};
+use disk_guard::scratch::{
+    Entry, candidate, entries, heard_beside, heard_entry, heard_folders, heard_through_scratch,
+};
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -75,6 +77,39 @@ fn what_is_opened_in_a_quests_tmp_is_filed_under_the_entry_a_survey_offers() {
             None,
             "{}",
             elsewhere.display()
+        );
+    }
+}
+
+// A checkout in a quest's workspace holds builds, whose own marks hear
+// opens deep within it; those date the build as well as the scratch entry,
+// and only an open right in a folder the scratch marks cover dates the
+// entry alone.
+#[test]
+fn an_open_deeper_than_the_scratch_marks_reach_dates_a_build_too() {
+    let workspaces = Path::new("/workspaces");
+    let quest = workspaces.join("QEST-20200101-ABCDEF");
+    for alone in [
+        quest.join("lend.sh"),
+        quest.join("relay/on.sh"),
+        quest.join("tmp/run.sh"),
+        quest.join("tmp/lab/run.sh"),
+    ] {
+        assert!(
+            heard_through_scratch(workspaces, &alone),
+            "{} wasn't taken as heard through a scratch mark",
+            alone.display()
+        );
+    }
+    for deeper in [
+        quest.join("core.nix/target/debug/guard"),
+        quest.join("tmp/lab/bin/run.sh"),
+        PathBuf::from("/elsewhere/QEST-20200101-ABCDEF/lend.sh"),
+    ] {
+        assert!(
+            !heard_through_scratch(workspaces, &deeper),
+            "{} was taken as heard through a scratch mark alone",
+            deeper.display()
         );
     }
 }
