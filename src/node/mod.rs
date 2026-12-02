@@ -2158,7 +2158,10 @@ async fn linking(
             ),
             Ok(link::Ending::HandedOver) => match released_whole(&dial, whose).await {
                 Some(Ok(())) => {
-                    said!("the machine over {} handed over and was released", dial.describe());
+                    said!(
+                        "the machine over {} handed over and was released",
+                        dial.describe()
+                    );
                     return Linked::HandedOver;
                 }
                 Some(Err(error)) => said!(
