@@ -89,7 +89,11 @@ fn omnis_help_lists_every_noun_with_the_actions_it_takes() {
             let words = entry["words"].as_str().unwrap_or_default();
             let takes: Vec<&str> = match &noun.whole {
                 Some(whole) => vec![whole[0].as_str()],
-                None => noun.actions.iter().map(|action| action.name.as_str()).collect(),
+                None => noun
+                    .actions
+                    .iter()
+                    .map(|action| action.name.as_str())
+                    .collect(),
             };
             for word in takes {
                 assert!(
