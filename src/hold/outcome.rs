@@ -187,7 +187,7 @@ impl Tail {
             self.mid_line = bytes[start - 1] != b'\n';
         } else {
             let over = (self.bytes.len() + kept.len()).saturating_sub(TAIL_BYTES);
-            if let Some(last) = self.bytes.drain(..over).last() {
+            if let Some(last) = self.bytes.drain(..over).next_back() {
                 self.mid_line = last != b'\n';
             }
         }
@@ -394,15 +394,27 @@ mod tests {
             .and_then(|file| file.set_modified(old))
             .expect("it is made a week old");
         write(dir.path(), &ended("new1")).expect("the new one is kept");
-        assert_eq!(read(dir.path(), "new1"), Some(ended("new1")), "read back");
-        assert_eq!(read(dir.path(), "old1"), None, "one past its week goes");
+        assert_eq!(
+            read(dir.path(), "new1").expect("it reads"),
+            Some(ended("new1")),
+            "read back"
+        );
+        assert_eq!(
+            read(dir.path(), "old1").expect("it reads"),
+            None,
+            "one past its week goes"
+        );
         let mode = fs::metadata(path(dir.path(), "new1"))
             .expect("it is there")
             .permissions()
             .mode();
         assert_eq!(mode & 0o077, 0, "only its login reads it");
         forget(dir.path(), "new1");
-        assert_eq!(read(dir.path(), "new1"), None, "forgotten");
+        assert_eq!(
+            read(dir.path(), "new1").expect("it reads"),
+            None,
+            "forgotten"
+        );
     }
 
     #[test]
