@@ -66,14 +66,27 @@ pub fn mycelium(health: &Answer) -> Part {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
+    let state = |link: &Value| link.get("state").and_then(Value::as_str).map(str::to_owned);
+    // A link to a machine stopped on purpose is down because it was
+    // meant to be, so it is held rather than judged.
+    let stopped = links
+        .iter()
+        .filter(|link| state(link).as_deref() == Some("stopped"))
+        .count();
     let down: Vec<&str> = links
         .iter()
-        .filter(|link| link.get("state").and_then(Value::as_str) != Some("up"))
+        .filter(|link| !matches!(state(link).as_deref(), Some("up" | "stopped")))
         .filter_map(|link| link.get("machine").and_then(Value::as_str))
         .collect();
     if !down.is_empty() {
         worst = Health::Bad;
-        words.push(format!("the link to {} is down", and(&down)));
+        // Past a few, the links are counted: the machines' line names
+        // the machines out of reach, and dozens named twice filled a
+        // screen.
+        words.push(match down.len() {
+            named if named <= LINKS_NAMED => format!("the link to {} is down", and(&down)),
+            many => format!("{many} links are down"),
+        });
         side.push(match down.len() {
             1 => format!("link to {} down", down[0]),
             named if named <= LINKS_NAMED => format!("links to {} down", and(&down)),
@@ -108,8 +121,16 @@ pub fn mycelium(health: &Answer) -> Part {
     if dead > 0 {
         held.push(count(dead, "session gone", "sessions gone"));
     }
-    if down.is_empty() && !links.is_empty() {
-        held.push(format!("{} up", count(links.len() as u64, "link", "links")));
+    if down.is_empty() && links.len() > stopped {
+        let up = links.len() - stopped;
+        held.push(format!("{} up", count(up as u64, "link", "links")));
+    }
+    if stopped > 0 {
+        held.push(count(
+            stopped as u64,
+            "link to a stopped machine",
+            "links to stopped machines",
+        ));
     }
     let holds = held.join("; ");
     words.extend(held);
@@ -390,6 +411,42 @@ mod tests {
             part.holds.as_deref(),
             Some("57 busy and 34 idle sessions on 2 machines; 1 link up"),
             "what it holds is said apart"
+        );
+    }
+
+    #[test]
+    fn links_to_stopped_machines_are_held_and_many_down_counted() {
+        let link = |machine: &str, state: &str| json!({"machine": machine, "state": state});
+        let mut said = said_health();
+        said["links"] = json!([
+            link("studio", "up"),
+            link("kite", "stopped"),
+            link("wren", "stopped")
+        ]);
+        let part = mycelium(&Ok(said.clone()));
+        assert_eq!(
+            part.health,
+            Health::Good,
+            "a link to a stopped machine is meant"
+        );
+        assert_eq!(
+            part.says,
+            "57 busy and 34 idle sessions on 2 machines; 1 link up; \
+             2 links to stopped machines"
+        );
+        said["links"] = json!([
+            link("a", "unreachable"),
+            link("b", "unreachable"),
+            link("c", "unreachable"),
+            link("kite", "stopped")
+        ]);
+        let part = mycelium(&Ok(said));
+        assert_eq!(part.health, Health::Bad);
+        assert_eq!(
+            part.says,
+            "3 links are down; 57 busy and 34 idle sessions on 2 machines; \
+             1 link to a stopped machine",
+            "past two, the links down are counted: the machines' line names them"
         );
     }
 

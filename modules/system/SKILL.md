@@ -34,7 +34,8 @@ answer is now; a run takes under a second when the machine isn't loaded.
 
 ```sh
 system --json   # system.view/1, one JSON object
-system          # the same, as a person reads it, each machine's ties under it
+system          # a line for each part, as a person reads it at a glance
+system machines # every machine too, each machine's ties under it
 system machine NAME          # one machine whole, and what can be done with it
 system machine NAME --json   # system.machine/1, that machine's record
 ```

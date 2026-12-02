@@ -32,8 +32,13 @@ pub fn ties(
     // Whether the node reaches it, so a view can set one out of reach
     // apart rather than read its words, and when it was last heard, said
     // only then: a machine in reach is measured every reading, and saying
-    // that would tell every watch of it again each time.
-    let reached = said.get("state").and_then(Value::as_str) != Some("unreachable");
+    // that would tell every watch of it again each time. A machine stopped
+    // on purpose is no more reached than one lost, so a page never draws it
+    // whole as one ready.
+    let reached = !matches!(
+        said.get("state").and_then(Value::as_str),
+        Some("unreachable" | "stopped")
+    );
     let heard = if reached {
         Value::Null
     } else {

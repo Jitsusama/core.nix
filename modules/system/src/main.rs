@@ -3,7 +3,8 @@
 //! command (the crate's lib.rs says why).
 //!
 //! ```text
-//! system          a line for each part and each machine, and where to go deeper
+//! system          a line for each part, counting what it holds
+//! system machines every machine too, its ties, and where to go deeper
 //! system --json   the whole record, as system.view/1
 //! system machine NAME   one machine whole, and what can be done with it
 //! system serve    the record held ready on its socket (serve.rs)
@@ -43,7 +44,11 @@ fn help() -> Help {
     )
     .example(
         "system",
-        "a line for each part and each machine, and where each goes deeper",
+        "a line for each part, counting what it holds and naming what's wrong",
+    )
+    .example(
+        "system machines",
+        "every machine too, with its ties, and where each part goes deeper",
     )
     .example("system --json", "the whole record, as system.view/1")
     .example(
@@ -77,6 +82,14 @@ fn run(context: &Context) -> Result<(), Failure> {
                 context.say(&views::system(&system, &context.out, context.room))
             }
         }
+        [machines] if machines == "machines" => {
+            let (system, _) = read();
+            if context.format().is_json() {
+                context.answer(&system.json())
+            } else {
+                context.say(&views::every(&system, &context.out, context.room))
+            }
+        }
         [machine, name] if machine == "machine" => {
             let (system, _) = read();
             let missing = || match system.machines_unread() {
@@ -90,7 +103,8 @@ fn run(context: &Context) -> Result<(), Failure> {
                     Exit::NotFound,
                     format!("no part lists a machine named {name}"),
                 )
-                .try_this("system"),
+                // The short view names a few machines at most; this, each.
+                .try_this("system machines"),
             };
             if context.format().is_json() {
                 context.answer(&system.machine(name).ok_or_else(missing)?)
