@@ -269,6 +269,34 @@ fn a_word_of_what_a_question_asks_has_five_letters_or_more() {
         Vec::<String>::new(),
         "a word of four letters answered what a question asks"
     );
+    let five = heard("9R6RA6", 600, "fyi", "aaaa000e", "joel4 crash logs saved.");
+    let m = answered(&said("Did joel4 crash?"), &[five], "WCJQSG");
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a word of five letters didn't answer what a question asks"
+    );
+}
+
+#[test]
+fn a_day_answers_a_question_asking_when() {
+    let when = heard(
+        "80ECO2",
+        600,
+        "fyi",
+        "aaaa000f",
+        "core.nix#7485 lands tomorrow.",
+    );
+    let m = answered(
+        &said("Does #7485 go in today or tomorrow?"),
+        &[when],
+        "WCJQSG",
+    );
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a message saying the day a change lands didn't answer when it goes in"
+    );
 }
 
 #[test]
