@@ -3644,12 +3644,12 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
     // shell ends it on the way out.
     format!(
         "{named}claims=\"{claims}\"; {{ {claim}; }} 2>/dev/null || {{ {claim}; }}; \
-         (gone=0; while [ \"$gone\" -lt \"{grace}\" ]; do sleep 1; \
+         (trap '' TERM; gone=0; while [ \"$gone\" -lt \"{grace}\" ]; do sleep 1; \
          kill -0 $$ 2>/dev/null || break; \
          held=; for caller in $(ls \"$claims\" 2>/dev/null); do \
          if kill -0 \"$caller\" 2>/dev/null; then held=1; else rm -f \"$claims/$caller\"; fi; \
          done; if [ -n \"$held\" ]; then gone=0; else gone=$((gone + 1)); fi; done; \
-         {unnamed}rmdir \"$claims\" 2>/dev/null; {SESSION_ENDED} kill -TERM 0) \
+         {unnamed}rmdir \"$claims\" 2>/dev/null; kill -TERM 0; {SESSION_ENDED}) \
          </dev/null >/dev/null 2>&1 & \
          {ROOM_SAID} saying=$!; \
          nix_offload_given() {{ kill $saying 2>/dev/null; {unnamed}rm -f \"$claims/$PPID\"; rmdir \"$claims\" 2>/dev/null; }}; \
@@ -3794,19 +3794,25 @@ fn in_one_of_turns(command: &str, at_once: u32) -> String {
     )
 }
 
-/// What `far`'s watch ends beside its shell's group, where that shell leads
-/// a session of its own, as sshd starts it: the whole session, so a command
+/// What `far`'s watch ends after its shell's group, where that shell led a
+/// session of its own, as sshd starts it: the whole session, so a command
 /// that put itself in a group of its own, as coreutils' timeout does, ends
-/// with its run. On 2 December a home zone's `nix flake check` under
+/// with its run, whether the shell ended, was ended by the group's kill or
+/// was killed outright. On 2 December a home zone's `nix flake check` under
 /// `timeout` went on past its gate's caller on a lent builder, seen 66
-/// minutes in and holding 16.7 GB. A shell leading no session, as in a
-/// test, and a Mac, which has no /proc, keep to the group. The watch is in
-/// the session too, so it ends here and the group's `kill -TERM 0` after it
-/// doesn't run, which loses nothing, since the group is in the session. It
-/// asks only while the shell runs: once the shell has gone, its command
-/// ended, and what that command left in the session is left, as before.
-const SESSION_ENDED: &str = "[ \"$(cut -d' ' -f6 /proc/$$/stat 2>/dev/null)\" = \"$$\" ] \
-     && pkill -TERM -s $$ 2>/dev/null;";
+/// minutes in and holding 16.7 GB, and another 78 minutes in.
+///
+/// It asks whether the watch itself is in the session the shell's pid
+/// names, which holds only where the shell led it, ended or not, and which
+/// keeps that pid from being taken by another process meanwhile, since
+/// Linux takes no pid a live session still bears. A shell leading no
+/// session, as in a test, and a Mac, which has no /proc, keep to the group.
+/// The group's kill is the kernel's, all at once; the session's is a
+/// scan of /proc a fork can slip past, so it scans again a second later,
+/// once what was ended has had time to go. The watch ignores TERM, so it
+/// lives through both kills to the end of its own.
+const SESSION_ENDED: &str = "[ \"$(cut -d' ' -f6 /proc/self/stat 2>/dev/null)\" = \"$$\" ] \
+     && { pkill -TERM -s $$; sleep 1; pkill -TERM -s $$; } 2>/dev/null;";
 
 /// What a run sent far says every `NIX_OFFLOAD_ROOM_EVERY` seconds, 300 by
 /// default, while its builder runs as many builds as it runs at once, so a
@@ -8567,6 +8573,15 @@ mod tests {
         let mut line = String::new();
         said.read_line(&mut line).unwrap();
         assert_eq!(line, "started\n");
+        closes_once_its_caller_ends(caller, said)
+    }
+
+    /// Whether what `caller`'s run says, `said`, closes within 30 seconds
+    /// of that caller ending.
+    fn closes_once_its_caller_ends(
+        mut caller: std::process::Child,
+        mut said: BufReader<std::process::ChildStdout>,
+    ) -> bool {
         drop(caller.stdin.take());
         caller.wait().unwrap();
         let (ended, closed) = mpsc::channel();
