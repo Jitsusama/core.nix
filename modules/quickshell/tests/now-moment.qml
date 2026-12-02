@@ -2741,7 +2741,8 @@ ShellRoot {
     // asks nothing as an agent.
     function ownToDoLeads(forYou) {
         const acted = { address: "ACTED", title: "Session E", presence: { session: "s-e",
-            owns: ["QEST-E"], addresses: ["ACTED"], wants: { kind: "action", said: "Sign it" } } };
+            owns: ["QEST-E"], quest: "QEST-E", addresses: ["ACTED"],
+            wants: { kind: "action", said: "Sign it" } } };
         Sessions.running = [acted];
         Sessions.wanting = [acted];
         agents.rows.ACTED = { key: "agent:ACTED", name: "Session E", side: "",

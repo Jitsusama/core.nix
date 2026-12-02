@@ -82,7 +82,8 @@ fn node(socket: &Path, later: Receiver<Value>) {
                 ]),
                 Some("session") => json!([
                     {"key": "session:S", "standing": "running",
-                        "presence": {"addresses": ["S"], "owns": ["QEST-B"]}}
+                        "presence": {"addresses": ["S"], "owns": ["QEST-B"],
+                            "quest": "QEST-B"}}
                 ]),
                 _ => json!([]),
             };
