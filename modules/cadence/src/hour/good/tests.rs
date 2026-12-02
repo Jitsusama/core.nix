@@ -67,7 +67,6 @@ const AT_MOST: &[(&str, f64)] = &[
     (measures::FINDINGS, 0.0),
     ("broken", 0.0),
     (measures::locked::KEY, measures::locked::AT_MOST_MIN),
-    (measures::wifi::KEY, measures::wifi::TARGET),
     (measures::apps::UNREAD, measures::apps::LOST),
     (measures::load::SLOWED, measures::load::SLOWED_TARGET),
     (measures::load::HELD, measures::load::HELD_TARGET),
@@ -166,7 +165,12 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         let key = format!("{}{}", measures::queues::QUEUE, queue.key);
         shown.push(held(&key, Some(queue.target)));
     }
-    let unjudged = ["landed", "balance", measures::spent::KEY];
+    let unjudged = [
+        "landed",
+        "balance",
+        measures::spent::KEY,
+        measures::wifi::KEY,
+    ];
     shown.extend(unjudged.map(|key| held(key, None)));
     let undefined = undefined(&shown);
     assert_eq!(

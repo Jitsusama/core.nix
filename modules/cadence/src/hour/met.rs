@@ -1,7 +1,7 @@
 //! What the sessions met on their way out in the hour: the calls pi made
 //! to a model and how they ended, the path to each origin the deployer
-//! names for path.sh to sample, the model relay's own counts, and how wifid's minutes held a
-//! call's video. The path is said beside the calls, so a red of the calls
+//! names for path.sh to sample, the model relay's own counts, and how wifid's minutes held its
+//! video class. The path is said beside the calls, so a red of the calls
 //! names the route as well as the failure.
 
 use std::fs;
