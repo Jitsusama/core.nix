@@ -1677,8 +1677,8 @@ but where `--eases-carry` says to make its carries. It reads the
 realm's balance as `mycelium balance --follow` does and holds what
 is seen in most of the last ten readings. A machine kept lively is
 over there once past its ceiling, as placement judges it, so it
-carries to one with room though its queue is past no limit; past its
-ceiling alone, it puts none to sleep. Once its readings have said
+carries to one with room though its queue names no limit it is past;
+past its ceiling alone, it puts none to sleep. Once its readings have said
 for ten minutes that its machine is over its limits, whether or not
 another has room, it would put its sessions that wait to sleep where
 they are while it is past its memory limit in eight of the last ten
