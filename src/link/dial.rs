@@ -46,15 +46,32 @@ pub struct Connection {
     /// SSH's known hosts and the realm's keys do.
     pub named: Option<Arc<OnceLock<String>>>,
     /// How long the other end has to say hello before the link gives up:
-    /// [`HELLO_WITHIN`] for an end that answers at once, or none for a way
-    /// in that ends itself when it can't reach the other end, however long
-    /// it takes to make it, as a provider's program does.
+    /// [`HELLO_WITHIN`] for an end that answers at once,
+    /// [`NAMED_HELLO_WITHIN`] for a provider's machine already named, or
+    /// none for a way in that ends itself when it can't reach the other
+    /// end, however long it takes to make it, as a provider's program does
+    /// for a machine not yet named.
     pub hello_within: Option<Duration>,
 }
 
 /// How long an end that answers at once, as `mycelium link` over SSH
 /// does, has to say hello.
 pub const HELLO_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long a provider's machine already named, as one linked before is,
+/// has to say hello once its program runs. Its program needn't make it
+/// again, so an end silent this long is wedged, as rooms 4, 5 and 7 were
+/// for over an hour on 2 December while their machines ran, and is
+/// dialled afresh rather than waited on for good. Long enough for a
+/// stopped machine to be started again first.
+pub const NAMED_HELLO_WITHIN: Duration = Duration::from_secs(300);
+
+/// How long a provider's program that reaches `named` has to say hello:
+/// none while nothing is named, as it may first make the machine, and
+/// [`NAMED_HELLO_WITHIN`] once a machine is.
+fn program_hello_within(named: &OnceLock<String>) -> Option<Duration> {
+    named.get().map(|_| NAMED_HELLO_WITHIN)
+}
 
 /// A way to reach another machine's end of a link.
 pub trait Dial: Send + Sync + 'static {
@@ -298,14 +315,16 @@ impl Dial for Program {
         let mut program = tokio::process::Command::new(&self.program);
         program.args(["link", "--realm", realm, self.place.as_str()]);
         // As with SSH, the link's first line is the wait, but as long as
-        // the program runs: it may first make the machine and put the far
-        // end there, which takes minutes, and it ends when it can't.
+        // the program runs while no machine is named: it may first make
+        // the machine and put the far end there, which takes minutes, and
+        // it ends when it can't. A machine named is bounded all the same.
         let from = format!("link to {}", self.place);
+        let hello_within = program_hello_within(&self.named);
         std::future::ready(carried(program, from).map(|connection| Connection {
             releases: true,
             worker: self.worker,
             named: Some(self.named.clone()),
-            hello_within: None,
+            hello_within,
             ..connection
         }))
     }
@@ -770,6 +789,33 @@ mod tests {
             command: "mycelium".to_owned(),
         });
         assert!(ssh.release().await.is_none(), "SSH releases nothing");
+    }
+
+    #[tokio::test]
+    async fn a_program_bounds_the_hello_only_once_its_machine_is_named() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let program = Program {
+            program: provider(dir.path(), "exec cat\n"),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            worker: true,
+        };
+
+        let making = program.dial("work").await.expect("the program starts");
+        assert_eq!(
+            making.hello_within, None,
+            "a machine not yet named may be in the making, so its hello isn't bounded"
+        );
+        program.named.set("skiff".to_owned()).expect("named once");
+        let made = program
+            .dial("work")
+            .await
+            .expect("the program starts again");
+        assert_eq!(
+            made.hello_within,
+            Some(NAMED_HELLO_WITHIN),
+            "a machine named is dialled afresh when it doesn't say hello in time"
+        );
     }
 
     #[tokio::test]

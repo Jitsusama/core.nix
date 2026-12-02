@@ -501,6 +501,24 @@ pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<
     }
 }
 
+/// Puts `machine`'s record back as ready, where it reads out of reach, as
+/// a link is let in with it: the link carries it whether or not its node
+/// says what it is again. Rooms 4, 5 and 7 were linked on 2 December, a
+/// line from each one's node heard, while they read out of reach for over
+/// an hour, since their nodes had stopped measuring and so said nothing
+/// of their machines over a new link. One that says what it is still
+/// replaces the record as it always did.
+pub fn reached(store: &impl Store, machine: &str) {
+    if let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine)
+        && said.state == Readiness::Unreachable
+    {
+        said.state = Readiness::Ready;
+        if let Err(error) = store.put_machine(&said) {
+            said!("couldn't mark {machine} reached: {error}");
+        }
+    }
+}
+
 /// Marks `machine`'s link ended and its sessions out of reach as of `at`,
 /// as this running node sees it, for a link the node ended before it
 /// could mark itself left, so long as no other link holds `machine`'s

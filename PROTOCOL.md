@@ -709,9 +709,12 @@ Three seams shape a link:
   it lets the machine go, as its provider destroys a machine it lent;
   a release that fails leaves the machine dialled again, so the
   program keeps its own pace. An end over SSH has 30 seconds to say
-  hello, but a program's is waited on as long as the program runs,
-  since it may first make the machine and put the far end there, and
-  it ends when it can't. Its error output is passed on, escaped, and a
+  hello, but a program's is waited on as long as the program runs
+  while its machine is not yet named, since it may first make the
+  machine and put the far end there, and it ends when it can't. Once
+  the machine is named, as one linked before is, its end has 5
+  minutes to say hello, and is dialled afresh if it doesn't. Its error
+  output is passed on, escaped, and a
   line saying the other end "turned this machine away" is taken as a
   refused SSH key is, only where no link came up: SSH refuses a key,
   naming in brackets the ways in it would take, before any link. A line
