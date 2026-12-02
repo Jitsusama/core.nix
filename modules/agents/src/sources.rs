@@ -11,6 +11,7 @@ use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::Instant;
 
+use daemon_serve::watch::Held;
 pub use daemon_serve::watch::{follow, follow_asking};
 use serde_json::Value;
 
@@ -221,61 +222,45 @@ impl Inputs {
     /// failed, at the shell's word or here, are tried again soon though
     /// the shell says nothing more, whether or not the windows are still,
     /// as they don't hang on where windows sit.
-    pub fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) {
-        if still.due(now)
-            && let Some(let_go) = self.keep_places(&paths.arrangement)
-        {
+    /// Says whether it kept or tried anything, which may move a row.
+    pub fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) -> bool {
+        let due = still.due(now);
+        if due && let Some(let_go) = self.keep_places(&paths.arrangement) {
             let ms = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
             still.again(now + arrangement::again_in(let_go, ms));
         }
-        if still.retried(now) {
+        let retried = still.retried(now);
+        if retried {
             self.keep_kept_places(&paths.kept_places);
         }
         if let Some(again) = self.kept_places_again_in() {
             still.retry(now + again);
         }
+        due || retried
     }
 
     /// Takes what a source said into the part of the inputs it changes,
-    /// saying whether anything the rows read may have moved.
+    /// saying whether anything the rows read may have moved: a watch's
+    /// answer only once a record reads otherwise, and a session said again
+    /// only when when it was said isn't all that moved.
     pub fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
+        let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
         match heard {
             Heard::Sessions(answer) => {
-                self.sessions.took(&answer);
+                let again = said_again(&self.sessions, &answer);
+                return watched(&mut self.sessions, &answer) && !again;
             }
-            Heard::Jobs(answer) => {
-                self.jobs.took(&answer);
-            }
-            Heard::Landings(answer) => {
-                self.landings.took(&answer);
-            }
-            Heard::Quests(answer) => {
-                self.quests.took(&answer);
-            }
-            Heard::Talks(answer) => {
-                self.talks.took(&answer);
-            }
-            Heard::Teams(answer) => {
-                self.teams.took(&answer);
-            }
-            Heard::Networks(answer) => {
-                self.networks.took(&answer);
-            }
-            Heard::Carries(answer) => {
-                self.carries.took(&answer);
-            }
-            Heard::ToDos(answer) => {
-                self.to_dos.took(&answer);
-            }
-            Heard::Windows(answer) => {
-                self.windows.took(&answer);
-            }
-            Heard::Workspaces(answer) => {
-                self.workspaces.took(&answer);
-            }
-            Heard::Screens(answer) => {
-                self.screens.took(&answer);
-            }
+            Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
+            Heard::Landings(answer) => return watched(&mut self.landings, &answer),
+            Heard::Quests(answer) => return watched(&mut self.quests, &answer),
+            Heard::Talks(answer) => return watched(&mut self.talks, &answer),
+            Heard::Teams(answer) => return watched(&mut self.teams, &answer),
+            Heard::Networks(answer) => return watched(&mut self.networks, &answer),
+            Heard::Carries(answer) => return watched(&mut self.carries, &answer),
+            Heard::ToDos(answer) => return watched(&mut self.to_dos, &answer),
+            Heard::Windows(answer) => return watched(&mut self.windows, &answer),
+            Heard::Workspaces(answer) => return watched(&mut self.workspaces, &answer),
+            Heard::Screens(answer) => return watched(&mut self.screens, &answer),
             Heard::Files(landed) => {
                 for path in landed {
                     self.read(&path, paths);
@@ -395,6 +380,49 @@ impl Inputs {
         eprintln!("{line}");
         self.left_unread = Some(line);
     }
+}
+
+/// Whether an answer to the node's watch of its sessions only says
+/// sessions `held` again: each change naming one held, where every field
+/// but `heard` reads as it did, its presence too but for when it was said,
+/// and its own `at` is that time. A session's own `at` said otherwise
+/// moves, as a closed session's end is read from it (recent.rs). Nothing
+/// the rows show reads when a session was last heard or said.
+fn said_again(held: &Held, answer: &Value) -> bool {
+    if answer.get("records").is_some() || answer.get("gone").is_some() {
+        return false;
+    }
+    let Some(changes) = answer.get("changed").and_then(Value::as_array) else {
+        return false;
+    };
+    changes.iter().all(|change| {
+        let was = change
+            .get("key")
+            .and_then(Value::as_str)
+            .and_then(|key| held.get(key));
+        let (Some(was), Some(fields)) = (was, change.as_object()) else {
+            return false;
+        };
+        let said_at = change.pointer("/presence/at");
+        fields.iter().all(|(field, value)| match field.as_str() {
+            "heard" => true,
+            "at" => said_at == Some(value),
+            "presence" => same_but_when(was.get("presence"), value),
+            _ => was.get(field) == Some(value),
+        })
+    })
+}
+
+/// Whether a presence reads as it did, but for when it was said.
+fn same_but_when(was: Option<&Value>, now: &Value) -> bool {
+    let (Some(was), Some(now)) = (was.and_then(Value::as_object), now.as_object()) else {
+        return false;
+    };
+    was.len() == now.len()
+        && was.contains_key("at") == now.contains_key("at")
+        && now
+            .iter()
+            .all(|(field, value)| field == "at" || was.get(field) == Some(value))
 }
 
 #[cfg(test)]

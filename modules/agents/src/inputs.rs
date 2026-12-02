@@ -249,6 +249,9 @@ struct LandedMade {
     from: LandedFrom,
     records: Rc<Vec<Value>>,
     held: Rc<HashSet<String>>,
+    /// When the next landing leaves the day it asks for, to the minute
+    /// Landed is weighed in, or none while none is to.
+    due: Option<i64>,
 }
 
 /// All that Landed's records are made from: how many times each source
@@ -649,10 +652,19 @@ impl Inputs {
         }
         let (records, held) = self.landed_from(&live, now);
         let (records, held) = (Rc::new(records), Rc::new(held));
+        let due = self
+            .landings
+            .records()
+            .filter_map(|(_, one)| clock::ms_of(&one["at"]))
+            .map(|at| at + landed::TRY_FOR_MS)
+            .filter(|leaves| *leaves > now)
+            .min()
+            .map(|leaves| (leaves + 59_999).div_euclid(60_000) * 60_000);
         *made = Some(LandedMade {
             from,
             records: Rc::clone(&records),
             held: Rc::clone(&held),
+            due,
         });
         (records, held)
     }
@@ -660,9 +672,12 @@ impl Inputs {
     /// How long from `now` until a landing made into Landed's records
     /// leaves the day it asks for, so they're made again then though
     /// nothing else moved; none while none is to.
+    ///
+    /// A sleep stops the wait's clock, but whatever moves on waking makes
+    /// them again by the wall's.
     pub fn landed_due(&self, now: i64) -> Option<Duration> {
-        let _ = now;
-        None
+        let due = self.landed_made.0.borrow().as_ref()?.due?;
+        Some(Duration::from_millis(u64::try_from(due - now).unwrap_or(0)))
     }
 
     fn landed_from(&self, live: &[Session], now: i64) -> (Vec<Value>, HashSet<String>) {

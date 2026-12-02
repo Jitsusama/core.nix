@@ -453,14 +453,16 @@ fn soonest(one: Option<Duration>, other: Option<Duration>) -> Option<Duration> {
 
 /// Everything said, at least one, waiting on nothing but what's said
 /// unless something waits for a time, places to be kept once the windows
-/// are still or a want's hour to end; none once that wait ends, and an
-/// error once nothing can be said any more.
+/// are still, a want's hour or a landing's day to end; none once that wait
+/// ends, and an error once nothing can be said any more.
 fn hear(
     heard: &mpsc::Receiver<Heard>,
     still: &Still,
-    put_off: &PutOff,
+    inputs: &Inputs,
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
-    let wait = soonest(still.wait(Instant::now()), put_off.wait(clock::now_ms()));
+    let now = clock::now_ms();
+    let wait = soonest(still.wait(Instant::now()), inputs.put_off.wait(now));
+    let wait = soonest(wait, inputs.landed_due(i64::try_from(now).unwrap_or(i64::MAX)));
     let first = match wait {
         None => Some(heard.recv().map_err(|_| RecvTimeoutError::Disconnected)?),
         Some(wait) => match heard.recv_timeout(wait) {
@@ -607,14 +609,23 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut served = Served::default();
     let mut held_landed = Rc::clone(served.landed());
     let mut still = Still::default();
-    while let Ok(said) = hear(&heard, &still, &inputs.put_off) {
+    while let Ok(said) = hear(&heard, &still, &inputs) {
+        // The rows are made again only once something they read may have
+        // moved, or a time came due, as a want put off needs Joel again:
+        // the node says each live session again as its presence is
+        // written, and making them at each kept the daemon at 57 to 85%
+        // of a core (perf, 2026-12-02).
+        let mut moved = said.is_empty();
         for one in said {
             if one.moves_places() {
                 still.moved(Instant::now());
             }
-            inputs.hear(one, &paths);
+            moved |= inputs.hear(one, &paths);
         }
-        inputs.keep_when_still(&mut still, &paths, Instant::now());
+        moved |= inputs.keep_when_still(&mut still, &paths, Instant::now());
+        if !moved {
+            continue;
+        }
         let moved = served.take(inputs.made());
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every

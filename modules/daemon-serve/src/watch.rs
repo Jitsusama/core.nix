@@ -53,18 +53,20 @@ impl Held {
             .map(|(key, record)| (key.as_str(), record))
     }
 
-    /// How many answers have named a record, or taken one away: the same
-    /// while none does, and more once one does, even one restating records
-    /// as they already read. So a reader keyed on it may make something
-    /// again for nothing, but never keeps it stale.
+    /// How many answers have moved a record, or taken one away: the same
+    /// while none does, or while they restate records as they already
+    /// read, and more once one does. So a reader keyed on it makes
+    /// something again only once what it's made from moved.
     pub fn taken(&self) -> u64 {
         self.taken
     }
 
     /// Takes one answer to a watch: its records whole, which stand for
     /// every record it holds, those it no longer names gone; then each
-    /// change mended into the record it names; then the keys gone. An
-    /// answer to anything else moves nothing.
+    /// change mended into the record it names; then the keys gone. A key
+    /// is said moved only once its record reads otherwise, as a node says
+    /// each session again whenever its presence is written, most of it as
+    /// it was. An answer to anything else moves nothing.
     pub fn took(&mut self, answer: &Value) -> Moved {
         let mut moved = Moved::default();
         if let Some(records) = answer.get("records").and_then(Value::as_array) {
@@ -79,7 +81,9 @@ impl Held {
                 self.records.remove(key);
             }
             for record in records {
-                if let Some(key) = key_of(record) {
+                if let Some(key) = key_of(record)
+                    && self.records.get(key) != Some(record)
+                {
                     self.records.insert(key.to_owned(), record.clone());
                     moved.changed.push(key.to_owned());
                 }
@@ -94,12 +98,14 @@ impl Held {
             let (Some(key), Some(fields)) = (key_of(change), change.as_object()) else {
                 continue;
             };
+            let new = !self.records.contains_key(key);
             let record = self
                 .records
                 .entry(key.to_owned())
                 .or_insert_with(|| json!({}));
-            mend(record, fields);
-            moved.changed.push(key.to_owned());
+            if mend(record, fields) || new {
+                moved.changed.push(key.to_owned());
+            }
         }
         for key in answer
             .get("gone")
@@ -124,18 +130,22 @@ fn key_of(record: &Value) -> Option<&str> {
     record.get("key").and_then(Value::as_str)
 }
 
-/// A change's fields laid over its record, a null taking the field away.
-fn mend(record: &mut Value, fields: &Map<String, Value>) {
+/// A change's fields laid over its record, a null taking the field away,
+/// saying whether any field now reads otherwise.
+fn mend(record: &mut Value, fields: &Map<String, Value>) -> bool {
     let Some(record) = record.as_object_mut() else {
-        return;
+        return false;
     };
+    let mut moved = false;
     for (field, value) in fields {
         if value.is_null() {
-            record.remove(field);
-        } else {
+            moved |= record.remove(field).is_some();
+        } else if record.get(field) != Some(value) {
             record.insert(field.clone(), value.clone());
+            moved = true;
         }
     }
+    moved
 }
 
 /// A watch held open on a daemon's socket.
