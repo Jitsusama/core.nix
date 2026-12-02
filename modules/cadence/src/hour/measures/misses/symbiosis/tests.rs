@@ -832,6 +832,40 @@ fn an_orchestrator_past_what_is_kept_is_forgotten() {
     );
 }
 
+#[test]
+fn an_orchestrator_is_remembered_while_a_none_it_said_is_kept() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let first = finding(KEPT_FOR + 600, "IKQ63G", "IKQ63G: the relay drops a turn");
+    let none = answer(KEPT_FOR + 500, "OLD003", "OLD003: None: superseded", &first);
+    // Said since, it keeps the whole thread, the None with it.
+    let seen = answer(100, "CIJMZQ", "CIJMZQ: seen, thanks", &first);
+    let old = Kept {
+        v: VERSION,
+        posted: vec![first, none, seen],
+        orchestrators: [("OLD003".to_owned(), (NOW - KEPT_FOR - 400) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let hour = read_at(&messages, &kept, true);
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let again = read_at(&messages, &kept, true);
+    let past: Vec<&str> = again
+        .orchestrators
+        .past
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        (hour.posted.len(), found.len(), past),
+        (3, 0, vec!["OLD003", "P9R1KI"]),
+        "a past orchestrator was forgotten while a None it said was kept, opening its finding \
+         again"
+    );
+}
+
 /// Writes `one` into `folder`, as the file it names, written `ago` seconds
 /// before `NOW`.
 fn put(folder: &Path, one: &Posted, ago: i64) {

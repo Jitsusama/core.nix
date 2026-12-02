@@ -529,8 +529,6 @@ fn read(
         .map_err(|error| format!("the mesh's messages can't be listed: {error}"))?;
     known.extend(kept.known);
     let mut past = kept.orchestrators;
-    // One past the time a None could still be kept for closes nothing kept.
-    past.retain(|_, last| *last >= now_ms - KEPT_FOR * 1000);
     let now_one = orchestrator.map(str::to_owned).or_else(|| {
         past.iter()
             .max_by_key(|(_, last)| **last)
@@ -539,12 +537,21 @@ fn read(
     if let Some(address) = orchestrator {
         past.insert(address.to_owned(), now_ms);
     }
-    let orchestrators = Orchestrators {
+    let mut orchestrators = Orchestrators {
         now: now_one.unwrap_or_else(|| ANY_ORCHESTRATOR.to_owned()),
         past,
     };
     let opened = opened(listed, now_ms, mark);
     let posted = kept_beside(kept.posted, opened.posted, now_ms, &known, &orchestrators);
+    // One last seen past what is kept is forgotten, unless a thread kept
+    // whole still holds what it said while it held the role, which only it
+    // closes.
+    orchestrators.past.retain(|address, last| {
+        *last >= now_ms - KEPT_FOR * 1000
+            || posted
+                .iter()
+                .any(|one| one.from == *address && one.written <= *last)
+    });
     known.extend(posted.iter().map(|one| one.from.clone()));
     if orchestrator.is_some() {
         let kept = Kept {
