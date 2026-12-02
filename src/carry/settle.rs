@@ -779,14 +779,17 @@ mod tests {
     // #714's second round (A): a read that failed ended the reading and
     // dropped the pipe, so pi-carry, still settling, could meet a closed
     // pipe at its next line and end part way.
-    // #714's third round (B): nothing more is said after it, either.
+    // #714's third round (B): nothing more is said after it, either;
+    // and (C) what failed is handed back, so the log can say so.
     #[test]
     fn a_failed_read_beside_reads_on_to_the_end() {
         let mut beside = Failing::after(b"");
         let mut heard = Vec::new();
-        let _ = said_beside(&mut beside, |line| heard.push(line.to_owned()));
+        let failed = said_beside(&mut beside, |line| heard.push(line.to_owned()));
         assert!(beside.rest.is_empty(), "read to its end");
         assert!(heard.is_empty(), "said nothing more: {heard:?}");
+        let failed = failed.expect_err("what failed");
+        assert_eq!(failed.to_string(), "a failed read");
     }
 
     // #714's third round (A): a read that failed while reading past a
