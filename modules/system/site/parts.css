@@ -427,6 +427,11 @@ span.mark {
   font-style: italic;
 }
 
+.parts > .more.stopped {
+  border-block-start: 0;
+  color: var(--muted);
+}
+
 /* ---- The foot: each mark's word, once. ---- */
 
 .note {

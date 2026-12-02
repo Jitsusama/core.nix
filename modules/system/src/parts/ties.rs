@@ -35,10 +35,11 @@ pub fn ties(
     // that would tell every watch of it again each time. A machine stopped
     // on purpose is no more reached than one lost, so a page never draws it
     // whole as one ready.
-    let reached = !matches!(
-        said.get("state").and_then(Value::as_str),
-        Some("unreachable" | "stopped")
-    );
+    // One stopped is said so too, so a page sets it apart from those lost
+    // rather than naming it among them.
+    let state = said.get("state").and_then(Value::as_str);
+    let reached = !matches!(state, Some("unreachable" | "stopped"));
+    let stopped = state == Some("stopped");
     let heard = if reached {
         Value::Null
     } else {
@@ -46,6 +47,7 @@ pub fn ties(
     };
     json!({
         "reached": reached,
+        "stopped": stopped,
         "heard_at": heard,
         "cells": sessions.map(cells),
         "network": net.map(|net| places(name, net)),
@@ -469,6 +471,26 @@ mod tests {
             never["heard_at"],
             Value::Null,
             "one never heard has no time to say"
+        );
+        assert_eq!(
+            (&ties["stopped"], &away["stopped"]),
+            (&json!(false), &json!(false)),
+            "neither one in reach nor one lost is stopped"
+        );
+    }
+
+    #[test]
+    fn a_stopped_machine_is_unreached_and_said_stopped() {
+        let stopped = ties(
+            &json!({"name": "kite", "state": "stopped"}),
+            None,
+            None,
+            None,
+        );
+        assert_eq!(
+            (&stopped["reached"], &stopped["stopped"]),
+            (&json!(false), &json!(true)),
+            "a page sets a stopped machine apart from those lost and those ready"
         );
     }
 

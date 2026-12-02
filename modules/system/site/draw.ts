@@ -6,7 +6,8 @@
 // so those out of reach are named together after the rest, in a line each,
 // and never take the room of one that carries the work (Joel, 2026-11-23:
 // "this view shows a shit ton of machines down, and in that state, its UX
-// is rather shit"). The other three parts follow, said across the machines.
+// is rather shit"). Those stopped on purpose are named in a quiet line
+// after them. The other three parts follow, said across the machines.
 // How a thing stands is its health in the system's own words, good, watch,
 // bad or not read, each with its own mark so none is told by colour. Every
 // row the keys step through is a link marked data-row, in reading order,
@@ -39,6 +40,7 @@ import {
   thingsOf,
   WORDS,
 } from "./model.ts";
+import { lost } from "./ties.ts";
 
 /** The most machines drawn whole, worst first, so thousands stay short. */
 const MACHINES_DRAWN = 8;
@@ -54,6 +56,9 @@ const AWAY = "away";
 
 /** The row the machines out of reach past those named are reached by. */
 const AWAY_MORE_ROW = `${AWAY}:more`;
+
+/** The id of the line naming the machines stopped, and the row it is, leading to the map. */
+const STOPPED_ROW = "stopped";
 
 /** The other parts, said across the machines, in the order they are drawn. */
 const ACROSS = ["mycelium", "network", "code"] as const;
@@ -155,7 +160,12 @@ function reachedOf(system: System): readonly Thing[] {
 
 /** The machines the node can't reach, worst first, named together after the rest. */
 function awayOf(system: System): readonly Thing[] {
-  return machinesOf(system).filter((thing) => !thing.ties.reached);
+  return machinesOf(system).filter((thing) => lost(thing.ties));
+}
+
+/** The machines the node says were stopped on purpose. */
+function stoppedOf(system: System): readonly Thing[] {
+  return machinesOf(system).filter((thing) => thing.ties.stopped);
 }
 
 /** The headline: how many machines, then how they stand in their worst health's colour. */
@@ -360,6 +370,28 @@ function awaySection(system: System, when: (at: string) => string): string {
 }
 
 /**
+ * The machines stopped on purpose, named in one quiet line, since being
+ * stopped is nothing wrong. It is a row leading to the map, so an address
+ * naming one lands on it, and those past what it names are found there.
+ */
+function stoppedLine(system: System): string {
+  const stopped = stoppedOf(system);
+  if (stopped.length === 0) {
+    return "";
+  }
+  const names = stopped.slice(0, AWAY_NAMED).map((thing) => thing.name);
+  const past = stopped.length - names.length;
+  const listed =
+    past > 0
+      ? `${names.join(", ")} and ${past.toLocaleString("en-CA")} more`
+      : names.length === 1
+        ? (names[0] ?? "")
+        : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+  const count = `${capital(numbered(stopped.length))} ${stopped.length === 1 ? "machine" : "machines"} stopped`;
+  return `<p class="more stopped" id="${STOPPED_ROW}"><a class="row" data-row="${STOPPED_ROW}" href="../mycelium/">${escaped(count)}: <span translate="no">${escaped(listed)}</span>.</a></p>`;
+}
+
+/**
  * The machines part when it can't be drawn machine by machine: when it
  * wasn't read, or holds none, it says so in its own words.
  */
@@ -429,7 +461,7 @@ function partsOf(system: System, when: (at: string) => string): string {
     .filter((part) => part !== undefined)
     .map(acrossOf)
     .join("");
-  return `${bareOf(system)}${machines.join("\n")}${moreOf(system)}${awaySection(system, when)}
+  return `${bareOf(system)}${machines.join("\n")}${moreOf(system)}${awaySection(system, when)}${stoppedLine(system)}
 <section class="across" id="across" data-part="across" aria-labelledby="name-across">
   <h2 class="name" id="name-across">Across <em>them</em></h2>
   <div class="ties">${across}${buildersAcross(system)}</div>
@@ -519,4 +551,6 @@ export {
   partsOf,
   placesOf,
   reachedOf,
+  STOPPED_ROW,
+  stoppedOf,
 };

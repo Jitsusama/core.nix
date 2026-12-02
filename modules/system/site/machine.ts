@@ -13,7 +13,7 @@ import {
   thingsOf,
   WORDS,
 } from "./model.ts";
-import type { Figures, Place, Ties } from "./ties.ts";
+import { type Figures, lost, type Place, type Ties } from "./ties.ts";
 
 /** A gigabyte and a terabyte, as a node counts bytes. */
 const GIGABYTE = 1e9;
@@ -106,10 +106,14 @@ function machineHeadline(system: System): MachineHeadline {
   }
   // Those out of reach are counted apart, last, in the worst health among
   // them, so "seven in trouble" never hides that six are only gone quiet,
-  // and the few in reach that need Joel are said first.
-  const away = things.filter((thing) => !thing.ties.reached);
+  // and the few in reach that need Joel are said first; the stopped, last,
+  // in the worst health among them, which being stopped never lowers, so
+  // one stopped with a failing disk isn't called good.
+  const away = things.filter((thing) => lost(thing.ties));
   const reached = things.filter((thing) => thing.ties.reached);
+  const halted = things.filter((thing) => thing.ties.stopped);
   const outOfReach = { health: worstOf(away), count: away.length, words: "out of reach" };
+  const stoppedOnPurpose = { health: worstOf(halted), count: halted.length, words: "stopped" };
   const stands = [
     ...STANDS.map(([health, words]) => {
       const untold = health === "unread" ? part.machinesUntold : 0;
@@ -117,6 +121,7 @@ function machineHeadline(system: System): MachineHeadline {
       return { health, count, words };
     }),
     outOfReach,
+    stoppedOnPurpose,
   ].filter((each) => each.count > 0);
   // The headline's colour is the worst it says, in the order STANDS ranks them.
   const [worst] = [...stands].sort(

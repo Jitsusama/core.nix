@@ -79,6 +79,8 @@ interface Kept {
 interface Ties {
   /** Whether the node reaches it now; one from a daemon that doesn't say is. */
   readonly reached: boolean;
+  /** Whether the node says it was stopped on purpose. */
+  readonly stopped: boolean;
   /** When the node last heard from it, said only of one out of reach. */
   readonly heardAt: string | undefined;
   readonly cells: Cells | undefined;
@@ -164,6 +166,7 @@ function tiesOf(value: unknown): Ties {
   const kept = object(said, "kept") ?? EMPTY;
   return {
     reached: flag(said, "reached") ?? true,
+    stopped: flag(said, "stopped") ?? false,
     heardAt: text(said, "heard_at"),
     cells: cellsOf(object(said, "cells")),
     network: placesOf(said["network"]),
@@ -201,5 +204,10 @@ function copyable(command: string): boolean {
   return COPYABLE.test(command);
 }
 
+/** Whether a machine is out of reach and not stopped on purpose. */
+function lost(ties: Ties): boolean {
+  return !(ties.reached || ties.stopped);
+}
+
 export type { Acts, Cells, Code, Figures, Place, Ties };
-export { copyable, tiesOf };
+export { copyable, lost, tiesOf };

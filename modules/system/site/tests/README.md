@@ -54,6 +54,11 @@ draws them.
   their own, named together after those in reach with when each was
   last heard, one look between them, a place to go to them, and where
   an address for one lands.
+- `stopped.test.ts` tries how the page reads machines the node says were
+  stopped on purpose: counted apart in the headline, good unless
+  something on one is worth a look, named in one quiet line that an
+  address for one lands on, never a section, pier or place, never out of
+  reach, while one lost beside them still is.
 - `page.test.ts` tries that the page preloads every module of its own
   that it reaches only through another, so its first draw comes whole.
 - `told.ts` is no test: it gives the machines' tests the summary and the

@@ -67,6 +67,13 @@ Every health is good, watch, bad or not read, each with its own mark.
   what is worth a look gives them one row between them, after those in
   reach of the same health, so many gone at once leave room for the few
   that need you.
+- **Stopped:** the machines the mycelium says were stopped on purpose,
+  such as a cloud machine stopped with its disks kept, named in one
+  quiet line after those out of reach, 24 at most and then how many
+  more, which leads to the map. Being stopped is nothing wrong, so they
+  have no section or pier; anything else worth a look on one, such as a
+  disk nearly full, is a look of its own, and the headline counts them
+  apart, last, in the worst health among them.
 - **Across them:** the mycelium, the network and the code, each with its
   mark, its name, what it says, what in it is worth a look, a link to
   its whole page and the command that says more. Then the builders the

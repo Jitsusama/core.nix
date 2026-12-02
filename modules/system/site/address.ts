@@ -2,7 +2,7 @@
 // the launcher and the map link to: the machine it names, and the row the
 // cursor lands on for it once the page is drawn.
 
-import { AWAY_MORE_ROW, AWAY_NAMED, MACHINES_DRAWN, MORE_ROW } from "./draw.ts";
+import { AWAY_MORE_ROW, AWAY_NAMED, MACHINES_DRAWN, MORE_ROW, STOPPED_ROW } from "./draw.ts";
 import { keyOf, type System, type Thing } from "./model.ts";
 
 /** A machine as a landing finds it: by its key, which its row is drawn under. */
@@ -81,10 +81,30 @@ function askedOf(hash: string): string | undefined {
   }
 }
 
+/** The machines drawn apart from those in reach: out of reach, each a row, and stopped, one row. */
+interface Apart {
+  readonly away?: readonly Keyed[];
+  readonly stopped?: readonly Keyed[];
+}
+
+/**
+ * Where an address naming `name`, a machine stopped on purpose, lands: the
+ * line naming them, which only counts those past the first it names.
+ */
+function stoppedLanding(name: string, named: boolean): Landing {
+  const how = named ? "named" : "counted";
+  return {
+    row: STOPPED_ROW,
+    note: SAYABLE.test(name)
+      ? `${name} is stopped on purpose, so it is only ${how} here; the map has it.`
+      : `That machine is stopped on purpose, so it is only ${how} here; the map has it.`,
+  };
+}
+
 /**
  * Where the cursor lands for `name`, among `machines` in reach in the order
- * they are drawn, or `away`, those out of reach, each a row of its own, as
- * the `records` that may name it stand. The name is the node's own, as the
+ * they are drawn, or those drawn `apart`, as the `records` that may name
+ * it stand. The name is the node's own, as the
  * map and the launcher link by, so it finds the machine by its key: one
  * shown alike, by the same plain name or unnamed, is never taken for it.
  * Failing that, the name is taken as a key past its kind, as the home of
@@ -94,11 +114,16 @@ function landingOf(
   machines: readonly Keyed[],
   name: string,
   records: Records,
-  away: readonly Keyed[] = [],
+  { away = [], stopped = [] }: Apart = {},
 ): Landing {
   const keys = [keyOf("machine", name), `machine:${name}`];
-  const known = (each: string) => [...away, ...machines].some((thing) => thing.key === each);
+  const known = (each: string) =>
+    [...away, ...stopped, ...machines].some((thing) => thing.key === each);
   const key = keys.find(known) ?? keyOf("machine", name);
+  const halted = stopped.findIndex((thing) => thing.key === key);
+  if (halted >= 0) {
+    return stoppedLanding(name, halted < AWAY_NAMED);
+  }
   const gone = away.findIndex((thing) => thing.key === key);
   if (gone >= AWAY_NAMED) {
     return {
