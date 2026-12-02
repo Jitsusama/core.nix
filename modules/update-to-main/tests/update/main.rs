@@ -6648,10 +6648,17 @@ fn a_commits_own_kept_pieces_go_to_its_own_kept_builders() {
     let mut world = World::new();
     world.config.output = "machines.m.config.system.build.toplevel".to_owned();
     world.config.elsewhere = true;
+    // A builders file that isn't there plans by the installed settings, so
+    // the commit's kept builders name one that is.
+    let kept = world.root.join("its-kept");
+    fs::write(&kept, "ssh://its-kept\n").unwrap();
+    let kept = kept.display();
     fs::write(
         world.root.join("plan"),
-        "{\"elsewhere\": true, \"builders\": null, \"kept\": {\"names\": [\"secret*\"], \
-         \"builders\": \"@/etc/its-kept\"}, \"here\": null, \"batches\": null}",
+        format!(
+            "{{\"elsewhere\": true, \"builders\": null, \"kept\": {{\"names\": [\"secret*\"], \
+             \"builders\": \"@{kept}\"}}, \"here\": null, \"batches\": null}}"
+        ),
     )
     .unwrap();
     let head = world.signed("one");
@@ -6661,7 +6668,7 @@ fn a_commits_own_kept_pieces_go_to_its_own_kept_builders() {
     let sent: Vec<&str> = away.lines().collect();
     assert!(
         sent.first()
-            .is_some_and(|first| first.contains("--builders @/etc/its-kept")
+            .is_some_and(|first| first.contains(&format!("--builders @{kept}"))
                 && first.contains("/nix/store/t-secret-tool.drv^*")),
         "the commit's kept pieces didn't go to its own kept builders: {away}"
     );
@@ -6707,6 +6714,23 @@ fn a_commit_naming_builders_in_a_store_file_not_built_yet_is_built_where_the_ins
     assert!(
         away.contains("--builders ssh://installed") && !away.contains("not-built"),
         "a commit's unbuilt builders file wasn't passed over for the installed builders: {away}"
+    );
+}
+
+#[test]
+fn a_commit_naming_builders_in_a_run_file_not_written_yet_is_built_where_the_installed_ones_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    plans_elsewhere(&world, "@/run/00000000-builders-not-written");
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed") && !away.contains("not-written"),
+        "a commit's builders file the installed system doesn't write wasn't passed over: {away}"
     );
 }
 

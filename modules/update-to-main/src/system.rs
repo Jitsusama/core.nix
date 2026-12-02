@@ -86,9 +86,11 @@ pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<Pa
 /// by the system it replaced. A commit from before them, a flake whose output
 /// names no machine's config, or settings that don't read leave the build
 /// planned by the installed ones, said on the journal, as do builders
-/// naming a file in the store the commit hasn't built yet, when it builds
-/// elsewhere (`unbuilt`). A builders setting naming a file elsewhere still
-/// reads the installed file. An update stopped while the settings are read
+/// naming a file that isn't here, when it builds elsewhere (`missing`):
+/// one in the store the commit hasn't built yet, or one in /run or /etc
+/// the installed system doesn't write, which nix would read as no
+/// builders. A builders file that's here is read as the installed system
+/// left it. An update stopped while the settings are read
 /// says so rather than that they didn't read, and stops at its next command.
 fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     let Some(attribute) = plan_attribute(flake) else {
@@ -104,10 +106,10 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
                 .map_err(|error| Failure::new(format!("the commit's build settings: {error}")))
         });
     let took = started.elapsed().as_secs();
-    if let Some(file) = read.as_ref().ok().and_then(unbuilt) {
+    if let Some(file) = read.as_ref().ok().and_then(missing) {
         eprintln!(
             "planning by the installed build settings, as the commit's builders name {file}, \
-             which isn't built here yet"
+             which isn't here yet"
         );
         return installed.clone();
     }
@@ -135,12 +137,11 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     }
 }
 
-/// The first file in the store that `plan`'s builders, or its kept
-/// builders where it keeps a name, name and that isn't built here yet,
-/// when the plan builds elsewhere:
+/// The first file that `plan`'s builders, or its kept builders where it
+/// keeps a name, name and that isn't here, when the plan builds elsewhere:
 /// building here alone reads neither, so a commit turning elsewhere off
 /// is planned by its own settings whatever its builders name.
-fn unbuilt(plan: &Plan) -> Option<&str> {
+fn missing(plan: &Plan) -> Option<&str> {
     if !plan.elsewhere {
         return None;
     }
@@ -149,17 +150,18 @@ fn unbuilt(plan: &Plan) -> Option<&str> {
     [plan.builders.as_deref(), kept.flatten()]
         .into_iter()
         .flatten()
-        .find_map(unbuilt_file)
+        .find_map(missing_file)
 }
 
-/// The first file in the store a builders setting names, as an
-/// `@/nix/store/...` entry among those `;` or a new line part does, when it
-/// isn't there: nix would read a missing file as no builders.
-fn unbuilt_file(builders: &str) -> Option<&str> {
+/// The first file a builders setting names, as an `@/...` entry among
+/// those `;` or a new line part does, when it isn't there: nix would read
+/// a missing file as no builders, and a build that may only go elsewhere
+/// would then fail.
+fn missing_file(builders: &str) -> Option<&str> {
     builders
         .split([';', '\n'])
         .filter_map(|entry| entry.trim().strip_prefix('@'))
-        .find(|file| file.starts_with("/nix/store/") && !Path::new(file).exists())
+        .find(|file| file.starts_with('/') && !Path::new(file).exists())
 }
 
 /// The innermost of nix's `error:` lines in `failure` that says something
@@ -1714,30 +1716,40 @@ mod tests {
     }
 
     #[test]
-    fn builders_naming_a_store_file_not_built_yet_are_unbuilt() {
+    fn builders_naming_a_file_that_isnt_here_are_missing() {
+        let here = std::env::current_exe().expect("the test knows its own path");
+        let here = here.to_str().expect("the test's path is text");
         assert_eq!(
-            unbuilt_file("@/nix/store/00000000000000000000000000000000-not-built"),
-            Some("/nix/store/00000000000000000000000000000000-not-built")
+            missing_file("@/nix/store/00000000000000000000000000000000-not-built"),
+            Some("/nix/store/00000000000000000000000000000000-not-built"),
+            "a store file not built yet"
         );
         assert_eq!(
-            unbuilt_file("@/etc/kept-builders"),
+            missing_file("@/run/00000000-builders-not-written"),
+            Some("/run/00000000-builders-not-written"),
+            "a file in /run the installed system doesn't write"
+        );
+        assert_eq!(
+            missing_file(&format!("@{here}")),
             None,
-            "a file outside the store"
+            "a file that's here"
         );
         assert_eq!(
-            unbuilt_file("ssh://its-own"),
+            missing_file("ssh://its-own"),
             None,
             "builders written inline"
         );
         assert_eq!(
-            unbuilt_file("@/etc/kept; @/nix/store/00000000000000000000000000000000-not-built"),
+            missing_file(&format!(
+                "@{here}; @/nix/store/00000000000000000000000000000000-not-built"
+            )),
             Some("/nix/store/00000000000000000000000000000000-not-built"),
-            "a store file among other entries"
+            "a missing file among other entries"
         );
         assert_eq!(
-            unbuilt_file("ssh://its-own\n@/nix/store/00000000000000000000000000000000-not-built"),
+            missing_file("ssh://its-own\n@/nix/store/00000000000000000000000000000000-not-built"),
             Some("/nix/store/00000000000000000000000000000000-not-built"),
-            "a store file on a line of its own"
+            "a missing file on a line of its own"
         );
     }
 
@@ -1757,33 +1769,33 @@ mod tests {
     }
 
     #[test]
-    fn a_plan_naming_an_unbuilt_store_file_is_unbuilt_only_where_it_builds_elsewhere() {
+    fn a_plan_naming_a_missing_file_is_missing_only_where_it_builds_elsewhere() {
         let file = "/nix/store/00000000000000000000000000000000-not-built";
         let named = format!("@{file}");
         assert_eq!(
-            unbuilt(&a_plan(true, Some(&named), None)),
+            missing(&a_plan(true, Some(&named), None)),
             Some(file),
-            "the builders' store file wasn't seen"
+            "the builders' missing file wasn't seen"
         );
         assert_eq!(
-            unbuilt(&a_plan(true, None, Some(&named))),
+            missing(&a_plan(true, None, Some(&named))),
             Some(file),
-            "the kept builders' store file wasn't seen"
+            "the kept builders' missing file wasn't seen"
         );
         assert_eq!(
-            unbuilt(&a_plan(false, Some(&named), Some(&named))),
+            missing(&a_plan(false, Some(&named), Some(&named))),
             None,
             "a plan building here alone fell back over builders it never reads"
         );
         let mut keeps_none = a_plan(true, None, Some(&named));
         keeps_none.kept.names.clear();
         assert_eq!(
-            unbuilt(&keeps_none),
+            missing(&keeps_none),
             None,
             "kept builders with no name kept, so never read, held the plan back"
         );
         assert_eq!(
-            unbuilt(&a_plan(true, Some("ssh://its-own"), None)),
+            missing(&a_plan(true, Some("ssh://its-own"), None)),
             None,
             "builders written inline were taken for a file"
         );
