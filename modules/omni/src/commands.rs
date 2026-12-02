@@ -1,9 +1,10 @@
 //! omni's help, built from its table, and what a line the kit reads asks
-//! for. Each part lists its nouns, each noun its actions, and each
-//! action says the command it runs. A noun also answers alone under the
-//! whole, unlisted, since it's typed alone (docs/commands.md, One
-//! Command); a part sharing a noun's name lists that noun's actions
-//! beside its other nouns.
+//! for. The whole lists every part and every noun with the actions it
+//! takes, so all omni answers is read in one help; each part lists its
+//! nouns, each noun its actions, and each action says the command it
+//! runs. A noun also answers alone under the whole, since it's typed
+//! alone (docs/commands.md, One Command); a part sharing a noun's name
+//! lists that noun's actions beside its other nouns.
 
 use std::ffi::OsString;
 
@@ -40,9 +41,13 @@ pub fn help(table: &Table) -> Help {
             Exit::Unavailable,
             "the command it runs isn't on this machine",
         )
-        .passes("N the command's own code, since omni becomes it");
+        .passes("the command's own code, since omni becomes it");
+    // Every part, then each of its nouns with the actions it takes, so
+    // the whole of what omni answers is read in one help. The parts are
+    // listed here rather than by their own helps, which still answer.
     for part in &table.parts {
-        root = root.subcommand(part_help(part));
+        root = listing(root, part);
+        root = root.subcommand(part_help(part).unlisted());
     }
     for part in &table.parts {
         for noun in part.nouns.iter().filter(|noun| noun.name != part.name) {
@@ -66,6 +71,33 @@ pub fn help_for(table: &Table, args: &[OsString]) -> Help {
         help
     } else {
         help.words_unsaid()
+    }
+}
+
+/// `root` listing `part` and its nouns, each noun by what it takes: a part
+/// named as one of its nouns is listed by that noun's actions alone.
+fn listing(root: Help, part: &Part) -> Help {
+    let mut root = match part.noun(&part.name) {
+        Some(own) => root.command(&part.name, &takes(own)),
+        None => root.command(&part.name, &part.about),
+    };
+    for noun in part.nouns.iter().filter(|noun| noun.name != part.name) {
+        root = root.command(&noun.name, &takes(noun));
+    }
+    root
+}
+
+/// What a noun takes after it, as its listing says: its actions, or its
+/// program's own words where it runs one whole.
+fn takes(noun: &Noun) -> String {
+    match &noun.whole {
+        Some(whole) => format!("runs {}, given its own words", whole[0]),
+        None => noun
+            .actions
+            .iter()
+            .map(|action| action.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", "),
     }
 }
 
@@ -114,7 +146,7 @@ fn noun_help(noun: &Noun) -> Help {
                 Exit::Unavailable,
                 &format!("{program} isn't on this machine"),
             )
-            .passes(&format!("N {program}'s own code"));
+            .passes(&format!("{program}'s own code"));
     }
     for action in &noun.actions {
         help = help.subcommand(action_help(&noun.name, action));
@@ -142,7 +174,7 @@ fn action_help(noun: &str, action: &Action) -> Help {
             Exit::Unavailable,
             &format!("{program} isn't on this machine"),
         )
-        .passes(&format!("N {program}'s own code"))
+        .passes(&format!("{program}'s own code"))
 }
 
 /// What a noun typed alone does, as its help's example says it.
