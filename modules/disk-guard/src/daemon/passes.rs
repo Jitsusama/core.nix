@@ -135,6 +135,7 @@ fn keep_emptied(
     };
     let line = Line::Rest {
         at,
+        band: rest.band,
         path: watched.path.clone(),
         seconds: rest.seconds,
         ripens,

@@ -970,6 +970,13 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
         [(21_600.0, false), (21_600.0, false)],
         "the journal didn't say each emptied rest was six hours for want of anything ripe"
     );
+    assert!(
+        home.journal()
+            .iter()
+            .filter(|line| line["event"] == "rest")
+            .all(|line| line["band"] == "filling"),
+        "an emptied disk's rest didn't say the band it rests in"
+    );
 }
 
 /// Each emptied disk's rest `home`'s guard journalled, as how long it
@@ -1042,10 +1049,18 @@ fn a_filling_disk_left_with_nothing_rests_until_what_it_was_offered_ripens() {
     // 10,900 s, when the scratch is past its day.
     let mut guard = home.guard(home.config("100%", "100%"));
     let mut seen = Vec::new();
-    for at in [3600.0, 3670.0, 10_000.0, 10_900.0] {
+    let mut kept = None;
+    for (step, at) in [3600.0, 3670.0, 10_000.0, 10_900.0].into_iter().enumerate() {
         assert!(entry.exists(), "scratch went before its window, by {at} s");
         guard.step(&dated(begun, at), &CALM).unwrap();
         seen.push(passes(&home));
+        // Once the second pass rests the disk, and before the pass that
+        // takes the scratch ends the rest.
+        if step == 1 {
+            kept = home.memory()["emptied_for"]
+                .as_object()
+                .and_then(|lengths| lengths.values().next().and_then(serde_json::Value::as_f64));
+        }
     }
     assert_eq!(
         seen,
@@ -1059,6 +1074,11 @@ fn a_filling_disk_left_with_nothing_rests_until_what_it_was_offered_ripens() {
     assert!(
         matches!(rested.first(), Some(&(seconds, true)) if (7000.0..=7200.0).contains(&seconds)),
         "the journal didn't say the disk rested about two hours for its scratch: {rested:?}"
+    );
+    assert_eq!(
+        kept,
+        rested.first().map(|&(seconds, _)| seconds),
+        "the guard kept other than the rest's own length for a restart"
     );
 }
 
@@ -1264,6 +1284,20 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
     // On 27 November a switch restarted the guard minutes after a pass
     // found nothing left on a filling disk, and the new guard walked every
     // source again, reading 40 GB in ten minutes to find the same.
+    rests_for_what_is_left(false);
+}
+
+#[test]
+fn a_rest_kept_without_its_length_rests_for_what_is_left_too() {
+    // A guard from before the length was kept leaves only the rest's end,
+    // which the six hours an emptied disk rests at most still bound.
+    rests_for_what_is_left(true);
+}
+
+/// Has a second guard, started minutes into the rest a first gave an
+/// emptied disk, rest it for the six hours' remainder, after taking the
+/// rest's length out of what the first kept when `lengthless`.
+fn rests_for_what_is_left(lengthless: bool) {
     let home = Home::new();
     let passes = || {
         home.journal()
@@ -1273,6 +1307,18 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
     };
     let (_, at) = emptied_by_a_first_guard(&home);
     assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    let mut kept = home.memory();
+    assert_eq!(
+        kept["emptied_for"]
+            .as_object()
+            .map(|lengths| lengths.values().collect::<Vec<_>>()),
+        Some(vec![&serde_json::json!(21_600.0)]),
+        "the first guard didn't keep its six hours' rest as that long"
+    );
+    if lengthless {
+        kept.as_object_mut().unwrap().remove("emptied_for");
+        fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    }
     let mut next = home.guard(home.config("100%", "100%"));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
     // Read before the next guard passes, so only the rest it restored

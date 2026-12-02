@@ -640,6 +640,40 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
 }
 
 #[test]
+fn the_journal_says_how_long_an_emptied_disk_rests_and_for_what() {
+    // As the guard writes them: one waiting for what ripens, one resting
+    // the longest for want of it.
+    let machine = Machine::new();
+    let rest = |ago: f64, seconds: f64, ripens: bool| {
+        format!(
+            r#"{{"event":"rest","at":{},"band":"filling","path":"/","seconds":{seconds},"ripens":{ripens}}}"#,
+            wall() - ago
+        )
+    };
+    let lines = format!(
+        "{}\n{}\n",
+        rest(120.0, 7200.0, true),
+        rest(60.0, 21_600.0, false)
+    );
+    fs::write(machine.env.state.join("journal.jsonl"), lines).unwrap();
+    let (code, out, _) = machine.run("journal");
+    assert_eq!(code, 0, "{out}");
+    let rows: Vec<&str> = out.lines().filter(|row| row.contains("rested")).collect();
+    let says = |row: Option<&&str>, kind: &str, seconds: f64| {
+        row.is_some_and(|row| {
+            row.contains("filling")
+                && row.contains(kind)
+                && row.ends_with(&format!("/ for {}", disk_guard::words::span(seconds)))
+                && !row.contains('?')
+        })
+    };
+    assert!(
+        says(rows.first(), "ripening", 7200.0) && says(rows.get(1), "nothing ripe", 21_600.0),
+        "each rest should say its band, what it waits for, its disk and how long: {out}"
+    );
+}
+
+#[test]
 fn the_journal_says_how_many_replaced_builds_a_pass_swept_from_a_target() {
     let machine = Machine::new();
     let replaced = format!(

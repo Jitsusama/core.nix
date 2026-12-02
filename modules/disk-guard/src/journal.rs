@@ -87,9 +87,12 @@ pub enum Line {
     /// running, and how long it rests before it's surveyed again: until
     /// enough of what it was offered ripens when `ripens`, or the longest
     /// it rests when too little ever would. Without it a rest that holds
-    /// off a filling disk for hours says nothing of itself.
+    /// off a filling disk for hours says nothing of itself. Its band is
+    /// the pass's, as a pass line's is, so the journal reads it as of that
+    /// disk rather than as a line missing one.
     Rest {
         at: f64,
+        band: Band,
         path: PathBuf,
         seconds: f64,
         ripens: bool,
@@ -164,11 +167,12 @@ impl Line {
             }
             Line::Rest {
                 at,
+                band,
                 path,
                 seconds,
                 ripens,
             } => json!({
-                "event": "rest", "at": at, "path": path, "seconds": seconds,
+                "event": "rest", "at": at, "band": band, "path": path, "seconds": seconds,
                 "ripens": ripens,
             }),
             Line::Replaced {
