@@ -1990,7 +1990,11 @@ fn main() -> ExitCode {
             // table's `failed`, or 64, its `usage`, where the words asked
             // what can't be done. Each line is escaped, since the error
             // often quotes a far node's answer.
-            let mark = if Environment::here().journal { "<3>" } else { "" };
+            let mark = if Environment::here().journal {
+                "<3>"
+            } else {
+                ""
+            };
             mycelium::lines::tell_each(&format!("mycelium: {error}"), mark);
             let exit = if is_asked_wrongly(&error) {
                 Exit::Usage
