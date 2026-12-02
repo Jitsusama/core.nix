@@ -1,6 +1,8 @@
-//! The system's screen: a line for each part, then one for each machine,
-//! each wearing its health as a mark and a word, then where each surface
-//! goes deeper. What a line says is the point of it, so in a terminal it
+//! The system's screens. Bare, it is a line for each part and where to go
+//! further, short enough to read at a glance: a realm of dozens of cloud
+//! machines once drew 200 lines there. `system machines` adds a line for
+//! each machine, each wearing its health as a mark and a word, then where
+//! each surface goes deeper. What a line says is the point of it, so in a terminal it
 //! wraps under itself rather than giving way. Every line that starts a
 //! record names it, as docs/commands.md asks, so `system | grep network`
 //! reads alone, and into a pipe each record is one line. A thing with a home
@@ -75,14 +77,29 @@ fn records(records: &[Record], pen: &Pen, room: Room) -> Vec<String> {
         .collect()
 }
 
-/// The whole system, laid out for the room.
+/// The system at a glance: a line for each part, which counts its things
+/// and names only those worth a look, then where to read further.
 pub fn system(system: &System, pen: &Pen, room: Room) -> String {
-    let head = vec![format!(
+    let further = format!("every machine: system machines{ITEMS}one whole: system machine NAME");
+    layout::joined(vec![
+        head(system, pen),
+        records(&parts(system), pen, room),
+        vec![pen.role("muted", &layout::hung(&further, 0, room))],
+    ])
+}
+
+/// The screen's first line: what it is and where it was read.
+fn head(system: &System, pen: &Pen) -> Vec<String> {
+    vec![format!(
         "{}{}",
         pen.title("system"),
         pen.role("muted", &format!("{ITEMS}read on {}", system.machine))
-    )];
-    let parts: Vec<Record> = system
+    )]
+}
+
+/// A line for each part, its name a link to its home on the local sites.
+fn parts(system: &System) -> Vec<Record> {
+    system
         .parts
         .iter()
         .map(|part| {
@@ -93,7 +110,12 @@ pub fn system(system: &System, pen: &Pen, room: Room) -> String {
                 Some(format!("{SITES}{}", part.deeper.site)),
             )
         })
-        .collect();
+        .collect()
+}
+
+/// The whole system, laid out for the room: each part, each machine with
+/// its ties under it, and where each surface goes deeper.
+pub fn every(system: &System, pen: &Pen, room: Room) -> String {
     let machines: Vec<Record> = machines(system)
         .flat_map(|thing| {
             let line = (
@@ -118,8 +140,8 @@ pub fn system(system: &System, pen: &Pen, room: Room) -> String {
         })
         .collect();
     layout::joined(vec![
-        head,
-        records(&parts, pen, room),
+        head(system, pen),
+        records(&parts(system), pen, room),
         records(&machines, pen, room),
         layout::table_in(
             &[
@@ -315,7 +337,7 @@ mod tests {
 
     #[test]
     fn every_record_into_a_pipe_is_one_line_naming_it() {
-        let said = system(&whole(), &Pen::plain(), Room::Unbounded);
+        let said = every(&whole(), &Pen::plain(), Room::Unbounded);
         let lines: Vec<&str> = said.lines().collect();
         assert_eq!(lines[0], "system · read on laptop");
         assert!(
@@ -341,6 +363,25 @@ mod tests {
         );
     }
 
+    #[test]
+    fn bare_it_is_a_line_a_part_and_where_to_read_further() {
+        let said = system(&whole(), &Pen::plain(), Room::Unbounded);
+        let lines: Vec<&str> = said.lines().collect();
+        assert_eq!(
+            lines,
+            [
+                "system · read on laptop",
+                "",
+                "! machines  watch     laptop is short of memory and processor, has a filling \
+                 disk, 248 GB free, runs 70 busy and 20 idle sessions",
+                "  network   not read  net isn't on this machine",
+                "",
+                "every machine: system machines · one whole: system machine NAME",
+            ],
+            "no machine's own line and no table of where to go deeper: {said}"
+        );
+    }
+
     /// A line's words, its spacing aside.
     fn words(line: &str) -> String {
         line.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -348,7 +389,7 @@ mod tests {
 
     #[test]
     fn each_machine_says_its_three_ties_each_on_a_line_naming_it() {
-        let said = system(&whole(), &Pen::plain(), Room::Unbounded);
+        let said = every(&whole(), &Pen::plain(), Room::Unbounded);
         let lines: Vec<String> = said.lines().map(words).collect();
         let at = lines
             .iter()
@@ -365,7 +406,7 @@ mod tests {
         );
         let mut bare = whole();
         bare.parts[0].things[0].ties = serde_json::Value::Null;
-        let said = system(&bare, &Pen::plain(), Room::Unbounded);
+        let said = every(&bare, &Pen::plain(), Room::Unbounded);
         assert!(
             !said.contains("laptop cells"),
             "a machine with no ties says none: {said}"
@@ -463,7 +504,7 @@ mod tests {
             !first.contains("out of reach") && first.contains("repos couldn't be had"),
             "the name given twice draws the first, this machine: {first}"
         );
-        let whole = super::system(&system, &Pen::plain(), Room::Unbounded);
+        let whole = every(&system, &Pen::plain(), Room::Unbounded);
         assert_eq!(
             whole.matches("not read from here").count(),
             1,
@@ -513,7 +554,7 @@ mod tests {
 
     #[test]
     fn a_thing_with_a_home_links_to_it_where_links_are_drawn() {
-        let said = system(&whole(), &Pen::new(Ink::sixteen(), None), Room::Unbounded);
+        let said = every(&whole(), &Pen::new(Ink::sixteen(), None), Room::Unbounded);
         assert!(
             said.contains("\u{1b}]8;;http://sites.localhost:8484/mycelium/#machine=laptop\u{1b}\\"),
             "the machine links to its home: {said:?}"
@@ -532,10 +573,11 @@ mod tests {
     #[test]
     fn every_line_fits_a_narrow_terminal() {
         for cells in [40, 60, 80, 120] {
-            let said = system(&whole(), &Pen::plain(), Room::Cells(cells));
+            let short = system(&whole(), &Pen::plain(), Room::Cells(cells));
+            let said = every(&whole(), &Pen::plain(), Room::Cells(cells));
             let one = machine(&whole(), "laptop", &Pen::plain(), Room::Cells(cells), NOW)
                 .expect("the laptop is listed");
-            for line in said.lines().chain(one.lines()) {
+            for line in short.lines().chain(said.lines()).chain(one.lines()) {
                 assert!(
                     layout::width(line) <= cells,
                     "{line:?} is wider than {cells} cells"

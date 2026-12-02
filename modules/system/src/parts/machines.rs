@@ -30,6 +30,12 @@ const BACKUP_FAILING: u64 = 6 * 3_600;
 /// before it's taken as a time this clock can't count from: a clock's
 /// small step back is no fault.
 const BACKUP_AHEAD: i64 = 60;
+/// The most machines out of reach the part's line names; past it, it
+/// counts the rest, as a realm of dozens once filled a screen with them.
+const AWAY_NAMED: usize = 2;
+/// The side word for a machine out of reach, which the page folds by and
+/// the part's line counts by.
+const OUT_OF_REACH: &str = "out of reach";
 /// An hour, in seconds, the unit a late backup is said in.
 const HOUR: u64 = 3_600;
 /// Where a late backup's run says why, where its runs are user services.
@@ -127,6 +133,11 @@ pub fn machines(
         return unknown("the node knows of no machine");
     }
     let sessions = health.as_ref().ok().and_then(|said| said.get("sessions"));
+    let stopped: Vec<String> = list
+        .iter()
+        .filter(|said| stands_stopped(said))
+        .map(plain_name)
+        .collect();
     // The node says this machine first, whose own parts are parts here.
     let mut read: Vec<(Thing, Vec<String>)> = list
         .iter()
@@ -162,22 +173,7 @@ pub fn machines(
         .map(|thing| thing.health)
         .max()
         .unwrap_or(Health::Good);
-    let says = match things
-        .iter()
-        .filter(|thing| thing.health > Health::Good)
-        .count()
-    {
-        0 => format!(
-            "{} ready",
-            count(machine_count as u64, "machine", "machines")
-        ),
-        _ => things
-            .iter()
-            .filter(|thing| thing.health > Health::Good)
-            .map(|thing| format!("{} {}", named(thing), thing.says))
-            .collect::<Vec<_>>()
-            .join("; "),
-    };
+    let says = part_said(&things, &stopped, machine_count);
     let holds = match builder_count {
         0 => count(machine_count as u64, "machine", "machines"),
         _ => format!(
@@ -195,6 +191,75 @@ pub fn machines(
         things,
         deeper,
     }
+}
+
+/// The part's line: what is worth a look first, each thing named with
+/// what it says, a few at most; then the machines out of reach, counted
+/// with a few named, since a realm of stopped and lost cloud machines
+/// once named dozens; then how many machines there are and how the rest
+/// stand. A machine stopped on purpose is counted, never named.
+fn part_said(things: &[Thing], stopped: &[String], machines: usize) -> String {
+    let away = |thing: &&Thing| {
+        thing.kind == "machine" && thing.looks.iter().any(|look| look.side == OUT_OF_REACH)
+    };
+    let worth: Vec<String> = things
+        .iter()
+        .filter(|thing| thing.health > Health::Good && !away(thing))
+        .map(|thing| format!("{} {}", named(thing), thing.says))
+        .collect();
+    let mut clauses = cut(worth, SAID_ITEMS, "worth a look");
+    let gone: Vec<String> = things.iter().filter(away).map(named).collect();
+    if !gone.is_empty() {
+        let how_many = count(gone.len() as u64, "machine", "machines");
+        let names: Vec<&str> = gone.iter().map(String::as_str).collect();
+        let listed = match names.len() {
+            all if all <= AWAY_NAMED => and(&names),
+            all => format!(
+                "{} and {} more",
+                names[..AWAY_NAMED].join(", "),
+                grouped((all - AWAY_NAMED) as u64)
+            ),
+        };
+        clauses.push(format!("{how_many} {OUT_OF_REACH}: {listed}"));
+    }
+    let machine_things = things.iter().filter(|thing| thing.kind == "machine");
+    let ready = machine_things
+        .filter(|thing| thing.health == Health::Good && !stopped.contains(&thing.name))
+        .count();
+    let total = count(machines as u64, "machine", "machines");
+    clauses.push(match (ready, stopped.len()) {
+        (ready, 0) if ready == machines => format!("{total} ready"),
+        (0, 0) => total,
+        (ready, 0) => format!("{total}, {} ready", grouped(ready as u64)),
+        (0, stopped) => format!("{total}, {} stopped", grouped(stopped as u64)),
+        (ready, stopped) => format!(
+            "{total}: {} ready, {} stopped",
+            grouped(ready as u64),
+            grouped(stopped as u64)
+        ),
+    });
+    clauses.join("; ")
+}
+
+/// The most things worth a look the part's line names before it counts
+/// the rest, as its side does.
+const SAID_ITEMS: usize = 3;
+
+/// The first `most` of `items`, then how many more, if any, with what
+/// they are after the count ("and 4 more worth a look").
+fn cut(mut items: Vec<String>, most: usize, what: &str) -> Vec<String> {
+    if items.len() > most {
+        let more = items.len() - most;
+        items.truncate(most);
+        items.push(format!("and {} more {what}", grouped(more as u64)));
+    }
+    items
+}
+
+/// Whether the node says a machine is stopped, as a cloud machine someone
+/// stopped is: there on purpose, its disks kept, and no look's worth.
+fn stands_stopped(said: &Value) -> bool {
+    said.get("state").and_then(Value::as_str) == Some("stopped")
 }
 
 /// A machine's name as the node wrote it, which its sessions are keyed by;
@@ -315,11 +380,14 @@ fn machine(
 /// record says what it is, but not whether a guard runs on it.
 fn looked(said: &Value, own: Option<&Value>, backup: Option<Backup>) -> Said {
     let mut words = Said::default();
+    if stands_stopped(said) {
+        words.say("is stopped".to_owned());
+    }
     if said.get("state").and_then(Value::as_str) == Some("unreachable") {
         words.look(
             Health::Bad,
-            "is out of reach".to_owned(),
-            "out of reach".to_owned(),
+            format!("is {OUT_OF_REACH}"),
+            OUT_OF_REACH.to_owned(),
             "What runs there can't be read or steered from here until a link reaches it again.",
         );
     }
@@ -895,6 +963,69 @@ mod tests {
     }
 
     #[test]
+    fn a_stopped_machine_is_counted_apart_and_wants_no_look() {
+        let stopped = |name: &str| json!({"name": name, "state": "stopped"});
+        let part = machines(
+            &Ok(realm(&[
+                laptop(&[], "healthy"),
+                stopped("kite"),
+                stopped("wren"),
+            ])),
+            &Ok(said_health()),
+            None,
+            None,
+        );
+        assert_eq!(
+            part.health,
+            Health::Good,
+            "a machine stopped on purpose is fine"
+        );
+        assert_eq!(part.says, "3 machines: 1 ready, 2 stopped");
+        assert_eq!(part.side, NO_LOOK);
+        let kite = part.things.iter().find(|thing| thing.name == "kite");
+        assert_eq!(
+            kite.map(|kite| (kite.health, kite.says.as_str())),
+            Some((Health::Good, "is stopped")),
+            "its own line says it's stopped rather than ready"
+        );
+    }
+
+    #[test]
+    fn machines_out_of_reach_are_counted_with_two_named() {
+        let away = |name: &str| json!({"name": name, "state": "unreachable"});
+        let mut many: Vec<Value> = ["a", "b", "c", "d", "e"].into_iter().map(away).collect();
+        many.push(json!({"name": "kite", "state": "stopped"}));
+        let mut low = laptop(&[], "healthy");
+        low["power"] = json!({"on_battery": true, "charge": 12});
+        many.insert(0, low);
+        let part = machines(&Ok(realm(&many)), &Err(String::new()), None, None);
+        assert_eq!(part.health, Health::Bad);
+        assert_eq!(
+            part.says,
+            "laptop is on battery at 12%; 5 machines out of reach: a, b and 3 more; \
+             7 machines, 1 stopped",
+            "what's worth a look leads, the lost are counted with a few named, and the \
+             stopped only counted"
+        );
+    }
+
+    #[test]
+    fn many_machines_worth_a_look_are_said_a_few_at_a_time() {
+        let full = |name: &str| {
+            let mut full = laptop(&[], "nearly-full");
+            full["name"] = json!(name);
+            full
+        };
+        let many: Vec<Value> = ["a", "b", "c", "d"].into_iter().map(full).collect();
+        let part = machines(&Ok(realm(&many)), &Err(String::new()), None, None);
+        assert_eq!(
+            part.says,
+            "a has a nearly full disk, 279 GB free; b has a nearly full disk, 279 GB free; \
+             c has a nearly full disk, 279 GB free; and 1 more worth a look; 4 machines"
+        );
+    }
+
+    #[test]
     fn machines_all_well_are_counted() {
         let part = machines(
             &Ok(realm(&[laptop(&[], "healthy")])),
@@ -1303,7 +1434,7 @@ mod tests {
             "a builder's side says it is one, since it often bears a machine's name"
         );
         assert_eq!(
-            part.says, "builder gull isn't answering",
+            part.says, "builder gull isn't answering; 1 machine ready",
             "a builder's line says it is one, since it often bears a machine's name"
         );
         assert_eq!(part.holds.as_deref(), Some("1 machine and 2 builders"));
