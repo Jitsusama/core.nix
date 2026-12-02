@@ -3942,7 +3942,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 Readiness::Ready => {
                     serde_json::json!({"name": machine.name, "state": "answering"})
                 }
-                Readiness::Unreachable => serde_json::json!({
+                Readiness::Unreachable | Readiness::Stopped => serde_json::json!({
                     "name": machine.name,
                     "state": "refused",
                     // Why its last link was refused, as for another version,
@@ -15543,9 +15543,10 @@ mod tests {
     }
 
     // A machine stopped on purpose read as out of reach, so the day's
-    // read said it was unreachable and its sessions stood as they were.
+    // read said it was unreachable and its sessions stood as they were;
+    // made to leave, it went from the machines a person reads.
     #[tokio::test(start_paused = true)]
-    async fn a_given_machine_said_stopped_leaves_the_realm_till_named_afresh() {
+    async fn a_given_machine_said_stopped_reads_stopped_till_named_afresh() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (dialled, mut dials) = mpsc::unbounded_channel();
         let membership = Realm {
@@ -15563,13 +15564,12 @@ mod tests {
         wren.declared = Some(crate::declared::Declared::default());
         wren.state = Readiness::Ready;
         store.put_machine(&wren).expect("wren is kept");
-        let leaves = |store: &Memory| {
+        let kept = |store: &Memory| {
             store
                 .machines()
                 .into_iter()
                 .find(|one| one.name == "wren")
-                .and_then(|one| one.declared)
-                .and_then(|one| one.leaves_at)
+                .expect("wren stays among the machines")
         };
         let (naming, named) = link::discovery::naming(1);
         let keeping = tokio::spawn(keep_linked(
@@ -15586,16 +15586,27 @@ mod tests {
 
         dials.recv().await.expect("the link is dialled");
         tokio::time::timeout(PATIENCE, async {
-            while leaves(&store).is_none() {
+            while kept(&store).state != Readiness::Stopped {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         })
         .await
-        .expect("a machine said stopped leaves the realm");
+        .expect("a machine said stopped reads stopped");
+        let said = kept(&store);
+        assert_eq!(
+            said.stopped.map(|stopped| stopped.by),
+            Some("wren is TERMINATED".to_owned()),
+            "on its way in's word, without the mark that told it"
+        );
+        assert_eq!(
+            said.declared.and_then(|one| one.leaves_at),
+            None,
+            "rather than leaving the realm"
+        );
         assert_eq!(
             store.presences().len(),
             0,
-            "and the sessions it carried here go with it"
+            "and the sessions it carried here are let go"
         );
         // A mark of the node's would hold it left past its next link,
         // which puts its record as it describes itself.
@@ -16695,6 +16706,37 @@ esac
             file: Some(socket.with_file_name("ended.json")),
             ..quests_of(socket)
         }
+    }
+
+    // A machine stopped on purpose was said refused, which the day's read
+    // takes for one broken, and told Joel it was unreachable.
+    #[tokio::test]
+    async fn a_machine_said_stopped_is_no_source_refused() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let mut wren = fenced("wren", &["remote"]);
+        wren.state = Readiness::Stopped;
+        wren.stopped = Some(crate::facts::Stopped {
+            since: 1_796_180_000,
+            by: "wren is TERMINATED".to_owned(),
+        });
+        store.put_machine(&wren).expect("wren is kept");
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let (mut client, _) = Speaking::hello(&socket).await;
+        client.ask(json!({"id": 2, "ask": "health"})).await;
+        let health = client.next().await;
+        let wrens: Vec<&serde_json::Value> = health["sources"]
+            .as_array()
+            .expect("its sources")
+            .iter()
+            .filter(|source| source["name"] == "wren")
+            .collect();
+        assert_eq!(
+            wrens,
+            [&json!({"name": "wren", "state": "stopped", "why": "wren is TERMINATED"})],
+            "a start leaves it stopped, and says so in its way in's words: {health}"
+        );
     }
 
     #[tokio::test]
@@ -39009,6 +39051,11 @@ esac
             ..bare("/nowhere/steer".into(), None)
         };
         let store = Memory::default();
+        // As a node started again finds it, linked before it was stopped.
+        let mut osprey = fenced("osprey", &["remote"]);
+        osprey.declared = Some(crate::declared::Declared::default());
+        osprey.state = Readiness::Ready;
+        store.put_machine(&osprey).expect("osprey is kept");
         let (shared, _) = Shared::of(
             store.clone(),
             (membership.hello(), "/nowhere/node".into()),
@@ -39061,10 +39108,21 @@ esac
             Admits::All,
             "nothing is held to a machine that is stopped"
         );
-        assert!(
-            store.left_at("osprey").is_some(),
-            "and it has left the realm"
+        let osprey = store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "osprey")
+            .expect("osprey stays among the machines");
+        assert_eq!(
+            (osprey.state, osprey.stopped.map(|stopped| stopped.by)),
+            (
+                Readiness::Stopped,
+                Some("osprey-place is TERMINATED".to_owned())
+            ),
+            "it reads stopped, in its provider's words, rather than gone"
         );
+        // Marked left, it would stay left once started and dialled again.
+        assert_eq!(store.left_at("osprey"), None, "with no mark of the node's");
     }
 
     #[tokio::test]

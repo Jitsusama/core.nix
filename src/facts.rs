@@ -196,6 +196,12 @@ pub struct Machine {
     /// unset.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub worker: bool,
+    /// Since when, and on whose word, it is stopped, where it reads
+    /// [`Readiness::Stopped`]. Set by the node whose way in to it said
+    /// so, never taken from what the machine says, since a machine that
+    /// answers isn't stopped; its next link clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<Stopped>,
     /// Whether a link has spoken of it since the node answering started,
     /// one that node keeps or one another machine dialled: let in with it,
     /// or standing linked with it, this run ([`crate::store::last_linked`]).
@@ -380,8 +386,8 @@ impl Sources {
 }
 
 /// Whether a machine takes work. A node answering for itself is ready,
-/// and so is another machine while a link carries what it says; states
-/// for a machine asleep or taken back come later.
+/// and so is another machine while a link carries what it says; a state
+/// for a machine taken back comes later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Readiness {
@@ -389,6 +395,20 @@ pub enum Readiness {
     Ready,
     /// No link reaches it now, so what it says is as of when one last did.
     Unreachable,
+    /// Its way in said it is stopped, on purpose, as a cloud machine
+    /// someone stopped is: no link reaches it, as for one out of reach,
+    /// but nothing is wrong, so it is never read as lost. Its machine's
+    /// [`Machine::stopped`] says since when and what said so.
+    Stopped,
+}
+
+/// Since when, and on whose word, a machine reads [`Readiness::Stopped`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stopped {
+    /// When it was said stopped, in whole seconds since the epoch.
+    pub since: i64,
+    /// What its way in said, as its provider's own words.
+    pub by: String,
 }
 
 /// A machine's processor.
@@ -590,6 +610,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         health: None,
         kit: None,
         worker: false,
+        // Only the node whose way in said so says it.
+        stopped: None,
         // Only a node's answer for its links says it.
         heard: Heard::Unheard,
         held_for: HeldFor::AsBooked,

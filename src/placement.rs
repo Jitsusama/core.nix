@@ -3538,6 +3538,25 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn work_never_goes_to_a_machine_said_stopped() {
+        let mut tern = machine("tern", "linux", 12, &["home"]);
+        tern.state = Readiness::Stopped;
+        let realm = [tern];
+        let work = needing(Vec::new());
+        let Placement::Refused { misses } = place(&work, &realm) else {
+            panic!("work isn't placed on a stopped machine")
+        };
+        assert_eq!(
+            misses,
+            [Miss {
+                machine: "tern".to_owned(),
+                because: vec![Because::Unreachable],
+            }],
+            "no link reaches a stopped machine, as none reaches one out of reach"
+        );
+    }
+
+    #[test]
     fn work_never_goes_to_a_machine_that_leaves_before_it_ends() {
         let now = now();
         let mut sandbox = machine("sandbox", "linux", 30, &[]);

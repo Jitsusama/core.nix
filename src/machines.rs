@@ -297,7 +297,7 @@ fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
 fn state(state: Readiness) -> &'static str {
     match state {
         Readiness::Ready => "ready",
-        Readiness::Unreachable => "unreachable",
+        Readiness::Unreachable | Readiness::Stopped => "unreachable",
     }
 }
 
@@ -490,6 +490,18 @@ mod tests {
              builder  state    jobs     systems\n\
              skiff    unknown  4, lent  x86_64-linux, aarch64-linux\n\
              skiff: it is reached through a jump host\n"
+        );
+    }
+
+    #[test]
+    fn a_machine_said_stopped_reads_stopped_rather_than_out_of_reach() {
+        let mut stopped = osprey();
+        stopped.state = Readiness::Stopped;
+        let drawn = table(&[stopped], &[], &look(120));
+        let row = drawn.lines().nth(1).unwrap_or_default();
+        assert!(
+            row.starts_with("osprey   stopped "),
+            "its row says it is stopped: {drawn}"
         );
     }
 

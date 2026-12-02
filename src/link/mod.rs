@@ -11511,6 +11511,12 @@ mod tests {
             let mut tern = tern_undeclared();
             tern.worker = says_it_is;
             tern.held_for = facts::HeldFor::Agents;
+            // A machine that answers isn't stopped, whatever it says.
+            tern.state = facts::Readiness::Stopped;
+            tern.stopped = Some(facts::Stopped {
+                since: 1,
+                by: "TERMINATED".to_owned(),
+            });
             says(
                 &mut far_writing,
                 &[
@@ -11535,9 +11541,20 @@ mod tests {
                 .into_iter()
                 .find(|machine| machine.name == "tern");
             assert_eq!(
-                kept.map(|machine| (machine.worker, machine.held_for)),
-                Some((worker, facts::HeldFor::AsBooked)),
-                "tern said it was a worker: {says_it_is}, and a room, but the link's word is kept"
+                kept.map(|machine| (
+                    machine.worker,
+                    machine.held_for,
+                    machine.state,
+                    machine.stopped
+                )),
+                Some((
+                    worker,
+                    facts::HeldFor::AsBooked,
+                    facts::Readiness::Ready,
+                    None
+                )),
+                "tern said it was a worker: {says_it_is}, a room and stopped, but the link's \
+                 word is kept"
             );
         }
     }

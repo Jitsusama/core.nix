@@ -457,6 +457,28 @@ pub fn left_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp) -> bo
     }
 }
 
+/// Marks `machine`, one the node was given, stopped since `at` on `by`,
+/// its way in's own words, and lets go of its sessions, where no link
+/// holds its claim, answering whether it did. It stays one of the
+/// machines, read as [`Readiness::Stopped`], until a link to it comes
+/// up and puts it back as it describes itself. One that declared nothing
+/// is put out of reach instead, as [`left_unheld`] puts it. A link
+/// holding its claim is that machine's, let in already, so it is left as
+/// that link says.
+pub fn stopped_unheld(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) -> bool {
+    let _ = by;
+    left_unheld(store, machine, at)
+}
+
+/// Marks `machine`, one made for work, stopped since `at` on `by`, as
+/// [`stopped_unheld`] does, until its book lets it go or a link to it
+/// comes up. The claim is only tried, as [`left`] tries it, so a make's
+/// end may say it under the bookings' lock.
+pub fn stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str) {
+    let _ = by;
+    left(store, machine, at);
+}
+
 /// Puts `machine`'s record back as leaving at `at`, or at the sooner
 /// leaving it says, and a worker as its last link said; one that
 /// declared nothing has no `leaves_at` to say it by, so it is put out

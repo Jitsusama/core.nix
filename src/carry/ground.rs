@@ -699,6 +699,12 @@ mod tests {
             Err("tern is out of reach, so nothing is carried there now".to_owned()),
             "a machine no link reaches now"
         );
+        let stopped = tern(Some(strict(doors(&[], &[], &[]))), Readiness::Stopped);
+        assert_eq!(
+            firm(Some(Kind::Strict), Some(&here()), "tern", Some(&stopped)),
+            Err("tern is stopped, so nothing is carried there now".to_owned()),
+            "a machine said stopped, said as stopped rather than lost"
+        );
     }
 
     #[test]
