@@ -756,29 +756,50 @@ const ERRORS_SAID: usize = 1000;
 /// control characters escaped, its newlines among them, so it can't pass
 /// as the node's own words or break the log's one line, then cut to
 /// `most` characters, so it can't swamp the log. Escaped before it is
-/// cut, so the cut counts what the log is given; a cut through an
-/// escape leaves part of it, never the character it stood for.
+/// cut, so the cut counts what the log is given, and cut between whole
+/// escapes, so a character whose escape the cut would split is left out
+/// whole rather than leaving part of it, which could read as another.
 fn escaped_and_cut(text: &str, most: usize) -> String {
-    let escaped = crate::declared::controls_escaped(text);
-    if escaped.chars().count() <= most {
-        return escaped;
+    let each = escaped_each(text);
+    if each.iter().map(|one| one.chars().count()).sum::<usize>() <= most {
+        return each.concat();
     }
-    let cut: String = escaped.chars().take(most).collect();
-    format!("{cut}...")
+    format!("{}...", fitting(each.iter(), most).concat())
 }
 
 /// `text` as [`escaped_and_cut`] quotes it, but cut from its middle: the
 /// first half of `most` characters and the last, with `...` between, so
 /// a trace keeps what was running as it began and the cause it ends on.
 fn escaped_and_cut_between(text: &str, most: usize) -> String {
-    let escaped = crate::declared::controls_escaped(text);
-    let count = escaped.chars().count();
-    if count <= most {
-        return escaped;
+    let each = escaped_each(text);
+    if each.iter().map(|one| one.chars().count()).sum::<usize>() <= most {
+        return each.concat();
     }
-    let head: String = escaped.chars().take(most / 2).collect();
-    let tail: String = escaped.chars().skip(count - (most - most / 2)).collect();
-    format!("{head}...{tail}")
+    let head = fitting(each.iter(), most / 2).concat();
+    let mut tail = fitting(each.iter().rev(), most - most / 2);
+    tail.reverse();
+    format!("{head}...{}", tail.concat())
+}
+
+/// Each character of `text` as it is escaped for the log, so a cut can
+/// fall only between them.
+fn escaped_each(text: &str) -> Vec<String> {
+    text.chars()
+        .map(|c| crate::declared::controls_escaped(c.encode_utf8(&mut [0; 4])))
+        .collect()
+}
+
+/// As many of `each`, in the order given, as fit in `most` characters.
+fn fitting<'a>(each: impl Iterator<Item = &'a String>, most: usize) -> Vec<&'a str> {
+    let mut room = most;
+    each.map_while(|one| {
+        let count = one.chars().count();
+        (count <= room).then(|| {
+            room -= count;
+            one.as_str()
+        })
+    })
+    .collect()
 }
 
 /// Whether the node's `answer` to `"Takes"` finds the starts taken: only
