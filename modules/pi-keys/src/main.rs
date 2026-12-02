@@ -56,11 +56,9 @@ const SIXTY: f64 = 1000.0 / 60.0;
 
 fn main() -> ExitCode {
     let help = cli::help();
-    terminal_kit::main(
-        &help,
-        env!("CARGO_PKG_VERSION"),
-        |context| sample(&cli::asked(&context.args)?),
-    )
+    terminal_kit::main(&help, env!("CARGO_PKG_VERSION"), |context| {
+        sample(&cli::asked(&context.args)?)
+    })
 }
 
 /// A thread read every tick, by files held open and read again from

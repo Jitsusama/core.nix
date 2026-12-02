@@ -233,6 +233,68 @@ fn typed_path(root: &Help, typed: &[String]) -> String {
     }
 }
 
+/// What refuses the word at `at`, which no subcommand of `here` answers to
+/// and no argument takes: `typed` is the line as far as it, and `unsaid`
+/// whether a mark keeps its words from being said back.
+fn left_over(
+    root: &Help,
+    here: &Help,
+    path: &str,
+    args: &[String],
+    at: usize,
+    mut typed: Vec<String>,
+    unsaid: bool,
+) -> Failure {
+    let word = &args[at];
+    // A word left over after a flag no level knows is most likely that
+    // flag's value, so the flag is what was mistyped.
+    let before = at.checked_sub(1).and_then(|before| args.get(before));
+    let unknown = before.filter(|flag| {
+        flag.len() > 1 && flag.starts_with('-') && !flag.contains('=') && !knows_flag(root, flag)
+    });
+    let failure = if let Some(flag) = unknown {
+        let known = here.every_option();
+        let names: Vec<&str> = known
+            .iter()
+            .flat_map(|entry| flag_names(&entry.name))
+            .collect();
+        if unsaid {
+            flags::unknown_unsaid("option", flag, &names)
+        } else {
+            flags::no_option(path, flag, &names)
+        }
+    } else if here.subs.is_empty() && unsaid {
+        Failure::new(Exit::Usage, format!("{path} takes no more words")).because(
+            "a word was left over, not said here, since it may be a reason or a secret's name",
+        )
+    } else if here.subs.is_empty() {
+        Failure::new(Exit::Usage, format!("{path} takes no more words"))
+            .because(format!("{word} is one too many"))
+    } else if unsaid {
+        // The nearest command is the kit's own word, so the line is put
+        // right as far as it, and what followed the word stays unsaid.
+        let names = here.command_names();
+        let failure = flags::unknown_unsaid("command", word, &names);
+        if let Some(near) = flags::nearest(word, &names) {
+            typed.push(near.to_owned());
+            return failure.try_this(typed.join(" "));
+        }
+        failure
+    } else {
+        // What followed a word mistyped above a marked level was most
+        // likely meant for that level, so the line put right stops at
+        // the word rather than say it back.
+        let rest: &[String] = if here.keeps_any_unsaid() {
+            &[]
+        } else {
+            &args[at + 1..]
+        };
+        return no_command(root, here, &typed, word, rest);
+    };
+    typed.push("--help".to_owned());
+    failure.try_this(typed.join(" "))
+}
+
 /// Walks the words down the tree from `root`, which has subcommands of
 /// its own. Flags are passed over, and everything from `--` on is the
 /// command's.
@@ -316,57 +378,15 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
             walked.left = true;
             break;
         }
-        let path = walked.path();
-        // A word left over after a flag no level knows is most likely that
-        // flag's value, so the flag is what was mistyped.
-        let before = at.checked_sub(1).and_then(|before| args.get(before));
-        let unknown = before.filter(|flag| {
-            flag.len() > 1
-                && flag.starts_with('-')
-                && !flag.contains('=')
-                && !knows_flag(root, flag)
-        });
-        let failure = if let Some(flag) = unknown {
-            let known = here.every_option();
-            let names: Vec<&str> = known
-                .iter()
-                .flat_map(|entry| flag_names(&entry.name))
-                .collect();
-            if unsaid {
-                flags::unknown_unsaid("option", flag, &names)
-            } else {
-                flags::no_option(&path, flag, &names)
-            }
-        } else if here.subs.is_empty() && unsaid {
-            Failure::new(Exit::Usage, format!("{path} takes no more words")).because(
-                "a word was left over, not said here, since it may be a reason or a secret's name",
-            )
-        } else if here.subs.is_empty() {
-            Failure::new(Exit::Usage, format!("{path} takes no more words"))
-                .because(format!("{word} is one too many"))
-        } else if unsaid {
-            // The nearest command is the kit's own word, so the line is put
-            // right as far as it, and what followed the word stays unsaid.
-            let names = here.command_names();
-            let failure = flags::unknown_unsaid("command", word, &names);
-            if let Some(near) = flags::nearest(word, &names) {
-                typed.push(near.to_owned());
-                return Err(failure.try_this(typed.join(" ")));
-            }
-            failure
-        } else {
-            // What followed a word mistyped above a marked level was most
-            // likely meant for that level, so the line put right stops at
-            // the word rather than say it back.
-            let rest: &[String] = if here.keeps_any_unsaid() {
-                &[]
-            } else {
-                &args[at + 1..]
-            };
-            return Err(no_command(root, here, &typed, word, rest));
-        };
-        typed.push("--help".to_owned());
-        return Err(failure.try_this(typed.join(" ")));
+        return Err(left_over(
+            root,
+            here,
+            &walked.path(),
+            args,
+            at,
+            typed,
+            unsaid,
+        ));
     }
     Ok(walked)
 }

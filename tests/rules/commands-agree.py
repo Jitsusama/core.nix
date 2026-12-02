@@ -802,9 +802,7 @@ def screen(name: str, program: str, levels: list[Level]) -> list[str]:
     return some(wrong)
 
 
-def bare(
-    name: str, program: str, levels: list[Level], views: tuple[View, ...] = ()
-) -> list[str]:
+def bare(name: str, program: str, levels: list[Level], views: tuple[View, ...] = ()) -> list[str]:
     """Say which levels that list commands act, or say anything but their help, typed bare."""
     wrong = []
     groups: set[tuple[str, ...]] = set()
@@ -826,10 +824,12 @@ def bare(
             asked = ran(program, *path, "--json")
             if asked is None or asked.returncode != USAGE or asked.stdout:
                 wrong.append(f"{typed} --json typed bare wasn't refused with {USAGE}")
-    for view in views:
-        # A view's flags aside, its words are the level it's typed at.
-        if tuple(word for word in view.args if not word.startswith("-")) in groups:
-            wrong.append(f"its view {view.typed} is of a group typed bare, which proves only help")
+    # A view's flags aside, its words are the level it's typed at.
+    wrong.extend(
+        f"its view {view.typed} is of a group typed bare, which proves only help"
+        for view in views
+        if tuple(word for word in view.args if not word.startswith("-")) in groups
+    )
     return some(wrong)
 
 
