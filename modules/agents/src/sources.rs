@@ -236,8 +236,9 @@ impl Inputs {
         }
     }
 
-    /// Takes what a source said into the part of the inputs it changes.
-    pub fn hear(&mut self, heard: Heard, paths: &Paths) {
+    /// Takes what a source said into the part of the inputs it changes,
+    /// saying whether anything the rows read may have moved.
+    pub fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
         match heard {
             Heard::Sessions(answer) => {
                 self.sessions.took(&answer);
@@ -323,6 +324,7 @@ impl Inputs {
             }
             Heard::StartsMoved => {}
         }
+        true
     }
 
     /// Writes what Joel said, saying when it can't, as the next start
@@ -451,6 +453,68 @@ mod tests {
         assert_eq!(inputs.orchestrators, None, "a file not there holds nothing");
         assert!(inputs.sharing, "the shell's sharing held");
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    // The node says every live session again each time its presence is
+    // written, about four times a second across them, and the rows were
+    // made whole at each: 57 to 85% of a core (perf, 2026-12-02).
+    #[test]
+    fn a_session_heard_again_with_nothing_new_moves_no_row() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-heard-again-unwritten"));
+        let mut inputs = Inputs::default();
+        let said = |at: &str, busy: bool| json!({"session": "a", "at": at, "busy": busy});
+        let first = "2026-12-02T07:00:00.000Z";
+        let again = "2026-12-02T07:00:05.000Z";
+        assert!(
+            inputs.hear(
+                Heard::Sessions(
+                    json!({"records": [{"key": "session:a", "standing": "running",
+                    "heard": 1, "at": first, "presence": said(first, false)}]})
+                ),
+                &paths,
+            ),
+            "a session first heard"
+        );
+        assert!(
+            !inputs.hear(
+                Heard::Sessions(json!({"changed": [{"key": "session:a", "heard": 2,
+                    "at": again, "presence": said(again, false)}]})),
+                &paths,
+            ),
+            "heard again, with only when it was said moved"
+        );
+        assert_eq!(
+            inputs
+                .sessions
+                .get("session:a")
+                .map(|one| one["heard"].clone()),
+            Some(json!(2)),
+            "held as heard again all the same"
+        );
+        assert!(
+            inputs.hear(
+                Heard::Sessions(json!({"changed": [{"key": "session:a", "heard": 3,
+                    "at": again, "presence": said(again, true)}]})),
+                &paths,
+            ),
+            "a session gone busy"
+        );
+        assert!(
+            inputs.hear(
+                Heard::Sessions(json!({"changed": [{"key": "session:a",
+                    "at": "2026-12-02T07:10:00.000Z"}]})),
+                &paths,
+            ),
+            "a time of its own, as a closed session's end is read"
+        );
+        assert!(
+            inputs.hear(Heard::Sessions(json!({"gone": ["session:a"]})), &paths),
+            "a session gone"
+        );
+        assert!(
+            !inputs.hear(Heard::Jobs(json!({"records": []})), &paths),
+            "no jobs, as none were held"
+        );
     }
 
     #[test]

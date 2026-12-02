@@ -361,6 +361,38 @@ mod tests {
         assert_eq!(held.records().count(), 1);
     }
 
+    // A node says a session again at every presence it writes, the fields
+    // it says the same each time, so a holder taking every key named as
+    // moved made its rows again about four times a second (perf of the
+    // launcher's agents, 2026-12-02).
+    #[test]
+    fn an_answer_saying_records_as_they_already_read_moves_nothing() {
+        let mut held = Held::default();
+        held.took(&json!({"records": [{"key": "a", "said": 1}]}));
+        assert!(
+            held.took(&json!({"records": [{"key": "a", "said": 1}]}))
+                .is_empty(),
+            "the records whole as they're held"
+        );
+        assert!(
+            held.took(&json!({"changed": [{"key": "a", "said": 1, "never": null}]}))
+                .is_empty(),
+            "a change to what a record reads, a field it never had taken away"
+        );
+        assert_eq!(
+            held.took(&json!({"changed": [{"key": "a", "said": 2}]}))
+                .changed,
+            ["a"],
+            "a change that moves a field"
+        );
+        assert_eq!(
+            held.took(&json!({"records": [{"key": "a", "said": 2}, {"key": "b"}]}))
+                .changed,
+            ["b"],
+            "the records whole, one of them new"
+        );
+    }
+
     #[test]
     fn an_answer_to_anything_else_moves_nothing() {
         let mut held = Held::default();
@@ -381,9 +413,9 @@ mod tests {
         held.took(&json!({"changed": [{"key": "a", "step": 2}]}));
         assert_eq!(held.taken(), 2, "a change moved it again");
         held.took(&json!({"changed": [{"key": "a", "step": 2}]}));
-        assert_eq!(held.taken(), 3, "a change restating a record counts too");
+        assert_eq!(held.taken(), 2, "a change restating a record moves nothing");
         held.took(&json!({"gone": ["a"]}));
-        assert_eq!(held.taken(), 4, "a record taken away counts");
+        assert_eq!(held.taken(), 3, "a record taken away counts");
     }
 
     #[test]
