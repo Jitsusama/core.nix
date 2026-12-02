@@ -34045,6 +34045,41 @@ esac
         }
     }
 
+    // #703's second round (A, B): a made machine's name and place, and a
+    // provider's offer, are a provider's word, and many of the node's
+    // lines name them. So no line outside the tests is written raw: each
+    // goes through said!, which escapes what could draw a line of its own.
+    #[test]
+    fn no_line_the_node_says_outside_its_tests_is_written_raw() {
+        fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
+            for entry in fs::read_dir(folder).expect("the node's sources") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    if path.file_name().is_some_and(|name| name != "tests") {
+                        sources(&path, found);
+                    }
+                } else if path.extension().is_some_and(|ext| ext == "rs") {
+                    found.push(path);
+                }
+            }
+        }
+        let mut found = Vec::new();
+        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/node"), &mut found);
+        let raw: Vec<String> = found
+            .iter()
+            .flat_map(|path| {
+                let text = fs::read_to_string(path).expect("a source");
+                text.lines()
+                    .take_while(|line| !line.trim_start().starts_with("mod tests"))
+                    .enumerate()
+                    .filter(|(_, line)| line.contains("eprintln!"))
+                    .map(|(at, _)| format!("{}:{}", path.display(), at + 1))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert!(raw.is_empty(), "lines written raw: {raw:?}");
+    }
+
     // #703's round (C): a made machine's place is its provider's word, and
     // every line a kept link says names it through the way in's
     // description, so it is said escaped there too, not only as let go.
