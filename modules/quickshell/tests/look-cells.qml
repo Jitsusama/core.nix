@@ -323,7 +323,7 @@ QtObject {
         // A look a cloud room's session raised as its want, since no launcher reads the room's
         // looks folder, read back as a look (LookWants.js), in the words harness look-want.ts
         // writes it, or by the look its ask carries (harness #2650).
-        const raised = since => ({ address: "f8ba0979", presence: { quest: "QEST-1-ROOMQS",
+        const raised = since => ({ address: "F8BA0979", presence: { quest: "QEST-1-ROOMQS",
             wants: { kind: "approval", id: `approval@${since}`, since: since,
                 said: "Look: Probe 7 Look",
                 asked: "A cloud session put this look on your list.\nIt proves looks reach you."
@@ -335,6 +335,9 @@ QtObject {
             [seen.title, seen.target, seen.kind, seen.state, seen.cell, seen.want.address],
             ["Probe 7 Look", "https://example.com/probe-7", "page", "waiting", "F8BA0979",
                 "F8BA0979"]);
+        expect("its answer names the want it was read from, as the agents daemon keys one",
+            [seen.want.asks, LookWants.look(raised("2026-11-08T13:00:00Z")).want.asks],
+            ["approval@2026-11-08T13:00:00.000Z", "approval@2026-11-08T13:00:00.000Z"]);
         expect("what happened and why it matters, never what it opens",
             [seen.happened, seen.matters, seen.why.includes("Open:")],
             ["A cloud session put this look on your list.", "It proves looks reach you.", false]);
@@ -358,20 +361,54 @@ QtObject {
         expect("one with choices asks them, and opening it answers nothing",
             [picked.asks, picked.offers.map(one => one.follows), LookWants.openAnswers(picked)],
             [true, ["It stays.", ""], null]);
-        const asking = (kind, said, asked) => ({ address: "GATE01", presence: {
-            wants: { kind: kind, said: said, asked: asked } } });
-        expect("never a gate's approval, a question, or a look's words opening nothing",
+        // Each but the one it names would be a look, so each refusal is that guard's alone.
+        const asking = (kind, said, asked, at) => ({ address: "GATE01", presence: {
+            wants: { kind: kind, said: said, asked: asked,
+                since: at === undefined ? "2026-11-08T12:00:00.000Z" : at } } });
+        expect("a look's words would be read, so the refusals below are each their guard's",
+            LookWants.look(asking("approval", "Look: Hull", "Open: https://e.com")).title,
+            "Hull");
+        expect("never a gate's approval, a question, an empty Open, no address or no time",
             [LookWants.look(asking("approval", "May I push?", "Push main?")),
                 LookWants.look(asking("question", "Look: Hull", "Open: https://e.com")),
                 LookWants.look(asking("approval", "Look: Hull", "Open:  ")),
-                LookWants.look({ address: "", presence: room.presence })],
-            [null, null, null, null]);
-        const split = LookWants.looks([chosen, asking("approval", "May I push?", ""), room]);
+                LookWants.look({ address: "", presence: room.presence }),
+                LookWants.look(asking("approval", "Look: Hull", "Open: https://e.com", ""))],
+            [null, null, null, null, null]);
+        // A room picks its target, which opens on this machine, so only a page on the web does:
+        // a room's path is the room's, and another scheme a program here a room would pick.
+        const carrying = look => {
+            const one = raised("2026-11-08T13:10:00.000Z");
+            one.presence.wants.ask = { look: look };
+            return LookWants.look(one);
+        };
+        expect("never a path, a page off the web, another scheme, or a room's file or terminal",
+            [LookWants.look(asking("approval", "Look: Hull", "Open: /home/room/hull.md")),
+                LookWants.look(asking("approval", "Look: Hull", "Open: http://e.com")),
+                LookWants.look(asking("approval", "Look: Hull", "Open: steam://run/1")),
+                carrying({ kind: "file", title: "Hull", target: "https://e.com/h" }),
+                carrying({ kind: "terminal", title: "Hull", target: "https://e.com/h" })],
+            [null, null, null, null, null]);
+        expect("a carried look saying no kind is read by its target",
+            carrying({ title: "Hull", target: "https://github.com/o/r/pull/9" }).kind, "pr");
+        const older = raised("2026-11-08T12:30:00.000Z");
+        older.address = "OLDER1";
+        older.presence.wants.ask = chosen.presence.wants.ask;
+        const split = LookWants.looks([chosen, asking("approval", "May I push?", ""), room,
+            older]);
         expect("split as a folder's are, the oldest first, naming the sessions they're of",
-            [split.waiting.map(one => one.title), split.reading.map(one => one.title),
-                split.addresses], [["Review the Hull"], ["Probe 7 Look"],
-                ["F8BA0979", "F8BA0979"]]);
+            [split.waiting.map(one => one.cell), split.reading.map(one => one.title),
+                split.addresses], [["OLDER1", "F8BA0979"], ["Probe 7 Look"],
+                ["OLDER1", "F8BA0979", "F8BA0979"]]);
         expect("a want raised again is a look of its own", seen.id !== picked.id, true);
+        const gate = asking("approval", "May I push?", "Push main?");
+        expect("only a session whose want is no look is still one asking",
+            LookWants.asking([room, gate, older]).map(one => one.address), ["GATE01"]);
+        const joined = LookWants.joined({ waiting: [{ id: "file" }], reading: [],
+            history: [{ id: "done" }] }, split);
+        expect("want-looks listed beside a folder's, its history kept",
+            [joined.waiting.map(one => one.id).length, joined.reading.length,
+                joined.history.map(one => one.id)], [3, 1, ["done"]]);
 
         if (failures.length > 0) {
             for (const failure of failures)

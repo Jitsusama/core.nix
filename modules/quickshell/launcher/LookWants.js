@@ -9,8 +9,11 @@
 .import "ForYou.js" as ForYou
 .import "LookForm.js" as LookForm
 
-// What a look is about, as Looks.js reads them.
-const KINDS = ["pr", "page", "file", "diff", "terminal"];
+// What such a look may be about: a page or a pull request, on the web. A room's path, diff or
+// terminal names something on the room, not here, and any other scheme would have this
+// machine open what a room picked, so a want pointing at one stays what its session asks.
+const KINDS = ["pr", "page"];
+const WEB = /^https:\/\/[^\s/]+(?:\/\S*)?$/u;
 // How many of a look's choices are offered, as Looks.js's OFFERED.
 const OFFERED = 4;
 // The choice a look asking nothing back offers, saying it was seen (look-want.ts's SEEN).
@@ -26,32 +29,47 @@ function named(value) {
     return typeof value === "string" && value.trim() !== "";
 }
 
-// What its target is, where the want says no kind: a pull request, a file by its path, else a
-// page.
+// What its target is, where the want says no kind: a pull request, else a page.
 function kindOf(target) {
-    if (PULL.test(target)) {
-        return "pr";
+    return PULL.test(target) ? "pr" : "page";
+}
+
+// The look `title` and `target` say, of `kind` where it's one of KINDS, or null where either
+// is missing or the target isn't on the web.
+function pointing(title, target, kind) {
+    const called = String(title ?? "").trim();
+    const at = String(target ?? "").trim();
+    if (called === "" || !WEB.test(at)) {
+        return null;
     }
-    return target.startsWith("/") ? "file" : "page";
+    return { title: called, target: at, kind: KINDS.includes(kind) ? kind : kindOf(at) };
 }
 
 // The look the want carries: its own `ask.look`, else from its words, "Look: <title>" and a
 // last line "Open: <target>"; null where it says neither.
-function pointed(wants) {
+function pointedBy(wants) {
     const given = wants.ask?.look;
-    if (named(given?.title) && named(given?.target)) {
-        return { title: given.title.trim(), target: given.target.trim(),
-            kind: KINDS.includes(given.kind) ? given.kind : kindOf(given.target.trim()) };
+    if (given !== undefined && given !== null) {
+        // A path, diff or terminal a room points at is the room's, so a want naming one
+        // stays its session's, and its words aren't read for another.
+        return KINDS.includes(given.kind) || given.kind === undefined
+            ? pointing(given.title, given.target, given.kind) : null;
     }
     const said = String(wants.said ?? "");
     const lines = String(wants.asked ?? "").split("\n");
-    const last = lines[lines.length - 1] ?? "";
-    if (!said.startsWith(TITLED) || !last.startsWith(OPENS)) {
+    const last = lines.pop() ?? "";
+    if (!(said.startsWith(TITLED) && last.startsWith(OPENS))) {
         return null;
     }
-    const title = said.slice(TITLED.length).trim();
-    const target = last.slice(OPENS.length).trim();
-    return title === "" || target === "" ? null : { title, target, kind: kindOf(target) };
+    return pointing(said.slice(TITLED.length), last.slice(OPENS.length), undefined);
+}
+
+// The want an answer names, as the agents daemon keys it (modules/agents/src/wants.rs's
+// answers): `<kind>@<since>`, its time to the millisecond, so one raised since is refused
+// rather than answered; "" where its time can't be read.
+function keyOf(wants) {
+    const since = ForYou.when(wants.since);
+    return since === null ? "" : `${wants.kind}@${new Date(since).toISOString()}`;
 }
 
 // What a want offers, as a look's choices: each by its value, labelled, with what follows it.
@@ -70,27 +88,30 @@ function onlySeen(one) {
 }
 
 // The look a session's want is, or null for any other want: only an approval, which the
-// harness raises a look as, saying what it points at. Its id is its session's and its want's,
-// so a want raised again is a look of its own. It has no file, so nothing settles it but
-// the session lowering its want; `want` names the session its answer goes to, and `cell` the
-// session Talk reaches. It names no `address` of its own, by which ForYou.js's lookThing would
-// count it as blocking that session, since raising it never stops the session (look-want.ts).
+// harness raises a look as, saying what it points at on the web, from a time it can be
+// answered by. Its id is its session's and its want's, so a want raised again is a look of
+// its own. It has no file, so nothing settles it but the session lowering its want; `want`
+// names the session its answer goes to and the want it answers (`asks`), so an answer never
+// reaches a later want, and `cell` the session Talk reaches. It names no `address` of its own,
+// by which ForYou.js's lookThing would count it as blocking that session, since raising it
+// never stops the session (look-want.ts).
 function look(session) {
     const wants = session?.presence?.wants;
-    const address = String(session?.address ?? "").toUpperCase();
+    const address = String(session?.address ?? "");
     if (wants?.kind !== "approval" || address === "") {
         return null;
     }
-    const pointing = pointed(wants);
-    if (pointing === null) {
+    const pointed = pointedBy(wants);
+    const asks = keyOf(wants);
+    if (pointed === null || asks === "") {
         return null;
     }
     // What happened and why it matters, the lines before what it opens, as look-want.ts's
     // askedOf writes them.
     const lines = String(wants.asked ?? "").split("\n").map(line => line.trim());
     const told = lines.filter(line => line !== "" && !line.startsWith(OPENS));
-    const presence = session.presence;
-    const one = Object.assign(pointing, {
+    const { presence } = session;
+    const one = Object.assign(pointed, {
         v: 1,
         id: `want:${address}:${String(wants.id ?? wants.since ?? "")}`,
         state: "waiting",
@@ -103,7 +124,7 @@ function look(session) {
         cell: address,
         quest: String(presence.questInfo?.id ?? presence.quest ?? ""),
         file: "",
-        want: { address: address }
+        want: { address, asks }
     });
     one.words = LookForm.wordsOf(one);
     one.asks = one.offers.length > 0 && !onlySeen(one);
@@ -128,4 +149,22 @@ function looks(sessions) {
 // was seen; else null, since a look with choices waits for one of them.
 function openAnswers(one) {
     return one.want !== undefined && onlySeen(one) ? SEEN : null;
+}
+
+// The looks of `split`, Looks.js's, with `wanted`'s beside them (looks), so Joel's answer to
+// one moves it to History as it moves a look from a file (Looks.js's taken).
+function joined(split, wanted) {
+    return {
+        waiting: split.waiting.concat(wanted.waiting),
+        reading: (split.reading ?? []).concat(wanted.reading),
+        history: split.history ?? []
+    };
+}
+
+// `sessions` that want Joel, but for those whose want is a look (looks), which count as the
+// looks they are instead, so one counts once, and one asking nothing back not at all, as a
+// look from a file does (ForYouHolds.qml; Now.qml's sessions).
+function asking(sessions) {
+    const theirs = looks(sessions).addresses;
+    return (sessions ?? []).filter(session => !theirs.includes(String(session?.address ?? "")));
 }

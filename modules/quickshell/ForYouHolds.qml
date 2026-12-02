@@ -13,6 +13,7 @@ pragma Singleton
 import qs
 import Quickshell
 import QtQuick
+import "launcher/LookWants.js" as LookWants
 import "pieces/Holding.js" as Holding
 
 Singleton {
@@ -37,10 +38,14 @@ Singleton {
         // says went while the shell wasn't hearing.
         answersWhole: true
     }
+    // A session whose want is a look, as a cloud room's session raises one, counts as the look
+    // it is, once, and not at all while it asks nothing back, as a look from a file
+    // (launcher/LookWants.js); read here, since Now sets only the looks from files.
+    readonly property var wantLooks: LookWants.looks(Sessions.wanting)
     readonly property var holds: Holding.held({
-        wanting: Sessions.wanting,
+        wanting: LookWants.asking(Sessions.wanting),
         toDo: WaitingOnYou.now,
-        looks: looks,
+        looks: looks.concat(wantLooks.waiting),
         given: given,
         toReopen: Sessions.toReopen,
         notices: Notices.history,

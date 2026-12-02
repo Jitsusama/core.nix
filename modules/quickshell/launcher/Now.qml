@@ -1130,9 +1130,10 @@ Provider {
     // that changed is parsed again.
     readonly property var looksSplit: Looks.looks(Object.keys(lookTexts)
         .map(file => ({ file: file, text: lookTexts[file] })), looksParsed, looksHour * 3600000)
-    // Those read, each one Joel's answer has handled in History (Looks.js's
-    // taken), so it leaves To Look At once the node takes the answer.
-    readonly property var looks: Looks.taken(looksSplit, lookAnswers,
+    // Those read, and those sessions raised as their wants (wantLooks), each
+    // one Joel's answer has handled in History (Looks.js's taken), so it
+    // leaves To Look At once the node takes the answer.
+    readonly property var looks: Looks.taken(LookWants.joined(looksSplit, wantLooks), lookAnswers,
         label => waitingSaid("answering", { choice: label }))
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
@@ -1508,11 +1509,18 @@ Provider {
                 + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
             return;
         }
+        // A want answered once is done with, as its session lowers it, though To Read keeps
+        // one asking nothing back until it does; one refused or unsent may be answered again.
+        if (one.want !== undefined && lookAnswers[one.id] !== undefined
+            && !lookAnswers[one.id].failed) {
+            console.info(`Now: look ${Presented.quoted(one.id)} was answered already`);
+            return;
+        }
         answersSent += 1;
         const sent = answersSent;
         const at = Date.now();
         // One a session raised as its want goes back through that want (wantAnswered).
-        const told = one.want !== undefined ? { address: one.want.address, steer: null }
+        const told = one.want !== undefined ? Object.assign({ steer: null }, one.want)
             : Looks.answer(one, choice, lookCell(one), at);
         if (told === null) {
             console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
@@ -1554,24 +1562,25 @@ Provider {
             provider.lookAnswers = left;
         };
         if (told.steer === null)
-            wantAnswered(told.address, choice, heard);
+            wantAnswered(told, choice, heard);
         else
             Sessions.steer(told.address, told.steer, heard);
     }
 
     // The answer to a look a session raised as its want (LookWants.js), given as Needs You
-    // gives one, through the agents daemon, which steers it to the session by its address and
-    // refuses one it no longer asks; `heard(put, answer, reached)` hears it as a steer's is,
-    // one gone unheard as dropped, one refused with the daemon's why.
-    function wantAnswered(address, choice, heard) {
+    // gives one, through the agents daemon, which steers it to the session by its address. It
+    // names the want the look was read from (`told.asks`), never the one asked now, so the
+    // daemon refuses it once the session asks something else, a gate's yes among them;
+    // `heard(put, answer, reached)` hears it as a steer's is, one gone unheard as dropped, one
+    // refused with the daemon's why.
+    function wantAnswered(told, choice, heard) {
         const agents = provider.source("agents");
         if (!agents) {
             heard(false, null, false);
             return;
         }
-        const want = agents.wantOf(address)?.answers?.want ?? "";
-        const fields = want === "" ? { value: choice.value } : { want: want, value: choice.value };
-        agents.answerWant(address, fields, (put, why, unheard) => heard(put,
+        const fields = { want: told.asks, value: choice.value };
+        agents.answerWant(told.address, fields, (put, why, unheard) => heard(put,
             put || unheard ? null : { error: { message: String(why ?? "") } }, true));
     }
 
@@ -2215,8 +2224,7 @@ Provider {
     // 2026-11-09); here it's the same rule over the same sessions, as For
     // You hears them (wantingHeard).
     // One whose want is a look stands among the looks instead (wantLooks).
-    readonly property var sessions: Holding.wanting(wantingHeard)
-        .filter(session => !wantLooks.addresses.includes(String(session.address).toUpperCase()))
+    readonly property var sessions: LookWants.asking(Holding.wanting(wantingHeard))
     // The looks sessions raised as their wants, as a cloud room's session does, since no
     // launcher reads its own looks folder (LookWants.js): listed among the looks, not as
     // what those sessions ask.
@@ -2255,7 +2263,8 @@ Provider {
     Binding {
         target: ForYouHolds
         property: "looks"
-        value: provider.looks.waiting
+        // Those sessions raised as their wants it reads itself (LookWants.js's asking).
+        value: provider.looks.waiting.filter(one => one.want === undefined)
     }
     Binding {
         target: ForYouHolds
@@ -2570,7 +2579,7 @@ Provider {
             thing: provider.itemThing(each),
             cell: () => WaitingOnYou.session(each),
             make: now => provider.item(each, now)
-        })), looks.waiting.concat(wantLooks.waiting).map(one => ({
+        })), looks.waiting.map(one => ({
             kind: "look",
             // Its id, so a link finds where it stands (lookPlace).
             look: one.id,
@@ -2579,7 +2588,7 @@ Provider {
             // Read here so an answer given relists it, saying so.
             answered: provider.lookAnswers[one.id] ?? null,
             make: now => provider.keptLook(one, now)
-        })), looks.reading.concat(wantLooks.reading).map(one => ({
+        })), looks.reading.map(one => ({
             // A look that asks nothing, To Read's, its row a look's as any.
             kind: "read",
             look: one.id,

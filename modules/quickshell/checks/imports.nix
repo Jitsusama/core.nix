@@ -36,7 +36,10 @@
   "FileFacts.js" = [ "When.js" ];
   "Files.qml" = [ "FileFacts.js" ];
   "Finding.js" = [ "LineEditing.js" ];
-  "ForYouHolds.qml" = [ "pieces/Holding.js" ];
+  "ForYouHolds.qml" = [
+    "launcher/LookWants.js"
+    "pieces/Holding.js"
+  ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
   "Mark.qml" = [ "MarkSize.js" ];
