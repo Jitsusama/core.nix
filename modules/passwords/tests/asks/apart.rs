@@ -58,7 +58,7 @@ fn an_ask_from_another_machine_runs_apart_with_the_home_emptied_whole() {
     );
     assert_eq!(
         facts(&row).get("In"),
-        Some(&&json!("an empty folder, your home out of reach")),
+        Some(&&json!("an empty folder, your home's files and keys out of reach")),
         "where it runs: {row}"
     );
     assert!(

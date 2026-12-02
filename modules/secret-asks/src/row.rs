@@ -414,7 +414,7 @@ mod tests {
         Words::of(&[
             ("from", "{session} \u{b7} {quest}"),
             ("elsewhere", "from {machine} \u{b7} {asker}"),
-            ("apart", "an empty folder, your home out of reach"),
+            ("apart", "an empty folder, your home's files and keys out of reach"),
             ("fact:runs", "Runs"),
             ("fact:in", "In"),
             ("at", "{path} at {commit}"),
@@ -504,7 +504,7 @@ mod tests {
         );
         let place = &row["drawer"]["facts"][1];
         assert_eq!(
-            place["said"], "an empty folder, your home out of reach",
+            place["said"], "an empty folder, your home's files and keys out of reach",
             "where it runs"
         );
         assert_eq!(place["identifies"], true, "where it runs is laid whole");

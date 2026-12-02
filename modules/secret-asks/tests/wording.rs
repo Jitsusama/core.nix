@@ -215,7 +215,7 @@ fn another_machines_line_opens_with_the_machine_and_says_it_runs_apart() {
         .find(|fact| fact["name"] == "In")
         .unwrap_or_else(|| panic!("no In fact in {drawer}"));
     assert_eq!(
-        place["said"], "an empty folder, your home out of reach",
+        place["said"], "an empty folder, your home's files and keys out of reach",
         "where it runs"
     );
 }
