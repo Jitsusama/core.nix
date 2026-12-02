@@ -414,13 +414,13 @@ fn a_fed_token_is_written_for_its_folders_group_alone() {
     assert!(wrote.failed.is_empty(), "written: {wrote:?}");
     let file = folder.path().join("delta");
     assert_eq!(fs::read_to_string(&file).expect("read"), "first");
-    let written = fs::metadata(&file).expect("there");
-    assert_eq!(written.mode() & 0o777, 0o640, "its owner and group read it");
+    let made = fs::metadata(&file).expect("there");
+    assert_eq!(made.mode() & 0o777, 0o640, "its owner and group read it");
     let wrote = feeds::write(folder.path(), Hand::Feeds(&first), NOW);
     assert!(wrote.failed.is_empty(), "written again: {wrote:?}");
     let again = fs::metadata(&file).expect("there");
     assert_eq!(
-        written.ino(),
+        made.ino(),
         again.ino(),
         "a token written already is left"
     );
