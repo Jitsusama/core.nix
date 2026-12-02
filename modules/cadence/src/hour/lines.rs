@@ -210,7 +210,11 @@ mod tests {
     fn the_drives_wear_unread_reads_its_words_with_no_figure() {
         let [worn, written] = wear::judged(None, "", 1_796_140_800).0;
         let shown = shown_lines(Class::Functional, &[&worn, &written]);
-        assert_eq!(shown.len(), 2, "the drive's wear unread showed no line: {shown:?}");
+        assert_eq!(
+            shown.len(),
+            2,
+            "the drive's wear unread showed no line: {shown:?}"
+        );
         assert!(
             shown
                 .iter()
