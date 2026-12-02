@@ -162,6 +162,10 @@ const NO_HOME_TO_START: &str = " has no home to start it in";
 const NAMING_UNTAKEN: &str = "no start naming a session is taken on ";
 const CARRIES_UNREAD: &str = ", as its carries can't be read";
 
+/// How the node says what settling carries came to can't be read, the
+/// reader's error after it.
+const SETTLED_UNREAD: &str = "what settling carries came to can't be read";
+
 /// The words a machine, named after the first, answers a start of a
 /// session another start holds, and how each of its other refusals of
 /// one session coming back or parked ends, as [`starts::UNLESS_RUNNING`]
@@ -5409,9 +5413,14 @@ impl<S: Store> Shared<S> {
     /// As [`Shared::carries_here`], or why they can't be read.
     fn carries_here_read(&self, since: jiff::Timestamp) -> io::Result<Vec<kept::Kept>> {
         let settled = match self.settles.as_ref().map(|settler| settler.settled()) {
-            Some(Ok(settled)) => settled,
+            Some(Ok(settled)) => {
+                // Read, so a later outage of it is said again, though its
+                // error be the same.
+                self.unreadable.read_again(SETTLED_UNREAD);
+                settled
+            }
             Some(Err(error)) => {
-                let error = format!("what settling carries came to can't be read: {error}");
+                let error = format!("{SETTLED_UNREAD}: {error}");
                 if self.unreadable.first(&error) {
                     said!("{error}");
                 }
@@ -5575,10 +5584,8 @@ impl<S: Store> Shared<S> {
             return kept::Seen::default();
         };
         kept::Seen {
-            refused: through::refused(&handover, session, carry.at, |error| {
-                if self.unreadable.first(&error) {
-                    said!("a carry's refusal couldn't be read: {error}");
-                }
+            refused: through::refused(&handover, session, carry.at, &self.unreadable, |error| {
+                said!("a carry's refusal couldn't be read: {error}");
             }),
             left: through::left(&handover, session, carry.at),
             ..kept::Seen::default()
@@ -5803,6 +5810,12 @@ impl<S: Store> Shared<S> {
             }
             return BTreeMap::new();
         }
+        // The markers read, so a later outage of them is said again,
+        // though its error be the same.
+        self.unreadable.read_again(&format!(
+            "no end is told, as the park markers in {} ",
+            self.parked.display()
+        ));
         let parked = standing::parked(&self.parked);
         // Where the carries can't be read, which ended for one can't be
         // told, so none is.
@@ -19526,6 +19539,56 @@ esac
         assert!(shared.ended_records().is_empty(), "no end is told");
         assert!(!shared.unreadable.first(&why), "it was said: {why}");
         fs::remove_dir(&carries).expect("the folder goes");
+        shared.ended_records();
+        assert!(
+            shared.unreadable.first(&why),
+            "so the same outage again is said again: {why}"
+        );
+    }
+
+    // PR 660's review, F9: the node says once that what settling carries
+    // came to can't be read, and never forgot it, so a later outage of
+    // that record, after it had read, went unsaid.
+    #[tokio::test]
+    async fn settling_unread_is_said_again_once_it_reads() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let settles = socket.with_file_name("settles.jsonl");
+        fs::create_dir(&settles).expect("a folder where the record is read");
+        let error = fs::read_to_string(&settles).expect_err("it can't be read");
+        let why = format!("what settling carries came to can't be read: {error}");
+        let now = jiff::Timestamp::now();
+        shared.carries_here_read(now).expect("the carries read");
+        assert!(!shared.unreadable.first(&why), "it was said: {why}");
+        fs::remove_dir(&settles).expect("the folder goes");
+        shared.carries_here_read(now).expect("the carries read");
+        assert!(
+            shared.unreadable.first(&why),
+            "so the same outage again is said again: {why}"
+        );
+    }
+
+    // PR 587's review, F5 and F11, and 660's, F9: the node says once that
+    // no end is told while the park markers can't be read, and never
+    // forgot it, so a later outage of them, after they had read, went
+    // unsaid.
+    #[tokio::test]
+    async fn no_end_told_for_park_markers_unread_is_said_again_once_they_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let _ = fs::remove_dir_all(&shared.parked);
+        fs::write(&shared.parked, "").expect("a file where the markers are read");
+        let error = fs::read_dir(&shared.parked).expect_err("they can't be read");
+        let why = format!(
+            "no end is told, as the park markers in {} can't be read: {error}",
+            shared.parked.display()
+        );
+        assert!(shared.ended_records().is_empty(), "no end is told");
+        assert!(!shared.unreadable.first(&why), "it was said: {why}");
+        fs::remove_file(&shared.parked).expect("the file goes");
+        fs::create_dir(&shared.parked).expect("the markers' folder");
         shared.ended_records();
         assert!(
             shared.unreadable.first(&why),

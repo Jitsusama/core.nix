@@ -462,13 +462,26 @@ fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, Str
 /// `since`, as [`refusals`] reads each: nothing when it changed before,
 /// can't be read yet or says a time before.
 fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<String>, String> {
-    let changed = fs::metadata(path)
-        .and_then(|file| file.modified())
-        .ok()
-        .and_then(|changed| jiff::Timestamp::try_from(changed).ok());
-    if changed.is_none_or(|changed| changed < since) {
+    if !changed_since(path, since) {
         return Ok(None);
     }
+    Ok(own_refusal(path, session)?
+        .filter(|one| one.at >= since)
+        .map(|one| one.why))
+}
+
+/// Whether the file at `path` is there and changed since `since`.
+fn changed_since(path: &Path, since: jiff::Timestamp) -> bool {
+    fs::metadata(path)
+        .and_then(|file| file.modified())
+        .ok()
+        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
+        .is_some_and(|changed| changed >= since)
+}
+
+/// The refusal at `path`, named for `session`: nothing while it can't be
+/// read yet, and an error when it names another session.
+fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
     let Some(one) = fs::read_to_string(path)
         .ok()
         .and_then(|read| serde_json::from_str::<Refusal>(&read).ok())
@@ -482,7 +495,7 @@ fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<
             one.session
         ));
     }
-    Ok((one.at >= since).then_some(one.why))
+    Ok(Some(one))
 }
 
 /// Where `host`'s sessions of `quest` hand over, under the quests'
@@ -499,23 +512,36 @@ pub const UNREADABLE_REFUSAL: &str = "its refusal couldn't be read";
 
 /// Why `session` refused a carry in `handover` since `since`, when it
 /// did: [`UNREADABLE_REFUSAL`] when its refusal there can't be told as
-/// its own, since its session meant one, handing `unreadable` the
-/// reader's error, path and all, so it can still be found.
+/// its own, since its session meant one, handing `say` the reader's
+/// error, path and all, so it can still be found, once until it reads
+/// again, as `unreadable` keeps it.
 pub fn refused(
     handover: &Path,
     session: &str,
     since: jiff::Timestamp,
-    unreadable: impl FnOnce(String),
+    unreadable: &Unreadable,
+    say: impl FnOnce(&str),
 ) -> Option<String> {
-    refusal(
-        &handover.join(format!("{session}{REFUSED}")),
-        session,
-        since,
-    )
-    .unwrap_or_else(|error| {
-        unreadable(error);
-        Some(UNREADABLE_REFUSAL.to_owned())
-    })
+    let path = handover.join(format!("{session}{REFUSED}"));
+    // Passed over unread, it leaves what was said of it as it was.
+    if !changed_since(&path, since) {
+        return None;
+    }
+    match own_refusal(&path, session) {
+        Ok(None) => None,
+        Ok(Some(one)) => {
+            // Read, so a later outage of it is said again, though its
+            // error be the same; each error names the file first.
+            unreadable.read_again(&path.display().to_string());
+            (one.at >= since).then_some(one.why)
+        }
+        Err(error) => {
+            if unreadable.first(&error) {
+                say(&error);
+            }
+            Some(UNREADABLE_REFUSAL.to_owned())
+        }
+    }
 }
 
 /// The errors of the refusals that couldn't be read, each said once
@@ -1588,7 +1614,7 @@ mod tests {
         let handover = handover.path();
         let before: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
         let refused = |handover: &Path, session: &str, since| {
-            refused(handover, session, since, |error| {
+            refused(handover, session, since, &Unreadable::default(), |error| {
                 panic!("{session}'s refusal was read: {error}")
             })
         };
@@ -1623,7 +1649,10 @@ mod tests {
         .expect("another's name");
         let mut heard = None;
         assert_eq!(
-            super::refused(handover, "s-odd", before, |error| heard = Some(error)).as_deref(),
+            super::refused(handover, "s-odd", before, &Unreadable::default(), |error| {
+                heard = Some(error.to_owned());
+            })
+            .as_deref(),
             Some(UNREADABLE_REFUSAL),
             "one that can't be told as its own says so plainly, with no path"
         );
@@ -1646,6 +1675,66 @@ mod tests {
             (None, false),
             "neither counts for a carry ordered after"
         );
+    }
+
+    // PR 660's review, F9: a refusal that couldn't be read was said once
+    // and never forgotten, so a later outage of it, after it had read,
+    // went unsaid.
+    #[test]
+    fn an_unread_refusal_is_said_once_and_again_once_it_reads() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let before: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || {
+            refused(handover, "s-odd", before, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        let path = handover.join("s-odd.refused.json");
+        let another = r#"{"session": "s-since", "why": "a lease", "at": "2026-11-15T16:00:02Z"}"#;
+        fs::write(&path, another).expect("another's name");
+        read();
+        read();
+        assert_eq!(heard.borrow().len(), 1, "said once in a row: {heard:?}");
+        fs::write(
+            &path,
+            r#"{"session": "s-odd", "why": "a lease", "at": "2026-11-15T16:00:02Z"}"#,
+        )
+        .expect("its own name");
+        assert_eq!(read().as_deref(), Some("a lease"), "it reads");
+        fs::write(&path, another).expect("another's name again");
+        read();
+        assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
+    }
+
+    // #712's round (A): a carry asked since the refusal last changed
+    // passed it over unread yet forgot its error, so a session carried
+    // twice had one bad refusal said again at every judgement.
+    #[test]
+    fn a_refusal_passed_over_unread_is_not_said_again() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let before: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let after = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = |since| {
+            refused(handover, "s-odd", since, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        fs::write(
+            handover.join("s-odd.refused.json"),
+            r#"{"session": "s-since", "why": "a lease", "at": "2026-11-15T16:00:02Z"}"#,
+        )
+        .expect("another's name");
+        for _ in 0..2 {
+            read(before);
+            assert_eq!(read(after), None, "changed before it was asked");
+        }
+        assert_eq!(heard.borrow().len(), 1, "said once: {heard:?}");
     }
 
     #[test]
