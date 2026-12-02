@@ -89,6 +89,27 @@ const AT_MOST: &[(&str, f64)] = &[
     ("clean:core:long-files", 0.0),
 ];
 
+/// Both of the drives' measures judged, so the targets they really carry
+/// are held to good.md, not only their keys.
+fn judged_drives() -> Vec<Measure> {
+    let drive = measures::wear::Drive {
+        serial: "SERIAL-ONE".to_owned(),
+        worn: 10.0,
+        written: 2,
+        updated: NOW,
+    };
+    let day_ago = format!(
+        "{{\"at\":{},\"written\":{{\"SERIAL-ONE\":1}}}}\n",
+        NOW - 86_400
+    );
+    let (drives, _) = measures::wear::judged(Some(&[drive]), &day_ago, NOW);
+    assert!(
+        drives.iter().all(|m| m.target.is_some()),
+        "the drives' measures weren't judged: {drives:?}"
+    );
+    drives.into()
+}
+
 #[test]
 fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     let mut shown = vec![
@@ -131,24 +152,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     ];
     shown.extend(measures::apps::apps(None, NOW));
     shown.extend(measures::load::load("", NOW));
-    // Both judged, so the targets the drives' measures really carry are
-    // held to good.md, not only their keys.
-    let drive = measures::wear::Drive {
-        serial: "SERIAL-ONE".to_owned(),
-        worn: 10.0,
-        written: 2,
-        updated: NOW,
-    };
-    let day_ago = format!(
-        "{{\"at\":{},\"written\":{{\"SERIAL-ONE\":1}}}}\n",
-        NOW - 86_400
-    );
-    let (drives, _) = measures::wear::judged(Some(&[drive]), &day_ago, NOW);
-    assert!(
-        drives.iter().all(|m| m.target.is_some()),
-        "the drives' measures weren't judged: {drives:?}"
-    );
-    shown.extend(drives);
+    shown.extend(judged_drives());
     // Each of the relay's four judged, the share between two tallies.
     shown.extend(measures::way_out::relay::relay(Some(
         "model-relay: 10 asked, 0 refused, 0 failed\nmodel-relay: 19 asked, 0 refused, 0 failed",
