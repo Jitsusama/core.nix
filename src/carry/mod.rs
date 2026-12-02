@@ -3202,7 +3202,9 @@ mod tests {
     }
 
     // Our round on #612 (2026-11-29, F46): no look read a record and then
-    // failed, so judging by the last look that read was never pinned.
+    // failed, so judging by a look that read, not the one that failed, was
+    // never pinned. One look reads here, so this can't tell the last that
+    // read from the first.
     #[test]
     fn a_look_that_fails_after_one_that_read_is_judged_by_the_one_that_read() {
         let mut realm = Realm {
