@@ -864,32 +864,21 @@ fn is_finding(one: &Posted) -> bool {
 /// answers and every one counted in its thread since, so a note on the
 /// first closes a regression said beneath it too. A finding is withdrawn
 /// by its sender superseding it, or answering it with a withdrawal, and
-/// closed by its owner or `orchestrator` answering it with "None:".
+/// closed by the owner it counts against, or `orchestrator`, answering it
+/// with "None:" and why; that closes each finding said beneath it before
+/// the None too, as a landing note does, and one said after counts anew.
 fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>) -> Vec<Finding> {
     let by_id: BTreeMap<String, Posted> = posted
         .iter()
         .map(|one| (one.id.clone(), one.clone()))
         .collect();
-    let withdrawn = |finding: &Posted| {
-        let owner = owner(finding, known);
-        let owner = owner.as_deref().unwrap_or(orchestrator);
-        posted.iter().any(|one| {
-            let answers = one.re.as_deref() == Some(finding.id.as_str());
-            (one.from == finding.from
-                && (one.supersedes.as_deref() == Some(finding.id.as_str())
-                    || (answers && opens_with(one, WITHDRAWN))))
-                || (answers
-                    && !one.from.is_empty()
-                    && (one.from == owner || one.from == orchestrator)
-                    && says_none(one))
-        })
-    };
-    // A withdrawal, or an answer saying none is needed, is no finding,
-    // whatever it was sent as.
+    // A withdrawal, or a note saying none is needed, is no finding,
+    // whatever it was sent as, and a None stays none once what it
+    // answers ages out.
     let takes_back = |one: &Posted| {
         let answered = one.re.as_ref().and_then(|re| by_id.get(re));
         (answered.is_some_and(|it| it.from == one.from) && opens_with(one, WITHDRAWN))
-            || (answered.is_some() && says_none(one))
+            || opens_none(one)
     };
     // A message written here before what it answers, as one relayed late
     // may be, is read just after it.
@@ -904,41 +893,54 @@ fn open_findings(posted: &[Posted], orchestrator: &str, known: &BTreeSet<String>
     });
     let mut found: Vec<Finding> = Vec::new();
     let mut counted_as: BTreeMap<&str, usize> = BTreeMap::new();
+    // Each finding closed by a None, with when and whose it was.
+    let mut closed: BTreeMap<&str, (i64, String)> = BTreeMap::new();
     for one in ordered {
-        let thread = ancestors(&by_id, one).find_map(|id| counted_as.get(id).copied());
+        let (thread, under) = nearest(&by_id, one, &counted_as, &closed);
         let lands = thread.is_some() && opens_with(one, LANDED) && whole(one);
-        if is_finding(one) && !lands && !withdrawn(one) && !takes_back(one) {
-            let Some(at) = thread else {
-                counted_as.insert(&one.id, found.len());
-                found.push(Finding {
-                    posted: one.clone(),
-                    owner: owner(one, known).unwrap_or_else(|| orchestrator.to_owned()),
-                    landed: Vec::new(),
-                    landed_at: None,
-                    root: found.len(),
-                    follows: None,
-                });
+        if is_finding(one) && !lands && !takes_back(one) {
+            if let Some(was) = under.as_ref().filter(|(at, _)| one.written <= *at) {
+                closed.insert(&one.id, was.clone());
                 continue;
-            };
-            let root = found[at].root;
-            let latest = (root..found.len())
-                .rev()
-                .find(|&index| found[index].root == root)
-                .unwrap_or(root);
-            if found[latest].landed.is_empty() {
-                counted_as.insert(&one.id, latest);
-            } else {
-                counted_as.insert(&one.id, found.len());
-                let owner = owner(one, known).unwrap_or_else(|| found[root].owner.clone());
-                found.push(Finding {
-                    posted: one.clone(),
-                    owner,
-                    landed: Vec::new(),
-                    landed_at: None,
-                    root,
-                    follows: Some(latest),
-                });
             }
+            // Counted against the owner it names, else its thread's first's,
+            // else the orchestrator, who alone of the rest may close it.
+            let counted = owner(one, known).unwrap_or_else(|| match (thread, &under) {
+                (Some(at), _) => found[found[at].root].owner.clone(),
+                (None, Some((_, owner))) => owner.clone(),
+                (None, None) => orchestrator.to_owned(),
+            });
+            if withdrawn(posted, one) {
+                continue;
+            }
+            if let Some(at) = said_none(posted, one, &counted, orchestrator) {
+                closed.insert(&one.id, (at, counted));
+                continue;
+            }
+            let follows = if let Some(at) = thread {
+                let root = found[at].root;
+                let latest = (root..found.len())
+                    .rev()
+                    .find(|&index| found[index].root == root)
+                    .unwrap_or(root);
+                if found[latest].landed.is_empty() {
+                    counted_as.insert(&one.id, latest);
+                    continue;
+                }
+                Some(latest)
+            } else {
+                None
+            };
+            let root = follows.map_or(found.len(), |latest| found[latest].root);
+            counted_as.insert(&one.id, found.len());
+            found.push(Finding {
+                posted: one.clone(),
+                owner: counted,
+                landed: Vec::new(),
+                landed_at: None,
+                root,
+                follows,
+            });
         } else if let Some(at) = thread.filter(|_| lands) {
             let line = one.text.lines().next().unwrap_or_default();
             let root = found[at].root;
@@ -1011,15 +1013,73 @@ fn opens_with(one: &Posted, words: &[&str]) -> bool {
     })
 }
 
+/// Whether `finding`'s sender took it back in `posted`, by superseding it
+/// or answering it with a withdrawal.
+fn withdrawn(posted: &[Posted], finding: &Posted) -> bool {
+    posted.iter().any(|one| {
+        one.from == finding.from
+            && (one.supersedes.as_deref() == Some(finding.id.as_str())
+                || (one.re.as_deref() == Some(finding.id.as_str()) && opens_with(one, WITHDRAWN)))
+    })
+}
+
+/// When `owner`, or `orchestrator`, first answered `finding` that it
+/// needs none, if either did.
+fn said_none(posted: &[Posted], finding: &Posted, owner: &str, orchestrator: &str) -> Option<i64> {
+    posted
+        .iter()
+        .filter(|one| {
+            one.re.as_deref() == Some(finding.id.as_str())
+                && !one.from.is_empty()
+                && (one.from == owner || one.from == orchestrator)
+                && says_none(one)
+        })
+        .map(|one| one.written)
+        .min()
+}
+
+/// The nearest of `one`'s ancestors that is counted, as its index in what
+/// is found, or closed by a None, with when and whose that None was.
+fn nearest(
+    by_id: &BTreeMap<String, Posted>,
+    one: &Posted,
+    counted_as: &BTreeMap<&str, usize>,
+    closed: &BTreeMap<&str, (i64, String)>,
+) -> (Option<usize>, Option<(i64, String)>) {
+    for id in ancestors(by_id, one) {
+        if let Some(&at) = counted_as.get(id) {
+            return (Some(at), None);
+        }
+        if let Some(was) = closed.get(id) {
+            return (None, Some(was.clone()));
+        }
+    }
+    (None, None)
+}
+
 /// Whether `one` says the finding it answers needs no change: its opening,
 /// after its sender's address, is `NONE` in any case, in a first sentence
-/// that asks nothing, as in "WCJQSG: None: superseded by its own line".
+/// that asks nothing, then why, as in "WCJQSG: None: superseded by its own
+/// line".
 fn says_none(one: &Posted) -> bool {
+    opens_none(one) && reasoned(&opening(one)[NONE.len()..])
+}
+
+/// Whether `one` opens as a None, said why or not: no finding either way.
+fn opens_none(one: &Posted) -> bool {
     let opening = opening(one);
     !asks(opening)
         && opening
             .get(..NONE.len())
             .is_some_and(|start| start.eq_ignore_ascii_case(NONE))
+}
+
+/// Whether `words` say why, in a word holding a letter that isn't an id.
+fn reasoned(words: &str) -> bool {
+    words
+        .split_whitespace()
+        .map(|word| word.trim_matches(|c: char| !c.is_ascii_alphanumeric()))
+        .any(|word| !word.is_empty() && !word.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 /// The finding in `posted` that `one`, a None, names first after its
@@ -1028,13 +1088,17 @@ fn named_by_none(one: &Posted, posted: &BTreeMap<String, Posted>) -> Option<Stri
     if !says_none(one) {
         return None;
     }
-    let name = opening(one)[NONE.len()..]
-        .split_whitespace()
+    let mut words = opening(one)[NONE.len()..].split_whitespace();
+    let name = words
         .next()?
         .trim_matches(|c: char| !c.is_ascii_alphanumeric());
-    let mut named = posted
-        .values()
-        .filter(|it| is_finding(it) && (it.id == name || short_of(&it.id) == name));
+    // Why goes after the name, and a finding is named only once said.
+    if !reasoned(&words.collect::<Vec<_>>().join(" ")) {
+        return None;
+    }
+    let mut named = posted.values().filter(|it| {
+        is_finding(it) && it.written <= one.written && (it.id == name || short_of(&it.id) == name)
+    });
     let found = named.next()?;
     named.next().is_none().then(|| found.id.clone())
 }
