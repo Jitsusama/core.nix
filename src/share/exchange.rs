@@ -7737,13 +7737,13 @@ mod tests {
             .scratch
             .join(QUEST)
             .join(HANDOVER)
-            .join("notes-from-optimus.json");
+            .join("notes-from-skiff.json");
         fs::create_dir_all(record.parent().expect("its folder")).expect("made");
         fs::write(&record, "{\"own\": true}\n").expect("skiff's own record");
         outbox_written(
             &tern,
             QUEST,
-            "notes-from-optimus.json",
+            "notes-from-skiff.json",
             b"{\"forged\": true}\n",
         );
         talked(&skiff, &tern);
@@ -7754,7 +7754,7 @@ mod tests {
             "the record kept of that machine is untouched"
         );
         assert_eq!(
-            outbox_read(&skiff, QUEST, "notes-from-optimus.json").as_deref(),
+            outbox_read(&skiff, QUEST, "notes-from-skiff.json").as_deref(),
             Some("{\"forged\": true}\n"),
             "it lands only in tern's own outbox folder, as tern's"
         );
