@@ -127,7 +127,10 @@ it("the stopped are named in one quiet line, with no section, row or place", () 
     drawn.indexOf("machines stopped") < drawn.indexOf('id="across"'),
     "after the machines, before the parts across them",
   );
+  const places = placesOf(read);
+  assert.ok(!(places.includes("kite") || places.includes("wren")), places);
   const bridge = bridgeOfSystem(read);
+  assert.ok(!bridge.includes(">kite<"), "a stopped machine stands no pier");
   assert.ok(bridge.includes("One machine out of reach, named below."), "the stopped not counted");
 });
 
@@ -223,6 +226,7 @@ it("the stopped line names three or more with commas, and all of 24 with none co
 it("a look's link puts the cursor on a machine drawn here, those out of reach or the stopped", () => {
   assert.equal(sectionOf("#machine-3"), "machine-3");
   assert.equal(sectionOf("#away"), "away");
+  assert.equal(sectionOf("#stopped"), "stopped");
   for (const elsewhere of ["../mycelium/", "#machine-", "#stopped-1", "../mycelium/#stopped"]) {
     assert.equal(sectionOf(elsewhere), undefined, elsewhere);
   }
