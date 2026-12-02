@@ -2878,7 +2878,9 @@ KEY_PAINTED = """async (pace) => {
 # each key's puts are counted too, beside the keys the map held when the count began: a fold
 # takes a network's marks out and an unfold puts each of its marks in once, where the map held
 # none, but a mark written again, in place of the old one or beside it, puts in a key the map
-# already held or puts the same key in twice, however few.
+# already held or puts the same key in twice, however few. A gathered group of loose cells is
+# the exception today: its fold takes no marks out (view.js marks its cells within no network),
+# so its unfold writes them again beside the old; the twin gathers none.
 COUNT_MADE = """() => {
   window.made = { elements: 0, hubs: 0 };
   window.marksHeld = () =>
@@ -3056,7 +3058,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         # and a pan may rightly unfold what comes into view. So each key is judged by whether it
         # put in a mark the map already held, or put one in twice. A key that folded a network and
         # unfolded it again within its window would read as a rewrite too, failing a map that may
-        # be correct rather than passing one that isn't; the counts printed above show which.
+        # be correct rather than passing one that isn't, and nothing here tells the two apart.
         for keys, count in made:
             assert count["rewritten"] == 0, f"{keys} wrote marks again: {count} of its {marks}"
         # Showing the machines lays the map out anew (view.js draws again whole when the
