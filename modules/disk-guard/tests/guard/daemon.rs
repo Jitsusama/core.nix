@@ -1445,8 +1445,10 @@ fn a_rest_kept_as_longer_than_six_hours_holds_a_disk_six_at_most() {
 }
 
 /// Has a first guard empty the disk, then dates its kept rest to end
-/// 30,000 s on, past six hours, with its length taken out when `kept_for`
-/// is none and set to it when some, and has a second guard pass at once.
+/// 70 s past six hours from the second guard's start, with its length
+/// taken out when `kept_for` is none and set to it when some, and has the
+/// second guard pass at once: a bound a minute longer than six hours
+/// would rest instead.
 fn rest_ending_past_six_hours_holds_nothing(kept_for: Option<f64>) {
     let home = Home::new();
     let (begun, at) = emptied_by_a_first_guard(&home);
@@ -1454,8 +1456,10 @@ fn rest_ending_past_six_hours_holds_nothing(kept_for: Option<f64>) {
     let mut kept = home.memory();
     let emptied = kept["emptied"].as_object_mut().unwrap();
     assert!(!emptied.is_empty(), "the first guard kept no emptied rest");
+    // The second guard starts 130 s on, so 21,600 s of rest from then
+    // ends at 21,730.
     for until in emptied.values_mut() {
-        *until = serde_json::json!(begun + 30_000.0);
+        *until = serde_json::json!(begun + 21_800.0);
     }
     match kept_for {
         None => {
