@@ -206,7 +206,7 @@ onLinux {
           "/bin/pi-sweep-room /proc/pressure /proc/meminfo 900 30"
           + " %S/pi/agentic-harness.pi/work/sweep.lock.outside"
         ) (first service.Service.ExecCondition)
-        && service.Service.IOWeight == 1
+        && service.Service.IOWeight == 100
         &&
           lib.toList (service.Service.IOReadBandwidthMax or [ ]) == [
             "%h 40M"

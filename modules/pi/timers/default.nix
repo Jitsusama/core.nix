@@ -195,9 +195,14 @@ in
           "${lib.getExe sweepRoom} /proc/pressure /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
         ];
-        # Below agents' own commands for the disk, and below every tier's
-        # least weight but level with it (modules/slices/tiers.nix), since
-        # a sweep walks thousands of trees and none of it is waited on.
+        # Level with agents' own commands for the disk, each a unit at
+        # systemd's weight of 100 in the same slice, rather than below
+        # them: the trees a sweep takes are what a full disk waits on. At
+        # a weight of 1, on 2 December, io.cost held its git children so
+        # that the unit stalled on the disk 44% of the time, about 9 s a
+        # tree judged, while each read only about 5 MB; raised to 100 in
+        # the same run, it stalled under 5%, and took 52 trees in the six
+        # minutes after, where the run before took 31 in 81 minutes.
         # A weight counts only where the disk is shared by weight, by BFQ
         # or io.cost; elsewhere only a cap holds a sweep back, so its
         # reads are capped too: on 27 November a sweep read 107 MB/s,
@@ -209,7 +214,7 @@ in
         # and index git reads most are in their repositories, under the
         # home folder, %h. Each names its disk, which systemd finds itself,
         # so the cap holds on both however a machine splits them.
-        IOWeight = 1;
+        IOWeight = 100;
         IOReadBandwidthMax = [
           "%h 40M"
           "%S 40M"
