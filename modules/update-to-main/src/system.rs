@@ -105,7 +105,12 @@ fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
     let took = started.elapsed().as_secs();
     match read {
         Ok(plan) => {
-            eprintln!("planning by the commit's own build settings, read in {took}s");
+            eprintln!(
+                "planning by the commit's own build settings, read in {took}s: elsewhere {}, \
+                 builders {}",
+                plan.elsewhere,
+                plan.builders.as_deref().unwrap_or("the daemon's")
+            );
             plan.over(installed)
         }
         Err(failure) => {

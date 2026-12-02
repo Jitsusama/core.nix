@@ -6642,6 +6642,8 @@ fn a_commit_giving_no_settings_is_built_where_the_installed_ones_say() {
 fn a_macs_commit_whose_settings_dont_read_is_built_where_the_installed_ones_say() {
     let mut world = World::new();
     world.config.output = "machines.m.system".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
     fs::write(world.root.join("plan"), "{\"elsewhere\": \"yes\"}").unwrap();
     let head = world.signed("one");
     world.system(&head);
@@ -6651,9 +6653,50 @@ fn a_macs_commit_whose_settings_dont_read_is_built_where_the_installed_ones_say(
         planned.contains("#machines.m.config.jitsusama.update-to-main.planWith"),
         "a Mac's settings weren't asked of its config: {planned}"
     );
+    let away = world.read("away");
     assert!(
-        world.read("away").is_empty(),
-        "settings that don't read sent pieces away"
+        away.contains("--builders ssh://installed"),
+        "settings that don't read weren't replaced by the installed ones: {away}"
+    );
+}
+
+#[test]
+fn a_commit_naming_a_field_this_one_lacks_is_still_built_where_it_says() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    fs::write(
+        world.root.join("plan"),
+        "{\"elsewhere\": true, \"builders\": \"ssh://its-own\", \"later\": 1, \"kept\": \
+         {\"names\": [], \"builders\": null}, \"here\": null, \"batches\": null}",
+    )
+    .unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://its-own"),
+        "a top-level field this one doesn't know failed the commit's settings: {away}"
+    );
+}
+
+#[test]
+fn an_output_naming_no_machine_is_built_where_the_installed_settings_say() {
+    let mut world = World::new();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    plans_elsewhere(&world, "ssh://its-own");
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert!(
+        world.read("planned").is_empty(),
+        "an output naming no machine had its settings asked for"
+    );
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed"),
+        "an output naming no machine wasn't built by the installed settings: {away}"
     );
 }
 
