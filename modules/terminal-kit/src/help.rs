@@ -497,6 +497,13 @@ impl Help {
         layout::joined(blocks)
     }
 
+    /// What a bare command shows where it has no state to: its help,
+    /// whole, as a group's bare run answers (docs/commands.md, Only a Leaf
+    /// Acts). It was a shorter page of its own before that rule.
+    pub fn brief(&self, pen: &Pen, room: Room) -> String {
+        self.text(pen, room)
+    }
+
     /// As the check reads it.
     pub fn json(&self) -> Value {
         let entries = |entries: &[Entry]| -> Value {

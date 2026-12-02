@@ -52,7 +52,10 @@ fn its_help_opens_with_its_name_and_names_its_commands_and_flags() {
         "help ended {:?}",
         output.status
     );
-    assert!(help.starts_with("Usage:  jobs-sorter"), "help opened {help:?}");
+    assert!(
+        help.starts_with("Usage:  jobs-sorter"),
+        "help opened {help:?}"
+    );
     for word in ["probe", "swap-in", "--under", "--busy", "--door"] {
         assert!(help.contains(word), "help never named {word}: {help}");
     }
@@ -89,7 +92,7 @@ fn a_mistyped_flag_names_the_nearest_and_is_refused_as_asked_wrongly() {
 
 #[test]
 fn a_mistyped_command_names_the_nearest_and_is_refused_as_asked_wrongly() {
-    refused(&["prob"], "probe", "jobs-sorter --help");
+    refused(&["prob"], "probe", "try  jobs-sorter probe");
 }
 
 #[test]

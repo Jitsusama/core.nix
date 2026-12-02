@@ -1,9 +1,16 @@
 # Commands Waiting to Agree
 
-The commands that broke a point of docs/commands.md's convention before
-commands-agree, each with the points it still breaks, waiting while it comes
-to agree. The check fails on a command breaking a point it doesn't wait on,
-and on one waiting on a point it keeps, so the list only shrinks.
+The commands that broke a point of docs/commands.md before commands-agree
+held it, each with the points it still breaks, waiting while it comes to
+agree. The check fails on a command breaking a point it doesn't wait on, and
+on one waiting on a point it keeps, so the list only shrinks.
+
+A point that joins the check lists the commands that break it once, in the
+change that adds it, and shrinks from there. On 2 December 2026 five joined,
+from the page's rules: `usage`, `screen`, `bare`, `wrong` and `quick`. Most
+entries wait on `bare`, a command with words under it that does something
+typed bare, and `screen`, a help past 24 lines. The check says how to keep
+each.
 
 Each entry is a file of its own, named for the command it waits on, as
 `tests/rules/waiting.nix` reads them, so two changes adding or taking off

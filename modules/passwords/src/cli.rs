@@ -343,7 +343,7 @@ mod tests {
         );
         let brief = help.brief(&Pen::plain(), Room::Cells(60));
         assert!(
-            brief.contains("passwords keys") && brief.contains("passwords --help"),
+            brief.contains("passwords keys") && brief.contains("--help"),
             "a bare run doesn't say what to type: {brief}"
         );
     }

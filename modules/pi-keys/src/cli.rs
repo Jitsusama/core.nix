@@ -187,8 +187,8 @@ mod tests {
     fn its_help_names_sample_and_what_its_timer_hands_it() {
         let text = help().text(&Pen::plain(), Room::Cells(60));
         assert!(
-            text.starts_with("pi-keys"),
-            "help should open with its name: {text}"
+            text.starts_with("Usage:  pi-keys"),
+            "help should open with the line to type: {text}"
         );
         let help = help();
         let sample = help.subs.iter().find(|sub| sub.name == "sample");
