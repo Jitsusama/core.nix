@@ -6,8 +6,7 @@
 // so those out of reach are named together after the rest, in a line each,
 // and never take the room of one that carries the work (Joel, 2026-11-23:
 // "this view shows a shit ton of machines down, and in that state, its UX
-// is rather shit"). One the node says was stopped on purpose is no more
-// lost than it is ready, so the stopped are only named, in a quiet line
+// is rather shit"). Those stopped on purpose are named in a quiet line
 // after them. The other three parts follow, said across the machines.
 // How a thing stands is its health in the system's own words, good, watch,
 // bad or not read, each with its own mark so none is told by colour. Every
@@ -161,7 +160,7 @@ function awayOf(system: System): readonly Thing[] {
   return machinesOf(system).filter((thing) => lost(thing.ties));
 }
 
-/** The machines the node says were stopped on purpose, named in a line of their own. */
+/** The machines the node says were stopped on purpose. */
 function stoppedOf(system: System): readonly Thing[] {
   return machinesOf(system).filter((thing) => thing.ties.stopped);
 }
@@ -367,12 +366,7 @@ function awaySection(system: System, when: (at: string) => string): string {
 </section>`;
 }
 
-/**
- * The machines stopped on purpose, a quiet line naming them after those
- * out of reach, the rest past what it names counted: no section, place or
- * look of their own, since nothing on them wants Joel, yet the page still
- * says which are stopped.
- */
+/** The machines stopped on purpose, named in one quiet line, since nothing on them is wrong. */
 function stoppedLine(system: System): string {
   const stopped = stoppedOf(system);
   if (stopped.length === 0) {

@@ -77,7 +77,8 @@ CLOCK = re.compile(r"\d\d:\d\d")
 # the node named none has its name drawn unlinked rather than leading to another on the map.
 # One file more is the kit's head.css, the head every live page shares, which the gate
 # measured at about 1.7 KB and four elements more; 460 KB and 420 elements are those added.
-BUDGET = Budget(files=26, kilobytes=460, elements=420)
+# About 461 KB since machines stopped on purpose are named in a line apart from those lost.
+BUDGET = Budget(files=26, kilobytes=461, elements=420)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a machine's places or looks arriving don't.
 STILL = 0.01

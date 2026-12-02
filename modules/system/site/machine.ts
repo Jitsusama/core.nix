@@ -106,8 +106,7 @@ function machineHeadline(system: System): MachineHeadline {
   }
   // Those out of reach are counted apart, last, in the worst health among
   // them, so "seven in trouble" never hides that six are only gone quiet,
-  // and the few in reach that need Joel are said first. Those stopped on
-  // purpose are counted after them, good, as nothing on them is wrong.
+  // and the few in reach that need Joel are said first; the stopped, last.
   const away = things.filter((thing) => lost(thing.ties));
   const reached = things.filter((thing) => thing.ties.reached);
   const outOfReach = { health: worstOf(away), count: away.length, words: "out of reach" };

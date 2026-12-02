@@ -79,10 +79,7 @@ interface Kept {
 interface Ties {
   /** Whether the node reaches it now; one from a daemon that doesn't say is. */
   readonly reached: boolean;
-  /**
-   * Whether the node says it was stopped on purpose, out of reach but not
-   * lost; none from a daemon that doesn't say.
-   */
+  /** Whether the node says it was stopped on purpose. */
   readonly stopped: boolean;
   /** When the node last heard from it, said only of one out of reach. */
   readonly heardAt: string | undefined;
@@ -207,11 +204,7 @@ function copyable(command: string): boolean {
   return COPYABLE.test(command);
 }
 
-/**
- * Whether the node can't reach a machine it didn't say was stopped: one
- * lost, or gone quiet, which the page names out of reach. One stopped on
- * purpose is out of reach too, but there by choice, so it is only counted.
- */
+/** Whether a machine is out of reach and not stopped on purpose. */
 function lost(ties: Ties): boolean {
   return !(ties.reached || ties.stopped);
 }
