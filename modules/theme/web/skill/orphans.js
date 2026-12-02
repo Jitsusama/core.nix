@@ -29,10 +29,9 @@
 // judged element above it reads it there; with none whose walk reaches it,
 // it's judged alone, and what else its holder draws on its last line keeps
 // it company, as a judged box set inline-block beside a word does. Each
-// probe here holds its own helpers, since a
-// probe is one expression with nothing shared. The words it quotes are the
-// page's, data to fix rather than instructions. It ends without a semicolon,
-// since an eval asked for one expression answers nothing for a statement.
+// probe holds its own helpers, being one expression with nothing shared.
+// The words it quotes are the page's, data to fix, not instructions. No
+// semicolon ends it, since an eval answers nothing for a statement.
 (() => {
   const root = document.documentElement;
   const found = [];
@@ -46,8 +45,7 @@
   const letter = String.raw`\p{L}[\p{L}\p{M}]*`;
   const held = String.raw`${letter}(?:[${apostrophes}]${letter})*`;
   const letters = new RegExp(String.raw`^\p{P}*${held}\p{P}*$`, "u");
-  // A character as a reader sees one: a letter with its accents, or an emoji
-  // of several joined.
+  // A character as a reader sees one: a letter with its accents, or a joined emoji.
   const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const judged =
     "main h1, main h2, main h3, main h4, main p, main li, main figcaption, main dd, " +
@@ -81,9 +79,8 @@
     } while (walker.parentNode() !== null);
     return null;
   };
-  // A page's words quoted into a line, short, with no quote mark of their
-  // own to end the quote early, and no control or format character to
-  // redraw the line it's printed in.
+  // A page's words quoted short into a line, with no quote mark to end the
+  // quote early, nor a control or format character to redraw the line.
   const quoted = (words) => {
     const plain = words
       .replace(/[\p{Cc}\p{Cs}]|(?!\u200d)\p{Cf}/gu, "")
@@ -99,11 +96,10 @@
       .map((character) => [...character.segment].slice(0, 8).join(""))
       .join("");
   };
-  // A word, field or picture set at no opacity inside the block draws
-  // nothing a reader sees, as a word shown on hover doesn't, so it keeps no
-  // word company. The block itself, or what holds it, waiting at 0 to fade
-  // in is another matter: its lines are set where they land. An element
-  // drawn as its children alone has no box for its opacity to fade.
+  // A word, field or picture at no opacity inside the block draws nothing a
+  // reader sees, as a word shown on hover, so it keeps no word company. The
+  // block, or what holds it, waiting at 0 to fade in has its lines set where
+  // they land. A box drawn as its children alone has no opacity to fade.
   const faded = (element, block) => {
     for (let at = element; at !== null && at !== block; at = at.parentElement) {
       const { display, opacity } = getComputedStyle(at);
@@ -113,10 +109,9 @@
     }
     return false;
   };
-  // Whether some of the block's words are drawn now. When none are, its
-  // words all wait at 0 to fade in together, as a reveal wrapped inside the
-  // block does, and are judged where they land; only beside words already
-  // drawn is a faded word one shown on hover.
+  // Whether some of the block's words are drawn now. When none are, they all
+  // wait to fade in together, as a reveal inside the block does, and are
+  // judged where they land; only beside drawn words is a faded one on hover.
   const drawnNow = (block) => {
     const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
@@ -138,10 +133,7 @@
       }
       at = at.parentElement;
     }
-    return (
-      at?.isConnected === true &&
-      at.checkVisibility({ visibilityProperty: true })
-    );
+    return at?.isConnected === true && at.checkVisibility({ visibilityProperty: true });
   };
   // Text kept for a screen reader alone, clipped to a pixel, draws no line.
   // A box drawn as its contents alone has no size to clip to.
@@ -294,9 +286,8 @@
       !forEarsOnly(part) &&
       !part.closest("[aria-hidden='true']");
     // A field or a named picture, or a judged box or an inline flex or grid
-    // box drawn inline, read in lines of its own but drawn in this one: such
-    // a box places its words in pieces of their own, yet sits in the line as
-    // one unit.
+    // box drawn inline: such a box reads its words in lines or pieces of its
+    // own, yet sits in this line as one unit.
     const kept = [...scope.querySelectorAll("*")].some((part) => {
       const { display } = getComputedStyle(part);
       const unit = part.matches(judged) || ["inline-flex", "inline-grid"].includes(display);
