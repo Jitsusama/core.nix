@@ -412,6 +412,32 @@ mod tests {
         );
     }
 
+    // Round council-20261202T074457221-000004: the program's own signal
+    // reached its holder before the holder was told, so a hold ended as
+    // asked was kept as killed by signal 15.
+    #[test]
+    fn a_hold_told_to_end_is_marked_as_asked_before_its_program_is_told() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let told = dir.path().join("told");
+        let marked = crate::hold::ending(dir.path(), "ending2");
+        let program = program(&format!(
+            "trap 'test -e {} && echo asked > {}; exit 0' TERM; echo ready; \
+             while :; do sleep 0.05; done",
+            marked.display(),
+            told.display()
+        ));
+        let holding = holder();
+        let (holder, program) = (holding.pid(), program.pid());
+        let _answers = holds(dir.path(), "ending2", holder, program);
+
+        end(dir.path(), "ending2", GRACE).expect("it ends");
+        assert_eq!(
+            fs::read_to_string(&told).unwrap_or_default().trim(),
+            "asked",
+            "the end was marked asked before the program was told"
+        );
+    }
+
     #[test]
     fn a_program_that_wont_end_is_killed_past_its_grace() {
         let dir = tempfile::tempdir().expect("a folder");

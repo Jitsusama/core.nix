@@ -80,6 +80,38 @@ fn a_key_asking_to_attach_is_let_through_to_attach() {
     );
 }
 
+// Round council-20261202T074457221-000004: a link key asking to attach
+// a hold that had ended was told how and its last words, which are the
+// login's own.
+#[test]
+fn a_key_asking_to_attach_an_ended_hold_is_told_nothing_of_how() {
+    use std::os::unix::fs::DirBuilderExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path().join("mycelium").join("work.held");
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .recursive(true)
+        .create(&held)
+        .expect("the held folder");
+    let ended = mycelium::hold::outcome::Outcome {
+        id: "7bf12940".to_owned(),
+        command: vec!["pi".to_owned()],
+        since: "2026-12-01T19:00:00Z".to_owned(),
+        at: "2026-12-01T19:00:01Z".to_owned(),
+        code: Some(1),
+        signal: None,
+        tail: vec!["the login's own words".to_owned()],
+        asked: false,
+    };
+    mycelium::hold::outcome::write(&held, &ended).expect("how it ended is kept");
+    let attaching = asking(dir.path(), "mycelium --realm work attach 7bf12940");
+    assert_eq!(
+        String::from_utf8_lossy(&attaching.stderr),
+        "mycelium: nothing is held as 7bf12940; `mycelium holds` lists what is\n",
+        "only that nothing is held"
+    );
+}
+
 #[test]
 fn a_key_pinned_to_no_realm_fails_rather_than_being_asked_wrongly() {
     // The pinned line is this machine's, not the dialler's words, and the

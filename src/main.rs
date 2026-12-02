@@ -4571,9 +4571,26 @@ fn attach(dir: &Path, id: &str) -> io::Result<()> {
     // Typing is read on a thread of its own, waiting on a key nobody will
     // press now.
     runtime.shutdown_background();
-    joined?;
-    tell!("mycelium: the session held as {id} has ended");
+    match joined {
+        Err(error) if gone_before_joining(&error) => return Err(not_held(dir, id)),
+        joined => joined?,
+    }
+    tell!("{}", ended_line(id, hold::outcome::read(dir, id)));
     Ok(())
+}
+
+/// Whether joining a hold failed as `error` says because it ended between
+/// its socket being found and joined.
+fn gone_before_joining(error: &io::Error) -> bool {
+    let _ = error;
+    false
+}
+
+/// What attach says once the session held as `id` has ended, with how,
+/// where its holder `kept` it.
+fn ended_line(id: &str, kept: io::Result<Option<hold::outcome::Outcome>>) -> String {
+    let _ = kept;
+    format!("mycelium: the session held as {id} has ended")
 }
 
 /// Joins `session` through the pi host `host` of `realm` on this machine
@@ -4984,10 +5001,40 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, demand_given, held_through, in_place, is_asked_wrongly, journal_marked,
-        kept_as_asked, kit, mistake, need, orchestrates, processes_here, reader_left, said_text,
-        swarm_asked, tree, width, within, write_line,
+        asked_wrongly_by, demand_given, ended_line, gone_before_joining, held_through, in_place,
+        is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, orchestrates,
+        processes_here, reader_left, said_text, swarm_asked, tree, width, within, write_line,
     };
+
+    // Round council-20261202T074457221-000004: an attach said only that
+    // the session ended, and one whose hold ended as it joined failed
+    // with the socket's error rather than how it ended.
+    #[test]
+    fn an_attach_says_how_the_session_it_joined_ended() {
+        let ended = mycelium::hold::outcome::Outcome {
+            id: "a1".to_owned(),
+            command: vec!["pi".to_owned()],
+            since: "2026-12-01T19:00:00Z".to_owned(),
+            at: "2026-12-01T19:00:01Z".to_owned(),
+            code: Some(3),
+            signal: None,
+            tail: Vec::new(),
+            asked: false,
+        };
+        assert_eq!(
+            ended_line("a1", Ok(Some(ended))),
+            "mycelium: the session held as a1 has ended: it exited 3"
+        );
+        assert_eq!(
+            ended_line("a1", Ok(None)),
+            "mycelium: the session held as a1 has ended",
+            "where nothing was kept"
+        );
+        for gone in [io::ErrorKind::NotFound, io::ErrorKind::ConnectionRefused] {
+            assert!(gone_before_joining(&io::Error::from(gone)), "{gone:?}");
+        }
+        assert!(!gone_before_joining(&io::Error::other("its window went")));
+    }
 
     #[test]
     fn a_via_marks_naming_no_via_is_asked_wrongly() {

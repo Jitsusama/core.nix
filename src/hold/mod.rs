@@ -287,6 +287,15 @@ pub fn parked(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.parked"))
 }
 
+/// The file an end asked for writes for the hold `id` in `dir` just
+/// before it tells the program to end, so its holder keeps the end as
+/// asked, though the program's own signal reaches the holder before the
+/// holder is told.
+#[must_use]
+pub fn ending(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.ending"))
+}
+
 /// What a held program is told the path of [`parked`] in.
 pub const PARKED_SAID: &str = "MYCELIUM_PARKED";
 

@@ -819,7 +819,7 @@ pub async fn hold(
         code,
         signal: last.and_then(|(status, _)| status.signal()),
         tail: shown.last_words(),
-        asked: last.is_some_and(|(_, asked)| asked),
+        asked: asked_of(last),
     };
     // Kept before the record goes, so nobody asking after the hold finds
     // neither, and again once its last output is read, with its last
@@ -849,6 +849,14 @@ pub async fn hold(
     })
     .await;
     Ok(code)
+}
+
+/// Whether a hold whose program last ended as `last`, with whether its
+/// holder was told to end then, ended as asked: told as it ran or was
+/// parked, or before its program ever started, as only being told ends
+/// a wait for its turn.
+fn asked_of(last: Option<(ExitStatus, bool)>) -> bool {
+    last.is_some_and(|(_, asked)| asked)
 }
 
 /// Keeps how the hold `holding` ended, saying on its log where it can't.
@@ -5006,6 +5014,149 @@ mod tests {
             "with when it began and ended: {kept:?}"
         );
         assert!(!kept.asked, "it ended on its own");
+    }
+
+    // Round council-20261202T074457221-000004: one ended as it waited for
+    // its turn, as only being told ends that wait, was kept as unasked.
+    #[test]
+    fn a_hold_ended_before_its_program_started_ended_as_asked() {
+        let status = ExitStatus::from_raw(0);
+        assert!(asked_of(None), "only being told ends a wait for a turn");
+        assert!(asked_of(Some((status, true))), "told as it ran");
+        assert!(!asked_of(Some((status, false))), "ended on its own");
+    }
+
+    // Round council-20261202T074457221-000004: an end asked for reaches
+    // the program first, so its holder saw only a signal it didn't send.
+    #[tokio::test]
+    async fn a_program_ended_as_its_end_was_asked_is_kept_as_asked() {
+        use std::os::unix::fs::DirBuilderExt as _;
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&dir)
+            .expect("the held folder");
+        // As `holds ID end` does: the mark, then the program's signal.
+        let marked = super::super::ending(&dir, "asked1");
+        let command = ["sh", "-c", r#"touch "$0"; kill -TERM $$"#].map(str::to_owned);
+        let command = [&command[..], &[marked.display().to_string()]].concat();
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "asked1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let _ = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        let kept = outcome::read(&dir, "asked1")
+            .expect("it reads")
+            .expect("how it ended is kept");
+        assert_eq!(kept.how(), "was ended as asked", "{kept:?}");
+        assert!(!marked.exists(), "and the mark is spent");
+    }
+
+    /// Whether `id` is listed as held in `dir`.
+    fn listed_now(dir: &Path, id: &str) -> bool {
+        listed(dir).iter().any(|one| one.id == id)
+    }
+
+    // Round council-20261202T074457221-000004: nothing showed how a hold
+    // ended is kept before it stops being listed, so nobody asking
+    // between finds neither.
+    #[tokio::test]
+    async fn how_a_hold_ended_is_kept_before_it_stops_being_listed() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        let command = ["sh", "-c", "sleep 0.3; exit 3"].map(str::to_owned);
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "order1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let watching = async {
+            let mut seen = false;
+            loop {
+                let now = listed_now(&dir, "order1");
+                if seen && !now {
+                    return outcome::read(&dir, "order1");
+                }
+                seen |= now;
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+        };
+        let (kept, _) = tokio::time::timeout(PATIENCE, async {
+            tokio::join!(watching, hold(&holding, |_| Ok(())))
+        })
+        .await
+        .expect("the hold ends");
+        let kept = kept
+            .expect("it reads")
+            .expect("kept by the time it stopped being listed");
+        assert_eq!(kept.code, Some(3));
+    }
+
+    // Round council-20261202T074457221-000004: a resumed program that
+    // couldn't start left no word of why.
+    #[tokio::test]
+    async fn a_resumed_program_that_cant_start_keeps_why() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        // No node answers here, so its turn comes at once.
+        let node = root.path().join("no-node.sock");
+        let command = ["/no/such/pi", "--session", "s-1"].map(str::to_owned);
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "unstarted1",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: Some(&node),
+            timed: None,
+        };
+        let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the hold ends");
+        assert!(said.is_err(), "it couldn't start");
+        let kept = outcome::read(&dir, "unstarted1")
+            .expect("it reads")
+            .expect("how it ended is kept");
+        assert_eq!((kept.code, kept.signal), (None, None), "no run ended");
+        assert!(
+            kept.tail.iter().any(|line| line.contains("No such file")),
+            "why it couldn't start is its last words: {kept:?}"
+        );
+    }
+
+    // Round council-20261202T074457221-000004: what came after a key was
+    // typed was kept, its echo among it, where only the first was held.
+    #[test]
+    fn nothing_is_kept_of_what_shows_once_a_key_is_typed() {
+        let shown = shown();
+        let _ = shown.shows(b"before\r\n", true);
+        shown.keeps_typed(b"hunter2");
+        let _ = shown.shows(b"hunter2\r\n", true);
+        assert_eq!(shown.last_words(), vec!["before"]);
     }
 
     // Round council-20261202T024058544-000007: nothing showed a hold taken

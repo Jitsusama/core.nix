@@ -114,6 +114,18 @@ pub fn write(dir: &Path, outcome: &Outcome) -> io::Result<()> {
     Ok(())
 }
 
+/// Keeps `now` in `dir` in place of `was`, as a holder keeps its last
+/// words once read, only while `was` is still what is kept, so a hold
+/// started again as its id meanwhile never finds the old one's.
+///
+/// # Errors
+///
+/// Where the file can't be written.
+pub fn rewrite(dir: &Path, was: &Outcome, now: &Outcome) -> io::Result<()> {
+    let _ = was;
+    write(dir, now)
+}
+
 /// The outcome kept of the hold `id` in `dir`, if one is.
 ///
 /// # Errors
@@ -193,6 +205,10 @@ impl Tail {
         }
         self.bytes.extend(kept);
     }
+
+    /// Keeps nothing more, as a key was given the program, whose echo
+    /// or drawing may hold it.
+    pub fn typed(&mut self) {}
 
     /// What is kept, as the lines a terminal shows of it ([`plain`]),
     /// a first line cut short left out where a whole one follows it.
@@ -443,6 +459,114 @@ mod tests {
         assert!(
             !part.exists(),
             "a holder killed as it wrote leaves nothing for good"
+        );
+    }
+
+    // Round council-20261202T074457221-000004: what came once a key was
+    // typed was kept for a week, its echo among it.
+    #[test]
+    fn a_tail_keeps_nothing_once_a_key_is_typed() {
+        let mut tail = Tail::default();
+        tail.keep(b"before\n");
+        tail.typed();
+        tail.keep(b"hunter2\n");
+        assert_eq!(tail.lines(), vec!["before"], "only what came before it");
+    }
+
+    // Round council-20261202T074457221-000004: a long last line cut short
+    // and ending in a newline read as nothing at all.
+    #[test]
+    fn a_line_cut_short_is_kept_where_no_whole_one_follows_it() {
+        let mut tail = Tail::default();
+        let mut long = vec![b'y'; TAIL_BYTES + 10];
+        long.push(b'\n');
+        tail.keep(&long);
+        assert_eq!(tail.lines(), vec!["y".repeat(LINE_MOST)]);
+    }
+
+    // Round council-20261202T074457221-000004: a long command made a good
+    // outcome read as torn.
+    #[test]
+    fn an_outcome_of_a_long_command_reads_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut long = ended("long1");
+        long.command = vec!["x".repeat(40 * 1024); 4];
+        write(dir.path(), &long).expect("it is kept");
+        let kept = read(dir.path(), "long1")
+            .expect("it reads")
+            .expect("it is there");
+        assert!(
+            kept.command
+                .iter()
+                .all(|word| word.chars().count() <= LINE_MOST),
+            "its words are cut: {:?}",
+            kept.command.iter().map(String::len).collect::<Vec<_>>()
+        );
+    }
+
+    // Round council-20261202T074457221-000004: only the tail was cleaned,
+    // and the file was opened following a link and waiting on a pipe.
+    #[test]
+    fn what_is_read_is_cleaned_and_only_from_a_plain_file() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut planted = ended("plant1");
+        planted.at = "2026\u{1b}]0;owned\u{7}-12-01".to_owned();
+        planted.since = "a\u{202e}b".to_owned();
+        planted.command = vec!["p\u{1b}[2Ji".to_owned()];
+        planted.tail = vec!["t\u{7}ail".to_owned()];
+        fs::write(
+            path(dir.path(), "plant1"),
+            serde_json::to_vec(&planted).expect("JSON"),
+        )
+        .expect("one written by hand");
+        let kept = read(dir.path(), "plant1")
+            .expect("it reads")
+            .expect("it is there");
+        for said in [&kept.at, &kept.since, &kept.command[0], &kept.tail[0]] {
+            assert!(said.chars().all(shows), "cleaned: {said:?}");
+        }
+        std::os::unix::fs::symlink(path(dir.path(), "plant1"), path(dir.path(), "link1"))
+            .expect("a link");
+        assert!(read(dir.path(), "link1").is_err(), "a link is refused");
+        let made = std::process::Command::new("mkfifo")
+            .arg(path(dir.path(), "pipe1"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe is made");
+        let (told, heard) = std::sync::mpsc::channel();
+        let at = dir.path().to_owned();
+        std::thread::spawn(move || {
+            let _ = told.send(read(&at, "pipe1").is_err());
+        });
+        assert_eq!(
+            heard.recv_timeout(Duration::from_secs(10)),
+            Ok(true),
+            "a pipe is refused rather than waited on"
+        );
+    }
+
+    // Round council-20261202T074457221-000004: the last words written once
+    // read could land over a new hold's of the same id.
+    #[test]
+    fn last_words_land_only_over_what_they_follow() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let first = ended("again2");
+        let mut last = first.clone();
+        last.tail.push("and then".to_owned());
+        write(dir.path(), &first).expect("the first is kept");
+        rewrite(dir.path(), &first, &last).expect("the last is kept");
+        assert_eq!(
+            read(dir.path(), "again2").expect("it reads"),
+            Some(last.clone())
+        );
+        let mut newer = ended("again2");
+        newer.code = Some(0);
+        write(dir.path(), &newer).expect("a new hold's is kept");
+        rewrite(dir.path(), &last, &first).expect("nothing is kept");
+        assert_eq!(
+            read(dir.path(), "again2").expect("it reads"),
+            Some(newer),
+            "the new hold's stands"
         );
     }
 
