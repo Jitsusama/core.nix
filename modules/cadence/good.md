@@ -465,8 +465,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: 0 lines to him in the last day ending in a question that a cell other than the writer
   had answered on the mesh in the 6 hours before, by a message, not itself a question, naming
   two of the names the question names, or its one beside a word of what it asks: a whole word
-  of five letters or more, not one that only frames an ask, as "please". A name holds a letter
-  and a digit, or is a number after a hash.
+  of five letters or more, letters alone, and not a common word that points, joins, hedges or
+  frames an ask, as "please", "which" or "today". A name holds a letter and a digit, or is a
+  number after a hash.
 - Joel, 27 Nov 23:51: "... meaningless qusitions you should be able to answer. we have a
   mycelium, use it to figure that out"
 - Over costs him: a question the mesh already answered, which he stops to answer again.

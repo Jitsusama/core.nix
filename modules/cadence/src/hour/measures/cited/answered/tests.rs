@@ -254,6 +254,41 @@ fn a_questions_only_name_answers_it_only_beside_a_word_of_what_it_asks() {
 }
 
 #[test]
+fn a_word_of_what_a_question_asks_has_five_letters_or_more() {
+    // "will" is too short to say what is asked.
+    let short = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa000c",
+        "joel4 will need a rebuild.",
+    );
+    let m = answered(&said("Will joel4 boot?"), &[short], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a word of four letters answered what a question asks"
+    );
+}
+
+#[test]
+fn a_question_naming_two_things_needs_no_word_of_what_it_asks() {
+    let both = heard(
+        "9R6RA6",
+        600,
+        "fyi",
+        "aaaa000d",
+        "joel4 and fresh4 are gone.",
+    );
+    let m = answered(&said(ASKED), &[both], "WCJQSG");
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a message naming both of a question's names didn't answer it"
+    );
+}
+
+#[test]
 fn a_line_asking_nothing_or_naming_nothing_is_no_question_here() {
     let told = said("joel4 and fresh4 are gone.\nShall I go ahead?");
     let m = answered(&told, &[machines_gone(53)], "WCJQSG");
