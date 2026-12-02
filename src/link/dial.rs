@@ -739,7 +739,10 @@ mod tests {
     // a new store path, so they can't keep its machine's name past one.
     #[test]
     fn a_program_way_is_known_past_an_update_by_its_programs_name_and_place() {
-        let way = |via: &str| Program::parse(via).expect("a way").lasting();
+        // Light round council-20261202T174248699-000023: as a node holds
+        // it, a way among ways, so one that didn't say the program's own
+        // would pin a name nothing reads.
+        let way = |via: &str| Way::Program(Program::parse(via).expect("a way")).lasting();
         let before = way("/nix/store/aaaa-lent-link/bin/lent-link:lent-1");
         assert_eq!(
             before.as_deref(),
