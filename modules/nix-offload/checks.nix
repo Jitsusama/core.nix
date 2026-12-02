@@ -31,6 +31,13 @@ onLinux {
       touch $out
     '';
 
+  # What a switch leaves where a grant for the machines nearby is read,
+  # from each thing that may stand there (tests/ says each case).
+  the-grants-folder-stays-its-own = pkgs.runCommandLocal "the-grants-folder-stays-its-own" { } ''
+    ${lib.getExe pkgs.bash} ${./tests/the-grants-folder-stays-its-own.sh} ${./keep-granted.sh}
+    touch $out
+  '';
+
   # With `lines` set, root's Nix reads its builders only from the folder
   # their own account writes, the service runs as that account with its
   # settings, and the lender's account needn't be trusted; unset, root

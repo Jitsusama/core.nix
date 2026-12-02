@@ -986,10 +986,16 @@ fn mac_held() -> Option<String> {
 /// the grant beside the hold names ([`granted_by`]).
 pub const GRANT: &str = "NIX_OFFLOAD_MAC_GRANT";
 
-/// The grant beside the hold, in the state folder: a key and the time it
-/// ends, which the hold's owner writes for one run and removes once it
-/// ends.
-const GRANTED: &str = "nix-offload/nearby-granted";
+/// The grant's own folder, in the state folder, holding the grant as
+/// `grant`: a key and the time it ends, which the hold's owner writes for
+/// one run and removes once it ends. It has a folder of its own, which
+/// the home module makes on every activation, so the fence can hide it
+/// whole from a lane started before any grant was written: a file
+/// written by rename after a fence started would be seen through it.
+const GRANTED: &str = "nix-offload/granted";
+
+/// The grant's name in its folder ([`GRANTED`]).
+const GRANT_FILE: &str = "grant";
 
 /// The fewest characters a grant's key has, so no key is guessed.
 const KEY_AT_LEAST: usize = 32;
@@ -999,15 +1005,21 @@ const KEY_AT_LEAST: usize = 32;
 /// sight, lets nothing past for long.
 const GRANTED_AT_MOST: Duration = Duration::from_hours(2);
 
-/// When the grant at `grant` lets a run carrying `key` past the hold at
-/// `at`, in seconds since the epoch: `Ok` with when it ends, `Err(None)`
-/// when the run carries no key, or `Err` saying why the key it carries
-/// isn't let past. Velocity's ruling of 1 December has a grant name one
-/// run: that morning a hold lifted for one run let another session's run
-/// past it too, which sent a Mac 30 checks no grant covered. The grant
-/// says `KEY UNTIL` on its first line, read as the hold is ([`read_held`]),
-/// and a short key, another's or one past its time is refused.
-fn granted_by(grant: &Path, key: Option<&std::ffi::OsStr>, at: u64) -> Result<u64, Option<String>> {
+/// When the grant in the folder `granted` lets a run carrying `key` past
+/// the hold at `at`, in seconds since the epoch: `Ok` with when it ends,
+/// `Err(None)` when the run carries no key, or `Err` saying why the key it
+/// carries isn't let past. Velocity's ruling of 1 December has a grant
+/// name one run: that morning a hold lifted for one run let another
+/// session's run past it too, which sent a Mac 30 checks no grant covered.
+/// The grant is read only from a folder that is its own ([`grant_folder`])
+/// and never through a link ([`read_grant`]), and says `KEY UNTIL` on its
+/// first line; a short key, another's, one past its time, or a grant
+/// saying anything else, empty included, is refused.
+fn granted_by(
+    granted: &Path,
+    key: Option<&std::ffi::OsStr>,
+    at: u64,
+) -> Result<u64, Option<String>> {
     let key = key.ok_or(None)?;
     let key = key
         .to_str()
@@ -1017,7 +1029,12 @@ fn granted_by(grant: &Path, key: Option<&std::ffi::OsStr>, at: u64) -> Result<u6
                 "{GRANT} isn't a key of {KEY_AT_LEAST} letters and digits at least"
             ))
         })?;
-    let said = match read_held(grant) {
+    match grant_folder(granted) {
+        Ok(true) => {}
+        Ok(false) => return Err(Some(format!("no grant is there for {GRANT}'s key"))),
+        Err(why) => return Err(Some(format!("the grant's folder {why}"))),
+    }
+    let said = match read_grant(&granted.join(GRANT_FILE)) {
         Ok(Some(said)) => said,
         Ok(None) => return Err(Some(format!("no grant is there for {GRANT}'s key"))),
         Err(why) => return Err(Some(format!("the grant {why}"))),
@@ -1045,6 +1062,69 @@ fn granted_by(grant: &Path, key: Option<&std::ffi::OsStr>, at: u64) -> Result<u6
         )));
     }
     Ok(until)
+}
+
+/// Whether `granted` is the grant's own folder, as activation makes it, or
+/// why it can't be: it must be a real folder, not a link, of this
+/// account's, that no other may open (0700). False when it's plainly not
+/// there. 85PKB2's terms of 1 December: the state folder stays writable
+/// inside a fence, so a fenced command could plant a link here to a
+/// folder it reads, or a folder others may write, before activation
+/// makes the real one.
+fn grant_folder(granted: &Path) -> Result<bool, String> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let shown = granted.display();
+    let folder = match fs::symlink_metadata(granted) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(format!("{shown} can't be looked at ({error})")),
+        Ok(folder) => folder,
+    };
+    if !folder.is_dir() {
+        return Err(format!("{shown} isn't a real folder"));
+    }
+    // SAFETY: geteuid takes nothing and can't fail.
+    let own = unsafe { libc::geteuid() };
+    if folder.uid() != own {
+        return Err(format!("{shown} isn't this account's"));
+    }
+    let mode = folder.permissions().mode() & 0o7777;
+    if mode != 0o700 {
+        return Err(format!("{shown} is at {mode:o}, not 700"));
+    }
+    Ok(true)
+}
+
+/// What the grant at `path` says, read only so far, or none when it's
+/// plainly not there; or why it can't be read. It's opened without
+/// following a link, and without waiting, so a link or a pipe planted
+/// there is refused rather than read or waited on, and it must be a plain
+/// file once open.
+fn read_grant(path: &Path) -> Result<Option<String>, String> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    const SAID_AT_MOST: u64 = 4096;
+    let shown = path.display();
+    let opened = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path);
+    let file = match opened {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.raw_os_error() == Some(libc::ELOOP) => {
+            return Err(format!("{shown} is a link"));
+        }
+        Err(error) => return Err(format!("{shown} can't be read ({error})")),
+        Ok(file) => file,
+    };
+    let plain = file.metadata().map(|said| said.is_file());
+    if !plain.map_err(|error| format!("{shown} can't be looked at ({error})"))? {
+        return Err(format!("{shown} isn't a plain file"));
+    }
+    let mut said = String::new();
+    file.take(SAID_AT_MOST)
+        .read_to_string(&mut said)
+        .map_err(|error| format!("{shown} can't be read ({error})"))?;
+    Ok(Some(said))
 }
 
 /// Why machines nearby are held, given `XDG_STATE_HOME` and `HOME` as
@@ -5177,10 +5257,11 @@ mod tests {
     #[test]
     fn a_grant_lets_past_the_hold_only_the_run_carrying_its_key_in_its_time() {
         let folder = tempfile::tempdir().unwrap();
-        let grant = folder.path().join("nearby-granted");
+        let own = grant_folder_in(folder.path());
+        let grant = own.join(GRANT_FILE);
         let key = "k".repeat(KEY_AT_LEAST);
         let carried = |key: &str| Some(std::ffi::OsString::from(key));
-        let granted = |key: Option<OsString>, at| granted_by(&grant, key.as_deref(), at);
+        let granted = |key: Option<OsString>, at| granted_by(&own, key.as_deref(), at);
         assert_eq!(
             granted(None, 100),
             Err(None),
@@ -5244,6 +5325,7 @@ mod tests {
             "a short key was let past the hold"
         );
         for said in [
+            String::new(),
             format!("{key}\n"),
             format!("{key} soon\n"),
             format!("{key} 200 more\n"),
@@ -5262,9 +5344,74 @@ mod tests {
         std::os::unix::fs::symlink(&elsewhere, &grant).unwrap();
         assert!(
             granted(carried(&key), 100)
-                .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a plain file"))),
+                .is_err_and(|why| why.is_some_and(|why| why.contains("is a link"))),
             "a grant behind a link let the run past the hold"
         );
+
+        // Nor does a pipe, which is refused rather than waited on.
+        fs::remove_file(&grant).unwrap();
+        let named = std::ffi::CString::new(grant.as_os_str().as_encoded_bytes()).unwrap();
+        // SAFETY: the path is a C string this test owns.
+        let made = unsafe { libc::mkfifo(named.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "no pipe was made");
+        assert!(
+            granted(carried(&key), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a plain file"))),
+            "a pipe as the grant let the run past the hold"
+        );
+    }
+
+    /// A folder for the grant in `state`, as activation makes it: real,
+    /// this account's, and 0700.
+    fn grant_folder_in(state: &Path) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let own = state.join("granted");
+        fs::create_dir(&own).unwrap();
+        fs::set_permissions(&own, fs::Permissions::from_mode(0o700)).unwrap();
+        own
+    }
+
+    // 85PKB2's terms of 1 December: a fenced command may write the state
+    // folder, so a grant is read only from a real folder of this account's
+    // at 0700, however good the grant inside.
+    #[test]
+    fn a_grant_lets_nothing_past_from_a_folder_not_its_own() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().unwrap();
+        let key = "k".repeat(KEY_AT_LEAST);
+        let carried = Some(std::ffi::OsString::from(&key));
+        let real = grant_folder_in(folder.path());
+        fs::write(real.join(GRANT_FILE), format!("{key} 200\n")).unwrap();
+        assert_eq!(
+            granted_by(&real, carried.as_deref(), 100),
+            Ok(200),
+            "a good grant in its own folder was held"
+        );
+
+        let linked = folder.path().join("linked");
+        std::os::unix::fs::symlink(&real, &linked).unwrap();
+        assert!(
+            granted_by(&linked, carried.as_deref(), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a real folder"))),
+            "a grant through a linked folder let the run past"
+        );
+
+        let plain = folder.path().join("plain");
+        fs::write(&plain, format!("{key} 200\n")).unwrap();
+        assert!(
+            granted_by(&plain, carried.as_deref(), 100)
+                .is_err_and(|why| why.is_some_and(|why| why.contains("isn't a real folder"))),
+            "a file where the folder goes let the run past"
+        );
+
+        for mode in [0o755, 0o750, 0o701, 0o1700] {
+            fs::set_permissions(&real, fs::Permissions::from_mode(mode)).unwrap();
+            assert!(
+                granted_by(&real, carried.as_deref(), 100)
+                    .is_err_and(|why| why.is_some_and(|why| why.contains("not 700"))),
+                "a grant in a folder at {mode:o} let the run past"
+            );
+        }
     }
 
     // Round -000011's B: a key the grant's starts, ends or holds, or one
@@ -5273,10 +5420,11 @@ mod tests {
     #[test]
     fn a_grant_lets_past_the_hold_no_key_but_its_own_however_near() {
         let folder = tempfile::tempdir().unwrap();
-        let grant = folder.path().join("nearby-granted");
+        let own = grant_folder_in(folder.path());
+        let grant = own.join(GRANT_FILE);
         let key = "k".repeat(KEY_AT_LEAST);
         let carried = |key: &str| Some(std::ffi::OsString::from(key));
-        let granted = |key: Option<OsString>, at| granted_by(&grant, key.as_deref(), at);
+        let granted = |key: Option<OsString>, at| granted_by(&own, key.as_deref(), at);
         let long = format!("{key}m");
         fs::write(&grant, format!("{long} 200\n")).unwrap();
         for near in [

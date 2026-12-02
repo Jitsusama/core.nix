@@ -600,6 +600,16 @@ in
         ) cfg.nearby;
       };
 
+      # A grant for the machines nearby is read only from a folder of this
+      # account's own at 0700 that no link leads to, so each switch makes
+      # it so, after the files are written (keep-granted.sh says how).
+      home.activation.nixOffloadKeepsGrantsPrivate = lib.mkIf (cfg.nearby != [ ]) (
+        lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          run ${lib.getExe pkgs.bash} ${./keep-granted.sh} \
+            ${lib.escapeShellArg "${config.xdg.stateHome}/nix-offload/granted"}
+        ''
+      );
+
       # The lenders, their tunnels and relays carry every build sent away, so
       # they weigh as much as a session does rather than background's 30: on
       # 8 November, at 48% CPU pressure, a tunnel in background was so slow to

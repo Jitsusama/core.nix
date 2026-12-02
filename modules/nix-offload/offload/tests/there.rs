@@ -2583,9 +2583,8 @@ fn named_for_a_mac(asking: &Asking) -> Named {
             .unwrap()
             .as_secs()
             + 600;
-        fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
         fs::write(
-            folder.path().join("nix-offload/nearby-granted"),
+            grant_folder(folder.path()).join("grant"),
             format!("{named} {until}\n"),
         )
         .unwrap();
@@ -5100,7 +5099,7 @@ fn held_evaluator_is_asked_nothing(
     granted(state, KEY);
     let keyed = || run(&[("NIX_OFFLOAD_MAC_GRANT", KEY)]);
     held_evaluator_is_asked_nothing_by(&keyed, bin, state, answering);
-    fs::remove_file(state.join("nix-offload/nearby-granted")).unwrap();
+    fs::remove_file(state.join("nix-offload/granted/grant")).unwrap();
 }
 
 /// A run, given settings for its environment.
@@ -5144,12 +5143,21 @@ fn granted(state: &Path, key: &str) {
         .unwrap()
         .as_secs()
         + 600;
-    fs::create_dir_all(state.join("nix-offload")).unwrap();
     fs::write(
-        state.join("nix-offload/nearby-granted"),
+        grant_folder(state).join("grant"),
         format!("{key} {until}\n"),
     )
     .unwrap();
+}
+
+/// The grant's folder in `state`, made as activation makes it, real and
+/// at 0700, where it isn't already.
+fn grant_folder(state: &Path) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = state.join("nix-offload/granted");
+    fs::create_dir_all(&folder).unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+    folder
 }
 
 /// Whether anything connected to `mac` since it began listening, as

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Runs keep-granted.sh, $1, over each thing that may stand where the
+# grant's folder goes, and fails unless it leaves a real folder at 0700,
+# removing a link or a file without touching what a link led to, and
+# keeping a real folder's grant.
+set -euo pipefail
+
+keep=$1
+work=$(mktemp -d)
+trap 'rm -rf -- "${work}"' EXIT
+
+fail() {
+  printf 'the-grants-folder-stays-its-own: %s\n' "$1" >&2
+  exit 1
+}
+
+kept_private() {
+  local granted=$1 case=$2
+  [[ ! -L ${granted} ]] || fail "${case}: a link is left"
+  [[ -d ${granted} ]] || fail "${case}: no folder is left"
+  local mode
+  mode=$(stat -c %a -- "${granted}")
+  [[ ${mode} == 700 ]] || fail "${case}: the folder is at ${mode}, not 700"
+}
+
+# Missing, with no folder above it either.
+bash "${keep}" "${work}/missing/nix-offload/granted"
+kept_private "${work}/missing/nix-offload/granted" missing
+
+# A link to another folder, whose grant stays where it is.
+mkdir -p "${work}/link/nix-offload" "${work}/elsewhere"
+printf 'key 200\n' >"${work}/elsewhere/grant"
+ln -s "${work}/elsewhere" "${work}/link/nix-offload/granted"
+bash "${keep}" "${work}/link/nix-offload/granted"
+kept_private "${work}/link/nix-offload/granted" link
+[[ ! -e "${work}/link/nix-offload/granted/grant" ]] || fail "link: the grant it led to is read"
+[[ -f "${work}/elsewhere/grant" ]] || fail "link: what it led to is touched"
+
+# A plain file.
+mkdir -p "${work}/file/nix-offload"
+printf 'key 200\n' >"${work}/file/nix-offload/granted"
+bash "${keep}" "${work}/file/nix-offload/granted"
+kept_private "${work}/file/nix-offload/granted" file
+
+# A real folder others may read, holding a grant that stays.
+mkdir -p "${work}/open/nix-offload/granted"
+chmod 0755 "${work}/open/nix-offload/granted"
+printf 'key 200\n' >"${work}/open/nix-offload/granted/grant"
+bash "${keep}" "${work}/open/nix-offload/granted"
+kept_private "${work}/open/nix-offload/granted" open
+[[ -f "${work}/open/nix-offload/granted/grant" ]] || fail "open: its grant is gone"
