@@ -540,9 +540,15 @@ impl Settler {
             // Read to its end on a thread of its own, so a full pipe
             // never stops pi-carry, and nothing waits on it.
             thread::spawn(move || {
-                said_beside(beside, |line| {
+                let said = said_beside(beside, |line| {
                     said!("{PI_CARRY} settle of {session} says: {line}");
                 });
+                if let Err(error) = said {
+                    said!(
+                        "{PI_CARRY} settle of {session}: what it says beside couldn't be read \
+                         on, so the rest goes unsaid: {error}"
+                    );
+                }
             });
         }
         let out = asked.stdout.take();
@@ -682,30 +688,35 @@ const BESIDE_MOST: u64 = 4096;
 /// bytes, read as UTF-8 at worst, to its end. After a read that fails it
 /// says nothing more but still reads on to the end, so the program never
 /// meets a closed pipe while it runs.
-fn said_beside(beside: impl Read, mut say: impl FnMut(&str)) {
+fn said_beside(beside: impl Read, mut say: impl FnMut(&str)) -> io::Result<()> {
     use io::BufRead as _;
     let mut beside = io::BufReader::new(beside);
     let mut line = Vec::new();
     loop {
         line.clear();
-        let Ok(read) = (&mut beside).take(BESIDE_MOST).read_until(b'\n', &mut line) else {
-            // What can't be read is left unsaid; a reader that fails
-            // again ends the reading.
-            let _ = io::copy(&mut beside, &mut io::sink());
-            return;
+        let read = match (&mut beside).take(BESIDE_MOST).read_until(b'\n', &mut line) {
+            Ok(read) => read,
+            Err(error) => return Err(drained(&mut beside, error)),
         };
         if read == 0 {
-            return;
+            return Ok(());
         }
         let ended = line.last() == Some(&b'\n');
         if ended {
             line.pop();
         }
         say(&String::from_utf8_lossy(&line));
-        if !ended && skipped_past_its_end(&mut beside).is_err() {
-            return;
+        if !ended && let Err(error) = skipped_past_its_end(&mut beside) {
+            return Err(drained(&mut beside, error));
         }
     }
+}
+
+/// `error`, once `beside` is read to its end unsaid, so what writes to it
+/// never meets a closed pipe; a reader that fails again ends it there.
+fn drained(beside: &mut impl Read, error: io::Error) -> io::Error {
+    let _ = io::copy(beside, &mut io::sink());
+    error
 }
 
 /// Reads past the rest of a line cut short, through its newline or to
