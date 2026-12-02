@@ -773,7 +773,7 @@ fn a_past_orchestrators_none_closes_only_what_it_said_while_it_held_the_role() {
     let orchestrators = Orchestrators {
         now: "KP0L6A".to_owned(),
         past: [("P9R1KI".to_owned(), (NOW - 100) * 1000)].into(),
-        from: BTreeMap::new(),
+        ..Orchestrators::default()
     };
     let posted = [then, said_then, since.clone(), said_since, now, said_now];
     let open: Vec<(String, String)> = super::open_findings(&posted, &orchestrators, &known())
@@ -951,6 +951,82 @@ fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
         [early.id.as_str(), unowned.id.as_str()],
         "a None said before its sender held the role closed a finding, owned or not, or one \
          said as it took the role or by the finding's own owner didn't"
+    );
+}
+
+#[test]
+fn an_orchestrator_back_in_the_role_closes_nothing_by_what_it_said_while_another_held_it() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    // BACK01 held the role, then MID001 from BACK01's last hour to its own.
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [
+            ("BACK01".to_owned(), (NOW - 9_000) * 1000),
+            ("MID001".to_owned(), (NOW - 7_200) * 1000),
+        ]
+        .into(),
+        orchestrators_from: [("MID001".to_owned(), (NOW - 9_000) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let first = finding(9_800, "IKQ63G", "IKQ63G: the relay drops a turn");
+    let in_first = answer(9_500, "BACK01", "BACK01: None: superseded", &first);
+    let between = finding(8_500, "IKQ63G", "IKQ63G: the cache is cold");
+    let in_gap = answer(8_000, "BACK01", "BACK01: None: warmed", &between);
+    let back = finding(6_000, "IKQ63G", "IKQ63G: the lock drifts");
+    let on_return = answer(5_000, "BACK01", "BACK01: None: pinned", &back);
+    for one in [&first, &in_first, &between, &in_gap, &back, &on_return] {
+        put(&messages, one, NOW - one.written / 1000);
+    }
+    read(&messages, NOW - 3_600, &kept, Some("BACK01")).expect("the return");
+    let hour = read(&messages, NOW, &kept, Some("BACK01")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let open: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
+    assert_eq!(
+        open,
+        [between.id.as_str()],
+        "an orchestrator back in the role closed a finding by a None said while another held \
+         it, or one said in either of its own stints didn't close"
+    );
+}
+
+#[test]
+fn one_naming_no_owner_beneath_a_finding_the_role_closed_waits_for_the_role() {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let kept = account.path().join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: [("OUT001".to_owned(), (NOW - 7_200) * 1000)].into(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    // Naming none, closed by OUT001 while it held the role.
+    let stalls = finding(9_500, "IKQ63G", "IKQ63G: the queue stalls");
+    put(&messages, &stalls, 9_500);
+    let drained = answer(7_600, "OUT001", "OUT001: None: drained", &stalls);
+    put(&messages, &drained, 7_600);
+    // Beneath it, naming none, and closed by IN0001 before it took the role.
+    let again = answering(
+        finding(7_400, "IKQ63G", "IKQ63G: the queue stalls again"),
+        &stalls,
+    );
+    put(&messages, &again, 7_400);
+    let early = answer(7_300, "IN0001", "IN0001: None: drained again", &again);
+    put(&messages, &early, 7_300);
+    read(&messages, NOW - 3_600, &kept, Some("IN0001")).expect("the handoff");
+    let hour = read(&messages, NOW, &kept, Some("IN0001")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    let open: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
+    assert_eq!(
+        open,
+        [again.id.as_str()],
+        "one naming no owner beneath a finding the role closed was closed by a None said \
+         before its sender held the role, or the one above it reopened"
     );
 }
 

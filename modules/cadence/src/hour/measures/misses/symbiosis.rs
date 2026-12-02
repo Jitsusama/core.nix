@@ -174,6 +174,7 @@ struct Kept {
     known: BTreeSet<String>,
     orchestrators: BTreeMap<String, i64>,
     orchestrators_from: BTreeMap<String, i64>,
+    orchestrators_before: BTreeMap<String, Vec<(i64, i64)>>,
 }
 
 /// Who may close a finding beside its owner: the orchestrator `now`, and
@@ -182,20 +183,23 @@ struct Kept {
 /// another holds it, and one it says after closes nothing. `from` holds
 /// when one new to the role took it, in ms, so what it said before then
 /// closes nothing either; one kept before that was known is taken to have
-/// held it throughout.
+/// held it throughout. `before` holds, for one back in the role, each time
+/// it held it before, from and until, so what it said between closes
+/// nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Orchestrators {
     now: String,
     past: BTreeMap<String, i64>,
     from: BTreeMap<String, i64>,
+    before: BTreeMap<String, Vec<(i64, i64)>>,
 }
 
 impl Orchestrators {
-    /// Those kept, `past` and `from`, with the hour's `orchestrator` taking
-    /// the role at `now_ms`, or the latest kept for a look by hand.
+    /// Those kept, `past`, `from` and `before`, with the hour's
+    /// `orchestrator` taking the role at `now_ms`, or the latest kept for a
+    /// look by hand.
     fn kept(
-        mut past: BTreeMap<String, i64>,
-        mut from: BTreeMap<String, i64>,
+        (mut past, mut from, mut before): Held,
         orchestrator: Option<&str>,
         now_ms: i64,
     ) -> Self {
@@ -214,7 +218,7 @@ impl Orchestrators {
                 .iter()
                 .max_by_key(|(_, last)| **last)
                 .map(|(was, last)| (was.clone(), *last));
-            if let Some((before, last)) = latest {
+            if let Some((was, last)) = latest {
                 let holds = past.get(address).is_some_and(|&mine| mine >= last);
                 // One new to the role took it at some time after the last
                 // hour run under another, so what it said since counts.
@@ -222,7 +226,16 @@ impl Orchestrators {
                     from.entry(address.to_owned()).or_insert(last);
                 }
                 if !holds {
-                    past.insert(before, now_ms - 1);
+                    // One back in the role keeps the time it held it
+                    // before, and holds it anew from the same hour.
+                    if let Some(&mine) = past.get(address) {
+                        let began = from.insert(address.to_owned(), last);
+                        before
+                            .entry(address.to_owned())
+                            .or_default()
+                            .push((began.unwrap_or(i64::MIN), mine));
+                    }
+                    past.insert(was, now_ms - 1);
                 }
             }
             past.insert(address.to_owned(), now_ms);
@@ -231,24 +244,62 @@ impl Orchestrators {
             now: now_one.unwrap_or_else(|| ANY_ORCHESTRATOR.to_owned()),
             past,
             from,
+            before,
         }
     }
 
+    /// Forgets, at `now_ms`, each one last seen past what is kept, unless a
+    /// thread kept whole in `posted` still holds what it said while it held
+    /// the role, which only it closes; a time one held the role before is
+    /// kept while it is, and only while what it said then is kept too.
+    fn forget(&mut self, posted: &[Posted], now_ms: i64) {
+        self.past.retain(|address, last| {
+            *last >= now_ms - KEPT_FOR * 1000
+                || posted
+                    .iter()
+                    .any(|one| one.from == *address && one.written <= *last)
+        });
+        let held = &self.past;
+        self.from.retain(|address, _| held.contains_key(address));
+        self.before.retain(|address, times| {
+            times.retain(|&(from, until)| {
+                posted
+                    .iter()
+                    .any(|one| one.from == *address && (from..=until).contains(&one.written))
+            });
+            held.contains_key(address) && !times.is_empty()
+        });
+    }
+
     /// Whether `one` was said by the orchestrator now, or by one before
-    /// while it was, and not before it took the role.
+    /// while it was, and not before it took the role, or in a time it held
+    /// the role before.
     fn said(&self, one: &Posted) -> bool {
+        let held_then = self.before.get(&one.from).is_some_and(|times| {
+            times
+                .iter()
+                .any(|&(from, until)| (from..=until).contains(&one.written))
+        });
         let began = self
             .from
             .get(&one.from)
             .is_none_or(|&first| one.written >= first);
-        began
-            && (one.from == self.now
-                || self
-                    .past
-                    .get(&one.from)
-                    .is_some_and(|&last| one.written <= last))
+        let holds = one.from == self.now
+            || self
+                .past
+                .get(&one.from)
+                .is_some_and(|&last| one.written <= last);
+        held_then || (began && holds)
     }
 }
+
+/// The orchestrators kept: each by its last hour, when one new to the role
+/// took it, and when one back in it held it before.
+type Held = (
+    BTreeMap<String, i64>,
+    BTreeMap<String, i64>,
+    BTreeMap<String, Vec<(i64, i64)>>,
+);
 
 impl From<&str> for Orchestrators {
     fn from(now: &str) -> Self {
@@ -596,26 +647,17 @@ fn read(
         .map_err(|error| format!("the mesh's messages can't be listed: {error}"))?;
     known.extend(kept.known);
     let mut orchestrators = Orchestrators::kept(
-        kept.orchestrators,
-        kept.orchestrators_from,
+        (
+            kept.orchestrators,
+            kept.orchestrators_from,
+            kept.orchestrators_before,
+        ),
         orchestrator,
         now_ms,
     );
     let opened = opened(listed, now_ms, mark);
     let posted = kept_beside(kept.posted, opened.posted, now_ms, &known, &orchestrators);
-    // One last seen past what is kept is forgotten, unless a thread kept
-    // whole still holds what it said while it held the role, which only it
-    // closes.
-    orchestrators.past.retain(|address, last| {
-        *last >= now_ms - KEPT_FOR * 1000
-            || posted
-                .iter()
-                .any(|one| one.from == *address && one.written <= *last)
-    });
-    let held = &orchestrators.past;
-    orchestrators
-        .from
-        .retain(|address, _| held.contains_key(address));
+    orchestrators.forget(&posted, now_ms);
     known.extend(posted.iter().map(|one| one.from.clone()));
     let mut unkept = None;
     if orchestrator.is_some() {
@@ -626,6 +668,7 @@ fn read(
             known: known.clone(),
             orchestrators: orchestrators.past.clone(),
             orchestrators_from: orchestrators.from.clone(),
+            orchestrators_before: orchestrators.before.clone(),
         };
         // Said on the card, as a failure to keep costs the next reading
         // more than its opens: a handoff seen now is seen again then.
@@ -1043,8 +1086,9 @@ fn open_findings(
     });
     let mut found: Vec<Finding> = Vec::new();
     let mut counted_as: BTreeMap<&str, usize> = BTreeMap::new();
-    // Each finding closed by a None, with when and whose it was.
-    let mut closed: BTreeMap<&str, (i64, String)> = BTreeMap::new();
+    // Each finding closed by a None, with when and whose it was, and
+    // whether it was counted against the orchestrator for naming no owner.
+    let mut closed: BTreeMap<&str, (i64, String, bool)> = BTreeMap::new();
     // The threads, by their first, counted against the orchestrator for
     // naming no owner.
     let mut by_role_only: BTreeSet<usize> = BTreeSet::new();
@@ -1054,7 +1098,7 @@ fn open_findings(
         // is no finding either.
         let lands = (thread.is_some() || under.is_some()) && opens_with(one, LANDED) && whole(one);
         if is_finding(one) && !lands && !takes_back(one) {
-            if let Some(was) = under.as_ref().filter(|(at, _)| one.written <= *at) {
+            if let Some(was) = under.as_ref().filter(|(at, ..)| one.written <= *at) {
                 closed.insert(&one.id, was.clone());
                 continue;
             }
@@ -1065,12 +1109,12 @@ fn open_findings(
             let by_role = named.is_none()
                 && match (thread, &under) {
                     (Some(at), _) => by_role_only.contains(&found[at].root),
-                    (None, Some(_)) => false,
+                    (None, Some((.., by_role))) => *by_role,
                     (None, None) => true,
                 };
             let counted = named.unwrap_or_else(|| match (thread, &under) {
                 (Some(at), _) => found[found[at].root].owner.clone(),
-                (None, Some((_, owner))) => owner.clone(),
+                (None, Some((_, owner, _))) => owner.clone(),
                 (None, None) => orchestrators.now.clone(),
             });
             if withdrawn(posted, one) {
@@ -1094,7 +1138,7 @@ fn open_findings(
             // another closes with it.
             let owning = (!by_role).then_some(counted.as_str());
             if let Some(at) = said_none(posted, one, owning, orchestrators) {
-                closed.insert(&one.id, (at, counted));
+                closed.insert(&one.id, (at, counted, by_role));
                 continue;
             }
             let root = follows.map_or(found.len(), |latest| found[latest].root);
@@ -1224,13 +1268,14 @@ fn said_none(
 }
 
 /// The nearest of `one`'s ancestors that is counted, as its index in what
-/// is found, or closed by a None, with when and whose that None was.
+/// is found, or closed by a None, with when and whose that None was, and
+/// whether the role alone could close it.
 fn nearest(
     by_id: &BTreeMap<String, Posted>,
     one: &Posted,
     counted_as: &BTreeMap<&str, usize>,
-    closed: &BTreeMap<&str, (i64, String)>,
-) -> (Option<usize>, Option<(i64, String)>) {
+    closed: &BTreeMap<&str, (i64, String, bool)>,
+) -> (Option<usize>, Option<(i64, String, bool)>) {
     for id in ancestors(by_id, one) {
         if let Some(&at) = counted_as.get(id) {
             return (Some(at), None);
