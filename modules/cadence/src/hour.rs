@@ -180,7 +180,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     }
     let (asking, owners) = switches(&home, &mut measures);
     if !realms.is_empty() {
-        read_realms(&mut measures, realms, to, &state_home, now);
+        read_realms(&mut measures, realms, to, &state_home);
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
@@ -231,8 +231,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     };
     // Each line and the card go to a session the mesh reaches, a gone
     // owner's passed on.
-    let presences = mesh.all();
-    let reached = reaching(&mesh, &presences, now);
+    let reading = Reading::of(&mesh);
+    let reached = reaching(&mesh, &reading);
     let ledger_at = folder.join("findings.jsonl");
     // Judged from the ledger as it stands before the lock, since judging
     // runs git and systemctl, and `cadence owe --done` waits on the lock
@@ -273,7 +273,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // wake its owner a second time and count against collaboration as a
     // question of nobody's. Every other line waits on the card.
     let whom = |owner: &str, text: &str| {
-        let over = orchestrator_of(&presences, owner, now);
+        let over = orchestrator_of(&reading, owner);
         put::reach(owner, text, &reached, over.as_deref(), to)
     };
     let asks = put::asks(told);
@@ -337,7 +337,6 @@ fn read_realms(
     realms: &[String],
     to: Option<&str>,
     state_home: &Path,
-    now: i64,
 ) {
     let answers: Vec<String> = realms
         .iter()
@@ -348,13 +347,12 @@ fn read_realms(
     // or parent owns one; a look by hand names no orchestrator.
     // A realm whose node doesn't answer is kept, unread, so the cells
     // aren't judged from the others alone.
-    let sessions: Vec<(String, String)> = realms
-        .iter()
-        .map(|realm| {
-            let answer = command("mycelium", &["--realm", realm, "sessions"]).unwrap_or_default();
-            (realm.clone(), answer)
-        })
-        .collect();
+    let Sessions {
+        answers: sessions,
+        at: now,
+    } = Sessions::read(realms, |realm| {
+        command("mycelium", &["--realm", realm, "sessions"]).unwrap_or_default()
+    });
     let fallback = to.unwrap_or_default();
     let quests = quests();
     // The kit's reader, which every tool matching mycelium's names shares.
@@ -1137,13 +1135,59 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
     }
 }
 
+/// The mesh's presences as read, and the moment they were, in seconds,
+/// which they are judged at. Not at the hour's start: the measures are
+/// gathered first, and on 1 December that took 7 minutes 40: a presence
+/// written again meanwhile, as a session's is while it runs, read as
+/// stamped past the five minutes a clock may run ahead, and four owners
+/// were passed on as sessions the mesh can't reach.
+struct Reading {
+    presences: Vec<Presence>,
+    at: i64,
+}
+
+impl Reading {
+    fn of(mesh: &Mesh) -> Self {
+        let presences = mesh.all();
+        Self {
+            presences,
+            at: now_ms() / 1000,
+        }
+    }
+}
+
+/// Each realm's node's answer naming its sessions, by the realm's name,
+/// and the moment they were all read, in seconds, which the cells and
+/// everything read after them are judged at, as the mesh is at its own
+/// reading: a cell waking or resting as the node is asked is excused
+/// only while its presence is no more than a minute ahead.
+struct Sessions {
+    answers: Vec<(String, String)>,
+    at: i64,
+}
+
+impl Sessions {
+    fn read(realms: &[String], answer: impl Fn(&str) -> String) -> Self {
+        let answers = realms
+            .iter()
+            .map(|realm| (realm.clone(), answer(realm)))
+            .collect();
+        Self {
+            answers,
+            at: now_ms() / 1000,
+        }
+    }
+}
+
 /// Whether the mesh reaches the session going by an address, as
-/// `put::reaches` reads it from `presences`, one of this machine's by
-/// `reachable` in this boot. While a pi host resumes, its sessions' pids
-/// are dead until their presences are written again, so each of this
-/// machine's sessions not ended is reached: a line passed on stays asked,
-/// and its owner wouldn't be asked it while it's red (#7498's round, F70).
-fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
+/// `put::reaches` reads it from the `reading`'s presences at its moment,
+/// one of this machine's by `reachable` in this boot. While a pi host
+/// resumes, its sessions' pids are dead until their presences are written
+/// again, so each of this machine's sessions not ended is reached: a line
+/// passed on stays asked, and its owner wouldn't be asked it while it's
+/// red (#7498's round, F70).
+fn reaching<'a>(mesh: &Mesh, reading: &'a Reading) -> impl Fn(&str) -> bool + 'a {
+    let (presences, now) = (&reading.presences, reading.at);
     let resuming = measures::resuming(measures::hosts_started(now).as_deref(), now);
     // A boot that couldn't be read is said as none, which `reached_here`
     // takes as every session here reached but those that said they ended,
@@ -1209,9 +1253,10 @@ fn reached_here(
 }
 
 /// The cell orchestrating the session going by `address`, by its newest
-/// presence, none stamped far ahead of `now`, when it names one.
-fn orchestrator_of(presences: &[Presence], address: &str, now: i64) -> Option<String> {
-    put::newest(presences, address, now)
+/// presence in the `reading`, none stamped far ahead of its moment, when
+/// it names one.
+fn orchestrator_of(reading: &Reading, address: &str) -> Option<String> {
+    put::newest(&reading.presences, address, reading.at)
         .and_then(|p| p.orchestrated_by.clone())
         // A peer's word, so only one that reads as an address is asked.
         .filter(|o| owing::address(o))
@@ -1408,6 +1453,65 @@ mod tests {
     }
 
     #[test]
+    fn a_session_is_reached_by_its_presence_as_it_stands_when_read() {
+        let dir = tempfile::tempdir().expect("a folder for the mesh");
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        let folder = dir.path().join("mesh-workflow/presence");
+        fs::create_dir_all(&folder).expect("the presence folder");
+        // Written just now, as a busy session's is again and again while
+        // the hour gathers its measures.
+        let presence = serde_json::json!({
+            "session": "s1", "addresses": ["BUSY01"], "state": "busy",
+            "machine": "another machine", "at": Timestamp::now().to_string(),
+            "orchestratedBy": "ORCH01",
+        });
+        fs::write(folder.join("s1.json"), presence.to_string()).expect("the presence");
+        let reading = Reading::of(&mesh);
+        assert!(
+            reaching(&mesh, &reading)("BUSY01"),
+            "a session busy as it was read wasn't reached"
+        );
+        assert_eq!(
+            orchestrator_of(&reading, "BUSY01").as_deref(),
+            Some("ORCH01"),
+            "a session busy as it was read wasn't said to be orchestrated as it says"
+        );
+        // Judged at a moment eight minutes before it was read, as at the
+        // start of an hour that long, the same presence is gone.
+        let early = Reading {
+            presences: reading.presences.clone(),
+            at: reading.at - 8 * 60,
+        };
+        assert!(
+            !reaching(&mesh, &early)("BUSY01") && orchestrator_of(&early, "BUSY01").is_none(),
+            "a presence judged before it was written was taken as there"
+        );
+    }
+
+    #[test]
+    fn the_sessions_are_judged_at_a_moment_after_they_were_read() {
+        let answered = std::cell::Cell::new(0);
+        let sessions = Sessions::read(&["work".to_owned()], |realm| {
+            // Past the next second, so a moment taken before the read is
+            // told from one after it.
+            std::thread::sleep(std::time::Duration::from_millis(1100));
+            answered.set(now_ms() / 1000);
+            format!("{realm}'s answer")
+        });
+        assert_eq!(
+            sessions.answers,
+            [("work".to_owned(), "work's answer".to_owned())],
+            "a realm's answer wasn't kept by its name"
+        );
+        assert!(
+            sessions.at >= answered.get(),
+            "the sessions were judged at a moment before they were read"
+        );
+    }
+
+    #[test]
     fn only_an_orchestrator_that_reads_as_an_address_is_asked_for_a_gone_owner() {
         let by = |over: &str| -> Option<String> {
             let presence: Presence = serde_json::from_value(serde_json::json!({
@@ -1415,8 +1519,13 @@ mod tests {
                 "at": "2026-11-27T05:00:00Z", "orchestratedBy": over,
             }))
             .expect("a presence the test writes");
-            // 2026-11-27T05:00:00Z, when the presence says it was written.
-            orchestrator_of(&[presence], "GONE01", 1_795_755_600)
+            // Read at 2026-11-27T05:00:00Z, when the presence says it was
+            // written.
+            let reading = Reading {
+                presences: vec![presence],
+                at: 1_795_755_600,
+            };
+            orchestrator_of(&reading, "GONE01")
         };
         assert_eq!(
             by("ORCH01").as_deref(),

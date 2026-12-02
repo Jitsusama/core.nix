@@ -123,7 +123,17 @@ fn main() -> ExitCode {
             follow,
         } => watching(from, branch, once, follow),
         Asked::Needs { base } => needs::needs(&base),
-        Asked::Ready { commit } => ready(&commit),
+        Asked::Ready {
+            commit,
+            wait: false,
+        } => ready(&commit),
+        // A change held for its turn waits it out here, asking again until
+        // the turn ends (`turn.rs`), so it goes the moment it may.
+        Asked::Ready { commit, wait: true } => turn::ready_in_turn(
+            || ready(&commit),
+            &mut |seconds| std::thread::sleep(std::time::Duration::from_secs(seconds)),
+            turn::PATIENCE + turn::GRACE,
+        ),
         Asked::Status => Ok(status()),
         Asked::RunAgain { commit } => rerun::again(&commit),
         Asked::Ride => {
