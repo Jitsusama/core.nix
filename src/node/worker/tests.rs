@@ -42,18 +42,40 @@ fn message(now: i64, to: &[&str], intent: &str) -> Value {
 
 const NOW: i64 = 1_795_000_000_000;
 
+/// The sending session's process, as the worker socket's peer names it.
+const PID: i32 = 4242;
+
 #[test]
 fn a_worker_reaches_its_own_quest_and_peers_by_address() {
     let (id, body) = rebuilt(
         &message(NOW, &["#quest/kp0l6a", "@P9R1KI"], "question"),
         &holding(),
+        PID,
         NOW,
     )
     .expect("a message a worker may say");
     assert_eq!(id, format!("{NOW}-7WRKR1-4242-ab12cd"));
     assert_eq!(body["to"], json!(["#quest/kp0l6a", "@P9R1KI"]));
     assert_eq!(body["intent"], "question");
-    assert_eq!(body["pid"], 4242);
+    assert_eq!(body["pid"], PID);
+}
+
+// Every fenced lane on a room runs in a process namespace of its own,
+// where its harness is process 1 and stamps its ids so. The harness hands
+// a peer only what another process wrote, so two lanes each took the
+// other's question as its own and never had it (2 December, rooms 986
+// and 993). The node writes the process the kernel names instead.
+#[test]
+fn a_fenced_lanes_message_names_the_process_the_kernel_knows_it_by() {
+    let mut fenced = message(NOW, &["@P9R1KI"], "question");
+    fenced["id"] = json!(format!("{NOW}-7WRKR1-1-ab12cd"));
+    fenced["pid"] = json!(1);
+    let (id, body) = rebuilt(&fenced, &holding(), 3189, NOW).expect("a fenced lane's question");
+    assert_eq!(id, format!("{NOW}-7WRKR1-1-ab12cd"), "its id kept");
+    assert_eq!(
+        body["pid"], 3189,
+        "the connection's process, not its own word"
+    );
 }
 
 #[test]
@@ -65,31 +87,37 @@ fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
         (message(NOW, &["#quest/wcjqsg"], "fyi"), "beyond"),
         (message(NOW, &[], "fyi"), "list of groups"),
     ] {
-        let refused = rebuilt(&said, &holding(), NOW).expect_err("a message a worker can't say");
+        let refused =
+            rebuilt(&said, &holding(), PID, NOW).expect_err("a message a worker can't say");
         assert!(refused.contains(why), "{refused:?} doesn't say {why}");
     }
     let mut ending = message(NOW, &["@P9R1KI"], "fyi");
     ending["endsHold"] = json!(true);
     ending["re"] = json!("1-P9R1KI-1-a");
     assert!(
-        rebuilt(&ending, &holding(), NOW).is_err(),
+        rebuilt(&ending, &holding(), PID, NOW).is_err(),
         "a worker ended a hold"
     );
 }
 
 #[test]
 fn a_worker_says_only_its_own_names_at_its_own_time() {
-    let late = rebuilt(&message(NOW, &["@P9R1KI"], "fyi"), &holding(), NOW + 61_000);
+    let late = rebuilt(
+        &message(NOW, &["@P9R1KI"], "fyi"),
+        &holding(),
+        PID,
+        NOW + 61_000,
+    );
     assert!(late.expect_err("a stale message").contains("minute"));
     let mut another = message(NOW, &["@P9R1KI"], "fyi");
     another["id"] = json!(format!("{NOW}-P9R1KI-4242-ab12cd"));
     another["from"] = json!("P9R1KI");
-    let refused = rebuilt(&another, &holding(), NOW).expect_err("another's name");
+    let refused = rebuilt(&another, &holding(), PID, NOW).expect_err("another's name");
     assert!(refused.contains("isn't a name"), "{refused:?}");
     let mut mismatched = message(NOW, &["@P9R1KI"], "fyi");
     mismatched["from"] = json!("01b2");
     assert!(
-        rebuilt(&mismatched, &holding(), NOW).is_err(),
+        rebuilt(&mismatched, &holding(), PID, NOW).is_err(),
         "a sender its id doesn't name"
     );
     let mut moved = message(NOW, &["@P9R1KI"], "fyi");
@@ -99,7 +127,7 @@ fn a_worker_says_only_its_own_names_at_its_own_time() {
             .to_string()
     );
     assert!(
-        rebuilt(&moved, &holding(), NOW).is_err(),
+        rebuilt(&moved, &holding(), PID, NOW).is_err(),
         "a time that isn't its id's"
     );
 }
@@ -109,13 +137,13 @@ fn a_worker_invites_only_to_its_own_quest_and_keeps_nothing_else_it_said() {
     let mut invite = message(NOW, &["@P9R1KI"], "fyi");
     invite["invite"] = json!("#quest/wcjqsg");
     assert!(
-        rebuilt(&invite, &holding(), NOW).is_err(),
+        rebuilt(&invite, &holding(), PID, NOW).is_err(),
         "a foreign invite"
     );
     invite["invite"] = json!("#quest/kp0l6a");
     invite["steer"] = json!({"act": "stop"});
     invite["hosted"] = json!(true);
-    let (_, body) = rebuilt(&invite, &holding(), NOW).expect("its own quest");
+    let (_, body) = rebuilt(&invite, &holding(), PID, NOW).expect("its own quest");
     assert_eq!(body["invite"], "#quest/kp0l6a");
     assert_eq!(body["hosted"], true);
     assert_eq!(
@@ -244,6 +272,11 @@ async fn a_worker_is_present_and_speaks_within_its_reach_through_the_node() {
         let sent = present.ask(&json!({"Send": {"message": message(now, &["@P9R1KI"], "fyi")}}));
         let id = format!("{now}-7WRKR1-4242-ab12cd");
         assert_eq!(sent["Ok"]["Sent"]["id"], json!(id), "{sent}");
+        assert_eq!(
+            sent["Ok"]["Sent"]["pid"],
+            json!(std::process::id()),
+            "the process the socket's peer is, not the id's 4242: {sent}"
+        );
         assert_eq!(
             held.message(&id).expect("the message is kept")["text"],
             "hello"
