@@ -134,6 +134,17 @@ impl Refusals {
         }
     }
 
+    /// These refusals, each lapsing once it has stood `secs` seconds, or
+    /// standing until withdrawn where none are named
+    /// ([`Self::again_after`]).
+    #[must_use]
+    pub fn lapsing(self, secs: Option<u64>) -> Self {
+        Self {
+            again_after: secs.map(Duration::from_secs),
+            ..self
+        }
+    }
+
     /// Whether a refusal of the link dialled by `words` is remembered, and
     /// not yet withdrawn.
     #[must_use]

@@ -2994,10 +2994,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Read before the shares go to `sharing`, in the order written.
         scratch: Some(shares.scratch.clone()),
         sharing: Some(shares),
-        refusals: Refusals {
-            again_after: node.refused_again_after.map(std::time::Duration::from_secs),
-            ..Refusals::kept_in(state.join("refused"))
-        },
+        refusals: Refusals::kept_in(state.join("refused")).lapsing(node.refused_again_after),
         steers,
         waiting,
         starter: Some(starter_here()?),
