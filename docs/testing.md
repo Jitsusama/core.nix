@@ -224,7 +224,9 @@ no session of ours wrote. So does any other unread head adding, in any
 file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
 `hash`, `sha256`, `sha512`, `checksum`, `integrity`, `resolved` or a
 name ending in `Hash`), renames
-read as a removal and an addition; one whose change git can't read; and
+read as a removal and an addition and every file as text; one touching a
+flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
+no such line; one whose change git can't read; and
 one changing merge-net's `pins.rs` or `same.rs`, which judge this. It
 passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with

@@ -137,11 +137,24 @@ fn sets_a_pin(line: &str) -> bool {
         })
 }
 
+/// Whether `file` is one that pins outside code whatever its lines say:
+/// a flake.lock deleted, or one losing a node, re-locks at the build, and
+/// a flake.nix or Cargo.lock can name a source by a form no key reads, as
+/// a crate's `source = "git+…?rev=…"` does. So a head touching one is
+/// held by its name, as before lines were read, beside the lines read.
+fn pins_by_name(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    [pins::LOCK, "flake.nix", "Cargo.lock"].contains(&name)
+}
+
 /// The first line `commit` adds from its base on `main`, in the repo at
 /// `repo`, that sets a pin, with its file, or nothing; why not, when git
 /// can't read the change, which is taken as a pin, since what can't be
 /// read can't be vouched for. Renames are read as a removal and an
-/// addition, so a pin moved with its file is still one added.
+/// addition, so a pin moved with its file is still one added. Every file
+/// is read as text, so neither a binary one nor one the head's own
+/// `.gitattributes` marks `-diff` hides its lines; a file git still says
+/// only differs is taken as one that couldn't be read.
 fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, String> {
     let base = git_at(repo, &["merge-base", main, commit])?;
     let diff = git_at(
@@ -154,6 +167,7 @@ fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, St
             "--no-color",
             "--no-ext-diff",
             "--no-textconv",
+            "--text",
             "--unified=0",
             &base,
             commit,
@@ -167,6 +181,8 @@ fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, St
         before = line;
         if header && let Some(path) = line.strip_prefix("+++ ") {
             file = path.strip_prefix("b/").unwrap_or(path);
+        } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
+            return Err(format!("git read a file only as binary: {line}"));
         } else if let Some(added) = line.strip_prefix('+')
             && sets_a_pin(added)
         {
@@ -253,7 +269,14 @@ fn judged_in_repo(
                 )));
             }
             match added_pin(repo, commit, main) {
-                Ok(None) => Err(Unread::Told(unread)),
+                Ok(None) => match files.iter().find(|file| pins_by_name(file)) {
+                    Some(pinning) => Err(Unread::Held(format!(
+                        "{unread}; {at} touches {pinning}, which pins outside code whatever \
+                         lines it adds, beside other files, so its pins aren't vouched for as \
+                         ours and it waits for a round: {ask}"
+                    ))),
+                    None => Err(Unread::Told(unread)),
+                },
                 Ok(Some(pin)) => Err(Unread::Held(format!(
                     "{unread}; {at} adds a line that pins code from elsewhere ({pin}), so it \
                      may bring in code no session of ours wrote and waits for a round: {ask}"

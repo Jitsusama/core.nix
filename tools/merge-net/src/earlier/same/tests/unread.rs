@@ -102,6 +102,75 @@ fn an_unread_head_adding_any_pin_waits() {
     }
 }
 
+// A lock deleted re-locks at the build, and a crate's git source names its
+// commit in a form no key reads, so a head touching a flake.nix, a
+// flake.lock or a Cargo.lock waits by the file's name, adding no pin line.
+#[test]
+fn an_unread_head_touching_a_pinning_file_waits_by_its_name() {
+    let repo = pinned_then_put_back("taken-lock-deleted");
+    git_in(&repo, &["rm", "-q", pins::LOCK]);
+    git_in(&repo, &["commit", "-qm", "unlock"]);
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    let waits = taken(
+        &repo,
+        (&head, "main", &[pins::LOCK, "module.nix"]),
+        &unmerged(),
+    );
+    assert!(
+        waits.as_ref().is_err_and(|why| why.contains("touches flake.lock")
+            && why.contains("ask ready again")),
+        "a head deleting the lock, unread, went on: {waits:?}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+    let repo = pinned_then_put_back("taken-crate-source");
+    let lock = "tools/x/Cargo.lock";
+    fs::create_dir_all(repo.join("tools/x")).unwrap();
+    fs::write(repo.join(lock), "source = \"git+https://x?rev=y#y\"\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "crate"]);
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    let waits = taken(&repo, (&head, "main", &[lock, "module.nix"]), &unmerged());
+    assert!(
+        waits
+            .as_ref()
+            .is_err_and(|why| why.contains(&format!("touches {lock}"))),
+        "a head adding a crate's git source, unread, went on: {waits:?}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// Neither a binary file nor the head's own `.gitattributes` marking every
+// file `-diff` hides an added pin, since every file is read as text.
+#[test]
+fn an_unread_head_hiding_a_pin_from_diff_waits() {
+    for (name, attributes, file, body) in [
+        ("taken-binary", None, "blob.bin", "a\0b\nurl = \"x\";\n"),
+        (
+            "taken-no-diff",
+            Some("* -diff\n"),
+            "x.nix",
+            "url = \"x\";\n",
+        ),
+    ] {
+        let repo = pinned_then_put_back(name);
+        if let Some(attributes) = attributes {
+            fs::write(repo.join(".gitattributes"), attributes).unwrap();
+        }
+        fs::write(repo.join(file), body).unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "hidden"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        let waits = taken(&repo, (&head, "main", &[file, "module.nix"]), &unmerged());
+        assert!(
+            waits
+                .as_ref()
+                .is_err_and(|why| why.contains(&format!("({file}: "))),
+            "a pin {file} hid from diff, unread, went on: {waits:?}"
+        );
+        fs::remove_dir_all(&repo).unwrap();
+    }
+}
+
 // What judges whether a head needs a round can't be changed unread, or a
 // head could widen the gate it passes through.
 #[test]

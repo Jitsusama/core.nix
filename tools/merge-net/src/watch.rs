@@ -2388,7 +2388,7 @@ fn revert_and_tell(
     // told by would share this one's name.
     if let Err(why) = &reverted
         && !tried_again(why)
-        && fixed_since(world, state, found, head, why)?
+        && fixed_since(world, state, found, head, why)
     {
         return Ok(());
     }
@@ -2514,24 +2514,32 @@ fn revert_wanted<'a>(
 /// though #7927 had fixed it at 21:11, since it last asked after main's
 /// newest head before then. A revert that mends nothing ran the test at
 /// main's newest head already, beside the revert, so isn't asked again.
-fn fixed_since(
-    world: &dyn World,
-    state: &State,
-    found: &Bad,
-    head: &str,
-    why: &str,
-) -> Result<bool, String> {
-    if why.starts_with(MENDS_NOTHING)
-        || !fixed_forward(world, state, head, &found.test, Some(&found.commit))?
-    {
-        return Ok(false);
+/// Where the test can't be asked about, it is taken as still broken, so
+/// a brief error from GitHub or a builder lists it as before rather than
+/// leaving main held with nothing listed and nobody told.
+fn fixed_since(world: &dyn World, state: &State, found: &Bad, head: &str, why: &str) -> bool {
+    if why.starts_with(MENDS_NOTHING) {
+        return false;
     }
-    clear_hold_of(
-        state,
-        &found.test,
-        "passes at main's newest head, its revert not needed",
-    )?;
-    Ok(true)
+    let fixed =
+        fixed_forward(world, state, head, &found.test, Some(&found.commit)).and_then(|fixed| {
+            if fixed {
+                clear_hold_of(
+                    state,
+                    &found.test,
+                    "passes at main's newest head, its revert not needed",
+                )?;
+            }
+            Ok(fixed)
+        });
+    fixed.unwrap_or_else(|asking| {
+        state.say(&format!(
+            "couldn't ask whether {} passes at main's newest head ({asking}), so it is taken \
+             as still broken",
+            found.test
+        ));
+        false
+    })
 }
 
 /// Whether a revert was dropped as needless, clearing its hold, since
@@ -4968,6 +4976,31 @@ mod tests {
             kinds,
             vec![json!("fixed-forward")],
             "its owner wasn't told it was fixed forward, and only that"
+        );
+    }
+
+    /// A test whose revert won't apply and that still fails at main's
+    /// newest head, moved meanwhile, is listed as before.
+    #[test]
+    fn a_test_still_broken_while_its_revert_conflicts_is_listed() {
+        let state = state("broken-on-conflict");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            reverts_conflict: true,
+            moves_while_reverting: Some("n".into()),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1])
+        .exits("n", "vm-a", &[1]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Failed("h".into())
+        );
+        assert!(
+            !world.put_in_quarantine.lock().unwrap().is_empty(),
+            "a test still broken at main's newest head wasn't listed"
         );
     }
 
