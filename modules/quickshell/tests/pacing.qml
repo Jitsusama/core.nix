@@ -188,11 +188,12 @@ QtObject {
         // Its settling says what it spent on, after its time, slowest
         // first, and nothing where nothing was named (2026-12-02, 18:50).
         check(failures, "a settling says its named parts",
-            Pacing.settlingParts({ "the place opening": 20.4, searching: 96 }),
+            Presented.settlingParts({ "the place opening": 20.4, searching: 96 }),
             " (searching 96, the place opening 20)");
         check(failures, "a settling with nothing named says nothing more",
-            Pacing.settlingParts({ searching: 0.3 }), "");
-        check(failures, "a settling unheard says nothing more", Pacing.settlingParts(null), "");
+            Presented.settlingParts({ searching: 0.3 }), "");
+        check(failures, "a settling unheard says nothing more",
+            Presented.settlingParts(null), "");
 
         // Each opening walked every thing's verbs to weigh the foot's room.
         let weighings = 0;

@@ -200,18 +200,6 @@ function opensKept(shared) {
     return shared === false;
 }
 
-// How a chord into a kept place lists it as it's drawn (Launcher.qml's
-// intoKept), or "" to open it whole: "source" by its source as it stands,
-// for one whose source lists it so (`listed`, Windows'); "asItStands" for
-// a plain place asked to list now (`asNow`, a margin mark into On);
-// "led" as a source leads to it, for one asked for by name (`named`) or
-// led to (`led`, Super+N's). Each of those makes its rows now, each
-// source hiding its own under a share. Otherwise "kept", its rows as
-// they were kept, only while nothing may see the screen (`shared`,
-// Shared.js's hidden), since they were made before any share began and a
-// shut launcher never makes them again: Super+V's would show a copy,
-// Super+O's or For You's a waiting ask. Nothing marks which kept rows
-// are private, so every such place opens whole.
 // Why a chord into a place can't draw it as kept, and so opens it whole,
 // or "" where it can: none kept yet, home not held, the card still
 // parting, or the window under it not the one it was kept over. Three of
@@ -233,6 +221,18 @@ function keptRefused(place) {
     return "";
 }
 
+// How a chord into a kept place lists it as it's drawn (Launcher.qml's
+// intoKept), or "" to open it whole: "source" by its source as it stands,
+// for one whose source lists it so (`listed`, Windows'); "asItStands" for
+// a plain place asked to list now (`asNow`, a margin mark into On);
+// "led" as a source leads to it, for one asked for by name (`named`) or
+// led to (`led`, Super+N's). Each of those makes its rows now, each
+// source hiding its own under a share. Otherwise "kept", its rows as
+// they were kept, only while nothing may see the screen (`shared`,
+// Shared.js's hidden), since they were made before any share began and a
+// shut launcher never makes them again: Super+V's would show a copy,
+// Super+O's or For You's a waiting ask. Nothing marks which kept rows
+// are private, so every such place opens whole.
 function keptPlaceListed(place) {
     if (place.listed === true) {
         return "source";

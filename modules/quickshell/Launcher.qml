@@ -14078,7 +14078,7 @@ Scope {
         chordAt = -1;
         const parts = partsSaid(openParts);
         // What its settling spent, by name, where any of it was named.
-        const settlingSaid = Pacing.settlingParts(openSettling);
+        const settlingSaid = Presented.settlingParts(openSettling);
         openSettling = null;
         const settled = openSettled < 0 ? asked + openWorked : openSettled;
         const begun = openBegun < 0 ? drawn : openBegun;
