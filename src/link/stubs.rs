@@ -10,8 +10,9 @@
 //! A stub says only who the session is, built field by field, so nothing
 //! added to a presence later crosses unasked: its id, the addresses this
 //! node judged and kept that no other session standing goes by, the machine
-//! it lives on as `relayedFrom`, its state, when it was last heard, and its
-//! title shown as a log line shows it. It is in no group, holds no lease
+//! it lives on as `relayedFrom`, its state, when it was last heard, its
+//! title shown as a log line shows it, and its fence where it is one of
+//! [`FENCES`]. It is in no group, holds no lease
 //! and is held by no holder, so no group send and no hold's count reaches
 //! it. It gives no name the right to speak through the link it went over:
 //! what is said to it still crosses this node, which judges each word as
@@ -37,6 +38,11 @@ pub const MOST: usize = 256;
 
 /// The most characters of a title a stub carries.
 const TITLE_MOST: usize = 120;
+
+/// The fences a stub carries, as the harness writes them, so a room can
+/// read what ground a laptop's lane runs on; any other word is dropped,
+/// since none carries text a session chose.
+const FENCES: [&str; 3] = ["none", "fence", "strict"];
 
 /// What a link is told of the sessions living through the others.
 #[derive(Debug, Default, PartialEq)]
@@ -173,6 +179,13 @@ fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) ->
     if let Some(title) = body.get("title").and_then(Value::as_str) {
         stub.insert("title".to_owned(), json!(shown(title)));
     }
+    if let Some(fence) = body
+        .get("fence")
+        .and_then(Value::as_str)
+        .filter(|fence| FENCES.contains(fence))
+    {
+        stub.insert("fence".to_owned(), json!(fence));
+    }
     Value::Object(stub)
 }
 
@@ -259,16 +272,32 @@ mod tests {
         let mut long = lane("k1", "kestrel", &["K1K1K1"]);
         let title = format!("line\u{1b}[2J{}", "x".repeat(200));
         Arc::make_mut(&mut long.body)["title"] = json!(title);
+        Arc::make_mut(&mut long.body)["fence"] = json!("fence");
+        let mut loose = lane("k2", "kestrel", &["K2K2K2"]);
+        Arc::make_mut(&mut loose.body)["fence"] = json!("open to all");
 
-        let to_tern = told(&[long], "tern", false, workers, |_| false);
+        let to_tern = told(&[long, loose], "tern", false, workers, |_| false);
         let stub = &to_tern.stubs["k1"];
 
         let mut fields: Vec<&String> = stub.as_object().map(|s| s.keys().collect()).unwrap();
         fields.sort();
         assert_eq!(
             fields,
-            ["addresses", "at", RELAYED_FROM, "session", "state", "title"],
-            "only who it is crosses: {stub}"
+            [
+                "addresses",
+                "at",
+                "fence",
+                RELAYED_FROM,
+                "session",
+                "state",
+                "title"
+            ],
+            "only who it is, and its fence, crosses: {stub}"
+        );
+        assert_eq!(stub["fence"], "fence", "a fence crosses as it is");
+        assert!(
+            to_tern.stubs["k2"].get("fence").is_none(),
+            "a word no fence is never crosses"
         );
         assert_eq!(stub[RELAYED_FROM], "kestrel");
         let shown = stub["title"].as_str().unwrap();
