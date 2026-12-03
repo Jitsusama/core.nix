@@ -59,6 +59,32 @@ fn an_unread_head_moving_pins_not_ours_waits() {
     fs::remove_dir_all(&repo).unwrap();
 }
 
+// A flake.nix can move an input's url with its lock left stale, a nested
+// flake or a crate has a lock of its own, and a lock renamed away is still
+// one touched: each pins code from elsewhere, so each waits for a round.
+#[test]
+fn an_unread_head_touching_any_pin_file_waits() {
+    let repo = pinned_then_put_back("taken-pin-files");
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    for file in ["flake.nix", "tools/x/flake.lock", "tools/x/Cargo.lock"] {
+        let held = taken(&repo, (&head, "main", &[file, "module.nix"]), &unmerged());
+        assert!(
+            held.as_ref()
+                .is_err_and(|why| why.contains("ask ready again")),
+            "a head touching {file}, unread, went on: {held:?}"
+        );
+    }
+    git_in(&repo, &["mv", pins::LOCK, "lock.old"]);
+    git_in(&repo, &["commit", "-qm", "rename"]);
+    let renamed = git_in(&repo, &["rev-parse", "HEAD"]);
+    let files = crate::touched_in(&repo, "main", &renamed).unwrap();
+    assert!(
+        files.iter().any(|file| file == pins::LOCK),
+        "a lock renamed away wasn't named as touched: {files:?}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
 // An unread head of ours that leaves flake.lock alone merges on its green
 // gate (Joel, 2 December), told so rather than to wait.
 #[test]

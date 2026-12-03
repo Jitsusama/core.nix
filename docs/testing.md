@@ -220,8 +220,9 @@ as, and that each of the at most 100 commits it brings came through such
 a pull request. Its lock must also be what Nix makes of that commit, with
 every other field and node as it was. `ready` says so, and a lock-only
 head turned down says why and waits for a round, since what it brings in
-no session of ours wrote, as does an unread head moving flake.lock beside
-other files. It passes, too, when the head
+no session of ours wrote. So does any other unread head touching a
+flake.nix, a flake.lock or a Cargo.lock at any depth, renames counted as
+both names. It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only

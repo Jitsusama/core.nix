@@ -48,10 +48,9 @@ pub enum Unread {
     /// It merges on its green gate all the same, its round beside it,
     /// since a session of ours wrote all it changes.
     Told(String),
-    /// It moves flake.lock to a pin not vouched for as one of our merged
-    /// commits, or beside other files, or git couldn't read its change,
-    /// so it may bring in code nobody of ours wrote or read, and waits for
-    /// a round.
+    /// It touches a flake.nix, a flake.lock or a Cargo.lock that isn't
+    /// vouched for as pinning our merged commits, so it may bring in code
+    /// nobody of ours wrote or read, and waits for a round.
     Held(String),
 }
 
@@ -79,6 +78,14 @@ pub fn beside(judged: Result<(), Unread>) -> Result<Option<String>, String> {
         ))),
         Err(Unread::Held(said)) => Err(said),
     }
+}
+
+/// Whether `file`, a path in the repo, pins code from elsewhere by its name
+/// alone, at any depth: a flake's lock, the flake naming its inputs, or a
+/// crate's lock.
+fn pins_outside_code(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    [pins::LOCK, "flake.nix", "Cargo.lock"].contains(&name)
 }
 
 /// [`judged_in_repo`], told as what it says.
@@ -133,13 +140,16 @@ fn judged_in_repo(
              ready again once it's collected",
             short(commit)
         ))),
-        // A head moving flake.lock beside other files, or whose change git
-        // couldn't read, isn't vouched for as ours, so what its lock
-        // brings in waits for a round as a declined pin's does.
-        None if files.iter().any(|file| file == pins::LOCK) => Err(Unread::Held(format!(
-            "{unread}; {} moves flake.lock beside other files, or its change couldn't be read, \
-             so its pins aren't vouched for as ours and it waits for a round: ask a council \
-             (review_ask) at this head, and ask ready again once it's collected",
+        // A head touching any flake's lock or inputs, or a crate's lock,
+        // beside other files or where git couldn't read its change, isn't
+        // vouched for as ours: a flake.nix moving an input's url with its
+        // lock left stale is fetched anew at the build. So what it brings
+        // in waits for a round as a declined pin's does.
+        None if files.iter().any(|file| pins_outside_code(file)) => Err(Unread::Held(format!(
+            "{unread}; {} touches a flake.nix, flake.lock or Cargo.lock, beside other files or \
+             where its change couldn't be read, so its pins aren't vouched for as ours and it \
+             waits for a round: ask a council (review_ask) at this head, and ask ready again \
+             once it's collected",
             short(commit)
         ))),
         None => Err(Unread::Told(unread)),

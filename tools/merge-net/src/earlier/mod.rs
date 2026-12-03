@@ -15,7 +15,7 @@ use std::process::Command;
 
 use crate_reach::Crates;
 
-use crate::{candidates, git, gone, lines, patch_id, ready, stands};
+use crate::{candidates, git, gone, lines, patch_id, ready, stands, touched_in};
 
 /// The record of the run that passed at an earlier commit of `commit`'s
 /// change and speaks for it on `main` as `ready` takes one, since main
@@ -70,7 +70,7 @@ pub fn judged_among(
     let branched = git(&["merge-base", main, commit])?;
     let behind = branched != main;
     let stands = stands(commit, main, behind);
-    let files = lines(&git(&["diff", "--name-only", &branched, commit])?);
+    let files = touched_in(Path::new("."), &branched, commit)?;
     let renamed = gone(&branched, commit)?;
     let at = |rev: &str, file: &str| git(&["show", &format!("{rev}:{file}")]).unwrap_or_default();
     let at_head = |file: &str| at(commit, file);

@@ -342,7 +342,7 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
     if !ready::built_there(&ready::record(&commit), &on_main) {
         return by_change(&commit, &main, &on_main);
     }
-    let files = lines(&git(&["diff", "--name-only", &main, &commit])?);
+    let files = touched_in(Path::new("."), &main, &commit)?;
     Ok(may_merge(
         &commit,
         &main,
@@ -611,6 +611,16 @@ fn gone(base: &str, head: &str) -> Result<Vec<String>, String> {
         .filter_map(|line| line.split('\t').nth(1))
         .map(str::to_owned)
         .collect())
+}
+
+/// The files `to` changes from `from` in the repo at `repo`, renames
+/// apart, so a file moved away is named on both sides and a lock renamed
+/// out of the way is still seen as touched.
+fn touched_in(repo: &Path, from: &str, to: &str) -> Result<Vec<String>, String> {
+    Ok(lines(&git_at(
+        repo,
+        &["diff", "--name-only", "--no-renames", from, to],
+    )?))
 }
 
 fn lines(text: &str) -> Vec<String> {
