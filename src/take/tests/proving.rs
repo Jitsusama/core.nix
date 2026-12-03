@@ -74,7 +74,10 @@ async fn a_build_whose_health_fails_or_never_answers_is_pointed_back() {
             Some("no node answers at work.sock"),
             "its health failed: no node answers at work.sock",
         ),
-        (None, "its health didn't pass within 120s of its start"),
+        (
+            None,
+            "its health didn't pass within 120s of its taking clients",
+        ),
     ] {
         let (tern, before, path) = restarted_on("kkk-mycelium");
         let Started::Proving(was) = started::started(&tern.given) else {
@@ -125,8 +128,9 @@ async fn a_build_taken_while_linked_proves_itself_only_once_a_link_stands_again(
             false,
             "pointed back",
             Some(format!(
-                "its health didn't pass within {within:?} of its start: a node that stood \
-                 linked with another machine when it took the build must stand linked again"
+                "its health didn't pass within {within:?} of its taking clients: a node that \
+                 stood linked with another machine when it took the build must stand linked \
+                 again"
             )),
         ),
     ] {
@@ -156,6 +160,51 @@ async fn a_build_taken_while_linked_proves_itself_only_once_a_link_stands_again(
         assert!(
             !beside(&tern, "mycelium.linked"),
             "and what said its node stood linked is let go"
+        );
+    }
+}
+
+// Paused, so the minutes a busy node reads its store for are waited on no
+// clock. A node that read its first 50,000 messages for 152 s answered its
+// health only then, past the two minutes counted from its start.
+#[tokio::test(start_paused = true)]
+async fn a_build_is_timed_from_its_node_taking_clients_not_from_its_start() {
+    let read = started::PROVEN_WITHIN + Duration::from_secs(32);
+    let unread = started::TAKES_CLIENTS_WITHIN;
+    for (takes, ended, why) in [
+        (true, "took", None),
+        (
+            false,
+            "pointed back",
+            Some(format!(
+                "its health failed: it took no client within {unread:?} of its start"
+            )),
+        ),
+    ] {
+        let (mut tern, before, path) = restarted_on("ttt-mycelium");
+        tern.given.taking = Arc::default();
+        let Started::Proving(was) = started::started(&tern.given) else {
+            panic!("its first start proves it");
+        };
+        let began = tokio::time::Instant::now();
+        if takes {
+            let taking = Arc::clone(&tern.given.taking);
+            tokio::spawn(async move {
+                tokio::time::sleep_until(began + read).await;
+                taking.notify_one();
+            });
+        }
+        // It answers only once its node has read its store.
+        let health = async move {
+            tokio::time::sleep_until(began + read).await;
+            Ok(())
+        };
+        let taken = started::prove(&tern.given, &was, health).await;
+        assert_eq!((taken.ended.as_str(), taken.why), (ended, why));
+        assert_eq!(
+            tern.linked(),
+            Some(if takes { path } else { before }),
+            "its link names the build only where its node took clients"
         );
     }
 }

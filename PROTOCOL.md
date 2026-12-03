@@ -4102,7 +4102,10 @@ not that build's was started by something that reads no link: it
 points the link back and runs on, saying so as `pointed back`. The
 build on trial asks its own socket what `mycelium health` asks, its
 machines and its sessions, on a thread and a clock apart from the
-node's. Answered within two minutes, it removes `links/mycelium.was`
+node's. Its clock starts once the node takes clients, having read what
+its store holds, which a busy node may read for minutes; one that takes
+none within 15 minutes of its start is failed as unanswered. Answered
+within two minutes of taking clients, it removes `links/mycelium.was`
 and `links/mycelium.started`, and the take stands; where the link no
 longer names the build by then, pointed away by another hand, it says
 `pointed back` instead and stops, to be started as what the link

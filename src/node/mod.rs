@@ -375,6 +375,9 @@ async fn take_clients<S: Store>(
     if let Some(reading) = unread {
         read_ended(&reading.await);
     }
+    // A build on trial is timed from here, as the read before may take
+    // minutes on a busy node ([`crate::take::started::prove`]).
+    shared.builds.taking.notify_one();
     loop {
         let failed = tokio::select! {
             accepted = socket.accept() => match accepted {
@@ -15263,6 +15266,7 @@ mod tests {
                 let _ = fs::write(&restarted, "");
             }),
             busy: Arc::default(),
+            taking: Arc::default(),
         }
     }
 

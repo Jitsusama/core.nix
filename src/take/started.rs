@@ -3,7 +3,12 @@
 //!
 //! A node that starts with a record beside its link ([`pointed::Was`])
 //! is the build a take pointed the link at, on trial. It asks its own
-//! health, within [`PROVEN_WITHIN`] of starting. If its health passes,
+//! health, within [`PROVEN_WITHIN`] of taking clients, which it does once
+//! it has read what its store holds: a busy node read its first 50,000
+//! messages in 2.9 s to 152 s across 17 starts, so a clock from its start
+//! would point a good build back for a slow read. A node that takes no
+//! client within [`TAKES_CLIENTS_WITHIN`] of starting is failed for it.
+//! If its health passes,
 //! it lets the record go and the take stands. If its health fails, or
 //! doesn't pass in time, it points the link back at what it named
 //! before, lets the record go, and asks to be restarted, on the build
@@ -59,8 +64,15 @@ use crate::store::{self, Changes, Store};
 use crate::wire::Request;
 
 /// How long a node started on a build it took has for its health to
-/// pass before it points its link back.
+/// pass, once it takes clients ([`Given::taking`]), before it
+/// points its link back.
 pub const PROVEN_WITHIN: Duration = Duration::from_secs(120);
+
+/// How long a node started on a build it took has to take clients, as it
+/// does once it has read its store, before it points its link back: well
+/// past the slowest read seen, 152 s, so only a read that hangs is
+/// failed for it.
+pub const TAKES_CLIENTS_WITHIN: Duration = Duration::from_secs(15 * 60);
 
 /// How long it has instead where it stood linked with another machine
 /// as it took the build, for a link to stand again.
@@ -206,7 +218,9 @@ fn let_go(given: &Given) -> Option<Taken> {
 
 /// Proves the build `was` names by `health`, this node's own, answered
 /// within [`PROVEN_WITHIN`], or [`LINKED_WITHIN`] where the node stood
-/// linked as it took the build: passed, the record is let go and the take
+/// linked as it took the build, each counted from the node taking clients
+/// as `given` hears it, within [`TAKES_CLIENTS_WITHIN`] of its start:
+/// passed, the record is let go and the take
 /// stands, unless the link no longer names the build, when it is kept
 /// as pointed back; failed or unanswered, the link is pointed back, or
 /// the build stands unproved where it can't be. Answers how the take
@@ -221,15 +235,22 @@ pub async fn prove(
     } else {
         PROVEN_WITHIN
     };
-    let why = match tokio::time::timeout(within, health).await {
+    let taking = tokio::time::timeout(TAKES_CLIENTS_WITHIN, given.taking.notified()).await;
+    let answered = match taking {
+        Ok(()) => tokio::time::timeout(within, health).await,
+        Err(_) => Ok(Err(format!(
+            "it took no client within {TAKES_CLIENTS_WITHIN:?} of its start"
+        ))),
+    };
+    let why = match answered {
         Ok(Ok(())) => None,
         Ok(Err(why)) => Some(format!("its health failed: {why}")),
         Err(_) if was.linked => Some(format!(
-            "its health didn't pass within {within:?} of its start: a node that stood linked \
-             with another machine when it took the build must stand linked again"
+            "its health didn't pass within {within:?} of its taking clients: a node that stood \
+             linked with another machine when it took the build must stand linked again"
         )),
         Err(_) => Some(format!(
-            "its health didn't pass within {within:?} of its start"
+            "its health didn't pass within {within:?} of its taking clients"
         )),
     };
     let Some(why) = why else {

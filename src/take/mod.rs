@@ -268,6 +268,9 @@ pub struct Given {
     pub restart: Restart,
     /// Held by the take under way, so a second waits its turn.
     pub busy: Arc<tokio::sync::Mutex<()>>,
+    /// Told once the node takes clients, having read its store, which a
+    /// build on trial's health is timed from ([`started::prove`]).
+    pub taking: Arc<tokio::sync::Notify>,
 }
 
 impl Given {
@@ -292,6 +295,7 @@ impl Given {
             harness: harness::Places::here(),
             restart,
             busy: Arc::default(),
+            taking: Arc::default(),
         }
     }
 }
