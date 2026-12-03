@@ -263,6 +263,14 @@ struct Held {
     most: AtomicUsize,
 }
 
+/// No answer at all, while the connection still answers pings, as an
+/// origin whose answer hasn't begun, held in `held` until the relay
+/// cancels it.
+async fn silent(held: &Arc<Held>) -> Result<Response<Answer>, h2::Error> {
+    let _holding = Holding::of(held);
+    std::future::pending().await
+}
+
 /// One request the origin holds unanswered, counted in `Held::now` until
 /// it's dropped, as when the relay cancels its stream.
 struct Holding(Arc<Held>);
@@ -570,13 +578,7 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
             gone.notify_one();
             return std::future::pending().await;
         }
-        // Silent on the first, while its connection still answers pings,
-        // as an origin whose answer hasn't begun, and held in `held` until
-        // the relay cancels it.
-        "/silent-once" if heard == 1 => {
-            let _holding = Holding::of(&held);
-            return std::future::pending().await;
-        }
+        "/silent-once" if heard == 1 => return silent(&held).await,
         "/drop-at-two" if heard <= 2 => {
             if heard == 2 {
                 gone.notify_one();

@@ -12,7 +12,7 @@
 //! these share nothing with them but the origin.
 
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
@@ -418,8 +418,8 @@ async fn a_request_the_person_waits_on_goes_once_more_when_its_answer_is_late() 
         ask(&relay.socket, asked_as(&origin, "/silent-once", true)),
     )
     .await;
-    let step = Instant::now();
-    while origin.held.now.load(Ordering::SeqCst) > 0 && step.elapsed() < LISTENS_WITHIN {
+    let step = test_pace::Timed::start();
+    while origin.held.now.load(Ordering::SeqCst) > 0 && step.within(LISTENS_WITHIN) {
         tokio::time::sleep(LOOK_EVERY).await;
     }
     let still_held = origin.held.now.load(Ordering::SeqCst);
