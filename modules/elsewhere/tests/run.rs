@@ -717,7 +717,7 @@ fn a_job_placed_far_that_can_t_be_left_for_it_says_why_and_is_never_made_here() 
     let realm = Realm::new(true);
     realm.tracked("Spec.tla", "spec\n");
     // A file where the quest's handover goes, so nothing can be left in
-    // it, now or on another try, as in a cache that can't be written.
+    // it, now or on another try.
     let scratch = realm.root.join("home").join(SCRATCHES).join(QUEST);
     fs::create_dir_all(&scratch).unwrap();
     fs::write(scratch.join("handover"), "").unwrap();
@@ -780,6 +780,10 @@ fn a_job_placed_far_from_a_folder_since_removed_is_refused_and_not_as_its_own_fa
     assert!(
         err.contains("couldn't be sent to far") && err.contains("the folder it's in"),
         "it didn't say the job's folder kept it from going: {err}"
+    );
+    assert!(
+        !err.contains("--here"),
+        "it pointed at --here, which would start the job in the same missing folder: {err}"
     );
 }
 

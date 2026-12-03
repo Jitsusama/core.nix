@@ -694,7 +694,7 @@ fn ended(status: std::process::ExitStatus) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Sent, crosses_within, unleft};
+    use super::{Sent, crosses_within, far, unleft};
     use std::io::{Error, ErrorKind};
     use terminal_kit::Exit;
 
@@ -721,6 +721,26 @@ mod tests {
                 "{kind:?} didn't say what kept it from being left: {why}"
             );
         }
+    }
+
+    #[test]
+    fn a_file_gone_since_its_tree_was_gathered_asks_for_another_try() {
+        // Through the handover's own leaving, whose error's kind is all
+        // that tells this from a file that can never go in.
+        let root = std::env::temp_dir().join(format!("elsewhere-unleft-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let left = far::left(&root, ["gone.tla"], &root.join("job"));
+        std::fs::remove_dir_all(&root).unwrap();
+        let error = left.expect_err("a file that isn't there was left in the handover");
+        let Sent::Unsent(exit, why) = unleft(&error) else {
+            panic!("a job whose file is gone was taken as sent");
+        };
+        assert_eq!(
+            exit,
+            Exit::TryAgain,
+            "a file gone since gathering, which the next gathering leaves out, didn't ask for \
+             another try: {why}"
+        );
     }
 
     #[test]
