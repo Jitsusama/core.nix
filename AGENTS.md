@@ -104,7 +104,7 @@ run-subtests vm-desktop-<area> <words> # a VM test's tests named, in seconds
 shell-preview --type <words>           # the shell from the working copy, in a niri window
 changed-checks                         # names and builds what the change touched, VM tests aside
 bash tools/rules-here/rules-here.sh    # every rule that's a script over the tree, in a minute
-bash tools/red-here/red-here.sh BASE   # each changed Rust line undone, in a clone of its own
+bash tools/red-here/red-here.sh BASE   # each changed Rust line undone: an hour, on a lender
 merge-net needs                        # whether the change runs VM tests before merging
 nix flake check --keep-going           # every check at once; no merge needs it
 ```

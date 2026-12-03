@@ -29,6 +29,7 @@ fail() {
 
 here=$PWD
 export HOME=$here/home CARGO_HOME=$here/home/cargo
+unset XDG_CACHE_HOME
 mkdir -p "$HOME"
 git init -q repo
 cd repo
@@ -66,6 +67,10 @@ pub fn double(a: u32) -> u32 {
 
 pub fn unread(a: u32) -> bool {
     a > 3
+}
+
+pub fn main(a: u32) -> u32 {
+    a + 4
 }
 
 #[cfg(test)]
@@ -109,7 +114,13 @@ fi
 if grep -qE '\bold\b|\bkept\b' "$said"; then
   fail "red-here mutated a line the change didn't touch"
 fi
-if grep -qE 'replace main' "$said"; then fail "red-here tried a binary's main"; fi
+if grep -qE 'src/(main\.rs|bin/).*: replace main' "$said"; then
+  fail "red-here tried a binary's main whole"
+fi
+grep -qE '^missed  pick/src/lib.rs:[0-9]+:[0-9]+: replace main -> u32 with' "$said" ||
+  fail "red-here left out a library function named main"
+left=$(compgen -G "$HOME/.cache/red-here/run.*" || true)
+[[ -z $left ]] || fail "red-here left its clone behind: $left"
 grep -qE '^missed  pick/src/bin/other\.rs:[0-9]+:[0-9]+: replace > with .* in main$' "$said" ||
   fail "red-here left out a mutant inside a binary's main"
 far=$(grep -c '^missed  ws/inner/src/near.rs:[0-9]*:[0-9]*: replace far_unread -> bool with true' \

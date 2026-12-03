@@ -16,7 +16,11 @@
 # rewriting a stale Cargo.lock) ends the run, since the mutants after it
 # would run on a tree that isn't the commit. It takes no turn of its own
 # and builds everything where it runs, an hour's heavy work for a large
-# change, so run it on a lender, or while the machine has room.
+# change, so run it on a lender, or while the machine has room; and on
+# the platform the crate is built for, since a mutant in code another
+# platform's cfg leaves out builds, passes and reads as missed. Once its
+# checkout is cloned, the checkout is free: HEAD moving after changes
+# nothing it judges.
 #
 #   bash tools/red-here/red-here.sh BASE [CRATE ...]
 #
@@ -31,9 +35,10 @@
 # kept in, under the crate's path, cleared before each run; otherwise
 # it's a temporary folder, removed once it has printed.
 #
-# Replacing a binary's main whole is left out: no unit test calls the
-# whole program, so it's missed every time and says nothing. A mutant
-# inside main's body is still tried. A crate's lines are tried against
+# Replacing a binary's main whole, in src/main.rs or src/bin, is left
+# out: no unit test calls the whole program, so it's missed every time
+# and says nothing. A mutant inside main's body, and a library function
+# named main, are still tried. A crate's lines are tried against
 # its own tests alone, so a line in a shared crate that only a crate
 # using it tests is named as missed. cargo-mutants mutates no test, so a
 # change touching only tests has no mutant of its own. What is judged is
@@ -126,7 +131,11 @@ patch() {
     --src-prefix=a/ --dst-prefix=b/ "$@"
 }
 
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/red-here.XXXXXX")
+# The clone sits in the caller's own cache, not a shared /tmp, since
+# cargo reads a .cargo/config.toml in any folder above where it builds.
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/red-here
+mkdir -p "$cache"
+scratch=$(mktemp -d "$cache/run.XXXXXX")
 if [[ -z $out ]]; then
   out=$scratch/out
   mkdir "$out"
@@ -161,7 +170,7 @@ nearest() {
 
 crates=("$@")
 if [[ ${#crates[@]} == 0 ]]; then
-  patch --name-only --diff-filter=d "$base" HEAD -- '*.rs' '*Cargo.toml' > "$out/touched"
+  patch --name-only --diff-filter=d "$base" "$head" -- '*.rs' '*Cargo.toml' > "$out/touched"
   : > "$out/nearest"
   : > "$out/alone"
   # A workspace's own Cargo.toml, with no package of its own, holds no
@@ -235,6 +244,8 @@ say() {
   done < "$results/$2.txt"
 }
 
+# A binary's main replaced whole, named as cargo-mutants names a mutant.
+whole_main='(^|/)src/(main\.rs|bin/[^:]*):[0-9]+:[0-9]+: replace main( with| ->) '
 missed=0
 timed=0
 for i in "${!names[@]}"; do
@@ -248,19 +259,21 @@ for i in "${!names[@]}"; do
   within=${workspace#"$top"}
   within=${within#/}
   within=${within:+$within/}
-  (cd "$workspace" && patch --relative "$base" HEAD) > "$kept/change.diff"
+  (cd "$tree/$within" && patch --relative "$base" "$head") > "$kept/change.diff"
   status=0
   (cd "$tree/$crate" && cargo mutants --in-place --no-config --in-diff "$kept/change.diff" \
-    --output "$kept" --exclude-re ': replace main( with| ->) ') \
+    --output "$kept" --exclude-re "$whole_main") \
     > "$kept/said" 2>&1 || status=$?
   left=$(differs "$tree")
   if [[ -n $left ]]; then
     # What the run said is kept, so its hour isn't lost with the clone.
     keep=
-    printf '%s\n' "✕ red-here: the run in $crate changed tracked files in its clone" \
+    printf '%s\n' \
+      "✕ red-here: the run in $crate changed tracked files in its clone, and exited $status" \
       "  so the mutants after it would run on a tree that isn't the commit:" "$left" \
       "  what the run said and found is kept in $kept" \
-      "  try  a test writing a tracked file, or a Cargo.lock cargo rewrote as stale" >&2
+      "  try  a test writing a tracked file, a Cargo.lock cargo rewrote as stale, or," \
+      "       where it exited other than 0, 2 or 3, a run killed with its mutant in place" >&2
     exit 70
   fi
   # cargo-mutants exits 2 for a missed mutant and 3 for one timed out, each
