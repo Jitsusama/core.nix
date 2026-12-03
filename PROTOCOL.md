@@ -169,7 +169,12 @@ them: the far end's `Have`
 names its living sessions, those are carried again and unmarked, and the
 rest are let go. While a link stands it touches each file it carried
 once a minute, and a mark keeps the file's time, so a copy whose time
-has stopped moving is one no link still vouches for.
+has stopped moving is one no link still vouches for. A machine whose
+record is gone, taken away by something other than the node as for a
+room long deleted, may never link again to settle them, so each minute
+the node lets go, under its claim, each of its sessions out of reach
+over a day, kept among those gone; a machine a link claims is left, and
+any link puts its record back as it comes up.
 
 A presence is carried only between the two machines it links, so every
 pair of machines that should see each other's sessions links directly;

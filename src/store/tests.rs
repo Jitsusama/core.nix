@@ -3,6 +3,7 @@
 use super::*;
 
 mod stopped;
+mod unrecorded;
 
 /// How long a test waits on a change it needs before failing. Each wait
 /// ends the moment the change is told, so this only bounds a lost one.

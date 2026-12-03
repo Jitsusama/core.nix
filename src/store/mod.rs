@@ -423,6 +423,53 @@ pub fn let_go(store: &impl Store, machine: &str, kept: impl Fn(&str) -> bool) {
     }
 }
 
+/// How long a session carried from a machine the node keeps no record
+/// of stays out of reach before [`let_go_unrecorded`] lets it go, in
+/// milliseconds: a day, past a laptop's night asleep.
+pub const UNRECORDED_KEPT: i64 = 24 * 60 * 60 * 1000;
+
+/// Lets go of each session carried here from a machine the node keeps
+/// no record of, out of reach longer than [`UNRECORDED_KEPT`] at `at`,
+/// under that machine's claim, answering the machines it let go of. A
+/// record goes only when something other than the node takes it away,
+/// as for rooms long deleted, and every link puts it back as it comes
+/// up, so with no link and no record nothing would ever say such a
+/// session ended: it would read out of reach for good, to every session
+/// listing the mesh. A machine whose claim a link holds is being carried,
+/// and is left, as is one that can't be claimed.
+pub fn let_go_unrecorded(store: &impl Store, at: i64) -> Vec<String> {
+    let recorded: BTreeSet<String> = store.machines().into_iter().map(|one| one.name).collect();
+    let stale: BTreeSet<(String, String)> = store
+        .presences()
+        .into_iter()
+        .filter(|presence| {
+            presence
+                .unreachable_since
+                .is_some_and(|since| at.saturating_sub(since) > UNRECORDED_KEPT)
+        })
+        .filter_map(|presence| Some((presence.elsewhere?, presence.session)))
+        .filter(|(machine, _)| !recorded.contains(machine))
+        .collect();
+    let machines: BTreeSet<&String> = stale.iter().map(|(machine, _)| machine).collect();
+    machines
+        .into_iter()
+        .filter(|machine| match store.claim(machine) {
+            Ok(Some(_claim)) => {
+                let_go(store, machine, |session| {
+                    !stale.contains(&((*machine).clone(), session.to_owned()))
+                });
+                true
+            }
+            Ok(None) => false,
+            Err(error) => {
+                said!("couldn't claim {machine} to let go of its sessions out of reach: {error}");
+                false
+            }
+        })
+        .cloned()
+        .collect()
+}
+
 /// Has `machine`, made for work and now let go, leave the realm `at`: it
 /// is no longer one of the machines, as one whose `leaves_at` has passed
 /// isn't, and every session it carried here is let go, since a machine
