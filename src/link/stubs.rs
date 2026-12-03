@@ -9,7 +9,7 @@
 //!
 //! A stub says only who the session is, built field by field, so nothing
 //! added to a presence later crosses unasked: its id, the addresses this
-//! node judged and kept that no other living session goes by, the machine
+//! node judged and kept that no other session standing goes by, the machine
 //! it lives on as `relayedFrom`, its state, when it was last heard, and its
 //! title shown as a log line shows it. It is in no group, holds no lease
 //! and is held by no holder, so no group send and no hold's count reaches
@@ -52,23 +52,34 @@ pub struct Told {
 /// `is_worker` says of the machine it lives on, but none of `there`'s own,
 /// none out of reach, and none that is a stub already.
 ///
-/// An address another living session goes by, on any machine, this one's
-/// own and `there`'s included, is left off its stub, so a stub never
-/// stands for a name another holds where it lands. A session left with
-/// no address is left unsaid, as is any past [`MOST_FROM`] of its machine
-/// or [`MOST`] in all, in the order of their ids.
+/// An address another session standing goes by, living, parked or woken,
+/// on any machine, this one's own and `there`'s included, is left off its
+/// stub, so a stub never stands for a name another holds where it lands;
+/// one left with none is told by its id alone, which is its own. Any past
+/// [`MOST_FROM`] of its machine or [`MOST`] in all is left unsaid: those
+/// `told_before` says `there` was told keep their place first, so one
+/// new can't take it and end a living session at the far end, and the
+/// rest go in the order of their ids.
 pub fn told(
     presences: &[Presence],
     there: &str,
     worker: bool,
     is_worker: impl Fn(&str) -> bool,
+    told_before: impl Fn(&str) -> bool,
 ) -> Told {
     let held = held_by(presences);
-    let mut sorted: Vec<&Presence> = presences.iter().collect();
-    sorted.sort_by(|one, other| one.session.cmp(&other.session));
+    let mut sorted: Vec<(bool, &Presence)> = presences
+        .iter()
+        .map(|presence| (!told_before(&presence.session), presence))
+        .collect();
+    sorted.sort_by(|(one_new, one), (other_new, other)| {
+        one_new
+            .cmp(other_new)
+            .then_with(|| one.session.cmp(&other.session))
+    });
     let mut told = Told::default();
     let mut from: HashMap<&str, usize> = HashMap::new();
-    for presence in sorted {
+    for (_, presence) in sorted {
         let Some(machine) = presence.elsewhere.as_deref() else {
             continue;
         };
@@ -79,24 +90,19 @@ pub fn told(
         {
             continue;
         }
-        let Some(stub) = stub_of(presence, machine, &held) else {
-            told.unsaid.insert(
-                presence.session.clone(),
-                format!(
-                    "every address {} goes by on {machine} another living session goes by too",
-                    presence.session
-                ),
-            );
-            continue;
-        };
         let count = from.entry(machine).or_default();
-        if *count >= MOST_FROM || told.stubs.len() >= MOST {
-            told.unsaid.insert(
-                presence.session.clone(),
-                format!("{machine} already has {MOST_FROM} told, or {MOST} are told in all"),
-            );
+        let full = if *count >= MOST_FROM {
+            Some(format!("{machine} already has {MOST_FROM} told"))
+        } else if told.stubs.len() >= MOST {
+            Some(format!("{MOST} are told in all"))
+        } else {
+            None
+        };
+        if let Some(full) = full {
+            told.unsaid.insert(presence.session.clone(), full);
             continue;
         }
+        let stub = stub_of(presence, machine, &held);
         *count += 1;
         told.stubs.insert(presence.session.clone(), Arc::new(stub));
     }
@@ -108,13 +114,21 @@ fn living(presence: &Presence) -> bool {
     presence.lives && presence.unreachable_since.is_none()
 }
 
-/// How many living sessions go by each address, upper case, as
-/// addresses are matched.
+/// How many sessions standing go by each address, upper case, as
+/// addresses are matched: living, parked this boot or woken here, as a
+/// worker's word of a name is judged ([`super::stands`]).
+/// A session answers to its own id too ([`super::names`]), so an id
+/// counts as one of its names, once.
 fn held_by(presences: &[Presence]) -> HashMap<String, usize> {
     let mut held = HashMap::new();
-    for presence in presences.iter().filter(|presence| living(presence)) {
-        for address in addresses(&presence.body) {
-            *held.entry(address).or_default() += 1;
+    for presence in presences.iter().filter(|presence| super::stands(presence)) {
+        let mut names = addresses(&presence.body);
+        let id = presence.session.to_ascii_uppercase();
+        if !names.contains(&id) {
+            names.push(id);
+        }
+        for name in names {
+            *held.entry(name).or_default() += 1;
         }
     }
     held
@@ -138,16 +152,13 @@ fn addresses(body: &Value) -> Vec<String> {
 }
 
 /// The stub of `presence`, living on `machine`, with only the addresses
-/// no other living session goes by, as `held` counts them; none where
-/// that leaves none.
-fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) -> Option<Value> {
+/// no other session standing goes by, as `held` counts them, which may be
+/// none.
+fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) -> Value {
     let own: Vec<String> = addresses(&presence.body)
         .into_iter()
         .filter(|address| held.get(address).copied().unwrap_or_default() <= 1)
         .collect();
-    if own.is_empty() {
-        return None;
-    }
     let mut stub = Map::new();
     stub.insert("session".to_owned(), json!(presence.session));
     stub.insert("addresses".to_owned(), json!(own));
@@ -162,7 +173,7 @@ fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) ->
     if let Some(title) = body.get("title").and_then(Value::as_str) {
         stub.insert("title".to_owned(), json!(shown(title)));
     }
-    Some(Value::Object(stub))
+    Value::Object(stub)
 }
 
 /// `text` as a log line shows it, its controls escaped, cut to
@@ -225,8 +236,8 @@ mod tests {
             ),
         ];
 
-        let to_tern = told(&presences, "tern", false, workers);
-        let to_kestrel = told(&presences, "kestrel", true, workers);
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+        let to_kestrel = told(&presences, "kestrel", true, workers, |_| false);
 
         assert_eq!(
             to_tern.stubs.keys().collect::<Vec<_>>(),
@@ -249,7 +260,7 @@ mod tests {
         let title = format!("line\u{1b}[2J{}", "x".repeat(200));
         Arc::make_mut(&mut long.body)["title"] = json!(title);
 
-        let to_tern = told(&[long], "tern", false, workers);
+        let to_tern = told(&[long], "tern", false, workers, |_| false);
         let stub = &to_tern.stubs["k1"];
 
         let mut fields: Vec<&String> = stub.as_object().map(|s| s.keys().collect()).unwrap();
@@ -279,20 +290,38 @@ mod tests {
         let mut unreached = lane("k3", "kestrel", &["K3K3K3"]);
         unreached.unreachable_since = Some(1);
 
-        let to_tern = told(&[stubbed, ended, unreached], "tern", false, workers);
+        let to_tern = told(&[stubbed, ended, unreached], "tern", false, workers, |_| {
+            false
+        });
 
         assert!(to_tern.stubs.is_empty(), "none is told: {to_tern:?}");
     }
 
     #[test]
-    fn a_stub_never_stands_for_a_name_another_living_session_goes_by() {
+    fn a_stub_never_stands_for_a_name_another_standing_session_goes_by() {
         // Proves an address a session of the link's own machine, this
-        // machine, or any other goes by is left off a stub, and a stub
-        // left with none is left unsaid, so the session there keeps it.
+        // machine, or any other goes by, living or parked, is left off a
+        // stub, and a stub left with none is told by its id alone, which
+        // is its own, so the session there keeps the name and this one is
+        // still reached.
+        // Parked here, as the store holds one: its own, living no more,
+        // its state parked (the #744 round, B).
+        let parked = Presence {
+            lives: false,
+            ..presence(
+                "p1",
+                None,
+                json!({"session": "p1", "addresses": ["P1P1P1"], "state": "parked"}),
+            )
+        };
         let presences = [
             lane("k1", "kestrel", &["Q1Q1Q1", "K1K1K1"]),
             lane("k2", "kestrel", &["H1H1H1"]),
+            lane("k3", "kestrel", &["P1P1P1", "K3K3K3"]),
+            lane("k4", "kestrel", &["TERN01", "K4K4K4"]),
             lane("t1", "tern", &["Q1Q1Q1"]),
+            lane("tern01", "tern", &["T1T1T1"]),
+            parked,
             presence(
                 "h1",
                 None,
@@ -300,14 +329,27 @@ mod tests {
             ),
         ];
 
-        let to_tern = told(&presences, "tern", false, workers);
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
 
         assert_eq!(to_tern.stubs["k1"]["addresses"], json!(["K1K1K1"]));
-        assert!(!to_tern.stubs.contains_key("k2"), "{to_tern:?}");
-        assert!(
-            to_tern.unsaid.contains_key("k2"),
-            "and said why: {to_tern:?}"
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!([]),
+            "told by its id alone: {to_tern:?}"
         );
+        assert_eq!(
+            to_tern.stubs["k3"]["addresses"],
+            json!(["K3K3K3"]),
+            "and never as a name a parked session holds: {to_tern:?}"
+        );
+        // The #744 round (A): a session answers to its id, so no stub
+        // goes by another's.
+        assert_eq!(
+            to_tern.stubs["k4"]["addresses"],
+            json!(["K4K4K4"]),
+            "nor as another session's id: {to_tern:?}"
+        );
+        assert!(to_tern.unsaid.is_empty(), "{to_tern:?}");
     }
 
     #[test]
@@ -319,7 +361,7 @@ mod tests {
             .chain([lane("w1", "wren", &["W1W1W1"])])
             .collect();
 
-        let to_tern = told(&presences, "tern", false, workers);
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
 
         assert_eq!(
             to_tern.stubs.len(),
@@ -328,5 +370,71 @@ mod tests {
         );
         assert!(to_tern.stubs.contains_key("k000") && to_tern.stubs.contains_key("w1"));
         assert_eq!(to_tern.unsaid.len(), 3, "{:?}", to_tern.unsaid.keys());
+        assert!(
+            to_tern
+                .unsaid
+                .values()
+                .all(|why| why == &format!("kestrel already has {MOST_FROM} told")),
+            "which cap is said: {:?}",
+            to_tern.unsaid
+        );
+    }
+
+    #[test]
+    fn a_link_is_told_no_more_than_its_cap_in_all() {
+        // The #744 round (D): the cap over every machine had no test.
+        let presences: Vec<Presence> = (0..5)
+            .flat_map(|machine| {
+                (0..MOST_FROM).map(move |n| {
+                    lane(
+                        &format!("m{machine}s{n:03}"),
+                        &format!("kestrel{machine}"),
+                        &[&format!("M{machine}S{n:03}")],
+                    )
+                })
+            })
+            .collect();
+
+        let to_tern = told(
+            &presences,
+            "tern",
+            false,
+            |machine| machine.starts_with("kestrel"),
+            |_| false,
+        );
+
+        assert_eq!(to_tern.stubs.len(), MOST, "capped in all");
+        assert_eq!(to_tern.unsaid.len(), 5 * MOST_FROM - MOST);
+        assert!(
+            to_tern
+                .unsaid
+                .values()
+                .all(|why| why == &format!("{MOST} are told in all")),
+            "which cap is said: {:?}",
+            to_tern.unsaid
+        );
+    }
+
+    #[test]
+    fn a_stub_told_keeps_its_place_at_a_cap_ahead_of_a_new_one() {
+        // Our round on #739 (A): a new session whose id sorts first took
+        // a told stub's place at a cap, so the far end heard a living
+        // session end.
+        let presences: Vec<Presence> = (1..=MOST_FROM)
+            .map(|n| lane(&format!("k{n:03}"), "kestrel", &[&format!("K{n:03}")]))
+            .chain([lane("k000", "kestrel", &["K000"])])
+            .collect();
+
+        let to_tern = told(&presences, "tern", false, workers, |session| {
+            session != "k000"
+        });
+
+        assert!(
+            !to_tern.stubs.contains_key("k000"),
+            "the new one waits: {:?}",
+            to_tern.unsaid
+        );
+        assert_eq!(to_tern.stubs.len(), MOST_FROM, "every one told stays");
+        assert!(to_tern.unsaid.contains_key("k000"));
     }
 }
