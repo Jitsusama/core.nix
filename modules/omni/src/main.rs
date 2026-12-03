@@ -27,7 +27,7 @@ use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::process::{Command, ExitCode};
 
-use terminal_kit::{Exit, Failure, Help};
+use terminal_kit::{Environment, Exit, Failure, Help};
 
 use crate::commands::Answer;
 use crate::resolve::Plan;
@@ -55,7 +55,10 @@ fn main() -> ExitCode {
         .into_iter()
         .map(|arg| arg.into_string().ok())
         .collect();
-    match args.map_or(Plan::Kit, |args| resolve::plan(&table, &args)) {
+    let environment = Environment::here();
+    match args.map_or(Plan::Kit, |args| {
+        resolve::plan_typed(&table, &help, &args, &environment)
+    }) {
         Plan::Kit => terminal_kit::main(&help, VERSION, |context| {
             match commands::answer(&table, &help, context)? {
                 Answer::Say(text) => said(context.say(&text)),

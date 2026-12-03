@@ -403,7 +403,7 @@ After, `omni so ma li` is `omni solum machine list`, and:
 
 ```text
 $ omni s
-✕ s is short for both status and solum
+✕ s is short for status, spend, secret, solum and screen
   a short word has to fit one command
   try  omni --help
 ```
@@ -411,10 +411,10 @@ $ omni s
 And from a script, or an agent's shell:
 
 ```text
-$ omni so ma li --all
+$ omni so ma li
 ✕ so is short for solum
   a short word is read only at a terminal, so no script depends on one
-  try  omni solum machine list --all
+  try  omni solum machine list
 ```
 
 ### Tab

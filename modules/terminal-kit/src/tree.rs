@@ -492,6 +492,20 @@ pub fn walk<'a>(root: &'a Help, args: &[String]) -> Result<Walked<'a>, Failure> 
     walk_formed(root, args, &[], Cuts::Refused)
 }
 
+/// The words with each cut and alias spelt as the name it stands for, as
+/// the kit's walk reads them where `environment` is a person's terminal,
+/// for a command that reads where a line goes before the kit does, as omni
+/// does, so a cut goes where its whole word would, every word after it in
+/// its place. Where no cut is
+/// read, or the walk refuses the line, they're as typed, for the kit to
+/// refuse as it would any.
+pub fn spelt(root: &Help, args: &[String], environment: &Environment) -> Vec<String> {
+    if Cuts::typed_in(environment) == Cuts::Refused {
+        return args.to_vec();
+    }
+    walk_formed(root, args, &[], Cuts::Read).map_or_else(|_| args.to_vec(), |walked| walked.words)
+}
+
 /// As `walk`, for a line whose flags for the answer's form were taken out
 /// before it: `formed` is those, as a line types them, so a line put
 /// right says them back. `cuts` is whether a word cut short is read.
@@ -1119,6 +1133,31 @@ mod tests {
             read(&help, "dev --since nod"),
             Ok(words("devices --since nod")),
             "an option's value was read as a cut"
+        );
+    }
+
+    #[test]
+    fn a_line_is_spelt_whole_only_where_a_person_typed_it() {
+        let help = fleet();
+        let terminal = Environment::of([true, false, false], &[]);
+        let script = Environment::of([false; 3], &[]);
+        let spell = |line: &str, environment: &Environment| {
+            spelt(&help, &words(line), environment).join(" ")
+        };
+        assert_eq!(
+            spell("so ma li --all --help", &terminal),
+            "solum machine list --all --help",
+            "a cut wasn't spelt, or a word after it moved"
+        );
+        assert_eq!(
+            spell("so ma li", &script),
+            "so ma li",
+            "a script's cut was spelt"
+        );
+        assert_eq!(
+            spell("s ma li", &terminal),
+            "s ma li",
+            "a line the walk refuses was spelt"
         );
     }
 

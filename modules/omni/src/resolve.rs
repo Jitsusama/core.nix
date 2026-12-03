@@ -6,7 +6,7 @@
 //! itself, since it reads `--format` after a word that hands words on
 //! as the program's, and omni's help must answer `--format json` there.
 
-use terminal_kit::{Colour, Exit, Failure, Format, Shared};
+use terminal_kit::{Colour, Environment, Exit, Failure, Format, Help, Shared, tree};
 
 use crate::table::Table;
 
@@ -80,6 +80,14 @@ pub fn plan(table: &Table, args: &[String]) -> Plan {
         }
         Err(flag) => Plan::Refuse { flag, end },
     }
+}
+
+/// Plans a line as typed where `environment` says, with `help` omni's
+/// own: at a terminal each word cut short is spelt whole first, as the
+/// kit reads it, so `omni cell lis --json` runs just what `omni cell list
+/// --json` does, the words after the action the command's as typed.
+pub fn plan_typed(table: &Table, help: &Help, args: &[String], environment: &Environment) -> Plan {
+    plan(table, &tree::spelt(help, args, environment))
 }
 
 /// The next word that isn't a flag, from `at`, gathering the flags

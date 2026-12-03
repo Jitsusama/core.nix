@@ -1,4 +1,9 @@
-use super::{Plan, plan};
+use std::ffi::OsString;
+
+use terminal_kit::Environment;
+
+use super::{Plan, plan, plan_typed};
+use crate::commands::help_for;
 use crate::testing::{core, words};
 
 fn planned(line: &str) -> Plan {
@@ -10,6 +15,42 @@ fn runs(command: &str, end: &str) -> Plan {
         words: words(command),
         end: end.to_owned(),
     }
+}
+
+#[test]
+fn a_word_cut_short_at_a_terminal_runs_what_the_whole_word_runs() {
+    // Each pair is planned as main plans it, so the words after a cut
+    // action reach its command as they would after the whole word, and
+    // omni's help, version and refusals answer it just the same.
+    let table = core();
+    let terminal = Environment::of([true, false, false], &[]);
+    for (cut, whole) in [
+        ("cell lis", "cell list"),
+        ("so ma li", "solum machine list"),
+        ("solum machine li --all", "solum machine list --all"),
+        ("cell lis --json", "cell list --json"),
+        ("cell lis --format markdown", "cell list --format markdown"),
+        ("cell lis --version", "cell list --version"),
+        ("cell lis --help", "cell list --help"),
+        ("cell lis -- --help", "cell list -- --help"),
+        ("-v cell lis", "-v cell list"),
+        ("-n cell lis", "-n cell list"),
+    ] {
+        let typed: Vec<OsString> = words(cut).into_iter().map(OsString::from).collect();
+        let help = help_for(&table, &typed);
+        assert_eq!(
+            plan_typed(&table, &help, &words(cut), &terminal),
+            planned(whole),
+            "{cut}"
+        );
+    }
+    let script = Environment::of([false; 3], &[]);
+    let help = help_for(&table, &[]);
+    assert_eq!(
+        plan_typed(&table, &help, &words("cell lis"), &script),
+        Plan::Kit,
+        "a script's cut went past the kit, which refuses it"
+    );
 }
 
 #[test]
