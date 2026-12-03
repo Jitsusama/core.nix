@@ -29,7 +29,7 @@ use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, clock, is_quest, lasting, shared_of,
 };
 use super::pieces::{PIECE, Pieces, Staged};
-use super::settle::{Merge, Settled, State, settle};
+use super::settle::{Merge, Settled, State, settle, theirs_beside};
 use super::tree::{Place, Quest, Shared, content, may_name};
 use super::version::Version;
 use super::watch::Watch;
@@ -937,23 +937,39 @@ impl Exchange {
     /// comes ([`Self::take_whole`]), as many as leave [`ASKED_AT_ONCE`]
     /// of the quest's asked at once, the rest asked as the worker says it
     /// holds them again. Its harness log and a deletion are never asked
-    /// for.
+    /// for, and nor is a copy this end already put beside its own: that
+    /// one is outranked instead ([`Self::outrank`]).
     fn written_by_worker(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let Ok(ledger) = self.places.ledgers().read(id) else {
             return Vec::new();
         };
+        let quest = self.quest(id, &ledger);
         let free = ASKED_AT_ONCE.saturating_sub(self.asked_of(id));
         let mut wants = Vec::new();
+        let mut beside = BTreeMap::new();
         for (key, theirs) in files {
             if wants.len() >= free {
                 break;
             }
             let file = (id.to_owned(), key.clone());
-            if !shared_of(key).is_some_and(|shared| worker_writes(&shared))
-                || theirs.hash.is_none()
+            let Some(shared) = shared_of(key).filter(worker_writes) else {
+                continue;
+            };
+            if theirs.hash.is_none()
                 || self.wanted.contains_key(&file)
                 || ledger.state_of(key).hash == theirs.hash
             {
+                continue;
+            }
+            let beside_at = Shared {
+                place: shared.place,
+                path: theirs_beside(&shared.path, &self.other),
+            };
+            if quest
+                .content_of(&beside_at)
+                .is_ok_and(|content| Some(content.hash) == theirs.hash)
+            {
+                beside.insert(key.clone(), theirs.version.clone());
                 continue;
             }
             self.wanted.insert(file, Instant::now());
@@ -963,7 +979,49 @@ impl Exchange {
                 at: Some(0),
             });
         }
+        if !beside.is_empty() {
+            wants.extend(self.outrank(id, &beside));
+        }
         wants
+    }
+
+    /// Says this end's copy of each file of quest `id` in `theirs` again,
+    /// newer than the worker's version of it there, where the worker holds
+    /// the copy this end already put beside its own. The worker's end may
+    /// settle the two apart too, as its name sorts first, putting this
+    /// end's beside its own and saying its own newer; outranked, it takes
+    /// this end's up instead, where otherwise each end would put the
+    /// other's beside for ever.
+    fn outrank(&self, id: &str, theirs: &BTreeMap<String, Version>) -> Vec<Say> {
+        let outranked = self.places.ledgers().hold(id).and_then(|mut held| {
+            let mut files = BTreeMap::new();
+            for (key, version) in theirs {
+                let Some(entry) = held.ledger.files.get_mut(key) else {
+                    continue;
+                };
+                entry.version = entry
+                    .version
+                    .joined(&version.of(&self.other))
+                    .changed_on(&self.machine);
+                files.insert(key.clone(), entry.state());
+            }
+            held.keep()?;
+            Ok(files)
+        });
+        match outranked {
+            Ok(files) if files.is_empty() => Vec::new(),
+            Ok(files) => vec![Say::Holds {
+                quest: id.to_owned(),
+                files,
+            }],
+            Err(error) => {
+                said!(
+                    "{id}'s copies put beside {}'s weren't said again: {error}",
+                    self.other
+                );
+                Vec::new()
+            }
+        }
     }
 
     /// Whether what the other end says of quest `id` is taken: anything
@@ -3399,7 +3457,6 @@ mod tests {
     };
 
     use super::super::aside::fake::Failing;
-    use super::super::settle::theirs_beside;
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
