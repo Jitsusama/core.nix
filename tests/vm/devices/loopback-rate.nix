@@ -1,0 +1,84 @@
+# A loopback camera a Chromium app has had, read through PipeWire as Tuple
+# reads it. Chromium asks for 30 fps as 10000/300000, the loopback keeps one
+# frame interval for both its sides, and PipeWire's V4L2 source reads 30 fps
+# put any way but 1/30 as faster than a reader's 30/1 at most, so it refused
+# the camera ("no more input formats"); the module's patch keeps the interval
+# in lowest terms (../../../modules/v4l2loopback/rate-in-lowest-terms.patch).
+# What has to hold shows only with the loopback's driver, a writer filling it
+# and an account's PipeWire reading it: the interval reads 1/30 however it was
+# asked for, and a PipeWire reader asking for 1 to 30 fps gets frames after a
+# program asked for 30 fps as Chromium does. v4l2-ctl stands in for Chromium,
+# asking as 1000/30000, and a test pattern for the camera.
+# The tests are loopback-rate-vm-test.py, which pytest runs inside the driver
+# (tests/lib/vm_pytest.py).
+{ self, pkgs }:
+let
+  plugins = pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" [
+    pkgs.gst_all_1.gstreamer.out
+    pkgs.gst_all_1.gst-plugins-base
+    pkgs.gst_all_1.gst-plugins-good
+    pkgs.pipewire
+  ];
+  gstLaunch = "${pkgs.gst_all_1.gstreamer.bin}/bin/gst-launch-1.0";
+  device = "/run/camera/device";
+  # What the tests need from Nix, their `values` fixture.
+  values = pkgs.writeText "loopback-rate-values.json" (
+    builtins.toJSON {
+      inherit device plugins;
+      gst_launch = gstLaunch;
+    }
+  );
+in
+import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
+  name = "loopback-rate";
+
+  nodes.machine =
+    { config, ... }:
+    let
+      ctl = "${config.jitsusama.v4l2loopback.package.bin}/bin/v4l2loopback-ctl";
+    in
+    {
+      imports = [
+        self.nixosModules.v4l2loopback
+        ../../../modules/pipewire/nixos.nix
+      ];
+      # The loopback's driver, which the module adds only for a camera it
+      # names holders for, and none made at its load, as the module has it.
+      boot.extraModulePackages = [ config.jitsusama.v4l2loopback.package ];
+      boot.extraModprobeConfig = "options v4l2loopback devices=0";
+      # A camera's relay, as the shared cameras' services run theirs, writing
+      # a test pattern at 30 fps, so readers see a capture device; left
+      # stopped until the tests start it.
+      systemd.services.camera = {
+        wants = [ "modprobe@v4l2loopback.service" ];
+        after = [ "modprobe@v4l2loopback.service" ];
+        environment.GST_PLUGIN_PATH = plugins;
+        serviceConfig.RuntimeDirectory = "camera";
+        preStart = "${ctl} add -n 'Stand-in camera' -x 1 > ${device}";
+        script = ''
+          exec ${gstLaunch} videotestsrc is-live=true \
+            ! video/x-raw,format=NV12,width=320,height=240,framerate=30/1 \
+            ! v4l2sink device="$(cat ${device})" sync=false
+        '';
+        postStop = ''${ctl} delete "$(cat ${device})" || true'';
+      };
+      # WirePlumber watches cameras only while the account's seat is active
+      # (its monitor.camera.seat-monitoring), and a test's su session holds
+      # no seat, so that is turned off; the camera is then watched as it is
+      # at a desk.
+      services.pipewire.wireplumber.extraConfig."10-no-seat"."wireplumber.profiles".main = {
+        "monitor.camera.seat-monitoring" = "disabled";
+      };
+      users.users.joel = {
+        isNormalUser = true;
+        extraGroups = [ "video" ];
+      };
+      environment.systemPackages = [
+        pkgs.jq
+        pkgs.v4l-utils
+      ];
+    };
+
+  tests = ./loopback-rate-vm-test.py;
+  inherit values;
+}
