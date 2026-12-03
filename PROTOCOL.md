@@ -767,9 +767,12 @@ Three seams shape a link:
   carries, ends, runs and takes are refused (what it asks: a carry to a
   worker is Carrying a Quest's to judge), its follows are ignored,
   and a presence of its
-  naming another machine isn't kept, nor one answering to an id or
-  address a session living or parked here or through another link
-  answers to, nor a reply to an ask it wasn't
+  naming another machine isn't kept, nor one whose own id a session
+  living or parked here or through another link answers to. Any other
+  is kept listing only the addresses judged of it (the first 64 spelled
+  as addresses, ASCII alone), less each such a session answers to, so
+  a second lane of one quest on another room is kept and reached by its
+  id. Nor is a reply to an ask it wasn't
   sent, nor what it tells of carries. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, and nothing it says

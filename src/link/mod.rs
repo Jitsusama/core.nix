@@ -2726,23 +2726,22 @@ impl<S: Store> End<S> {
                     continue;
                 }
             };
-            let body = if taken.is_empty() {
-                body
-            } else {
-                let why = format!(
+            let why = || {
+                format!(
                     "{} spoke for {} as {}, which a session parked here or living elsewhere \
                      answers to, so a worker can't",
                     self.other,
                     crate::declared::controls_escaped(&session),
                     crate::declared::controls_escaped(&taken.join(", "))
-                );
-                let Some(kept) = without_names(&session, &body, &taken) else {
-                    said!("{why}, and it isn't taken");
-                    continue;
-                };
-                said!("{why}, and it is kept by its id without it");
-                kept
+                )
             };
+            let Some(body) = without_names(&session, &body, &taken) else {
+                said!("{}, and it isn't taken", why());
+                continue;
+            };
+            if !taken.is_empty() {
+                said!("{}, and it is kept by its id without it", why());
+            }
             if let Err(error) = self.keep_presence(&session, body, leases)
                 && error.kind() != io::ErrorKind::PermissionDenied
             {
@@ -4239,8 +4238,9 @@ fn names(session: &str, body: &Value) -> Vec<String> {
 
 /// What becomes of a worker's presence `frame` once `taken`, the names
 /// of its that a session living elsewhere answers to, are judged: taken
-/// as it is where there are none, dropped where its own id is among
-/// them, and otherwise taken by its id with each taken address left out.
+/// as it is where it lists only addresses judged and none taken, dropped
+/// where its own id is taken, and otherwise taken by its id with only
+/// the addresses judged and not taken ([`without_names`]).
 /// A quest's code is the address of every session started on it, so two
 /// lanes of one quest on two rooms each say it: the later is still kept
 /// and reached by its id, and speaks as no name another holds.
@@ -4248,16 +4248,20 @@ fn kept_named(other: &str, frame: &Frame, taken: &[String]) -> Option<Refused> {
     let Frame::Presence { session, body, .. } = frame else {
         return None;
     };
-    if taken.is_empty() {
-        return None;
-    }
-    let why = format!(
-        "{other} spoke for {session} as {}, which a session living elsewhere answers to",
-        taken.join(", ")
-    );
+    let why = if taken.is_empty() {
+        format!("{other} spoke for {session} with addresses no session is judged by")
+    } else {
+        format!(
+            "{other} spoke for {session} as {}, which a session living elsewhere answers to",
+            taken.join(", ")
+        )
+    };
     let Some(kept) = without_names(session, body, taken) else {
         return Some(Refused::Dropped(format!("{why}, so a worker can't")));
     };
+    if kept == *body {
+        return None;
+    }
     let mut frame = frame.clone();
     if let Frame::Presence { body, .. } = &mut frame {
         *body = kept;
@@ -4265,17 +4269,24 @@ fn kept_named(other: &str, frame: &Frame, taken: &[String]) -> Option<Refused> {
     Some(Refused::Renamed(Box::new(frame), why))
 }
 
-/// `body`, a presence of `session`, with each address `taken` names left
-/// out, or none where `session`'s own id is taken, since a worker holding
-/// a living session's id would be heard as that session.
+/// `body`, a presence of `session`, listing only the addresses [`names`]
+/// judged, less each `taken` names, or none where `session`'s own id is
+/// taken, since a worker holding a living session's id would be heard as
+/// that session. What is kept lists exactly what was judged, so routing,
+/// speaking and listing read one list: an entry past those judged, or one
+/// no address is spelled as, is never heard as another session's.
 fn without_names(session: &str, body: &Value, taken: &[String]) -> Option<Value> {
     let is_taken = |name: &str| taken.iter().any(|taken| taken.eq_ignore_ascii_case(name));
     if is_taken(session) {
         return None;
     }
     let mut body = body.clone();
-    if let Some(Value::Array(addresses)) = body.get_mut("addresses") {
-        addresses.retain(|address| !address.as_str().is_some_and(is_taken));
+    if let Some(addresses) = body.get_mut("addresses") {
+        *addresses = forage::addresses(addresses)
+            .into_iter()
+            .filter(|address| !is_taken(address.as_str()))
+            .map(Value::String)
+            .collect();
     }
     Some(body)
 }
@@ -10668,6 +10679,70 @@ mod tests {
             .collect();
         held.sort();
         held
+    }
+
+    /// What [`kept_named`] keeps of a worker's presence of `session`
+    /// listing `addresses`, once `taken` are judged, as the addresses it
+    /// is taken with: as said where it is taken as it is, none where it
+    /// is dropped.
+    fn kept_as(session: &str, addresses: &[&str], taken: &[&str]) -> Option<Value> {
+        let frame = Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let taken: Vec<String> = taken.iter().map(|&name| name.to_owned()).collect();
+        match kept_named("tern", &frame, &taken) {
+            None => Some(json!(addresses)),
+            Some(Refused::Renamed(frame, _)) => match *frame {
+                Frame::Presence { body, .. } => Some(body["addresses"].clone()),
+                _ => panic!("a presence is kept as a presence"),
+            },
+            Some(_) => None,
+        }
+    }
+
+    #[test]
+    fn a_worker_presence_keeps_only_the_addresses_judged_of_it() {
+        // Proves a worker's presence is kept listing exactly the addresses
+        // judged of it, less those taken: no entry past the first 64, none
+        // that only Unicode folds into an address, and no later entry slid
+        // into the judged ones by a taken one leaving; and one taking a
+        // living session's own id, in any case, is dropped.
+        let own: Vec<String> = (0..63).map(|n| format!("TERN{n:02}")).collect();
+        let own: Vec<&str> = own.iter().map(String::as_str).collect();
+        let past = [own.as_slice(), &["TERN63", "WCJQSG"][..]].concat();
+        let slid = [&["WCJQSG"][..], own.as_slice(), &["OSPREY"][..]].concat();
+        let judged = [own.as_slice(), &["TERN63"][..]].concat();
+
+        assert_eq!(
+            kept_as("t1", &past, &[]),
+            Some(json!(judged)),
+            "a 65th address is let go"
+        );
+        assert_eq!(
+            kept_as("t1", &["SAK9FZ", "\u{17f}AK9FZ"], &[]),
+            Some(json!(["SAK9FZ"])),
+            "an address spelled past ASCII is let go"
+        );
+        assert_eq!(
+            kept_as("t1", &slid, &["WCJQSG"]),
+            Some(json!(own)),
+            "a taken address leaving slides no unjudged one in"
+        );
+        assert_eq!(
+            kept_as("t1", &["OISYM9", "11A1D810"], &["OISYM9"]),
+            Some(json!(["11A1D810"])),
+            "a second lane of a quest keeps its own address"
+        );
+        assert_eq!(kept_as("t1", &["SAK9FZ"], &[]), Some(json!(["SAK9FZ"])));
+        assert_eq!(
+            kept_as("wcjq01", &["TERN01"], &["WCJQ01"]),
+            None,
+            "a living id is dropped"
+        );
     }
 
     #[tokio::test]
