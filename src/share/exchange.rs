@@ -1569,11 +1569,15 @@ impl Exchange {
     /// Whether taking up quest `id`, ended here and shared here no
     /// longer, brings a record back for the one it moves aside: the
     /// other end's last Shares names it live, as one reopened there is,
-    /// and what it holds of it, `files`, has a README. Anything less
-    /// would move the ended record aside for nothing: what the other end
-    /// said before it stopped too, a link's Holds heard before its first
-    /// Shares, or an end whose own record was moved aside and so names
-    /// the quest live with nothing of it to give. What it lacks, it says.
+    /// and what it holds of it, `files`, has a README some other machine
+    /// changed. Anything less would move the ended record aside for
+    /// nothing, or for an older one: what the other end said before it
+    /// stopped too, a link's Holds heard before its first Shares, an end
+    /// whose own record was moved aside and so names the quest live with
+    /// nothing of it to give, or one that never heard of the end and
+    /// holds only a README this machine wrote, so no newer than the one
+    /// that ended here, as a laptop away while a quest ends does. What it
+    /// lacks, it says.
     fn brings_back(&self, id: &str, files: &BTreeMap<String, State>) -> Result<(), &'static str> {
         let Some(theirs) = self.theirs.as_ref() else {
             return Err("has said nothing yet of what it shares");
@@ -1584,8 +1588,11 @@ impl Exchange {
         if theirs.ended.contains(id) {
             return Err("says it has ended there too");
         }
-        if files.get(README).is_none_or(|readme| readme.hash.is_none()) {
+        let Some(readme) = files.get(README).filter(|readme| readme.hash.is_some()) else {
             return Err("says it is live but holds no README of it");
+        };
+        if readme.version.of(&self.machine) == readme.version {
+            return Err("holds only a README this machine wrote, none newer than its end");
         }
         Ok(())
     }
@@ -7142,6 +7149,52 @@ mod tests {
                 .scratch
                 .contains("notes"),
             "and isn't shared"
+        );
+    }
+
+    #[test]
+    fn an_end_that_missed_a_quests_end_never_brings_back_its_older_copy() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let ended = format!("---\nid: {QUEST}\nstatus: concluded\n---\n# Shared\n");
+        kestrel.write("README.md", &ended);
+        let mut far = kestrel.exchange(&skiff);
+        let live = || Say::Shares {
+            quests: vec![QUEST.to_owned()],
+            scratch: BTreeMap::new(),
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+        };
+        let holds = |version: Version| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(
+                README.to_owned(),
+                State {
+                    hash: Some("a README".to_owned()),
+                    version,
+                },
+            )]),
+        };
+        far.hear(live()).expect("heard");
+        // As a laptop away while the quest ended here holds the copy this
+        // machine gave it, and says it live once it links again.
+        let given = Version::default().changed_on("kestrel");
+        far.hear(holds(given.clone())).expect("heard");
+        assert_eq!(
+            kestrel.read("README.md"),
+            Some(ended.clone()),
+            "an older copy brings nothing back for the ended one"
+        );
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "and the quest isn't shared again"
+        );
+
+        far.hear(holds(given.changed_on("skiff"))).expect("heard");
+        assert!(
+            kestrel.places.ledgers().shares(QUEST),
+            "one skiff changed, as by reopening it, is taken up"
         );
     }
 
