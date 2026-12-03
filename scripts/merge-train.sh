@@ -15,6 +15,8 @@
 # button would: a merge commit, with main, then each rider before it, as
 # its first parent. A head main or the train already holds, or one that
 # doesn't merge cleanly onto those before it, is left off, saying why.
+# MERGE_TRAIN_TRAILER, where set, ends each merge's words, such as the
+# Co-Authored-By line naming the model that makes the train.
 # Each merge is dated when the train is made, never before main's tip,
 # so main's date moves on with each train past every landing before it,
 # for whatever tells a landing by it, as core's agents daemon does; a
@@ -82,7 +84,11 @@ make_train() {
   }
   git fetch -q origin main
   local main tip head sha tree onto
-  local -a riding=() made=() off=()
+  local -a riding=() made=() off=() trailer=()
+  # Each merge ends with the trailer the one making the train names, as
+  # every commit an agent writes names the model that wrote it (2
+  # December 2026); none where none is named.
+  [[ -z ${MERGE_TRAIN_TRAILER:-} ]] || trailer=(-m "${MERGE_TRAIN_TRAILER}")
   main=$(git rev-parse origin/main)
   tip=${main}
   # Dated now, or as main's tip where its clock is ahead, so main's date
@@ -110,7 +116,7 @@ make_train() {
     tip=$(git log -1 --format=%s "${sha}" |
       GIT_AUTHOR_DATE="${stamp} +0000" GIT_COMMITTER_DATE="${stamp} +0000" \
         git commit-tree "${tree}" -p "${tip}" -p "${sha}" \
-        -m "Merge ${sha:0:12} on the merge train" -F -)
+        -m "Merge ${sha:0:12} on the merge train" -F - "${trailer[@]}")
     riding+=("${sha:0:12}")
     made+=("${tip}")
   done

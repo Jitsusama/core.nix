@@ -28,7 +28,7 @@ use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Program, Ssh, Way};
-use mycelium::link::discovery::{Filed, READ_EVERY};
+use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
 use mycelium::link::membership::{Membership, Proven, Realm};
 use mycelium::link::refused::Refusals;
 use mycelium::placement::{Need, Work};
@@ -897,6 +897,13 @@ struct Node {
     /// The `mycelium` command on the other machines.
     #[arg(long, default_value = "mycelium")]
     remote_command: String,
+    /// A file of more machines to keep linked with over SSH, a
+    /// destination a line as `--ssh` takes it, each dialled with the
+    /// `--ssh-option`s and `--remote-command` given, read again every 30
+    /// seconds as `--vias-file` is, so machines beside each other link
+    /// without the node starting again.
+    #[arg(long)]
+    ssh_file: Option<PathBuf>,
     /// A machine to keep linked with through a provider's program, as
     /// `PROGRAM:PLACE`, such as `aquifer-link:sandbox-1`; given again
     /// for each. PROTOCOL.md says what the program is asked.
@@ -1128,11 +1135,16 @@ fn lent_builders(said: &str) -> Result<builders::File, String> {
 
 impl Node {
     /// The machines to keep linked with: those it dials, and those its
-    /// `--vias-file` names as it is read again.
+    /// `--vias-file` and `--ssh-file` name as they are read again.
     fn discovery(&self) -> Filed {
         Filed {
             listed: self.dials(),
             file: self.vias_file.clone(),
+            ssh_file: self.ssh_file.clone().map(|file| SshFile {
+                file,
+                options: self.options.clone(),
+                command: self.remote_command.clone(),
+            }),
             every: READ_EVERY,
         }
     }
@@ -1158,6 +1170,7 @@ impl Node {
             destination: destination.clone(),
             options: self.options.clone(),
             command: self.remote_command.clone(),
+            named: None,
         });
         over_ssh
             .map(Way::Ssh)
@@ -4804,6 +4817,7 @@ fn attach_on(
             destination: on.to_owned(),
             options: Vec::new(),
             command: "mycelium".to_owned(),
+            named: None,
         };
         ssh.there(&joins)
     } else {

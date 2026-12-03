@@ -117,6 +117,12 @@ pub struct Ssh {
     pub options: Vec<String>,
     /// The `mycelium` command on that machine.
     pub command: String,
+    /// The name the machine first said over this way, pinned from then,
+    /// for a way the node may stop dialling while it runs, as a line taken
+    /// out of `--ssh-file` is, so its machine can leave the realm as it
+    /// ends. None for the node's own `--ssh`, which lasts as long as it
+    /// does, and whose ends SSH's known hosts prove.
+    pub named: Option<Arc<OnceLock<String>>>,
 }
 
 impl Dial for Ssh {
@@ -168,6 +174,10 @@ impl Dial for Ssh {
     /// outlives the link it joined over.
     fn joins(&self, machine: &str, joins: &[String]) -> Vec<String> {
         rejoin::served(machine, joins, self.there(joins))
+    }
+
+    fn machine(&self) -> Option<String> {
+        self.named.as_ref().and_then(|named| named.get().cloned())
     }
 }
 
@@ -498,7 +508,10 @@ impl Ssh {
             "--realm",
             realm,
         ]);
-        carried(ssh, self.source())
+        carried(ssh, self.source()).map(|connection| Connection {
+            named: self.named.clone(),
+            ..connection
+        })
     }
 
     /// What SSH's lines are said behind: the machine it links to.
@@ -531,6 +544,7 @@ mod tests {
             destination: "tern@kestrel".to_owned(),
             options: vec!["IdentitiesOnly=yes".to_owned()],
             command: "mycelium".to_owned(),
+            named: None,
         };
 
         let connection = ssh.spawn_through(&stand_in, "work").expect("ssh starts");
@@ -557,6 +571,33 @@ mod tests {
             "-o\nBatchMode=yes\n-o\nServerAliveInterval=15\n-o\nServerAliveCountMax=3\n\
              -o\nIdentitiesOnly=yes\n--\ntern@kestrel\nmycelium\nlink\n--realm\nwork\n",
             "ssh is asked to link in the realm, its options before the destination"
+        );
+    }
+
+    // 1OGSE7's round on #725 (F1): a line taken out of the SSH file ended
+    // its link, but its machine never left the realm, as no name was kept.
+    #[tokio::test]
+    async fn an_ssh_way_that_pins_names_the_machine_its_link_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stand_in = provider(dir.path(), "exit 0\n");
+        let ssh = Ssh {
+            destination: "mycelium@tern".to_owned(),
+            options: Vec::new(),
+            command: "mycelium".to_owned(),
+            named: Some(Arc::default()),
+        };
+        assert_eq!(ssh.machine(), None, "no name before a link says one");
+
+        let connection = ssh.spawn_through(&stand_in, "work").expect("ssh starts");
+        let named = connection.named.expect("the link pins the name it is told");
+        named
+            .set("tern".to_owned())
+            .expect("nothing named it before its hello");
+
+        assert_eq!(
+            ssh.machine().as_deref(),
+            Some("tern"),
+            "the way names the machine its link said"
         );
     }
 
@@ -643,6 +684,7 @@ mod tests {
             .map(str::to_owned)
             .to_vec(),
             command: "mycelium".to_owned(),
+            named: None,
         };
         assert_eq!(
             ssh.there(&[
@@ -787,6 +829,7 @@ mod tests {
             destination: "kestrel".to_owned(),
             options: Vec::new(),
             command: "mycelium".to_owned(),
+            named: None,
         });
         assert!(ssh.release().await.is_none(), "SSH releases nothing");
     }
