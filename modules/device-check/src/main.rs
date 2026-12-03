@@ -733,6 +733,35 @@ mod tests {
     }
 
     #[test]
+    fn into_a_pipe_each_line_is_its_words_alone() {
+        let root = OsStr::new("/nonexistent");
+        let look = |now: &[&str]| Look {
+            now: now.iter().map(|finding| (*finding).to_owned()).collect(),
+            broke: Vec::new(),
+            fixed: Vec::new(),
+            sleeps: Vec::new(),
+            sleep: None,
+        };
+        let piped = Pen::plain().onto(false);
+        assert_eq!(
+            answer_text(&look(&[]), root, &piped, Room::Unbounded),
+            "Nothing has stopped working\n",
+            "with nothing wrong, the line wore a mark into a pipe"
+        );
+        let wrong = look(&["power\t0000:00:04.0 (proc_thermal_pci)"]);
+        let text = answer_text(&wrong, root, &piped, Room::Cells(40));
+        assert_eq!(
+            text.lines().collect::<Vec<_>>(),
+            [
+                "0000:00:04.0 (proc_thermal_pci) failed a",
+                "power change and won't wake until the",
+                "next boot",
+            ],
+            "a line into a pipe wore a mark, or hung under one it didn't wear:\n{text}"
+        );
+    }
+
+    #[test]
     fn reads_trouble_only_from_its_own_taints() {
         let dir = env::temp_dir().join(format!("device-check-test-{}", process::id()));
         let kernel = dir.join("proc/sys/kernel");

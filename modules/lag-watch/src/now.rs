@@ -173,6 +173,22 @@ mod tests {
     }
 
     #[test]
+    fn into_a_pipe_each_wait_is_its_words_alone() {
+        let piped = Pen::plain().onto(false);
+        let waits = window(&["niri took 60 ms to answer", "the desktop stalled on memory"]);
+        let said = text(&waits, 75, &piped, Room::Cells(20));
+        assert!(
+            said.contains("\nniri took 60 ms\nto answer\nthe desktop stalled\non memory\n"),
+            "a wait wore a mark into a pipe, or hung under one it didn't wear: {said}"
+        );
+        let said = text(&window(&[]), 4, &piped, Room::Unbounded);
+        assert!(
+            said.contains("\n\nnothing waited\n"),
+            "a quiet window wore a mark into a pipe: {said}"
+        );
+    }
+
+    #[test]
     fn a_call_names_its_program_and_its_worst_thread() {
         let mut window = window(&[]);
         window.call.insert(
