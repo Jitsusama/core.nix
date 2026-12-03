@@ -21,11 +21,18 @@
 //! What the request may say is a fixed grammar ([`Request`]): the repo,
 //! the commit, the quest, the asking session, and nothing that reaches a
 //! command line but the commit.
+//!
+//! A worker can't lend itself a builder for the same reason, so it borrows
+//! one the same way: `borrow` leaves what it asks in `handover/lends/<id>/`
+//! and has mycelium start `lend` on the machine that lends, which makes
+//! the builder and leaves where it is beside the asking (`lend.rs`).
 
 pub mod answer;
 pub mod ask;
+pub mod borrow;
 pub mod fence;
 pub mod folder;
+pub mod lend;
 
 use std::env;
 use std::ffi::OsString;
@@ -39,6 +46,8 @@ use serde_json::{Map, Value};
 /// Where in a quest's scratch the gates are: under its handover, which
 /// every machine sharing the quest gets, named or not.
 pub const GATES: &str = "handover/gates";
+/// Where in a quest's scratch the lends are, beside its gates.
+pub const LENDS: &str = "handover/lends";
 /// The request, in a gate's folder.
 pub const REQUEST: &str = "request.json";
 /// The commits since origin's main, in a gate's folder.

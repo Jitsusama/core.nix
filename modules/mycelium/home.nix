@@ -330,6 +330,7 @@ let
   # What the home realm's node may do to ease the machine (eases.nix).
   eases = import ./eases.nix { inherit config lib mycelium; };
   agentsSocket = import ./agents-socket.nix { inherit config lib isLinux; };
+  gates = import ./gates.nix { inherit config lib isLinux; };
   # The home realm's node alone eases the machine, since a further realm's
   # sessions aren't its to move, and alone lends, since the machines it
   # lends to are the ones it made.
@@ -338,6 +339,7 @@ let
     ++ eases.args
     ++ lendArgs
     ++ agentsSocket.args
+    ++ gates.args
     ++ lib.optionals isLinux builders
     ++ ownAgent cfg.signsInWith
     ++ kitArgs cfg.realm cfg.kit;
@@ -627,11 +629,13 @@ in
     };
   }
   // eases.options
-  // agentsSocket.options;
+  // agentsSocket.options
+  // gates.options;
 
   config = lib.mkMerge [
     { inherit (eases) warnings; }
     { inherit (agentsSocket) assertions; }
+    { inherit (gates) assertions; }
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
     # model lend 403, so nothing is spent uncapped either way.
