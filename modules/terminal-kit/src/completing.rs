@@ -733,11 +733,18 @@ mod tests {
         assert_eq!(offered, [offer("nodes/[NAME]/", "where it stood")]);
         let (offered, took) = tabbed(never);
         assert_eq!(offered, [], "a command that never answered was heard");
-        // Held to the clock, not to the constant, so a longer patience
-        // fails here; the room past a second is for a busy builder.
+        // The wait is the second the convention gives it, and the walk
+        // is held to the clock too, with room for a busy builder past
+        // it, so one that waited any other way than on its patience
+        // fails here as well.
+        assert_eq!(
+            PATIENCE,
+            Duration::from_secs(1),
+            "Tab waits a second on a command, as docs/commands.md says"
+        );
         assert!(
-            took < Duration::from_secs(4),
-            "Tab kept the line {took:?}, where a second is all it waits"
+            took >= PATIENCE && took < PATIENCE + Duration::from_secs(3),
+            "Tab kept the line {took:?}, where {PATIENCE:?} is all it waits"
         );
     }
 
