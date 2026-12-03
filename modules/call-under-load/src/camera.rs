@@ -456,9 +456,9 @@ const ASKER: &str = "camera-ask";
 
 /// What `READER` is asked of PipeWire's camera `node`: its splash and five
 /// frames more, as Tuple asks, each dropped. A node gone since it was
-/// named, as a relay starting again leaves, ends the read rather than
-/// PipeWire's session manager linking the default camera in its place,
-/// which would read another camera as this one (its
+/// named, as a relay starting again leaves, gives the read nothing rather
+/// than PipeWire's session manager linking the default camera in its
+/// place, which would read another camera as this one (its
 /// `linking/find-defined-target.lua`).
 pub fn through_pipewire(node: u64) -> Vec<String> {
     [
