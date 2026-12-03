@@ -105,6 +105,12 @@ pub struct Refusals {
     pub folder: Option<PathBuf>,
     /// How often a refusal kept there is looked for.
     pub look_every: Duration,
+    /// How long a refusal stands before its link is dialled once more,
+    /// if it lapses at all. A machine whose links go only to machines
+    /// like it, whose keys are let in as they are made, as a room's go to
+    /// other rooms, sets it: there a refusal may only say a key not let
+    /// in yet, and no person watches the failed login another try is.
+    pub again_after: Option<Duration>,
 }
 
 impl Default for Refusals {
@@ -112,6 +118,7 @@ impl Default for Refusals {
         Self {
             folder: None,
             look_every: LOOK_EVERY,
+            again_after: None,
         }
     }
 }
@@ -123,6 +130,18 @@ impl Refusals {
         Self {
             folder: Some(folder),
             look_every: LOOK_EVERY,
+            again_after: None,
+        }
+    }
+
+    /// These refusals, each lapsing once it has stood `secs` seconds, or
+    /// standing until withdrawn where none are named
+    /// ([`Self::again_after`]).
+    #[must_use]
+    pub fn lapsing(self, secs: Option<u64>) -> Self {
+        Self {
+            again_after: secs.map(Duration::from_secs),
+            ..self
         }
     }
 
@@ -134,13 +153,37 @@ impl Refusals {
     }
 
     /// Waits until the refusal of the link dialled by `words` is withdrawn,
-    /// which a refusal kept nowhere never is while the node runs.
-    pub async fn withdrawn(&self, words: &[String]) {
-        if self.folder.is_none() {
-            std::future::pending::<()>().await;
-        }
-        while self.stands(words) {
-            tokio::time::sleep(self.look_every).await;
+    /// which a refusal kept nowhere never is while the node runs, or has
+    /// stood [`Self::again_after`], answering whether it lapsed so rather
+    /// than was withdrawn. A refusal kept is timed from when it was
+    /// written, so one older than that when the node starts lapses at
+    /// once, and one written again as the next try is refused waits
+    /// again.
+    pub async fn withdrawn(&self, words: &[String]) -> bool {
+        let Some(record) = self.record(words) else {
+            return match self.again_after {
+                Some(after) => {
+                    tokio::time::sleep(after).await;
+                    true
+                }
+                None => std::future::pending().await,
+            };
+        };
+        loop {
+            let Ok(written) = fs::metadata(&record).and_then(|kept| kept.modified()) else {
+                // Gone, or unreadable as a record no longer standing.
+                return false;
+            };
+            let stood = written.elapsed().unwrap_or_default();
+            match self.again_after {
+                Some(after) => match after.checked_sub(stood) {
+                    Some(left) if !left.is_zero() => {
+                        tokio::time::sleep(self.look_every.min(left)).await;
+                    }
+                    _ => return true,
+                },
+                None => tokio::time::sleep(self.look_every).await,
+            }
         }
     }
 
@@ -863,6 +906,7 @@ mod tests {
         let refusals = Refusals {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(10),
+            again_after: None,
         };
         let kestrel = words("kestrel");
         refusals
@@ -879,9 +923,62 @@ mod tests {
 
         let record = refusals.record(&kestrel).expect("a record is kept");
         fs::remove_file(record).expect("the record is removed");
-        tokio::time::timeout(Duration::from_secs(5), waiting)
+        let lapsed = tokio::time::timeout(Duration::from_secs(5), waiting)
             .await
             .expect("removing the record withdraws the refusal")
             .expect("the wait ends");
+        assert!(!lapsed, "it was withdrawn, not lapsed");
+    }
+
+    #[tokio::test]
+    async fn a_refusal_that_lapses_stands_only_as_long_as_it_is_let() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lapsing = |after: Duration| Refusals {
+            folder: Some(dir.path().join("refused")),
+            look_every: Duration::from_millis(10),
+            again_after: Some(after),
+        };
+        let kestrel = words("kestrel");
+        let refusals = lapsing(Duration::from_millis(200));
+        refusals
+            .remember(&kestrel, "Permission denied (publickey).")
+            .expect("the refusal is remembered");
+        let written = std::time::Instant::now();
+        let lapsed = tokio::time::timeout(Duration::from_secs(5), refusals.withdrawn(&kestrel))
+            .await
+            .expect("a refusal let stand a while lapses");
+        assert!(lapsed, "it lapsed rather than was withdrawn");
+        assert!(
+            written.elapsed() >= Duration::from_millis(150),
+            "not before it stood about as long as it is let"
+        );
+        assert!(
+            refusals.stands(&kestrel),
+            "its record stays, for the next try to keep or forget"
+        );
+        // A node started later, past that span, dials it at once, as the
+        // record's age is what is weighed.
+        let lapsed = tokio::time::timeout(
+            Duration::from_millis(50),
+            lapsing(Duration::ZERO).withdrawn(&kestrel),
+        )
+        .await
+        .expect("a refusal older than it is let stand lapses at once");
+        assert!(lapsed, "and is said to have lapsed");
+    }
+
+    #[tokio::test]
+    async fn a_refusal_kept_nowhere_lapses_too_when_it_is_let() {
+        let refusals = Refusals {
+            again_after: Some(Duration::from_millis(20)),
+            ..Refusals::default()
+        };
+        let lapsed = tokio::time::timeout(
+            Duration::from_secs(5),
+            refusals.withdrawn(&words("kestrel")),
+        )
+        .await
+        .expect("a refusal kept only while the node runs lapses as well");
+        assert!(lapsed, "it lapsed");
     }
 }

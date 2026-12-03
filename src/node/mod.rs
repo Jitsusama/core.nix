@@ -2245,7 +2245,7 @@ async fn linking(
             dial.describe(),
             until_withdrawn(&refusals, &words),
         );
-        refusals.withdrawn(&words).await;
+        tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
     }
     let mut wait = REDIAL_FIRST;
     loop {
@@ -2282,7 +2282,7 @@ async fn linking(
             if let Err(error) = refusals.remember(&words, why) {
                 said!("its refusal isn't remembered past this node: {error}");
             }
-            refusals.withdrawn(&words).await;
+            tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
             wait = REDIAL_FIRST;
             continue;
         }
@@ -2964,10 +2964,27 @@ fn peer(address: &str) -> Result<Group, String> {
 
 /// What has a refused link dialled again.
 fn until_withdrawn(refusals: &Refusals, words: &[String]) -> String {
-    refusals.record(words).map_or_else(
+    let removed = refusals.record(words).map_or_else(
         || "until the node starts again".to_owned(),
         |record| format!("until {} is removed", record.display()),
-    )
+    );
+    match refusals.again_after {
+        Some(after) => format!("{removed}, or for {} s", after.as_secs()),
+        None => removed,
+    }
+}
+
+/// Says that the link over `dial` is dialled again because its refusal
+/// `lapsed`, having stood as long as `refusals` lets one, rather than
+/// being withdrawn.
+fn tried_again(dial: &impl Dial, refusals: &Refusals, lapsed: bool) {
+    if let (true, Some(after)) = (lapsed, refusals.again_after) {
+        said!(
+            "{} turned this machine away {} s ago or more, so it is dialled again",
+            dial.describe(),
+            after.as_secs()
+        );
+    }
 }
 
 /// What the node's loop keeps of what it was given, apart from what it
@@ -15716,6 +15733,7 @@ mod tests {
         let refusals = Refusals {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(50),
+            again_after: None,
         };
         let membership = Realm {
             name: "work".to_owned(),
@@ -15757,6 +15775,7 @@ mod tests {
         let refusals = Refusals {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(50),
+            again_after: None,
         };
         let starting = Starting {
             node: dir.path().join("work.sock"),
@@ -15806,6 +15825,57 @@ mod tests {
             .expect("the link is dialled again once its refusal is withdrawn")
             .expect("the link is kept");
         keeping.abort();
+    }
+
+    #[tokio::test]
+    async fn a_refused_link_a_node_lets_lapse_is_dialled_again_and_said() {
+        // As a room's node does, whose far rooms may not yet take its key
+        // when it first dials them: the record stays, and the link is
+        // dialled again once it has stood as long as it is let, and after
+        // each try refused again.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let refusals = Refusals {
+            folder: Some(dir.path().join("refused")),
+            look_every: Duration::from_millis(20),
+            again_after: Some(Duration::from_millis(100)),
+        };
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let dial = Arc::new(Refusing { dialled });
+        let words = dial.there(&[]);
+        let keeping = tokio::spawn(keep_linked(
+            dial,
+            Memory::default(),
+            membership,
+            (None, starting_in(dir.path()), refusals.clone()),
+            Whose::Given(Named::for_good()),
+            || false,
+        ));
+
+        let first = dials.recv().await.expect("the link is dialled");
+        for again in ["once more", "and after that try is refused too"] {
+            let dialled = tokio::time::timeout(PATIENCE, dials.recv()).await;
+            assert!(
+                dialled.is_ok_and(|dial| dial.is_some()),
+                "the link is dialled again {again}"
+            );
+        }
+        keeping.abort();
+        assert!(
+            first.elapsed() >= Duration::from_millis(150),
+            "each try waits as long as a refusal is let stand"
+        );
+        assert!(refusals.stands(&words), "the last refusal is still kept");
+        assert!(
+            crate::lines::said().iter().any(|line| line
+                == "a way in that refuses turned this machine away 0 s ago or more, so it is \
+                    dialled again"),
+            "the try again is said: {:?}",
+            crate::lines::said()
+        );
     }
 
     #[test]
