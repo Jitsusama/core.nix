@@ -224,12 +224,14 @@ impl Account {
 
 impl Network {
     /// The first key whose value its file can't keep, as it holds a line
-    /// break or another control character, a tab too, which only SSID's
-    /// quotes would keep. networkd ends a setting at a line break, and
-    /// nothing in SSID= escapes one, so a name heard over the air holding
-    /// one would write settings of its own into the file. A value ending
-    /// in a backslash would join the next line onto it, so only SSID's,
-    /// which `quoted` closes with a quote, may end in one.
+    /// break or another control character. networkd ends a setting at a
+    /// line break, and nothing in SSID= escapes one, so a name heard over
+    /// the air holding one would write settings of its own into the file.
+    /// A tab is refused in every key, SSID's too: its quotes would keep
+    /// one, but one rule for every key is easier to trust than a rule
+    /// for each. A value ending in a backslash would join the
+    /// next line onto it, so only SSID's, which `quoted` closes with a
+    /// quote, may end in one.
     pub fn unwritable(&self) -> Option<&'static str> {
         let account = self.account.as_ref();
         let path = |path: Option<&PathBuf>| path.map(|path| path.to_string_lossy().into_owned());
@@ -499,6 +501,23 @@ mod tests {
         assert_eq!(forging.unwritable(), Some("SSID"));
         assert_eq!(network("Lantern\r").unwritable(), Some("SSID"));
         assert_eq!(network("Lantern\0").unwritable(), Some("SSID"));
+        assert_eq!(network("Lan\ttern").unwritable(), Some("SSID"));
+        assert_eq!(
+            Network {
+                secret: Some(PathBuf::from("/var/lib/wifid/inn\nDNS=192.0.2.1")),
+                ..network("Lantern")
+            }
+            .unwritable(),
+            Some("Secret")
+        );
+        assert_eq!(
+            enterprise(Account {
+                anonymous_identity: Some("anonymous\\".into()),
+                ..office()
+            })
+            .unwritable(),
+            Some("AnonymousIdentity")
+        );
         assert_eq!(
             enterprise(Account {
                 identity: "joel\nInner=pap".into(),
