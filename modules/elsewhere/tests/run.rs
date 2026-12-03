@@ -324,10 +324,20 @@ fn a_job_s_quest_held_far_already_asks_to_go_there() {
     .unwrap();
     let output = realm.run(&["where", "check"]);
     assert!(output.status.success(), "where failed: {:?}", said(&output));
+    // Asked with no quest, as by whoever asks for a session's command
+    // from outside its shell, where still says where the kind is placed.
+    let output = realm.run_in(&["where", "check", "--json"], None);
+    let (out, err) = said(&output);
+    let place: serde_json::Value = serde_json::from_str(&out).expect(&err);
+    assert!(
+        place["machine"] == "far" && place["here"] == false && place["because"] == "placed",
+        "where, asked with no quest, didn't say where the kind is placed: {out}"
+    );
     assert_eq!(
         realm.asked(),
-        "place --need reach=home --prefer machine=far --lasts 5m\n",
-        "a quest held far wasn't preferred there alone"
+        "place --need reach=home --prefer machine=far --lasts 5m\n\
+         place --need reach=home --lasts 5m\n",
+        "a quest held far wasn't preferred there alone, or one with no quest was"
     );
 }
 
@@ -635,8 +645,116 @@ fn a_job_placed_far_that_can_t_be_carried_says_why_and_is_never_made_here() {
         "it didn't say the job couldn't go, or point at --here: {err}"
     );
     assert!(
+        err.contains("holds a tab or a newline"),
+        "it didn't say which file kept it from going: {err}"
+    );
+    assert!(
         !realm.asked().contains("run "),
         "a job that couldn't be carried ran far: {}",
+        realm.asked()
+    );
+}
+
+#[test]
+fn a_job_placed_far_the_far_machine_can_t_take_says_why_and_is_never_made_here() {
+    let realm = Realm::new(true);
+    realm.tracked("Spec.tla", "spec\n");
+    // A file where the far machine keeps its copies, so it can make none,
+    // as on a full disk or in a scratch its fence won't let it write: what
+    // kept 56 checks from going from 30 November to 2 December.
+    let far = realm.root.join("far").join(SCRATCHES).join(QUEST);
+    fs::create_dir_all(&far).unwrap();
+    fs::write(far.join(".elsewhere-runs"), "").unwrap();
+    let output = realm.check(&[], "pwd");
+    let (out, err) = said(&output);
+    assert_eq!(
+        output.status.code(),
+        Some(75),
+        "a job placed far that it couldn't take didn't end 75: {err}"
+    );
+    assert!(
+        out.trim().is_empty() && !err.contains("runs here"),
+        "a job the far machine couldn't take was made here: {out} {err}"
+    );
+    assert!(
+        err.contains("couldn't be sent to far")
+            && err.contains("couldn't take its files")
+            && err.contains("--here"),
+        "it didn't say the far machine couldn't take it, or point at --here: {err}"
+    );
+    assert!(
+        realm.asked().contains("\nrun "),
+        "the far machine was never asked to run it: {}",
+        realm.asked()
+    );
+    assert!(
+        emptied(&realm.handover()),
+        "the handover kept a job the far machine couldn't take"
+    );
+}
+
+#[test]
+fn a_job_placed_far_that_can_t_be_left_for_it_says_why_and_is_never_made_here() {
+    let realm = Realm::new(true);
+    realm.tracked("Spec.tla", "spec\n");
+    // A file where the quest's handover goes, so nothing can be left in
+    // it, as on a full disk or in a cache that can't be written.
+    let scratch = realm.root.join("home").join(SCRATCHES).join(QUEST);
+    fs::create_dir_all(&scratch).unwrap();
+    fs::write(scratch.join("handover"), "").unwrap();
+    let output = realm.check(&[], "pwd");
+    let (out, err) = said(&output);
+    assert_eq!(
+        output.status.code(),
+        Some(75),
+        "a job that couldn't be left in the handover didn't end 75, and 1 is the job's own \
+         failure: {err}"
+    );
+    assert!(
+        out.trim().is_empty() && !err.contains("runs here"),
+        "a job that couldn't be left in the handover was made here: {out} {err}"
+    );
+    assert!(
+        err.contains("couldn't be sent to far")
+            && err.contains("handover")
+            && err.contains("--here"),
+        "it didn't say the job couldn't be left for the far machine, or point at --here: {err}"
+    );
+    assert!(
+        !realm.asked().contains("run "),
+        "a job that couldn't be left in the handover ran far: {}",
+        realm.asked()
+    );
+}
+
+#[test]
+fn a_job_placed_on_a_machine_it_may_not_send_to_runs_here_saying_so() {
+    let realm = Realm::new(true);
+    fs::write(
+        realm.root.join("placed.json"),
+        r#"{"Ok":{"Placement":{"placed":{"machine":"stranger","passed":[]}}}}"#,
+    )
+    .unwrap();
+    // Where says here for it, so whoever asks first gives it its turn here.
+    let (out, err) = said(&realm.run(&["where", "check", "--json"]));
+    let place: serde_json::Value = serde_json::from_str(&out).expect(&err);
+    assert!(
+        place["machine"].is_null() && place["here"] == true && place["because"] == "not-allowed",
+        "where didn't say a job placed where it may not go stays: {out}"
+    );
+    let output = realm.check(&[], "pwd");
+    let (out, err) = said(&output);
+    assert!(
+        output.status.success() && out.trim().ends_with("/home/work/spec"),
+        "a job placed where it may not be sent wasn't made here: {out} {err}"
+    );
+    assert!(
+        err.contains("check runs here") && err.contains("stranger, which it may not send to"),
+        "it didn't say why the job stayed: {err}"
+    );
+    assert!(
+        !realm.asked().contains("run "),
+        "a job was sent to a machine it may not send to: {}",
         realm.asked()
     );
 }
@@ -656,28 +774,51 @@ fn a_job_with_no_quest_to_carry_it_runs_here() {
         err.contains("check runs here") && err.contains("quest"),
         "it didn't say the job stayed for want of a quest: {err}"
     );
-    // Where says so too, so whoever asks it first isn't told it goes far.
-    let output = realm.run_in(&["where", "check", "--json"], None);
+    // A quest named as nothing is none.
+    let output = realm.run_in(&["run", "check", "--", "/bin/sh", "-c", "pwd"], Some(""));
     let (out, err) = said(&output);
-    let place: serde_json::Value = serde_json::from_str(&out).expect(&err);
     assert!(
-        place["machine"].is_null() && place["here"] == true && place["because"] == "no-quest",
-        "where didn't say it stays for want of a quest: {out}"
+        output.status.success() && out.trim().ends_with("/home/work/spec"),
+        "a job whose quest is named as nothing wasn't made here: {out} {err}"
     );
-    for quest in ["", "../QEST-1", "a quest"] {
-        let output = realm.run_in(&["where", "check", "--json"], Some(quest));
-        let (out, err) = said(&output);
-        let place: serde_json::Value = serde_json::from_str(&out).expect(&err);
-        assert_eq!(
-            place["because"], "no-quest",
-            "where took {quest:?} for a quest that could carry it: {out}"
-        );
-    }
+    // Whoever lets a sent job start out of turn counts none sent with no
+    // quest, so no placement is asked for only to be turned down.
     assert_eq!(
         realm.asked(),
         "",
         "a job with no quest to carry it asked mycelium for something"
     );
+}
+
+#[test]
+fn a_job_whose_quest_is_no_quest_s_id_is_refused_and_never_made_here() {
+    // Named a quest, a job counts as sent to whoever asked where first,
+    // so one whose quest could carry nothing isn't made here instead.
+    for quest in ["../QEST-1", "a quest"] {
+        let realm = Realm::new(true);
+        let output = realm.run_in(&["run", "check", "--", "/bin/sh", "-c", "pwd"], Some(quest));
+        let (out, err) = said(&output);
+        assert_eq!(
+            output.status.code(),
+            Some(78),
+            "a job under {quest:?} placed far didn't end 78: {err}"
+        );
+        assert!(
+            out.trim().is_empty() && !err.contains("runs here"),
+            "a job under {quest:?} placed far was made here: {out} {err}"
+        );
+        assert!(
+            err.contains("couldn't be sent to far")
+                && err.contains("PI_QUEST")
+                && err.contains("--here"),
+            "it didn't say PI_QUEST names no quest, or point at --here: {err}"
+        );
+        assert!(
+            !realm.asked().contains("run ") && !realm.asked().contains("share "),
+            "a job under {quest:?} was shared or run far: {}",
+            realm.asked()
+        );
+    }
 }
 
 #[test]
