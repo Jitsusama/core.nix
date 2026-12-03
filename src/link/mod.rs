@@ -491,7 +491,10 @@ pub async fn run(
         parked: parked_of(starting.as_ref()),
         worker_wakes: VecDeque::new(),
         held: starting.as_ref().map(|starting| starting.held.clone()),
-        relays: starting.as_ref().is_some_and(|starting| starting.relays),
+        unstubbed: starting
+            .as_ref()
+            .is_some_and(|starting| starting.relays)
+            .then(HashSet::new),
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
@@ -536,7 +539,6 @@ pub async fn run(
         unkept: BTreeMap::new(),
         stripped: BTreeMap::new(),
         told_refused: HashSet::new(),
-        unstubbed: HashSet::new(),
         unproven: BTreeSet::new(),
         unsettled: 0,
         unsettled_next: tokio::time::Instant::now(),
@@ -1481,12 +1483,11 @@ struct End<S> {
     /// Each session told its words signed with a name went no further,
     /// with that name, so it is told once for as long as the link stands.
     told_refused: HashSet<(String, String)>,
-    /// Whether this end's node is nobody's worker, so tells each link of
-    /// the sessions living through its other links ([`stubs`]).
-    relays: bool,
     /// Each session the other end wasn't told of as a stub and the log
-    /// was told why, so it is said once for as long as the link stands.
-    unstubbed: HashSet<String>,
+    /// was told why, so it is said once for as long as the link stands;
+    /// none where this end's node is another's worker, so tells no link
+    /// of the sessions living through its others ([`stubs`]).
+    unstubbed: Option<HashSet<String>>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
     /// carried its session to the other end, and is dropped where they
@@ -3903,14 +3904,18 @@ impl<S: Store> End<S> {
     /// ([`stubs`]), and answers which went in. Why one is left out is said
     /// once for as long as the link stands.
     fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
-        if !self.relays {
+        if self.unstubbed.is_none() {
             return HashSet::new();
         }
         let told = stubs::told(&reading.presences, &self.other, self.worker, |machine| {
             self.store.is_worker(machine)
         });
         for (session, why) in told.unsaid {
-            if self.unstubbed.insert(session) {
+            if self
+                .unstubbed
+                .as_mut()
+                .is_some_and(|unstubbed| unstubbed.insert(session))
+            {
                 said!(
                     "{} isn't told of a session living elsewhere: {}",
                     self.other,

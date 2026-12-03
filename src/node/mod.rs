@@ -3422,7 +3422,7 @@ struct Shared<S> {
     /// Whether this node is nobody's worker, as a room's is its asker's,
     /// so its links tell each other's machines of their sessions
     /// ([`Starting::relays`]).
-    relays: bool,
+    relays: Relays,
     /// The gates this machine answers its workers, if it answers any.
     gates: Option<Arc<crate::gate::Gates>>,
     /// What it takes a signed build with when asked.
@@ -3558,6 +3558,17 @@ impl Said {
         self.receptors.send_modify(|said| *said += 1);
         self.cells.send_modify(|said| *said += 1);
     }
+}
+
+/// Whether a node's links tell each other's machines of their sessions,
+/// as only a node that is nobody's worker's do ([`Starting::relays`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Relays {
+    /// Its links tell each other's machines of their sessions as stubs.
+    Stubs,
+    /// It is another's worker, so its links tell of no session but their
+    /// own machine's.
+    Nothing,
 }
 
 impl<S: Clone> Clone for Shared<S> {
@@ -5156,7 +5167,11 @@ impl<S: Store> Shared<S> {
             secret_asks,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
-        let relays = worker.is_none();
+        let relays = if worker.is_none() {
+            Relays::Stubs
+        } else {
+            Relays::Nothing
+        };
         let launches_as = worker
             .map(|worker| worker.uid)
             .filter(|uid| *uid != rustix::process::geteuid().as_raw());
@@ -7332,7 +7347,7 @@ impl<S: Store> Shared<S> {
             }),
             lender: self.lender.clone(),
             gates: self.gates.clone(),
-            relays: self.relays,
+            relays: self.relays == Relays::Stubs,
         }
     }
 
