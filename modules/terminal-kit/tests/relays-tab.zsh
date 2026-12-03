@@ -16,7 +16,10 @@ here=$PWD
 mkdir -p dot bin
 sed 's/NAME/thing/g' $script > _thing
 # The stand-in: it keeps the words it was asked with, one a line, and
-# answers by the word before the one being typed.
+# answers by the word before the one being typed. Each line is shaped
+# as the kit's are, a word, a tab and its meaning, the tab there even
+# where the meaning is empty, as an option's values come; `lone` alone
+# comes with no tab.
 cat > bin/thing <<'EOF'
 #!/bin/sh
 [ "$1" = __complete ] && [ "$2" = -- ] || exit 64
@@ -28,12 +31,13 @@ case $before in
 code) printf '%s\n' "\$(touch ran)${tab}A word that would run" ;;
 tick) printf '%s\n' "\`touch ran\`${tab}Another" ;;
 glob) printf '%s\n' "*${tab}A word that would match files" ;;
-slash) printf '%s\n' 'back\slash' ;;
-bare) printf '%s\n' zulu alpha 'host:8080' ;;
+slash) printf '%s\n' "back\\slash${tab}" ;;
+bare) printf '%s\n' "zulu${tab}" "alpha${tab}" "host:8080${tab}" ;;
+plain) printf '%s\n' lone ;;
 *)
   printf '%s\n' "zulu${tab}Answered first, last by its letters" \
     "alpha${tab}Answered second" "host:8080${tab}A word: with a colon" \
-    "mike" "--color=always${tab}A value joined to its option"
+    "mike${tab}" "--color=always${tab}A value joined to its option"
   ;;
 esac
 EOF
@@ -90,6 +94,8 @@ expect $'thing \t\t\t\t\t' 'thing --color=always'
 expect $'thing bare \t' 'thing bare zulu'
 expect $'thing bare \t\t' 'thing bare alpha'
 expect $'thing bare \t\t\t' 'thing bare host:8080'
+# A line with no tab is a word with no meaning all the same.
+expect $'thing plain \t' 'thing plain lone '
 # A colon parts a word from its meaning for zsh's _describe, and one
 # within a word, or its meaning, parts nothing.
 expect $'thing ho\t' 'thing host:8080 '

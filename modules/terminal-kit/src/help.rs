@@ -164,11 +164,12 @@ impl Help {
     /// be listed.
     ///
     /// A declaration it can't hold for is a bug the kit says at every
-    /// run, 70, whatever was built before or after this
-    /// (`completing::misdeclared`): a level under the command's own, a
-    /// command that hands its words on, takes a name before any command,
-    /// lists a command it doesn't declare, holds none, or declares a
-    /// `completion` of its own, which this leaves in place.
+    /// run read with this help, 70, whatever was built before or after
+    /// this (`completing::misdeclared`): a level under the command's
+    /// own, a command that hands its words on, takes a name before any
+    /// command, lists at any level a command it doesn't declare, holds
+    /// none, or declares a `completion` of its own, which this leaves
+    /// in place.
     #[must_use]
     pub fn completes(mut self) -> Self {
         if self.tab == Tab::Unanswered {
