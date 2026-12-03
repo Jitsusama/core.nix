@@ -7273,7 +7273,7 @@ impl<S: Store> Shared<S> {
         // there unless it names another.
         let work = &placement::asked_on(work, &machines[0], &machines);
         let now = jiff::Timestamp::now();
-        let (loads, decision, start) = {
+        let (loads, decision, start, unkept) = {
             let mut inner = self.lock();
             let inner = &mut *inner;
             let sessions = inner.state.sessions();
@@ -7305,7 +7305,7 @@ impl<S: Store> Shared<S> {
                     &keeping,
                 ));
             }
-            inner.kits.hear(&machines, now);
+            let unkept = inner.kits.hear(&machines, now);
             let decision = placement::decide_newest(work, &machines, &loads, &refused, &inner.kits);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
@@ -7313,8 +7313,12 @@ impl<S: Store> Shared<S> {
                 .is_some();
             // A start refused is recorded as a start all the same, as it
             // was asked one.
-            (loads, decision, counted || counts == Counts::Always)
+            (loads, decision, counted || counts == Counts::Always, unkept)
         };
+        // Kept once the lock is let go, so a slow disk holds no one up.
+        if let Some(unkept) = unkept {
+            unkept.keep();
+        }
         let record = placements::Record {
             at: now.to_string(),
             start,

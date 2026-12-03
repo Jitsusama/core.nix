@@ -940,18 +940,40 @@ pub fn decide(work: &Work, machines: &[Machine], loads: &Loads) -> Decision {
 pub struct Kits {
     file: Option<std::path::PathBuf>,
     heard: BTreeMap<String, jiff::Timestamp>,
+    /// Whether the file ends partway through a line, as a write cut
+    /// short leaves it, so the next line kept first ends that one with a
+    /// tab, which no path kept holds, and it reads as no kit.
+    torn: bool,
 }
 
+/// The most kits a node keeps, so machines naming ever more paths can't
+/// grow its file or its memory without end: a kit past it ranks as one
+/// never heard.
+const KITS_KEPT: usize = 1024;
+
+/// The longest kit path kept, a store path being far shorter.
+const KIT_PATH_KEPT: usize = 1024;
+
 impl Kits {
-    /// The kits heard as kept in `file`, each line a time and a path.
-    /// One it can't read is said, and its kits are heard afresh.
+    /// The kits heard as kept in `file`, each line a time and a path, a
+    /// last line cut short aside. One it can't read is said, and its kits
+    /// are heard afresh.
     #[must_use]
     pub fn at(file: std::path::PathBuf) -> Self {
         let mut heard = BTreeMap::new();
-        match std::fs::read_to_string(&file) {
+        let mut torn = false;
+        match std::fs::read(&file) {
             Ok(kept) => {
-                for (at, path) in kept.lines().filter_map(|line| line.split_once('\t')) {
-                    if let Ok(at) = at.parse() {
+                torn = !kept.is_empty() && !kept.ends_with(b"\n");
+                let kept = String::from_utf8_lossy(&kept);
+                let mut lines: Vec<&str> = kept.lines().collect();
+                if torn {
+                    lines.pop();
+                }
+                for (at, path) in lines.into_iter().filter_map(|line| line.split_once('\t')) {
+                    if let Ok(at) = at.parse()
+                        && !path.contains('\t')
+                    {
                         heard.entry(path.to_owned()).or_insert(at);
                     }
                 }
@@ -965,42 +987,38 @@ impl Kits {
         Self {
             file: Some(file),
             heard,
+            torn,
         }
     }
 
     /// Notes each kit `machines` carry, a refused one aside, as first
-    /// heard `now` where it wasn't heard before, and keeps it in its file.
-    /// One it can't keep there is said, and kept while the node runs.
-    pub fn hear(&mut self, machines: &[Machine], now: jiff::Timestamp) {
-        use std::io::Write as _;
-        let mut new = String::new();
+    /// heard `now` where it wasn't heard before: what is to be kept of
+    /// them in its file, kept by [`Unkept::keep`] once no lock is held.
+    #[must_use]
+    pub fn hear(&mut self, machines: &[Machine], now: jiff::Timestamp) -> Option<Unkept> {
+        let mut lines = String::new();
         for kit in machines.iter().filter_map(|one| one.kit.as_ref()) {
-            if kit.refused.is_some() || self.heard.contains_key(&kit.path) {
+            if kit.refused.is_some()
+                || self.heard.contains_key(&kit.path)
+                || self.heard.len() >= KITS_KEPT
+                || kit.path.len() > KIT_PATH_KEPT
+            {
                 continue;
             }
             self.heard.insert(kit.path.clone(), now);
             // A path that would break its line is kept in memory alone.
-            if !kit.path.contains(['\t', '\n']) {
-                new.push_str(&now.to_string());
-                new.push('\t');
-                new.push_str(&kit.path);
-                new.push('\n');
+            if !kit.path.contains(['\t', '\n', '\r']) {
+                lines.push_str(&now.to_string());
+                lines.push('\t');
+                lines.push_str(&kit.path);
+                lines.push('\n');
             }
         }
-        let Some(file) = self.file.as_ref().filter(|_| !new.is_empty()) else {
-            return;
-        };
-        let kept = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(file)
-            .and_then(|mut kept| kept.write_all(new.as_bytes()));
-        if let Err(error) = kept {
-            said!(
-                "the kits this node heard aren't kept past it in {}: {error}",
-                file.display()
-            );
+        let file = self.file.clone().filter(|_| !lines.is_empty())?;
+        if std::mem::take(&mut self.torn) {
+            lines.insert_str(0, "\t\n");
         }
+        Some(Unkept { file, lines })
     }
 
     /// How new the kit `machine` carries is, as `work` weighs it.
@@ -1015,6 +1033,33 @@ impl Kits {
                 .get(&kit.path)
                 .map_or(Newness::Unheard, |at| Newness::Heard(*at)),
             None => Newness::Unheard,
+        }
+    }
+}
+
+/// Kits newly heard, to be kept in the file their [`Kits`] reads.
+#[derive(Debug)]
+#[must_use]
+pub struct Unkept {
+    file: std::path::PathBuf,
+    lines: String,
+}
+
+impl Unkept {
+    /// Appends them to their file. One it can't keep there is said, and
+    /// heard while the node runs.
+    pub fn keep(self) {
+        use std::io::Write as _;
+        let kept = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.file)
+            .and_then(|mut kept| kept.write_all(self.lines.as_bytes()));
+        if let Err(error) = kept {
+            said!(
+                "the kits this node heard aren't kept past it in {}: {error}",
+                self.file.display()
+            );
         }
     }
 }
@@ -4150,7 +4195,16 @@ pub(crate) mod tests {
     /// Which of `machines` may take `work`, given the `kits` heard: each
     /// with a chance of it.
     fn among_kits(work: &Work, machines: &[Machine], kits: &Kits) -> Vec<String> {
-        let decision = decide_newest(work, machines, &Loads::new(), &[], kits);
+        let kits = (&[][..], kits);
+        let decision = decide_at(
+            work,
+            machines,
+            &Loads::new(),
+            kits,
+            now(),
+            &mut first,
+            &Weights::STARTING,
+        );
         decision
             .judged
             .into_iter()
@@ -4168,12 +4222,18 @@ pub(crate) mod tests {
         let cloud = needing(vec![Need::Cloud]);
         assert_eq!(
             among_kits(&cloud, &realm, &Kits::default()),
-            ["kestrel", "osprey"],
-            "with no kit heard, either, by their room"
+            ["kestrel"],
+            "with no kit heard, the one with more room"
         );
         let mut kits = Kits::default();
-        kits.hear(&realm[..1], "2026-12-01T00:00:00Z".parse().expect("a time"));
-        kits.hear(&realm, "2026-12-03T00:00:00Z".parse().expect("a time"));
+        let kept = (
+            kits.hear(&realm[..1], "2026-12-01T00:00:00Z".parse().expect("a time")),
+            kits.hear(&realm, "2026-12-03T00:00:00Z".parse().expect("a time")),
+        );
+        assert!(
+            kept.0.is_none() && kept.1.is_none(),
+            "kits with no file keep none"
+        );
         assert_eq!(
             among_kits(&cloud, &realm, &kits),
             ["osprey"],
@@ -4185,7 +4245,7 @@ pub(crate) mod tests {
         });
         assert_eq!(
             among_kits(&needing(Vec::new()), &own, &kits),
-            ["kestrel", "osprey"],
+            ["kestrel"],
             "work needing no cloud machine weighs no kit"
         );
     }
@@ -4210,10 +4270,33 @@ pub(crate) mod tests {
             carrying("kestrel", 30, "/nix/store/aaaa-kit-1"),
             carrying("osprey", 4, "/nix/store/bbbb-kit-2"),
         );
+        let mut refused = carrying("tern", 4, "/srv/kit");
+        refused.kit.as_mut().expect("a kit").refused = Some("it isn't in the store".to_owned());
         let at = |when: &str| when.parse::<jiff::Timestamp>().expect("a time");
-        Kits::at(file.clone()).hear(std::slice::from_ref(&old), at("2026-12-01T00:00:00Z"));
-        Kits::at(file.clone()).hear(&[old.clone(), new.clone()], at("2026-12-03T00:00:00Z"));
-        Kits::at(file.clone()).hear(&[new, old], at("2026-12-04T00:00:00Z"));
+        let hear = |machines: &[Machine], when: &str| {
+            if let Some(unkept) = Kits::at(file.clone()).hear(machines, at(when)) {
+                unkept.keep();
+            }
+        };
+        hear(std::slice::from_ref(&old), "2026-12-01T00:00:00Z");
+        hear(&[old.clone(), new.clone()], "2026-12-03T00:00:00Z");
+        // A write cut short leaves a line torn, which is never read.
+        let mut torn = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&file)
+            .expect("kept");
+        std::io::Write::write_all(&mut torn, b"2026-12-03T01:00:00Z\t/nix/st").expect("torn");
+        hear(&[new, old, refused], "2026-12-04T00:00:00Z");
+        hear(
+            &[carrying("skiff", 4, "/nix/store/cccc-kit-3")],
+            "2026-12-05T00:00:00Z",
+        );
+        let lines = std::fs::read_to_string(&file).expect("kept");
+        assert_eq!(
+            lines.lines().filter(|line| line.contains("-kit-")).count(),
+            3,
+            "each kit kept once, a refused one never: {lines}"
+        );
         assert_eq!(
             Kits::at(file).heard,
             BTreeMap::from([
@@ -4225,8 +4308,12 @@ pub(crate) mod tests {
                     "/nix/store/bbbb-kit-2".to_owned(),
                     at("2026-12-03T00:00:00Z")
                 ),
+                (
+                    "/nix/store/cccc-kit-3".to_owned(),
+                    at("2026-12-05T00:00:00Z")
+                ),
             ]),
-            "each kit as first heard, whichever node read the file"
+            "each kit as first heard, whichever node read the file, a torn line none"
         );
     }
 
