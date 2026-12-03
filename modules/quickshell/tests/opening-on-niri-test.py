@@ -742,6 +742,28 @@ def test_a_viewers_command_line_makes_no_rows(shell: Shell) -> None:
     assert not whole, f"a viewer's command line was said as home opened whole: {whole}"
 
 
+def test_a_go_to_told_in_agents_is_drawn_from_what_was_kept(shell: Shell) -> None:
+    """A Go To's why, said by opening Agents, draws Agents as it was kept, as its chord does.
+
+    Every such opening made Agents whole, home's sources making their rows behind it: Joel's
+    three into Agents from an ask on 2 December came 148 to 160 ms from it, 109 to 128 of it
+    settling. A session no longer here is told so (toldGone); the first such opening keeps
+    Agents, should nothing have kept it yet, so the second is drawn from what was kept.
+    """
+    opening: Json = {}
+    for _ in range(2):
+        shell.unshared()
+        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+        timed = latest(openings(shell))
+        shell.as_account(shell.ipc("goTo", "godwit"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda _: latest(openings(shell)) > timed)
+        opening = openings(shell)[-1]
+        shell.close_launcher()
+    assert opening.get("into") == "agents", f"the Go To's why didn't open Agents: {opening}"
+    assert opening.get("kept"), f"the Go To's why opened Agents whole: {opening}"
+
+
 def test_a_chord_first_after_a_restart_searches_no_more_than_a_later_one(shell: Shell) -> None:
     """The first chord after a restart searches no more than a later one, home kept as it started.
 
