@@ -163,9 +163,12 @@ pub trait Steers: Send + Sync + 'static {
 pub const VERSION: u64 = 1;
 
 /// The shortest time between two sends of one watch, so a record changes
-/// on the wire at most four times a second, and a reader slower than that
-/// is given the latest rather than a backlog.
-pub const BETWEEN_SENDS: std::time::Duration = std::time::Duration::from_millis(250);
+/// on the wire at most once a second, and a reader slower than that is
+/// given the latest rather than a backlog. It is also how often a kind is
+/// built while it changes: at a quarter second, on 3 December, building
+/// the watched kinds took 41% of the home node's 1.5 cores, with every
+/// link's presences changing them steadily.
+pub const BETWEEN_SENDS: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Answers a client that opened with `hello`, its first ask, and every
 /// ask after it on `lines`, writing to `writing`, until it hangs up.
