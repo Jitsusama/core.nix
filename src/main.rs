@@ -178,6 +178,15 @@ enum Action {
                             --to skiff --wait"
     )]
     Share(Sharing),
+    /// Stops sending a quest, whatever is crossing, with no node restart.
+    ///
+    /// With `--from`, that machine is given it no more; alone, it is
+    /// shared with no machine. Each file a machine asks is judged as it
+    /// asks, so a crossing already begun stops at its next piece, and
+    /// nothing is deleted anywhere. Sharing it again starts it again.
+    /// Prints a JSON line, `{"quest", "stopped", "from"}`.
+    #[command(after_help = "Example:\n  mycelium unshare QEST-20261112-HARBOR --from skiff")]
+    Unshare(Unsharing),
     /// Carries a quest and its sessions to another machine.
     ///
     /// Each of its sessions here carries its work into the quest's
@@ -1505,6 +1514,19 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
     }
 }
 
+/// A quest to stop sending, and the one machine to stop sending it to,
+/// if only one.
+#[derive(clap::Args)]
+struct Unsharing {
+    #[command(flatten)]
+    here: Here,
+    /// The quest's id, such as `QEST-20261112-HARBOR`.
+    quest: String,
+    /// The machine to take it back from, by name; none stops its share.
+    #[arg(long)]
+    from: Option<String>,
+}
+
 /// A quest to share, and the machine to wait for, if any.
 #[derive(clap::Args)]
 struct Sharing {
@@ -2397,6 +2419,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         } => return run_asked(here, realm, socket, from),
         Action::Ssh { from: None, .. } => unreachable!("clap asks --from unless --acts"),
         Action::Share(sharing) => share(sharing, realm, &socket),
+        Action::Unshare(unsharing) => unshare(unsharing, realm),
         Action::Carry {
             here,
             quest,
@@ -4052,6 +4075,18 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         Some(why) if !reached.held => Err(io::Error::other(why)),
         _ => Ok(()),
     }
+}
+
+/// Stops sending a quest: to the one machine `--from` names, or to every
+/// machine, printing a JSON line saying so.
+fn unshare(unsharing: Unsharing, realm: String) -> io::Result<()> {
+    let Unsharing { here, quest, from } = unsharing;
+    let (_, _, shares) = open(here, realm)?;
+    match from.as_deref() {
+        Some(from) => shares.take_back(from, &quest)?,
+        None => shares.ledgers().stop(&quest)?,
+    }
+    print_line(&serde_json::json!({"quest": quest, "stopped": true, "from": from}))
 }
 
 /// Where this machine's timings are kept: in the node's state, or the

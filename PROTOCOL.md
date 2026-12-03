@@ -865,6 +865,12 @@ Three seams shape a link:
 carries it from its next look. A quest is shared while its ledger,
 `~/.local/state/mycelium/shared/<QUEST>.json`, says so; the ledger keeps
 each file's version, counted per machine, and its content's hash.
+`mycelium unshare QEST-...` stops a share at once, with no node restart:
+it takes the ledger away, and each file a machine asks is judged as it
+asks, so nothing more of the quest is sent and a crossing begun stops at
+its next piece. With `--from MACHINE`, only that worker is given it no
+more, as its mark in `given` goes. Nothing is deleted at either end, and
+sharing it again starts it again.
 
 The quest's record crosses: its README, journey, log, documents and
 attachments, never a lock, a staging file or a copy kept beside. Of its

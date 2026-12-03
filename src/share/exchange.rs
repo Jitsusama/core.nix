@@ -179,6 +179,28 @@ impl Places {
         is_quest(id) && self.given_to(worker).join(id).exists()
     }
 
+    /// Takes quest `id` back from worker `worker`, so nothing more of it
+    /// is sent there: each file it asks is judged against the gift as it
+    /// comes, so a crossing already begun stops at its next piece. What
+    /// it holds already stays there.
+    ///
+    /// # Errors
+    ///
+    /// When `id` isn't a quest's id or `worker` can't be a machine's name,
+    /// or its mark can't be taken away.
+    pub fn take_back(&self, worker: &str, id: &str) -> io::Result<()> {
+        if !is_quest(id) || !may_be_machine(worker) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{id:?} can't be taken back from {worker:?}: name a quest and a machine"),
+            ));
+        }
+        match fs::remove_file(self.given_to(worker).join(id)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
     /// Gives quest `id` to worker `worker` to write as well as read, as
     /// [`Self::give`] gives it to read: what the worker writes of the
     /// quest's record comes home, each file only where built on this
@@ -7886,6 +7908,64 @@ mod tests {
         talk(&mut near, &mut far);
         assert_eq!(readme(&tern, QUEST).as_deref(), Some("# Given\n"));
         (skiff, tern)
+    }
+
+    // WCJQSG 657c58e9 (2): a share once begun had no stop short of a node
+    // restart. Each file asked is judged as it is asked, so taking the
+    // quest back from a worker, or stopping its share, sends nothing more
+    // of it, a piece of a crossing begun included.
+    #[test]
+    fn a_share_taken_back_or_stopped_sends_nothing_more() {
+        let (skiff, tern) = given_to_tern();
+        let asked = || Say::Want {
+            quest: QUEST.to_owned(),
+            file: README.to_owned(),
+            at: Some(0),
+        };
+        let mut near = skiff.exchange(&tern).for_worker();
+        assert_eq!(
+            near.hear(asked()).expect("heard").len(),
+            1,
+            "a worker given the quest is sent what it asks"
+        );
+        skiff.places.take_back("tern", QUEST).expect("taken back");
+        skiff
+            .places
+            .take_back("tern", QUEST)
+            .expect("taken back again, as nothing");
+        assert!(
+            !skiff.places.given("tern", QUEST),
+            "tern is given it no more"
+        );
+        assert!(
+            near.hear(asked()).expect("heard").is_empty(),
+            "what it asks after is not sent"
+        );
+        assert_eq!(
+            readme(&tern, QUEST).as_deref(),
+            Some("# Given\n"),
+            "and what it holds stays"
+        );
+        assert!(
+            skiff.places.take_back("../tern", QUEST).is_err(),
+            "nothing is taken back from no machine's name"
+        );
+
+        let mut peer = skiff.exchange(&tern);
+        assert_eq!(
+            peer.hear(asked()).expect("heard").len(),
+            1,
+            "a peer is sent it"
+        );
+        skiff
+            .places
+            .ledgers()
+            .stop(QUEST)
+            .expect("its share stopped");
+        assert!(
+            peer.hear(asked()).expect("heard").is_empty(),
+            "and once its share stops, nothing more"
+        );
     }
 
     #[test]

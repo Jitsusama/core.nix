@@ -12,8 +12,13 @@ const QUEST: &str = "QEST-20261115-5XF89V";
 
 /// `mycelium share` on kestrel, with no node, its folders under `home`.
 fn share(home: &Path, args: &[&str]) -> (Output, Value) {
+    on_kestrel(home, "share", args)
+}
+
+/// `mycelium COMMAND` of the quest on kestrel, as [`share`].
+fn on_kestrel(home: &Path, command: &str, args: &[&str]) -> (Output, Value) {
     let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .args(["--realm", "work", "share", QUEST, "--machine", "kestrel"])
+        .args(["--realm", "work", command, QUEST, "--machine", "kestrel"])
         .args(args)
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
@@ -85,4 +90,41 @@ fn a_wait_says_why_in_a_json_line_and_fails_unless_held() {
         String::from_utf8_lossy(&ran.stderr).contains("no link reaches skiff from kestrel"),
         "why is said on stderr too"
     );
+}
+
+// WCJQSG 657c58e9 (2): a share begun is stopped with no node restart,
+// from one machine or from all, and nothing it shared is deleted.
+#[test]
+fn an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let record = home
+        .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(QUEST);
+    fs::create_dir_all(&record).expect("its record made");
+    fs::write(record.join("README.md"), "# Shared\n").expect("its README written");
+    let (given, ledger) = (
+        home.join("s/mycelium/given/skiff").join(QUEST),
+        home.join("s/mycelium/shared").join(format!("{QUEST}.json")),
+    );
+    share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+    assert!(
+        given.exists() && ledger.exists(),
+        "shared, and given to skiff"
+    );
+
+    let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
+    assert!(out.status.success(), "{line}");
+    assert_eq!(
+        line,
+        serde_json::json!({"quest": QUEST, "stopped": true, "from": "skiff"})
+    );
+    assert!(!given.exists(), "skiff is given it no more");
+    assert!(ledger.exists(), "and it is shared still");
+
+    let (out, line) = on_kestrel(home, "unshare", &[]);
+    assert!(out.status.success(), "{line}");
+    assert_eq!(line["from"], Value::Null, "{line}");
+    assert!(!ledger.exists(), "it is shared no more");
+    assert!(record.join("README.md").exists(), "and its record stays");
 }
