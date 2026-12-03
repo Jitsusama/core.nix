@@ -5,6 +5,11 @@
 //! where a job ran, what it said, what came back and how it ended, with no
 //! second machine. ssh and rsync are on the path only to say they were
 //! called, since a job travels by mycelium alone.
+//!
+//! Long because every test runs elsewhere over the one stand-in realm
+//! these helpers make, and each file under tests/ is a crate of its own,
+//! so a second file would carry the realm again, or a shared module
+//! warned of in each crate that leaves a part of it unused.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

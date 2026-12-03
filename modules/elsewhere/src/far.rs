@@ -744,9 +744,8 @@ fn missing(refused: bool, lasts: bool, unlanded: bool, missed: String) -> Missed
     }
 }
 
-/// Whether what kept a file from landing, or a job from being left,
-/// meets another try too: anything but a disk that filled or that writes
-/// nothing, which may be freed.
+/// Whether what kept a file from landing, or a job from leaving, meets
+/// another try too: anything but a full or read-only disk, which may clear.
 pub fn lasts(error: &io::Error) -> bool {
     !matches!(
         error.kind(),
