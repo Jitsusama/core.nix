@@ -50,6 +50,11 @@ PATH=$here/bin:$PATH
 fpath=($here \$fpath)
 autoload -Uz compinit
 compinit -u -D
+# What the script gives zsh's _describe, each word with its meaning, is
+# kept a line each, since the line typed shows only the word.
+autoload -Uz +X _describe
+functions[_described]=\$functions[_describe]
+_describe() { print -rl -- "\${(@P)@[-1]}" > $here/described; _described "\$@" }
 EOF
 cat >> dot/.zshrc <<'EOF'
 zstyle ':completion:*' insert-tab false
@@ -73,6 +78,16 @@ line_after() {
   said=${said//$'\r'/}
   print -r -- "${${said#*$'\0'}%%$'\0'*}"
 }
+# Fails unless the script last gave zsh these, each a word, a colon and
+# its meaning, or the word bare.
+expect_given() {
+  local -a got
+  got=("${(@f)$(< described)}")
+  if [[ ${(j:|:)got} != ${(j:|:)@} ]]; then
+    print -r -- "the script gave zsh ${(j:|:)got}, not ${(j:|:)@}"
+    failed=1
+  fi
+}
 # Fails unless typing the keys leaves the line wanted.
 expect() {
   local got
@@ -94,8 +109,11 @@ expect $'thing \t\t\t\t\t' 'thing --color=always'
 expect $'thing bare \t' 'thing bare zulu'
 expect $'thing bare \t\t' 'thing bare alpha'
 expect $'thing bare \t\t\t' 'thing bare host:8080'
-# A line with no tab is a word with no meaning all the same.
+expect_given zulu alpha 'host\:8080'
+# A line with no tab is a word with no meaning all the same, never one
+# that means itself.
 expect $'thing plain \t' 'thing plain lone '
+expect_given lone
 # A colon parts a word from its meaning for zsh's _describe, and one
 # within a word, or its meaning, parts nothing.
 expect $'thing ho\t' 'thing host:8080 '
