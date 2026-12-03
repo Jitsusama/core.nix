@@ -218,12 +218,13 @@ in
             message = "jitsusama.session-backup names a folder but no recipient, so nothing could open a copy.";
           }
         ];
-        # Without swayidle-away, its mark never shows, so only rhythm's
-        # minutes and the calls say Joel is there. That still paces a copy,
-        # so it's said rather than refused.
+        # Without swayidle-away its mark never shows, and rhythm keeps a
+        # minute only while the mark is there (rhythm/src/keep.rs), so only
+        # the calls say Joel is there. That still paces a copy through a
+        # call, so it's said rather than refused.
         warnings =
           lib.optional (cfg.pace.bytesPerMinute != null && !(config.systemd.user.services ? swayidle-away))
-            "jitsusama.session-backup paces a copy while Joel is at the machine, but nothing in this account keeps swayidle-away's mark, so only rhythm's minutes and the calls can say he's there: import core's swayidle module.";
+            "jitsusama.session-backup paces a copy while Joel is at the machine, but nothing in this account keeps swayidle-away's mark, so only the calls can say he's there: import core's swayidle module.";
 
         home.packages = [ configured ];
 

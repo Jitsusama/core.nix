@@ -83,7 +83,7 @@ pub struct Drive<'a> {
     /// for as fast as the line takes it (pace.rs).
     pub pace: Option<&'a Pace>,
     /// How long the copies sent so far waited on that pace.
-    pub held: Cell<Duration>,
+    pub waited: Cell<Duration>,
 }
 
 /// What Drive calls a folder.
@@ -233,7 +233,8 @@ impl Drive<'_> {
             Some(pace) => {
                 let mut paced = Paced::new(file, pace.presence(), Wall::started(), pace.per_minute);
                 let sent = self.put(token, &location, bytes, &mut paced);
-                self.held.set(self.held.get().saturating_add(paced.held()));
+                self.waited
+                    .set(self.waited.get().saturating_add(paced.held()));
                 sent
             }
             None => self.put(token, &location, bytes, &mut file),

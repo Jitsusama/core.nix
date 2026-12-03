@@ -184,7 +184,7 @@ fn run(context: &Context, config: &Config, most: Option<usize>) -> Result<(), Fa
     if !done.paced.is_zero() {
         let _ = writeln!(
             said,
-            "waited {} minutes on the pace, since Joel was at the machine",
+            "waited {} minutes on the pace, kept while Joel is at the machine or a call may be on",
             done.paced.as_secs().div_ceil(60)
         );
     }

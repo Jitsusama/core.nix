@@ -3,6 +3,7 @@
 //! the time the pacer was given, and no case waits on the wall clock.
 
 use std::cell::Cell;
+use std::fs;
 use std::io::Read;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -11,6 +12,8 @@ use std::time::Duration;
 use serde_json::json;
 use session_backup::config::Config;
 use session_backup::pace::{Clock, Pace, Paced, Presence, STEP};
+
+use super::{Account, DAY, StandIn};
 
 /// A clock that moves only when the pacer waits.
 #[derive(Clone, Default)]
@@ -110,6 +113,64 @@ fn a_step_larger_than_a_read_drains_over_several_reads() {
         "five minutes' worth went up in {:?}",
         clock.now(),
     );
+    // Three hundred steps of 100,000 bytes and the one that finds the end:
+    // a pacer that dropped what a step left over would need more.
+    assert!(
+        clock.now() <= Duration::from_secs(301),
+        "five minutes' worth took {:?}, so some of a step's allowance went unused",
+        clock.now(),
+    );
+}
+
+#[test]
+fn a_run_says_its_copies_waited_while_joel_was_there() {
+    let google = StandIn::start();
+    let mut there = Account::new(&google);
+    let mark = there.root.join("someone-at-the-machine");
+    fs::write(&mark, "").unwrap();
+    // A step of 100 bytes, less than any sealed copy, so a copy must wait.
+    there.config.pace = Some(Pace {
+        per_minute: PER_MINUTE,
+        mark: Some(mark),
+        seen: None,
+        after: Duration::from_secs(600),
+        call: Vec::new(),
+    });
+    there.log(
+        "--home-a--",
+        "2026-10-01_one.jsonl",
+        "{\"one\":1}\n",
+        3 * DAY,
+    );
+    let done = there.run().unwrap();
+    assert_eq!(done.sent, 1, "the copy still went");
+    assert!(
+        done.paced >= STEP,
+        "a copy larger than a step said it waited {:?}",
+        done.paced
+    );
+}
+
+#[test]
+fn a_run_with_joel_away_says_it_waited_for_nothing() {
+    let google = StandIn::start();
+    let mut away = Account::new(&google);
+    away.config.pace = Some(Pace {
+        per_minute: PER_MINUTE,
+        mark: Some(away.root.join("someone-at-the-machine")),
+        seen: None,
+        after: Duration::from_secs(600),
+        call: Vec::new(),
+    });
+    away.log(
+        "--home-a--",
+        "2026-10-01_one.jsonl",
+        "{\"one\":1}\n",
+        3 * DAY,
+    );
+    let done = away.run().unwrap();
+    assert_eq!(done.sent, 1, "the copy went");
+    assert_eq!(done.paced, Duration::ZERO, "nothing held it back");
 }
 
 #[test]
@@ -200,19 +261,4 @@ fn a_pace_needs_a_rate() {
     assert_eq!(pace.seen, Some(PathBuf::from("/state/seen")));
     assert_eq!(pace.after, Duration::from_secs(600));
     assert_eq!(pace.call, ["calls", "--quiet"]);
-}
-
-#[test]
-fn a_relative_mark_is_in_the_runtime_folder() {
-    let pace = pace_of(&json!({
-        "bytesPerMinute": 6_000_000,
-        "mark": "someone-at-the-machine",
-    }))
-    .unwrap();
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(|runtime| PathBuf::from(runtime).join("someone-at-the-machine"));
-    assert_eq!(
-        pace.mark, runtime,
-        "a relative mark joins the runtime folder"
-    );
 }

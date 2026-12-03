@@ -128,7 +128,7 @@ pub fn run(config: &Config, now: SystemTime, most: Option<usize>) -> Result<Done
         folder: &folder,
         sign_in,
         pace: config.pace.as_ref(),
-        held: Cell::default(),
+        waited: Cell::default(),
     };
     let scratch = config.ledger.with_extension("sealing");
     let recipients = Recipients::parse(&config.recipients)?;
@@ -171,7 +171,7 @@ pub fn run(config: &Config, now: SystemTime, most: Option<usize>) -> Result<Done
     if done.busy.is_none() {
         remove_held(&old, &drive, &mut login, &agent, &config.retries, &mut done)?;
     }
-    done.paced = drive.held.get();
+    done.paced = drive.waited.get();
     Ok(done)
 }
 
