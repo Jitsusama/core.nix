@@ -439,7 +439,9 @@ declaration its help is, so the two can't differ.
   one value a line, leaving out any that holds a control character. A
   value may be a stranger's, as a device's name is, so it's offered
   without a character the kit draws nowhere, as one that turns a run of
-  text around is: the word put on the line is the word read. And
+  text around is, and not at all where it would begin with a dash, as
+  a device named `--help` would, since that's read as an option: the
+  word put on the line is the word read. And
   the script never evaluates one: each goes to the shell's own completing
   function, which quotes it as it's put on the line, as zsh's `compadd`
   does, or is quoted by the script where the shell's doesn't, as in bash.
