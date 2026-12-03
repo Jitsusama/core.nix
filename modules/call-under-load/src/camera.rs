@@ -39,7 +39,7 @@ const MIN_MS: u64 = 60_000;
 const UNREAD_MS: u64 = 15 * MIN_MS;
 /// The longest a check takes from its first question to its last, rounded
 /// up: up to three asks of a-call-is-on, systemd's budget each side of the
-/// read and the read's own wait come to 165 s.
+/// read, PipeWire's for its graph and the read's own wait come to 180 s.
 const READ_MS: u64 = 3 * MIN_MS;
 /// The soonest a meeting may start for its check to begin: any later and
 /// the check could still be reading inside the quarter hour.
@@ -69,10 +69,10 @@ const SPLASH: u32 = 90;
 /// size, 1 to 30 fps.
 const TUPLES_ASK: &str = "video/x-raw,format={I420,NV12,YUY2},framerate=[1/1,30/1]";
 /// How long systemd has to say which run the relay is on, each side of
-/// the read: one ask may take all of it, as an answer slowed by load
-/// needs, and one that fails at once is asked again a second later
-/// until it's spent. The 15 s a side keep the whole check inside its
-/// unit's four minutes.
+/// the read, and PipeWire which source the loopback is: one ask may take
+/// all of it, as an answer slowed by load needs, and one that fails at
+/// once is asked again a second later until it's spent. The three 15 s
+/// asks keep the whole check inside its unit's four minutes.
 const SHOWN: Duration = Duration::from_secs(15);
 /// How long a failed ask waits before the next, so a bus that refused
 /// one isn't asked again in the same moment.
@@ -183,39 +183,60 @@ const RELAY: &str = "camera.service";
 /// as under the load that stalls a camera, in the time it's given.
 pub fn relay_run() -> Option<String> {
     let args = ["show", "--value", "--property=InvocationID", RELAY].map(String::from);
-    answered("systemctl", &args, SHOWN, PAUSE)
+    answered("systemctl", &args, SHOWN, PAUSE).ok()
+}
+
+/// Why a program gave no answer.
+#[derive(Debug, PartialEq, Eq)]
+enum Unheard {
+    /// It couldn't run, or ended failing: a PipeWire that isn't running
+    /// refuses at once, and so refuses Tuple too.
+    Refused,
+    /// It was still running when its time was up, as one slowed by load is.
+    Cut,
 }
 
 /// What `program` printed once one of its runs answered inside `budget`:
 /// a run may take what's left of it, and one that failed is tried again
-/// after `pause` while any is left.
-fn answered(program: &str, args: &[String], budget: Duration, pause: Duration) -> Option<String> {
+/// after `pause` while any is left. Every run refused says so; any run
+/// cut, or none begun, says it was cut, since the program may only be
+/// slow.
+fn answered(
+    program: &str,
+    args: &[String],
+    budget: Duration,
+    pause: Duration,
+) -> Result<String, Unheard> {
     let until = Instant::now() + budget;
+    let mut unheard = Unheard::Cut;
+    let mut cut = false;
     loop {
         let left = until.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            return None;
+            return Err(if cut { Unheard::Cut } else { unheard });
         }
-        if let Some(answer) = said(program, args, left) {
-            return Some(answer);
+        match said(program, args, left) {
+            Ok(answer) => return Ok(answer),
+            Err(Unheard::Cut) => cut = true,
+            Err(Unheard::Refused) => unheard = Unheard::Refused,
         }
         thread::sleep(pause.min(until.saturating_duration_since(Instant::now())));
     }
 }
 
 /// What `program` printed, trimmed, once it exits 0 inside `deadline`, or
-/// nothing when it couldn't run, failed, or was killed at the deadline.
-/// It's read as it's said, since PipeWire's graph is more than a pipe
-/// holds, and a program left to fill one would never end.
-fn said(program: &str, args: &[String], deadline: Duration) -> Option<String> {
+/// why not: it couldn't run or failed, or was killed at the deadline. It's
+/// read as it's said, since PipeWire's graph is more than a pipe holds,
+/// and a program left to fill one would never end.
+fn said(program: &str, args: &[String], deadline: Duration) -> Result<String, Unheard> {
     let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .ok()?;
-    let mut out = child.stdout.take()?;
+        .map_err(|_| Unheard::Refused)?;
+    let mut out = child.stdout.take().ok_or(Unheard::Refused)?;
     let heard = thread::spawn(move || {
         let mut text = String::new();
         out.read_to_string(&mut text).map(|_| text)
@@ -228,13 +249,16 @@ fn said(program: &str, args: &[String], deadline: Duration) -> Option<String> {
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return None;
+                return Err(Unheard::Cut);
             }
-            Ok(Some(_)) | Err(_) => return None,
+            Ok(Some(_)) | Err(_) => return Err(Unheard::Refused),
         }
     }
-    let text = heard.join().ok()?.ok()?;
-    Some(text.trim().to_owned())
+    let text = heard
+        .join()
+        .map_err(|_| Unheard::Refused)?
+        .map_err(|_| Unheard::Refused)?;
+    Ok(text.trim().to_owned())
 }
 
 /// The serial PipeWire offers `camera` to readers by, from `pw-dump`'s
@@ -255,7 +279,8 @@ pub fn serial(dump: &str, camera: &Path) -> Option<u64> {
 
 /// What a read came to, given the relay's run before and after it: frames
 /// from a relay that started again in between aren't the camera's, and a
-/// camera that couldn't be opened then was only between runs. A run that
+/// camera that couldn't be opened, or that PipeWire didn't offer, then was
+/// only between runs. A run that
 /// couldn't be asked may hide a restart, whose new run's splash would pass
 /// for a picture, so frames then are unsure: read again while a minute is
 /// spare, and only journalled at the last chance, since systemd stalls
@@ -270,7 +295,9 @@ pub fn judged(
     let known = before.is_some() && after.is_some();
     match gave {
         Ok(()) if !known => Err(Fault::Unsure),
-        Ok(()) | Err(Fault::Ended(_)) if known && before != after => Err(Fault::Restarted),
+        Ok(()) | Err(Fault::Ended(_) | Fault::Missing) if known && before != after => {
+            Err(Fault::Restarted)
+        }
         gave => gave,
     }
 }
@@ -428,12 +455,16 @@ const READER: &str = "camera-check";
 const ASKER: &str = "camera-ask";
 
 /// What `READER` is asked of PipeWire's camera `node`: its splash and five
-/// frames more, as Tuple asks, each dropped.
+/// frames more, as Tuple asks, each dropped. A node gone since it was
+/// named, as a relay starting again leaves, ends the read rather than
+/// WirePlumber linking the default camera in its place, which would read
+/// another camera as this one (linking/find-defined-target.lua).
 pub fn through_pipewire(node: u64) -> Vec<String> {
     [
         "-q".to_owned(),
         "pipewiresrc".to_owned(),
         format!("target-object={node}"),
+        "stream-properties=props,node.dont-fallback=(string)true".to_owned(),
         "!".to_owned(),
         TUPLES_ASK.to_owned(),
         "!".to_owned(),
@@ -568,8 +599,18 @@ pub fn gives(camera: &Path, read: bool, by: u64) -> Result<(), Fault> {
         return within(ASKER, &asked(camera), ANSWER);
     }
     let before = relay_run();
-    let dump = answered("pw-dump", &[], SHOWN, PAUSE).ok_or(Fault::Unlisted)?;
-    let node = serial(&dump, camera).ok_or(Fault::Missing)?;
+    let dump = answered("pw-dump", &[], SHOWN, PAUSE).map_err(|unheard| match unheard {
+        Unheard::Cut => Fault::Unlisted,
+        Unheard::Refused => Fault::Ended("PipeWire refused every ask for its cameras".to_owned()),
+    })?;
+    // A source missing while its relay started again is only between runs.
+    let Some(node) = serial(&dump, camera) else {
+        return judged(
+            Err(Fault::Missing),
+            before.as_deref(),
+            relay_run().as_deref(),
+        );
+    };
     // Judged last before the read, since the asks before it can be slow
     // and a suspend among them would light the camera near the meeting.
     if !in_time(epoch_ms(), by) {
@@ -665,8 +706,9 @@ mod tests {
 
     #[test]
     fn a_check_s_longest_run_fits_between_its_window_and_the_quarter_hour() {
+        // Systemd each side of the read, and PipeWire for its graph.
         let longest =
-            crate::gate::ASKING * u32::try_from(crate::call::UNSURE).unwrap() + 2 * SHOWN + WAIT;
+            crate::gate::ASKING * u32::try_from(crate::call::UNSURE).unwrap() + 3 * SHOWN + WAIT;
         assert!(
             u128::from(READ_MS) >= longest.as_millis(),
             "a check can take {longest:?}, past the {READ_MS} ms the window keeps for it"
@@ -875,7 +917,8 @@ mod tests {
         assert!(!gone, "a camera that isn't there was read");
         assert_eq!(
             through_pipewire(84).join(" "),
-            "-q pipewiresrc target-object=84 ! \
+            "-q pipewiresrc target-object=84 \
+             stream-properties=props,node.dont-fallback=(string)true ! \
              video/x-raw,format={I420,NV12,YUY2},framerate=[1/1,30/1] ! fakesink num-buffers=95",
             "a loopback wasn't read through PipeWire as Tuple asks, its frames dropped"
         );
@@ -1183,24 +1226,29 @@ mod tests {
         let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
         assert_eq!(
             said("echo", &words(&[" run-a "]), Duration::from_secs(10)),
-            Some("run-a".to_string()),
+            Ok("run-a".to_string()),
             "an answer in time wasn't taken"
         );
         assert_eq!(
             said("true", &[], Duration::from_secs(10)),
-            Some(String::new()),
+            Ok(String::new()),
             "an empty answer, as for no such unit, was taken for a failed ask"
         );
         assert_eq!(
             said("false", &[], Duration::from_secs(10)),
-            None,
-            "a failed ask was taken for an answer"
+            Err(Unheard::Refused),
+            "a failed ask was taken for an answer, or for a slow one"
+        );
+        assert_eq!(
+            said("no-such-program-here", &[], Duration::from_secs(10)),
+            Err(Unheard::Refused),
+            "a program that couldn't run was taken for a slow one"
         );
         let started = Instant::now();
         assert_eq!(
             said("sleep", &words(&["5"]), Duration::from_millis(300)),
-            None,
-            "an ask past its time was taken for an answer"
+            Err(Unheard::Cut),
+            "an ask past its time was taken for an answer, or for a refusal"
         );
         assert!(
             started.elapsed() < Duration::from_secs(3),
@@ -1226,7 +1274,7 @@ mod tests {
                 Duration::from_secs(10),
                 Duration::from_millis(100)
             ),
-            Some("run-a".to_string()),
+            Ok("run-a".to_string()),
             "an ask refused once wasn't asked again"
         );
         // Answers after 1.5 s, past what a short fresh ask would wait.
@@ -1237,7 +1285,7 @@ mod tests {
                 Duration::from_secs(10),
                 Duration::from_millis(100)
             ),
-            Some("run-b".to_string()),
+            Ok("run-b".to_string()),
             "a slow answer wasn't given the time left"
         );
         let started = Instant::now();
@@ -1248,13 +1296,57 @@ mod tests {
                 Duration::from_millis(800),
                 Duration::from_millis(100)
             ),
-            None,
-            "an ask refused every time was taken for an answer"
+            Err(Unheard::Refused),
+            "an ask refused every time was taken for an answer, or for a slow one"
         );
         assert!(
             started.elapsed() < Duration::from_secs(3),
             "asks went on past their time"
         );
+        assert_eq!(
+            answered(
+                "sleep",
+                &words(&["5"]),
+                Duration::from_millis(500),
+                Duration::from_millis(100)
+            ),
+            Err(Unheard::Cut),
+            "an ask still running at the end of its time was taken for a refusal"
+        );
         let _ = fs::remove_file(&asked);
+    }
+
+    #[test]
+    fn an_answer_longer_than_a_pipe_holds_is_read_whole() {
+        // 3000 lines of 64 characters, about 192 KiB, three times what a
+        // pipe holds, as PipeWire's graph on a desk with a few devices is.
+        let script = "i=0; while [ $i -lt 3000 ]; do \
+             echo 0123456789012345678901234567890123456789012345678901234567890123; \
+             i=$((i+1)); done";
+        let answer = said("sh", &["-c".to_owned(), script.to_owned()], Duration::from_secs(20));
+        assert_eq!(
+            answer.map(|text| text.lines().count()),
+            Ok(3000),
+            "an answer past a pipe's size wasn't read whole"
+        );
+    }
+
+    #[test]
+    fn a_source_missing_while_its_relay_started_again_is_only_between_runs() {
+        assert_eq!(
+            judged(Err(Fault::Missing), Some("run-a"), Some("run-b")),
+            Err(Fault::Restarted),
+            "a source gone while its relay started again was told as no camera"
+        );
+        assert_eq!(
+            judged(Err(Fault::Missing), Some("run-a"), Some("run-a")),
+            Err(Fault::Missing),
+            "a source missing on the same run wasn't said as missing"
+        );
+        assert_eq!(
+            judged(Err(Fault::Missing), None, Some("run-a")),
+            Err(Fault::Missing),
+            "a source missing while systemd couldn't be asked wasn't said as missing"
+        );
     }
 }
