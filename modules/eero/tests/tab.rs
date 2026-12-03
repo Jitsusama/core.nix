@@ -72,5 +72,12 @@ fn the_old_watch_is_offered_a_view_and_then_its_names() {
 
 #[test]
 fn past_a_name_tab_offers_the_tree_s_words_and_no_name() {
+    // The names are held where one goes, or their absence past it would
+    // say nothing: it would pass with none ever asked for.
+    let names = tabbed("before", "nodes ");
+    assert!(
+        names.iter().any(|name| name == "Study"),
+        "eero nodes offered no Study where a name goes: {names:?}"
+    );
     assert_eq!(tabbed("past", "nodes Study "), ["devices", "radios"]);
 }
