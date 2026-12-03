@@ -15,6 +15,7 @@
 //! COMMAND ends, and the builder once it's been idle a quarter of an hour.
 
 use std::env;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Read;
 use std::os::unix::fs::DirBuilderExt;
@@ -96,7 +97,10 @@ fn new_id() -> Result<String, String> {
     fs::File::open("/dev/urandom")
         .and_then(|mut random| random.read_exact(&mut bytes))
         .map_err(|error| format!("/dev/urandom: {error}"))?;
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+    Ok(bytes.iter().fold(String::with_capacity(40), |mut id, byte| {
+        let _ = write!(id, "{byte:02x}");
+        id
+    }))
 }
 
 /// A folder only this account enters, holding this lend's key, taken
