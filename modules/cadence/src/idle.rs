@@ -15,7 +15,7 @@
 //! two alarm loops running for hours. Everything here is a decision over
 //! what was read; tell.rs reads and sends.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -25,7 +25,7 @@ use crate::mesh::Presence;
 pub mod dated;
 mod tell;
 
-pub use tell::tell_idle;
+pub use tell::wake;
 
 /// Whether a quest's README says it routes: `hears: addressed` is the
 /// harness's mark for a quest whose sessions hear in full only what is
@@ -37,6 +37,26 @@ pub fn routes(readme: &str) -> bool {
     let front = crate::axes::plans::front(readme);
     crate::axes::plans::field(front, "hears")
         .is_some_and(|hears| hears.trim_matches(['"', '\'']) == "addressed")
+}
+
+/// The sessions a quest's README lists as detached from it, by id, read
+/// by revive's parser. The harness keeps one listing a session, set back
+/// to active when it attaches again; an older README may list one twice,
+/// and then its last listing counts here (revive's judge takes its
+/// first). A session's mesh
+/// presence keeps naming the quest it had loaded after it puts it down,
+/// so on 3 December B35A8B84, B105F9DA and 11983E63, helpers that had
+/// unloaded ISXEG8's quest at its word at 07:36, were woken to it again
+/// and again; the quest's own record said each was detached.
+#[must_use]
+pub fn detached(readme: &str) -> BTreeSet<String> {
+    let mut last = BTreeMap::new();
+    for session in crate::revive::quest(readme).sessions {
+        last.insert(session.id, session.status == "detached");
+    }
+    last.into_iter()
+        .filter_map(|(id, detached)| detached.then_some(id))
+        .collect()
 }
 
 /// The priorities of a quest left to wait its turn by choice: queued,
@@ -159,6 +179,12 @@ pub struct Quiet {
     /// Whether its quest routes or rests (see `routes` and `rests`), so it
     /// is left alone.
     pub alone: bool,
+    /// Whether it is left unwoken while its orchestrator still hears of it
+    /// at two hours: a session its quest lists as detached, or a helper
+    /// naming no step on a quest another session holds a step on (see
+    /// `tell::set_aside`). Unlike `alone`, a guess from what others say,
+    /// so the two-hour line still catches one guessed wrong.
+    pub spared: bool,
     /// When its next step says it starts (see `dated`), in seconds: its
     /// spell begins no earlier.
     pub starts: Option<i64>,
@@ -209,6 +235,7 @@ impl Quiet {
                 && p.next_step().is_none(),
             working,
             alone: false,
+            spared: false,
             starts: None,
         })
     }
@@ -216,9 +243,10 @@ impl Quiet {
     /// The step it would be woken to at `now`, its spell begun at `since`:
     /// its own next step, or none named on its quest, said as the empty
     /// step. None while background work of its own has run under
-    /// `WORKS_AT_MOST` of the spell, since that work's end wakes it.
+    /// `WORKS_AT_MOST` of the spell, since that work's end wakes it, and
+    /// while it is spared, so it is told of rather than woken.
     fn step(&self, since: i64, now: i64) -> Option<&str> {
-        if self.working && now - since < WORKS_AT_MOST {
+        if self.spared || (self.working && now - since < WORKS_AT_MOST) {
             return None;
         }
         self.next.as_deref().or(self.stepless.then_some(""))
@@ -348,16 +376,14 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
     }
 }
 
-/// What to say at `now`, minding what was said already and counting it
-/// said, with `clock` writing a moment for a person. A line that can't be
-/// sent is taken back with `unsay` by its caller.
-pub fn due(
-    sessions: &[Quiet],
-    told: &mut Told,
-    now: i64,
-    clock: impl Fn(i64) -> String,
-) -> Vec<Tell> {
-    // A spell of a session no longer seen needn't be remembered.
+/// Keeps in `told` each of `sessions`' last turn, forgetting a session no
+/// longer seen, since its spell needn't be remembered, so a spell still
+/// reads from its true last turn once the presence names none after
+/// midnight. It runs under a pause too, which
+/// stops only what is sent: a session woken at 17:50 that works until
+/// 23:50 under the night's pause is otherwise read at 09:00 as idle since
+/// before 18:00.
+pub fn watch(sessions: &[Quiet], told: &mut Told) {
     let seen = |session: &String| sessions.iter().any(|s| &s.session == session);
     told.spells.retain(|session, _| seen(session));
     told.woken.retain(|session, _| seen(session));
@@ -368,6 +394,18 @@ pub fn due(
             *last = (*last).max(turned);
         }
     }
+}
+
+/// What to say at `now`, minding what was said already and counting it
+/// said, with `clock` writing a moment for a person. A line that can't be
+/// sent is taken back with `unsay` by its caller.
+pub fn due(
+    sessions: &[Quiet],
+    told: &mut Told,
+    now: i64,
+    clock: impl Fn(i64) -> String,
+) -> Vec<Tell> {
+    watch(sessions, told);
     let mut tells = wakes(sessions, told, now, &clock);
     for s in sessions {
         let (Some(by), Some(since)) = (s.led(), spell(s, told)) else {
@@ -379,11 +417,17 @@ pub fn due(
         let step = s.step(since, now);
         // Asked of this step as `wakes` reads it: one woken before its
         // start, its wake held back since, is still to be asked.
+        // A spared one names no step to wake it to, so any wake this spell
+        // counts, from before it was spared.
         let woken = told
             .woken
             .get(&s.session)
-            .filter(|w| step.is_some_and(|step| w.asked_of(step, s.starts)))
+            .filter(|w| match step {
+                Some(step) => w.asked_of(step, s.starts),
+                None => s.spared && w.since == since,
+            })
             .cloned();
+        let unwoken = woken.is_none();
         // One with a step to take up is asked first, and its orchestrator
         // hears only once the question has had time to take; one first seen
         // past two hours is asked this tick and told of in twenty minutes.
@@ -415,12 +459,18 @@ pub fn due(
                 )
             }
         });
+        let spared = if s.spared && unwoken {
+            " It wasn't woken, as its quest's README lists it detached, or another session \
+             on the quest names a step by its presence."
+        } else {
+            ""
+        };
         tells.push(Tell {
             session: s.session.clone(),
             to: by.to_owned(),
             text: format!(
-                "{address}{on} has sat idle {h} h {m:02} min: {how} (session {session}).{woken} \
-                 Give it its next piece, or park it if it has none.",
+                "{address}{on} has sat idle {h} h {m:02} min: {how} (session {session}).{woken}\
+                 {spared} Give it its next piece, or park it if it has none.",
                 address = s.address,
                 h = minutes / 60,
                 m = minutes % 60,

@@ -55,6 +55,7 @@ use terminal_kit::Failure;
 
 use crate::findings;
 use crate::mesh::{Mesh, Message, Presence, Rosters, running};
+use crate::paused::Pause;
 use crate::tracking::Tracking;
 use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
 // Asked For reads the asks list against what the hour saw of it, and
@@ -163,6 +164,20 @@ fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
+    // Only the timer's hour, which sends, is paused: a look by hand still
+    // shows the card.
+    if to.is_some() {
+        let pause = Pause::read(
+            &config_home(&home, std::env::var_os("XDG_CONFIG_HOME")),
+            now,
+        );
+        if let Some(said) = pause.said("the hour") {
+            eprintln!("{said}");
+        }
+        if pause.holds() {
+            return Ok(());
+        }
+    }
     let kept_at = folder.join(KEPT);
     let mut kept = Kept::last(&kept_at);
     // Read once, so the misses measured and the words told for them come
@@ -464,7 +479,7 @@ fn owners_asked(home: &Path, measures: &mut [Measure]) -> measures::spared::Aski
 /// where it's an absolute path, else `.config` under `home`. An empty or
 /// relative value is ignored, as the XDG spec has it, since read from the
 /// folder the hour happened to start in it would miss the switch.
-fn config_home(home: &Path, xdg: Option<std::ffi::OsString>) -> PathBuf {
+pub(crate) fn config_home(home: &Path, xdg: Option<std::ffi::OsString>) -> PathBuf {
     xdg.map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .unwrap_or_else(|| home.join(".config"))
