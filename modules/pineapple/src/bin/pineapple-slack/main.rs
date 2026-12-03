@@ -178,13 +178,9 @@ fn main() -> ExitCode {
     })
 }
 
-/// Nothing more on the line, where a command takes nothing; `--verbose`
-/// is the kit's.
+/// Nothing more on the line, where a command takes nothing.
 fn none_after(rest: &[String]) -> Result<(), Failure> {
-    match rest
-        .iter()
-        .find(|arg| !matches!(arg.as_str(), "--verbose" | "-v"))
-    {
+    match rest.first() {
         Some(arg) => Err(Failure::new(Exit::Usage, format!("{arg} isn't taken here"))
             .because("heard takes nothing more")
             .try_this("pineapple-slack --help")),
@@ -216,7 +212,6 @@ fn run_options(rest: &[String]) -> Result<Run, Failure> {
     let mut args = rest.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--verbose" | "-v" => {}
             "--live" => shadow = false,
             "--origin" => {
                 origin = args.next().cloned().ok_or_else(|| {

@@ -62,13 +62,7 @@ fn help() -> Help {
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
-        // terminal-kit leaves every program's --verbose to it.
-        let args: Vec<&str> = context
-            .args
-            .iter()
-            .map(String::as_str)
-            .filter(|arg| !matches!(*arg, "--verbose" | "-v"))
-            .collect();
+        let args: Vec<&str> = context.args.iter().map(String::as_str).collect();
         let file = match args.as_slice() {
             [] => default_file()?,
             [file] if !file.starts_with('-') => PathBuf::from(file),

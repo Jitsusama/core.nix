@@ -77,8 +77,6 @@ fn given<'a>(words: &[&'a str]) -> Result<Given<'a>, Failure> {
                 })?;
                 given.length = Some(length);
             }
-            // The kit reads it from the line itself, to say a failure in full.
-            "--verbose" | "-v" => {}
             flag if flag.len() > 1 && flag.starts_with('-') => {
                 return Err(flags::unknown("option", flag, &OPTIONS));
             }

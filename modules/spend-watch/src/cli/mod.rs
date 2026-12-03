@@ -94,8 +94,6 @@ fn asked(context: &Context) -> Result<Asked, Failure> {
             "--config" => config = PathBuf::from(value("a file")?),
             "--session" => session = Some(value("a session's id")?),
             "--wait" => wait = true,
-            // The kit reads these itself to say a failure in full.
-            "--verbose" | "-v" => {}
             _ if flag.starts_with('-') && flag.len() > 1 => {
                 return Err(flags::unknown("option", flag, &OPTIONS));
             }

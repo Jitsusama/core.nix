@@ -142,12 +142,7 @@ fn main() -> ExitCode {
     let help = help();
     let commands = help.command_names();
     terminal_kit::main(&help, env!("CARGO_PKG_VERSION"), |context| {
-        let args: Vec<&str> = context
-            .args
-            .iter()
-            .map(String::as_str)
-            .filter(|arg| !matches!(*arg, "--verbose" | "-v"))
-            .collect();
+        let args: Vec<&str> = context.args.iter().map(String::as_str).collect();
         match args.as_slice() {
             [] | ["stops"] => stops(context),
             ["resume", scope] => resume(context, scope),
