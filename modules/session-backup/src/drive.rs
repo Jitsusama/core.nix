@@ -5,6 +5,7 @@
 //! Nothing here can change, move or remove a file, and the tests fail on
 //! any other call.
 
+use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
@@ -81,6 +82,8 @@ pub struct Drive<'a> {
     /// How fast a copy goes up while Joel is at the machine, or `None`
     /// for as fast as the line takes it (pace.rs).
     pub pace: Option<&'a Pace>,
+    /// How long the copies sent so far waited on that pace.
+    pub held: Cell<Duration>,
 }
 
 /// What Drive calls a folder.
@@ -224,25 +227,18 @@ impl Drive<'_> {
         read(&mut opened, self.sign_in, "start sending", name)?;
         let location =
             location.ok_or_else(|| Fault::Other(format!("Drive gave nowhere to send {name}")))?;
-        let file = File::open(path)
+        let mut file = File::open(path)
             .map_err(|why| Fault::Other(format!("can't read {}: {why}", path.display())))?;
-        let mut body: Box<dyn Read + Send> = match self.pace {
-            Some(pace) => Box::new(Paced::new(
-                file,
-                pace.presence(),
-                Wall::started(),
-                pace.per_minute,
-            )),
-            None => Box::new(file),
-        };
-        let mut sent = self
-            .agent
-            .put(&location)
-            .header("Authorization", format!("Bearer {token}"))
-            .header("Content-Length", bytes.to_string())
-            .content_type("application/octet-stream")
-            .send(ureq::SendBody::from_reader(&mut body))
-            .map_err(|why| Fault::Busy(format!("can't send {name} to Drive: {why}")))?;
+        let mut sent = match self.pace {
+            Some(pace) => {
+                let mut paced = Paced::new(file, pace.presence(), Wall::started(), pace.per_minute);
+                let sent = self.put(token, &location, bytes, &mut paced);
+                self.held.set(self.held.get().saturating_add(paced.held()));
+                sent
+            }
+            None => self.put(token, &location, bytes, &mut file),
+        }
+        .map_err(|why| Fault::Busy(format!("can't send {name} to Drive: {why}")))?;
         let body = read(&mut sent, self.sign_in, "send", name)?;
         let value: Value = serde_json::from_str(&body)
             .map_err(|why| Fault::Other(format!("Drive's answer for {name} isn't JSON: {why}")))?;
@@ -251,6 +247,22 @@ impl Drive<'_> {
             .and_then(Value::as_str)
             .map(str::to_owned)
             .ok_or_else(|| Fault::Other(format!("Drive took {name} but gave no id")))
+    }
+
+    /// Send `body`, `bytes` long, to the upload Drive opened at `location`.
+    fn put(
+        &self,
+        token: &str,
+        location: &str,
+        bytes: u64,
+        body: &mut dyn Read,
+    ) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
+        self.agent
+            .put(location)
+            .header("Authorization", format!("Bearer {token}"))
+            .header("Content-Length", bytes.to_string())
+            .content_type("application/octet-stream")
+            .send(SendBody::from_reader(body))
     }
 
     /// Write the file Drive holds as `id` to `path`, however long it is;

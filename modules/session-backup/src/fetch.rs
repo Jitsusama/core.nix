@@ -1,6 +1,7 @@
 //! Reading one copy back: the log Drive holds under a name, downloaded and
 //! opened to a path, as it was when it was sent.
 
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -52,6 +53,7 @@ pub fn fetch(config: &Config, name: &str, to: &Path) -> Result<u64, String> {
         sign_in,
         // A fetch only reads back, and the pace is for what goes up.
         pace: None,
+        held: Cell::default(),
     };
     let id = match ledger.id(name) {
         Some(id) => id.to_owned(),

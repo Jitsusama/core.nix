@@ -4,6 +4,7 @@
 
 use std::cell::Cell;
 use std::io::Read;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -39,12 +40,19 @@ impl Presence for Until {
 
 const PER_MINUTE: u64 = 6_000;
 
-/// Reads `paced` to its end in reads of `chunk`, checking after each
-/// that what it handed out stayed within what the time it took earned,
-/// plus the one step's worth it may hold. Answers the bytes read.
-fn read_within(paced: &mut impl Read, clock: &Kept, chunk: usize, until: Duration) -> usize {
+/// Reads `paced`, paced to `per_minute`, to its end in reads of `chunk`,
+/// checking after each that what it handed out stayed within what the
+/// time it took earned, plus the one step's worth it may hold. Answers
+/// the bytes read.
+fn read_within(
+    paced: &mut impl Read,
+    clock: &Kept,
+    per_minute: u64,
+    chunk: usize,
+    until: Duration,
+) -> usize {
     let step =
-        usize::try_from(PER_MINUTE * u64::try_from(STEP.as_millis()).unwrap() / 60_000).unwrap();
+        usize::try_from(per_minute * u64::try_from(STEP.as_millis()).unwrap() / 60_000).unwrap();
     let mut buf = vec![0; chunk];
     let mut total = 0;
     loop {
@@ -54,7 +62,7 @@ fn read_within(paced: &mut impl Read, clock: &Kept, chunk: usize, until: Duratio
         }
         total += read;
         let now = clock.now().min(until);
-        let earned = usize::try_from(u128::from(PER_MINUTE) * now.as_millis() / 60_000).unwrap();
+        let earned = usize::try_from(u128::from(per_minute) * now.as_millis() / 60_000).unwrap();
         assert!(
             clock.now() >= until || total <= earned + step,
             "handed out {total} bytes by {now:?}, past the {earned} its rate earned",
@@ -71,12 +79,54 @@ fn while_joel_is_there_a_copy_goes_no_faster_than_its_rate() {
         leaves: Duration::MAX,
     };
     let mut paced = Paced::new(&ten_minutes[..], presence, clock.clone(), PER_MINUTE);
-    let read = read_within(&mut paced, &clock, 4096, Duration::MAX);
+    let read = read_within(&mut paced, &clock, PER_MINUTE, 4096, Duration::MAX);
     assert_eq!(read, ten_minutes.len());
     assert!(
         clock.now() >= Duration::from_mins(9),
         "ten minutes' worth went up in {:?}",
         clock.now(),
+    );
+    assert_eq!(
+        paced.held(),
+        clock.now(),
+        "the kept clock moves only while the pacer waits"
+    );
+}
+
+#[test]
+fn a_step_larger_than_a_read_drains_over_several_reads() {
+    let per_minute = 6_000_000;
+    let clock = Kept::default();
+    let five_minutes = vec![7; 30_000_000];
+    let presence = Until {
+        clock: clock.clone(),
+        leaves: Duration::MAX,
+    };
+    let mut paced = Paced::new(&five_minutes[..], presence, clock.clone(), per_minute);
+    let read = read_within(&mut paced, &clock, per_minute, 4096, Duration::MAX);
+    assert_eq!(read, five_minutes.len());
+    assert!(
+        clock.now() >= Duration::from_mins(4),
+        "five minutes' worth went up in {:?}",
+        clock.now(),
+    );
+}
+
+#[test]
+fn a_long_wait_earns_no_more_than_a_step() {
+    let clock = Kept::default();
+    let all = vec![7; 1 << 20];
+    let presence = Until {
+        clock: clock.clone(),
+        leaves: Duration::MAX,
+    };
+    let mut paced = Paced::new(&all[..], presence, clock.clone(), PER_MINUTE);
+    clock.0.set(Duration::from_mins(10));
+    let mut buf = vec![0; 1 << 20];
+    let read = paced.read(&mut buf).unwrap();
+    assert!(
+        read <= 100,
+        "ten minutes without a read let one take {read} bytes, past a step's 100"
     );
 }
 
@@ -97,6 +147,7 @@ fn while_joel_is_away_a_copy_goes_at_once() {
         Duration::ZERO,
         "a copy waited with nobody at the machine"
     );
+    assert_eq!(paced.held(), Duration::ZERO, "nothing held it back");
 }
 
 #[test]
@@ -109,7 +160,7 @@ fn once_joel_leaves_the_rest_goes_at_once() {
         leaves,
     };
     let mut paced = Paced::new(&all[..], presence, clock.clone(), PER_MINUTE);
-    let read = read_within(&mut paced, &clock, 4096, leaves);
+    let read = read_within(&mut paced, &clock, PER_MINUTE, 4096, leaves);
     assert_eq!(read, all.len());
     assert!(
         clock.now() <= leaves + STEP,
@@ -145,6 +196,23 @@ fn a_pace_needs_a_rate() {
     }))
     .unwrap();
     assert_eq!(pace.per_minute, 6_000_000);
+    assert_eq!(pace.mark, Some(PathBuf::from("/run/a-mark")));
+    assert_eq!(pace.seen, Some(PathBuf::from("/state/seen")));
     assert_eq!(pace.after, Duration::from_secs(600));
     assert_eq!(pace.call, ["calls", "--quiet"]);
+}
+
+#[test]
+fn a_relative_mark_is_in_the_runtime_folder() {
+    let pace = pace_of(&json!({
+        "bytesPerMinute": 6_000_000,
+        "mark": "someone-at-the-machine",
+    }))
+    .unwrap();
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(|runtime| PathBuf::from(runtime).join("someone-at-the-machine"));
+    assert_eq!(
+        pace.mark, runtime,
+        "a relative mark joins the runtime folder"
+    );
 }

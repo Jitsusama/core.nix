@@ -2,6 +2,7 @@
 //! the index's rows for the logs that have none, some of them read back
 //! from Drive, then every old one Drive holds removed from the machine.
 
+use std::cell::Cell;
 use std::fs::{self, File, TryLockError};
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -44,6 +45,9 @@ pub struct Done {
     pub removed: usize,
     /// The bytes those logs took.
     pub freed: u64,
+    /// How long the copies sent waited on their pace while Joel was at
+    /// the machine (pace.rs).
+    pub paced: Duration,
 }
 
 /// Seal and send every settled log the ledger lacks, oldest first, up to
@@ -124,6 +128,7 @@ pub fn run(config: &Config, now: SystemTime, most: Option<usize>) -> Result<Done
         folder: &folder,
         sign_in,
         pace: config.pace.as_ref(),
+        held: Cell::default(),
     };
     let scratch = config.ledger.with_extension("sealing");
     let recipients = Recipients::parse(&config.recipients)?;
@@ -166,6 +171,7 @@ pub fn run(config: &Config, now: SystemTime, most: Option<usize>) -> Result<Done
     if done.busy.is_none() {
         remove_held(&old, &drive, &mut login, &agent, &config.retries, &mut done)?;
     }
+    done.paced = drive.held.get();
     Ok(done)
 }
 
