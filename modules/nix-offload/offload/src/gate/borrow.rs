@@ -97,10 +97,12 @@ fn new_id() -> Result<String, String> {
     fs::File::open("/dev/urandom")
         .and_then(|mut random| random.read_exact(&mut bytes))
         .map_err(|error| format!("/dev/urandom: {error}"))?;
-    Ok(bytes.iter().fold(String::with_capacity(40), |mut id, byte| {
-        let _ = write!(id, "{byte:02x}");
-        id
-    }))
+    Ok(bytes
+        .iter()
+        .fold(String::with_capacity(40), |mut id, byte| {
+            let _ = write!(id, "{byte:02x}");
+            id
+        }))
 }
 
 /// A folder only this account enters, holding this lend's key, taken

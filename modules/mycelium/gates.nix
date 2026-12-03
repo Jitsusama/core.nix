@@ -9,7 +9,7 @@
 }:
 let
   cfg = config.jitsusama.mycelium;
-  answers = cfg.answers;
+  inherit (cfg) answers;
   # The node refuses `--lends-for` without `--answers-for`, so a machine
   # that lends and gates no worker names a list of none.
   noWorkers = builtins.toFile "mycelium-answers-for-none" "";
