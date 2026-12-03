@@ -105,7 +105,12 @@ expect $'thing \t\t\t' 'thing host:8080'
 # One given no meaning keeps its place among those given one.
 expect $'thing \t\t\t\t' 'thing mike'
 expect $'thing \t\t\t\t\t' 'thing --color=always'
-# Words that are all given none, as an option's values are, keep theirs.
+# Its colon is what keeps it there: zsh lists a word given bare after
+# every one given with a meaning.
+expect_given 'zulu:Answered first, last by its letters' 'alpha:Answered second' \
+  'host\:8080:A word: with a colon' 'mike:' '--color=always:A value joined to its option'
+# Words that are all given none, as an option's values are, keep theirs,
+# and there each is given bare.
 expect $'thing bare \t' 'thing bare zulu'
 expect $'thing bare \t\t' 'thing bare alpha'
 expect $'thing bare \t\t\t' 'thing bare host:8080'

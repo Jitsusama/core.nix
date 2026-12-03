@@ -25,9 +25,11 @@ onLinux {
   # The kit's zsh script does its own work, typed into in a real line
   # editor and written for a stand-in command that answers lines the
   # test gives it, since the crate's tests hold what a command answers
-  # and can't reach the script or zsh: Tab keeps the order answered, a
-  # word given no meaning reaches zsh bare, with a tab after it or
-  # none, a word holding a colon or a backslash goes on the line whole,
+  # and can't reach the script or zsh: Tab keeps the order answered,
+  # words all given no meaning reach zsh bare, with a tab after each or
+  # none, and one among words given a meaning keeps its colon and so
+  # its place, a word holding a colon or a backslash goes on the line
+  # whole,
   # each typed word reaches the command with its quoting off and
   # unexpanded, and no word runs as code, typed or answered
   # (tests/relays-tab.zsh).
