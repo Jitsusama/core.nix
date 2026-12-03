@@ -436,13 +436,18 @@ fn a_line_with_only_flags_omni_takes_still_says_the_word_it_refuses() {
 }
 
 #[test]
-fn tab_after_a_word_begun_offers_the_noun_help_lists() {
-    let ending = helped("__complete -- ce");
-    assert!(
-        ending.stdout.lines().any(|line| line.starts_with("cell\t")),
-        "Tab didn't offer cell: {:?}",
-        ending.stdout
-    );
+fn tab_after_a_word_begun_offers_what_help_lists_there() {
+    for (line, offered) in [
+        ("__complete -- my", "mycelium\t"),
+        ("__complete -- mycelium se", "session\t"),
+    ] {
+        let ending = helped(line);
+        assert!(
+            ending.stdout.lines().any(|said| said.starts_with(offered)),
+            "{line} didn't offer {offered:?}: {:?}",
+            ending.stdout
+        );
+    }
 }
 
 #[test]
