@@ -193,6 +193,29 @@ fn a_pain_closed_since_gains_its_check_and_a_carried_one_says_so() {
 }
 
 #[test]
+fn a_line_of_a_pain_with_nothing_new_is_left_as_its_keeper_wrote_it() {
+    let ledger = folder("left").join("misses.jsonl");
+    // Spaced as a hand writes it, which a line written again wouldn't be.
+    let keepers = "{ \"at\": \"2026-11-21T20:30:00-05:00\", \"words\": \"the bar is the wrong \
+                   colour\", \"owner\": \"ABC123\", \"pain\": \"s/e1\", \
+                   \"tested\": \"by hand\" }\n";
+    fs::write(&ledger, keepers).expect("the keeper's ledger");
+    write(
+        &ledger,
+        &[sent("e1", "the bar is the wrong colour")],
+        &NOBODY,
+        OFFSET,
+        0,
+    )
+    .expect("written");
+    assert_eq!(
+        fs::read_to_string(&ledger).expect("the ledger"),
+        keepers,
+        "a line of a pain that gained nothing was written again"
+    );
+}
+
+#[test]
 fn a_miss_moved_to_another_owner_stays_theirs_as_each_run_writes_the_ledger() {
     let ledger = folder("moved").join("misses.jsonl");
     let kept = [sent("e1", "the bar is the wrong colour")];

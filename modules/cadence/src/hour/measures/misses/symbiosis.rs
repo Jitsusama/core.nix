@@ -67,6 +67,13 @@ const PAST: i64 = DAY;
 /// between readings. Opening one again only finds it kept already.
 const SLACK_MS: i64 = 3_600_000;
 
+/// The latest the hour after another's reads, in ms: the timer runs it at
+/// ten past each hour to within 30 s, with a few minutes' room. One
+/// orchestrator handing the role to another held it no later than this past
+/// its own last hour, so a keep that failed at the handoff, leaving the hour
+/// after to hand it off again, can't stretch what it said that counts.
+const NEXT_HOUR_MS: i64 = 3_600_000 + 5 * 60_000;
+
 /// How long after it was written a file that doesn't parse may still be
 /// one being written, in ms. Past that it is no message, said and left
 /// out, so one broken file can't leave the count unjudged, and each hour
@@ -209,8 +216,10 @@ impl Orchestrators {
             // The one before held the role until the first hour run under
             // another, so what it said since its own last hour still
             // counts. It is held just short of now, so the two never tie
-            // and the role moves only once; one already the latest takes no
-            // handoff.
+            // and the role moves only once, and no later than the hour
+            // after its last, in case that hour's keep failed and this one
+            // reads the store from before it; one already the latest takes
+            // no handoff.
             let latest = past
                 .iter()
                 .max_by_key(|(_, last)| **last)
@@ -218,9 +227,12 @@ impl Orchestrators {
             if let Some((was, last)) = latest {
                 let holds = past.get(address).is_some_and(|&mine| mine >= last);
                 // One new to the role took it at some time after the last
-                // hour run under another, so what it said since counts.
+                // hour run under another, so what it said since counts, but
+                // no earlier than the hour before this one, in case that
+                // hour's keep failed and the one before still held it then.
+                let began = last.max(now_ms - NEXT_HOUR_MS);
                 if !past.contains_key(address) {
-                    from.entry(address.to_owned()).or_insert(last);
+                    from.entry(address.to_owned()).or_insert(began);
                 }
                 if !holds {
                     // One back in the role was away from its own last
@@ -229,9 +241,9 @@ impl Orchestrators {
                     if let Some(&mine) = past.get(address) {
                         away.entry(address.to_owned())
                             .or_default()
-                            .push((mine, last));
+                            .push((mine, began));
                     }
-                    past.insert(was, now_ms - 1);
+                    past.insert(was, (now_ms - 1).min(last + NEXT_HOUR_MS));
                 }
             }
             past.insert(address.to_owned(), now_ms);
@@ -574,8 +586,16 @@ struct Read {
     unread: usize,
     orchestrators: Orchestrators,
     /// Why the reading wasn't kept, where it wasn't: the next then opens
-    /// again what this did, and dates a handoff this hour saw from its own
-    /// hour, so the one before is taken to hold the role an hour longer.
+    /// again what this did, and, should the role have moved now or since,
+    /// can't tell in which hour since the last kept one it moved. It holds
+    /// the one before to the role until `NEXT_HOUR_MS` after the last kept
+    /// hour ran, or its own hour if sooner, and starts a new one from
+    /// `NEXT_HOUR_MS` before its own hour, or the last kept one if later,
+    /// where a returning one's time away ends. A None either said outside
+    /// that closes nothing and is asked again, and one said where the two
+    /// meet counts for either. A move undone before an hour is kept isn't
+    /// seen by the hour that keeps, so the one kept holds the role
+    /// throughout and its Nones close.
     unkept: Option<String>,
 }
 
@@ -668,7 +688,7 @@ fn read(
             orchestrators_away: orchestrators.away.clone(),
         };
         // Said on the card, as a failure to keep costs the next reading
-        // more than its opens: a handoff seen now is seen again then.
+        // its opens again, and one that keeps failing a week of them.
         if let Err(error) = serde_json::to_string(&kept)
             .map_err(std::io::Error::from)
             .and_then(|json| write_whole(kept_at, &json))
@@ -678,8 +698,15 @@ fn read(
                 kept_at.display()
             );
             unkept = Some(format!(
-                "not kept, so until it is a past orchestrator's word may count past its \
-                 handoff: {error}"
+                "not kept, so until it is the next reading opens this one's messages \
+                 again. Should the role have moved, now or since, that reading holds a past \
+                 orchestrator to it only until an hour and five minutes after the last kept \
+                 hour ran, or its own hour if sooner, and a new one from an hour and five \
+                 minutes before its own hour, or the last kept one if later, where a \
+                 returning one's time away ends too. A None said outside those closes \
+                 nothing and is asked again, and one said where they meet counts for either. \
+                 A move undone before an hour is kept isn't seen by the hour that keeps, so \
+                 the orchestrator kept holds the role throughout and its Nones close: {error}"
             ));
         }
     }

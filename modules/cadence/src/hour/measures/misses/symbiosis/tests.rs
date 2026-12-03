@@ -908,6 +908,141 @@ fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
     );
 }
 
+/// A scratch account whose store, in a folder of its own so a test can
+/// shut it, keeps each of `orchestrators` by its last hour, in seconds
+/// before `NOW`: the account, its messages, the store's folder and its
+/// kept file.
+fn kept_in_a_store(
+    orchestrators: &[(&str, i64)],
+) -> (
+    tempfile::TempDir,
+    std::path::PathBuf,
+    std::path::PathBuf,
+    std::path::PathBuf,
+) {
+    let account = tempfile::tempdir().expect("a scratch folder");
+    let messages = account.path().join("messages");
+    let store = account.path().join("store");
+    let kept = store.join("symbiosis.json");
+    std::fs::create_dir_all(&messages).expect("a mesh");
+    std::fs::create_dir_all(&store).expect("a store");
+    let old = Kept {
+        v: VERSION,
+        orchestrators: orchestrators
+            .iter()
+            .map(|&(address, ago)| (address.to_owned(), (NOW - ago) * 1000))
+            .collect(),
+        ..Kept::default()
+    };
+    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    (account, messages, store, kept)
+}
+
+#[test]
+fn a_handoff_kept_by_no_hour_still_ends_the_outgoing_orchestrators_role_an_hour_on() {
+    let (_account, messages, store, kept) = kept_in_a_store(&[("OUT002", 7_200)]);
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    put(&messages, &first, 5_400);
+    // The hour that saw IN0002 take the role can't keep it, so the hour
+    // after reads the store from before the handoff.
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o555)).expect("shut");
+    let handoff = read(&messages, NOW - 3_600, &kept, Some("IN0002")).expect("the handoff");
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o755)).expect("open");
+    // Said once the role had moved, it closes nothing.
+    let late = answer(1_800, "OUT002", "OUT002: None: superseded", &first);
+    put(&messages, &late, 1_800);
+    let hour = read(&messages, NOW, &kept, Some("IN0002")).expect("the hour after");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    assert_eq!(
+        (
+            handoff.unkept.is_some(),
+            found.len(),
+            hour.orchestrators.past.get("OUT002").copied()
+        ),
+        (true, 1, Some((NOW - 7_200) * 1000 + NEXT_HOUR_MS)),
+        "a keep failing at the handoff let the outgoing orchestrator hold the role until the \
+         hour after, so a None it said between closed its finding"
+    );
+}
+
+#[test]
+fn a_none_said_after_an_unkept_hour_the_outgoing_orchestrator_ran_stays_open() {
+    let (_account, messages, store, kept) = kept_in_a_store(&[("OUT003", 7_200)]);
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    put(&messages, &first, 5_400);
+    // OUT003 still holds the role, but its hour can't keep that, so the
+    // store reads as if the role had moved then.
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o555)).expect("shut");
+    let unkept = read(&messages, NOW - 3_600, &kept, Some("OUT003")).expect("its hour");
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o755)).expect("open");
+    let none = answer(1_800, "OUT003", "OUT003: None: superseded", &first);
+    put(&messages, &none, 1_800);
+    let hour = read(&messages, NOW, &kept, Some("IN0003")).expect("the handoff");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    // Its None waits to be said again, rather than a None said once the
+    // role had moved closing in its place; the card says which it may be.
+    assert_eq!(
+        (
+            unkept
+                .unkept
+                .is_some_and(|why| why.contains("closes nothing")),
+            found.len(),
+            hour.orchestrators.past.get("OUT003").copied()
+        ),
+        (true, 1, Some((NOW - 7_200) * 1000 + NEXT_HOUR_MS)),
+        "an unkept hour's handoff took the outgoing orchestrator to hold the role until it, \
+         or the card didn't say its None may close nothing"
+    );
+}
+
+#[test]
+fn a_none_the_incoming_orchestrator_said_before_an_unkept_hour_stays_open() {
+    let (_account, messages, store, kept) = kept_in_a_store(&[("OUT004", 7_200)]);
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    put(&messages, &first, 5_400);
+    // OUT004 still holds the role, but its hour can't keep that.
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o555)).expect("shut");
+    read(&messages, NOW - 3_600, &kept, Some("OUT004")).expect("its hour");
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o755)).expect("open");
+    // Said by IN0004 while OUT004 still held the role, before that hour.
+    let early = answer(4_500, "IN0004", "IN0004: None: superseded", &first);
+    put(&messages, &early, 4_500);
+    let hour = read(&messages, NOW, &kept, Some("IN0004")).expect("the handoff");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    assert_eq!(
+        (found.len(), hour.orchestrators.from.get("IN0004").copied()),
+        (1, Some(NOW * 1000 - NEXT_HOUR_MS)),
+        "after an unkept hour the incoming orchestrator was taken to hold the role from the \
+         last kept one, so a None it said before it held the role closed its finding"
+    );
+}
+
+#[test]
+fn a_none_a_returning_orchestrator_said_before_an_unkept_hour_stays_open() {
+    let (_account, messages, store, kept) =
+        kept_in_a_store(&[("BACK05", 10_800), ("OUT005", 7_200)]);
+    let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
+    put(&messages, &first, 5_400);
+    // OUT005 still holds the role, but its hour can't keep that.
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o555)).expect("shut");
+    read(&messages, NOW - 3_600, &kept, Some("OUT005")).expect("its hour");
+    std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o755)).expect("open");
+    // Said by BACK05 while still away, before that hour.
+    let early = answer(4_500, "BACK05", "BACK05: None: superseded", &first);
+    put(&messages, &early, 4_500);
+    let hour = read(&messages, NOW, &kept, Some("BACK05")).expect("the return");
+    let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
+    assert_eq!(
+        (found.len(), hour.orchestrators.away.get("BACK05").cloned()),
+        (
+            1,
+            Some(vec![((NOW - 10_800) * 1000, NOW * 1000 - NEXT_HOUR_MS)])
+        ),
+        "after an unkept hour a returning orchestrator's time away ended at the last kept \
+         hour, so a None it said while still away closed its finding"
+    );
+}
+
 #[test]
 fn a_none_said_before_its_sender_held_the_role_closes_nothing() {
     let account = tempfile::tempdir().expect("a scratch folder");
@@ -1068,7 +1203,8 @@ fn a_time_away_past_what_is_kept_stays_while_a_none_said_in_it_is_kept() {
         ..Kept::default()
     };
     std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
-    read(&messages, NOW - 3_600, &kept, Some("AWAY01")).expect("the return");
+    // AWAY01 came back an hour after MID003's last hour, past what is kept.
+    read(&messages, NOW - 30 * DAY + 3_600, &kept, Some("AWAY01")).expect("the return");
     let hour = read(&messages, NOW, &kept, Some("AWAY01")).expect("the hour after");
     let found = super::open_findings(&hour.posted, &hour.orchestrators, &hour.known);
     let open: Vec<&str> = found.iter().map(|one| one.posted.id.as_str()).collect();
