@@ -2409,14 +2409,28 @@ ShellRoot {
         const wantLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
         const answeredFrom = agents.answered.length;
         let refusedKept = null;
+        let refusedSaid = null;
+        let failedKept = null;
         if (wantLook !== null) {
+            theLauncher.said = [];
             agents.refuses = "answered already";
             now.answerLook(wantLook, mergeIt);
-            agents.refuses = "";
             refusedKept = now.lookAnswers[wantLook.id] ?? null;
+            refusedSaid = JSON.stringify(theLauncher.said);
+            // One that failed before and is refused now still says it failed.
+            now.lookAnswers = { [wantLook.id]: { label: "Merge It", at: 1, sent: 0,
+                failed: "untaken" } };
+            now.answerLook(wantLook, mergeIt);
+            failedKept = now.lookAnswers[wantLook.id]?.failed ?? null;
+            now.lookAnswers = {};
+            agents.refuses = "";
             now.answerLook(wantLook, mergeIt);
             now.answerLook(wantLook, mergeIt);
         }
+        expect("a refused answer to a room's look says why on the foot",
+            refusedSaid === JSON.stringify([["answered already", ""]]), refusedSaid);
+        expect("a refusal leaves an earlier failure as it stood", failedKept === "untaken",
+            failedKept);
         const wantAnswers = agents.answered.slice(answeredFrom)
             .map(one => [one.address, one.want, one.fields.want, one.fields.value]);
         expect("a room's look answers its own want once, a refusal keeping nothing",
