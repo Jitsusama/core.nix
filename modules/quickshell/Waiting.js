@@ -338,16 +338,20 @@ function asksJoel(presence, by) {
     return true;
 }
 
-// Whether Joel can reach a session from here, as Sessions.qml's `running` and `parked` list
-// one: it runs on this machine, or its node gives words that join it in a window here, as a
-// held one's on a cloud room has (Sessions.qml's joinElsewhere). One on a room with no holder
-// has none, nor one whose machine is out of reach (PiSource.js), so a press on its want went
-// nowhere (Joel, 2026-12-02 18:53: "we can't have things waiting on me that i can't interact
-// with"): it waits on nobody here, his steward hearing it on the mesh, and comes back the
-// moment its node gives words again.
-function joinable(session) {
+// Whether Joel can act on a session's want from here, as Sessions.qml's `running` and
+// `parked` list one, `answers` what the agents daemon serves of it: it runs on this machine;
+// it has a window or kitty here; its node gives words that join it in a window here, as a held
+// one's on a cloud room has (Sessions.qml's joinElsewhere); or the daemon serves answers For
+// You gives through the node (Now.qml's answerRow). One on a room with no holder and nothing to
+// answer has none of these, nor one whose machine is out of reach (PiSource.js), so a press
+// on its want went nowhere (Joel, 2026-12-02 18:53: "we can't have things waiting on me that i
+// can't interact with"): it waits on nobody here, his steward hearing it on the mesh, and
+// comes back the moment it has one again.
+function reachable(session, answers) {
     const words = session?.attach;
-    return session?.here !== false || (Array.isArray(words) ? words.length > 0 : !!words);
+    return session?.here !== false || !!session?.window || !!session?.kitty
+        || (Array.isArray(words) ? words.length > 0 : !!words)
+        || (answers !== null && answers !== undefined);
 }
 
 // Where dealing with an item takes Joel, from what the shell knows
