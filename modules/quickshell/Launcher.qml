@@ -12405,20 +12405,19 @@ Scope {
         openLaps.parts[name] = (openLaps.parts[name] ?? 0) + took;
         openLaps.at += took;
     }
-    // The named work run between the opening's own work and its ask being
-    // done, as `{ name: ms }` from when that work was done, or null outside
-    // it: a chord opening a place whole steps into it there, and three
-    // such openings spent 109 to 128 ms settling for 13 to 17 working,
-    // with nothing saying in what (Joel's journal, 2026-12-02, 18:50).
+    // The named work run from the opening's own work being done until its
+    // line is said, as `{ name, from, to }` spans, or null outside it: a
+    // chord opening a place whole steps into it there, and three such
+    // openings spent 109 to 128 ms settling for 13 to 17 working, with
+    // nothing saying in what (Joel's journal, 2026-12-02, 18:50). Its line
+    // cuts them to the settling, so work still running as the ask is done
+    // is said for its part in it (Presented.settlingParts).
     property var openSettling: null
     property real openSettlingFrom: -1
     function settlingSpan(name, from) {
-        if (openSettling === null || openAsked < 0 || openSettled >= 0)
+        if (openSettling === null || openAsked < 0)
             return;
-        const now = KeyTimes.now();
-        const took = now - Math.max(from, openSettlingFrom);
-        if (took > 0)
-            openSettling[name] = (openSettling[name] ?? 0) + took;
+        openSettling.push({ name, from, to: KeyTimes.now() });
     }
     // When the ask that opened it was done, every binding the opening
     // changed made again with it, and when the frame that draws it began:
@@ -14046,7 +14045,7 @@ Scope {
     function openWorkDone() {
         openWorkedClocks = feltClocks();
         openWorked = KeyTimes.now() - openAsked;
-        openSettling = {};
+        openSettling = [];
         openSettlingFrom = KeyTimes.now();
     }
     // Told when its frame was heard swapped (`swappedAt`), or timed as
@@ -14077,10 +14076,10 @@ Scope {
         const heard = Math.round(chordHeardAfter);
         chordAt = -1;
         const parts = partsSaid(openParts);
-        // What its settling spent, by name, where any of it was named.
-        const settlingSaid = Presented.settlingParts(openSettling);
-        openSettling = null;
         const settled = openSettled < 0 ? asked + openWorked : openSettled;
+        // What its settling spent, by name, where any of it was named.
+        const settlingSaid = Presented.settlingParts(openSettling, openSettlingFrom, settled);
+        openSettling = null;
         const begun = openBegun < 0 ? drawn : openBegun;
         // A whole opening's first frame is the one it's told of here, as
         // it's swapped, so it's split as a kept one's is in openShown, but
