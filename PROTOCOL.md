@@ -780,7 +780,12 @@ Three seams shape a link:
   it, as does a quest it began. A message of its is kept only when it
   names as its sender a session it holds a presence for now, by an
   address that presence lists or by its id, and no session living or
-  parked here or through another link answers to that name, and never when it
+  parked here or through another link answers to that name. When one is
+  refused for that name, each session there kept without it is told,
+  once for each such name while the link stands: a finding from
+  `mycelium@<machine>` to the address it is still heard by, naming the
+  message but not who sent it, which a message doesn't say, so its
+  sender can say it again as itself. A message is never kept when it
   steers this machine's sessions: a hold, a pivot, the end of a hold,
   or anything to the machine-wide group or answering what was. Nor is
   one kept unless its `intent` is one of the mesh's five, exactly, and
