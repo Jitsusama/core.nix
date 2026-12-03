@@ -444,6 +444,9 @@ declaration its help is, so the two can't differ.
 - **A word cut short before the cursor is read** as it will be when the
   line is entered, since a person typed it, wherever the script runs:
   `omni so <Tab>` offers what `omni solum <Tab>` does.
+- **The leaf prints a script and no record.** Asked for a machine's form,
+  as `omni completion zsh --json`, it's refused with 64, as a group typed
+  bare is, so a program that reads a record never takes a script for one.
 
 Before, omni had none, and `omni completion` was refused. After:
 

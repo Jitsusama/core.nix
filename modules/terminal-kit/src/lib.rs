@@ -287,9 +287,10 @@ pub fn run_question(
     if context.shared.version {
         return printed(format!("{} {version}\n", help.name));
     }
+    let machine = context.shared.format != Format::Text;
     let script = walked
         .as_ref()
-        .and_then(|walked| completing::script(help, walked));
+        .and_then(|walked| completing::script(help, walked, machine));
     match script {
         Some(Ok(script)) => return printed(script),
         Some(Err(failure)) => return failed(&context, environment, &failure),

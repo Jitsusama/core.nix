@@ -87,23 +87,53 @@ fn said(mut lines: String, offer: &Offer) -> String {
     lines
 }
 
-/// The script, where the words walked ask the leaf for it, or why not.
+/// The names the deepest level the words reached took, which the walk
+/// counted: the last of the words before `--` that are no option nor
+/// its value, and every word past it.
+fn names_taken<'a>(root: &Help, walked: &'a Walked<'_>) -> Vec<&'a str> {
+    let mut words = walked.words.iter().map(String::as_str);
+    let mut names = Vec::new();
+    let mut value_next = false;
+    for word in words.by_ref().take_while(|word| *word != "--") {
+        if value_next {
+            value_next = false;
+        } else if word.starts_with('-') && word.len() > 1 {
+            value_next = !word.contains('=') && tree::takes_value(root, word);
+        } else {
+            names.push(word);
+        }
+    }
+    let mut names = names.split_off(names.len().saturating_sub(walked.filled));
+    names.extend(words);
+    names
+}
+
+/// The script, where the words walked ask the leaf for it, or why not:
+/// `machine` is whether a record was asked for, which a script isn't.
 /// None where they ask something else.
-pub(crate) fn script(root: &Help, walked: &Walked<'_>) -> Option<Result<String, Failure>> {
+pub(crate) fn script(
+    root: &Help,
+    walked: &Walked<'_>,
+    machine: bool,
+) -> Option<Result<String, Failure>> {
     let [_, asked] = walked.chain.as_slice() else {
         return None;
     };
     if root.tab != Tab::Answered || asked.name != LEAF {
         return None;
     }
-    let shells: Vec<&str> = walked
-        .words
-        .iter()
-        .map(String::as_str)
-        .filter(|word| !word.starts_with('-') && *word != LEAF)
-        .collect();
+    // The shell is the name the leaf took, wherever else its own word
+    // or an option's value stands on the line.
+    let shells = names_taken(root, walked);
     let name = &root.name;
     let refused = match shells.as_slice() {
+        // A reader of a record that met a script would take it for one,
+        // so it's refused, as a group typed bare is (lib.rs).
+        ["zsh"] if machine => Failure::new(
+            Exit::Usage,
+            format!("{name} {LEAF} prints a script and no record"),
+        )
+        .because("a shell reads it, so it has no form but its own"),
         ["zsh"] => return Some(Ok(ZSH.replace("NAME", name))),
         [] => Failure::new(
             Exit::Usage,
@@ -584,7 +614,7 @@ mod tests {
         // (tests/relays-tab.zsh).
         let help = thing();
         let walked = tree::walk(&help, &typed("completion zsh")).expect("it walks");
-        let written = script(&help, &walked).expect("the leaf was asked");
+        let written = script(&help, &walked, false).expect("the leaf was asked");
         let written = written.expect("zsh is written for");
         assert!(written.starts_with("#compdef thing\n"), "{written}");
         assert!(written.contains("thing __complete -- "), "{written}");
@@ -600,17 +630,32 @@ mod tests {
                 "thing completion is written for zsh alone",
             ),
             ("completion", "thing completion takes the shell it's for"),
+            // A shell spelt as the leaf is, is still a shell given.
+            (
+                "completion completion",
+                "thing completion is written for zsh alone",
+            ),
+            (
+                "completion zsh -- bash",
+                "thing completion is written for zsh alone",
+            ),
         ] {
             let walked = tree::walk(&help, &typed(line)).expect("it walks");
-            let refused = script(&help, &walked).expect("the leaf was asked");
+            let refused = script(&help, &walked, false).expect("the leaf was asked");
             let failure = refused.expect_err("only zsh is written for");
             assert_eq!(failure.exit, Exit::Usage, "{line}");
             assert_eq!(failure.what, what, "{line}");
             assert_eq!(failure.then.as_deref(), Some("thing completion zsh"));
         }
+        // An option's value is no shell, and a shell past `--` is one.
+        for line in ["--tone warm completion zsh", "completion -- zsh"] {
+            let walked = tree::walk(&help, &typed(line)).expect("it walks");
+            let written = script(&help, &walked, false).expect("the leaf was asked");
+            assert!(written.is_ok(), "{line} was refused: {written:?}");
+        }
         let walked = tree::walk(&help, &typed("rows list")).expect("it walks");
         assert_eq!(
-            script(&help, &walked),
+            script(&help, &walked, false),
             None,
             "a line that doesn't reach the leaf was answered as asking for its script"
         );
@@ -627,6 +672,32 @@ mod tests {
         crate::run(help, "1.0", &environment, typed(line), |_| {
             panic!("{line} started the command")
         })
+    }
+
+    #[test]
+    fn the_script_is_refused_a_program_that_asks_for_a_record() {
+        for line in ["completion zsh --json", "completion zsh --format jsonl"] {
+            let ending = ran(line);
+            assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stdout);
+            assert!(
+                !ending.stdout.contains("#compdef"),
+                "{line} answered a record's reader with a script"
+            );
+            assert!(
+                ending
+                    .stderr
+                    .contains("thing completion prints a script and no record"),
+                "{line}: {}",
+                ending.stderr
+            );
+        }
+        // Which shell it's for is said first, since no form mends that.
+        let ending = ran("completion bash --json");
+        assert!(
+            ending.stderr.contains("is written for zsh alone"),
+            "{}",
+            ending.stderr
+        );
     }
 
     #[test]
