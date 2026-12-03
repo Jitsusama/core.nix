@@ -84,20 +84,15 @@ const NAMED: usize = 10;
 /// Whether `quest` is a quest's id as the harness mints it, bare (`F0BKO3`)
 /// or whole (`QEST-20261115-F0BKO3`), so it names a folder and nothing more.
 pub fn plain_quest(quest: &str) -> bool {
-    let short = |id: &str| {
-        id.len() == 6
-            && id
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
+    let (date, id) = match quest.split('-').collect::<Vec<_>>().as_slice() {
+        [id] => ("00000000", *id),
+        ["QEST", date, id] => (*date, *id),
+        _ => return false,
     };
-    let parts: Vec<&str> = quest.split('-').collect();
-    match parts.as_slice() {
-        [id] => short(id),
-        ["QEST", date, id] => {
-            date.len() == 8 && date.bytes().all(|byte| byte.is_ascii_digit()) && short(id)
-        }
-        _ => false,
-    }
+    date.len() == 8
+        && date.bytes().all(|byte| byte.is_ascii_digit())
+        && id.len() == 6
+        && id.bytes().all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
 }
 
 /// Where each quest's scratch lies within the cache, on either machine.
