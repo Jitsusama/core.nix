@@ -4978,7 +4978,7 @@ mod tests {
 
     /// A round at `h` where vm-a fails both runs, its revert won't apply,
     /// and main moves meanwhile to `n`, where vm-a exits `at_newest`.
-    fn conflicting_revert(name: &str, at_newest: i32) -> (State, Stand) {
+    fn conflicting_revert(name: &str, at_newest: i32) -> (Scratch, Stand) {
         let state = state(name);
         let world = Stand {
             head: "h".into(),
