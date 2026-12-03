@@ -112,8 +112,8 @@ struct Options {
 }
 
 /// What it says it is, does and ends with, as `--help` shows it. Its
-/// tests' `--sysfs PATH` and `--debugfs PATH`, where those are, go
-/// unnamed.
+/// tests' `--sysfs PATH` and `--debugfs PATH` are named with the rest,
+/// since the kit refuses an option no help declares.
 fn help() -> Help {
     Help::new("loopback-holders", "says who has a camera open, in a file")
         .example(
@@ -132,6 +132,8 @@ fn help() -> Help {
             "leaves out this system service's or scope's processes",
         )
         .option("--usb", "SOURCE is a USB camera's node")
+        .option("--sysfs PATH", "where sysfs is; /sys")
+        .option("--debugfs PATH", "where debugfs is; /sys/kernel/debug")
         .option(
             "--forget",
             "with --usb, removes what says the node, and ends",

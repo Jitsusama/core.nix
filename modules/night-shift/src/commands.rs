@@ -42,6 +42,7 @@ fn run() -> Help {
         .option("--stop-io PCT", "starts under and stops past its io")
         .option("--rests HOURS", "does nothing this long after; 12")
         .option("--wait-at-most SECONDS", "waits this long for the turn")
+        .option("--runs-at-most SECONDS", "stops a job that ran this long")
         .option("--every SECONDS", "how often it looks; 5")
         .option("--grace SECONDS", "how long a stop waits; 60")
         .option("--memory-high SIZE", "the job's memory.high")

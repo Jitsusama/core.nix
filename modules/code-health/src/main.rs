@@ -151,6 +151,8 @@ fn help() -> Help {
         "--target NAME/MEASURE=FIGURE",
         "the most a measure should be, for the hour's file",
     )
+    .option("--set-on NAME/MEASURE=DAY", "the day a target was set")
+    .option("--note NAME/MEASURE=WORDS", "why a target is what it is")
     .option(
         "--owner NAME[/MEASURE|:FOLDER]=OWNER",
         "who owns a repository, one measure of it, or a folder",
