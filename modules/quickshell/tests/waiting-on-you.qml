@@ -309,6 +309,15 @@ QtObject {
             Waiting.asksJoel(presence("M4RL61", "blocked", { orchestratedBy: "WCJQSG" }), by),
             true);
         expect("no want is none", Waiting.asksJoel({ wants: null }, by), false);
+        // A session elsewhere is his to answer only where he can join it from here.
+        expect("a session here, or one elsewhere its node gives words to join, he can reach",
+            [{}, { here: true }, { here: false, attach: ["mycelium", "attach", "f9e176d4"] },
+                { here: false, attach: "mycelium attach r-far" }].map(Waiting.joinable),
+            [true, true, true, true]);
+        expect("one elsewhere with no words to join it he can't",
+            [{ here: false, attach: null }, { here: false, attach: [] }, { here: false },
+                { here: false, attach: "" }].map(Waiting.joinable),
+            [false, false, false, false]);
 
         // Sessions asking at once are in one order however they're listed,
         // by address: those elsewhere are listed last-changed first, so a

@@ -207,6 +207,12 @@ ShellRoot {
                 && Sessions.asks(find("NOWIN6"))
                 && !Sessions.wanting.some(session => session.address === "NOWIN6"),
             JSON.stringify([Sessions.putOff, Sessions.wanting.map(session => session.address)]));
+        // One he can't join from here waits on nobody here, though it asks: a press on it went
+        // nowhere (Waiting.js's joinable).
+        expect("a want from a session Joel can't join leaves what waits on him",
+            Sessions.asks(find("OUTRCH"))
+                && !Sessions.wanting.some(session => session.address === "OUTRCH"),
+            JSON.stringify(Sessions.wanting.map(session => session.address)));
         expect("Put It Off can name the ask the daemon knows, whatever the address's case",
             Sessions.wantKnown("nowin6") === "NOWIN6 question@now"
                 && Sessions.wantKnown("NOBODY") === "",
@@ -3534,7 +3540,9 @@ ShellRoot {
             // named for it.
             far("r-far", "FARAWY", "busy", now, "mycelium attach r-far", "running",
                 { orchestratedBy: "FARLED" }),
-            far("r-out", "OUTRCH", "unreachable", now, null, "running"),
+            // Out of reach, so with no words to join it, asking Joel for a yes.
+            far("r-out", "OUTRCH", "unreachable", now, null, "running",
+                { wants: { kind: "approval", said: "Push it?", since: now } }),
             // Last heard of before this boot, so the node says nothing of
             // how it stands.
             far("r-old", "OLDONE", "busy", "2000-01-01T00:00:00Z", "mycelium attach r-old")
