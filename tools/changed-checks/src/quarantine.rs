@@ -1,7 +1,7 @@
 //! The tests the net holds in quarantine, as origin's main lists them.
 //!
 //! A test that failed and then passed on the same input goes on the net's
-//! quarantine list (`tools/merge-net/quarantine.json`), with its reason and
+//! quarantine list (`tools/merge-net/quarantine/<test>.json`), with its reason and
 //! the PR that owns it. Such a test still runs before a merge, but its
 //! failure says nothing about the change, so it blocks nothing. The list is
 //! read from origin's main rather than the working tree, so a branch can't

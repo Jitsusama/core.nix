@@ -1,0 +1,18 @@
+[
+  {
+    "at": 1795807227,
+    "commit": "6b5965d226c94714ce829f96c8cbbb888352072d",
+    "due": "2026-12-15",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 6 of 46 net runs from 20 Nov to 30 Nov, and has passed 6 in a row since 27 Nov 19:28 UTC. It comes off once 38 net runs in a row from 30 Nov 02:00 EST exit 0, the earlier streak not counted, by exit code: at 6 in 46, that many pass by luck under 1 time in 200. At the net's pace of under three a day that takes until about 14 Dec. The rate is the whole check's exit codes, which may be above the listed subtests' own, so the count may be too short for them; that, and five such bars together coming off by luck about 1 time in 20, is why a fix naming the cause is the better way off, and starts the count at its merge. The first red after the count starts, in the net or in the train's candidates, starts it again as its second try, and its owner then moves the due and says why before this one passes. A red in the second try keeps it on until a fix names the cause, with a due three days on for naming it, and the fix's merge starts both tries again. So each try passes by luck under 1 time in 200, and the entry under 1 in 100. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
+    "owner_pr": 7133,
+    "owner_session": "80ECO2",
+    "reason": "failed, then passed, at 6b5965d226c9",
+    "subtests": [
+      "test_a_held_port_yields_the_other",
+      "test_a_pin_is_kept_through_a_restart_and_a_stop",
+      "test_a_pin_no_flow_gets_through_lets_go",
+      "test_the_vpns_next_socket_goes_the_quick_way"
+    ],
+    "test": "vm-the-vpn-takes-the-quick-way"
+  }
+]

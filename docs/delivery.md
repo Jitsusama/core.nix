@@ -91,7 +91,7 @@ filled them was runs that told nobody anything new.
   `run-subtests --there`, and the net runs the rest after the merge.
 - A test failing on main fails on every branch. Before reading a failure
   as the change's own, look for it in the net's results and in
-  [`quarantine.json`][3], and never run it again to see main's failure
+  [quarantine list][3], and never run it again to see main's failure
   twice: on 2026-11-05 two tests failing on main failed in 43 runs, about
   18 hours of runs end to end, across 13 trees.
 - A run isn't sent twice for one commit. A pass is kept and answered
@@ -174,7 +174,7 @@ the measurement that shows it. A rule that no longer holds a number goes.
 
 [1]: testing.md
 [2]: ../tools/merge-net/must-run.txt
-[3]: ../tools/merge-net/quarantine.json
+[3]: ../tools/merge-net/quarantine/
 [4]: ../modules/cargo/dependencies.nix
 [5]: ../modules/cadence/home.nix
 [6]: ../tools/merge-net/lock-after.txt

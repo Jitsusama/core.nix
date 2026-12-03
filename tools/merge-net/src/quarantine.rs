@@ -158,9 +158,8 @@ pub fn date(at: u64) -> String {
 pub use quarantine_list::{FOLDER, Kept, holds_list, kept_at, test_of};
 
 /// The list as `commit` holds it, read with `git`, from wherever it's kept
-/// there ([`quarantine_list::read`]). A reader built before the folder reads
-/// the one file alone, which is why it stays on main until every reader
-/// is this one.
+/// there ([`quarantine_list::read`]): the folder, or at a commit from before
+/// the entries moved there, the one file it was.
 ///
 /// # Errors
 ///
