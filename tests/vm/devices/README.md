@@ -17,6 +17,7 @@ test's opening comment says what stands in for the device a VM lacks.
 | `usb-wake.nix`, `-vm-test.py`            | the USB 2 and 1.1 root hubs allowed to wake it, not USB 3's |
 | `ir-camera.nix`, `-vm-test.py`           | a stand-in IR camera relayed only to the programs reading   |
 | `loopback-holders.nix`, `-vm-test.py`    | which programs hold a loopback camera open                  |
+| `loopback-rate.nix`, `-vm-test.py`       | PipeWire taking a loopback after Chromium asked its rate    |
 | `mx-brio-at-switch.nix`, `-vm-test.py`   | a switch taking hold of an MX Brio already plugged in       |
 | `relay-waits.nix`, `-vm-test.py`         | the cameras' relay waiting 90 s for a frame, 10 s for more  |
 

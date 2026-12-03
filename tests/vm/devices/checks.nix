@@ -24,6 +24,9 @@ onLinux {
   vm-loopback-says-who-holds-it = import ./loopback-holders.nix {
     inherit self pkgs;
   };
+  # Whether PipeWire takes a loopback camera a Chromium app has asked a rate
+  # of shows only with the loopback's driver and an account's PipeWire there.
+  vm-a-loopback-keeps-its-rate-for-pipewire = import ./loopback-rate.nix { inherit self pkgs; };
   # Whether a switch takes hold of an MX Brio already plugged in shows only
   # with udev, logind's seat and systemd's devices there.
   vm-a-switch-takes-a-plugged-in-brio = import ./mx-brio-at-switch.nix {
