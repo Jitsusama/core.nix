@@ -589,6 +589,11 @@ pub struct Sprouted {
     /// named this machine, so a rule beginning it where other machines
     /// have its repository may set it free ([`freed_as_declared`]).
     pub kept_here: bool,
+    /// Where within its checkout it was asked to begin, empty at the
+    /// checkout's top, where a rule moved it out of that checkout
+    /// ([`prefers_as_declared`]), so its asker is told where in a tree
+    /// of its own its session is told to work.
+    pub cut: Option<PathBuf>,
 }
 
 /// What a sprout's seed leaves out, kept to be said once its start has
@@ -1232,6 +1237,7 @@ pub fn start(
             reasons: left_out,
         },
         kept_here: false,
+        cut: None,
     }
 }
 
@@ -1893,6 +1899,84 @@ pub(crate) mod tests {
         assert!(
             told.ends_with("Cut a tree of your own and push each commit."),
             "and what the rule tells it, last: {told}"
+        );
+    }
+
+    /// A disk holding `~/repo/trees` and its trunk's tree, a checkout.
+    fn holding_the_trunk() -> Held {
+        Held::of(
+            &["/home/kestrel/repo/trees", "/home/kestrel/repo/trees/trunk"],
+            &["/home/kestrel/repo/trees/trunk"],
+        )
+    }
+
+    #[test]
+    fn work_moved_out_of_a_zone_of_its_checkout_is_told_to_work_in_that_zone() {
+        let start = rather(
+            placed_in("repo/trees/trunk/areas/rows"),
+            "tidy",
+            false,
+            &shared(),
+            &holding_the_trunk(),
+        );
+        assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
+        let told = first_text(&start);
+        assert!(
+            told.ends_with(
+                "Cut a tree of your own and push each commit. Within the tree you work \
+                 in, work in areas/rows, where you were asked to begin within the \
+                 checkout at ~/repo/trees/trunk. Tell the person in your first line \
+                 which tree and zone you work in, or why you work in none."
+            ),
+            "after the rule's words, it is told the zone and to say where it works: {told}"
+        );
+        let from_no_checkout = rather(
+            placed_in("repo/trees/trunk/areas/rows"),
+            "tidy",
+            false,
+            &shared(),
+            &holding_trees(),
+        );
+        let told = first_text(&from_no_checkout);
+        assert!(
+            !told.contains("Within the tree"),
+            "work from no checkout is told no zone: {told}"
+        );
+    }
+
+    #[test]
+    fn a_sprout_moved_out_of_its_checkout_says_where_in_it_its_session_works() {
+        let asked = Sprout {
+            words: vec!["tidy".to_owned()],
+            folder: None,
+            from: None,
+            on: None,
+            needs: Vec::new(),
+            cwd: None,
+        };
+        let mut sprouted = start(
+            None,
+            Some(PathBuf::from("repo/trees/trunk")),
+            &Seed::of(&asked.words),
+            (None, None),
+            "sprout-1",
+        );
+        let moved = as_declared(
+            &mut sprouted,
+            &asked,
+            Path::new("/home/kestrel"),
+            (&[], &shared()),
+            &holding_the_trunk(),
+        );
+        assert_eq!(sprouted.cut, Some(PathBuf::new()), "its checkout's top");
+        assert!(
+            moved.is_some_and(|moved| moved.contains("rather than ~/repo/trees/trunk")),
+            "the move is logged as any is"
+        );
+        let told = first_text(&sprouted.start);
+        assert!(
+            told.contains("Within the tree you work in, work at its top, where you were asked"),
+            "its session works at the tree's top: {told}"
         );
     }
 
