@@ -153,8 +153,9 @@ fn open_into(from: &Path, to: &Path, identities: &[PathBuf]) -> Result<u64, Stri
 }
 
 /// Wait on the plugins age started and left unwaited, so a run sealing a
-/// thousand logs leaves no thousand ended processes behind. This program
-/// starts no other children.
+/// thousand logs leaves no thousand ended processes behind. The one other
+/// child a run starts, the call program a copy's pace asks, runs only
+/// while a copy goes up, never while one is sealed (pace.rs).
 fn reap_plugins() {
     loop {
         // SAFETY: waitpid writes nothing through a null status pointer.

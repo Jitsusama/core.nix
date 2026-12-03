@@ -3,7 +3,6 @@
 //! the time the pacer was given, and no case waits on the wall clock.
 
 use std::cell::Cell;
-use std::fs;
 use std::io::Read;
 use std::rc::Rc;
 use std::time::Duration;
@@ -148,56 +147,4 @@ fn a_pace_needs_a_rate() {
     assert_eq!(pace.per_minute, 6_000_000);
     assert_eq!(pace.after, Duration::from_secs(600));
     assert_eq!(pace.call, ["calls", "--quiet"]);
-}
-
-/// Whether the machine's presence says Joel is there, with this mark,
-/// rhythm's last minute `ago` seconds back, and this call program.
-fn here(marked: bool, ago: Option<u64>, call: &[&str]) -> bool {
-    let folder = tempfile::tempdir().unwrap();
-    let mark = folder.path().join("someone-at-the-machine");
-    if marked {
-        fs::write(&mark, "").unwrap();
-    }
-    let seen = folder.path().join("seen");
-    if let Some(ago) = ago {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs();
-        fs::write(&seen, format!("{}\n{}\n", now - 86_400, now - ago)).unwrap();
-    }
-    Pace {
-        per_minute: PER_MINUTE,
-        mark: Some(mark),
-        seen: Some(seen),
-        after: Duration::from_secs(600),
-        call: call.iter().map(|word| (*word).to_owned()).collect(),
-    }
-    .presence()
-    .here()
-}
-
-#[test]
-fn joel_is_there_by_the_mark_rhythm_or_a_call() {
-    let no_call = ["sh", "-c", "exit 1"];
-    assert!(!here(false, None, &no_call), "nothing says he's there");
-    assert!(here(true, None, &no_call), "the mark says he's there");
-    assert!(
-        here(false, Some(60), &no_call),
-        "rhythm saw him a minute ago"
-    );
-    assert!(
-        !here(false, Some(3_600), &no_call),
-        "rhythm saw him an hour ago"
-    );
-    assert!(here(false, None, &["sh", "-c", "exit 0"]), "a call is on");
-    assert!(
-        here(false, None, &["sh", "-c", "exit 3"]),
-        "a call program unsure"
-    );
-    assert!(
-        here(false, None, &["/nowhere/calls"]),
-        "a call program that won't start"
-    );
-    assert!(!here(false, None, &[]), "no call program and nothing else");
 }

@@ -14,6 +14,10 @@
 //! answers anything else or doesn't answer within `CALL_ANSWERS_WITHIN`
 //! counts as a call, so a probe that can't tell keeps the line his.
 //!
+//! The call program is the one child the backup starts but age's plugins,
+//! and it is asked only while a copy goes up, never while one is sealed,
+//! so sealing's reaping of every child (seal.rs) never takes it unasked.
+//!
 //! The pacer asks whether he's there at most once a `ASKED_EVERY`, and the
 //! call program at most once a `CALL_ASKED_EVERY`, since running a program
 //! for each read would cost more than the answer is worth. Time and the
@@ -142,6 +146,8 @@ impl AtTheMachine {
             .pace
             .seen
             .as_ref()
+            // rhythm's minutes unread, gone or not kept on this machine,
+            // say nothing of him, and the mark and the calls still do.
             .and_then(|seen| fs::read_to_string(seen).ok())
             .and_then(|text| {
                 text.lines()
@@ -178,7 +184,7 @@ fn call_on(call: &[String]) -> bool {
         match child.try_wait() {
             Ok(Some(status)) => return status.code() != Some(1),
             Ok(None) if asked.elapsed() < CALL_ANSWERS_WITHIN => {
-                thread::sleep(CALL_LOOKED_AT_EVERY)
+                thread::sleep(CALL_LOOKED_AT_EVERY);
             }
             _ => {
                 // A call program that hangs is stopped and counts as a call;
