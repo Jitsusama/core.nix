@@ -238,6 +238,13 @@ QtObject {
                 "QEST-20261011-2HN63P": null });
         expect("nothing is known before the node answers",
             Waiting.owners(null, ["QEST-20261025-M4RL61"]), {});
+        expect("a short id is found under the long key it ends, and one held nowhere is unknown",
+            Waiting.owners(index, ["M4RL61", "TESTQA"]),
+            { M4RL61: { status: "active", title: "Hardware" } });
+        expect("a wait file named by six capitals the index doesn't hold keeps its items",
+            ids(Waiting.sorted(served({ "/w/TESTQA.json": { quest: "TESTQA",
+                items: [{ id: "kept", title: "Kept", ready: true }] } }),
+                Waiting.owners(index, ["TESTQA"]), unsaid, unfound).now), ["kept"]);
         expect("each open quest's title, by its id, and none before the node answers",
             [Waiting.titles(Object.assign({ "look:x": { title: "Not a quest" } }, index)),
                 Waiting.titles(null)],

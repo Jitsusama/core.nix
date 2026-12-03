@@ -102,18 +102,32 @@ function verdictsOf(held) {
 }
 
 // Each quest `named` that the index holds, by id, as its status and
-// title; null for one it doesn't, since it holds only the quests still
-// open, so one gone from it has ended. Before the node has answered,
-// `index` is null, and nothing is known of any.
+// title; null for a long id it doesn't, since it holds only the quests
+// still open, so one gone from it has ended. A short id is found under
+// its own key or a long key it ends, and one found under neither is left
+// unknown, never ended: six capitals also name a session's address, which
+// a wait file may be named by, and an index keyed long may not yet hold a
+// quest minted bare. Before the node has answered, `index` is null, and
+// nothing is known of any.
 function owners(index, named) {
     const known = {};
     if (index === null || index === undefined) {
         return known;
     }
+    const keys = Object.keys(index);
     for (const quest of named) {
-        const record = index[QUEST_KEY + quest];
-        known[quest] = record ? { status: String(record.status ?? ""),
-            title: String(record.title ?? "") } : null;
+        const short = !quest.startsWith("QEST-");
+        const key = short
+            ? keys.find(one => one === QUEST_KEY + quest
+                || (one.startsWith(QUEST_KEY) && one.endsWith(`-${quest}`)))
+            : QUEST_KEY + quest;
+        const record = key === undefined ? undefined : index[key];
+        if (record) {
+            known[quest] = { status: String(record.status ?? ""),
+                title: String(record.title ?? "") };
+        } else if (!short) {
+            known[quest] = null;
+        }
     }
     return known;
 }
