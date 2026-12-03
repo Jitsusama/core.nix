@@ -27,6 +27,8 @@ rustPlatform.buildRustPackage rec {
       ./tests/rows.json
       # eero run as the console runs it, for the marks it's given.
       ./tests/console.rs
+      # eero asked what Tab offers where a name goes, over a record.
+      ./tests/tab.rs
       ../daemon-serve/Cargo.toml
       ../daemon-serve/src
       ../ready-rows/Cargo.toml
