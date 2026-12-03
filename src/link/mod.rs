@@ -4349,11 +4349,11 @@ fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Opti
         groups: vec![group],
         intent: Some(Intent::Finding),
         text: format!(
-            "Your words {id}, signed {from}, went no further than {other}: a session on \
-             another machine answers to {from}, so {here} takes nothing signed with it from \
-             {other}. You are still heard as {to}. Nothing you sign {from} reaches anyone \
-             until you sign as {to}, so say what you meant again that way, or tell whoever \
-             waits on you that you can't answer."
+            "Your words {id} were signed as {from}, which a session on another machine \
+             answers to, so {here} took them no further than {other}. You are still heard \
+             as {to}. Nothing you sign {from} reaches anyone until you sign as {to}: say \
+             what you meant again that way, or tell whoever waits on you that you can't \
+             answer."
         ),
         // Not as an answer: the words refused may ask something, which
         // stays unanswered.
@@ -10886,7 +10886,12 @@ mod tests {
         let told = refusal_told("skiff", "tern", "m1", "QUEST1", "C0FFEE12").expect("told");
         assert_eq!(mesh::target_for(&told.groups[0]), "@C0FFEE12");
         assert_eq!((told.intent, told.re), (Some(Intent::Finding), None));
-        assert!(told.text.contains("m1") && told.text.contains("as C0FFEE12"));
+        assert!(told.text.contains("m1") && told.text.contains("heard as C0FFEE12"));
+        assert!(
+            told.text
+                .contains("signed as QUEST1, which a session on another machine answers to"),
+            "in the words a lane's harness yields on"
+        );
     }
 
     #[test]
