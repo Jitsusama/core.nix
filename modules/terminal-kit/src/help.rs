@@ -33,6 +33,16 @@ pub enum Bare {
     Helps,
 }
 
+/// Whether a command answers Tab (`Help::completes`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    /// Its shell offers nothing of the command's own.
+    Unanswered,
+    /// Its `completion` leaf prints the script a shell reads, and the
+    /// script asks it what to offer.
+    Answered,
+}
+
 /// A command's help, as it declares it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Help {
@@ -87,10 +97,8 @@ pub struct Help {
     /// (`Walked::shown`): the options every command takes are listed in
     /// that command's own help, and a level's names where they are.
     pub whole: Option<String>,
-    /// Whether it answers Tab: its `completion` leaf prints the script a
-    /// shell reads, and the script asks it what to offer
-    /// (`Help::completes`).
-    pub completes: bool,
+    /// Whether it answers Tab.
+    pub tab: Tab,
 }
 
 /// The widest a name's column grows before a long name's words go on the
@@ -143,7 +151,7 @@ impl Help {
             heading: None,
             usage: None,
             whole: None,
-            completes: false,
+            tab: Tab::Unanswered,
         }
     }
 
@@ -158,7 +166,7 @@ impl Help {
         let leaf = crate::completing::leaf(&self.name);
         self.subs.retain(|sub| sub.name != leaf.name);
         self.subs.push(leaf);
-        self.completes = true;
+        self.tab = Tab::Answered;
         self
     }
 

@@ -12,7 +12,7 @@
 //! holding a secret's name is as safe to complete as to leave alone.
 
 use crate::failure::{Exit, Failure};
-use crate::help::{Entry, Help};
+use crate::help::{Entry, Help, Tab};
 use crate::tree::{self, Cuts, Walked};
 
 /// The word the script asks with, which no help lists.
@@ -52,7 +52,7 @@ pub(crate) fn leaf(command: &str) -> Help {
 /// on a line. None where the command doesn't complete or wasn't asked.
 pub(crate) fn answered(root: &Help, args: &[String]) -> Option<String> {
     let (asks, words) = args.split_first()?;
-    if !root.completes || asks != ASKS {
+    if root.tab != Tab::Answered || asks != ASKS {
         return None;
     }
     let words = match words.split_first() {
@@ -86,7 +86,7 @@ pub(crate) fn script(root: &Help, walked: &Walked<'_>) -> Option<Result<String, 
     let [_, asked] = walked.chain.as_slice() else {
         return None;
     };
-    if !root.completes || asked.name != LEAF {
+    if root.tab != Tab::Answered || asked.name != LEAF {
         return None;
     }
     let shells: Vec<&str> = walked

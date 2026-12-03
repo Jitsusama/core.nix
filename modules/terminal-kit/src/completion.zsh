@@ -2,7 +2,7 @@
 # zsh's completion for NAME, which `NAME completion zsh` writes. It holds
 # no word of NAME's own: on Tab it gives NAME the line's words up to the
 # one being typed, and offers each line NAME answers, a word, a tab and
-# what it means, in help's order. No word is evaluated: each goes to
+# what it means, in help's order. No word is run as code: each goes to
 # zsh's own completing function, which quotes it as it's put on the line.
 
 _NAME() {
