@@ -2773,6 +2773,36 @@ impl<S: Store> End<S> {
         body
     }
 
+    /// Keeps `body`, an unkept presence of `session` as the other end said
+    /// it, to judge again as the sessions here move, as it is kept without
+    /// `taken`, as [`Self::keep_renamed`] keeps one taken at once: without
+    /// it, a lane held back and then kept without its quest's code would
+    /// never answer to it again. Its held id is said again as it was,
+    /// since the link stamped it in ([`Self::stamped`]).
+    fn unkept_renamed(
+        &mut self,
+        session: &str,
+        body: Value,
+        leases: Option<Vec<Value>>,
+        taken: Vec<String>,
+    ) {
+        let held = body
+            .get(mesh::HELD_AS)
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        self.stripped.insert(session.to_owned(), taken);
+        self.renamed.insert(
+            session.to_owned(),
+            Frame::Presence {
+                session: session.to_owned(),
+                body,
+                leases,
+                held,
+                started_by: None,
+            },
+        );
+    }
+
     /// Keeps `body`, the presence the other end sent of `session`, with
     /// `leases`, or holds it among the unkept to put again when the store
     /// refuses it for a session another record stands for: this
@@ -2911,14 +2941,15 @@ impl<S: Store> End<S> {
                 )
             };
             let judged = standing.is_some().then_some(taken.as_slice());
-            let Some(body) = kept_again(&session, &body, judged) else {
+            let Some(kept) = kept_again(&session, &body, judged) else {
                 said!("{}, and it isn't taken", why());
                 continue;
             };
             if !taken.is_empty() {
                 said!("{}, and it is kept by its id without it", why());
+                self.unkept_renamed(&session, body, leases.clone(), taken);
             }
-            if let Err(error) = self.keep_presence(&session, body, leases)
+            if let Err(error) = self.keep_presence(&session, kept, leases)
                 && error.kind() != io::ErrorKind::PermissionDenied
             {
                 self.kept(&session, Err(error));
@@ -11390,6 +11421,90 @@ mod tests {
                     .as_array()
                     .is_some_and(|names| names.iter().any(|said| said == name))
         })
+    }
+
+    // Our round on #733 (council-20261203T085208277-000003, E): a worker's
+    // word held among the unkept, then judged as a name it says is taken
+    // here, was kept without it by no test; and the #742 round (A): it
+    // never got that name back.
+    #[tokio::test]
+    async fn an_unkept_word_kept_without_a_name_taken_meanwhile_gets_it_back_once_free() {
+        let skiff = Memory::default();
+        // Carried to tern while it still lives here, so the store holds
+        // tern's word of it back until it ends here.
+        skiff.start_here(
+            "lane01",
+            json!({"session": "lane01", "addresses": ["LANE01"]}),
+            true,
+        );
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "lane01", "to": "tern"})])
+            .expect("skiff's carry told");
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Presence {
+                    session: "lane01".to_owned(),
+                    body: json!({"session": "lane01", "addresses": ["QUEST1", "LANE01"]}),
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        // Held whole among the unkept, as no session here held its names.
+        said_holding("refused lane01 from tern").await;
+
+        // A hub here takes the quest's code while tern's word waits.
+        skiff.start_here(
+            "hub001",
+            json!({"session": "hub001", "addresses": ["QUEST1"]}),
+            true,
+        );
+        said_holding("and it is kept by its id without it").await;
+
+        skiff.start_here(
+            "lane01",
+            json!({"session": "lane01", "addresses": ["LANE01"]}),
+            false,
+        );
+        let on_tern = |store: &Memory, name: &str| {
+            store.presences().iter().any(|presence| {
+                presence.session == "lane01"
+                    && presence.elsewhere.as_deref() == Some("tern")
+                    && presence.body["addresses"]
+                        .as_array()
+                        .is_some_and(|names| names.iter().any(|said| said == name))
+            })
+        };
+        until(&skiff, |store| on_tern(store, "LANE01")).await;
+        assert!(
+            !on_tern(&skiff, "QUEST1"),
+            "kept without the name the hub here took"
+        );
+
+        // The 742 round (A): it answers to it again once the hub ends,
+        // though tern says nothing more of it.
+        skiff.start_here(
+            "hub001",
+            json!({"session": "hub001", "addresses": ["QUEST1"]}),
+            false,
+        );
+        until(&skiff, |store| on_tern(store, "QUEST1")).await;
     }
 
     #[tokio::test]
