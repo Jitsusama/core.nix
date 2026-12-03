@@ -82,9 +82,11 @@ fn a_key_asking_to_attach_is_let_through_to_attach() {
 
 // Round council-20261202T074457221-000004: a link key asking to attach
 // a hold that had ended was told how and its last words, which are the
-// login's own.
+// login's own. WCJQSG (3 December): told nothing at all, Joel couldn't
+// learn why a session on a room never lived, so it is told how and when,
+// which are no words of the login's.
 #[test]
-fn a_key_asking_to_attach_an_ended_hold_is_told_nothing_of_how() {
+fn a_key_asking_to_attach_an_ended_hold_is_told_how_but_not_its_words() {
     use std::os::unix::fs::DirBuilderExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let held = dir.path().join("mycelium").join("work.held");
@@ -108,8 +110,9 @@ fn a_key_asking_to_attach_an_ended_hold_is_told_nothing_of_how() {
     let attaching = asking(dir.path(), "mycelium --realm work attach 7bf12940");
     assert_eq!(
         String::from_utf8_lossy(&attaching.stderr),
-        "mycelium: nothing is held as 7bf12940; `mycelium holds` lists what is\n",
-        "only that nothing is held"
+        "mycelium: nothing is held as 7bf12940: it exited 1 at 2026-12-01T19:00:01Z; \
+         what it showed stays with this machine's login\n",
+        "how and when, never its words"
     );
 }
 

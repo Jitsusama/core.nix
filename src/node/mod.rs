@@ -887,6 +887,10 @@ fn ran_in(session: &Session) -> Option<PathBuf> {
 /// started: as long as a resume waits for its program to draw.
 const FORK_PRESENT_WITHIN: Duration = Duration::from_secs(120);
 
+/// How long a sprout waits for a session of its start to be present, as
+/// a fork does.
+const SPROUT_PRESENT_WITHIN: Duration = FORK_PRESENT_WITHIN;
+
 /// The fence a fork of `source` runs in, no looser than the source's:
 /// the stricter of what its presence says and the strictest it was
 /// `seen` in here, strict where that can't be told. A presence saying no
@@ -940,14 +944,15 @@ fn forked_by(by: By, kind: crate::declared::Kind) -> By {
     }
 }
 
-/// The address of the session `id`, where `event` says it is present.
-fn present_as(event: &Event, id: &str) -> Option<String> {
+/// The address of the session that `is`, where `event` says it is
+/// present.
+fn present_as(event: &Event, is: &(dyn Fn(&Session) -> bool + Sync)) -> Option<String> {
     match event {
         Event::SessionsChanged { sessions } => sessions
             .iter()
-            .find(|one| one.id == id)
+            .find(|one| is(one))
             .map(|one| one.address.clone()),
-        Event::SessionChanged { session } if session.id == id => Some(session.address.clone()),
+        Event::SessionChanged { session } if is(session) => Some(session.address.clone()),
         _ => None,
     }
 }
@@ -10221,6 +10226,12 @@ impl<S: Store> Shared<S> {
     }
 
     async fn sprout(&self, asked: Sprout) -> Answer {
+        self.sprouted_within(asked, SPROUT_PRESENT_WITHIN).await
+    }
+
+    /// Sprouts as [`Self::sprout`] does, waiting `patience` for a session
+    /// of its start to be present.
+    async fn sprouted_within(&self, asked: Sprout, patience: Duration) -> Answer {
         let by = match self.judged().await {
             Ok((by, _)) => by,
             Err(why) => return Answer::Err(why),
@@ -10273,14 +10284,21 @@ impl<S: Store> Shared<S> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
         }
+        // What its seed left out is logged as it starts, so one left
+        // running far, though not proved, still says it.
         let reply = self.start(fenced_for_the_cloud(by, start)).await;
-        let mut log = self
-            .log
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let _ = left_out.tell(&reply, &mut *log);
-        drop(log);
-        reply.into()
+        {
+            let mut log = self
+                .log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _ = left_out.tell(&reply, &mut *log);
+        }
+        match reply {
+            Ok(Response::Started(started)) => self.proved(started, patience).await,
+            other => other,
+        }
+        .into()
     }
 
     /// Forks the session `asked` names, here, as `mycelium fork` asks: a
@@ -10395,7 +10413,7 @@ impl<S: Store> Shared<S> {
         let started = started.map_err(spawned)?;
         timed.finished("spawned");
 
-        let present = self.present_within(id, patience).await;
+        let present = self.present_within(&|one| one.id == id, patience).await;
         let Some(address) = present else {
             let _ = tokio::task::spawn_blocking(move || drop(copied)).await;
             let ended = self.ended_fork(&started).await;
@@ -10465,14 +10483,18 @@ impl<S: Store> Shared<S> {
     /// every session as it stands, so a presence that came before it is
     /// seen; one that fell too far behind is dropped, so it is watched
     /// again, from the sessions as they stand then.
-    async fn present_within(&self, id: &str, patience: Duration) -> Option<String> {
+    async fn present_within(
+        &self,
+        is: &(dyn Fn(&Session) -> bool + Sync),
+        patience: Duration,
+    ) -> Option<String> {
         let until = tokio::time::Instant::now() + patience;
         loop {
             let (watching, mut events) = self.watch(None, 0);
             let present = loop {
                 match tokio::time::timeout_at(until, events.recv()).await {
                     Ok(Some(event)) => {
-                        if let Some(address) = present_as(&event, id) {
+                        if let Some(address) = present_as(&event, is) {
                             break Some(Some(address));
                         }
                     }
@@ -10487,13 +10509,99 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// `started`, once a session of it is present within `patience`, as
+    /// the presences of the machine it started on say, so a sprout gives
+    /// words to join only a session that lives; otherwise why none is.
+    /// One started here whose program ends first says so at once.
+    async fn proved(&self, started: Started, patience: Duration) -> Reply {
+        // One parked or gone lives no more, though its hold is the start's.
+        let of_it = |one: &Session| {
+            matches!(one.state, SessionState::Busy | SessionState::Idle)
+                && one.machine == started.machine
+                && one.held.as_deref() == Some(started.held.as_str())
+        };
+        let ended = hold::outcome::path(&self.held, &started.held);
+        let here = started.machine == self.machine;
+        // The holder writes how its program ended as it lets it go, so
+        // the file appearing is the end; looked for a few times a second,
+        // as nothing else here says it.
+        let ended_here = async {
+            if !here {
+                return std::future::pending().await;
+            }
+            while !tokio::fs::try_exists(&ended).await.unwrap_or(false) {
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+        };
+        // A session present is looked at first, so one present as its
+        // program ends is told the same way each time.
+        let ended_first = tokio::select! {
+            biased;
+            present = self.present_within(&of_it, patience) => {
+                if present.is_some() {
+                    return Ok(Response::Started(started));
+                }
+                false
+            }
+            () = ended_here => true,
+        };
+        Err(self.never_present(&started, patience, ended_first).await)
+    }
+
+    /// Why no session of the start `started` was present within
+    /// `patience`, and what came of it: how its program ended, where it
+    /// ended here, its last words left to an attach here, which tells them
+    /// to this login alone; otherwise ended as a fork's is. One whose
+    /// program ended first, as `ended_first` says, is left to let go.
+    async fn never_present(
+        &self,
+        started: &Started,
+        patience: Duration,
+        ended_first: bool,
+    ) -> String {
+        let shown = format!("it started on {} as {}", started.machine, started.held);
+        if started.machine == self.machine {
+            let (folder, held) = (self.held.clone(), started.held.clone());
+            let kept =
+                tokio::task::spawn_blocking(move || hold::outcome::read(&folder, &held)).await;
+            if let Ok(Ok(Some(ended))) = kept {
+                return format!(
+                    "{shown}, which {} at {} before a session of it was present; `mycelium \
+                     attach {}` shows its last words",
+                    ended.how(),
+                    ended.at,
+                    started.held
+                );
+            }
+            if ended_first {
+                return format!(
+                    "{shown}, whose program ended before a session of it was present, \
+                     though how it ended can't be read"
+                );
+            }
+        }
+        let ended = self.ended_fork(started).await;
+        let how = if started.machine == self.machine {
+            String::new()
+        } else {
+            format!(
+                "; `mycelium attach {} --on {}` joins it while it runs, or says how it ended",
+                started.held, started.machine
+            )
+        };
+        format!(
+            "{shown}, but no session of it was present within {} seconds, so {ended}{how}",
+            patience.as_secs()
+        )
+    }
+
     /// Ends the fork `started`, which wasn't present in time or whose
     /// resume couldn't be named, where it is held here, as a placed
     /// start on this machine alone is: what came of that, to follow "so".
     async fn ended_fork(&self, started: &Started) -> String {
         if started.machine != self.machine {
             return format!(
-                "it is left on {}, where it started; `mycelium end {}` ends it",
+                "it is left on {}, where it started; `mycelium holds {} end` ends it",
                 started.machine, started.held
             );
         }
@@ -37496,39 +37604,31 @@ esac
     #[tokio::test]
     async fn the_node_logs_what_a_sprouts_seed_left_out_once_its_session_started() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let procs = dir.path().join("procs");
-        let me = std::process::id();
-        let terminal = procs.join(me.to_string());
-        fs::create_dir_all(&terminal).expect("its folder is made");
-        fs::write(terminal.join("status"), "Name:\tsh\nPPid:\t1\n").expect("its status");
-        fs::write(
-            terminal.join("cgroup"),
-            "0::/user.slice/user-1000.slice/user@1000.service/session.slice/kitty.scope\n",
-        )
-        .expect("its group");
-        let processes = Processes::Folder(procs);
-        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
-        // The person asks, from a terminal.
-        link.client = i32::try_from(me).ok();
+        let mut skiff = forking_skiff(dir.path(), &[], By::Person);
         let kept = Arc::new(Mutex::new(Vec::<u8>::new()));
         let log: Arc<Mutex<Vec<u8>>> = Arc::clone(&kept);
-        link.log = log;
-        let folder = dir.path().join("harbour");
-        fs::create_dir(&folder).expect("a folder to work in");
+        skiff.log = log;
         let sprout = |on: &str| Sprout {
-            words: vec!["make".to_owned(), "tea".to_owned()],
-            folder: Some(folder.clone()),
             from: Some("QEST-1".to_owned()),
             on: Some(on.to_owned()),
-            needs: Vec::new(),
-            cwd: None,
+            ..sprout_on_skiff(dir.path())
         };
         let logged = || {
             let kept = kept.lock().expect("the log");
             String::from_utf8(kept.clone()).expect("words")
         };
 
-        let started = link.sprout(sprout("skiff")).await;
+        let sprouting = skiff.sprouted_within(sprout("skiff"), PATIENCE);
+        tokio::pin!(sprouting);
+        let given = holder_given(dir.path(), &mut sprouting).await;
+        let mut let_go = LetGo::default();
+        let (holder, program) =
+            holds_for_real(&dir.path().join("held"), given_after(&given, "--id"));
+        let_go.0.extend([holder, program]);
+        present_running(&skiff, ("s-tea", "TEA001"), program);
+        let started = tokio::time::timeout(PATIENCE, sprouting)
+            .await
+            .expect("it answers once present");
         let Answer::Ok(Response::Started(started)) = started else {
             panic!("the person's sprout starts here: {started:?}");
         };
@@ -37544,7 +37644,7 @@ esac
         );
 
         kept.lock().expect("the log").clear();
-        let refused = link.sprout(sprout("tern")).await;
+        let refused = skiff.sprout(sprout("tern")).await;
         assert!(
             matches!(refused, Answer::Err(_)),
             "no link reaches tern: {refused:?}"
@@ -37607,9 +37707,9 @@ esac
 
     /// What the holder in `dir` was given once `forking` started it,
     /// failing where `forking` answers first: its words, each a line.
-    async fn holder_given(
+    async fn holder_given<T: std::fmt::Debug>(
         dir: &Path,
-        forking: &mut (impl Future<Output = Reply> + Unpin),
+        forking: &mut (impl Future<Output = T> + Unpin),
     ) -> Vec<String> {
         let given = dir.join("given");
         tokio::time::timeout(PATIENCE, async {
@@ -37618,8 +37718,8 @@ esac
                     forked = &mut *forking => panic!("it answered before started: {forked:?}"),
                     () = tokio::time::sleep(Duration::from_millis(10)) => {}
                 }
-                let said = fs::read_to_string(&given).unwrap_or_default();
-                if said.lines().any(|word| word == "--session-id") {
+                // Written whole beside it and renamed, so read whole.
+                if let Ok(said) = fs::read_to_string(&given) {
                     break said.lines().map(str::to_owned).collect();
                 }
             }
@@ -37787,6 +37887,139 @@ esac
         assert!(
             !Path::new(given_after(&given, "--fork")).exists(),
             "its copy is removed"
+        );
+    }
+
+    /// A person's sprout of new work on skiff, begun in `dir`'s harbour.
+    fn sprout_on_skiff(dir: &Path) -> Sprout {
+        let folder = dir.join("harbour");
+        fs::create_dir_all(&folder).expect("a folder to work in");
+        Sprout {
+            words: vec!["make".to_owned(), "tea".to_owned()],
+            folder: Some(folder),
+            from: None,
+            on: Some("skiff".to_owned()),
+            needs: Vec::new(),
+            cwd: None,
+        }
+    }
+
+    /// Says the session `id` is present on `skiff` as `address`, run by
+    /// the program `pid`, as a held pi's presence names its process.
+    fn present_running(skiff: &Shared<Memory>, (id, address): (&str, &str), pid: u32) {
+        let presence = json!({"session": id, "addresses": [address], "groups": [],
+                              "busy": false, "state": "listening", "owner": {"pid": pid},
+                              "at": jiff::Timestamp::now().to_string()});
+        skiff.store.start_here(id, presence, true);
+        skiff.read_sessions();
+    }
+
+    // WCJQSG (3 December): Joel's sprout printed words to join a session
+    // that never lived. A sprout answers its start only once a session of
+    // it is present.
+    #[tokio::test]
+    async fn a_sprout_answers_once_a_session_of_it_is_present() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), PATIENCE);
+        tokio::pin!(sprouting);
+        let given = holder_given(dir.path(), &mut sprouting).await;
+        let held = given_after(&given, "--id").to_owned();
+        let mut let_go = LetGo::default();
+        let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+        let_go.0.extend([holder, program]);
+        // Nothing is present to wait on, so its absence is given a bound.
+        let early = tokio::time::timeout(Duration::from_millis(500), &mut sprouting).await;
+        assert!(
+            early.is_err(),
+            "it answered before a session was present: {early:?}"
+        );
+        // Another's session, and one of it parked, prove nothing.
+        present_running(&skiff, ("s-other", "OTHER1"), std::process::id());
+        let parked = json!({"session": "s-tea", "addresses": ["TEA001"], "groups": [],
+                            "busy": false, "state": "parked", "owner": {"pid": program},
+                            "at": jiff::Timestamp::now().to_string()});
+        skiff.store.start_here("s-tea", parked, true);
+        skiff.read_sessions();
+        let early = tokio::time::timeout(Duration::from_millis(500), &mut sprouting).await;
+        assert!(
+            early.is_err(),
+            "another's session or a parked one proved it: {early:?}"
+        );
+        present_running(&skiff, ("s-tea", "TEA001"), program);
+        let sprouted = tokio::time::timeout(PATIENCE, sprouting)
+            .await
+            .expect("it answers once present");
+        let Answer::Ok(Response::Started(started)) = sprouted else {
+            panic!("started: {sprouted:?}");
+        };
+        assert_eq!(
+            (started.machine.as_str(), started.held.as_str()),
+            ("skiff", held.as_str())
+        );
+    }
+
+    // A sprout no session of which is present in time gives no words to
+    // join it: it says so, and that its start was ended.
+    #[tokio::test]
+    async fn a_sprout_never_present_says_so_and_is_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), Duration::from_secs(1));
+        tokio::pin!(sprouting);
+        let given = holder_given(dir.path(), &mut sprouting).await;
+        let held = given_after(&given, "--id").to_owned();
+        let mut let_go = LetGo::default();
+        let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+        let_go.0.extend([holder, program]);
+        let sprouted = tokio::time::timeout(PATIENCE, sprouting)
+            .await
+            .expect("it answers once its patience is spent");
+        assert_eq!(
+            sprouted,
+            Answer::Err(format!(
+                "it started on skiff as {held}, but no session of it was present within 1 \
+                 seconds, so it was ended"
+            ))
+        );
+        assert!(!runs(holder) && !runs(program), "nothing left running");
+    }
+
+    // A sprout whose program ended before any session of it was present
+    // says how it ended, at once, leaving its last words to an attach.
+    #[tokio::test]
+    async fn a_sprout_whose_program_ended_says_how() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), PATIENCE);
+        tokio::pin!(sprouting);
+        let given = holder_given(dir.path(), &mut sprouting).await;
+        let held = given_after(&given, "--id").to_owned();
+        let ended = hold::outcome::Outcome {
+            id: held.clone(),
+            command: vec!["pi".to_owned()],
+            since: "2026-12-03T19:00:00Z".to_owned(),
+            at: "2026-12-03T19:00:01Z".to_owned(),
+            code: Some(127),
+            signal: None,
+            tail: vec!["pi: not found".to_owned()],
+            asked: false,
+            typed: false,
+        };
+        let folder = dir.path().join("held");
+        fs::create_dir_all(&folder).expect("the held folder");
+        hold::outcome::write(&folder, &ended).expect("how it ended is kept");
+        fs::write(folder.join(format!("{held}.sock")), "").expect("its holder lets go");
+        let sprouted = tokio::time::timeout(Duration::from_secs(20), sprouting)
+            .await
+            .expect("it answers well before its patience is spent");
+        assert_eq!(
+            sprouted,
+            Answer::Err(format!(
+                "it started on skiff as {held}, which exited 127 at 2026-12-03T19:00:01Z \
+                 before a session of it was present; `mycelium attach {held}` shows its \
+                 last words"
+            ))
         );
     }
 
