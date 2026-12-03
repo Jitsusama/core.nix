@@ -1,5 +1,8 @@
 //! Lanes left idle, told to the cells that started and own them.
 //!
+//! Long because each of its cases pins one rule of which lane is told,
+//! to whom and with which door, and they read best beside the rules.
+//!
 //! A hub starts lanes on other machines and moves on to the next piece,
 //! so a lane that finished, or stalled, sits idle until someone counts.
 //! On 29 Nov 2026 the census found 55 Aquifer lanes idle over three hours,
@@ -31,6 +34,13 @@
 //! relayed from one machine and booked on both is told once. An owner
 //! named on a third machine is not told. The notice is a finding, never
 //! an order: the cell gives the lane work or ends it.
+//!
+//! It names a door that opens: `mycelium holds HELD end` for a lane here
+//! or one this node's book started there, since a far machine ends a
+//! hold for its starter only where its own book took the start as
+//! relayed from here. On 30 Nov 2026 a lane on a laptop its own machine
+//! had started was offered that end, which refused. Any other lane is
+//! asked to end itself, with `mycelium holds self end`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
@@ -122,6 +132,9 @@ struct Idle<'a> {
     session: &'a Session,
     held: &'a str,
     since: jiff::Timestamp,
+    /// Whether `mycelium holds HELD end` here ends it, rather than only
+    /// its own ask.
+    ends_here: bool,
 }
 
 /// The sessions waiting on a command of their own, by id: each whose
@@ -235,13 +248,13 @@ fn started_second(pid: i64) -> Option<i64> {
 
 /// The notices due at `now` for `sessions`, as the node on `machine` sees
 /// them, leaving out each stretch `told` has told that cell and each lane
-/// `waiting` names.
+/// `waiting` names, each lane's door as `ends_here` says it opens here.
 pub fn notices(
     sessions: &[Session],
     machine: &str,
     now: jiff::Timestamp,
     told: &Told,
-    waiting: &HashSet<String>,
+    (waiting, ends_here): (&HashSet<String>, impl Fn(&Session) -> bool),
 ) -> Vec<Notice> {
     told.trim(now);
     let mut due: BTreeMap<String, Vec<Idle>> = BTreeMap::new();
@@ -249,9 +262,10 @@ pub fn notices(
         if waiting.contains(&session.id) || waits(session) {
             continue;
         }
-        let Some(lane) = idle(session, now) else {
+        let Some(mut lane) = idle(session, now) else {
             continue;
         };
+        lane.ends_here = ends_here(session);
         let stretch = (session.id.clone(), lane.since);
         let cells: BTreeSet<String> = cells_of(session)
             .filter(|cell| runs_here(sessions, cell, machine))
@@ -288,6 +302,7 @@ fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
         session,
         held,
         since,
+        ends_here: true,
     })
 }
 
@@ -349,20 +364,28 @@ fn told_of(lanes: &[Idle], now: jiff::Timestamp) -> String {
         let title = lane.session.title.as_deref().unwrap_or("untitled");
         let _ = write!(
             text,
-            "\n- {} on {}, held {}, idle {minutes} min, titled \"{}\"",
+            "\n- {} on {}, held {}, idle {minutes} min, titled \"{}\"{}",
             forage::one_line(&lane.session.address),
             forage::one_line(&lane.session.machine),
             forage::one_line(lane.held),
             forage::one_line(title),
+            if lane.ends_here {
+                ""
+            } else {
+                ", which ends only itself"
+            },
         );
     }
     if count > LISTED_MOST {
         let _ = write!(text, "\n- and {} more", count - LISTED_MOST);
     }
-    text.push_str(
-        "\nGive each work, or end it with `mycelium holds HELD end`. \
-         Each is told once until it runs a turn and goes idle again.",
-    );
+    text.push_str(if lanes.iter().all(|lane| lane.ends_here) {
+        "\nGive each work, or end it with `mycelium holds HELD end`."
+    } else {
+        "\nGive each work, or end it with `mycelium holds HELD end`, or, where it ends \
+         only itself, by asking it to run `mycelium holds self end`."
+    });
+    text.push_str(" Each is told once until it runs a turn and goes idle again.");
     text
 }
 
@@ -439,7 +462,47 @@ mod tests {
         at: jiff::Timestamp,
         told: &Told,
     ) -> Vec<Notice> {
-        super::notices(sessions, machine, at, told, &HashSet::new())
+        super::notices(
+            sessions,
+            machine,
+            at,
+            told,
+            (&HashSet::new(), |_: &Session| true),
+        )
+    }
+
+    // WCJQSG b9b256e6: a lane whose machine ends it only for the starter
+    // its own book names is never offered an end from here that its
+    // machine refuses; it is asked to end itself, and the rest as before.
+    #[test]
+    fn a_lane_this_node_cannot_end_is_asked_to_end_itself() {
+        let sessions = [
+            hub("P9R1KI"),
+            lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45),
+            lane("B2C3D4E5", "1b2c3d4e", "P9R1KI", 45),
+        ];
+        let ends = |session: &Session| session.address != "B2C3D4E5";
+        let told = super::notices(
+            &sessions,
+            "kestrel",
+            now(),
+            &Told::default(),
+            (&HashSet::new(), ends),
+        );
+        let text = &told[0].text;
+        let line = |address: &str| text.lines().find(|line| line.contains(address));
+        assert!(
+            line("B2C3D4E5").is_some_and(|line| line.ends_with(", which ends only itself")),
+            "{text}"
+        );
+        assert!(
+            line("A1B2C3D4").is_some_and(|line| !line.contains("ends only itself")),
+            "{text}"
+        );
+        assert!(text.contains("`mycelium holds self end`"), "{text}");
+
+        let all = notices(&sessions, "kestrel", now(), &Told::default());
+        assert!(!all[0].text.contains("holds self end"), "{}", all[0].text);
     }
 
     #[test]
@@ -472,7 +535,14 @@ mod tests {
             now(),
         );
 
-        let told = super::notices(&sessions, "kestrel", now(), &Told::default(), &waiting);
+        let every = |_: &Session| true;
+        let told = super::notices(
+            &sessions,
+            "kestrel",
+            now(),
+            &Told::default(),
+            (&waiting, every),
+        );
 
         assert_eq!(told.len(), 1, "one notice: {told:?}");
         assert!(told[0].text.contains("B2C3D4E5"), "{}", told[0].text);

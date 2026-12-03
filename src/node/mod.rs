@@ -5778,7 +5778,17 @@ impl<S: Store> Shared<S> {
         let Some(waiting) = self.waiting_here(now) else {
             return;
         };
-        for notice in idle::notices(&sessions, &self.machine, now, &self.idle_told, &waiting) {
+        // A lane here ends from here; one elsewhere only where this book
+        // started it there, as its machine's own book then takes the end
+        // ([`Self::end_start`]).
+        let ends_here = |lane: &Session| {
+            lane.machine == self.machine
+                || lane.held.as_deref().is_some_and(|held| {
+                    self.starts.landed_on(held).as_deref() == Some(lane.machine.as_str())
+                })
+        };
+        let told = &self.idle_told;
+        for notice in idle::notices(&sessions, &self.machine, now, told, (&waiting, ends_here)) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],

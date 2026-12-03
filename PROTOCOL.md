@@ -3625,7 +3625,11 @@ so a start relayed and booked on two machines is told once, and an
 owner named on a third machine is not told. It tells each cell in one
 finding from `mycelium@<machine>`, listing at most 20 lanes, each by
 its address, machine, held id and idle minutes, and counting the
-rest, with how to end one: `mycelium holds <held> end`. A lane is told
+rest, with how to end one: `mycelium holds <held> end` for a lane on
+the node's own machine or one its book started on the lane's machine,
+which ends a start for its starter only where its own book took it as
+relayed from there. Any other lane's line says it ends only itself, and
+the cell is told to ask it to run `mycelium holds self end`. A lane is told
 once per idle stretch, keyed by when its last turn ended: it is told
 again only once it has run a turn and gone idle afresh, a day after
 it was told while it stays idle, or once the node has started again.
