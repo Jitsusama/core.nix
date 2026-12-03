@@ -64,18 +64,25 @@ impl Pause {
             ));
         };
         let until = until.as_second();
+        if until <= now {
+            return Self::Off;
+        }
         // When it was written, so a pause too far ahead stays refused as
-        // its moment draws near; a time unread, or one ahead of now, is
-        // taken as now.
+        // its moment draws near. A time unread, or one after now, can't
+        // say how far ahead it was written, so it pauses nothing.
         let written = std::fs::metadata(&path)
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .and_then(|d| i64::try_from(d.as_secs()).ok())
-            .map_or(now, |written| written.min(now));
-        if until <= now {
-            Self::Off
-        } else if until - written > AT_MOST {
+            .and_then(|d| i64::try_from(d.as_secs()).ok());
+        let Some(written) = written.filter(|written| *written <= now) else {
+            return Self::Unheeded(format!(
+                "{} is dated after now, or its time can't be read, so how far ahead it was \
+                 written is unknown",
+                path.display()
+            ));
+        };
+        if until - written > AT_MOST {
             Self::Unheeded(format!(
                 "{} pauses until {at}, over {} hours past when it was written, further than a \
                  night",
@@ -215,6 +222,27 @@ mod tests {
         }
         let (_config, edge) = paused(Some("2026-12-03T10:00:00-05:00\n"));
         assert!(edge.holds(), "a pause exactly a night ahead wasn't held");
+    }
+
+    /// A file dated after now, from a clock running fast or a copy keeping
+    /// its time, can't say how far ahead it was written, so a moment a
+    /// night ahead of now in it pauses nothing.
+    #[test]
+    fn a_pause_dated_after_now_is_unheeded() {
+        let config = tempfile::tempdir().expect("a config folder");
+        write(
+            config.path(),
+            "2026-12-03T09:00:00-05:00\n",
+            WED_2_DEC_1800 + 6 * 3600,
+        );
+        let pause = Pause::read(config.path(), WED_2_DEC_1800 + 3600);
+        assert!(
+            !pause.holds()
+                && pause
+                    .said("the hour")
+                    .is_some_and(|s| s.contains("is dated after now")),
+            "a pause dated after now held: {pause:?}"
+        );
     }
 
     /// A moment mistyped a day on, written on the evening of 2 December,

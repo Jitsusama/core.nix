@@ -8,7 +8,7 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use super::{Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay};
+use super::{Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay, watch};
 use crate::asking::To;
 use crate::mesh::{self, Mesh, Presence};
 use crate::paused::Pause;
@@ -131,6 +131,21 @@ pub(super) fn set_aside(
         .collect()
 }
 
+/// What `due` says of `sessions` at `now`, or nothing while `paused`, when
+/// only their turns are kept (see `watch`).
+pub(super) fn said(
+    sessions: &[Quiet],
+    told: &mut Told,
+    now: i64,
+    paused: bool,
+) -> Vec<super::Tell> {
+    if paused {
+        watch(sessions, told);
+        return Vec::new();
+    }
+    due(sessions, told, now, clock)
+}
+
 /// Whether a cell on `quest` is left alone at `now`, given `alone` from
 /// `left_alone`, the start its next step names, if any, and whether it
 /// was `asked` of that step since: always for a quest that routes, and
@@ -175,16 +190,14 @@ pub(super) fn placed(
 /// pause in the account's config folder `config` holds (see `paused`):
 /// it stops these alone, every alarm still going out. A pause unheeded,
 /// or one that holds, is said to the journal, and so is a line that
-/// couldn't be sent.
+/// couldn't be sent. Under a pause each session's last turn is still kept
+/// (see `watch`).
 pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Path, now: i64) {
     let pause = Pause::read(config, now);
     if let Some(said) = pause.said("the idle wakes") {
         eprintln!("{said}");
     }
-    if pause.holds() {
-        return;
-    }
-    if let Err(err) = tell_idle(mesh, logs, quests, folder, now) {
+    if let Err(err) = tell_idle(mesh, logs, quests, folder, now, pause.holds()) {
         eprintln!("cadence: telling of idle sessions: {err}");
     }
 }
@@ -194,12 +207,14 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
 /// of its sessions idle two hours, remembering in `idle.json` what was
 /// said. Sessions of the quests in the store `quests` that route or rest
 /// are left alone, and a step dated ahead begins its spell at its start.
+/// While `paused`, it only keeps what it saw, sending nothing.
 pub fn tell_idle(
     mesh: &Mesh,
     logs: &Path,
     quests: &Path,
     folder: &Path,
     now: i64,
+    paused: bool,
 ) -> io::Result<()> {
     let path = folder.join("idle.json");
     let mut told: Told = fs::read(&path)
@@ -228,7 +243,7 @@ pub fn tell_idle(
         })
         .collect();
     let sessions = set_aside(each, &departed(&read));
-    let tells = due(&sessions, &mut told, now, clock);
+    let tells = said(&sessions, &mut told, now, paused);
     let mut failed = None;
     for tell in &tells {
         if failed.is_some() {
@@ -346,7 +361,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pause_stops_the_ticks_wakes_until_its_moment() {
+    fn a_pause_stops_the_ticks_wakes_and_keeps_the_turns_taken_under_it() {
         let root = tempfile::tempdir().expect("a scratch folder");
         let (config, folder) = (root.path().join("config"), root.path().join("cadence"));
         fs::create_dir_all(&folder).expect("cadence's folder");
@@ -362,15 +377,43 @@ mod tests {
             "2026-12-03T09:00:00-05:00\nthe overnight stop\n",
             now,
         );
-        wake(&mesh, &config, &logs, &quests, &folder, now);
-        assert!(
-            !folder.join("idle.json").exists(),
-            "the idle wakes ran under a pause"
+        // A session whose last turn under the pause ended at 22:00, its
+        // orchestrator WCJQSG's, idle with its next step named.
+        let presences = mesh.root.join("mesh-workflow/presence");
+        fs::create_dir_all(&presences).expect("the presences");
+        fs::write(
+            presences.join("s-1.json"),
+            serde_json::json!({
+                "session": "s-1",
+                "addresses": ["AAAAAA"],
+                "quest": "QEST-1",
+                "orchestratedBy": "WCJQSG",
+                "state": "listening",
+                "doing": {"next": "write the test"},
+                "usage": {"turns": {"last": {"at": "2026-12-03T03:00:00Z", "duration_ms": 0}}},
+            })
+            .to_string(),
+        )
+        .expect("a presence");
+        let sent = || {
+            fs::read_dir(mesh.root.join("mesh-workflow/messages"))
+                .expect("the mesh")
+                .count()
+        };
+        wake(&mesh, &config, &logs, &quests, &folder, now + 5 * 3600);
+        let told: Told = serde_json::from_slice(
+            &fs::read(folder.join("idle.json")).expect("a pause that kept no turn"),
+        )
+        .expect("what was kept");
+        assert_eq!(
+            told.turns.get("s-1"),
+            Some(&(now + 4 * 3600)),
+            "the turn taken under a pause wasn't kept"
         );
-        wake(&mesh, &config, &logs, &quests, &folder, now + 15 * 3600);
+        assert_eq!(sent(), 0, "the idle wakes sent something under a pause");
         assert!(
-            folder.join("idle.json").exists(),
-            "the idle wakes stayed stopped past the pause's moment"
+            told.spells.is_empty() && told.woken.is_empty(),
+            "a pause counted something said"
         );
     }
 
@@ -487,8 +530,62 @@ mod tests {
                 && late[0].to == "WCJQSG"
                 && late[0]
                     .text
-                    .contains("It wasn't woken, as its quest lists it detached"),
+                    .contains("It wasn't woken, as its quest's README lists it detached"),
             "a spared session wasn't told of at two hours, or was woken: {late:?}"
+        );
+    }
+
+    /// Under a pause a session idle past its wake and its two hours is
+    /// neither woken nor told of, and its last turn is still kept; once
+    /// the pause is gone it is woken.
+    #[test]
+    fn a_pause_says_nothing_and_keeps_each_turn() {
+        let s = Quiet {
+            turned: Some(0),
+            since: Some(0),
+            ..on("idle", "QEST-1", Some("write the test"), false)
+        };
+        let mut told = Told::default();
+        let held = said(std::slice::from_ref(&s), &mut told, IDLE_FOR, true);
+        assert!(held.is_empty(), "a pause woke or told: {held:?}");
+        assert_eq!(told.turns.get("idle"), Some(&0), "a pause kept no turn");
+        let lifted = said(std::slice::from_ref(&s), &mut told, IDLE_FOR, false);
+        assert!(
+            lifted.iter().any(|t| t.wakes),
+            "no wake once the pause was gone: {lifted:?}"
+        );
+    }
+
+    /// One woken to its quest at 20 minutes, before the quest's holder
+    /// named a step and so spared it, is told of as woken then, not as
+    /// never woken.
+    #[test]
+    fn a_session_woken_before_it_was_spared_is_told_of_as_woken() {
+        let s = Quiet {
+            spared: false,
+            turned: Some(0),
+            since: Some(0),
+            ..on("helper", "QEST-1", None, true)
+        };
+        let mut told = Told::default();
+        let woke = crate::idle::due(std::slice::from_ref(&s), &mut told, 1_800, |at| {
+            at.to_string()
+        });
+        assert!(
+            woke.len() == 1 && woke[0].wakes,
+            "an unspared helper naming no step wasn't woken: {woke:?}"
+        );
+        let spared = Quiet { spared: true, ..s };
+        let late = crate::idle::due(std::slice::from_ref(&spared), &mut told, IDLE_FOR, |at| {
+            at.to_string()
+        });
+        assert!(
+            late.len() == 1
+                && late[0]
+                    .text
+                    .contains("It was asked at 1800 to take up its quest")
+                && !late[0].text.contains("wasn't woken"),
+            "a session woken and then spared was told of as never woken: {late:?}"
         );
     }
 

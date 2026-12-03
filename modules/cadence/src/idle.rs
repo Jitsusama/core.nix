@@ -39,8 +39,11 @@ pub fn routes(readme: &str) -> bool {
         .is_some_and(|hears| hears.trim_matches(['"', '\'']) == "addressed")
 }
 
-/// The sessions a quest's README lists as detached from it, by id, each
-/// at its last listing, as revive reads the list. A session's mesh
+/// The sessions a quest's README lists as detached from it, by id, read
+/// by revive's parser. The harness keeps one listing a session, set back
+/// to active when it attaches again; an older README may list one twice,
+/// and then its last listing counts here (revive's judge takes its
+/// first). A session's mesh
 /// presence keeps naming the quest it had loaded after it puts it down,
 /// so on 3 December B35A8B84, B105F9DA and 11983E63, helpers that had
 /// unloaded ISXEG8's quest at its word at 07:36, were woken to it again
@@ -373,16 +376,14 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
     }
 }
 
-/// What to say at `now`, minding what was said already and counting it
-/// said, with `clock` writing a moment for a person. A line that can't be
-/// sent is taken back with `unsay` by its caller.
-pub fn due(
-    sessions: &[Quiet],
-    told: &mut Told,
-    now: i64,
-    clock: impl Fn(i64) -> String,
-) -> Vec<Tell> {
-    // A spell of a session no longer seen needn't be remembered.
+/// Keeps in `told` each of `sessions`' last turn, forgetting a session no
+/// longer seen, since its spell needn't be remembered, so a spell still
+/// reads from its true last turn once the presence names none after
+/// midnight. It runs under a pause too, which
+/// stops only what is sent: a session woken at 17:50 that works until
+/// 23:50 under the night's pause is otherwise read at 09:00 as idle since
+/// before 18:00.
+pub fn watch(sessions: &[Quiet], told: &mut Told) {
     let seen = |session: &String| sessions.iter().any(|s| &s.session == session);
     told.spells.retain(|session, _| seen(session));
     told.woken.retain(|session, _| seen(session));
@@ -393,6 +394,18 @@ pub fn due(
             *last = (*last).max(turned);
         }
     }
+}
+
+/// What to say at `now`, minding what was said already and counting it
+/// said, with `clock` writing a moment for a person. A line that can't be
+/// sent is taken back with `unsay` by its caller.
+pub fn due(
+    sessions: &[Quiet],
+    told: &mut Told,
+    now: i64,
+    clock: impl Fn(i64) -> String,
+) -> Vec<Tell> {
+    watch(sessions, told);
     let mut tells = wakes(sessions, told, now, &clock);
     for s in sessions {
         let (Some(by), Some(since)) = (s.led(), spell(s, told)) else {
@@ -404,11 +417,17 @@ pub fn due(
         let step = s.step(since, now);
         // Asked of this step as `wakes` reads it: one woken before its
         // start, its wake held back since, is still to be asked.
+        // A spared one names no step to wake it to, so any wake this spell
+        // counts, from before it was spared.
         let woken = told
             .woken
             .get(&s.session)
-            .filter(|w| step.is_some_and(|step| w.asked_of(step, s.starts)))
+            .filter(|w| match step {
+                Some(step) => w.asked_of(step, s.starts),
+                None => s.spared && w.since == since,
+            })
             .cloned();
+        let unwoken = woken.is_none();
         // One with a step to take up is asked first, and its orchestrator
         // hears only once the question has had time to take; one first seen
         // past two hours is asked this tick and told of in twenty minutes.
@@ -440,9 +459,9 @@ pub fn due(
                 )
             }
         });
-        let spared = if s.spared {
-            " It wasn't woken, as its quest lists it detached or another session holds the \
-             quest's step."
+        let spared = if s.spared && unwoken {
+            " It wasn't woken, as its quest's README lists it detached, or another session \
+             on the quest names a step by its presence."
         } else {
             ""
         };
