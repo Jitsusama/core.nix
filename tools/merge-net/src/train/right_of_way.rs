@@ -235,16 +235,28 @@ fn runs_file(root: &Path) -> PathBuf {
     super::folder(root).join("runs")
 }
 
+/// Where the train under `root` names its clear run's gate log: a file of
+/// its own, since `runs` holds when the run began alone. A `ready` from a
+/// build before this one reads `runs` as a bare number, and one given more
+/// would find no run and let its change merge alone, as `train.rs` says an
+/// asker may be.
+fn runs_log_file(root: &Path) -> PathBuf {
+    super::folder(root).join("runs-log")
+}
+
 /// Say that the train under `root` began a clear run at `began`, its gate
-/// writing to `log`, whole, since a `ready` reading a file half written
-/// would find no run and let its change merge alone beside it.
+/// writing to `log`, each whole, since a `ready` reading a file half
+/// written would find no run and let its change merge alone beside it.
+/// The log goes first, so a `ready` that finds the run finds its log.
 pub fn run_begins(root: &Path, began: u64, log: &Path) {
-    let _ = crate::whole::write(&runs_file(root), &format!("{began}\n{}\n", log.display()));
+    let _ = crate::whole::write(&runs_log_file(root), &format!("{}\n", log.display()));
+    let _ = crate::whole::write(&runs_file(root), &format!("{began}\n"));
 }
 
 /// Say that the train under `root` runs nothing clear.
 pub fn run_ends(root: &Path) {
     let _ = fs::remove_file(runs_file(root));
+    let _ = fs::remove_file(runs_log_file(root));
 }
 
 /// Since when the train under `root` has run a clear candidate, at `now`,
@@ -252,10 +264,14 @@ pub fn run_ends(root: &Path) {
 /// after `now` isn't running, as for the right of way.
 #[must_use]
 pub fn runs(root: &Path, now: u64) -> Option<u64> {
-    let said = fs::read_to_string(runs_file(root)).ok()?;
-    let mut lines = said.lines();
-    let began: u64 = lines.next()?.trim().parse().ok()?;
-    let written = lines.next().and_then(|log| written(Path::new(log.trim())));
+    let began: u64 = fs::read_to_string(runs_file(root))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    let written = fs::read_to_string(runs_log_file(root))
+        .ok()
+        .and_then(|log| written(Path::new(log.trim())));
     still_runs(began, written, now).then_some(began)
 }
 
@@ -449,6 +465,19 @@ mod tests {
             Some(Yields::Runs(7)),
             "a change would merge alone beside a clear run 49 minutes in whose gate still wrote"
         );
+        // A `ready` from a build before this one reads the whole file as
+        // when the run began, and must still find it.
+        let said = fs::read_to_string(runs_file(&root)).unwrap();
+        assert_eq!(
+            said.trim().parse::<u64>(),
+            Ok(now - 49 * 60),
+            "an older ready would find no run in {said:?}"
+        );
+        run_ends(&root);
+        assert!(
+            !runs_log_file(&root).exists(),
+            "a run that ended left its log named"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -471,6 +500,11 @@ mod tests {
         assert!(
             still_runs(began, None, began + RIGHT_OF_WAY - 1),
             "a run within the right of way gave main up for want of a log"
+        );
+        let nearly = began + LONGEST_RUN - 1;
+        assert!(
+            still_runs(began, Some(nearly - (STILL - 1)), nearly),
+            "a run writing within STILL gave main up before its longest"
         );
         let longest = began + LONGEST_RUN;
         assert!(
