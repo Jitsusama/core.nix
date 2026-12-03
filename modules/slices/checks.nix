@@ -175,6 +175,31 @@
       "Agents' sessions don't sit beside the apps: ${lib.concatStringsSep "; " broken}."
       (broken == [ ]);
 
+  # On a disk io.cost shares, jobs keeps systemd's weight, even with agents'
+  # sessions, while Joel's programs and session outweigh it, the work other
+  # sessions wait on has at least twice it but less than either, and the
+  # account's daemons sit even with it, so raising or lowering it past any
+  # of them fails. Going back to 1 changes this check with it.
+  jobs-ranks-under-what-waits-on-it-on-the-disk =
+    let
+      inherit (graphical.config.systemd.user) slices;
+      disk = slice: slice.sliceConfig.IOWeight or 100;
+      claims = {
+        "jobs isn't at systemd's weight" = disk slices.jobs == 100;
+        "jobs isn't even with agents' sessions" = disk slices.jobs == disk slices.agents;
+        "the apps don't outweigh jobs" = disk slices.app > disk slices.jobs;
+        "Joel's session doesn't outweigh jobs" = disk slices.session > disk slices.jobs;
+        "the work others wait on hasn't twice jobs' weight" = disk slices.shared >= 2 * disk slices.jobs;
+        "the work others wait on isn't under the apps and Joel's session" =
+          disk slices.shared < disk slices.app && disk slices.shared < disk slices.session;
+        "the account's daemons aren't even with jobs" = disk slices.background == disk slices.jobs;
+      };
+      broken = lib.attrNames (lib.filterAttrs (_: held: !held) claims);
+    in
+    holds "jobs-ranks-under-what-waits-on-it-on-the-disk"
+      "Jobs' disk weight is out of its place: ${lib.concatStringsSep "; " broken}."
+      (broken == [ ]);
+
   # Under every core's load, the processor's one power budget holds each
   # near the same clock, so one of Joel's threads ran no faster on a
   # performance core than on an efficient one. A machine that names its
@@ -370,8 +395,9 @@
       "The account's hard floor doesn't cover the hard floors of app.slice, session.slice and agents.slice on a 62 GiB machine, or passes them by a point or more."
       (account >= inside && account < inside + measuredOnMib / 100);
 
-  # Work other sessions wait on ranks with them on the disk, where nothing
-  # inside the account holds a target, while on the processor it stays below
+  # Work other sessions wait on holds no disk target, as nothing inside the
+  # account does (its weight is jobs-ranks-under-what-waits-on-it-on-the-disk's
+  # to hold), while on the processor it stays below
   # what Joel uses and above idle jobs, and past its ceiling swaps its own
   # memory. A target on one slice there holds back every slice beside it.
   shared-work-ranks-with-the-sessions =

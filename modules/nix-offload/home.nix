@@ -631,7 +631,11 @@ in
       # 8 November, at 48% CPU pressure, a tunnel in background was so slow to
       # answer that its relay hung up on 11 callers in 9 minutes. Their CPU is a few
       # percent, so the weight buys them time when they need it and little
-      # else. The disk stays background's, since an upload's reads can wait.
+      # else. Their disk weight stays 1, since an upload's reads can wait,
+      # though with jobs at 100 they're alone at the bottom, where the
+      # daemons waited; their reads are small (on 1 December, with every
+      # slice at 1, they waited on the disk 0.18% of five minutes), and
+      # with jobs at 100 that is still to be read.
       systemd.user.slices.offload.Slice = {
         CPUWeight = 100;
         IOWeight = 1;

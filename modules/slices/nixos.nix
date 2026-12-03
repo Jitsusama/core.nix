@@ -128,11 +128,16 @@ let
   # measured: 5.8 GB/s of reads, but 403 MB/s of writes once its cache was
   # full. A machine names its measured disks, the one behind /home among
   # them, in jitsusama.slices.disks, and then sets no targets. The
-  # weights follow the CPU's: Joel's session and programs ten times agents'
-  # sessions, the work Joel starts a hundredth of one, timed and awaited
-  # work ahead of agents' within it, and the account ten times the system's
-  # other slices. Without io.cost they do nothing, so a machine that names
-  # no disk keeps targets.
+  # weights follow the CPU's but for jobs, shared work and the account's
+  # daemons: Joel's session and programs ten times agents' sessions, jobs
+  # even with them, the account's daemons even with jobs and the work
+  # others wait on twice jobs, timed and
+  # awaited work ahead of agents' within jobs, and the account ten times
+  # the system's other slices. Jobs' weight was measured under io.cost,
+  # which a machine that names no disk doesn't run, so it keeps targets.
+  # A disk the BFQ scheduler shares reads them too, but systemd squeezes
+  # each above 100 toward it there, so the apps barely outweigh jobs and
+  # twice jobs is barely above it, while those under 100 pass as they are.
   #
   # Name a disk with a model measured on it, never the kernel's guess: in
   # VM runs a model three times faster than the disk was the worst of
@@ -673,10 +678,20 @@ in
     # slows work past the ceiling and never ends it. It's where the ceiling
     # starts: jobs-sorter lifts it while nothing else waits on memory, and
     # brings it back once anything does (jobs-sorter/src/ceiling.rs).
+    # On the disk it keeps systemd's own weight, 100, rather than 1. At 1 it
+    # protected nothing measured: on 30 November, six pairs of ten minutes
+    # on a disk io.cost shares, Joel's programs waited on the disk 0.67% of
+    # the time against 0.44% at 100, while jobs stalled on it fully 12.22%
+    # of the time against 5.32%. The lenders' uploads in offload.slice and
+    # the account's containers and machines stay at 1. If, while Joel is at
+    # the machine, app.slice's or session.slice's io.pressure some avg60
+    # reads over 1% three minutes running, jobs and the account's daemons
+    # go back to 1 and shared work back to 10, with the checks and the VM
+    # test that pin them.
     systemd.user.slices.jobs.sliceConfig = {
       CPUWeight = "idle";
       MemoryHigh = jobsHigh;
-      IOWeight = 1;
+      IOWeight = 100;
     };
     # The account's own daemons, 33 of them on 20 November (indexers, cadence,
     # transcripts, models reading the screen), share eight processors' time
@@ -691,13 +706,20 @@ in
     # is why it's no lower. It rarely bites: from 13:35 to 14:00 on 20
     # November they had work in 14,952 tenths of a second and were held back
     # in one. Set only at runtime before, a reset lost it.
+    # On the disk they weigh 100, systemd's default IOWeight, even with
+    # jobs. Left at 1 once
+    # jobs went to 100, on 1 December they were alone at the bottom, and
+    # waited on the disk fully 27.85% of five minutes: spend-watch's pass
+    # took 2,178.6 s against 128.1 s that morning, and cadence's hour ran
+    # out its 30 minutes on 30.6 s of processor time.
     systemd.user.slices.background.sliceConfig = {
-      IOWeight = 1;
+      IOWeight = 100;
       CPUQuota = "800%";
     };
 
     # Work other sessions wait on, beside jobs rather than in it, so it runs
-    # ahead of jobs, which is idle on the processor. On 5 November, while the
+    # ahead of jobs, which is idle on the processor, and has twice jobs'
+    # weight on a disk io.cost shares. On 5 November, while the
     # account's slices held disk targets, pushes holding one of a
     # repository's few walk slots sat about an hour in jobs waiting in the
     # kernel's latency throttle, while twelve walks queued behind them
@@ -707,7 +729,7 @@ in
     # here, with `systemd-run --user --scope --slice=`.
     systemd.user.slices.shared.sliceConfig = {
       CPUWeight = 10;
-      IOWeight = 10;
+      IOWeight = 200;
       MemoryHigh = "10%";
     };
 
