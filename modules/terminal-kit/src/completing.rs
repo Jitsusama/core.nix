@@ -518,7 +518,11 @@ mod tests {
             assert_eq!(failure.then.as_deref(), Some("thing completion zsh"));
         }
         let walked = tree::walk(&help, &typed("rows list")).expect("it walks");
-        assert!(script(&help, &walked).is_none());
+        assert_eq!(
+            script(&help, &walked),
+            None,
+            "a line that doesn't reach the leaf was answered as asking for its script"
+        );
     }
 
     /// A whole run of the command off a terminal, as the script's is.
