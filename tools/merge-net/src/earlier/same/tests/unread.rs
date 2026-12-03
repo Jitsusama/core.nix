@@ -88,9 +88,7 @@ fn an_unread_head_adding_any_pin_waits() {
         let path = repo.join(file);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, format!("{line}\n")).unwrap();
-        git_in(&repo, &["add", "."]);
-        git_in(&repo, &["commit", "-qm", "pin"]);
-        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        let head = committed(&repo, "pin");
         let waits = taken(&repo, (&head, "main", &[file, "module.nix"]), &unmerged());
         assert!(
             waits.as_ref().is_err_and(
@@ -126,9 +124,7 @@ fn an_unread_head_touching_a_pinning_file_waits_by_its_name() {
     let lock = "tools/x/Cargo.lock";
     fs::create_dir_all(repo.join("tools/x")).unwrap();
     fs::write(repo.join(lock), "source = \"git+https://x?rev=y#y\"\n").unwrap();
-    git_in(&repo, &["add", "."]);
-    git_in(&repo, &["commit", "-qm", "crate"]);
-    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    let head = committed(&repo, "crate");
     let waits = taken(&repo, (&head, "main", &[lock, "module.nix"]), &unmerged());
     assert!(
         waits
@@ -157,9 +153,7 @@ fn an_unread_head_hiding_a_pin_from_diff_waits() {
             fs::write(repo.join(".gitattributes"), attributes).unwrap();
         }
         fs::write(repo.join(file), body).unwrap();
-        git_in(&repo, &["add", "."]);
-        git_in(&repo, &["commit", "-qm", "hidden"]);
-        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        let head = committed(&repo, "hidden");
         let waits = taken(&repo, (&head, "main", &[file, "module.nix"]), &unmerged());
         assert!(
             waits
@@ -247,9 +241,7 @@ fn a_pin_is_a_key_given_a_value() {
 fn an_unread_head_of_ours_merges_on_its_gate() {
     let repo = pinned_then_put_back("taken-ours");
     fs::write(repo.join("src.rs"), "let url = base.join(\"x\");\n").unwrap();
-    git_in(&repo, &["add", "."]);
-    git_in(&repo, &["commit", "-qm", "ours"]);
-    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    let head = committed(&repo, "ours");
     let told = taken(
         &repo,
         (&head, "main", &["module.nix", "src.rs"]),
@@ -265,6 +257,13 @@ fn an_unread_head_of_ours_merges_on_its_gate() {
         "an unread head of ours was told to wait: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
+}
+
+/// The head of `repo` once all its files are committed as `subject`.
+fn committed(repo: &Path, subject: &str) -> String {
+    git_in(repo, &["add", "."]);
+    git_in(repo, &["commit", "-qm", subject]);
+    git_in(repo, &["rev-parse", "HEAD"])
 }
 
 /// A repo whose head, on `main`'s branch, moves module.nix alone: the

@@ -4948,21 +4948,7 @@ mod tests {
     /// first, as main's assertion check would have on 2 December.
     #[test]
     fn a_test_fixed_while_its_revert_conflicts_is_not_listed() {
-        let state = state("fixed-on-conflict");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            reverts_conflict: true,
-            moves_while_reverting: Some("n".into()),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1])
-        .exits("n", "vm-a", &[0]);
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
-        );
+        let (state, world) = conflicting_revert("fixed-on-conflict", 0);
         assert!(
             world.put_in_quarantine.lock().unwrap().is_empty(),
             "a test fixed at main's newest head was listed"
@@ -4983,7 +4969,17 @@ mod tests {
     /// newest head, moved meanwhile, is listed as before.
     #[test]
     fn a_test_still_broken_while_its_revert_conflicts_is_listed() {
-        let state = state("broken-on-conflict");
+        let (_, world) = conflicting_revert("broken-on-conflict", 1);
+        assert!(
+            !world.put_in_quarantine.lock().unwrap().is_empty(),
+            "a test still broken at main's newest head wasn't listed"
+        );
+    }
+
+    /// A round at `h` where vm-a fails both runs, its revert won't apply,
+    /// and main moves meanwhile to `n`, where vm-a exits `at_newest`.
+    fn conflicting_revert(name: &str, at_newest: i32) -> (State, Stand) {
+        let state = state(name);
         let world = Stand {
             head: "h".into(),
             merges: names("h"),
@@ -4993,15 +4989,12 @@ mod tests {
             ..Stand::default()
         }
         .exits("h", "vm-a", &[1, 1])
-        .exits("n", "vm-a", &[1]);
+        .exits("n", "vm-a", &[at_newest]);
         assert_eq!(
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert!(
-            !world.put_in_quarantine.lock().unwrap().is_empty(),
-            "a test still broken at main's newest head wasn't listed"
-        );
+        (state, world)
     }
 
     /// A check that doesn't exist at a merge was never moved by it, so a

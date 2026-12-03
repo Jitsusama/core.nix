@@ -123,8 +123,6 @@ fn a_pin_a_round_read_passes_asking_nothing_and_a_turned_down_one_is_refused() {
         "an unread pin turned down wasn't refused, saying why: {refused:?}"
     );
     fs::remove_dir_all(&repo).unwrap();
-    // A pin beside another file isn't vouched for, so its lock's lines
-    // hold it as any pin added elsewhere would.
     let (repo, head) = pins::tests::pinned_to_b("gate-beside", Some("module.nix"));
     let beside = gated(&repo, &head, &[], &pins::tests::Fake::vouching());
     assert!(
