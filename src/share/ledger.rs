@@ -113,6 +113,13 @@ pub struct Ledger {
     /// waiting for it that the quest arrived ([`super::reached::reach`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub read: BTreeMap<String, BTreeMap<String, State>>,
+    /// The hash of this machine's copy of each file each worker given the
+    /// quest last said it held, by machine and key, kept when the worker
+    /// says it holds another: what a worker's write was built on, judged
+    /// by this machine's own record rather than the version the worker
+    /// sends ([`Self::built_on`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub held_by: BTreeMap<String, BTreeMap<String, String>>,
     /// Whether the quest is shared only as one above another shared quest,
     /// so it stops once no shared quest is under it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -359,6 +366,12 @@ impl Ledger {
         for (key, state) in files {
             match self.files.get(&key) {
                 Some(ours) if ours.hash.is_some() && ours.hash == state.hash => {
+                    if let Some(hash) = &ours.hash {
+                        self.held_by
+                            .entry(worker.to_owned())
+                            .or_default()
+                            .insert(key.clone(), hash.clone());
+                    }
                     read.insert(key, ours.state());
                 }
                 _ => {
@@ -367,6 +380,14 @@ impl Ledger {
             }
         }
         self.read.get(worker) != before.as_ref()
+    }
+
+    /// The hash of this machine's copy of file `key` that `worker` last
+    /// said it held ([`Self::read_by`]), which is what a write it sends
+    /// next was built on: none where it never held one of this machine's.
+    #[must_use]
+    pub fn built_on(&self, worker: &str, key: &str) -> Option<&str> {
+        self.held_by.get(worker)?.get(key).map(String::as_str)
     }
 
     /// Keeps what the other machines hold, and the workers given the quest

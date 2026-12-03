@@ -50,6 +50,19 @@ impl Version {
         Self(counts)
     }
 
+    /// Only the changes `machine` made: what a worker's version may add
+    /// to this machine's, which takes nothing it says of any other.
+    #[must_use]
+    pub fn of(&self, machine: &str) -> Self {
+        Self(
+            self.0
+                .get_key_value(machine)
+                .map(|(machine, &count)| (machine.clone(), count))
+                .into_iter()
+                .collect(),
+        )
+    }
+
     /// Whether no machine has changed it yet, as for a file never seen.
     #[must_use]
     pub fn is_unchanged(&self) -> bool {

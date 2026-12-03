@@ -31,6 +31,7 @@ use super::ledger::{
 use super::pieces::{PIECE, Pieces, Staged};
 use super::settle::{Merge, Settled, State, settle};
 use super::tree::{Place, Quest, Shared, content, may_name};
+use super::version::Version;
 use super::watch::Watch;
 use super::{journey, log};
 use crate::gate::{self, Gates, Refused};
@@ -405,6 +406,11 @@ const MOST_NESTED: usize = 16;
 /// What a quest's mark under `given` holds when it was given to its
 /// worker to write as well as read ([`Places::give_to_write`]).
 const WRITES: &[u8] = b"write\n";
+
+/// The largest file a worker given a quest to write may send of it, in
+/// bytes: a quest's record is words, and a worker is held to what this
+/// machine asks of it.
+const WORKER_LARGEST: u64 = 16 << 20;
 
 /// The quest a README's front matter names as its parent, if any.
 fn parent(readme: &str) -> Option<String> {
@@ -926,23 +932,27 @@ impl Exchange {
     }
 
     /// The files of quest `id`'s record that the worker given it to write
-    /// says it holds newer than this end's, or written apart from it,
-    /// asked for whole: each is taken or put beside this end's as it
-    /// comes ([`Self::take_whole`]). Its harness log and a deletion are
-    /// never asked for.
+    /// says it holds other than this end's copy, whatever version it
+    /// says, asked for whole: each is taken or put beside this end's as it
+    /// comes ([`Self::take_whole`]), as many as leave [`ASKED_AT_ONCE`]
+    /// of the quest's asked at once, the rest asked as the worker says it
+    /// holds them again. Its harness log and a deletion are never asked
+    /// for.
     fn written_by_worker(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let Ok(ledger) = self.places.ledgers().read(id) else {
             return Vec::new();
         };
+        let free = ASKED_AT_ONCE.saturating_sub(self.asked_of(id));
         let mut wants = Vec::new();
         for (key, theirs) in files {
-            let Some(shared) = shared_of(key).filter(worker_writes) else {
-                continue;
-            };
+            if wants.len() >= free {
+                break;
+            }
             let file = (id.to_owned(), key.clone());
-            if theirs.hash.is_none()
+            if !shared_of(key).is_some_and(|shared| worker_writes(&shared))
+                || theirs.hash.is_none()
                 || self.wanted.contains_key(&file)
-                || settle(&shared, &ledger.state_of(key), theirs) == Settled::Keep
+                || ledger.state_of(key).hash == theirs.hash
             {
                 continue;
             }
@@ -2037,6 +2047,14 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
+            Say::Piece {
+                quest, file, len, ..
+            } if self.worker && !self.worker_sends(&quest, &file, len) => Ok(Vec::new()),
+            Say::File {
+                quest, file, body, ..
+            } if self.worker && !self.worker_sends(&quest, &file, sent_len(body.as_deref())) => {
+                Ok(Vec::new())
+            }
             Say::Holds { quest, files } => Ok(self.hear_holds(quest, files)),
             Say::Want { quest, file, at } => self.want(&quest, &file, at),
             Say::Piece {
@@ -3038,13 +3056,18 @@ impl Exchange {
             self.unsay(id, key);
         }
         let ours = held.ledger.state_of(key);
-        let joined = ours.version.joined(&theirs.version);
+        let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
         // A copy as old as a deletion forgotten here is never taken.
         let settled = if held.ledger.forgotten_over(key, theirs).is_some() {
             Settled::Keep
         } else {
-            self.settled(&shared, &ours, theirs)
+            self.settled(
+                &shared,
+                &ours,
+                theirs,
+                held.ledger.built_on(&self.other, key),
+            )
         };
         let entry = match settled {
             Settled::Keep => None,
@@ -3138,15 +3161,69 @@ impl Exchange {
     }
 
     /// How this end's file `ours` settles against the other end's
-    /// `theirs`, as [`settle`] says, but that what a worker wrote apart
-    /// from this end's copy is put beside it rather than merged in, so
-    /// nothing it wrote that wasn't built on this end's copy is written
-    /// over it.
-    fn settled(&self, shared: &Shared, ours: &State, theirs: &State) -> Settled {
-        match settle(shared, ours, theirs) {
-            Settled::Merge(_) if self.worker => Settled::Beside,
-            settled => settled,
+    /// `theirs`, as [`settle`] says, but for a worker by this end's own
+    /// record alone, never the version it sends: its file is taken only
+    /// where it was `built_on` this end's copy as it stands, the copy the
+    /// worker last said it held ([`Ledger::built_on`]), or where this end
+    /// holds none and the worker never held one of it. Anything else it
+    /// wrote is put beside this end's copy, never merged in or over it.
+    fn settled(
+        &self,
+        shared: &Shared,
+        ours: &State,
+        theirs: &State,
+        built_on: Option<&str>,
+    ) -> Settled {
+        if !self.worker {
+            return settle(shared, ours, theirs);
         }
+        if ours.hash == theirs.hash {
+            Settled::Keep
+        } else if ours.hash.as_deref() == built_on {
+            Settled::Take
+        } else {
+            Settled::Beside
+        }
+    }
+
+    /// The version this end's file holds once it settles `ours` against
+    /// the other end's `theirs`. A worker's adds only its own changes, and
+    /// this end's once more, so what it says of any other machine never
+    /// reaches the machines sharing the quest, and whatever this end then
+    /// holds is newer than this end's copy was, and than the worker's,
+    /// where the worker built only on this end's copies.
+    fn joined(&self, ours: &State, theirs: &State) -> Version {
+        if self.worker {
+            ours.version
+                .joined(&theirs.version.of(&self.other))
+                .changed_on(&self.machine)
+        } else {
+            ours.version.joined(&theirs.version)
+        }
+    }
+
+    /// Whether a piece or whole file of quest `id` a worker sent, `key`,
+    /// of `len` bytes, is one this end may stage: only a file of the
+    /// record it asked for ([`Self::written_by_worker`]), and no larger
+    /// than [`WORKER_LARGEST`], so a worker can fill none of this
+    /// machine's disk with what it wasn't asked for.
+    fn worker_sends(&self, id: &str, key: &str, len: u64) -> bool {
+        let file = (id.to_owned(), key.to_owned());
+        let asked = self.wanted.contains_key(&file) || self.unanswered.contains(&file);
+        if asked
+            && len <= WORKER_LARGEST
+            && shared_of(key).is_some_and(|shared| worker_writes(&shared))
+        {
+            return true;
+        }
+        said!(
+            "{}, a worker, sent {} of {} unasked or larger than {WORKER_LARGEST} bytes, so \
+             it isn't taken",
+            self.other,
+            crate::declared::controls_escaped(key),
+            crate::declared::controls_escaped(id),
+        );
+        false
     }
 
     /// Keeps in `ledger` that the other end holds file `key` of quest `id`
@@ -3176,6 +3253,13 @@ impl Exchange {
         }
         ledger.read_by(&self.other, files)
     }
+}
+
+/// How many bytes a whole file sent as `body`, in base64, holds.
+fn sent_len(body: Option<&str>) -> u64 {
+    body.map_or(0, |body| {
+        u64::try_from(body.len() / 4 * 3).unwrap_or(u64::MAX)
+    })
 }
 
 /// Whether a worker given a quest to write may write `shared` of it: a
@@ -7509,35 +7593,37 @@ mod tests {
     #[test]
     fn a_worker_given_a_quest_to_write_writes_its_record_home_and_nothing_else() {
         const PLANNED: &str = "plans/PLAN-20261203-WRITES.md";
+        // kestrel sorts before skiff, so its own end settles what is
+        // written apart too, as a room whose name sorts first would.
         let skiff = Machine::new("skiff");
-        let tern = Machine::new("tern");
+        let kestrel = Machine::new("kestrel");
         shared(&skiff, QUEST, "# Given\n");
         skiff.write("harness.log", "skiff's line\n");
         skiff
             .places
-            .give_to_write("tern", QUEST)
+            .give_to_write("kestrel", QUEST)
             .expect("the quest given to write");
         assert!(
-            skiff.places.given("tern", QUEST),
+            skiff.places.given("kestrel", QUEST),
             "a quest given to write is given to read too"
         );
-        let mut near = skiff.exchange(&tern).for_worker();
-        let mut far = tern.exchange(&skiff);
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
         talk(&mut near, &mut far);
-        assert_eq!(readme(&tern, QUEST).as_deref(), Some("# Given\n"));
+        assert_eq!(readme(&kestrel, QUEST).as_deref(), Some("# Given\n"));
 
-        tern.write("README.md", "# Given, then written on tern\n");
-        tern.write(PLANNED, "# A plan begun on tern\n");
-        tern.write("harness.log", "tern's line\n");
+        kestrel.write("README.md", "# Given, then written on kestrel\n");
+        kestrel.write(PLANNED, "# A plan begun on kestrel\n");
+        kestrel.write("harness.log", "kestrel's line\n");
         talk(&mut near, &mut far);
         assert_eq!(
             readme(&skiff, QUEST).as_deref(),
-            Some("# Given, then written on tern\n"),
+            Some("# Given, then written on kestrel\n"),
             "what the worker wrote over skiff's copy comes home"
         );
         assert_eq!(
             skiff.read(PLANNED).as_deref(),
-            Some("# A plan begun on tern\n"),
+            Some("# A plan begun on kestrel\n"),
             "and so does a file it began in the record"
         );
         assert_eq!(
@@ -7553,34 +7639,77 @@ mod tests {
                 .expect("held")
                 .ledger
                 .theirs
-                .contains_key("tern"),
+                .contains_key("kestrel"),
             "taking its writes makes the worker no machine sharing the quest, so none of its \
              runs reaches skiff's trees"
         );
 
         skiff.write("README.md", "# Written on skiff\n");
-        tern.write("README.md", "# Written on tern apart\n");
+        kestrel.write("README.md", "# Written on kestrel apart\n");
+        talk(&mut near, &mut far);
         talk(&mut near, &mut far);
         assert_eq!(
             readme(&skiff, QUEST).as_deref(),
             Some("# Written on skiff\n"),
-            "a write not built on skiff's copy never overwrites it"
+            "a write not built on skiff's copy never overwrites it, though both ends settle"
         );
         assert_eq!(
-            skiff.read(&theirs_beside("README.md", "tern")).as_deref(),
-            Some("# Written on tern apart\n"),
+            skiff
+                .read(&theirs_beside("README.md", "kestrel"))
+                .as_deref(),
+            Some("# Written on kestrel apart\n"),
             "it is put beside skiff's instead"
+        );
+        assert_eq!(
+            readme(&kestrel, QUEST).as_deref(),
+            Some("# Written on skiff\n"),
+            "and the worker takes skiff's copy up, so the two ends agree again"
+        );
+
+        // A worker that says its write saw every change, without having
+        // held skiff's copy as it stands, is judged by skiff's own record.
+        skiff.write("README.md", "# Written on skiff again\n");
+        let lie = "# Claimed newer than everything\n";
+        let mut claimed = super::super::version::Version::default();
+        for _ in 0..50 {
+            claimed = claimed.changed_on("skiff").changed_on("kestrel");
+        }
+        let theirs = State {
+            hash: Some(content(lie.as_bytes()).hash),
+            version: claimed,
+        };
+        near.take_file(QUEST, README, &theirs, Some(lie.as_bytes()), None)
+            .expect("the claimed file is heard");
+        assert_eq!(
+            readme(&skiff, QUEST).as_deref(),
+            Some("# Written on skiff again\n"),
+            "a worker claiming a newer version never overwrites skiff's copy"
+        );
+        assert_eq!(
+            skiff
+                .read(&theirs_beside("README.md", "kestrel"))
+                .as_deref(),
+            Some(lie),
+            "what it claimed is put beside it"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("the ledger read");
+        let skiffs_lie = (0..50).fold(super::super::version::Version::default(), |version, _| {
+            version.changed_on("skiff")
+        });
+        assert!(
+            !ledger.state_of(README).version.holds(&skiffs_lie),
+            "and what it said of skiff's changes never reaches skiff's version"
         );
 
         skiff
             .places
-            .give("tern", QUEST)
+            .give("kestrel", QUEST)
             .expect("given again to read");
-        tern.write(PLANNED, "# Rewritten once the writing was taken back\n");
+        kestrel.write(PLANNED, "# Rewritten once the writing was taken back\n");
         talk(&mut near, &mut far);
         assert_eq!(
             skiff.read(PLANNED).as_deref(),
-            Some("# A plan begun on tern\n"),
+            Some("# A plan begun on kestrel\n"),
             "giving the quest again to read takes the writing back"
         );
     }
