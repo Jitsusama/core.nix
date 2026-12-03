@@ -589,10 +589,11 @@ struct Read {
     /// again what this did, and, should the role move by then, can't tell
     /// in which hour since the last kept one it moved. It holds the one
     /// before to the role up to five minutes past the hour after its last
-    /// kept one, and the one after from five minutes before the hour
-    /// before the move, so a None either said outside that closes nothing
-    /// and is asked again, and one said where the two meet counts for
-    /// either.
+    /// kept one, and the one after from five minutes before the last hour
+    /// not kept, so a None either said outside that closes nothing and is
+    /// asked again, and one said where the two meet counts for either. A
+    /// move undone before an hour is kept isn't seen at all, so the one
+    /// kept holds the role throughout.
     unkept: Option<String>,
 }
 
@@ -698,8 +699,9 @@ fn read(
                 "not kept, so until it is the next reading opens this one's messages \
                  again, and should the role move by then, a past orchestrator's None counts \
                  only up to five minutes past the hour after the last kept one, and the next \
-                 one's only from five minutes before the hour before the move, so one said \
-                 outside those closes nothing and is asked again: {error}"
+                 one's only from five minutes before the last hour not kept, so one said \
+                 outside those closes nothing and is asked again; a move undone before an \
+                 hour is kept isn't seen: {error}"
             ));
         }
     }
