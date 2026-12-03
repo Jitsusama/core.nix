@@ -102,6 +102,10 @@ pivot nor a question to a group, so one session there can't start a
 turn in every session of a group here. A worker's link wakes at most 6
 sessions a minute; the rest read theirs at their next start, and the
 node's journal says how many were left and from which machine.
+Only the launcher such a machine declares for a fence drops a start to
+that account, so a fenced start it declares no launcher for is refused
+in one line before anything begins, never started as the node's own
+account under pi's fence alone.
 
 A session's own machine judges whether it lives, from its process, and is
 told the moment it ends: on Linux the node holds each session's process
