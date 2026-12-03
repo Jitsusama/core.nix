@@ -30808,21 +30808,6 @@ esac
             "the person's run, through no fence, keeps the node's own temporary folder"
         );
         assert_eq!(person.ended, Some(Ran::Exited(0)), "and still runs");
-        let mut folderless = relayed("QEST-20261201-FARAWY", strict);
-        folderless.folder = None;
-        folderless.command = ["/bin/sh", "-c", "pwd -P"].map(str::to_owned).to_vec();
-        let entered = run_through(socket.clone(), folderless)
-            .await
-            .expect("a run naming no folder runs here");
-        assert_eq!(
-            String::from_utf8_lossy(&entered.out),
-            format!(
-                "the fence runs for none{SIGNS}\n{}\n",
-                there.canonicalize().expect("it is there").display()
-            ),
-            "a run naming no folder begins in the scratch it is told, not home, \
-             which a strict fence refuses"
-        );
         // The record of runs keeps the folder each was told, and why one
         // was refused.
         let kept = kept_runs(&socket);
@@ -30835,6 +30820,40 @@ esac
             said(&kept[5], "untemporary").is_some_and(|why| why.contains("LNKTMP")),
             "a refused folder keeps why: {}",
             kept[5]
+        );
+        drop(stop);
+        node.await
+            .expect("the node runs to its end")
+            .expect("it stops cleanly");
+    }
+
+    #[tokio::test]
+    async fn a_relayed_run_naming_no_folder_begins_in_its_scratch() {
+        let Scratched {
+            dir: _dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        } = scratched();
+        asks_as_person(&socket);
+        let mut folderless = run_of("skiff", "pwd -P");
+        folderless.from = Some("tern".to_owned());
+        folderless.by = Some(By::Agent(crate::declared::Kind::Strict));
+        folderless.quest = Some("QEST-20261201-FARAWY".to_owned());
+        folderless.folder = None;
+        let entered = run_through(socket.clone(), folderless)
+            .await
+            .expect("a run naming no folder runs here");
+        let there = scratch.join("QEST-20261201-FARAWY").join("tmp");
+        assert_eq!(
+            String::from_utf8_lossy(&entered.out),
+            format!(
+                "the fence runs for none{SIGNS}\n{}\n",
+                there.canonicalize().expect("it is made").display()
+            ),
+            "a run naming no folder begins in the scratch it is told, not home, \
+             which a strict fence refuses"
         );
         drop(stop);
         node.await
