@@ -177,13 +177,16 @@ fn meaning(text: &str) -> std::collections::BTreeSet<String> {
 }
 
 /// Whether a user message came from somewhere other than his keys: the
-/// harness, a peer, the launcher's steering, a compaction's carry-on or a
-/// sprouted session's brief, which quotes the ask it was sprouted from.
+/// harness, a peer, the launcher's steering, a compaction's carry-on, a
+/// sprouted session's brief, which quotes the ask it was sprouted from, or
+/// the quest workflow's ask for an ending session's necromass, which on 2
+/// December was heard as his hurt in WTF5K2's session.
 /// Such a message opens no turn, so what answers it isn't timed as his
 /// wait either. The sprout openings are the harness's two fixed briefs,
-/// whole, so his own words opening the same way are still heard. The
-/// node's own brief is a cell's when a cell asked for it; one he started
-/// himself is his, as `heard` reads it.
+/// whole, so his own words opening the same way are still heard, and the
+/// ending's ask is known by its opening and the fixed sentence after what
+/// ended it, for the same reason. The node's own brief is a cell's when a
+/// cell asked for it; one he started himself is his, as `heard` reads it.
 pub fn automated(text: &str) -> bool {
     let text = text.trim_start();
     brief(text) == Some(Brief::Asked)
@@ -204,6 +207,12 @@ pub fn automated(text: &str) -> bool {
         ]
         .iter()
         .any(|opening| text.starts_with(opening))
+        || text
+            .strip_prefix("This session is being ended (")
+            .and_then(|rest| rest.split_once("). "))
+            .is_some_and(|(_, ask)| {
+                ask.starts_with("Before it ends, leave your necromass for the next cell")
+            })
 }
 
 /// His words in a user message, or none when someone else's: from a brief
@@ -322,6 +331,27 @@ mod tests {
             "a peer's wake"
         );
         assert!(!automated("woken by the alarm again"), "his own words");
+    }
+
+    #[test]
+    fn the_ask_for_an_ended_sessions_necromass_is_automated() {
+        let ask = "This session is being ended (quest-workflow, its quest \
+                   QEST-20261130-WTF5K2 being concluded). Before it ends, leave your \
+                   necromass for the next cell on this quest: write this alone on one line \
+                   of your reply's text, as one-line JSON, not in a tool call:\n\
+                   necromass: {\"learnt\": [...], \"undone\": [...]}";
+        assert!(
+            automated(ask),
+            "the harness's ask as a quest ends was heard as his"
+        );
+        assert!(
+            !automated("This session is being ended too soon, stop it"),
+            "his own words about an ending"
+        );
+        assert!(
+            !automated("This session is being ended (again). Why does it keep ending?"),
+            "his own words opening as the ask does"
+        );
     }
 
     #[test]

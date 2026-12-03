@@ -392,6 +392,14 @@ mod tests {
             "an agent asking from outside isn't him"
         );
         assert_eq!(his("   "), None, "nothing said is nothing of his");
+        assert_eq!(
+            his(
+                "This session is being ended (quest-workflow, its quest QEST-1 being \
+                 concluded). Before it ends, leave your necromass for the next cell"
+            ),
+            None,
+            "the harness's ask as a quest ends isn't him"
+        );
     }
 
     #[test]
