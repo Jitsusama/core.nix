@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// What a line wears on each stream.
+mod streams;
+
 fn help() -> Help {
     Help::new("thing", "does a thing").command("go", "does it")
 }

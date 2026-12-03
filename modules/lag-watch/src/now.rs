@@ -42,7 +42,7 @@ pub fn text(window: &Window, age: u64, pen: &Pen, room: Room) -> String {
                 format!(
                     "{}{}",
                     pen.marked("caution", "warning"),
-                    pen.role("text", &layout::hung(line, layout::MARK, room))
+                    pen.role("text", &layout::hung(line, pen.lead(), room))
                 )
             })
             .collect()

@@ -236,12 +236,23 @@ pub fn theme(environment: &Environment) -> Option<Value> {
     serde_json::from_str(&text).ok()
 }
 
-/// What a stream is drawn with: its ink, and the theme's roles and marks.
+/// Whether a line said on a stream wears its mark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lines {
+    /// As on a terminal, or wherever ink was asked for.
+    Marked,
+    /// As into a pipe: the words alone, from the first column.
+    Bare,
+}
+
+/// What a stream is drawn with: its ink, the theme's roles and marks,
+/// and whether a line on it wears its mark.
 #[derive(Debug, Clone)]
 pub struct Pen {
     ink: Ink,
     roles: HashMap<String, Escapes>,
     marks: HashMap<String, Mark>,
+    lines: Lines,
 }
 
 impl Pen {
@@ -269,7 +280,12 @@ impl Pen {
                     ((*role).to_owned(), escapes)
                 })
                 .collect();
-            return Self { ink, roles, marks };
+            return Self {
+                ink,
+                roles,
+                marks,
+                lines: Lines::Marked,
+            };
         };
         let roles = ROLES
             .iter()
@@ -296,12 +312,44 @@ impl Pen {
                 marks.insert(name.clone(), Mark { glyph, console });
             }
         }
-        Self { ink, roles, marks }
+        Self {
+            ink,
+            roles,
+            marks,
+            lines: Lines::Marked,
+        }
     }
 
-    /// A pen with no ink and the built-in marks, for a pipe or a test.
+    /// A pen with no ink and the built-in marks, for a test, or for
+    /// words that go to no stream. Its lines wear their marks, as a
+    /// terminal's do, until `onto` says where it draws.
     pub fn plain() -> Self {
         Self::new(Ink::plain(), None)
+    }
+
+    /// This pen for the stream it draws on. A line wears its mark on a
+    /// terminal, and wherever ink was asked for, which asks for what a
+    /// terminal shows; into a pipe without ink it's the words alone, so
+    /// a line read by a program starts with what it says
+    /// (docs/commands.md, Lists and A Run).
+    #[must_use]
+    pub fn onto(mut self, terminal: bool) -> Self {
+        self.lines = if terminal || self.inks() {
+            Lines::Marked
+        } else {
+            Lines::Bare
+        };
+        self
+    }
+
+    /// The cells a line's mark and its space take on this stream: none
+    /// where a line wears no mark, so what's hung under one starts where
+    /// the line does.
+    pub fn lead(&self) -> usize {
+        match self.lines {
+            Lines::Marked => crate::layout::MARK,
+            Lines::Bare => 0,
+        }
     }
 
     /// A pen whose roles are SGR codes already worked out from the theme,
@@ -402,10 +450,21 @@ impl Pen {
         })
     }
 
-    /// A mark in a role's colour, and the space after it, which kitty
-    /// needs to draw a wide mark whole and which starts the text
+    /// A line's mark in a role's colour, and the space after it, which
+    /// kitty needs to draw a wide mark whole and which starts the text
     /// after it on one column (docs/commands.md, A mark and its space).
+    /// Nothing at all where a line on this stream wears no mark.
     pub fn marked(&self, name: &str, role: &str) -> String {
+        match self.lines {
+            Lines::Marked => self.stamped(name, role),
+            Lines::Bare => String::new(),
+        }
+    }
+
+    /// A mark and its space as `marked` draws them, on any stream: a
+    /// failure's, which is what says a line is one, where its words
+    /// alone would read as any other line.
+    pub(crate) fn stamped(&self, name: &str, role: &str) -> String {
         let mark = self.mark(name);
         if mark.is_empty() {
             return " ".repeat(crate::layout::MARK);

@@ -96,11 +96,13 @@ impl Context {
         let out = Pen::new(
             Ink::decide(environment.stdout, shared.colour, &environment),
             theme.as_ref(),
-        );
+        )
+        .onto(environment.stdout);
         let err = Pen::new(
             Ink::decide(environment.stderr, shared.colour, &environment),
             theme.as_ref(),
-        );
+        )
+        .onto(environment.stderr);
         Ok(Self {
             room: Room::of_stdout(&environment),
             err_room: Room::of_stderr(&environment),
@@ -183,15 +185,16 @@ impl Context {
     }
 }
 
-/// A note as `tell` draws it: its mark, then the words hung under it,
-/// spaced as a failure's words are, so none reads as a try line.
+/// A note as `tell` draws it: its mark, where the stream's lines wear
+/// one, then the words hung under it, spaced as a failure's words are,
+/// so none reads as a try line.
 fn told(pen: &Pen, room: Room, mark: &str, role: &str, words: &str) -> String {
     format!(
         "{}{}",
         pen.marked(mark, role),
         pen.role(
             "text",
-            &layout::hung(&layout::spaced(words), layout::MARK, room)
+            &layout::hung(&layout::spaced(words), pen.lead(), room)
         )
     )
 }

@@ -534,8 +534,10 @@ each put right in the change that makes its rule true:
   in its own words. And a mistyped option's last line is the help that
   lists it, where the rule gives the corrected line, so the check's
   `wrong` point types a mistyped word and never an option;
-- [Lists][lists] and [A Run][run]: a mark drawn into a pipe as onto a
-  terminal, where the rules give a line its mark on a terminal alone;
+- [Lists][lists] and [A Run][run]: eero's pages and cadence's, which look
+  a state's mark up themselves and so still draw it into a pipe as onto
+  a terminal. The kit's own rows, notes and waits wear one on a terminal
+  alone;
 - [Short Words][short]: a command that reads its own words, as those
   [the waiting list][waiting] names under `wrong` do, where the kit reads
   a cut only at a level whose subcommands are declared to it;
@@ -586,9 +588,10 @@ says:
 - **Formats:** `--format text|json|jsonl` chooses the answer's form, and
   `--json` is `--format json`. `text` is the default, into a terminal or a
   pipe alike; a pipe changes how it's drawn, never what it is.
-- **Inks:** colour and marks follow `--color`, then `NO_COLOR`, then
+- **Inks:** colour follows `--color`, then `NO_COLOR`, then
   `FORCE_COLOR`, then whether the stream is a terminal, each stream on its
-  own.
+  own. A line wears its mark on a terminal and wherever there's ink, and
+  a failure everywhere.
 - **Helps:** `-h` and `--help` print the help to stdout and exit 0,
   whatever else is on the line, and never start anything; `help <command>`
   does the same for a subcommand. `--version` prints one line. A command
@@ -713,6 +716,13 @@ without a rebuild:
   prompt, while it waits for an answer.
 - **Nothing told by colour alone.** Every state colour comes with its
   mark, so the form reads the same with `NO_COLOR`.
+- **A line's mark is the terminal's.** Into a pipe where no ink was asked
+  for, a list's row, a note and a wait's line are their words alone, from
+  the first column, so a program reading a line starts at what it says:
+  the state is a word either way. `--color=always` and `FORCE_COLOR` ask
+  for what a terminal shows, and get its marks too. A failure keeps its
+  mark on every stream, and so does a wait that failed, since the mark
+  is what says the line is one.
 - **Marks by meaning.** A mark is looked up in the theme's table
   (`jitsusama.theme.marks`) by what it means, never typed. On the console,
   `TERM=linux`, and where the theme can't be read, each mark is its
@@ -1230,7 +1240,9 @@ It gives:
   program's `-v`, as git-engine takes gitstatusd's and the clipboard
   door's commands wl-copy's, lists it among its own options, and the kit
   then leaves it on the line and takes `--verbose` alone;
-- the ink decision above for each stream, and the theme's colours and marks;
+- the ink decision above for each stream, the theme's colours and marks,
+  and whether a line on the stream wears its mark (`Pen::marked`, and
+  `Pen::lead` for the cells it takes);
 - help laid out as [Help](#help) says from what the command declares, a
   group's bare run answered with it, and the same declaration as JSON for
   the check;

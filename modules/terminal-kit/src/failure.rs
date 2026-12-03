@@ -224,7 +224,7 @@ impl Failure {
         let spaced = layout::spaced;
         let mut lines = vec![format!(
             "{}{}",
-            pen.marked("failed", "alert"),
+            pen.stamped("failed", "alert"),
             pen.role("text", &layout::hung(&spaced(&self.what), inset, room))
         )];
         let under = |words: &str, role: &str| {
@@ -343,6 +343,19 @@ mod tests {
         assert_eq!(codes, [0, 1, 64, 65, 66, 69, 70, 75, 77, 78, 130]);
         assert_eq!(Exit::of(75), Some(Exit::TryAgain));
         assert_eq!(Exit::of(2), None);
+    }
+
+    #[test]
+    fn a_failure_keeps_its_mark_into_a_pipe() {
+        // The mark is what says a line is a failure, so it's drawn where
+        // a line that says what was done wears none.
+        let piped = Pen::plain().onto(false);
+        assert_eq!(piped.marked("failed", "alert"), "", "the pen marks lines");
+        let text = unreachable().text(&piped, Room::Unbounded, false);
+        assert!(
+            text.starts_with("\u{2715} couldn't reach the builder\n  connection refused"),
+            "{text}"
+        );
     }
 
     #[test]

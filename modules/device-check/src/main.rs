@@ -501,7 +501,7 @@ fn answer_text(look: &Look, root: &OsStr, pen: &Pen, width: Room) -> String {
             text,
             "{}{}",
             pen.marked("caution", "warning"),
-            pen.role("text", &layout::hung(line, layout::MARK, width))
+            pen.role("text", &layout::hung(line, pen.lead(), width))
         );
         text
     })

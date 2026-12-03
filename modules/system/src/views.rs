@@ -12,7 +12,7 @@
 
 use serde_json::Value;
 use terminal_kit::Pen;
-use terminal_kit::layout::{self, Align, GAP, ITEMS, MARK, Room};
+use terminal_kit::layout::{self, Align, GAP, ITEMS, Room};
 
 use system::keys;
 use system::record::{Health, System, Thing};
@@ -52,13 +52,15 @@ fn records(records: &[Record], pen: &Pen, room: Room) -> Vec<String> {
         .map(|(_, health, ..)| layout::width(word(health)))
         .max()
         .unwrap_or(0);
-    let lead = MARK + names + GAP + words + GAP;
+    // No cells for a mark where the stream's lines wear none.
+    let mark_cells = pen.lead();
+    let lead = mark_cells + names + GAP + words + GAP;
     records
         .iter()
         .map(|(name, health, says, home)| {
             let (mark, role) = marked(health.unwrap_or(Health::Unread));
             let mark = if mark.is_empty() {
-                " ".repeat(MARK)
+                " ".repeat(mark_cells)
             } else {
                 pen.marked(mark, role)
             };

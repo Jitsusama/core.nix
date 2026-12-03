@@ -94,7 +94,7 @@ impl<'a, W: Write> Wait<'a, W> {
     }
 
     fn draw(&mut self, fraction: Option<f64>) -> io::Result<()> {
-        let lead = layout::MARK;
+        let lead = self.pen.lead();
         let gauge = fraction.map(meter);
         let used = lead + gauge.as_ref().map_or(0, |_| CELLS + layout::GAP);
         let words = match self.room.cells() {
@@ -117,27 +117,25 @@ impl<'a, W: Write> Wait<'a, W> {
 
     /// It finished well: the done mark and what happened, in its place.
     pub fn done(self, words: &str) -> io::Result<()> {
-        self.end("done", "success", words)
+        let mark = self.pen.marked("done", "success");
+        self.end(&mark, words)
     }
 
     /// It failed: the failed mark and what happened, in its place, so the
-    /// error after it reads on.
+    /// error after it reads on. The mark is drawn into a pipe too, as a
+    /// failure's is, being what says the line is one.
     pub fn failed(self, words: &str) -> io::Result<()> {
-        self.end("failed", "alert", words)
+        let mark = self.pen.stamped("failed", "alert");
+        self.end(&mark, words)
     }
 
-    fn end(mut self, mark: &str, role: &str, words: &str) -> io::Result<()> {
+    fn end(mut self, mark: &str, words: &str) -> io::Result<()> {
         // One line, as the wait's own were, so its outcome is one record,
         // and spaced, so its words can't pad themselves to where the
         // terminal's own wrap starts a row reading as a try line.
         let words = &layout::spaced(words);
         let clear = if self.terminal { "\r\u{1b}[2K" } else { "" };
-        writeln!(
-            self.out,
-            "{clear}{}{}",
-            self.pen.marked(mark, role),
-            self.pen.role("text", words)
-        )?;
+        writeln!(self.out, "{clear}{mark}{}", self.pen.role("text", words))?;
         self.out.flush()
     }
 }
@@ -159,15 +157,33 @@ mod tests {
 
     #[test]
     fn into_a_pipe_each_event_is_a_plain_line() {
-        let pen = Pen::plain();
+        // With no mark, as a line into a pipe wears none, and with
+        // them where ink was asked for.
+        for (pen, said) in [
+            (
+                Pen::plain().onto(false),
+                "building\ntesting\nbuilt example-nixos\n",
+            ),
+            (
+                Pen::plain().onto(true),
+                "\u{2192} building\n\u{2192} testing\n\u{2713} built example-nixos\n",
+            ),
+        ] {
+            let mut out = Vec::new();
+            let mut wait = Wait::begin(&mut out, &pen, Room::Unbounded, "building").expect("said");
+            wait.step(Some(0.5), None).expect("said");
+            wait.step(Some(0.6), Some("testing")).expect("said");
+            wait.done("built example-nixos").expect("said");
+            assert_eq!(String::from_utf8(out).expect("words"), said);
+        }
+        let pen = Pen::plain().onto(false);
         let mut out = Vec::new();
-        let mut wait = Wait::begin(&mut out, &pen, Room::Unbounded, "building").expect("said");
-        wait.step(Some(0.5), None).expect("said");
-        wait.step(Some(0.6), Some("testing")).expect("said");
-        wait.done("built example-nixos").expect("said");
+        let wait = Wait::begin(&mut out, &pen, Room::Unbounded, "building").expect("said");
+        wait.failed("the build failed").expect("said");
         assert_eq!(
             String::from_utf8(out).expect("words"),
-            "\u{2192} building\n\u{2192} testing\n\u{2713} built example-nixos\n"
+            "building\n\u{2715} the build failed\n",
+            "a failed wait's line lost the mark that says it failed"
         );
     }
 

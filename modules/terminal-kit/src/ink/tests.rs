@@ -287,6 +287,37 @@ fn with_no_theme_the_agreed_colours_ink_the_states() {
 }
 
 #[test]
+fn a_line_wears_its_mark_on_a_terminal_and_none_into_a_pipe() {
+    let pen = |ink: Ink, terminal: bool| Pen::new(ink, None).onto(terminal);
+    // On a terminal with no ink, as under NO_COLOR, the mark is what
+    // says the state, so it stays.
+    let terminal = pen(Ink::plain(), true);
+    assert_eq!(terminal.marked("done", "success"), "\u{2713} ");
+    assert_eq!(terminal.lead(), 2, "a terminal's mark takes its cells");
+    // Into a pipe a line is its words, and holds no cells for a mark,
+    // whether the theme has the mark or not.
+    let piped = pen(Ink::plain(), false);
+    assert_eq!(piped.marked("done", "success"), "");
+    assert_eq!(piped.marked("nothing-by-this-name", "muted"), "");
+    assert_eq!(
+        piped.lead(),
+        0,
+        "a pipe held cells for a mark it never draws"
+    );
+    // Ink asked for into a pipe asks for what a terminal shows.
+    let forced = pen(Ink::sixteen(), false);
+    assert!(
+        forced.marked("done", "success").contains('\u{2713}'),
+        "a pipe asked for ink lost its marks"
+    );
+    assert_eq!(forced.lead(), 2, "a pipe asked for ink lost a mark's cells");
+    // A mark looked up is the theme's on any stream, as a separator
+    // between two fields is, and a failure's is stamped on any.
+    assert_eq!(piped.mark("separator"), "\u{b7}");
+    assert_eq!(piped.stamped("failed", "alert"), "\u{2715} ");
+}
+
+#[test]
 fn the_theme_is_found_under_the_config_home() {
     let environment = Environment::of([false; 3], &[("HOME", "/home/someone")]);
     assert_eq!(
