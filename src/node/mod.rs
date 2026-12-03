@@ -10284,17 +10284,21 @@ impl<S: Store> Shared<S> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
         }
-        let reply = match self.start(fenced_for_the_cloud(by, start)).await {
+        // What its seed left out is logged as it starts, so one left
+        // running far, though not proved, still says it.
+        let reply = self.start(fenced_for_the_cloud(by, start)).await;
+        {
+            let mut log = self
+                .log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _ = left_out.tell(&reply, &mut *log);
+        }
+        match reply {
             Ok(Response::Started(started)) => self.proved(started, patience).await,
             other => other,
-        };
-        let mut log = self
-            .log
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let _ = left_out.tell(&reply, &mut *log);
-        drop(log);
-        reply.into()
+        }
+        .into()
     }
 
     /// Forks the session `asked` names, here, as `mycelium fork` asks: a
@@ -10510,8 +10514,11 @@ impl<S: Store> Shared<S> {
     /// words to join only a session that lives; otherwise why none is.
     /// One started here whose program ends first says so at once.
     async fn proved(&self, started: Started, patience: Duration) -> Reply {
+        // One parked or gone lives no more, though its hold is the start's.
         let of_it = |one: &Session| {
-            one.machine == started.machine && one.held.as_deref() == Some(started.held.as_str())
+            matches!(one.state, SessionState::Busy | SessionState::Idle)
+                && one.machine == started.machine
+                && one.held.as_deref() == Some(started.held.as_str())
         };
         let ended = hold::outcome::path(&self.held, &started.held);
         let here = started.machine == self.machine;
@@ -10526,22 +10533,32 @@ impl<S: Store> Shared<S> {
                 tokio::time::sleep(Duration::from_millis(250)).await;
             }
         };
-        tokio::select! {
+        // A session present is looked at first, so one present as its
+        // program ends is told the same way each time.
+        let ended_first = tokio::select! {
+            biased;
             present = self.present_within(&of_it, patience) => {
                 if present.is_some() {
                     return Ok(Response::Started(started));
                 }
+                false
             }
-            () = ended_here => {}
-        }
-        Err(self.never_present(&started, patience).await)
+            () = ended_here => true,
+        };
+        Err(self.never_present(&started, patience, ended_first).await)
     }
 
     /// Why no session of the start `started` was present within
     /// `patience`, and what came of it: how its program ended, where it
     /// ended here, its last words left to an attach here, which tells them
-    /// to this login alone; otherwise ended as a fork's is.
-    async fn never_present(&self, started: &Started, patience: Duration) -> String {
+    /// to this login alone; otherwise ended as a fork's is. One whose
+    /// program ended first, as `ended_first` says, is left to let go.
+    async fn never_present(
+        &self,
+        started: &Started,
+        patience: Duration,
+        ended_first: bool,
+    ) -> String {
         let shown = format!("it started on {} as {}", started.machine, started.held);
         if started.machine == self.machine {
             let (folder, held) = (self.held.clone(), started.held.clone());
@@ -10556,13 +10573,19 @@ impl<S: Store> Shared<S> {
                     started.held
                 );
             }
+            if ended_first {
+                return format!(
+                    "{shown}, whose program ended before a session of it was present, \
+                     though how it ended can't be read"
+                );
+            }
         }
         let ended = self.ended_fork(started).await;
         let how = if started.machine == self.machine {
             String::new()
         } else {
             format!(
-                "; `mycelium attach {} --on {}` says how it ended",
+                "; `mycelium attach {} --on {}` joins it while it runs, or says how it ended",
                 started.held, started.machine
             )
         };
@@ -10578,7 +10601,7 @@ impl<S: Store> Shared<S> {
     async fn ended_fork(&self, started: &Started) -> String {
         if started.machine != self.machine {
             return format!(
-                "it is left on {}, where it started; `mycelium end {}` ends it",
+                "it is left on {}, where it started; `mycelium holds {} end` ends it",
                 started.machine, started.held
             );
         }
@@ -37910,6 +37933,18 @@ esac
         assert!(
             early.is_err(),
             "it answered before a session was present: {early:?}"
+        );
+        // Another's session, and one of it parked, prove nothing.
+        present_running(&skiff, ("s-other", "OTHER1"), std::process::id());
+        let parked = json!({"session": "s-tea", "addresses": ["TEA001"], "groups": [],
+                            "busy": false, "state": "parked", "owner": {"pid": program},
+                            "at": jiff::Timestamp::now().to_string()});
+        skiff.store.start_here("s-tea", parked, true);
+        skiff.read_sessions();
+        let early = tokio::time::timeout(Duration::from_millis(500), &mut sprouting).await;
+        assert!(
+            early.is_err(),
+            "another's session or a parked one proved it: {early:?}"
         );
         present_running(&skiff, ("s-tea", "TEA001"), program);
         let sprouted = tokio::time::timeout(PATIENCE, sprouting)

@@ -4705,8 +4705,8 @@ enum Joining {
     /// This login, from a terminal here: told how it ended and its last
     /// words, which are its own.
     Here,
-    /// A machine through its link key: told only that nothing is held,
-    /// since what the program last showed is this login's.
+    /// A machine through its link key: told how and when it ended, but
+    /// never what the program last showed, which is this login's.
     OverALink,
 }
 
