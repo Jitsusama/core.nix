@@ -440,10 +440,21 @@ pub fn recorded_machine(state: &Path) -> io::Result<Option<String>> {
 /// Settles that this machine belongs to `realm`, recording it in `state`
 /// the first time. A machine has one mesh, so it belongs to one realm: a
 /// second realm would carry the first one's messages into it. An empty
-/// record names no realm, as a write cut short by a reset leaves it, so
-/// it is settled afresh; the record is written whole, through a staged
-/// file and a rename, so no cut leaves it half written again.
+/// record names no realm, as a write cut short by a reset left one room's,
+/// so it is settled afresh. The record is written aside, synced and
+/// renamed into place under a lock, so no cut leaves it empty again and
+/// two first settles can't each take a realm of their own.
 pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
+    use std::io::Write as _;
+
+    fs::create_dir_all(state)?;
+    // A file of its own, since the rename replaces the record's.
+    let settling = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(state.join(".realm.lock"))?;
+    settling.lock()?;
     let marker = state.join("realm");
     let held = match fs::read_to_string(&marker) {
         Ok(held) => held.trim().to_owned(),
@@ -452,10 +463,20 @@ pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
     };
     match held.as_str() {
         "" => {
-            fs::create_dir_all(state)?;
             let staged = state.join(".realm.staged");
-            fs::write(&staged, format!("{realm}\n"))?;
-            fs::rename(&staged, &marker)
+            let written = fs::File::create(&staged).and_then(|mut file| {
+                file.write_all(format!("{realm}\n").as_bytes())?;
+                file.sync_all()
+            });
+            if let Err(error) = written.and_then(|()| fs::rename(&staged, &marker)) {
+                // What was staged is the realm at most; no record stands.
+                let _ = fs::remove_file(&staged);
+                return Err(error);
+            }
+            // The record is in place; a folder that won't sync only leaves
+            // the rename to the system's own time.
+            let _ = fs::File::open(state).and_then(|folder| folder.sync_all());
+            Ok(())
         }
         held if held == realm => Ok(()),
         held => Err(io::Error::new(
