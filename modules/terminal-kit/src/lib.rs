@@ -240,6 +240,11 @@ pub fn run_question(
     args: Vec<String>,
     body: impl FnOnce(&Context) -> Result<bool, Failure>,
 ) -> Ending {
+    // A command that asks to complete and can't is a bug of its own,
+    // said whatever the line, so no run of its tests misses it.
+    if let Some(failure) = completing::misdeclared(help) {
+        return unread(environment, &failure);
+    }
     // Tab's asking is answered before anything reads the line, since
     // its words are a line half typed, not one to run.
     if let Some(offers) = completing::answered(help, &args) {

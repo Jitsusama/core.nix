@@ -1215,7 +1215,10 @@ It gives:
   reads one cut short at a terminal;
 - Tab, for a command whose help asks for it (`Help::completes`): a
   `completion` leaf that prints zsh's script, and the answer to the
-  script's asking, which is what help lists where the line stands;
+  script's asking, which is what help lists where the line stands. A
+  command that asks and can't be completed as it's declared, as one that
+  hands its words on or lists a command it doesn't declare, ends 70
+  saying why at every run, so its own tests meet it;
 - tables and lists set to How It Reads, fitting the width and giving way;
 - words drawn without their control characters, as Only the command's
   escapes says, `layout::drawn` and `layout::one_line` for a command

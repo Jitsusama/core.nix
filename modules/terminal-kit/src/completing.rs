@@ -13,7 +13,8 @@
 //! kubectl's and docker's, where any local process may read it, so a
 //! secret typed on a line Tab completes is that exposed.
 //!
-//! Long because each kind of line Tab may be asked about has a case here.
+//! Long because each kind of line Tab may be asked about, and each way a
+//! command may ask to complete and can't, has a case here.
 
 use crate::failure::{Exit, Failure};
 use crate::help::{Entry, Help, Tab};
@@ -85,6 +86,82 @@ fn said(mut lines: String, offer: &Offer) -> String {
     lines.push_str(&about);
     lines.push('\n');
     lines
+}
+
+/// Why a command that asks to complete can't as it's declared, where
+/// its leaf would never print or its words would be read another way: a
+/// bug of the command's own, said at every run, so its own tests meet it
+/// before it's installed. None where it can, or never asked to.
+pub(crate) fn misdeclared(root: &Help) -> Option<Failure> {
+    let why = unanswerable(root)?;
+    let what = format!("{} can't complete as its help asks", root.name);
+    Some(Failure::new(Exit::Bug, what).because(why))
+}
+
+/// What about a declaration leaves Tab unanswered, in the order a
+/// command would mend it.
+fn unanswerable(root: &Help) -> Option<String> {
+    if let Some(level) = asks_below(root) {
+        return Some(format!(
+            "{level} asks to, and only the command's own help can"
+        ));
+    }
+    if root.tab != Tab::Answered {
+        return None;
+    }
+    if root.hands_on.is_some() {
+        return Some("it hands every word on, so none is left to complete".to_owned());
+    }
+    // Words that may be left out are looked for after its commands, so
+    // the leaf is reached past them; any other name is taken first.
+    if let Some(first) = root.arguments.first()
+        && !tree::searches(root)
+    {
+        let name = &first.name;
+        return Some(format!(
+            "it takes {name} before any command, so {LEAF} would be read as that"
+        ));
+    }
+    if root.subs.iter().filter(|sub| sub.name == LEAF).count() > 1 {
+        return Some(format!(
+            "it declares a {LEAF} command of its own, which the kit's would hide"
+        ));
+    }
+    // Once it has the leaf its words are walked, and the walk refuses a
+    // word no subcommand answers to, a listed one included.
+    let declared = |word: &str| {
+        let answers =
+            |sub: &Help| sub.name == word || sub.aliases.iter().any(|alias| alias == word);
+        word == "help" || root.subs.iter().any(answers)
+    };
+    let mut listed = root
+        .commands
+        .iter()
+        .filter_map(|entry| entry.name.split_whitespace().next());
+    if let Some(word) = listed.find(|word| !declared(word)) {
+        return Some(format!(
+            "it lists {word} and declares no subcommand for it, so the kit would refuse it"
+        ));
+    }
+    if root.subs.len() == 1 {
+        return Some(
+            "it holds no command to complete, and one that is its own leaf gains no word"
+                .to_owned(),
+        );
+    }
+    None
+}
+
+/// The first level under the command's own that asks to complete, by
+/// its name.
+fn asks_below(help: &Help) -> Option<&str> {
+    help.subs.iter().find_map(|sub| {
+        if sub.tab == Tab::Answered {
+            Some(sub.name.as_str())
+        } else {
+            asks_below(sub)
+        }
+    })
 }
 
 /// The names the deepest level the words reached took, which the walk
@@ -698,6 +775,75 @@ mod tests {
             "{}",
             ending.stderr
         );
+    }
+
+    #[test]
+    fn a_command_that_can_t_complete_as_it_asks_says_so_at_every_run() {
+        let leaf = || Help::new("go", "Go");
+        let plain = || Help::new("thing", "A thing");
+        for (help, why) in [
+            (
+                plain().subcommand(leaf()).hands_words_on(&[]).completes(),
+                "it hands every word on, so none is left to complete",
+            ),
+            (
+                plain()
+                    .argument("NAME", "Which")
+                    .subcommand(leaf())
+                    .completes(),
+                "it takes NAME before any command, so completion would be read as that",
+            ),
+            (
+                plain().command("go", "Go").completes(),
+                "it lists go and declares no subcommand for it, so the kit would refuse it",
+            ),
+            (
+                plain().completes(),
+                "it holds no command to complete, and one that is its own leaf gains no word",
+            ),
+            (
+                plain()
+                    .subcommand(Help::new("completion", "Its own"))
+                    .completes(),
+                "it declares a completion command of its own, which the kit's would hide",
+            ),
+            (
+                plain()
+                    .completes()
+                    .subcommand(Help::new("completion", "Its own")),
+                "it declares a completion command of its own, which the kit's would hide",
+            ),
+            (
+                plain().subcommand(Help::new("rows", "Rows").subcommand(leaf()).completes()),
+                "rows asks to, and only the command's own help can",
+            ),
+        ] {
+            for line in ["go", "completion zsh", "__complete -- ", "--help"] {
+                let ending = ran_as(&help, line);
+                assert_eq!(ending.exit, Exit::Bug, "{why}: {line} ended otherwise");
+                assert_eq!(
+                    ending.stderr,
+                    format!("\u{2715} thing can't complete as its help asks\n  {why}\n"),
+                    "{line}"
+                );
+                assert_eq!(ending.stdout, "", "{why}: {line} answered all the same");
+            }
+        }
+    }
+
+    #[test]
+    fn a_command_asked_twice_to_complete_gains_one_leaf() {
+        let twice = thing().completes();
+        assert_eq!(twice, thing());
+        // Words that may be left out are looked for after its commands,
+        // so the leaf is still reached past them.
+        let searches = Help::new("thing", "A thing")
+            .argument("[words...]", "What to look for")
+            .subcommand(Help::new("go", "Go"))
+            .completes();
+        let ending = ran_as(&searches, "completion zsh");
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert!(ending.stdout.starts_with("#compdef thing\n"));
     }
 
     #[test]
