@@ -610,8 +610,8 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     let home = Home::new();
     let marker = home.root.join("ran");
     let mut config = home.config("100%", "100%");
-    // Nearly full, so a pass that finds nothing rests a minute, not the
-    // hour a filling disk would, and the same guard is asked again.
+    // Nearly full, so a pass that finds nothing rests a minute and the same
+    // guard is asked again.
     config.bands.nearly_full = disk_guard::units::Size::Percent(100.0);
     config.sources.insert(
         "gc".to_owned(),
@@ -634,14 +634,16 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     let mut guard = home.guard(config.clone());
     guard.step(&tick_at(3600.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 1));
-    // Past the rest that pass earned, and within the hour. Rests count
-    // from when a pass really ended, so each step after one leaves ten
-    // seconds for it to take on a loaded builder.
-    guard.step(&tick_at(3670.0), &CALM).unwrap();
+    // Past the rest that pass earned, and within the hour; past the band's
+    // five-minute longest rest too, so the pass doesn't follow it in a row
+    // and rest the disk, across the restart, until what it offered ripens.
+    // Rests count from when a pass really ended, so each step after one
+    // leaves ten seconds for it to take on a loaded builder.
+    guard.step(&tick_at(3975.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 2));
     drop(guard);
     let mut guard = home.guard(config);
-    guard.step(&tick_at(3700.0), &CALM).unwrap();
+    guard.step(&tick_at(4010.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 3), "remembered across guards");
     let ran = home
         .journal()
