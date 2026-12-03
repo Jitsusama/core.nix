@@ -896,7 +896,7 @@ pub fn as_declared(
         needs_as_declared(start, &asked.words, home, needs, disk);
     }
     let was = start.folder.clone();
-    prefers_as_declared(start, asking, home, prefers, disk);
+    sprouted.cut = prefers_as_declared(start, asking, home, prefers, disk);
     let now = start
         .folder
         .clone()
@@ -972,31 +972,34 @@ pub fn freed_as_declared(
 /// placement chooses the machine for is touched, with needs of its own
 /// or none, since a preference never narrows where it may go; one that
 /// names a machine or stays here is left as asked. Judged after the
-/// needs declared, on the folder it was asked to begin in.
+/// needs declared, on the folder it was asked to begin in. Where it
+/// moves work out of a checkout, its session is told, after the rule's
+/// words, where within that checkout it was asked to begin, to work
+/// there within the tree it works in, and to say in its first line
+/// which; and what it says is that place ([`Sprouted::cut`]).
 pub fn prefers_as_declared(
     start: &mut Start,
     asking: Rather<'_>,
     home: &Path,
     rules: &[PrefersIn],
     disk: &impl Disk,
-) {
+) -> Option<PathBuf> {
     if start
         .work
         .needs
         .iter()
         .any(|need| matches!(need, Need::Machine(_)))
     {
-        return;
+        return None;
     }
-    let Some((rule, moved)) = moved_by(start, asking, home, rules, disk) else {
-        return;
-    };
+    let (rule, moved) = moved_by(start, asking, home, rules, disk)?;
     for need in &rule.prefers {
         if !start.work.prefers.contains(need) {
             start.work.prefers.push(need.clone());
         }
     }
     let mut told = Vec::new();
+    let mut within = None;
     if let Some(folder) = moved
         && let Some(asked) = start.folder.replace(folder.clone())
     {
@@ -1006,6 +1009,7 @@ pub fn prefers_as_declared(
             from_home(&asked),
             from_home(&folder)
         ));
+        within = within_its_checkout(&asked, home, disk);
     }
     told.extend(
         rule.told
@@ -1014,8 +1018,47 @@ pub fn prefers_as_declared(
             .filter(|said| !said.is_empty())
             .map(str::to_owned),
     );
+    if let Some((checkout, zone)) = &within {
+        told.push(format!(
+            "Within the tree you work in, work {}, where you were asked to begin within \
+             the checkout at {}. Tell the person in your first line which tree and zone \
+             you work in, or why you work in none.",
+            zone_within(zone),
+            from_home(checkout)
+        ));
+    }
     if !told.is_empty() {
         tell_too(&mut start.command, &told.join(" "));
+    }
+    within.map(|(_, zone)| zone)
+}
+
+/// The checkout below home holding `asked`, a folder within home unless
+/// whole, named as `asked` names it, and where within it `asked` is,
+/// empty at its top; none where no checkout below home holds it.
+fn within_its_checkout(asked: &Path, home: &Path, disk: &impl Disk) -> Option<(PathBuf, PathBuf)> {
+    let whole = home.join(asked);
+    let top = whole
+        .ancestors()
+        .take_while(|at| at.starts_with(home) && *at != home)
+        .find(|at| disk.is_checkout(at))?;
+    let zone = whole.strip_prefix(top).ok()?.to_owned();
+    let checkout = if asked.has_root() {
+        top.to_owned()
+    } else {
+        top.strip_prefix(home).ok()?.to_owned()
+    };
+    Some((checkout, zone))
+}
+
+/// Where within a tree `zone` is, as a session is told to work there:
+/// at its top where `zone` is empty.
+#[must_use]
+pub fn zone_within(zone: &Path) -> String {
+    if zone.as_os_str().is_empty() {
+        "at its top".to_owned()
+    } else {
+        format!("in {}", zone.display())
     }
 }
 

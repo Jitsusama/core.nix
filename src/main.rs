@@ -4218,7 +4218,7 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why));
         }
     };
-    let folders = judged_folders(&judged, &sprouting, &home);
+    let (folders, zone) = judged_folders(&judged, &sprouting, &home);
     let sprout::Sprouted {
         start, left_out, ..
     } = judged;
@@ -4262,6 +4262,15 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
             started.folder.display()
         );
     }
+    if let Some((ruled, zone)) = zone
+        && started.folder.ends_with(ruled)
+    {
+        tell!(
+            "mycelium sprout: its session begins in {}, told to work {} in a tree of its own",
+            started.folder.display(),
+            sprout::zone_within(&zone)
+        );
+    }
     tell!(
         "mycelium sprout: started on {} in {}; join it with: {joining}",
         started.machine,
@@ -4278,12 +4287,14 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
 /// The folders the sprout `judged` here, as `asked` from `home`, may begin
 /// in: where it was judged to, and where a rule this machine declares
 /// moves it, as the node judges it, so a move the node makes isn't told
-/// as a folder the machine lacked.
+/// as a folder the machine lacked; and where in a tree of its own that
+/// move tells its session to work ([`mycelium::sprout::Sprouted::cut`]),
+/// beside the folder it moves it to.
 fn judged_folders(
     judged: &mycelium::sprout::Sprouted,
     asked: &Sprout,
     home: &Path,
-) -> Vec<PathBuf> {
+) -> (Vec<PathBuf>, Option<(PathBuf, PathBuf)>) {
     let mut ruled = judged.clone();
     if let Some(declared) = mycelium::declared::read(&place::declared()) {
         let _ = mycelium::sprout::as_declared(
@@ -4294,10 +4305,12 @@ fn judged_folders(
             &mycelium::sprout::ThisDisk,
         );
     }
-    [judged.start.folder.clone(), ruled.start.folder]
+    let zone = ruled.start.folder.clone().zip(ruled.cut);
+    let folders = [judged.start.folder.clone(), ruled.start.folder]
         .into_iter()
         .flatten()
-        .collect()
+        .collect();
+    (folders, zone)
 }
 
 /// Prints the places work can begin in, as the node lists them for this
