@@ -138,7 +138,7 @@ const LOOKUPS_GIVEN: Duration = Duration::from_millis(500);
 
 /// What it says of itself, set as help and read by the check.
 fn help() -> Help {
-    Help::new(
+    let connecting = Help::new(
         "model-relay",
         "carries pi's model requests to their origin over a few shared connections",
     )
@@ -223,8 +223,17 @@ fn help() -> Help {
              if not told",
             PING_EVERY.as_secs()
         ),
+    );
+    pacing(connecting).exit(
+        Exit::Failed,
+        "it couldn't listen or hear its stop, its roots couldn't be read, or a hand-over \
+         wasn't started by its absolute path",
     )
-    .option(
+}
+
+/// What its help says of pacing requests nobody waits on, a part of `help`.
+fn pacing(help: Help) -> Help {
+    help.option(
         "--line card|FILE",
         "while the machine sends near the line's limit, by the default route's card or the \
          count of bytes FILE holds, pace requests nobody waits on; never if not told",
@@ -235,11 +244,6 @@ fn help() -> Help {
             "while it paces them, hold none of those requests longer than this, {} if not told",
             HELD_AT_MOST.as_secs()
         ),
-    )
-    .exit(
-        Exit::Failed,
-        "it couldn't listen or hear its stop, its roots couldn't be read, or a hand-over \
-         wasn't started by its absolute path",
     )
 }
 

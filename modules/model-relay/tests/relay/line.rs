@@ -303,7 +303,7 @@ async fn a_stop_lets_an_agents_request_waiting_on_the_line_go() {
         .collect();
     tokio::time::sleep(REACHED_WITHIN).await;
 
-    let step = test_pace::Timed::start().short_of(SECOND_TURN - REACHED_WITHIN);
+    let step = test_pace::Timed::start().short_of(SECOND_TURN.saturating_sub(REACHED_WITHIN));
     relay.stop();
     let mut answered = Vec::new();
     for agent in agents {

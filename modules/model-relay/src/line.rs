@@ -426,7 +426,10 @@ mod tests {
         let big = Arc::clone(&line);
         let given_up = tokio::spawn(async move { big.yields(20 * A_SECONDS_WORTH).await });
         let_run(|| held(&line.waiting).len() == 1).await;
-        let its_turn = *held(&line.next) - Duration::from_secs(20);
+        let booked = *held(&line.next);
+        let its_turn = booked
+            .checked_sub(Duration::from_secs(20))
+            .unwrap_or(booked);
         let cut = Arc::clone(&line);
         let behind = tokio::spawn(async move { cut.yields(A_SECONDS_WORTH).await });
         let_run(|| held(&line.waiting).len() == 2).await;
