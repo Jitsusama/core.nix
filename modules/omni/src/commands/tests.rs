@@ -309,9 +309,10 @@ fn a_word_cut_short_by_a_script_is_refused_with_the_line_spelt_whole() {
 }
 
 #[test]
-fn the_pages_two_short_word_examples_are_what_omni_says() {
-    // docs/commands.md, Short Words, shows these lines; a word listed
-    // under omni that begins with s changes the first, and this with it.
+fn omni_says_of_two_short_words_what_the_page_copies() {
+    // docs/commands.md, Short Words, copies these two answers, and no
+    // test reads it: a word listed under omni that begins with s changes
+    // the first, and whoever mends this mends the page's copy with it.
     let ending = helped("s");
     assert_eq!(ending.exit, Exit::Usage);
     assert_eq!(
