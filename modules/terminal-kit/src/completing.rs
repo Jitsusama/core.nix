@@ -10,8 +10,8 @@
 //! an option, or a word that an argument or an option's value spells
 //! out. No word typed is said back and nothing is started. The line is
 //! still in the asking process's arguments while it answers, as with
-//! kubectl's and docker's, where any process of the same account can
-//! read it, so a secret typed on a line Tab completes is that exposed.
+//! kubectl's and docker's, where any local process may read it, so a
+//! secret typed on a line Tab completes is that exposed.
 
 use crate::failure::{Exit, Failure};
 use crate::help::{Entry, Help, Tab};
@@ -50,7 +50,7 @@ pub(crate) fn leaf(command: &str) -> Help {
             &format!("{command} {LEAF} zsh"),
             "The script zsh reads to complete it",
         )
-        .exit(Exit::Usage, "asked for a shell but zsh")
+        .exit(Exit::Usage, "asked for no shell, or one but zsh")
 }
 
 /// What the script is answered, where `args` is its asking: each offer
@@ -140,7 +140,7 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     // the words after it complete as they would without it. The kit
     // takes the shared flags out first, so a flag's value isn't a word.
     let mut before = before.to_vec();
-    let first = first_word(root, &before);
+    let first = first_word(&before);
     let helps = root.subs.iter().any(|sub| sub.name == "help");
     if let Some(at) = first
         && before[at] == "help"
@@ -165,15 +165,16 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     words_under(here, &walked)
 }
 
-/// Where the first word that isn't a flag or a flag's value is, as the
-/// kit finds `help` once the shared flags are out.
-fn first_word(root: &Help, words: &[String]) -> Option<usize> {
+/// Where the first word that isn't a flag or a shared flag's value is,
+/// as the kit finds `help` once the shared flags are out; a command's
+/// own option keeps its value among the words, so that's a word.
+fn first_word(words: &[String]) -> Option<usize> {
     let mut at = 0;
     while let Some(word) = words.get(at) {
         if !word.starts_with('-') {
             return Some(at);
         }
-        let valued = !word.contains('=') && tree::takes_value(root, word);
+        let valued = word == "--format" || word == "--color";
         at += if valued { 2 } else { 1 };
     }
     None
@@ -449,10 +450,19 @@ mod tests {
         let help = thing().exit(Exit::Failed, "the rows weren't read");
         let walked = tree::walk(&help, &typed("completion")).expect("it walks");
         let shown = walked.shown();
-        assert_eq!(
-            shown.exits,
-            [(Exit::Usage, "asked for a shell but zsh".to_owned())]
+        assert!(
+            !shown.exits.iter().any(|(exit, _)| *exit == Exit::Failed),
+            "the leaf took the command's exits: {:?}",
+            shown.exits
         );
+    }
+
+    #[test]
+    fn only_a_shared_flags_value_is_passed_over_looking_for_help() {
+        // The kit takes --format and --color out with their values; an
+        // option of the command's own keeps its value among the words.
+        assert_eq!(first_word(&typed("--color always help")), Some(2));
+        assert_eq!(first_word(&typed("--order name help")), Some(1));
     }
 
     #[test]
