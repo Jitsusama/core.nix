@@ -3008,12 +3008,11 @@ impl Exchange {
         self.unkeep(id, key);
         let mut held = self.places.ledgers().hold(id)?;
         let quest = self.quest(id, &held.ledger);
-        let Some(shared) = shared_of(key).filter(|shared| quest.carries(shared)) else {
+        let Some(shared) = shared_of(key)
+            .filter(|shared| quest.carries(shared) && self.may_write(id, shared, body))
+        else {
             return Ok(Vec::new());
         };
-        if !self.may_write(id, &shared, body) {
-            return Ok(Vec::new());
-        }
         // A worker's file lands as a plain one, whatever mode it says.
         let mode = mode.filter(|_| !self.worker);
         // The other end's copy has come, so this end's own record moves
