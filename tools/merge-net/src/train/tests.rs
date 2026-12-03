@@ -92,7 +92,7 @@ fn a_ride_handed_over_keeps_the_right_of_way_a_fresh_one_takes_back() {
     let root = root("handed-way");
     fs::create_dir_all(folder(&root)).unwrap();
     right_of_way::give(&root, crate::state::now());
-    right_of_way::run_begins(&root, crate::state::now());
+    right_of_way::run_begins(&root, crate::state::now(), &root.join("gate.log"));
     begin(&root, true);
     assert!(
         right_of_way::holds(&root, crate::state::now()).is_some(),
