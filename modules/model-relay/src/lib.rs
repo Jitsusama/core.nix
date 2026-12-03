@@ -2578,8 +2578,8 @@ impl Relay {
         };
         let mut request = sendable(parts, whole);
         let first_word = self.first_word_within(parts, lends);
-        self.yields_to_the_line(first_word.is_some(), whole.len())
-            .await;
+        // The person may wait on the lend's too, so the mark alone says it.
+        self.yields_to_the_line(attended(parts), whole.len()).await;
         let mut sent = 0;
         let mut taken = self.sender_waited_on().await;
         // The connection the origin reset this request on, once it has.
@@ -2706,11 +2706,7 @@ impl Relay {
         parts: &hyper::http::request::Parts,
         lends: bool,
     ) -> Option<Duration> {
-        let attended = parts
-            .headers
-            .get(ATTENDED)
-            .is_some_and(|value| value == ATTENDED_SAYS);
-        (attended && !lends).then(|| self.clocks.first_word_within())
+        (attended(parts) && !lends).then(|| self.clocks.first_word_within())
     }
 
     /// Waits its turn under the line's ceiling while the line is full, for
@@ -3666,6 +3662,15 @@ enum Coded {
 struct Rest {
     began: Instant,
     replaced: Option<Instant>,
+}
+
+/// Whether the harness marks the request `parts` names as one the person
+/// waits on.
+fn attended(parts: &hyper::http::request::Parts) -> bool {
+    parts
+        .headers
+        .get(ATTENDED)
+        .is_some_and(|value| value == ATTENDED_SAYS)
 }
 
 /// The request `parts` names with its body `whole`, made afresh each time

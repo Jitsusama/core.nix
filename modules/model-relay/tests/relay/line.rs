@@ -86,18 +86,33 @@ fn asked(origin: &Origin, path: &str, size: usize, attended: bool) -> Request<Fu
 /// the person waits on none of the agents.
 #[tokio::test(flavor = "current_thread")]
 async fn agents_yield_to_a_full_line_and_the_person_goes_first() {
+    the_person_goes_first(false).await;
+}
+
+/// The person's request goes first through the lend too, since the person
+/// may wait on what another machine sends through it.
+#[tokio::test(flavor = "current_thread")]
+async fn the_person_goes_first_through_the_lend_too() {
+    the_person_goes_first(true).await;
+}
+
+/// Asks three agents' requests of a relay on a full line, then the
+/// person's, through the lend when `lent`, and checks the person's went
+/// first and the agents' once the line had room.
+async fn the_person_goes_first(lent: bool) {
     let folder = tempfile::tempdir().expect("a folder for the count");
     let sending = Sending::full(folder.path());
     let origin = origin().await;
     let host = origin.address.to_string();
     let count = sending.count.to_string_lossy().into_owned();
-    let mut relay = Relay::start_with(
+    let (mut relay, lend) = Relay::start_lending(
         &format!("https://{host}"),
         &origin.roots,
         1,
         &["--ping-every", "1", "--line", &count],
     );
     relay.heard_by("the line is full", LISTENS_WITHIN);
+    let persons = if lent { lend } else { relay.socket.clone() };
 
     let agents: Vec<_> = ["/one", "/two", "/three"]
         .into_iter()
@@ -108,7 +123,7 @@ async fn agents_yield_to_a_full_line_and_the_person_goes_first() {
         })
         .collect();
     tokio::time::sleep(REACHED_WITHIN).await;
-    let person = ask(&relay.socket, asked(&origin, "/typed", 5, true)).await;
+    let person = ask(&persons, asked(&origin, "/typed", 5, true)).await;
     let agents_handed: usize = ["/one", "/two", "/three"]
         .into_iter()
         .map(|path| handed_to(&origin, path))
