@@ -1,6 +1,6 @@
 //! Reading the sessions for idle.rs and sending what it decides.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -8,9 +8,10 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use super::{Quiet, Told, dated, due, rests, routes, step_waits, unsay};
+use super::{Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay};
 use crate::asking::To;
 use crate::mesh::{self, Mesh, Presence};
+use crate::paused::Pause;
 use crate::{clock, message, start, write_whole};
 
 /// What the harness keeps of a session's running background work: the
@@ -52,13 +53,11 @@ fn working(root: &Path, p: &Presence) -> bool {
         })
 }
 
-/// The quests in the harness's store `quests` whose READMEs say they
-/// route or rest, by id, with whether each routes, whose cells are left
-/// alone (see `left_alone_on`). Only a README in the
-/// folder its id names counts, so a copy elsewhere in the store can't mark
-/// another quest. A store that can't be read gives none, and says so,
-/// since every one is then woken again.
-fn left_alone(quests: &Path) -> BTreeMap<String, bool> {
+/// The READMEs in the harness's store `quests`, by their quests' ids.
+/// Only a README in the folder its id names counts, so a copy elsewhere
+/// in the store can't mark another quest. A store that can't be read
+/// gives none, and says so, since every cell is then woken again.
+fn quests_read(quests: &Path) -> BTreeMap<String, String> {
     let folders = match fs::read_dir(quests) {
         Ok(folders) => folders,
         Err(err) => {
@@ -71,10 +70,59 @@ fn left_alone(quests: &Path) -> BTreeMap<String, bool> {
         .filter_map(|entry| {
             let readme = fs::read_to_string(entry.path().join("README.md")).ok()?;
             let front = crate::axes::plans::front(&readme);
-            let id = crate::axes::plans::field(front, "id")?;
-            let routes = routes(&readme);
-            let alone = routes || rests(&readme);
-            (alone && entry.file_name().to_str() == Some(id)).then(|| (id.to_owned(), routes))
+            let id = crate::axes::plans::field(front, "id")?.to_owned();
+            (entry.file_name().to_str() == Some(id.as_str())).then_some((id, readme))
+        })
+        .collect()
+}
+
+/// The quests among `read` whose READMEs say they route or rest, by id,
+/// with whether each routes, whose cells are left alone (see
+/// `left_alone_on`).
+fn left_alone(read: &BTreeMap<String, String>) -> BTreeMap<String, bool> {
+    read.iter()
+        .filter(|(_, readme)| routes(readme) || rests(readme))
+        .map(|(id, readme)| (id.clone(), routes(readme)))
+        .collect()
+}
+
+/// The sessions each quest among `read` lists as detached (see
+/// `detached`), by the quest's id.
+fn departed(read: &BTreeMap<String, String>) -> BTreeMap<String, BTreeSet<String>> {
+    read.iter()
+        .map(|(id, readme)| (id.clone(), detached(readme)))
+        .filter(|(_, gone)| !gone.is_empty())
+        .collect()
+}
+
+/// `sessions`, each left alone that its quest's README lists as detached
+/// from it (`gone`, from `departed`), since it put the quest down however
+/// its presence still names it; and each naming no step on a quest
+/// another of them names a step on, since that quest's step is its
+/// holder's to take, not a helper's that ended its piece. At 07:36 on 3
+/// December three helpers of ISXEG8's unloaded its quest at its word, and
+/// the tick woke each of them to it all morning.
+pub(super) fn set_aside(
+    sessions: Vec<Quiet>,
+    gone: &BTreeMap<String, BTreeSet<String>>,
+) -> Vec<Quiet> {
+    let stepped: BTreeSet<String> = sessions
+        .iter()
+        .filter(|q| q.next.is_some())
+        .filter_map(|q| q.quest.clone())
+        .collect();
+    sessions
+        .into_iter()
+        .map(|q| {
+            let quest = q.quest.as_deref();
+            let left = quest
+                .and_then(|id| gone.get(id))
+                .is_some_and(|ids| ids.contains(&q.session));
+            let helper = q.stepless && quest.is_some_and(|id| stepped.contains(id));
+            Quiet {
+                alone: q.alone || left || helper,
+                ..q
+            }
         })
         .collect()
 }
@@ -119,6 +167,24 @@ pub(super) fn placed(
     }
 }
 
+/// The tick's idle wakes, reading pi's session logs in `logs`, unless a
+/// pause in the account's config folder `config` holds (see `paused`):
+/// it stops these alone, every alarm still going out. A pause unheeded,
+/// or one that holds, is said to the journal, and so is a line that
+/// couldn't be sent.
+pub fn wake(mesh: &Mesh, (config, logs): (&Path, &Path), quests: &Path, folder: &Path, now: i64) {
+    let pause = Pause::read(config, now);
+    if let Some(said) = pause.said("the idle wakes") {
+        eprintln!("{said}");
+    }
+    if pause.holds() {
+        return;
+    }
+    if let Err(err) = tell_idle(mesh, logs, quests, folder, now) {
+        eprintln!("cadence: telling of idle sessions: {err}");
+    }
+}
+
 /// Wakes each session idle with a next step, or naming none on a quest,
 /// and tells each orchestrator
 /// of its sessions idle two hours, remembering in `idle.json` what was
@@ -140,9 +206,10 @@ pub fn tell_idle(
         .ok()
         .map(|id| id.trim().to_owned());
     let logged = mesh::logs_written(logs);
-    let alone = left_alone(quests);
+    let read = quests_read(quests);
+    let alone = left_alone(&read);
     let zone = TimeZone::system();
-    let sessions: Vec<Quiet> = mesh
+    let each: Vec<Quiet> = mesh
         .all()
         .iter()
         .filter_map(|p| {
@@ -156,6 +223,7 @@ pub fn tell_idle(
             .map(|q| placed(q, &alone, &told, now, &zone))
         })
         .collect();
+    let sessions = set_aside(each, &departed(&read));
     let tells = due(&sessions, &mut told, now, clock);
     let mut failed = None;
     for tell in &tells {
@@ -219,7 +287,7 @@ mod tests {
         readme("copy-2", "id: QEST-1\npriority: bench\n");
         readme("QEST-2", "id: QEST-2\nhears: addressed\npriority: bench\n");
         assert_eq!(
-            left_alone(store.path()),
+            left_alone(&quests_read(store.path())),
             BTreeMap::from([
                 ("QEST-2".to_owned(), true),
                 ("QEST-20261112-8GYNJ6".to_owned(), true),
@@ -228,8 +296,132 @@ mod tests {
             "the void or a parked quest unmarked, or a copy marked another quest"
         );
         assert!(
-            left_alone(&store.path().join("gone")).is_empty(),
+            quests_read(&store.path().join("gone")).is_empty(),
             "a store that can't be read named a quest left alone"
+        );
+    }
+
+    /// ISXEG8's README as the harness left it at 07:36 on 3 December:
+    /// B35A8B84 detached, then attached again by another load and
+    /// detached once more; one detached and then back; ISXEG8 itself
+    /// active; a session named under another field.
+    const ISXEG8: &str = "---\nid: QEST-20261107-ISXEG8\nstatus: active\nsessions:\n  \
+        - id: 01a23b73-b35a8b84\n    cwd: /src\n    status: detached\n    process:\n      \
+        hostId: host-a\n  - id: 01a23b70-b105f9da\n    status: detached\n  \
+        - id: 01a1b8be-isxeg8\n    status: active\n  - id: 01a23b73-b35a8b84\n    \
+        status: active\n  - id: 01a23b73-b35a8b84\n    status: detached\n  \
+        - id: 01a23b74-back\n    status: detached\n  - id: 01a23b74-back\n    \
+        status: active\nhandoffs:\n  - id: 01a2-elsewhere\n    status: detached\n---\n# Q\n";
+
+    fn on(session: &str, quest: &str, next: Option<&str>, stepless: bool) -> Quiet {
+        Quiet {
+            address: session.to_uppercase(),
+            session: session.into(),
+            quest: Some(quest.into()),
+            orchestrated_by: Some("WCJQSG".into()),
+            listening: true,
+            running: true,
+            turned: Some(0),
+            since: Some(0),
+            started: None,
+            unstarted: false,
+            next: next.map(str::to_owned),
+            stepless,
+            working: false,
+            alone: false,
+            starts: None,
+        }
+    }
+
+    #[test]
+    fn a_pause_stops_the_ticks_wakes_until_its_moment() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (config, folder) = (root.path().join("config"), root.path().join("cadence"));
+        fs::create_dir_all(config.join("cadence")).expect("the config folder");
+        fs::create_dir_all(&folder).expect("cadence's folder");
+        let mesh = Mesh {
+            root: root.path().join("pi"),
+        };
+        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+        let (logs, quests) = (root.path().join("logs"), root.path().join("quests"));
+        // 18:00 on Wednesday 2 December 2026 in Toronto.
+        let now = 1_796_252_400;
+        fs::write(
+            config.join(crate::paused::PAUSED),
+            "2026-12-03T09:00:00-05:00\nthe overnight stop\n",
+        )
+        .expect("a pause");
+        wake(&mesh, (&config, &logs), &quests, &folder, now);
+        assert!(
+            !folder.join("idle.json").exists(),
+            "the idle wakes ran under a pause"
+        );
+        wake(&mesh, (&config, &logs), &quests, &folder, now + 15 * 3600);
+        assert!(
+            folder.join("idle.json").exists(),
+            "the idle wakes stayed stopped past the pause's moment"
+        );
+    }
+
+    #[test]
+    fn a_session_its_quest_lists_as_detached_is_left_alone() {
+        assert_eq!(
+            crate::idle::detached(ISXEG8),
+            BTreeSet::from([
+                "01a23b70-b105f9da".to_owned(),
+                "01a23b73-b35a8b84".to_owned()
+            ]),
+            "each session's last listing, in the sessions list alone"
+        );
+        let read = BTreeMap::from([
+            ("QEST-20261107-ISXEG8".to_owned(), ISXEG8.to_owned()),
+            ("QEST-1".to_owned(), "---\nid: QEST-1\n---\n".to_owned()),
+        ]);
+        let gone = departed(&read);
+        let q = "QEST-20261107-ISXEG8";
+        let aside = set_aside(
+            vec![
+                on("01a23b73-b35a8b84", q, None, true),
+                on("01a1b8be-isxeg8", q, None, true),
+                on("01a23b70-b105f9da", "QEST-1", None, true),
+            ],
+            &gone,
+        );
+        let alone: Vec<bool> = aside.iter().map(|q| q.alone).collect();
+        assert_eq!(
+            alone,
+            [true, false, false],
+            "a detached helper woken, its holder left alone, or a session detached from one \
+             quest left alone on another"
+        );
+    }
+
+    #[test]
+    fn a_helper_naming_no_step_on_a_quest_whose_holder_names_one_is_left_alone() {
+        let none = BTreeMap::new();
+        let aside = set_aside(
+            vec![
+                on("holder", "QEST-1", Some("merge #7880"), false),
+                on("helper", "QEST-1", None, true),
+                on("alone", "QEST-2", None, true),
+                on("waiting", "QEST-1", None, false),
+            ],
+            &none,
+        );
+        let alone: Vec<(&str, bool)> = aside
+            .iter()
+            .map(|q| (q.session.as_str(), q.alone))
+            .collect();
+        assert_eq!(
+            alone,
+            [
+                ("holder", false),
+                ("helper", true),
+                ("alone", false),
+                ("waiting", false)
+            ],
+            "a helper woken to its holder's quest, or a holder or a lone stepless cell left \
+             alone"
         );
     }
 

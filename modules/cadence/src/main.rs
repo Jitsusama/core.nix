@@ -19,7 +19,8 @@
 //!
 //! Given an orchestrator, each tick also wakes any session of an orchestrator's
 //! idle twenty minutes with a next step, and tells the orchestrator of one
-//! idle two hours, once for each idle spell (idle.rs), and
+//! idle two hours, once for each idle spell (idle.rs), unless a pause
+//! holds, as it holds the timer's hour (paused.rs), and
 //! tells it and the unit's owner (by `--owner`, else the watcher) of any of
 //! the account's units restarting in a loop, failed, or a daemon whose
 //! socket reads signed out or doesn't answer, once for each spell
@@ -67,6 +68,7 @@ mod machine;
 mod mesh;
 mod net;
 mod owe;
+mod paused;
 mod prebuild;
 mod records;
 mod reverted;
@@ -303,12 +305,11 @@ fn run(args: &Args) -> io::Result<()> {
     if args.orchestrator.is_some() {
         // Like reviving, this doesn't wait on the card, and a line that
         // can't be sent mustn't keep the card from being written.
-        // pi's own folder, where it keeps each session's log.
-        let agent = env::var_os("PI_CODING_AGENT_DIR")
-            .map_or_else(|| home.join(".pi/agent"), PathBuf::from);
-        if let Err(err) = idle::tell_idle(&mesh, &agent.join("sessions"), &quests, &folder, now) {
-            eprintln!("cadence: telling of idle sessions: {err}");
-        }
+        let logs = env::var_os("PI_CODING_AGENT_DIR")
+            .map_or_else(|| home.join(".pi/agent"), PathBuf::from)
+            .join("sessions");
+        let config = hour::config_home(&home, env::var_os("XDG_CONFIG_HOME"));
+        idle::wake(&mesh, (&config, &logs), &quests, &folder, now);
     }
     let journals = units::journal::tick(&folder, now, |asked| {
         let out = Command::new("journalctl")

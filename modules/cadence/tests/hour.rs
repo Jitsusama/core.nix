@@ -681,6 +681,56 @@ fn the_card_is_kept_in_its_folder_and_sent_whole_to_no_session() {
     );
 }
 
+/// A pause written in the account's config folder holds the timer's hour
+/// until the moment it names: it reads, keeps and sends nothing, and says
+/// so, while a look by hand still prints the card. A pause passed, as a
+/// switch restarting the timer can't undo, leaves the hour to run.
+#[test]
+fn a_pause_holds_the_timer_s_hour_and_not_a_look_or_once_passed() {
+    let account = account();
+    let config = account.path().join("config/cadence");
+    fs::create_dir_all(&config).expect("cadence's config folder");
+    let ahead = jiff::Timestamp::now()
+        .checked_add(jiff::SignedDuration::from_hours(1))
+        .expect("an hour ahead");
+    fs::write(
+        config.join("paused"),
+        format!("{ahead}\nthe overnight stop\n"),
+    )
+    .expect("a pause");
+    let before = files(account.path());
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    assert!(
+        said.contains("cadence: the hour paused until ") && said.contains("the overnight stop"),
+        "the pause wasn't said: {said}"
+    );
+    assert_eq!(
+        files(account.path()),
+        before,
+        "a paused hour kept, owed or sent something"
+    );
+    let look = hour(account.path(), &[]);
+    assert!(
+        String::from_utf8_lossy(&look.stdout).contains("cadence hour at "),
+        "a look by hand was paused too"
+    );
+
+    let passed = jiff::Timestamp::now()
+        .checked_sub(jiff::SignedDuration::from_mins(1))
+        .expect("a minute back");
+    fs::write(config.join("paused"), format!("{passed}\nlast night's\n")).expect("a pause passed");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    assert!(ran.status.success(), "cadence failed");
+    assert!(
+        fs::read_to_string(account.path().join("state/cadence/hour.txt"))
+            .is_ok_and(|card| card.starts_with("cadence hour at ")),
+        "a pause passed still held the hour"
+    );
+}
+
 /// A drag that stood still long enough asks the orchestrator to steer it,
 /// and with the card sent to no session that line is sent to it alone, as
 /// a finding, or no one would steer it.

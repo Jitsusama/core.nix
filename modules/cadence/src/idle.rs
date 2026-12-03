@@ -15,7 +15,7 @@
 //! two alarm loops running for hours. Everything here is a decision over
 //! what was read; tell.rs reads and sends.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -25,7 +25,7 @@ use crate::mesh::Presence;
 pub mod dated;
 mod tell;
 
-pub use tell::tell_idle;
+pub use tell::wake;
 
 /// Whether a quest's README says it routes: `hears: addressed` is the
 /// harness's mark for a quest whose sessions hear in full only what is
@@ -37,6 +37,39 @@ pub fn routes(readme: &str) -> bool {
     let front = crate::axes::plans::front(readme);
     crate::axes::plans::field(front, "hears")
         .is_some_and(|hears| hears.trim_matches(['"', '\'']) == "addressed")
+}
+
+/// The sessions a quest's README lists as detached from it, by id, each
+/// at its last listing. A session's mesh presence keeps naming the quest
+/// it had loaded after it puts it down, so on 3 December B35A8B84,
+/// B105F9DA and 11983E63, helpers that had unloaded ISXEG8's quest at its
+/// word at 07:36, were woken to it again and again; the quest's own
+/// record said each was detached. Only the `sessions` list's own items
+/// count, `  - id:` and their `    status:`, not a session named deeper.
+#[must_use]
+pub fn detached(readme: &str) -> BTreeSet<String> {
+    let mut statuses = BTreeMap::new();
+    let mut inside = false;
+    let mut id = None;
+    for line in crate::axes::plans::front(readme).lines() {
+        if !line.starts_with(' ') {
+            inside = line.starts_with("sessions:");
+            id = None;
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        if let Some(at) = line.strip_prefix("  - id: ") {
+            id = Some(at.trim().to_owned());
+        } else if let (Some(at), Some(status)) = (&id, line.strip_prefix("    status: ")) {
+            statuses.insert(at.clone(), status.trim() == "detached");
+        }
+    }
+    statuses
+        .into_iter()
+        .filter_map(|(id, detached)| detached.then_some(id))
+        .collect()
 }
 
 /// The priorities of a quest left to wait its turn by choice: queued,
