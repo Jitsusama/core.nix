@@ -30107,20 +30107,34 @@ esac
         } = scratched();
         asks_as_person(&socket);
         links_out(dir.path(), &scratch);
+        // Shared with tern only aside, or only as one above another.
+        let ledgers = dir.path().join("places").join("state").join("shared");
+        for (quest, how) in [
+            ("QEST-20261201-ASIDES", "aside"),
+            ("QEST-20261201-ABOVES", "above"),
+        ] {
+            let ledger = json!({"files": {}, "theirs": {"tern": {}}, how: true});
+            fs::write(ledgers.join(format!("{quest}.json")), ledger.to_string()).expect("written");
+        }
         let strict = Some(By::Agent(crate::declared::Kind::Strict));
         // A quest its node said counts here only where it is shared with
         // that machine, so one that isn't, or names no quest, is none it
         // runs for; one shared whose folder alone is refused still is.
+        // The person's run is told no folder, so it keeps no why.
         let quests = [
-            "../escaped",
-            "QEST-20261201-UNSHRD",
-            "QEST-20261201-NEVERS",
-            "QEST-20261201-LNKTMP",
+            ("../escaped", strict),
+            ("QEST-20261201-UNSHRD", strict),
+            ("QEST-20261201-NEVERS", strict),
+            ("QEST-20261201-ASIDES", strict),
+            ("QEST-20261201-ABOVES", strict),
+            ("QEST-20261201-LNKTMP", strict),
+            ("../escaped", None),
+            ("QEST-20261201-UNSHRD", None),
         ];
-        for quest in quests {
+        for (quest, by) in quests {
             let mut far = run_of("skiff", "true");
             far.from = Some("tern".to_owned());
-            far.by = strict;
+            far.by = by;
             far.quest = Some(quest.to_owned());
             let ran = run_through(socket.clone(), far)
                 .await
@@ -30138,7 +30152,11 @@ esac
                 (None, true),
                 (None, true),
                 (None, true),
+                (None, true),
+                (None, true),
                 (Some("QEST-20261201-LNKTMP".to_owned()), true),
+                (None, false),
+                (None, false),
             ],
             "each refused quest is kept as none, with why: {kept:?}"
         );
