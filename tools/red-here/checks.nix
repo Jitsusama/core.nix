@@ -10,8 +10,8 @@
   # or says whatever it couldn't judge; red-here-test.sh's opening lists
   # each case, over a stand-in crate and workspace it commits.
   # It builds its crate, so it runs with a C compiler to link it.
-  red-here-names-a-line-no-test-fails =
-    pkgs.runCommandCC "red-here-names-a-line-no-test-fails"
+  red-here-names-a-mutant-no-test-fails =
+    pkgs.runCommandCC "red-here-names-a-mutant-no-test-fails"
       {
         nativeBuildInputs = [
           pkgs.cargo

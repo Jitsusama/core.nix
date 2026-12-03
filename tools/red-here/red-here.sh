@@ -319,7 +319,8 @@ done
 if ((missed)); then
   exit 1
 fi
+# Otherwise it ends 0, as the `if` above does: a closing `exit 0` hides
+# from shellcheck that the trap calls `tidy`.
 if ((timed)); then
   exit 3
 fi
-exit 0
