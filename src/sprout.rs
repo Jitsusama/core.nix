@@ -1062,6 +1062,14 @@ pub fn zone_within(zone: &Path) -> String {
     }
 }
 
+/// What a sprout's asker is told of where its session works, where it
+/// began in `begun` and `ruled` is the folder a rule moved it to and
+/// the zone it was told to work in there ([`Sprouted::cut`]).
+#[must_use]
+pub fn begins_told(_begun: &Path, _ruled: Option<(PathBuf, PathBuf)>) -> Option<String> {
+    None
+}
+
 /// The first of `rules` naming `start` as [`needs_as_declared`] judges
 /// one, and the folder within home it begins in instead, if any: the
 /// rule's `begins_in`, named as the rule names it rather than where a
@@ -2020,6 +2028,102 @@ pub(crate) mod tests {
         assert!(
             told.contains("Within the tree you work in, work at its top, where you were asked"),
             "its session works at the tree's top: {told}"
+        );
+    }
+
+    #[test]
+    fn a_zone_is_told_however_its_checkout_is_reached_and_only_in_the_rules_folders() {
+        let whole = Held::of(&["/home/kestrel/repo/trees"], &["/srv/repo/trees/trunk"])
+            .linking("/home/kestrel/repo", "/srv/repo");
+        let start = rather(
+            placed_in("/srv/repo/trees/trunk/areas/rows"),
+            "tidy",
+            false,
+            &shared(),
+            &whole,
+        );
+        let told = first_text(&start);
+        assert!(
+            told.contains(
+                "work in areas/rows, where you were asked to begin within the checkout at \
+                 /srv/repo/trees/trunk."
+            ),
+            "a checkout named whole where the rule's folder leads is told: {told}"
+        );
+        let linked_home = holding_the_trunk().linking("/home/kestrel", "/real/kestrel");
+        let start = rather(
+            placed_in("/real/kestrel/repo/trees/trunk/areas/rows"),
+            "tidy",
+            false,
+            &shared(),
+            &linked_home,
+        );
+        let told = first_text(&start);
+        assert!(
+            told.contains(
+                "work in areas/rows, where you were asked to begin within the checkout at \
+                 ~/repo/trees/trunk."
+            ),
+            "a checkout in home reached through home's link is told from home: {told}"
+        );
+        let elsewhere = holding_trees().fetching("/home/kestrel/src/other", "forge.example/other");
+        let start = rather(
+            placed_in("src/other/areas"),
+            "fix forge.example/repo",
+            false,
+            &shared(),
+            &elsewhere,
+        );
+        assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
+        let told = first_text(&start);
+        assert!(
+            !told.contains("Within the tree"),
+            "work moved by words alone from another checkout is told no zone: {told}"
+        );
+        let mut staying = shared();
+        staying[0].begins_in = None;
+        let start = rather(
+            placed_in("repo/trees/trunk/areas/rows"),
+            "tidy",
+            false,
+            &staying,
+            &holding_the_trunk(),
+        );
+        assert!(
+            !first_text(&start).contains("Within the tree"),
+            "work a rule doesn't move is told no zone"
+        );
+    }
+
+    #[test]
+    fn the_asker_is_told_where_its_session_works_only_where_the_rule_began_it() {
+        let ruled = || Some((PathBuf::from("repo/trees"), PathBuf::from("areas/rows")));
+        assert_eq!(
+            begins_told(Path::new("/home/kestrel/repo/trees"), ruled()).as_deref(),
+            Some(
+                "its session begins in /home/kestrel/repo/trees, told to work in areas/rows \
+                 within the tree it works in"
+            )
+        );
+        assert_eq!(
+            begins_told(
+                Path::new("/home/kestrel/repo/trees"),
+                Some((PathBuf::from("repo/trees"), PathBuf::new()))
+            )
+            .as_deref(),
+            Some(
+                "its session begins in /home/kestrel/repo/trees, told to work at its top \
+                 within the tree it works in"
+            )
+        );
+        assert_eq!(
+            begins_told(Path::new("/home/kestrel/src/rows"), ruled()),
+            None,
+            "a node that began it elsewhere told it nothing of the rule's"
+        );
+        assert_eq!(
+            begins_told(Path::new("/home/kestrel/repo/trees"), None),
+            None
         );
     }
 
