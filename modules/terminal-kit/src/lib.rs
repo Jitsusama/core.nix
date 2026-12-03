@@ -241,7 +241,9 @@ pub fn run_question(
     body: impl FnOnce(&Context) -> Result<bool, Failure>,
 ) -> Ending {
     // A command that asks to complete and can't is a bug of its own,
-    // said whatever the line, so no run of its tests misses it.
+    // said whatever the line, so no run of its tests misses it, nor the
+    // build that writes its completion, which a machine's build runs
+    // before it installs the command, its daemon included.
     if let Some(failure) = completing::misdeclared(help) {
         return unread(environment, &failure);
     }
