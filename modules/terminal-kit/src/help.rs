@@ -53,6 +53,17 @@ pub enum Short {
     Kept,
 }
 
+/// Which of the words a subcommand hands on still ask for its help.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AsksHelp {
+    /// `-h` or `--help` wherever it stands before `--` or one of the
+    /// subcommand's ends, as among a program's words.
+    Anywhere,
+    /// `-h` or `--help` as the first of them alone, one further in
+    /// being a person's own word (`Help::keeps_words_as_typed`).
+    First,
+}
+
 /// Where a line stands when Tab wants a name its help can't spell, as
 /// the `<name>` after `eero nodes`: what a command that knows its names
 /// is asked (`Help::completes_with`).
@@ -125,6 +136,8 @@ pub struct Help {
     /// runs, the words past which even `--help` is that program's
     /// (`handing.rs`).
     pub hands_on: Option<Vec<String>>,
+    /// Which of the words it hands on still ask for its help.
+    pub asks_help: AsksHelp,
     /// What it does typed bare: a group answers its help.
     pub bare: Bare,
     /// The heading its parent's help lists it under, in place of Commands
@@ -194,6 +207,7 @@ impl Help {
             ends_done: true,
             says_words: true,
             hands_on: None,
+            asks_help: AsksHelp::Anywhere,
             bare: Bare::Acts,
             heading: None,
             usage: None,
@@ -275,9 +289,7 @@ impl Help {
     /// The same, handing every word after its name on to the program it
     /// runs, as a wrapper of nix or cargo does: the kit takes none of the
     /// shared flags there, only `-h` and `--help` before `--` or any of
-    /// `ends`, past which the words are all the program's. A subcommand
-    /// whose words are a person's own, as a reason is, hands them on to
-    /// its own reading the same way, so each is kept as typed.
+    /// `ends`, past which the words are all the program's.
     ///
     /// Given to a whole command's root, it hands on every word, its
     /// subcommands' included, so the kit answers no `--version`, reads no
@@ -288,6 +300,20 @@ impl Help {
     #[must_use]
     pub fn hands_words_on(mut self, ends: &[&str]) -> Self {
         self.hands_on = Some(ends.iter().map(|&end| end.to_owned()).collect());
+        self
+    }
+
+    /// The same, the words after its name a person's own, as a reason
+    /// is: handed on to its own reading as `hands_words_on` hands a
+    /// program's, so each is kept as typed and the kit takes no shared
+    /// flag from among them. Only `-h` or `--help` as the first of them
+    /// still asks for its help, since one further in may be a word of
+    /// the reason, which would otherwise be answered with help and never
+    /// kept. Words that open with one go after `--`.
+    #[must_use]
+    pub fn keeps_words_as_typed(mut self) -> Self {
+        self.hands_on = Some(Vec::new());
+        self.asks_help = AsksHelp::First;
         self
     }
 

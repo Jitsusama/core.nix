@@ -1234,12 +1234,14 @@ It gives:
   reason may, the command reads past `--`, and the flag goes after it
   with its value, as `ask -- --why --help`. Where a subcommand's words
   are a person's own, as the reason after `disk-guard keeps FOLDER add`
-  is, it hands them on (`Help::hands_words_on`), and every word after
-  its name is kept as typed, a flag for the command going before it. A
-  command that stands in for another's program and has to take that
-  program's `-v`, as git-engine takes gitstatusd's and the clipboard
-  door's commands wl-copy's, lists it among its own options, and the kit
-  then leaves it on the line and takes `--verbose` alone;
+  is, it keeps them as typed (`Help::keeps_words_as_typed`): every word
+  after its name is kept, a flag for the command going before it, and
+  only `-h` or `--help` as the first of them asks for its help, so a
+  reason that opens with one goes after `--`. A command that stands in
+  for another's program and has to take that program's `-v`, as
+  git-engine takes gitstatusd's and the clipboard door's commands
+  wl-copy's, lists it among its own options, and the kit then leaves it
+  on the line and takes `--verbose` alone;
 - the ink decision above for each stream, the theme's colours and marks,
   and whether a line on the stream wears its mark (`Pen::marked`, and
   `Pen::lead` for the cells it takes);

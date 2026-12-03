@@ -1201,6 +1201,35 @@ fn a_keeps_reason_is_kept_as_it_was_typed() {
         (keep("-v is how it's built"), false, Format::Json),
         "a flag before add is the command's, and a -- opening the reason is no word of it"
     );
+    // A reason that names help was answered with help, ending 0 with
+    // nothing kept: only its first word asks for help now.
+    assert_eq!(
+        read("keeps /srv add broke under -h and --help").0,
+        keep("broke under -h and --help"),
+        "a reason holding -h or --help wasn't kept"
+    );
+    assert_eq!(
+        read("keeps /srv add -- --help is what broke").0,
+        keep("--help is what broke"),
+        "a reason opening with --help after -- wasn't kept"
+    );
+}
+
+// `add --help` still answers add's help and keeps nothing.
+#[test]
+fn help_asked_first_after_add_is_answered() {
+    let environment = Environment::of([false; 3], &[]);
+    for line in ["keeps /srv add --help", "keeps /srv add -h"] {
+        let ending = terminal_kit::run(&help(), "0", &environment, words(line), |_| {
+            panic!("{line} reached the command")
+        });
+        assert_eq!(ending.exit, Exit::Done, "{line}: {}", ending.stderr);
+        assert!(
+            ending.stdout.starts_with("Usage:  disk-guard keeps "),
+            "{line} didn't answer add's help: {}",
+            ending.stdout
+        );
+    }
 }
 
 // Whatever typed the words before keeps, the machine's daemon before

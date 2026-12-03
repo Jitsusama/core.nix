@@ -620,7 +620,8 @@ or launchd, and [`home.nix`][2] the account's.
 - **Keeps.** `disk-guard keeps FOLDER add REASON...` tells the account's
   guard never to clear anything in a folder, or holding one, for Joel's
   reason, every word after `add` kept as typed, so a flag for the command
-  goes before it; `disk-guard keeps FOLDER remove` lets go. `disk-guard
+  goes before it, and only `-h` or `--help` as the first word after it
+  asks for help; `disk-guard keeps FOLDER remove` lets go. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's
