@@ -20,11 +20,18 @@
 //! a job is its caller's business, such as night-shift's turn; where is
 //! this one's.
 //!
-//! A job that can't go runs here, saying why: with no quest to carry it,
-//! outside a repository, past what a shared folder carries, or where
-//! mycelium doesn't run it far, as it refuses an agent's run on a machine
-//! that declares no way to fence one. Interrupted, `mycelium run` stops
-//! the far job too.
+//! A job that no machine is chosen for runs here, saying why: with no
+//! quest to carry it, or where mycelium places it here, fits it nowhere
+//! or can't say. One placed on another machine goes there or is refused,
+//! saying why, and is never made here instead, whether it's outside a
+//! repository, past what a shared folder carries, or not run far by
+//! mycelium, as it refuses an agent's run on a machine that declares no
+//! way to fence one. Placement sent it away because this machine was the
+//! worse place for it, and whoever let it start on that word never gave
+//! it a turn here: from 30 November to 2 December 2026, 56 checks placed
+//! on another machine, which couldn't write them there, were made on the
+//! machine they were sent from, unasked. `--here` makes it here.
+//! Interrupted, `mycelium run` stops the far job too.
 
 mod commands;
 mod far;
@@ -147,6 +154,14 @@ fn place(settings: &Settings, kind: &Kind, stay: bool, send: bool) -> Place {
     if send && let Some(first) = settings.machines.first() {
         return told(Some(first));
     }
+    // With no quest it could go nowhere, so mycelium isn't asked where:
+    // a placement elsewhere would only say it goes somewhere it can't.
+    if quest().is_none() {
+        return Place {
+            machine: None,
+            why: Why::NoQuest,
+        };
+    }
     let mut ask = Command::new(&settings.mycelium);
     ask.args(room::asking(
         &kind.needs,
@@ -169,14 +184,19 @@ fn place(settings: &Settings, kind: &Kind, stay: bool, send: bool) -> Place {
     }
 }
 
+/// The quest whose handover carries a job from here: this session's, as
+/// `PI_QUEST` names it, where that is a quest's id and nothing more.
+fn quest() -> Option<String> {
+    std::env::var("PI_QUEST")
+        .ok()
+        .filter(|quest| far::plain_quest(quest))
+}
+
 /// The machines it may send to that already hold some of this session's
 /// quest, as mycelium's ledger of it says: none with no quest, or where no
 /// ledger is read.
 fn holding(settings: &Settings) -> Vec<String> {
-    let quest = std::env::var("PI_QUEST")
-        .ok()
-        .filter(|quest| far::plain_quest(quest));
-    let (Some(quest), Some(ledgers)) = (quest, &settings.ledgers) else {
+    let (Some(quest), Some(ledgers)) = (quest(), &settings.ledgers) else {
         return Vec::new();
     };
     fs::read_to_string(ledgers.join(format!("{quest}.json"))).map_or_else(
@@ -201,6 +221,7 @@ fn because(place: &Place) -> String {
         Why::NoMachines => "it may send to no machine".to_owned(),
         Why::NotHeard(problem) => format!("mycelium couldn't say: {problem}"),
         Why::Told => "as told".to_owned(),
+        Why::NoQuest => "no quest's handover is here to carry it".to_owned(),
         Why::CantComeHome(path) => {
             format!("its brings_back names {path}, which isn't a plain place in the job's folder")
         }
@@ -374,17 +395,13 @@ fn run(context: &Context, settings: &Settings) -> Result<(), Failure> {
             code,
             format!("{} ended {code} on {machine}", asked.command[0]),
         )),
-        // Told to send it, it isn't made here instead.
-        Sent::Stayed(exit, why) if asked.there => Err(Failure::new(
+        // Placed there or told to send it, it isn't made here instead.
+        Sent::Stayed(exit, why) => Err(Failure::new(
             exit,
             format!("{} couldn't be sent to {machine}", asked.kind),
         )
         .because(why)
         .try_this("--here, to make it here")),
-        Sent::Stayed(_, why) => {
-            eprintln!("{} runs here: {why}", asked.kind);
-            Err(here_now(&asked.command))
-        }
     }
 }
 
@@ -394,21 +411,18 @@ fn here_now(command: &[String]) -> Failure {
     Failure::new(Exit::Failed, format!("can't start {}", command[0])).because(error.to_string())
 }
 
-/// How a job sent away ended: with its code there, or kept here, why, and
-/// how a job told to go ends for it: unavailable only when mycelium
-/// didn't carry it, since another try meets anything else again.
+/// How a job sent away ended: with its code there, or kept from going,
+/// why, and how it ends for it: unavailable only when mycelium didn't
+/// carry it, since another try meets anything else again.
 enum Sent {
     Ended(u8),
     Stayed(Exit, String),
 }
 
 /// Sends the job to `machine` by the quest's handover and `mycelium run`,
-/// or says why it stays.
+/// or says why it didn't go.
 fn there(settings: &Settings, kind: &Kind, asked: &Asked, machine: &str) -> Result<Sent, Failure> {
-    let Some(quest) = std::env::var("PI_QUEST")
-        .ok()
-        .filter(|quest| far::plain_quest(quest))
-    else {
+    let Some(quest) = quest() else {
         return Ok(Sent::Stayed(
             Exit::Config,
             "no quest's handover is here to carry it".to_owned(),

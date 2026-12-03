@@ -31,6 +31,8 @@ pub enum Why {
     NotHeard(String),
     /// It was told where.
     Told,
+    /// No quest is here to carry it, so it could go nowhere.
+    NoQuest,
     /// Its kind brings back the path named, which couldn't come home.
     CantComeHome(String),
 }
@@ -46,6 +48,7 @@ impl Why {
             Why::NoMachines => "no-machines",
             Why::NotHeard(_) => "not-heard",
             Why::Told => "told",
+            Why::NoQuest => "no-quest",
             Why::CantComeHome(_) => "cant-come-home",
         }
     }

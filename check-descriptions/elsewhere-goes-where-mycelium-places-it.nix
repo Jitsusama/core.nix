@@ -8,8 +8,9 @@
   kind's setup; it brings back what the kind names, landing each as a plain file within the
   job's folder and never through a link out of it, and ends with the far job's own code, or
   says why what came back fell short, ending 77 when another try meets it again and 75 when it
-  may not, the far side's own refusal told from mycelium's; a job placed here, with no quest or
-  one mycelium doesn't run far runs here saying why, or under --there ends saying why; a
+  may not, the far side's own refusal told from mycelium's; a job placed here or with no
+  quest runs here saying why, or under --there ends saying why; one placed far that can't be
+  sent, or that mycelium doesn't run far, ends saying why and is never made here unasked; a
   program its kind doesn't allow is refused before anything runs, and a command asked wrongly
   says what it takes
 ''
