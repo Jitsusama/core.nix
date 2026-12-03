@@ -323,33 +323,46 @@ impl Stray<'_> {
     }
 }
 
-/// Whether any of the words before `--`, read from `from` down, name a
-/// level that keeps its words unsaid. Each word that names a subcommand
-/// of the level reached, whole, by an alias or cut short to it alone,
-/// goes down to it, and any other is passed over, since it may be a
-/// name, a value or a word mistyped: what matters is only where the
-/// words could lead, so it errs toward saying less.
+/// Whether any of the words before `--`, read from `from` down, could
+/// name a level that keeps its words unsaid. What matters is only where
+/// the words could lead, so it errs toward saying less.
 fn leads_unsaid(from: &Help, words: &[String]) -> bool {
-    let mut level = from;
-    for word in words.iter().take_while(|word| *word != "--") {
-        let answers = |sub: &&Help| sub.name == *word || sub.aliases.contains(word);
-        let begun: Vec<&Help> = level
-            .subs
-            .iter()
-            .filter(|sub| !word.is_empty() && sub.name.starts_with(word.as_str()))
-            .collect();
-        let next = level.subs.iter().find(answers).or(match begun.as_slice() {
-            [only] => Some(*only),
-            _ => None,
-        });
-        if let Some(sub) = next {
-            if !sub.says_words {
-                return true;
-            }
-            level = sub;
-        }
+    let before: Vec<&str> = words
+        .iter()
+        .map(String::as_str)
+        .take_while(|word| *word != "--")
+        .collect();
+    reaches_unsaid(from, &before)
+}
+
+/// Whether `words`, read from `level`, could reach a level that keeps
+/// its words unsaid. A word that names a subcommand, whole, by an alias
+/// or cut short to it alone, goes down to it. Any other may be a name or
+/// a value, so it's passed over; but it may be a subcommand mistyped,
+/// as `secrte` is `secret`, so the words after it are read from each one
+/// it's near too.
+fn reaches_unsaid(level: &Help, words: &[&str]) -> bool {
+    let Some((word, rest)) = words.split_first() else {
+        return false;
+    };
+    let down = |sub: &Help| !sub.says_words || reaches_unsaid(sub, rest);
+    let answers = |sub: &&Help| sub.name == *word || sub.aliases.iter().any(|alias| alias == word);
+    let begun: Vec<&Help> = level
+        .subs
+        .iter()
+        .filter(|sub| !word.is_empty() && sub.name.starts_with(word))
+        .collect();
+    let placed = level.subs.iter().find(answers).or(match begun.as_slice() {
+        [only] => Some(*only),
+        _ => None,
+    });
+    if let Some(sub) = placed {
+        return down(sub);
     }
-    false
+    let mistyped = |sub: &&Help| {
+        flags::near(word, &sub.name) || sub.aliases.iter().any(|alias| flags::near(word, alias))
+    };
+    reaches_unsaid(level, rest) || level.subs.iter().filter(mistyped).any(down)
 }
 
 /// Whether a level, or one under it, hands its words on to a program.
@@ -1198,11 +1211,19 @@ mod tests {
             .subcommand(Help::new("status", "how it stands").unlisted())
             .subcommand(
                 Help::new("vault", "one vault's")
+                    .alias("safe")
                     .subcommand(Help::new("show", "shows one").argument("<item>", "the item"))
                     .words_unsaid(),
             )
             .subcommand(Help::new("list", "every vault").argument("[name]", "one vault"));
-        for line in ["statsu vault show Hidden", "statsu va show Hidden"] {
+        // Whole, cut short, by its alias, or itself mistyped, since a word
+        // placed nowhere may be any level here.
+        for line in [
+            "statsu vault show Hidden",
+            "statsu va show Hidden",
+            "statsu safe show Hidden",
+            "statsu vualt show Hidden",
+        ] {
             let failure = walk(&help, &words(line)).expect_err("no such command");
             let said = format!("{failure:?}");
             assert!(

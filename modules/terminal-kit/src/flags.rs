@@ -230,10 +230,16 @@ pub fn nearest<'a>(word: &str, known: &[&'a str]) -> Option<&'a str> {
     }
     known
         .iter()
-        .map(|name| (*name, edits(word, name)))
-        .filter(|(name, apart)| *apart > 0 && *apart <= name.chars().count().div_ceil(3))
-        .min_by_key(|(_, apart)| *apart)
-        .map(|(name, _)| name)
+        .copied()
+        .filter(|name| near(word, name))
+        .min_by_key(|name| edits(word, name))
+}
+
+/// Whether `word` is `name` mistyped: other than it, by at most a third
+/// of its letters in edits.
+pub fn near(word: &str, name: &str) -> bool {
+    let apart = edits(word, name);
+    apart > 0 && apart <= name.chars().count().div_ceil(3)
 }
 
 /// How many letters must change, go or come to make one word the other.

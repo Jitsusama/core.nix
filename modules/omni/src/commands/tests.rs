@@ -448,6 +448,7 @@ fn a_mistyped_word_near_a_leaf_ahead_of_a_secret_says_none_of_its_words_back() {
         "statsu secret ask REF REASON",
         "stat mycelium secret ask REF REASON",
         "completoin mycelium secret ask REF REASON",
+        "statsu mycelium secrte ask REF REASON",
     ] {
         let ending = helped(line);
         assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
