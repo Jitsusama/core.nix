@@ -1323,7 +1323,11 @@ mod tests {
         let script = "i=0; while [ $i -lt 3000 ]; do \
              echo 0123456789012345678901234567890123456789012345678901234567890123; \
              i=$((i+1)); done";
-        let answer = said("sh", &["-c".to_owned(), script.to_owned()], Duration::from_secs(20));
+        let answer = said(
+            "sh",
+            &["-c".to_owned(), script.to_owned()],
+            Duration::from_secs(20),
+        );
         assert_eq!(
             answer.map(|text| text.lines().count()),
             Ok(3000),

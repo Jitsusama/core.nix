@@ -10,24 +10,29 @@
 # program asked for 30 fps as Chromium does. loopback-rate-ask.py stands in for
 # Chromium, asking as 10000/300000 and as v4l2-ctl's 1000/30000, and reads the
 # interval back by VIDIOC_G_PARM, as PipeWire does; a test pattern stands in
-# for the camera. And since a switch leaves the old driver loaded, the module's
-# check says nothing of its own build and warns of the kernel's unpatched one.
+# for the camera, and the reader is given the plugins the camera check's own is
+# (../../../modules/call-under-load/reader-plugins.nix). And since a switch
+# leaves the old driver loaded, the module's check says nothing of its own
+# build, and when the kernel's unpatched one is loaded in its place and the
+# camera starts again, the check warns of it in the journal.
 # The tests are loopback-rate-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
 { self, pkgs }:
 let
+  # The relay's: a test pattern written to the loopback.
   plugins = pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" [
     pkgs.gst_all_1.gstreamer.out
     pkgs.gst_all_1.gst-plugins-base
     pkgs.gst_all_1.gst-plugins-good
-    pkgs.pipewire
   ];
+  readerPlugins = pkgs.callPackage ../../../modules/call-under-load/reader-plugins.nix { };
   gstLaunch = "${pkgs.gst_all_1.gstreamer.bin}/bin/gst-launch-1.0";
   device = "/run/camera/device";
   # What the tests need from Nix, their `values` fixture.
   values = pkgs.writeText "loopback-rate-values.json" (
     builtins.toJSON {
-      inherit device plugins;
+      inherit device;
+      reader_plugins = readerPlugins;
       gst_launch = gstLaunch;
       ask = "${pkgs.python3.interpreter} ${./loopback-rate-ask.py}";
       # Another build of the driver than the one loaded: the kernel's own.

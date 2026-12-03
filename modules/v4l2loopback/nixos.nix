@@ -25,6 +25,7 @@ let
   # Whether the module loaded is the build its package holds (is-current.sh),
   # a unit's script rather than a command, since nothing runs it by hand.
   isCurrent = pkgs.writeShellScript "v4l2loopback-is-current" (builtins.readFile ./is-current.sh);
+  cameraUnits = lib.unique (lib.mapAttrsToList (_: camera: camera.unit) cfg.holders);
 in
 {
   options.jitsusama.v4l2loopback = {
@@ -199,7 +200,13 @@ in
       # old one.
       v4l2loopback-is-current = lib.mkIf (cfg.holders != { }) {
         description = "Says whether the loopback cameras' module loaded is this system's";
-        wantedBy = [ "multi-user.target" ];
+        # It runs at boot and at a switch that changes the module, and again
+        # each time a camera's service starts, after it, since the module is
+        # loaded then: the first time at boot, and again after a reload, so
+        # an old build loaded after the switch is said too.
+        wantedBy = [ "multi-user.target" ] ++ cameraUnits;
+        after = cameraUnits;
+        partOf = cameraUnits;
         path = [
           pkgs.findutils
           pkgs.kmod

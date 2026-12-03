@@ -18,12 +18,29 @@ if TYPE_CHECKING:
 
 # How many seconds PipeWire has to show the camera, and a reader to get its frames.
 WITHIN = 30
-# The camera's source in pw-dump's graph, by its serial, for a reader to name.
-SOURCE = (
-    '[.[] | select(.info.props["media.class"]? == "Video/Source")][0].info.props["object.serial"]'
-)
 # How Tuple asked when PipeWire refused the camera: its formats, any size, 1 to 30 fps.
 TUPLES_ASK = "video/x-raw,format={I420,NV12,YUY2},framerate=[1/1,30/1]"
+# What the camera check adds to its read, so a node gone since it was named ends the read
+# rather than another camera being linked in its place.
+NO_FALLBACK = "stream-properties=props,node.dont-fallback=(string)true"
+WARNING = "is not this system's"
+CHECK = "v4l2loopback-is-current.service"
+
+
+def source(node: str) -> str:
+    """Give the jq filter for the serial of `node`'s source in pw-dump, as the check finds it."""
+    return (
+        '[.[] | select(.info.props["media.class"]? == "Video/Source"'
+        f' and .info.props["api.v4l2.path"]? == "{node}")][0].info.props["object.serial"]'
+    )
+
+
+def warned(machine: BaseMachine) -> str:
+    """Read what the driver check's latest run warned, as the day's read takes it."""
+    run = machine.succeed(f"systemctl show -P InvocationID {CHECK}").strip()
+    return machine.succeed(f"journalctl -b _SYSTEMD_INVOCATION_ID={run} -p warning -o cat").strip()
+
+
 # 30 fps as an interval, as Chromium spells it; v4l2-ctl --set-parm=30 spells it 1000/30000.
 CHROMIUMS = "10000/300000"
 
@@ -40,7 +57,8 @@ def camera(machine: BaseMachine, values: dict[str, Any]) -> str:
     machine.wait_for_unit("user@1000.service")
     as_account(machine, "systemctl --user start pipewire.service")
     machine.wait_for_unit("wireplumber.service", "joel")
-    shown = f"su - joel -c 'XDG_RUNTIME_DIR=/run/user/1000 pw-dump' | jq -e {shlex.quote(SOURCE)}"
+    found = shlex.quote(source(node))
+    shown = f"su - joel -c 'XDG_RUNTIME_DIR=/run/user/1000 pw-dump' | jq -e {found}"
     machine.wait_until_succeeds(shown, WITHIN)
     return node
 
@@ -62,24 +80,59 @@ def test_a_pipewire_reader_of_at_most_30_fps_gets_frames(
 ) -> None:
     """After Chromium's ask, a reader asking as Tuple does is given frames, not refused."""
     machine.succeed(f"{values['ask']} {camera} {CHROMIUMS}")
-    serial = as_account(machine, f"pw-dump | jq -r {shlex.quote(SOURCE)}").strip()
+    serial = as_account(machine, f"pw-dump | jq -r {shlex.quote(source(camera))}").strip()
     read = (
-        f"GST_PLUGIN_PATH={values['plugins']} timeout {WITHIN} {values['gst_launch']} -q"
-        f" pipewiresrc target-object={serial} ! {shlex.quote(TUPLES_ASK)}"
-        " ! fakesink num-buffers=10 2>&1 || echo refused"
+        f"GST_PLUGIN_PATH={values['reader_plugins']} timeout {WITHIN} {values['gst_launch']} -q"
+        f" pipewiresrc target-object={serial} {shlex.quote(NO_FALLBACK)}"
+        f" ! {shlex.quote(TUPLES_ASK)} ! fakesink num-buffers=10 2>&1 || echo refused"
     )
     said = as_account(machine, read)
     assert "refused" not in said, f"PipeWire's reader got no frames: {said}"
 
 
+@pytest.mark.usefixtures("camera")
+def test_a_pipewire_reader_of_a_gone_node_ends_rather_than_reading_another(
+    machine: BaseMachine, values: dict[str, Any]
+) -> None:
+    """A read naming a node PipeWire no longer has ends at once, as the check needs."""
+    read = (
+        f"GST_PLUGIN_PATH={values['reader_plugins']} timeout {WITHIN} {values['gst_launch']} -q"
+        f" pipewiresrc target-object=999999 {shlex.quote(NO_FALLBACK)}"
+        f" ! {shlex.quote(TUPLES_ASK)} ! fakesink num-buffers=10; echo ended=$?"
+    )
+    said = as_account(machine, read)
+    assert "ended=0" not in said, f"a read of a gone node was given another camera: {said}"
+    assert "ended=124" not in said, f"a read of a gone node waited out its time: {said}"
+
+
 def test_a_driver_loaded_from_another_build_is_warned_of(
     machine: BaseMachine, camera: str, values: dict[str, Any]
 ) -> None:
-    """The check says nothing of the build its package holds, and warns of any other."""
-    unit = "v4l2loopback-is-current.service"
-    machine.succeed(f"systemctl restart {unit}")
-    check = machine.succeed(f"systemctl show -P ExecStart {unit}").split("argv[]=")[1].split()[0]
-    warned = machine.succeed(f"journalctl -b -u {unit} -p warning -o cat").strip()
-    assert not warned, f"the check warned of {camera}'s own build: {warned}"
-    said = machine.succeed(f"{check} {values['another']} 2>&1")
-    assert "is not this system's" in said, f"the check said nothing of another build: {said}"
+    """The check says nothing of its own build, and warns of another once the camera starts.
+
+    That is the order of a reload that took the booted system's build: the module goes, the
+    other is loaded, and the camera's service starts again.
+    """
+    machine.succeed(f"systemctl restart {CHECK}")
+    assert not warned(machine), f"the check warned of {camera}'s own build: {warned(machine)}"
+    # The module goes only once nothing holds a loopback: the relay and Joel's PipeWire.
+    as_account(machine, "systemctl --user stop wireplumber.service pipewire.service")
+    machine.succeed("systemctl stop camera.service")
+    machine.succeed("rmmod v4l2loopback")
+    machine.succeed(
+        f"insmod $(find {values['another']}/lib/modules -name 'v4l2loopback.ko*'"
+        " ! -name '*.cer' -print -quit)"
+    )
+    machine.succeed("systemctl start camera.service")
+    machine.wait_until_succeeds(f"systemctl is-active {CHECK}", WITHIN)
+    try:
+        said = warned(machine)
+        assert WARNING in said, f"the check said nothing of another build: {said}"
+    finally:
+        machine.succeed("systemctl stop camera.service")
+        machine.succeed("rmmod v4l2loopback")
+        machine.succeed("systemctl restart modprobe@v4l2loopback.service")
+        machine.succeed("systemctl start camera.service")
+        as_account(machine, "systemctl --user start pipewire.service wireplumber.service")
+    machine.wait_until_succeeds(f"systemctl is-active {CHECK}", WITHIN)
+    assert not warned(machine), f"the check warned of its own build again: {warned(machine)}"

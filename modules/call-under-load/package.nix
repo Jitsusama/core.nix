@@ -63,12 +63,7 @@ rustPlatform.buildRustPackage rec {
           weston
         ]
       } \
-      --prefix GST_PLUGIN_PATH : ${
-        lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" [
-          gst_all_1.gstreamer.out
-          pipewire
-        ]
-      }
+      --prefix GST_PLUGIN_PATH : ${callPackage ./reader-plugins.nix { }}
   '';
   meta = {
     description = "Measures Joel's calls and apps under the machine's load, each hour";
