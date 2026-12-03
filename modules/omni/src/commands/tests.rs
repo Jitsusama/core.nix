@@ -411,6 +411,37 @@ fn a_line_meant_for_a_secret_says_none_of_its_words_back() {
 }
 
 #[test]
+fn a_mistyped_word_near_help_ahead_of_a_secret_says_none_of_its_words_back() {
+    // `help` is a word the root lists with no help of its own, so the kit
+    // has no level to ask whether what follows may be said back. What
+    // follows here is a secret's, so none of it may be.
+    for line in [
+        "hepl mycelium secret ask REF REASON",
+        "hepl secret ask REF REASON",
+        "hlep mycelium secret ask REF REASON",
+    ] {
+        let ending = helped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        assert!(
+            !ending.stderr.contains("REASON") && !ending.stderr.contains("REF"),
+            "{line} said its words back: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
+fn a_mistyped_word_near_help_ahead_of_plain_words_is_put_right_whole() {
+    // Nothing here may be a secret's, so the line put right keeps every
+    // word typed.
+    let ending = helped("hepl solum disk");
+    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
+    let tried =
+        |said: &str| said.trim().strip_prefix("try").map(str::trim) == Some("omni help solum disk");
+    assert!(ending.stderr.lines().any(tried), "{}", ending.stderr);
+}
+
+#[test]
 fn a_misspelt_part_holding_a_secret_is_put_right_to_its_help() {
     // What follows a misspelt mycelium may be a secret's, so the kit says
     // none of it back and the line put right is mycelium's own help.
@@ -472,6 +503,43 @@ fn tab_after_a_word_begun_offers_what_help_lists_there() {
             "{line} didn't offer {offered:?}: {:?}",
             ending.stdout
         );
+    }
+}
+
+/// The words Tab offers after `typed`, with nothing of the next begun,
+/// leaving out the flags, which Tab offers only once a dash is typed.
+fn tabbed(typed: &str) -> Vec<String> {
+    let table = core();
+    let mut line = words(&format!("__complete -- {typed}"));
+    line.push(String::new());
+    let asked: Vec<OsString> = line.iter().map(OsString::from).collect();
+    let ending = run(
+        &help_for(&table, &asked),
+        "1.0",
+        &Environment::of([false; 3], &[]),
+        line,
+        |_| panic!("Tab after {typed:?} started omni's body"),
+    );
+    assert_eq!(ending.exit, Exit::Done, "Tab after {typed:?}: {}", ending.stderr);
+    ending
+        .stdout
+        .lines()
+        .filter_map(|said| said.split('\t').next())
+        .filter(|word| !word.starts_with('-'))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn tab_at_every_group_offers_exactly_what_its_help_lists() {
+    // Tab is answered from help, so a word help lists that Tab leaves out,
+    // or one Tab offers that help doesn't list, is drift between them.
+    for group in groups() {
+        let mut offered = tabbed(&group);
+        let mut lists = listed(&record(&group));
+        offered.sort();
+        lists.sort();
+        assert_eq!(offered, lists, "Tab after {group:?} differs from its help");
     }
 }
 
