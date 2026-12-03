@@ -165,6 +165,15 @@ const NO_HOME_TO_START: &str = " has no home to start it in";
 /// launcher it declares takes, after [`LAUNCHER_REFUSED`] and the fence.
 const NO_LAUNCHER_APART: &str = "its sessions run as an account of their own and it \
      declares no launcher for this fence, so it starts none as its node's own account";
+/// Why a machine whose sessions run apart refuses an unfenced start,
+/// after [`LAUNCHER_REFUSED`] and the word unfenced, before why its
+/// agent fence's launcher refused it.
+const UNFENCED_APART: &str = "its sessions run as an account of their own, so it starts \
+     an unfenced one in its agent fence, and ";
+/// Why a machine whose sessions run apart refuses a start no launcher
+/// it declares takes, after [`UNFENCED_APART`].
+const NO_AGENT_LAUNCHER: &str =
+    "it declares no launcher for that fence, so it starts none as its node's own account";
 
 /// The words a machine, named between them, answers a start naming a
 /// session where its carries can't be read. It began nothing, but
@@ -12799,6 +12808,25 @@ impl<S: Store> Shared<S> {
         Ok(held)
     }
 
+    /// The fence a start placed in `fence` starts in here, and whether
+    /// this machine raised it: where sessions run apart, one in no fence
+    /// runs in the agent fence, whose launcher runs it as their account,
+    /// so it ends in a live session rather than run as this node's own
+    /// (WCJQSG 926bfe75). Every start, placed or named, arrives here
+    /// naming this machine (link/starts.rs), so none is told apart.
+    fn raised_apart(
+        &self,
+        fence: Option<crate::declared::Kind>,
+    ) -> (Option<crate::declared::Kind>, bool) {
+        use crate::declared::Kind;
+        let unfenced = fence.is_none_or(|kind| kind == Kind::None);
+        if self.starts_apart && unfenced {
+            (Some(Kind::Fence), true)
+        } else {
+            (fence, false)
+        }
+    }
+
     /// Starts `asked` on this machine, by its own starter, in `fence`
     /// alone, so the person's and an agent's shown unfenced start as they
     /// always have, and an agent's in a fence starts in it however pi
@@ -12814,6 +12842,7 @@ impl<S: Store> Shared<S> {
         // start within it, the first and every one after a park.
         // A node that can't read what it declares runs `pi` within the
         // launcher, so a fence is never loosened for a word it lacks.
+        let (fence, raised) = self.raised_apart(fence);
         let declared = crate::declared::read(&self.declared);
         let agent = declared
             .as_ref()
@@ -12844,18 +12873,37 @@ impl<S: Store> Shared<S> {
         if let Some(kind) =
             fence.filter(|kind| self.starts_apart && !fences && *kind > crate::declared::Kind::None)
         {
-            return Err(format!(
-                "{machine}{LAUNCHER_REFUSED}{kind}: {NO_LAUNCHER_APART}"
-            ));
+            // One raised from no fence says so, since its caller asked
+            // for none.
+            return Err(if raised {
+                format!("{machine}{LAUNCHER_REFUSED}unfenced: {UNFENCED_APART}{NO_AGENT_LAUNCHER}")
+            } else {
+                format!("{machine}{LAUNCHER_REFUSED}{kind}: {NO_LAUNCHER_APART}")
+            });
         }
         // Whether it runs within the launcher this machine declares, which
         // may run it as another account than the node's.
         let mut launched = false;
         let within = held_within(fences, fence, (&asked.command, &agent), |kind| {
             launched = true;
-            crate::declared::launcher(&self.declared, kind, &self.runs.declarers)
-                .map_err(|why| format!("{machine}{LAUNCHER_REFUSED}{kind}: {why}"))
+            crate::declared::launcher(&self.declared, kind, &self.runs.declarers).map_err(|why| {
+                if raised {
+                    format!("{machine}{LAUNCHER_REFUSED}unfenced: {UNFENCED_APART}{why}")
+                } else {
+                    format!("{machine}{LAUNCHER_REFUSED}{kind}: {why}")
+                }
+            })
         })?;
+        // Where sessions run apart, only a launcher runs a start as their
+        // account, so one none took would run as this node's own, which
+        // holds its link key and every lane here: refused before anything
+        // begins (HBZALA 271acb5d), though the raise above leaves none.
+        if self.starts_apart && !launched {
+            return Err(format!(
+                "{machine}{LAUNCHER_REFUSED}{}: {NO_LAUNCHER_APART}",
+                fence.unwrap_or(crate::declared::Kind::None)
+            ));
+        }
         let Some(starter) = self.starter.clone() else {
             return Err(format!("{machine}{STARTS_NO_SESSIONS}"));
         };
