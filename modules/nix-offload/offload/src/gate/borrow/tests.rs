@@ -41,6 +41,38 @@ fn a_borrow_past_its_words_is_refused() {
     }
 }
 
+// The start names the lend's folder, so the lending machine starts it
+// there rather than in its home, which the node's fence refuses (exit 126).
+#[test]
+fn the_lend_starts_in_the_lends_folder() {
+    let folder = Path::new(
+        "/home/t/.cache/pi/agentic-harness.pi/quest-workspace/QEST-20261115-ABC123\
+         /handover/lends/0123456789abcdef0123456789abcdef01234567",
+    );
+    assert_eq!(
+        lending(
+            "QEST-20261115-ABC123",
+            "kestrel",
+            "0123456789abcdef0123456789abcdef01234567",
+            folder,
+        ),
+        [
+            "start",
+            "--need",
+            "machine=kestrel",
+            "--folder",
+            "/home/t/.cache/pi/agentic-harness.pi/quest-workspace/QEST-20261115-ABC123\
+             /handover/lends/0123456789abcdef0123456789abcdef01234567",
+            "--",
+            "nix-offload",
+            "lend",
+            "QEST-20261115-ABC123",
+            "0123456789abcdef0123456789abcdef01234567",
+        ],
+        "the start should name the lend's folder before the command"
+    );
+}
+
 fn lent() -> Lent {
     Lent {
         builder: "tern-room-1796300000".to_owned(),

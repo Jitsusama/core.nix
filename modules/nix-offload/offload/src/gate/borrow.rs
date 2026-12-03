@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use terminal_kit::{Exit, Failure};
 
-use super::ask::{configured_machine, failed, failed_by, mycelium, shared};
+use super::ask::{configured_machine, failed, started_in, starting};
 use super::lend::{LONGEST_HOURS, Lent, Loan, Outcome, Size};
 use super::{LENDS, REQUEST, RESULT};
 
@@ -190,6 +190,14 @@ fn waited(folder: &Path, id: &str) -> Option<Outcome> {
     }
 }
 
+/// What mycelium is asked to start `lend` on `on` with, for `quest`'s
+/// lend `id`, in the lend's folder `folder`: a start naming no folder
+/// begins in that machine's home, which the node's fence refuses, as a
+/// gate's does (`ask.rs`).
+fn lending(quest: &str, on: &str, id: &str, folder: &Path) -> Vec<String> {
+    starting(on, folder, &["nix-offload", "lend", quest, id])
+}
+
 /// The builder `asked` wants, lent by `on`, or why not, already said.
 fn borrowed(asked: &Asked, on: &str, id: &str, key: String) -> Result<Lent, Failure> {
     let Some(folder) = super::scratches().map(|root| root.join(&asked.quest).join(LENDS).join(id))
@@ -218,24 +226,13 @@ fn borrowed(asked: &Asked, on: &str, id: &str, key: String) -> Result<Lent, Fail
                 "Check the quest's scratch folder.",
             )
         })?;
-    shared(&asked.quest, on)?;
-    mycelium(&[
-        "start",
-        "--need",
-        &format!("machine={on}"),
-        "--",
-        "nix-offload",
-        "lend",
+    started_in(
         &asked.quest,
-        id,
-    ])
-    .map_err(|said| {
-        failed_by(
-            said,
-            "borrow couldn't ask for a builder",
-            "Check `mycelium machines` says it's ready.",
-        )
-    })?;
+        on,
+        &folder,
+        &lending(&asked.quest, on, id, &folder),
+        "borrow couldn't ask for a builder",
+    )?;
     eprintln!(
         "nix-offload: asked {on} for a {} builder; waiting for it",
         asked.size.word()

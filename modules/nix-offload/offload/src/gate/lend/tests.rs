@@ -177,6 +177,24 @@ fn the_cap_counts_this_machines_builders_and_workers_together() {
 }
 
 #[test]
+fn a_machine_whose_own_builders_cant_be_counted_lends_nothing() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let (places, lent) = places(dir.path(), 0);
+    fs::remove_file(&lent).expect("the lines' file gone");
+    let record = serde_json::json!({ "worker": "skiff" });
+    let refused = reserved(&places, &lending(4), &lent, &loan(), &record);
+    assert!(
+        matches!(&refused, Err((NOT_NOW, why)) if why.contains("can't be counted")),
+        "a missing count of this machine's own lent: {refused:?}"
+    );
+    assert_eq!(
+        live(&places, "tern-room-"),
+        Vec::<String>::new(),
+        "a refused lend left a record"
+    );
+}
+
+#[test]
 fn a_record_no_holder_kept_stops_counting_once_old() {
     let dir = tempfile::tempdir().expect("a folder");
     let (places, lent) = places(dir.path(), 0);

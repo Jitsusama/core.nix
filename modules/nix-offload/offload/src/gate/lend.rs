@@ -43,10 +43,12 @@ const IDLE: u64 = 15 * 60;
 const ASKING: Duration = Duration::from_mins(1);
 /// How many asks in a row may go unanswered before it's given back.
 const UNANSWERED: u32 = 15;
-/// How long a lend's record counts with no holder of it running: the
-/// helper's wait for a builder to say it's ready, and more, so a lend
-/// still being made is never taken for one that's gone.
-const MAKING: Duration = Duration::from_mins(30);
+/// How long a lend's record counts with no holder of it running: longer
+/// than borrow waits for its result, 40 minutes, which outlasts the
+/// helper's tries in every zone and its quarter-hour wait for the builder
+/// to say it's ready, so a lend still being made is never taken for one
+/// that's gone, its key deleted and the cap counted short.
+const MAKING: Duration = Duration::from_mins(45);
 /// How long `lend` waits for the worker's request to cross.
 const CROSSING: Duration = Duration::from_mins(2);
 /// Where root's lines name this machine's own lent builders, one a line.
@@ -374,11 +376,14 @@ fn live(places: &Places, prefix: &str) -> Vec<String> {
 }
 
 /// How many of this machine's own builders are lent, a line each in
-/// root's lines, `lent` where a test names its own.
-fn lent_here(lent: &Path) -> usize {
-    fs::read_to_string(lent).map_or(0, |text| {
-        text.lines().filter(|line| !line.trim().is_empty()).count()
-    })
+/// root's lines, `lent` where a test names its own, or `None` when that
+/// can't be read. The lines make the file at boot, so one missing is a
+/// machine whose own builders can't be counted, and the cap then lends
+/// nothing rather than counting them as none.
+fn lent_here(lent: &Path) -> Option<usize> {
+    fs::read_to_string(lent)
+        .ok()
+        .map(|text| text.lines().filter(|line| !line.trim().is_empty()).count())
 }
 
 /// A record and key for a new builder, made while the lends are locked so
@@ -393,7 +398,16 @@ fn reserved(
     let _lock = locked(&places.state.join("lock"))
         .map_err(|error| (UNREACHED, format!("the lends' lock: {error}")))?;
     let live = live(places, &lending.prefix);
-    let counted = live.len() + lent_here(lent);
+    let Some(here) = lent_here(lent) else {
+        return Err((
+            NOT_NOW,
+            format!(
+                "this machine's own lent builders can't be counted from {}, so none is lent",
+                lent.display()
+            ),
+        ));
+    };
+    let counted = live.len() + here;
     if counted >= lending.most {
         return Err((
             NOT_NOW,

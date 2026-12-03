@@ -448,20 +448,20 @@ fn gated_here() -> Result<(String, Repo), Failure> {
 /// it can be, so it is found nowhere there and the strict start is
 /// refused, as any start naming a folder the machine hasn't is.
 fn answering(quest: &str, on: &str, commit: &str, gate: &Path) -> Vec<String> {
-    [
-        "start",
-        "--need",
-        &format!("machine={on}"),
-        "--folder",
-        &gate.to_string_lossy(),
-        "--",
-        "nix-offload",
-        "answer",
-        quest,
-        commit,
-    ]
-    .map(str::to_owned)
-    .into()
+    starting(on, gate, &["nix-offload", "answer", quest, commit])
+}
+
+/// What mycelium is asked to start `command` on `on` with, in `folder`,
+/// found at the same place under that machine's home, as [`answering`]
+/// says why.
+pub(super) fn starting(on: &str, folder: &Path, command: &[&str]) -> Vec<String> {
+    let mut words: Vec<String> = ["start", "--need", &format!("machine={on}"), "--folder"]
+        .map(str::to_owned)
+        .into();
+    words.push(folder.to_string_lossy().into_owned());
+    words.push("--".to_owned());
+    words.extend(command.iter().map(|word| (*word).to_owned()));
+    words
 }
 
 /// `quest` shared to `on` and waited for, where both ends' mycelium can,
@@ -478,6 +478,24 @@ pub(super) fn shared(quest: &str, on: &str) -> Result<(), Failure> {
 /// The quest shared to `on` and `answer` started there for `commit`, in
 /// the gate's folder `gate`, or why not, already said.
 fn started(quest: &str, on: &str, commit: &str, gate: &Path) -> Result<(), Failure> {
+    started_in(
+        quest,
+        on,
+        gate,
+        &answering(quest, on, commit, gate),
+        "ask couldn't start the gate",
+    )
+}
+
+/// The quest shared to `on` and the start `starting` asked there, in
+/// `folder`, or why not, already said as `what` failed.
+pub(super) fn started_in(
+    quest: &str,
+    on: &str,
+    folder: &Path,
+    starting: &[String],
+    what: &str,
+) -> Result<(), Failure> {
     // Shared to the machine and waited for, where both ends' mycelium
     // can; otherwise shared, and `answer` finds the gate once it crosses.
     // Any no to the narrow share falls back to the plain one, as before:
@@ -486,23 +504,16 @@ fn started(quest: &str, on: &str, commit: &str, gate: &Path) -> Result<(), Failu
     // save a no for want of the folder, which the plain share may not have
     // carried yet, so the start is asked again a while (`starts_again`).
     shared(quest, on)?;
-    let answering = answering(quest, on, commit, gate);
-    let answering: Vec<&str> = answering.iter().map(String::as_str).collect();
+    let starting: Vec<&str> = starting.iter().map(String::as_str).collect();
     let home = env::var_os("HOME").map(PathBuf::from);
     let since = Instant::now();
-    let mut said = mycelium(&answering);
-    while starts_again(&said, gate, home.as_deref(), since.elapsed()) {
-        eprintln!("nix-offload: {on} hasn't the gate's folder yet, so ask starts it again");
+    let mut said = mycelium(&starting);
+    while starts_again(&said, folder, home.as_deref(), since.elapsed()) {
+        eprintln!("nix-offload: {on} hasn't the folder yet, so it's started again");
         thread::sleep(CARRYING_EVERY);
-        said = mycelium(&answering);
+        said = mycelium(&starting);
     }
-    said.map_err(|said| {
-        failed_by(
-            said,
-            "ask couldn't start the gate",
-            "Check `mycelium machines` says it's ready.",
-        )
-    })
+    said.map_err(|said| failed_by(said, what, "Check `mycelium machines` says it's ready."))
 }
 
 #[cfg(test)]
