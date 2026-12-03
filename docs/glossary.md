@@ -95,15 +95,15 @@ says; inside a part, each context below keeps its own words.
 | ---- | ----- | --- | ------- |
 | Omnipotus | everything of Joel's as one thing, whose three faces are the launcher, the sites and the `omni` command | | `omni` |
 | part | one of Omnipotus's eight areas, each a word of `omni` listing what it holds | | `omni <part>` |
-| Solum | the part for the ground everything stands on: the machines and the system each runs, its disk, network, keyboards, desktop and security; soil science's word for the living horizons of soil | | `omni solum` |
+| Solum | the part for the ground everything stands on: the machines and the system each runs, its disk, keyboards, desktop and security; soil science's word for the living horizons of soil | | `omni solum` |
 | Mycelium | the part for the agents: every cell, network, node, link and realm, and the harness each cell runs, by Agents' own word for them | | `omni mycelium` |
 | Arboretum | the part for code: repositories, their trees, changes and checks; a garden of trees kept, labelled and studied | | `omni arboretum` |
-| Radix | the part for the tools of others Omnipotus joins, such as the eero or a password manager, each in its tool's own words; a root, which a fungus joins to feed both | | `omni radix` |
+| Radix | the part for the home network and the accounts: the network a machine is on, its wifi, the eero and the password manager, each in its tool's own words; a root, which a fungus joins to feed both | | `omni radix` |
 | Flumen | the part for the stream of everything receptors and parts say, which every reader follows and catches up on from where it left; a river | receptor bus | `omni flumen` |
 | Hortus | the part for the sites, all on one home; a walled garden | | `omni hortus` |
 | Felis | the part for the cat in the margin | | `omni felis` |
 | Vita | the part for how well every part lives: its health, its healing of itself, and what it costs in machines, cloud and AI spend | | `omni vita` |
-| noun | a word of `omni` naming one kind of thing, singular, its plural answered too, and typed with its part only where two parts hold it | | `omni <noun>` |
+| noun | a word of `omni` naming one kind of thing, singular, its plural answered too, listed under its part and still answered typed alone | | `omni <part> <noun>` |
 | action | a word of `omni` saying what to do to a noun's thing, from one set: list, show, new, edit, end, drop, watch, pause, resume, move, fork, talk, go and answer | | `omni <noun> <action>` |
 | route | one line of `omni`'s table: a noun's action and the command it runs | | the omni module's table |
 

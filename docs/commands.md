@@ -1014,37 +1014,46 @@ command keeps its own name, help and answers. Its words are Omnipotus's,
 as [the glossary][omnipotus] names them: parts, six of its eight so far,
 each holding nouns, and one set of actions.
 
-This is what omni does today. The rules move its bare run to `omni status`,
-make a bare part or noun print help, and list each noun under its part;
-this section changes with omni.
-
 ```text
-omni                          this help: every part, noun and action
-omni status                   how the whole system stands, as system status says
-omni <part>                   the part's nouns
-omni <part> <noun> ...        the noun, reached through its part
-omni <noun>                   its actions, or the command it runs whole
-omni <noun> <action> [words]  the action's command, given the words after it
+omni                                 its help: status, help and the six parts
+omni status                          how the whole system stands, as system status says
+omni <part>                          the part's help: its nouns
+omni <part> <noun>                   the noun's help: its actions
+omni <part> <noun> <action> [words]  the action's command, given the words after it
 ```
 
+The root, each part and each noun with actions are groups, as
+[Only a Leaf Acts][leaf] has them, so each typed bare prints its help and
+only an action, `status`, or a noun that is a tool's whole command acts.
+
 - **A noun is singular, and its plural answers too**, unlisted:
-  `omni cell` and `omni cells` are one word, listed once. One word per
-  thing still holds, as above; it's spelled singular because its actions
-  come from one set and read as `omni cell new`, and because many of its
-  nouns, such as spend, the lan and vita, have no plural.
-- **A noun is typed alone**, so `omni solum disk` and `omni disk` are
-  the same. A noun is a line of omni's table, the few things a command
-  acts on, not every word a part's contexts hold. A part is typed only
-  where two parts' tables hold one noun, as node might be Mycelium's
-  and the eero's in Radix: then bare `omni node` is refused with 64
-  naming both. A table holding one noun twice in one part is refused
-  when it's built.
+  `omni mycelium session` and `omni mycelium sessions` are one word,
+  listed once. It's spelled singular because its actions come from one
+  set and read as `omni mycelium session new`, and because many nouns,
+  such as spend, the lan and vita, have no plural.
+- **A noun is listed under its part**, so help teaches one way to it,
+  and typed alone it still answers, unlisted, as `omni disk show`, since
+  that's how it was typed before. A noun is a line of omni's table, the
+  few things a command acts on, not every word a part's contexts hold,
+  and two parts never hold one noun: the table is refused when it's
+  built, as it is for a part or noun taking `status`, `help` or
+  `completion`.
+- **A renamed noun or action answers by its old word**, unlisted, which
+  the table keeps as `was`: `omni cell list` is `omni mycelium session
+  list`, and `omni vita call` is `omni vita call-load`. A part answers
+  the nouns it held before another part took them, as its `had` says,
+  so `omni solum lan show` still runs.
+- **A noun whose words may be private says none back**, as `unsaid`
+  marks secret, whose command keeps its own words unsaid; the kit keeps
+  any line walking through it unsaid, its actions' included. Since the
+  kit reads the whole tree for one, omni's refusals say no shared flag
+  back, and a misspelt mycelium, which holds secret, is put right to
+  `omni mycelium --help` rather than the whole line.
 - **A noun may share only its own part's name**, as vita and flumen do:
-  then `omni vita` is that noun, the word after it is always its action,
-  and `omni vita --help` still lists the part's other nouns, each of
-  which is typed alone.
+  then the part's help lists that noun's actions beside its other nouns,
+  and `omni vita memory` is the noun's action.
 - **The word after a noun is always its action**, and a name follows
-  the action, as `omni cell talk ABC`. Unlike a collection's command
+  the action, as `omni mycelium session talk ABC`. Unlike a collection's command
   above, whose next word is a name, every noun takes its actions from
   one set, so a word that isn't one of its actions is a mistake, refused
   with 64 and the nearest action, and never looked up as a name; a new
@@ -1054,13 +1063,14 @@ omni <noun> <action> [words]  the action's command, given the words after it
   exit are the command's own. A noun that is a tool's whole command, as
   the eero is in Radix, hands on every word after the noun instead. A
   `--` after the action is the command's too, kept as typed, but for
-  `omni cell list -- --help` exactly, which asks the command's own help.
+  `omni mycelium session list -- --help` exactly, which asks the
+  command's own help.
   An action whose command this machine doesn't have ends 69, naming it.
 - **Before the action, omni reads only the shared flags**: `--format`,
   `--color`, `--json` and `-v`, which it passes on to the command, every
   command of ours reading them, and `-h` and `--version`, which ask omni.
   Any other flag there is refused with 64, `-n/--dry-run`, `-y/--yes`
-  and `--no-input` above all, so `omni -n cell end ABC` never runs for
+  and `--no-input` above all, so `omni -n disk clear` never runs for
   real. A refused flag is said back by its name alone, `-w` of
   `-wREASON`, since its value may be words meant for no screen; short
   flags run together are refused by the one omni won't take, `-n` of

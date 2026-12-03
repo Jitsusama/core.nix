@@ -141,6 +141,97 @@ fn an_action_that_would_hide_a_noun_of_its_own_part_is_refused() {
 }
 
 #[test]
+fn a_noun_and_an_action_answer_to_the_words_they_went_by() {
+    let renamed = table(
+        r#"{ "name": "drive", "plural": "drives", "was": ["disk", "disks"], "about": "x",
+             "actions": [{ "name": "show-all", "was": ["show"], "runs": ["df"], "about": "x" }] }"#,
+    );
+    let table = Table::read(&renamed).unwrap_or_else(|why| panic!("refused: {why}"));
+    for word in ["drive", "drives", "disk", "disks"] {
+        let noun = table.noun(word).map(|noun| noun.name.as_str());
+        assert_eq!(noun, Some("drive"), "{word}");
+    }
+    let action = table.noun("disk").and_then(|noun| noun.action("show"));
+    assert_eq!(action.map(|action| action.name.as_str()), Some("show-all"));
+}
+
+#[test]
+fn a_word_a_noun_went_by_that_another_holds_is_refused() {
+    let both = table(&format!(
+        r#"{DISK}, {{ "name": "drive", "was": ["disks"], "about": "x", "runs": ["x"] }}"#
+    ));
+    assert_eq!(
+        Table::read(&both).err(),
+        Some("disks names two nouns of solum".to_owned())
+    );
+    let action = table(DISK).replace(
+        r#""about": "how full" }"#,
+        r#""about": "how full" },
+          { "name": "show-all", "was": ["show"], "runs": ["df"], "about": "again" }"#,
+    );
+    assert_eq!(
+        Table::read(&action).err(),
+        Some("disk has the action show twice".to_owned())
+    );
+}
+
+#[test]
+fn a_word_omni_answers_itself_is_refused_as_a_part_or_noun() {
+    for word in ["status", "help", "completion"] {
+        let noun = table(&format!(
+            r#"{{ "name": "{word}", "about": "x", "runs": ["x"] }}"#
+        ));
+        assert_eq!(
+            Table::read(&noun).err(),
+            Some(format!("{word} is omni's own word, so no noun may take it"))
+        );
+        let part = table(DISK).replace(r#""name": "solum""#, &format!(r#""name": "{word}""#));
+        assert_eq!(
+            Table::read(&part).err(),
+            Some(format!("{word} is omni's own word, so no part may take it"))
+        );
+    }
+}
+
+#[test]
+fn a_noun_whose_words_may_be_private_is_read_so() {
+    let unsaid = table(DISK).replace(
+        r#""plural": "disks","#,
+        r#""plural": "disks", "unsaid": true,"#,
+    );
+    let table = Table::read(&unsaid).unwrap_or_else(|why| panic!("refused: {why}"));
+    assert_eq!(table.noun("disk").map(|noun| noun.unsaid), Some(true));
+    let core = crate::testing::core();
+    assert_eq!(core.noun("secret").map(|noun| noun.unsaid), Some(true));
+}
+
+#[test]
+fn a_noun_a_part_held_before_is_another_parts() {
+    let lamp = r#"{ "name": "lamp", "about": "the lamp", "runs": ["lamp"] }"#;
+    let had = |words: &str| {
+        parts(DISK, lamp).replace(
+            r#""name": "vita", "about": "how it lives","#,
+            &format!(r#""name": "vita", "about": "how it lives", "had": [{words}],"#),
+        )
+    };
+    let table = Table::read(&had(r#""disk""#)).unwrap_or_else(|why| panic!("refused: {why}"));
+    assert_eq!(
+        table.part("vita").map(|part| part.had.clone()),
+        Some(vec!["disk".to_owned()])
+    );
+    for word in ["lamp", "oven"] {
+        assert_eq!(
+            Table::read(&had(&format!(r#""{word}""#))).err(),
+            Some(format!("vita had {word}, which no other part holds"))
+        );
+    }
+    assert_eq!(
+        Table::read(&had(r#""""#)).err(),
+        Some("vita's had holds an empty word or none".to_owned())
+    );
+}
+
+#[test]
 fn a_noun_with_neither_actions_nor_a_whole_command_is_refused() {
     let empty = table(r#"{ "name": "disk", "about": "the disk" }"#);
     assert_eq!(

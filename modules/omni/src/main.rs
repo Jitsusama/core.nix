@@ -2,12 +2,12 @@
 //! in rather than a hundred names (docs/commands.md, One Command).
 //!
 //! ```text
-//! omni                          this help: every part, noun and action
-//! omni status                   how the whole system stands, as system status says
-//! omni <part>                   the part's nouns
-//! omni <part> <noun> ...        the noun, reached through its part
-//! omni <noun>                   its actions, or the command it runs whole
-//! omni <noun> <action> [words]  the action's command, given the words after it
+//! omni                                 its help: status, help and the six parts
+//! omni status                          how the whole system stands, as system status says
+//! omni <part>                          the part's help: its nouns
+//! omni <part> <noun>                   the noun's help: its actions
+//! omni <part> <noun> <action> [words]  the action's command, given the words after it
+//! omni <noun> ...                      the same, typed without its part, unlisted
 //! ```
 //!
 //! It routes and replaces nothing: routes.json, core's table, names the
@@ -29,7 +29,6 @@ use std::process::{Command, ExitCode};
 
 use terminal_kit::{Environment, Exit, Failure, Help};
 
-use crate::commands::Answer;
 use crate::resolve::Plan;
 use crate::table::Table;
 
@@ -65,10 +64,7 @@ fn main() -> ExitCode {
     let spelt = spelt.into_iter().map(OsString::from).collect();
     match plan {
         Plan::Kit => terminal_kit::main(&help, VERSION, |context| {
-            match commands::answer(&table, &help, context)? {
-                Answer::Say(text) => said(context.say(&text)),
-                Answer::Run(words) => Err(become_it(&words)),
-            }
+            Err(become_it(&commands::answer(&table, context)?))
         }),
         Plan::Run { words, end } => {
             terminal_kit::main_on(&handing(&[end.as_str()]), VERSION, spelt, |_| {
@@ -89,17 +85,6 @@ fn main() -> ExitCode {
 /// as the kit ends a failure.
 fn handing(ends: &[&str]) -> Help {
     Help::new("omni", commands::ABOUT).hands_words_on(ends)
-}
-
-/// Text said, a reader that stopped early, as `head` does, ending it.
-fn said(written: io::Result<()>) -> Result<(), Failure> {
-    written.or_else(|error| match error.kind() {
-        io::ErrorKind::BrokenPipe => Ok(()),
-        _ => {
-            Err(Failure::new(Exit::Failed, "omni couldn't write its answer")
-                .because(error.to_string()))
-        }
-    })
 }
 
 /// Becomes the command `words` name, returning only when it can't start.

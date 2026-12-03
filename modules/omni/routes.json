@@ -6,7 +6,7 @@
   "parts": [
     {
       "name": "mycelium",
-      "about": "the network of cells, machines and messages",
+      "about": "Agents: sessions, what waits on you, messages, spend",
       "nouns": [
         {
           "name": "ask",
@@ -31,29 +31,30 @@
           ]
         },
         {
-          "name": "cell",
-          "plural": "cells",
-          "about": "a session at work on a hypha",
+          "name": "session",
+          "plural": "sessions",
+          "was": ["cell", "cells"],
+          "about": "an agent at work, which mycelium calls a cell",
           "actions": [
             {
               "name": "list",
               "runs": ["mycelium", "cells"],
-              "about": "every cell, or what one is"
+              "about": "every session, or what one is"
             },
             {
               "name": "new",
               "runs": ["mycelium", "sprout"],
-              "about": "starts a cell on a link or words"
+              "about": "starts a session on a link or words"
             },
             {
               "name": "talk",
               "runs": ["mycelium", "steer"],
-              "about": "steers a cell from standard input"
+              "about": "steers a session from standard input"
             },
             {
               "name": "move",
               "runs": ["mycelium", "carry"],
-              "about": "carries a cell to another machine"
+              "about": "carries a session to another machine"
             }
           ]
         },
@@ -189,6 +190,7 @@
         {
           "name": "secret",
           "plural": "secrets",
+          "unsaid": true,
           "about": "work secrets an agent asks for",
           "actions": [
             {
@@ -215,7 +217,8 @@
     },
     {
       "name": "solum",
-      "about": "the machines and what's plugged into them",
+      "about": "Machines: the fleet, this one's disks, devices and desk",
+      "had": ["lan", "wifi", "key"],
       "nouns": [
         {
           "name": "machine",
@@ -324,27 +327,6 @@
           ]
         },
         {
-          "name": "lan",
-          "about": "the network this machine is on",
-          "actions": [
-            { "name": "show", "runs": ["net"], "about": "how the network stands" },
-            { "name": "list", "runs": ["net", "devices"], "about": "the devices on it" },
-            { "name": "uplink", "runs": ["net", "uplink"], "about": "how the way out stands" },
-            { "name": "shape", "runs": ["shaper", "status"], "about": "how traffic is shaped" }
-          ]
-        },
-        {
-          "name": "wifi",
-          "about": "the wireless network",
-          "actions": [
-            {
-              "name": "sign-in",
-              "runs": ["wifid-sign-in"],
-              "about": "signs in to a captive portal"
-            }
-          ]
-        },
-        {
           "name": "screen",
           "plural": "screens",
           "about": "the screen and its lock",
@@ -425,14 +407,6 @@
           ]
         },
         {
-          "name": "key",
-          "plural": "keys",
-          "about": "keys the password manager holds",
-          "actions": [
-            { "name": "list", "runs": ["passwords", "keys"], "about": "the keys it holds" }
-          ]
-        },
-        {
           "name": "launcher",
           "about": "the launcher on the desktop",
           "actions": [
@@ -449,7 +423,7 @@
     },
     {
       "name": "arboretum",
-      "about": "the code and its checks",
+      "about": "Code: repositories and the checks that prove a change",
       "nouns": [
         {
           "name": "repo",
@@ -489,15 +463,44 @@
     },
     {
       "name": "radix",
-      "about": "the home network and the accounts",
+      "about": "Home network and accounts: devices, routers, wifi, passwords",
       "nouns": [
+        {
+          "name": "lan",
+          "about": "the network this machine is on",
+          "actions": [
+            { "name": "show", "runs": ["net"], "about": "how the network stands" },
+            { "name": "list", "runs": ["net", "devices"], "about": "the devices on it" },
+            { "name": "uplink", "runs": ["net", "uplink"], "about": "how the way out stands" },
+            { "name": "shape", "runs": ["shaper", "status"], "about": "how traffic is shaped" }
+          ]
+        },
+        {
+          "name": "wifi",
+          "about": "the wireless network",
+          "actions": [
+            {
+              "name": "sign-in",
+              "runs": ["wifid-sign-in"],
+              "about": "signs in to a captive portal"
+            }
+          ]
+        },
         { "name": "eero", "about": "the home network's routers", "runs": ["eero"] },
+        {
+          "name": "key",
+          "plural": "keys",
+          "about": "keys the password manager holds",
+          "actions": [
+            { "name": "list", "runs": ["passwords", "keys"], "about": "the keys it holds" }
+          ]
+        },
         { "name": "onepassword", "about": "the password manager", "runs": ["passwords"] }
       ]
     },
     {
       "name": "flumen",
-      "about": "what the machines record as they run",
+      "about": "Logs: what the machines record as they run",
       "nouns": [
         {
           "name": "flumen",
@@ -516,7 +519,7 @@
     },
     {
       "name": "vita",
-      "about": "how well everything lives",
+      "about": "Health: memory, lag, services, what died",
       "nouns": [
         {
           "name": "vita",
@@ -534,7 +537,8 @@
             { "name": "tool", "runs": ["health", "tools"], "about": "how each tool stands" },
             { "name": "lag", "runs": ["lag-watch"], "about": "where the desktop lags" },
             {
-              "name": "call",
+              "name": "call-load",
+              "was": ["call"],
               "runs": ["call-under-load"],
               "about": "how a call holds up under load"
             },
