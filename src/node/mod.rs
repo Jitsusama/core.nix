@@ -2254,7 +2254,7 @@ async fn linking(
         );
         tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
     }
-    let mut wait = REDIAL_FIRST;
+    let (mut wait, mut ever_up) = (REDIAL_FIRST, false);
     loop {
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
@@ -2343,20 +2343,28 @@ async fn linking(
         // A dial that can't even start fails at once, here, so it keeps
         // to a minute's waits rather than being taken as never up.
         let up = !matches!(&ended, Err(error) if link::never_up(error));
-        let (now, next) = redial_waits(wait, started.elapsed(), up);
+        ever_up |= up;
+        let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
         tokio::time::sleep(now).await;
         wait = next;
     }
 }
 
 /// How long a link waits before it dials again, and the wait after that,
-/// from `wait`, this one's, and whether the last link came `up`, having
-/// `stood` this long. A link that stood a while starts the waits over;
-/// each failure in a row doubles the wait, to [`REDIAL_MOST`] for a
-/// machine that came up, or past it to [`REDIAL_UNHEARD_MOST`] for one
-/// that didn't, however long its dial took to say so.
-fn redial_waits(wait: Duration, stood: Duration, up: bool) -> (Duration, Duration) {
-    let most = if up { REDIAL_MOST } else { REDIAL_UNHEARD_MOST };
+/// from `wait`, this one's, whether the last link came `up`, having
+/// `stood` this long, and whether any link to the machine came up
+/// `ever` since this node started. A link that stood a while starts the
+/// waits over; each failure in a row doubles the wait, to
+/// [`REDIAL_MOST`] for a machine that came up ever, so one asleep or cut
+/// off a while is linked again within a minute of its waking, or past it
+/// to [`REDIAL_UNHEARD_MOST`] for one that never did, however long its
+/// dial took to say so.
+fn redial_waits(wait: Duration, stood: Duration, up: bool, ever: bool) -> (Duration, Duration) {
+    let most = if ever {
+        REDIAL_MOST
+    } else {
+        REDIAL_UNHEARD_MOST
+    };
     let wait = if up && stood > REDIAL_MOST {
         REDIAL_FIRST
     } else {
@@ -14829,7 +14837,7 @@ mod tests {
         let mut waits = Vec::new();
         for _ in 0..12 {
             // Each dial takes as long as a named room has to say hello.
-            let (now, next) = redial_waits(wait, link::dial::NAMED_HELLO_WITHIN, false);
+            let (now, next) = redial_waits(wait, link::dial::NAMED_HELLO_WITHIN, false, false);
             waits.push(now.as_secs());
             wait = next;
         }
@@ -14839,21 +14847,37 @@ mod tests {
             "a long dial that never came up isn't taken for a link that stood"
         );
 
-        let (now, next) = redial_waits(wait, Duration::from_secs(5), true);
+        let (now, next) = redial_waits(wait, Duration::from_secs(5), true, true);
         assert_eq!(
             (now, next),
             (REDIAL_MOST, REDIAL_MOST),
             "one that came up and dropped soon waits no more than a minute"
         );
         assert_eq!(
-            redial_waits(wait, REDIAL_MOST * 2, true),
+            redial_waits(wait, REDIAL_MOST * 2, true, true),
             (REDIAL_FIRST, REDIAL_FIRST * 2),
             "one that stood a while starts the waits over"
         );
         assert_eq!(
-            redial_waits(Duration::from_secs(32), Duration::from_secs(1), true),
+            redial_waits(Duration::from_secs(32), Duration::from_secs(1), true, true),
             (Duration::from_secs(32), REDIAL_MOST),
             "one that came up doubles only to a minute"
+        );
+        assert_eq!(
+            redial_waits(wait, link::dial::NAMED_HELLO_WITHIN, false, true),
+            (REDIAL_MOST, REDIAL_MOST),
+            "one asleep or cut off after it came up waits no more than a minute, \
+             nor is its long silent dial taken for a link that stood"
+        );
+        assert_eq!(
+            redial_waits(
+                Duration::from_secs(32),
+                link::dial::HELLO_WITHIN,
+                false,
+                true
+            ),
+            (Duration::from_secs(32), REDIAL_MOST),
+            "and doubles only to a minute"
         );
     }
 
