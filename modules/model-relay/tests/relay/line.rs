@@ -29,10 +29,24 @@ const AN_AGENTS_BODY: usize = 4 * 1024 * 1024;
 /// How long the agents' requests are given to reach the relay whole
 /// before the person's is sent.
 const REACHED_WITHIN: Duration = Duration::from_millis(500);
-/// How long three agents' requests take on a line full throughout, held
-/// at most the 3 s a send waits at a ping a second, with room for their
-/// bodies to go: well short of the 17 s their turns would take uncut.
-const CUT_TURNS_WITHIN: Duration = Duration::from_secs(6);
+/// The most an agent's send waits in the test of cut turns, told the
+/// relay, far short of a turn uncut.
+const HELD_AT_MOST: &str = "1";
+/// How long three agents' requests take on a line full throughout, each
+/// held at most `HELD_AT_MOST`, with room for their bodies to go.
+const CUT_TURNS_WITHIN: Duration = Duration::from_secs(4);
+/// When the last of three agents' requests would go with its turn uncut:
+/// two turns of `AN_AGENTS_BODY` behind the first, which goes at once.
+const UNCUT_TURNS_END: Duration = Duration::from_secs(16);
+/// Ten of the line's readings at a ping a second, past the three that
+/// turn it full.
+const READINGS_PAST: Duration = Duration::from_millis(500);
+/// When the second of two agents' requests would go with its turn come:
+/// one turn of `AN_AGENTS_BODY` behind the first, which goes at once.
+const SECOND_TURN: Duration = Duration::from_secs(8);
+/// How long a stopped relay takes to let an agent's request waiting on the
+/// line go, with room for its body to go up.
+const LET_GO_WITHIN: Duration = Duration::from_secs(3);
 
 /// A count of bytes the machine sent, moving as a full line's does until
 /// it's stopped, written whole each time so the relay never reads half.
@@ -181,11 +195,18 @@ async fn no_agents_request_waits_past_the_most_a_turn_holds() {
         &format!("https://{host}"),
         &origin.roots,
         1,
-        &["--ping-every", "1", "--line", &count],
+        &[
+            "--ping-every",
+            "1",
+            "--line",
+            &count,
+            "--hold-at-most",
+            HELD_AT_MOST,
+        ],
     );
     relay.heard_by("the line is full", LISTENS_WITHIN);
 
-    let step = test_pace::Timed::start();
+    let step = test_pace::Timed::start().short_of(UNCUT_TURNS_END);
     let agents: Vec<_> = ["/one", "/two", "/three"]
         .into_iter()
         .map(|path| {
@@ -238,6 +259,9 @@ async fn a_count_it_cant_read_holds_no_request() {
         &["--ping-every", "1", "--line", &count],
     );
     relay.heard_by("can't read how much the machine sends", LISTENS_WITHIN);
+    // Past the readings that would turn the line full, so a count it can't
+    // read taken as full would have said so by the time it's asked.
+    tokio::time::sleep(READINGS_PAST).await;
 
     let agent = ask(&relay.socket, asked(&origin, "/one", 5, false)).await;
 
@@ -250,5 +274,59 @@ async fn a_count_it_cant_read_holds_no_request() {
     assert!(
         !said.contains("the line is full"),
         "a count it couldn't read was taken as a full line: {said}"
+    );
+}
+
+/// A relay stopped while an agent's request waits its turn on a full line
+/// lets it go at once, rather than spend its drain asleep on the turn.
+#[tokio::test(flavor = "current_thread")]
+async fn a_stop_lets_an_agents_request_waiting_on_the_line_go() {
+    let folder = tempfile::tempdir().expect("a folder for the count");
+    let sending = Sending::full(folder.path());
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let count = sending.count.to_string_lossy().into_owned();
+    let mut relay = Relay::start_with(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--ping-every", "1", "--line", &count],
+    );
+    relay.heard_by("the line is full", LISTENS_WITHIN);
+    let agents: Vec<_> = ["/one", "/two"]
+        .into_iter()
+        .map(|path| {
+            let socket = relay.socket.clone();
+            let request = asked(&origin, path, AN_AGENTS_BODY, false);
+            tokio::spawn(async move { ask(&socket, request).await })
+        })
+        .collect();
+    tokio::time::sleep(REACHED_WITHIN).await;
+
+    let step = test_pace::Timed::start().short_of(SECOND_TURN - REACHED_WITHIN);
+    relay.stop();
+    let mut answered = Vec::new();
+    for agent in agents {
+        answered.push(agent.await.expect("the agent's ask").status);
+    }
+    let in_time = step.within(LET_GO_WITHIN);
+    let said = relay.said();
+    sending.quiet();
+
+    assert!(
+        in_time,
+        "an agent's request waiting on the line wasn't let go as the relay stopped: it {}; \
+         {said}",
+        step.said(LET_GO_WITHIN)
+    );
+    assert!(
+        !said.contains("the line has room again"),
+        "the line had room before the relay stopped, so nothing but room let it go: {said}"
+    );
+    assert!(
+        answered
+            .iter()
+            .all(|status| *status != StatusCode::BAD_GATEWAY),
+        "an agent's request let go by a stop failed, {answered:?}: {said}"
     );
 }

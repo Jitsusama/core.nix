@@ -170,7 +170,7 @@ use tokio_rustls::TlsConnector;
 
 mod line;
 
-pub use line::SentCount;
+pub use line::{HELD_AT_MOST, SentCount};
 use line::{Line, watch_the_line};
 
 /// The port an https origin names when it names none.
@@ -515,12 +515,6 @@ impl Clocks {
     /// How often it reads the line at this pace.
     fn line_read_every(&self) -> Duration {
         LINE_READ_EVERY.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
-    }
-
-    /// The longest an agent's send waits its turn on a full line at this
-    /// pace.
-    fn line_held_at_most(&self) -> Duration {
-        line::HELD_AT_MOST.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
     }
 }
 
@@ -1770,11 +1764,12 @@ impl Relay {
     }
 
     /// Has its agents' sends yield to the line `watched` reads while it's
-    /// full, said on its journal so a start names it.
+    /// full, none held past `held_at_most`, said on its journal so a start
+    /// names it. The most is its own, rather than one of the clocks the
+    /// ping's pace scales, so a test sets it to what it tells apart.
     #[must_use]
-    pub fn yielding_to(mut self, watched: SentCount) -> Relay {
+    pub fn yielding_to(mut self, watched: SentCount, held_at_most: Duration) -> Relay {
         eprintln!("model-relay: agents' sends yield to the line, read from {watched}");
-        let held_at_most = self.clocks.line_held_at_most();
         self.line = Some(Arc::new(Line::new(watched, held_at_most)));
         self
     }
@@ -3374,8 +3369,16 @@ fn lost_on_the_path(why: &hyper::Error) -> bool {
 /// first read or write after it, and a write after that is told the pipe
 /// is broken, so whether h2 says a reset or a broken pipe is which of its
 /// reads and writes came first. A test origin that only ever ends its
-/// connections in a reset was said as a broken pipe on 3 December. One
-/// that falls with no word is read as ended before any write is refused.
+/// connections in a reset was said as a broken pipe on 3 December.
+///
+/// So a connection the origin closed with no word can be taken for one
+/// too, when the relay writes twice before it reads the close, as while a
+/// large body goes up: the first write draws the origin's reset, the next
+/// is told the pipe is broken. That request then goes once more, on a
+/// connection opened since, rather than being answered 502, and is
+/// counted reset. Pi sends a 502's request again whole itself, so the
+/// origin is asked no more often than it would be, only sooner; a close
+/// with no word the relay reads first is still a 502.
 fn lost_with_the_tunnel(why: &(dyn std::error::Error + 'static)) -> bool {
     let reset = |io: &io::Error| {
         matches!(
@@ -3699,11 +3702,12 @@ struct Rest {
 
 /// Whether the harness marks the request `parts` names as one the person
 /// waits on. The lend's mark is taken as the node's lend forwards it, so
-/// whatever another machine lending through it sends goes first too: the
+/// whatever another machine lending through it marks goes first too: the
 /// lend's socket is the account's alone, as pi's is, so only what the
-/// account runs can say it, and the most a false mark takes is a turn
-/// ahead of the agents, as the lend's requests are given no clock on
-/// their first word either way.
+/// account runs can say it. A request falsely marked isn't paced at all,
+/// so a lender marking every request would leave the line as unpaced as
+/// before pacing; the lend's requests are given no clock on their first
+/// word either way.
 fn attended(parts: &hyper::http::request::Parts) -> bool {
     parts
         .headers
