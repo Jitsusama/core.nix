@@ -530,3 +530,14 @@ fn a_mirrored_base_stands_here_only_as_a_commit_id() {
         assert_eq!(here.commit, id('c'), "the commit read changed");
     }
 }
+
+// An unread head merges on its green gate (Joel, 2 December), so what
+// ready says of one tells the round to run beside it, never to wait.
+#[test]
+fn an_unread_head_is_told_it_merges_on_its_gate() {
+    for said in [unread("ccc"), read_from_no_base("ccc", "main~3")] {
+        assert!(said.contains("merges on its green gate"), "{said}");
+        assert!(said.contains("runs beside it"), "{said}");
+        assert!(!said.contains("ask ready again"), "{said}");
+    }
+}

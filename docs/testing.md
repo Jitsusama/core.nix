@@ -207,12 +207,12 @@ change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one that doesn't sit on origin's main
 as it is now, or at which no `changed-checks` run that built what it named
-passed, from nix-offload's record of what passed at each commit. It says
-so of one no review round read too, and lets it merge on its green gate,
-the round running beside it, from the rounds the harness keeps, and only
-when none of those read it, from those mirrored from other machines into
-`review/runs-from` beside them, where a range counts only when its base
-was given as a commit. Only when no round read the head does it ask
+passed, from nix-offload's record of what passed at each commit. When no
+review round read the head, it says so and lets it merge on its green
+gate all the same, the round running beside it. It looks in the rounds
+the harness keeps, and only when none of those read it, in those mirrored
+from other machines into `review/runs-from` beside them, where a range
+counts only when its base was given as a commit. Only when no round read the head does it ask
 about a pin. A head whose only change is flake.lock moving mycelium,
 whose own changes merge through our rounds, needs none when GitHub says
 the newer commit is what a pull request into mycelium's own trunk merged

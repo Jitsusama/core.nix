@@ -359,12 +359,14 @@ fn speaks(round: &Value) -> bool {
         && answered
 }
 
-/// Why `commit`, which no round of ours read, may not merge.
+/// That no round of ours read `commit`, which merges on its green gate all
+/// the same, its round running beside it.
 pub fn unread(short: &str) -> String {
     format!(
         "no review round of ours read {short}, nor an earlier commit of the same change \
-         (a squash or a reworded subject is told as another): ask a council (review_ask) at \
-         this head, and ask ready again once it's collected"
+         (a squash or a reworded subject is told as another); it merges on its green gate \
+         all the same, and a council (review_ask) at this head runs beside it, its findings \
+         the next change"
     )
 }
 
@@ -383,8 +385,8 @@ pub fn base_named(base: &str) -> String {
     }
 }
 
-/// Why `commit`, which only rounds over a range of commits read, may not
-/// merge: each read from a base that's on no main and whose diff to it is
+/// That only rounds over a range of commits read `commit`, which merges on
+/// its green gate all the same: each read from a base that's on no main and whose diff to it is
 /// less than its whole change, or that it recorded as no commit (`read_in`
 /// above), so none stands for the commits under it.
 /// The bases are `named`, each as `base_named` gives it, since git failing
@@ -394,8 +396,9 @@ pub fn read_from_no_base(short: &str, named: &str) -> String {
     format!(
         "a review round read {short} only over a range from a base that isn't a commit on \
          main and doesn't show its whole change, or that git couldn't check (read from: \
-         {named}), so it doesn't stand for the commits under it: ask a council (review_ask) \
-         on the change, or on a range from main, and ask ready again once it's collected"
+         {named}), so it doesn't stand for the commits under it; it merges on its green gate \
+         all the same, and a council (review_ask) on the change, or on a range from main, \
+         runs beside it"
     )
 }
 
