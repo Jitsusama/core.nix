@@ -1955,6 +1955,13 @@ impl<S: Store> End<S> {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                     Ok(())
                 }
+                Refused::Renamed(presence, why) => {
+                    said!(
+                        "{}",
+                        refusal_said(&why, "so it is kept by its id without it")
+                    );
+                    self.take_presence(*presence, writing).await
+                }
                 Refused::HeldBack(why) => {
                     said!(
                         "{}",
@@ -2096,15 +2103,10 @@ impl<S: Store> End<S> {
                     Ok(reading) => reading,
                     Err(error) => return Some(unjudged(other, session, &error)),
                 };
-                match self.taken_name(&reading.presences, session, body, |session| {
+                match self.taken_names(&reading.presences, session, body, |session| {
                     self.carried_to_it(session)
                 }) {
-                    Ok(taken) => taken.map(|name| {
-                        Refused::Dropped(format!(
-                            "{other} spoke for {session} as {name}, which a session living \
-                             elsewhere answers to, so a worker can't"
-                        ))
-                    }),
+                    Ok(taken) => kept_named(other, frame, &taken),
                     Err(error) => Some(unjudged(other, session, &error)),
                 }
             }
@@ -2214,9 +2216,9 @@ impl<S: Store> End<S> {
         })
     }
 
-    /// The name a worker's presence of `session`, saying `body`, shares
-    /// with a session living or parked here or through another link, if it
-    /// shares one: its id or any address it answers to. A worker writes its
+    /// The names a worker's presence of `session`, saying `body`, shares
+    /// with a session living or parked here or through another link: its
+    /// id or any address it answers to. A worker writes its
     /// presence as it likes, so one taking a living session's name would
     /// let it send as that session, and only the label on its words would
     /// tell them apart; a parked one is woken by what is sent it, so its
@@ -2231,14 +2233,15 @@ impl<S: Store> End<S> {
     /// It is judged by `standing`, the presences the store holds, and
     /// `carried`, whether this node carried a session to it, and can't
     /// be where `carried` can't say.
-    fn taken_name(
+    fn taken_names(
         &self,
         standing: &[store::Presence],
         session: &str,
         body: &Value,
         carried: impl Fn(&str) -> io::Result<bool>,
-    ) -> io::Result<Option<String>> {
+    ) -> io::Result<Vec<String>> {
         let its = names(session, body);
+        let mut taken: Vec<String> = Vec::new();
         for presence in standing.iter().filter(|presence| {
             stands(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
         }) {
@@ -2249,14 +2252,14 @@ impl<S: Store> End<S> {
             {
                 continue;
             }
-            let taken = names(&presence.session, &presence.body)
-                .into_iter()
-                .find(|name| its.iter().any(|said| said.eq_ignore_ascii_case(name)));
-            if taken.is_some() {
-                return Ok(taken);
+            for name in names(&presence.session, &presence.body) {
+                let named = |of: &[String]| of.iter().any(|said| said.eq_ignore_ascii_case(&name));
+                if named(&its) && !named(&taken) {
+                    taken.push(name);
+                }
             }
         }
-        Ok(None)
+        Ok(taken)
     }
 
     /// Holds back `frame`, a worker's presence that can't be judged yet,
@@ -2712,8 +2715,8 @@ impl<S: Store> End<S> {
                 }
             }
             let taken = match &standing {
-                Some(standing) => self.taken_name(&standing.presences, &session, &body, carried),
-                None => Ok(None),
+                Some(standing) => self.taken_names(&standing.presences, &session, &body, carried),
+                None => Ok(Vec::new()),
             };
             let taken = match taken {
                 Ok(taken) => taken,
@@ -2723,16 +2726,23 @@ impl<S: Store> End<S> {
                     continue;
                 }
             };
-            if let Some(name) = taken {
-                said!(
-                    "{} spoke for {} as {}, which a session parked here or \
-                     living elsewhere answers to, so a worker can't, and it isn't taken",
+            let body = if taken.is_empty() {
+                body
+            } else {
+                let why = format!(
+                    "{} spoke for {} as {}, which a session parked here or living elsewhere \
+                     answers to, so a worker can't",
                     self.other,
                     crate::declared::controls_escaped(&session),
-                    crate::declared::controls_escaped(&name)
+                    crate::declared::controls_escaped(&taken.join(", "))
                 );
-                continue;
-            }
+                let Some(kept) = without_names(&session, &body, &taken) else {
+                    said!("{why}, and it isn't taken");
+                    continue;
+                };
+                said!("{why}, and it is kept by its id without it");
+                kept
+            };
             if let Err(error) = self.keep_presence(&session, body, leases)
                 && error.kind() != io::ErrorKind::PermissionDenied
             {
@@ -4227,6 +4237,49 @@ fn names(session: &str, body: &Value) -> Vec<String> {
     names
 }
 
+/// What becomes of a worker's presence `frame` once `taken`, the names
+/// of its that a session living elsewhere answers to, are judged: taken
+/// as it is where there are none, dropped where its own id is among
+/// them, and otherwise taken by its id with each taken address left out.
+/// A quest's code is the address of every session started on it, so two
+/// lanes of one quest on two rooms each say it: the later is still kept
+/// and reached by its id, and speaks as no name another holds.
+fn kept_named(other: &str, frame: &Frame, taken: &[String]) -> Option<Refused> {
+    let Frame::Presence { session, body, .. } = frame else {
+        return None;
+    };
+    if taken.is_empty() {
+        return None;
+    }
+    let why = format!(
+        "{other} spoke for {session} as {}, which a session living elsewhere answers to",
+        taken.join(", ")
+    );
+    let Some(kept) = without_names(session, body, taken) else {
+        return Some(Refused::Dropped(format!("{why}, so a worker can't")));
+    };
+    let mut frame = frame.clone();
+    if let Frame::Presence { body, .. } = &mut frame {
+        *body = kept;
+    }
+    Some(Refused::Renamed(Box::new(frame), why))
+}
+
+/// `body`, a presence of `session`, with each address `taken` names left
+/// out, or none where `session`'s own id is taken, since a worker holding
+/// a living session's id would be heard as that session.
+fn without_names(session: &str, body: &Value, taken: &[String]) -> Option<Value> {
+    let is_taken = |name: &str| taken.iter().any(|taken| taken.eq_ignore_ascii_case(name));
+    if is_taken(session) {
+        return None;
+    }
+    let mut body = body.clone();
+    if let Some(Value::Array(addresses)) = body.get_mut("addresses") {
+        addresses.retain(|address| !address.as_str().is_some_and(is_taken));
+    }
+    Some(body)
+}
+
 /// Whether `presence`'s session answers to `name`, as [`names`] says.
 fn answers_to(presence: &store::Presence, name: &str) -> bool {
     names(&presence.session, &presence.body)
@@ -4290,6 +4343,9 @@ enum Refused {
     /// A presence that can't be judged yet, kept among the unkept to be
     /// judged again, and said here.
     HeldBack(String),
+    /// A presence taken as this one, without the names it shares with a
+    /// session living elsewhere, and said here.
+    Renamed(Box<Frame>, String),
 }
 
 fn refusal(reason: String) -> io::Error {
@@ -10584,7 +10640,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_worker_takes_no_name_a_session_living_elsewhere_answers_to() {
+    async fn a_worker_takes_no_name_a_session_living_elsewhere_answers_to_but_keeps_its_id() {
         let skiff = Memory::default();
         skiff.start_here(
             "wcjq01",
@@ -10627,7 +10683,7 @@ mod tests {
             body: json!({"id": id, "from": from, "to": ["@SAK9FZ"], "text": "go"}),
         };
         let (as_here, as_osprey) = (recent(0, "WCJQSG", 1), recent(0, "OSPREY", 2));
-        let own = recent(0, "SAK9FZ", 3);
+        let (own, by_id) = (recent(0, "SAK9FZ", 3), recent(0, "posing", 6));
         says(
             &mut far_writing,
             &[
@@ -10641,8 +10697,10 @@ mod tests {
                 planted("waking", "WAKEN1"),
                 planted("early", "HARBR1"),
                 planted("sak9fz", "SAK9FZ"),
+                planted("wcjq01", "WCJQ02"),
                 message(&as_here, "WCJQSG"),
                 message(&as_osprey, "OSPREY"),
+                message(&by_id, "posing"),
                 message(&own, "SAK9FZ"),
             ],
         )
@@ -10661,12 +10719,27 @@ mod tests {
         };
         assert_eq!(
             tern_holds(&skiff),
-            ["early", "sak9fz"],
-            "a presence answering to a session living here, woken here or on osprey isn't kept"
+            ["early", "posed", "posing", "sak9fz", "waking"],
+            "a presence sharing a name with a session living here, woken here or on osprey \
+             is kept by its id, and one taking a living session's id isn't"
         );
+        for presence in skiff.presences() {
+            if ["posed", "posing", "waking"].contains(&presence.session.as_str()) {
+                assert_eq!(
+                    presence.body["addresses"],
+                    json!([]),
+                    "{} is kept without the name it shares",
+                    presence.session
+                );
+            }
+        }
         assert!(
             skiff.message(&as_here).is_none() && skiff.message(&as_osprey).is_none(),
-            "so nothing is said as either"
+            "so nothing is said as either name"
+        );
+        assert!(
+            skiff.message(&by_id).is_some(),
+            "while the session kept by its id speaks as itself"
         );
 
         // A session that comes to live here after the worker took its name
