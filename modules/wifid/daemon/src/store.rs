@@ -37,6 +37,9 @@ pub enum Failure {
     /// Nix declares the network, so only a rebuild changes it.
     Declared,
     NotSaved,
+    /// The network's value of this key holds a line break or another
+    /// control character, which its file can't keep (`Network::unwritable`).
+    Unwritable(&'static str),
     Io(io::Error),
 }
 
@@ -86,6 +89,9 @@ impl Store {
     /// Keeps the network, or what's changed about it, and gives networkd
     /// its file.
     pub fn save(&self, network: &Network) -> Result<(), Failure> {
+        if let Some(key) = network.unwritable() {
+            return Err(Failure::Unwritable(key));
+        }
         let (file, mut own) = match self.find(&network.name)? {
             Some(saved) if saved.declared => return Err(Failure::Declared),
             Some(saved) => {
@@ -371,6 +377,26 @@ mod tests {
                 declared: false,
             }]
         );
+    }
+
+    #[test]
+    fn a_network_whose_name_holds_a_line_break_gives_networkd_no_file() {
+        let (_root, store) = store();
+        let forging = Network {
+            name: "Lantern\n[Network]\nDNS=192.0.2.1".to_string(),
+            ..lantern()
+        };
+
+        let refused = store.save(&forging);
+
+        assert!(
+            matches!(refused, Err(Failure::Unwritable("SSID"))),
+            "{refused:?}"
+        );
+        for directory in [&store.saved, &store.runtime] {
+            let written: Vec<_> = fs::read_dir(directory).unwrap().collect();
+            assert!(written.is_empty(), "{directory:?} holds {written:?}");
+        }
     }
 
     #[test]

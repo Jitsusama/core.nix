@@ -1818,6 +1818,9 @@ fn refused(failure: store::Failure) -> Refused {
     match failure {
         store::Failure::Declared => Refused::Declared,
         store::Failure::NotSaved => Refused::NotSaved,
+        store::Failure::Unwritable(key) => Refused::Failed {
+            reason: format!("its {key} holds a line break or other control character"),
+        },
         store::Failure::Io(error) => Refused::Failed {
             reason: error.to_string(),
         },
@@ -3021,6 +3024,11 @@ impl Wifid<'_> {
             }
         } else {
             network.account = None;
+        }
+        // Refused before a password is sealed for it, which would be left
+        // beside a file never written.
+        if let Some(key) = network.unwritable() {
+            return Err(refused(store::Failure::Unwritable(key)));
         }
         let before = network.secret.clone();
         match (network.security, password) {
