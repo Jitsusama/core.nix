@@ -382,9 +382,12 @@ Any word help lists may be cut short while it stays the only listed word
 it begins, as `ip a` is `ip address`. A whole word always wins, listed or
 not, so `show` is never read as a cut of `shows`. A cut that fits several
 is refused, naming each. Only the tree's words are cut, never an option or
-a name. A cut is for a person at a terminal: where stdin isn't one it's
-refused, naming the whole word, so no script or agent comes to depend on a
-cut that a new command can end or a renamed one can move. A page spells
+a name, nor the word straight after an option no level takes, which is
+most likely that option's value, so the option is what's refused. A cut is
+for a person at a terminal: where stdin isn't one it's refused, naming the
+whole word, so no script or agent comes to depend on a cut that a new
+command can end or a renamed one can move. The line to try there spells
+every cut in it whole, so it's refused for no second one. A page spells
 every word whole too.
 
 Before:
@@ -400,9 +403,18 @@ After, `omni so ma li` is `omni solum machine list`, and:
 
 ```text
 $ omni s
-✕ s is short for both status and solum
+✕ s is short for status, spend, secret, solum and screen
   a short word has to fit one command
   try  omni --help
+```
+
+And from a script, or an agent's shell:
+
+```text
+$ omni so ma li
+✕ so is short for solum
+  a short word is read only at a terminal, so no script depends on one
+  try  omni solum machine list
 ```
 
 ### Tab
@@ -479,8 +491,9 @@ to the second.
 The rules were written on 2 December 2026, ahead of the commands. The kit
 now draws help as [Help at Every Level][helps] sets it, answers a group
 typed bare with its help and puts a wrong word's line right, and the check
-holds every command on it to those. What still stands against a rule is
-listed here, each put right in the change that makes its rule true:
+holds every command on it to those. It reads a word cut short too, which
+no check point holds yet. What still stands against a rule is listed here,
+each put right in the change that makes its rule true:
 
 - [Only a Leaf Acts][leaf]: the commands [the waiting list][waiting]
   names under `bare`, which still act typed bare, as the launcher does,
@@ -496,11 +509,13 @@ listed here, each put right in the change that makes its rule true:
   that takes it reads it its own way;
 - [Lists][lists] and [A Run][run]: a mark drawn into a pipe as onto a
   terminal, where the rules give a line its mark on a terminal alone;
-- [Short Words][short] and [Tab][tab]: the kit cuts no word short and
-  writes no completion, so each command's is written by hand. Tab asks
-  the command for a value off a terminal, with the line as it stands, cut
-  words and all, so the change that teaches the kit both says how a cut
-  is read there;
+- [Short Words][short]: a command that reads its own words, as those
+  [the waiting list][waiting] names under `wrong` do, where the kit reads
+  a cut only at a level whose subcommands are declared to it;
+- [Tab][tab]: the kit writes no completion, so each command's is written
+  by hand. Tab asks the command for a value off a terminal, with the line
+  as it stands, cut words and all, so the change that teaches the kit to
+  write one says how a cut is read there;
 - [Subcommands](#subcommands): a thing spelt as a plural that lists when
   typed bare, by [Groups][groups] and [Only a Leaf Acts][leaf];
 - [One Command](#one-command): a noun that is a tool's whole command

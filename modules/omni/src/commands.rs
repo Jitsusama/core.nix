@@ -221,7 +221,8 @@ fn bare_runs(noun: &Noun) -> Option<&[String]> {
 /// What a line the kit has read asks for: bare `omni`, a part or a noun
 /// alone says its help, `omni status` runs system's, and a noun run whole
 /// runs. A line naming an action never reaches here, since resolve.rs
-/// sends it on.
+/// sends it on, by a word cut short at a terminal too, which it spells
+/// whole first.
 pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, Failure> {
     let (flags, words): (Vec<String>, Vec<String>) = context
         .args

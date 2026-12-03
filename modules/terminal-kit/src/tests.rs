@@ -77,6 +77,53 @@ fn ran_grouped(line: &str) -> Ending {
 }
 
 #[test]
+fn a_word_cut_short_runs_at_a_terminal_and_is_refused_off_one() {
+    let typed = |stdin: bool, line: &str| {
+        let mut seen = None;
+        let ending = run(
+            &grouped(),
+            "1.0",
+            &Environment::of([stdin, false, false], &[]),
+            line.split_whitespace().map(str::to_owned).collect(),
+            |context| {
+                seen = Some(context.args.join(" "));
+                Ok(())
+            },
+        );
+        (ending, seen)
+    };
+    let (ending, seen) = typed(true, "ro li --all");
+    assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+    assert_eq!(
+        seen.as_deref(),
+        Some("rows list --all"),
+        "the body wasn't given each word whole"
+    );
+    for line in ["ro --help", "help ro", "ro"] {
+        let (ending, seen) = typed(true, line);
+        assert_eq!(seen, None, "{line} started the command");
+        assert!(
+            ending.stdout.starts_with("Usage:  thing rows COMMAND\n"),
+            "{line} didn't answer the help of the group it cuts short: {}",
+            ending.stdout
+        );
+    }
+    let (ending, seen) = typed(false, "ro li --all");
+    assert_eq!((ending.exit, seen), (Exit::Usage, None));
+    assert_eq!(ending.stdout, "");
+    for said in [
+        "\u{2715} ro is short for rows\n",
+        "\n  try  thing rows list --all\n",
+    ] {
+        assert!(
+            ending.stderr.contains(said),
+            "a cut off a terminal wasn't refused with {said:?}: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
 fn a_group_typed_bare_answers_its_help_and_starts_nothing() {
     for (line, opens) in [
         ("", "Usage:  thing [OPTIONS] COMMAND\n"),
@@ -283,21 +330,21 @@ fn a_group_whose_commands_are_only_listed_is_bare_without_a_word() {
 
 #[test]
 fn a_wrong_word_is_refused_with_the_line_put_right() {
-    let ending = ran_grouped("rows lis --all");
+    let ending = ran_grouped("rows lst --all");
     assert_eq!(ending.exit, Exit::Usage);
     assert_eq!(
         ending.stderr,
-        "\u{2715} no thing rows command called lis\n  did you mean list?\n  try  thing rows list --all\n"
+        "\u{2715} no thing rows command called lst\n  did you mean list?\n  try  thing rows list --all\n"
     );
     // The line is run as it reads, so it holds everything that was
     // typed: an option before the word, and the form that was asked.
-    let ending = ran_grouped("--all rows lis");
+    let ending = ran_grouped("--all rows lst");
     assert!(
         ending.stderr.ends_with("  try  thing --all rows list\n"),
         "an option typed before the word was left out: {}",
         ending.stderr
     );
-    let ending = ran_grouped("rows lis --color never --json");
+    let ending = ran_grouped("rows lst --color never --json");
     let value: Value = serde_json::from_str(&ending.stderr).expect("the refusal is JSON");
     assert_eq!(
         value["try"].as_str(),
@@ -310,7 +357,7 @@ fn a_wrong_word_is_refused_with_the_line_put_right() {
 fn a_mistyped_line_that_asked_for_help_is_put_right_into_help() {
     // The help flag is taken out before the words are walked, so a line
     // put right without it would start what was only asked about.
-    for line in ["rows lis --help", "-h rows lis", "help rows lis"] {
+    for line in ["rows lst --help", "-h rows lst", "help rows lst"] {
         let ending = ran_grouped(line);
         assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
         assert!(

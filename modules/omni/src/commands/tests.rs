@@ -148,6 +148,22 @@ fn a_word_that_isnt_one_of_a_nouns_actions_is_refused_with_the_nearest() {
 }
 
 #[test]
+fn a_word_cut_short_by_a_script_is_refused_with_the_line_spelt_whole() {
+    let ending = helped("cell lis");
+    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
+    assert!(
+        ending.stderr.contains("lis is short for list"),
+        "{}",
+        ending.stderr
+    );
+    assert!(
+        ending.stderr.contains("try  omni cell list"),
+        "{}",
+        ending.stderr
+    );
+}
+
+#[test]
 fn bare_omni_says_its_help_listing_status_first() {
     let Ok(Answer::Say(said)) = answered("") else {
         panic!("bare omni said no help");

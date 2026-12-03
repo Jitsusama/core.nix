@@ -6,14 +6,20 @@
 //! program's (docs/commands.md, A stand-in passes through).
 
 use crate::Help;
-use crate::tree;
+use crate::tree::{self, Cuts};
 
 /// The words split where a subcommand that hands them on is named: the
 /// kit's own, up to and with its name, and the program's after it, with
 /// whether those ask for the subcommand's help. Words that reach no such
 /// subcommand are all the kit's, and a command that hands on every word
-/// keeps them all, reading even its subcommands its own way.
-pub(crate) fn split(help: &Help, mut args: Vec<String>) -> (Vec<String>, Vec<String>, bool) {
+/// keeps them all, reading even its subcommands its own way. `cuts` is
+/// whether a word cut short is read, as the walk that follows reads it,
+/// so a subcommand named by a cut hands its words on all the same.
+pub(crate) fn split(
+    help: &Help,
+    mut args: Vec<String>,
+    cuts: Cuts,
+) -> (Vec<String>, Vec<String>, bool) {
     if let Some(ends) = &help.hands_on {
         let helped = asks_help(&args, ends);
         return (Vec::new(), args, helped);
@@ -24,7 +30,7 @@ pub(crate) fn split(help: &Help, mut args: Vec<String>) -> (Vec<String>, Vec<Str
     // Walked as the words come, flags and all, since the walk passes over
     // a flag as the shared flags are taken later: a word it refuses here
     // is refused again, said, once they have been.
-    let Ok(walked) = tree::walk(help, &args) else {
+    let Ok(walked) = tree::walk_formed(help, &args, &[], cuts) else {
         return (args, Vec::new(), false);
     };
     let (Some(at), Some(handing)) = (walked.handed, walked.chain.last()) else {
@@ -91,6 +97,27 @@ mod tests {
                 Format::Text
             )),
             "the kit took a word the program was handed"
+        );
+    }
+
+    #[test]
+    fn a_handing_subcommand_cut_short_at_a_terminal_hands_its_words_on_too() {
+        let mut seen = None;
+        let ending = run(
+            &offload(),
+            "1.0",
+            &Environment::of([true, false, false], &[]),
+            words("th -v --json ."),
+            |context| {
+                seen = Some((context.args.clone(), context.shared.format.clone()));
+                Ok(())
+            },
+        );
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert_eq!(
+            seen,
+            Some((words("there -v --json ."), Format::Text)),
+            "the kit took a word the program was handed after a cut"
         );
     }
 

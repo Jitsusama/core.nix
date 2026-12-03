@@ -240,7 +240,8 @@ pub fn run_question(
     body: impl FnOnce(&Context) -> Result<bool, Failure>,
 ) -> Ending {
     let forms: Vec<&str> = help.forms.iter().map(String::as_str).collect();
-    let (ours, theirs, helped) = handing::split(help, args);
+    let cuts = tree::Cuts::typed_in(environment);
+    let (ours, theirs, helped) = handing::split(help, args, cuts);
     let mut context =
         match Context::saying(environment.clone(), ours, &forms, !help.keeps_any_unsaid()) {
             Ok(context) => context,
@@ -254,7 +255,7 @@ pub fn run_question(
         None
     } else {
         asked_for_help(help, &mut context);
-        match tree::walk_formed(help, &context.args, &context.shared.typed_again()) {
+        match tree::walk_formed(help, &context.args, &context.shared.typed_again(), cuts) {
             Ok(walked) => Some(walked),
             Err(failure) => return failed(&context, environment, &failure),
         }
@@ -335,7 +336,7 @@ fn bare_group(
         .take_while(|arg| *arg != "--")
         .filter(|arg| arg.starts_with('-') && arg.len() > 1)
         .map(|arg| arg.split('=').next().unwrap_or(arg))
-        .find(|flag| !matches!(*flag, "-v" | "--verbose") && !tree::knows_flag(help, flag));
+        .find(|flag| !tree::is_verbose(flag) && !tree::knows_flag(help, flag));
     let refused = |what: String| Failure::new(Exit::Usage, what);
     // The nearest option is the command's own word, so it's offered even
     // where the one typed can't be said.
@@ -548,14 +549,19 @@ pub fn main(
     version: &str,
     body: impl FnOnce(&Context) -> Result<(), Failure>,
 ) -> ExitCode {
-    let ending = run_os(
-        help,
-        version,
-        &Environment::here(),
-        std::env::args_os().skip(1).collect(),
-        body,
-    );
-    ends(&ending)
+    main_on(help, version, std::env::args_os().skip(1).collect(), body)
+}
+
+/// As `main`, over `args` rather than this process's own, for a command
+/// that has already read where its line goes and put it as the kit is to
+/// read it, as omni does with a word cut short, spelt whole.
+pub fn main_on(
+    help: &Help,
+    version: &str,
+    args: Vec<OsString>,
+    body: impl FnOnce(&Context) -> Result<(), Failure>,
+) -> ExitCode {
+    ends(&run_os(help, version, &Environment::here(), args, body))
 }
 
 /// A question's whole run, as `main` is a command's: yes exits 0 and no
