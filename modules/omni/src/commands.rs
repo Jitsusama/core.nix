@@ -59,7 +59,9 @@ pub fn help(table: &Table) -> Help {
             root = root.subcommand(noun_help(noun).unlisted());
         }
     }
-    root
+    // Tab is answered from this same help, so what it offers is what
+    // help lists (docs/commands.md, Tab).
+    root.completes()
 }
 
 /// omni's help as the kit reads `args` with it: whole, saying no word back

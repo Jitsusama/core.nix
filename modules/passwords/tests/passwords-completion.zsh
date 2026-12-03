@@ -1,8 +1,9 @@
 # Completes passwords commands in a real zsh line editor, through zpty,
-# with the completion `passwords completion zsh` writes and the real
-# passwords. It fails unless each start offers what it should, and offers
-# no command that reached an entry before the daemon answered the
-# launcher alone. A completion here
+# with the completion `passwords completion zsh` writes, which is the
+# terminal kit's, and the real passwords, which the script asks on each
+# Tab. It fails unless each start offers what passwords' help lists
+# there, and offers no command that reached an entry before the daemon
+# answered the launcher alone. A completion here
 # prints each match, a bar and how it's shown, between two NULs, and then
 # the shell exits, so it's read to the end. Only the matches are held to,
 # since how each is described is passwords' to change.
@@ -81,9 +82,16 @@ refuse() {
   done
 }
 
-expect 'passwords ' keys help
-refuse 'passwords ' find list details show copy code let-in health audit daemon
+expect 'passwords ' keys daemon completion
+refuse 'passwords ' find list details show copy code let-in health audit names
 expect 'passwords k' keys
-expect 'passwords keys -' --json
-refuse 'passwords help -' --json
+refuse 'passwords k' daemon completion
+expect 'passwords keys -' --json --format --color --help --version
+expect 'passwords completion ' zsh
+expect 'passwords --color ' auto always never
+# A word cut short is read as it will be when the line is entered.
+expect 'passwords comp ' zsh
+# Nothing follows a command that's gone, nor a word no command answers to.
+refuse 'passwords find ' keys daemon completion
+refuse 'passwords kyes ' keys daemon completion
 exit $failed
