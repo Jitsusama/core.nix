@@ -64,7 +64,7 @@ use crate::store::{self, Changes, Store};
 use crate::wire::Request;
 
 /// How long a node started on a build it took has for its health to
-/// pass, once it takes clients ([`super::Given::taking`]), before it
+/// pass, once it takes clients ([`Given::taking`]), before it
 /// points its link back.
 pub const PROVEN_WITHIN: Duration = Duration::from_secs(120);
 

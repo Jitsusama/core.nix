@@ -169,7 +169,7 @@ async fn a_build_taken_while_linked_proves_itself_only_once_a_link_stands_again(
 // health only then, past the two minutes counted from its start.
 #[tokio::test(start_paused = true)]
 async fn a_build_is_timed_from_its_node_taking_clients_not_from_its_start() {
-    let read = started::PROVEN_WITHIN + std::time::Duration::from_secs(32);
+    let read = started::PROVEN_WITHIN + Duration::from_secs(32);
     let unread = started::TAKES_CLIENTS_WITHIN;
     for (takes, ended, why) in [
         (true, "took", None),
