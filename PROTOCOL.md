@@ -2407,14 +2407,22 @@ do, pi fencing itself would run as the node's account, which opens the
 node's socket; so there every start held in a fence its machine
 declares a launcher for, strict as a sprout's or the agent fence,
 starts within that launcher, the person's relayed ones too, and one in
-the strict fence that names no folder is refused as below. Any other
-command an agent holds in a
-fence starts within that fence's launcher, as its runs do, or nowhere
+the strict fence that names no folder is refused as below. A start
+there in no fence, or the unfenced one, whether placement or its caller
+chose the machine, as the person's cloud work and carries are, is held
+in the agent fence and starts within its launcher, so it ends in a live
+session as that account and never as the node's own, which holds the
+node's link key. A machine there declaring no launcher for the agent
+fence refuses it before anything begins, as
+`` skiff can't start this held session unfenced: `` and why. Any other
+command an agent holds in a fence starts within that fence's launcher,
+as its runs do, or nowhere
 where none is declared, since through the login shell alone it would
 run as the account does. A start relayed as the person's, as a carried
 session is, is held in the fence it was sent declaring, which its
 sender placed it in, whether or not its node fences held starts; the
-person's own declares none and starts as it always has.
+person's own declares none and starts as it always has, except where
+sessions run apart, where it is held in the agent fence, as above.
 
 A kit is a whole path holding no colon, which the node refuses
 otherwise. Its tools come first for every session and run, an agent's
