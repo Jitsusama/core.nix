@@ -35,6 +35,14 @@ fn unspelled(path: &str) -> String {
     )
 }
 
+/// Told already that its node takes clients, as a node that has read its
+/// store is, so a build's health is timed from the start of its proof.
+fn taking_already() -> Arc<tokio::sync::Notify> {
+    let taking = Arc::new(tokio::sync::Notify::new());
+    taking.notify_one();
+    taking
+}
+
 /// A machine's places for taking builds, in a folder of the test's own,
 /// with how many times its node was asked to restart.
 struct Stood {
@@ -174,6 +182,7 @@ fn stood() -> Stood {
             counted.fetch_add(1, Ordering::SeqCst);
         }),
         busy: Arc::default(),
+        taking: taking_already(),
     };
     Stood {
         dir,
