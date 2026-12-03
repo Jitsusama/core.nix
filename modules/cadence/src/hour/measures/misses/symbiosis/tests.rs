@@ -908,8 +908,17 @@ fn the_outgoing_orchestrator_holds_the_role_only_until_the_handoff() {
     );
 }
 
-#[test]
-fn a_handoff_kept_by_no_hour_still_ends_the_outgoing_orchestrators_role_an_hour_on() {
+/// A scratch account whose store, in a folder of its own so a test can
+/// shut it, keeps `orchestrator` as holding the role from two hours ago:
+/// the account, its messages, the store's folder and its kept file.
+fn kept_in_a_store(
+    orchestrator: &str,
+) -> (
+    tempfile::TempDir,
+    std::path::PathBuf,
+    std::path::PathBuf,
+    std::path::PathBuf,
+) {
     let account = tempfile::tempdir().expect("a scratch folder");
     let messages = account.path().join("messages");
     let store = account.path().join("store");
@@ -918,10 +927,16 @@ fn a_handoff_kept_by_no_hour_still_ends_the_outgoing_orchestrators_role_an_hour_
     std::fs::create_dir_all(&store).expect("a store");
     let old = Kept {
         v: VERSION,
-        orchestrators: [("OUT002".to_owned(), (NOW - 7_200) * 1000)].into(),
+        orchestrators: [(orchestrator.to_owned(), (NOW - 7_200) * 1000)].into(),
         ..Kept::default()
     };
     std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    (account, messages, store, kept)
+}
+
+#[test]
+fn a_handoff_kept_by_no_hour_still_ends_the_outgoing_orchestrators_role_an_hour_on() {
+    let (_account, messages, store, kept) = kept_in_a_store("OUT002");
     let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
     put(&messages, &first, 5_400);
     // The hour that saw IN0002 take the role can't keep it, so the hour
@@ -948,18 +963,7 @@ fn a_handoff_kept_by_no_hour_still_ends_the_outgoing_orchestrators_role_an_hour_
 
 #[test]
 fn a_none_said_after_an_unkept_hour_the_outgoing_orchestrator_ran_stays_open() {
-    let account = tempfile::tempdir().expect("a scratch folder");
-    let messages = account.path().join("messages");
-    let store = account.path().join("store");
-    let kept = store.join("symbiosis.json");
-    std::fs::create_dir_all(&messages).expect("a mesh");
-    std::fs::create_dir_all(&store).expect("a store");
-    let old = Kept {
-        v: VERSION,
-        orchestrators: [("OUT003".to_owned(), (NOW - 7_200) * 1000)].into(),
-        ..Kept::default()
-    };
-    std::fs::write(&kept, serde_json::to_string(&old).expect("json")).expect("kept");
+    let (_account, messages, store, kept) = kept_in_a_store("OUT003");
     let first = finding(5_400, "IKQ63G", "IKQ63G: the relay drops a turn");
     put(&messages, &first, 5_400);
     // OUT003 still holds the role, but its hour can't keep that, so the
