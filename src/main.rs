@@ -1518,6 +1518,13 @@ struct Sharing {
     /// How many seconds to wait at most.
     #[arg(long, requires = "wait", default_value_t = 120)]
     within: u64,
+    /// Gives the quest to `--to`, a worker, to write as well as read, so
+    /// what a session there writes of its record comes home: each file
+    /// only where built on this machine's copy, and otherwise put beside
+    /// it, never its harness log and never a deletion. Sharing it again to
+    /// that machine without `--write` takes the writing back.
+    #[arg(long, requires = "to")]
+    write: bool,
 }
 
 #[derive(clap::Args)]
@@ -3978,6 +3985,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         scratch,
         to,
         within,
+        write,
         ..
     } = sharing;
     let (quest, scratch) = (quest.as_str(), scratch.as_slice());
@@ -3993,7 +4001,14 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
             format!("{to} is this machine, so {quest} is there already"),
         ))
     } else {
-        shares.offer_to(to, quest, scratch).and_then(|_| {
+        let given = shares.offer_to(to, quest, scratch).and_then(|_| {
+            if write {
+                shares.give_to_write(to, quest)
+            } else {
+                Ok(())
+            }
+        });
+        given.and_then(|()| {
             reached::reach(
                 &shares,
                 quest,
