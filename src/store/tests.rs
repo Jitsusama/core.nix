@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod stopped;
+
 /// How long a test waits on a change it needs before failing. Each wait
 /// ends the moment the change is told, so this only bounds a lost one.
 const PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);

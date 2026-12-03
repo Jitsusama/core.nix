@@ -428,6 +428,7 @@ pub async fn run(
         releases,
         worker,
         named,
+        way,
         hello_within,
         ..
     } = connection;
@@ -446,7 +447,7 @@ pub async fn run(
         hello_within,
     )
     .await?;
-    pinned(&store, named.as_deref(), &other.machine)?;
+    pinned(&store, named.as_deref(), way.as_deref(), &other.machine)?;
     know_how_it_runs(starting.as_ref(), &other.machine);
     let (claim, asked_before) = takeover::claimed(&store, &other.machine).await?;
     let reach = reach_start(&store, &other.machine);
@@ -1168,13 +1169,30 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// Holds the other end to the name its way in pinned, `named`, if it pins
 /// one, pinning the first it says where none was yet, so a machine dialled
 /// as one can't say hello as another; one that does is refused, and why is
-/// kept in `store`.
-fn pinned(store: &impl Store, named: Option<&OnceLock<String>>, said: &str) -> io::Result<()> {
+/// kept in `store`. A name pinned now is kept in `store` under `way`, what
+/// names the way in past this node, so a node started again can say a
+/// stop of its machine by name before any link over it comes up.
+fn pinned(
+    store: &impl Store,
+    named: Option<&OnceLock<String>>,
+    way: Option<&str>,
+    said: &str,
+) -> io::Result<()> {
     let Some(named) = named else {
         return Ok(());
     };
-    let pinned = named.get_or_init(|| said.to_owned());
+    let mut now = false;
+    let pinned = named.get_or_init(|| {
+        now = true;
+        said.to_owned()
+    });
     if pinned == said {
+        if let Some(way) = way.filter(|_| now)
+            && store.named_over(way).as_deref() != Some(said)
+            && let Err(error) = store.keep_named_over(way, said)
+        {
+            said!("{said} isn't kept as the machine {way} reaches: {error}");
+        }
         return Ok(());
     }
     let why = format!("{pinned} said hello as {said}, which its way in doesn't reach");
@@ -1239,6 +1257,9 @@ async fn greet(
         if let Err(error) = store.refuse_link(&other.machine, &why) {
             said!("why {} was refused isn't kept: {error}", other.machine);
         }
+        // One that said hello runs, so it isn't stopped, and its refusal
+        // is said as any other's is.
+        store::no_longer_stopped(store, &other.machine);
         return Err(refusal(why));
     }
     Ok(other)
@@ -3500,6 +3521,9 @@ impl<S: Store> End<S> {
             return;
         }
         said.state = Readiness::Ready;
+        // Stopped is said by this node's way in to it, never by the
+        // machine, and a link up says it isn't.
+        said.stopped = None;
         // Whether it is a worker is this end's to say: a worker saying it
         // isn't one, or a peer saying it is, changes nothing.
         said.worker = self.worker;
@@ -4990,6 +5014,7 @@ mod tests {
             worker: false,
             hello_within: Some(dial::HELLO_WITHIN),
             named: None,
+            way: None,
         }
     }
 
@@ -9474,9 +9499,23 @@ mod tests {
         start
     }
 
+    // A machine said stopped that said hello, refused for its version,
+    // read stopped still, so the refusal that wants a look was never said.
     #[tokio::test]
     async fn a_machine_refused_for_its_version_is_kept_as_why_until_it_links() {
         let skiff = Memory::default();
+        skiff
+            .put_machine(&Machine {
+                state: Readiness::Stopped,
+                stopped: Some(facts::Stopped {
+                    since: 1_796_180_000,
+                    said: 1_796_180_000,
+                    by: "kestrel is TERMINATED".to_owned(),
+                }),
+                declared: Some(crate::declared::Declared::default()),
+                ..facts::measure("kestrel", &facts::Sources::nowhere())
+            })
+            .expect("kestrel is kept stopped");
         let (near, far) = tokio::io::duplex(1 << 16);
         let skiff_end = end(&skiff, "skiff", near);
         let (_far_reading, mut far_writing) = tokio::io::split(far);
@@ -9495,6 +9534,16 @@ mod tests {
             skiff.link_refused("kestrel"),
             Some(why),
             "the store keeps why, as the link said it"
+        );
+        let kestrel = skiff
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "kestrel")
+            .expect("kestrel stays among the machines");
+        assert_eq!(
+            (kestrel.state, kestrel.stopped),
+            (Readiness::Unreachable, None),
+            "one that said hello runs, so it is no longer stopped"
         );
 
         let kestrel = Memory::default();
@@ -11682,6 +11731,20 @@ mod tests {
             let mut tern = tern_undeclared();
             tern.worker = says_it_is;
             tern.held_for = facts::HeldFor::Agents;
+            // A machine that answers isn't stopped, whatever it says.
+            tern.state = Readiness::Stopped;
+            tern.stopped = Some(facts::Stopped {
+                since: 1,
+                said: 1,
+                by: "TERMINATED".to_owned(),
+            });
+            // Its way in said it stopped before, so its link coming up
+            // is what clears that.
+            let said = Machine {
+                worker,
+                ..tern.clone()
+            };
+            skiff.put_machine(&said).expect("said stopped");
             says(
                 &mut far_writing,
                 &[
@@ -11698,7 +11761,7 @@ mod tests {
                 store
                     .machines()
                     .iter()
-                    .any(|machine| machine.name == "tern")
+                    .any(|machine| machine.name == "tern" && machine.state == Readiness::Ready)
             })
             .await;
             let kept = skiff
@@ -11706,9 +11769,15 @@ mod tests {
                 .into_iter()
                 .find(|machine| machine.name == "tern");
             assert_eq!(
-                kept.map(|machine| (machine.worker, machine.held_for)),
-                Some((worker, facts::HeldFor::AsBooked)),
-                "tern said it was a worker: {says_it_is}, and a room, but the link's word is kept"
+                kept.map(|machine| (
+                    machine.worker,
+                    machine.held_for,
+                    machine.state,
+                    machine.stopped
+                )),
+                Some((worker, facts::HeldFor::AsBooked, Readiness::Ready, None)),
+                "tern said it was a worker: {says_it_is}, a room and stopped, but the link's \
+                 word is kept"
             );
         }
     }
@@ -12973,7 +13042,7 @@ mod tests {
         let store = Memory::default();
         let named = OnceLock::from("kestrel".to_owned());
         let refused =
-            pinned(&store, Some(&named), "osprey").expect_err("osprey isn't who was dialled");
+            pinned(&store, Some(&named), None, "osprey").expect_err("osprey isn't who was dialled");
         assert_eq!(
             refused.kind(),
             io::ErrorKind::PermissionDenied,
@@ -12985,22 +13054,47 @@ mod tests {
                 .is_some_and(|why| why.contains("osprey")),
             "and why is kept under the machine dialled"
         );
-        pinned(&store, Some(&named), "kestrel").expect("kestrel may say its own name");
+        pinned(&store, Some(&named), None, "kestrel").expect("kestrel may say its own name");
     }
 
     #[test]
     fn a_redialled_machine_keeps_the_name_it_first_said() {
         let store = Memory::default();
         let named = OnceLock::new();
-        pinned(&store, Some(&named), "tern").expect("the first hello is pinned");
+        pinned(&store, Some(&named), None, "tern").expect("the first hello is pinned");
         assert!(
-            pinned(&store, Some(&named), "skiff").is_err(),
+            pinned(&store, Some(&named), None, "skiff").is_err(),
             "a redial saying another name is refused"
         );
         assert_eq!(
             named.get().map(String::as_str),
             Some("tern"),
             "tern stays pinned"
+        );
+    }
+
+    // The name a given way in pinned lived in memory alone, so a node
+    // started again knew no machine by it till a link over it came up,
+    // and a machine stopped meanwhile never brings one up.
+    #[test]
+    fn the_first_name_a_way_in_pins_is_kept_past_the_node() {
+        let store = Memory::default();
+        let named = OnceLock::new();
+        pinned(&store, Some(&named), Some("lent-link lent-1"), "tern")
+            .expect("the first hello is pinned");
+        assert_eq!(
+            store.named_over("lent-link lent-1").as_deref(),
+            Some("tern"),
+            "kept under its way in"
+        );
+        assert!(
+            pinned(&store, Some(&named), Some("lent-link lent-1"), "skiff").is_err(),
+            "a redial saying another name is refused"
+        );
+        assert_eq!(
+            store.named_over("lent-link lent-1").as_deref(),
+            Some("tern"),
+            "and keeps nothing over it"
         );
     }
 

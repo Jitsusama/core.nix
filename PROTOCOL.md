@@ -747,14 +747,20 @@ Three seams shape a link:
   cloud machine someone stopped keeps its disks: it is never
   released, since what lanes left there is kept, and isn't dialled
   again until it is named afresh, since a dial before only fails
-  again. One the node made leaves the realm's machines and takes no
-  start, but stays in the book, so a node started again before its
-  time dials it again. One a `--vias-file` line names is dialled
-  again at the first read that finds the file changed in any way, and
-  one given by `--via` once the node starts again; until then it too
-  leaves the realm's machines, the sessions it carried with it, so a
+  again. One the node made reads stopped among the realm's machines,
+  since when and on what words, and takes no start, but stays in the
+  book, so a node started again before its time dials it again. One a
+  `--vias-file` line names is dialled again at the first read that
+  finds the file changed in any way, and one given by `--via` once the
+  node starts again, so a provider that starts such a machine again
+  rewrites its line, or it reads stopped until the node starts again.
+  Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
-  one out of reach. One that declared nothing has no time of leaving
+  one out of reach. A node reads a machine stopped, in health, the
+  machines and placement alike, only on what its own way in said since
+  it began; a stop from before reads out of reach. Anything else its
+  way in says of it, a dial turned away or a hello refused, ends the
+  stop, so its refusal is said. One that declared nothing has no time of leaving
   to say it by, so it reads out of reach, its sessions let go; one
   another link holds, as one that dialled in, stays as that link says;
   and one whose name no link has said since the node started reads as
@@ -2252,7 +2258,21 @@ placed by: its `name`, `measured_at`, `state` (`ready` for a node answering
 for itself or a machine a link carries, `unreachable` for one no link
 reaches now, as of when one last did, and in a node's `"Machines"`
 answer for one no link has spoken of since that node began, whatever
-its record says), `os`, `system` (`linux` or
+its record says, or `stopped` for one its way in said is stopped on
+purpose, as a cloud machine someone stopped, which work and carries
+never go to, as for one out of reach, but which nothing reads as
+lost; a reader too old to know `stopped` fails to read the answer),
+`stopped` beside a `stopped` state (`since`, when it was first said
+stopped, `said`, when its way in last said so, each in whole seconds
+since the epoch, and `by`, its provider's own words; never said by the
+machine itself, nor cleared by a timer, but cleared once a link to it
+comes up or its way in says anything else of it, as turning this
+machine away; a node reads it only where its own way in said so since
+it began, and reads any other out of reach; a way in knows which
+machine it stops by the name first said over it, which its node keeps
+for itself past a restart and an update, so a machine still stopped
+when its node starts again is said by name before any link to it
+comes up), `os`, `system` (`linux` or
 `macos`, `null` from a node too old to say it), `arch`, `model` (a
 Mac's is its identifier, such as `Mac14,2`), `model_name`, its kind in
 words (`MacBook Air`, absent from a node too old to say it), `cpu`
@@ -2801,6 +2821,8 @@ only a machine out of reach would do and the work may wait, or
 `{"refused": {"misses"}}`; each miss names a `machine` and `because`:
 `{"lacks": need}`, `{"unknown": need}`, `{"refuses": taint}`,
 `{"rather_not": taint}`, `"ranked"`, `"unreachable"`,
+`{"stopped": since}` (stopped on purpose, since a time or `null`,
+which work that may wait never waits for, since no dial mends it),
 `{"leaves_first": time}`, `"unheard"` (its room unknown or said too
 long ago), `{"full": most}` (it holds the `sessions_at_most` its own
 `declared` gives, or, where that gives none, the one the offer it was
@@ -5148,7 +5170,7 @@ in milliseconds.
 | `list` with `kind`, and `limit` and `fields` | `records`, every one of the kind |
 | `watch` with `kind`, and `keys`, `when` and `deep` | `records` whole, then `changed` and `gone` |
 | `unwatch` | nothing; the watch with that `id` ends |
-| `health` | `state`, and each linked machine and served file, and the lend, as a source |
+| `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
 | `carry` with `quest` and `to` | `carried`, where its sessions went, as `mycelium carry` says it |

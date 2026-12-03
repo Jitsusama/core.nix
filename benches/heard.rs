@@ -254,6 +254,7 @@ async fn end(store: Folders, machine: &str, stream: tokio::io::DuplexStream) -> 
         hello_within: Some(link::dial::HELLO_WITHIN),
         worker: false,
         named: None,
+        way: None,
     };
     link::run(store, &realm, connection, None, None)
         .await

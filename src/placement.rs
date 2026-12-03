@@ -274,6 +274,9 @@ pub enum Because {
     Ranked,
     /// No link reaches it now.
     Unreachable,
+    /// It is stopped on purpose, since this time where it says one, so
+    /// no link reaches it until someone starts it.
+    Stopped(Option<jiff::Timestamp>),
     /// It leaves at this time, before the work would end.
     LeavesFirst(jiff::Timestamp),
     /// One made would live only this long, ending before the work would.
@@ -311,6 +314,8 @@ impl fmt::Display for Because {
             Because::RatherNot(taint) => write!(f, "would rather not: {}", taint.why),
             Because::Ranked => write!(f, "ranked lower"),
             Because::Unreachable => write!(f, "is out of reach"),
+            Because::Stopped(Some(since)) => write!(f, "is stopped, since {since}"),
+            Because::Stopped(None) => write!(f, "is stopped"),
             Because::LeavesFirst(at) => write!(f, "leaves at {at}, before the work ends"),
             Because::LivesOnly(lives) => {
                 write!(f, "would live only {lives:#}, ending before the work")
@@ -1540,8 +1545,16 @@ fn judge(
     weights: &Weights,
 ) -> Judged {
     let mut hard = Vec::new();
-    if machine.state == Readiness::Unreachable {
-        hard.push(Because::Unreachable);
+    match machine.state {
+        Readiness::Ready => {}
+        Readiness::Unreachable => hard.push(Because::Unreachable),
+        // No more reached than one lost, but said as stopped, so a start
+        // refused there isn't read as a machine out of reach.
+        Readiness::Stopped => {
+            let since = machine.stopped.as_ref().map(|stopped| stopped.since);
+            let since = since.and_then(|at| jiff::Timestamp::from_second(at).ok());
+            hard.push(Because::Stopped(since));
+        }
     }
     if let Some(leaves) = machine.declared.as_ref().and_then(|said| said.leaves_at) {
         // Work lasting longer than time can say outlasts every machine
@@ -3534,6 +3547,41 @@ pub(crate) mod tests {
                 },
             ],
             "each machine says why not now"
+        );
+    }
+
+    #[test]
+    fn work_never_goes_to_a_machine_said_stopped() {
+        let mut tern = machine("tern", "linux", 12, &["home"]);
+        tern.state = Readiness::Stopped;
+        tern.stopped = Some(facts::Stopped {
+            since: 1_796_180_000,
+            said: 1_796_180_000,
+            by: "TERMINATED".to_owned(),
+        });
+        let realm = [tern];
+        // Work that may wait waits only for a machine a dial may mend,
+        // which a stopped one isn't.
+        let work = Work {
+            may_wait: true,
+            ..needing(Vec::new())
+        };
+        let Placement::Refused { misses } = place(&work, &realm) else {
+            panic!("work isn't placed on a stopped machine, nor waits for one")
+        };
+        let since = jiff::Timestamp::from_second(1_796_180_000).expect("a time");
+        assert_eq!(
+            misses,
+            [Miss {
+                machine: "tern".to_owned(),
+                because: vec![Because::Stopped(Some(since))],
+            }],
+            "no link reaches a stopped machine, and it is said stopped, since when"
+        );
+        assert_eq!(
+            said(&misses),
+            format!("tern is stopped, since {since}"),
+            "in words, rather than as out of reach"
         );
     }
 

@@ -2282,6 +2282,9 @@ async fn linking(
             if let Err(error) = refusals.remember(&words, why) {
                 said!("its refusal isn't remembered past this node: {error}");
             }
+            // A machine that turns this one away answered, so it isn't
+            // stopped, and its refusal is said as any other's is.
+            said_otherwise(&*dial, &store);
             tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
             wait = REDIAL_FIRST;
             continue;
@@ -2291,12 +2294,14 @@ async fn linking(
         }
         match heeded(&dial.describe(), said, unheard, whose) {
             Heeded::Ends(linked) => return linked,
-            Heeded::Afresh => {
-                stood_aside(&*dial, &store, whose, write).await;
+            Heeded::Afresh(said) => {
+                stood_aside(&*dial, &store, whose, write, &said).await;
                 wait = REDIAL_FIRST;
                 continue;
             }
-            Heeded::Redials => {}
+            // Its way in said something other than stopped this time, so
+            // nothing says it is stopped now.
+            Heeded::Redials => said_otherwise(dial.as_ref(), &store),
         }
         match ended {
             Ok(link::Ending::HandedOver) if kept() => said!(
@@ -2337,6 +2342,10 @@ async fn linking(
     }
 }
 
+/// Says, whole, that a machine is stopped since the time given, on its
+/// provider's words, as [`Keeping`] keeps it.
+type SaysStopped = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
+
 /// Where a machine made from an offer is kept: the book of what was made
 /// and let go, its leaving from the realm's machines once let go, and
 /// its booking, taken away then, so no start is held to a machine that
@@ -2346,6 +2355,9 @@ struct Keeping {
     /// Says, whole, that the machine left at the time given, unless a
     /// make of its name was booked since.
     leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
+    /// Says, whole, that the machine is stopped since the time given, on
+    /// its provider's words, unless a make of its name was booked since.
+    stops: SaysStopped,
     unbook: Box<dyn FnOnce() + Send>,
     /// How it is used now, so a room made for agents is let go once it
     /// has stood empty a while ([`demand::emptied`]).
@@ -2509,6 +2521,7 @@ async fn keep_made(
     Keeping {
         book,
         leaves,
+        stops,
         unbook,
         used,
     }: Keeping,
@@ -2526,7 +2539,10 @@ async fn keep_made(
             Linked::Gone(said) => (Some(format!("its provider says it is gone ({said})")), true),
             Linked::Stopped(said) => {
                 let why = format!("its provider says it is stopped ({said})");
-                return unlinked(&made, &why, leaves, unbook);
+                // It stays among the machines, read as stopped, rather than
+                // leaving, so nothing reads it as lost or gone.
+                let by = refused::stopped_by(&said).to_owned();
+                return unlinked(&made, &why, Box::new(move |at| stops(at, &by)), unbook);
             }
             Linked::Unnamed => return unlinked(&made, "nothing names it now", leaves, unbook),
         },
@@ -2571,15 +2587,16 @@ async fn keep_made(
 
 /// Lets go of the link of `made`, for `why`, without releasing it, as one
 /// its provider says is stopped, which keeps what lanes left there: it
-/// leaves the realm's machines and takes no start, but the book keeps it
-/// standing, so a node started again before its time dials it again.
+/// is said as `ends` says, reading stopped or leaving the realm's
+/// machines, and takes no start, but the book keeps it standing, so a
+/// node started again before its time dials it again.
 fn unlinked(
     made: &Made,
     why: &str,
-    leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
+    ends: Box<dyn FnOnce(jiff::Timestamp) + Send>,
     unbook: Box<dyn FnOnce() + Send>,
 ) {
-    leaves(jiff::Timestamp::now());
+    ends(jiff::Timestamp::now());
     unbook();
     said!(
         "{} isn't dialled again until the node starts again, nor released, so what it \
@@ -2607,9 +2624,9 @@ const RELEASED_WITHIN: Duration = if cfg!(test) {
 enum Heeded {
     /// The link ends, as this says.
     Ends(Linked),
-    /// Its machine is stopped, so it is dialled again at once once what
-    /// names it names it afresh ([`stood_aside`]).
-    Afresh,
+    /// Its machine is stopped, as its way in's line says, so it is dialled
+    /// again at once once what names it names it afresh ([`stood_aside`]).
+    Afresh(String),
     /// It is dialled again after the wait a dropped link waits.
     Redials,
 }
@@ -2634,7 +2651,7 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
                      until {}",
                     named.afresh_by()
                 );
-                Heeded::Afresh
+                Heeded::Afresh(why)
             }
         },
         Some(refused::Said::Gone(why)) => {
@@ -2660,30 +2677,58 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
     }
 }
 
+/// Marks the machine `dial` reaches, where a link has named it, as no
+/// longer stopped, since its way in said otherwise.
+fn said_otherwise(dial: &impl Dial, store: &impl Store) {
+    if let Some(machine) = dial.machine() {
+        store::no_longer_stopped(store, &machine);
+    }
+}
+
 /// Waits, for a machine `whose` says the node was given and whose way in
 /// `dial` says is stopped, until what names it names it afresh since
-/// `write`. Meanwhile it is out of the realm, as a stopped machine the
-/// node made is ([`unlinked`]), and the sessions it carried here are let
-/// go, so nothing reads a machine stopped on purpose as one out of reach,
-/// with no mark of the node's, so its next link's word of it stands
-/// ([`store::left_unheld`]). One another link holds, as one that dialled
-/// in, stays as that link says; one whose name no link has said since
-/// the node started can't be said by name, so it reads as it last did.
-async fn stood_aside(dial: &impl Dial, store: &impl Store, whose: &Whose, write: u64) {
+/// `write`, as its way in's line `said` says. Meanwhile it reads stopped
+/// on those words, as a stopped machine the node made does ([`unlinked`]),
+/// and the sessions it carried here are let go, so nothing reads a
+/// machine stopped on purpose as one out of reach, with no mark of the
+/// node's, so its next link's word of it stands
+/// ([`store::stopped_unheld`]). One another link holds, as one that
+/// dialled in, stays as that link says. One whose name no link has said
+/// since the node started is said by the name kept when one last did
+/// ([`Store::named_over`]), so a restart doesn't read a machine still
+/// stopped as out of reach; one no link over its way ever named reads as
+/// it last did.
+async fn stood_aside(dial: &impl Dial, store: &impl Store, whose: &Whose, write: u64, said: &str) {
     let Whose::Given(named) = whose else {
         return;
     };
-    match dial.machine() {
-        Some(machine) if store::left_unheld(store, &machine, jiff::Timestamp::now()) => {
-            said!("{machine} leaves the realm while it is stopped");
+    let (at, by) = (jiff::Timestamp::now(), refused::stopped_by(said));
+    let kept = || dial.lasting().and_then(|way| store.named_over(&way));
+    let Some(machine) = dial.machine().or_else(kept) else {
+        said!(
+            "{} is said stopped, but no link over it has named its machine, so it reads as \
+             it did",
+            dial.describe()
+        );
+        named.afresh(write).await;
+        return;
+    };
+    match store::stopped_unheld(store, &machine, at, by) {
+        store::StopSaid::Reads(Readiness::Stopped) => {
+            said!("{machine} reads stopped till it is named afresh");
         }
-        Some(machine) => {
+        store::StopSaid::Reads(_) => {
+            said!(
+                "{machine} is said stopped, but declared nothing, so it reads out of reach till \
+                 it is named afresh"
+            );
+        }
+        store::StopSaid::Unkept => {
+            said!("{machine} is said stopped, but that isn't kept, so it reads as it did");
+        }
+        store::StopSaid::Held => {
             said!("{machine} is said stopped, but another link holds it, so it stays");
         }
-        None => said!(
-            "{} is said stopped, but no link has named its machine, so it reads as it did",
-            dial.describe()
-        ),
     }
     named.afresh(write).await;
 }
@@ -2776,9 +2821,18 @@ fn unreached(
         machines
             .iter()
             .find(|one| one.name == *name)
-            .is_none_or(|one| one.state == Readiness::Unreachable)
+            .is_none_or(|one| unreached_as(one.state))
     };
     released.into_iter().filter(unreached).collect()
+}
+
+/// Whether a machine reading `state` is one no link reaches, as
+/// [`let_go_ended`] judges one: out of reach, or stopped, since a stopped
+/// machine past its time is spent, its provider having ended it then
+/// whatever its state. Named, so a state added later fails toward
+/// keeping it.
+fn unreached_as(state: Readiness) -> bool {
+    matches!(state, Readiness::Unreachable | Readiness::Stopped)
 }
 
 /// Lets go of each machine `book` says was made and stands, though its
@@ -2788,9 +2842,9 @@ fn unreached(
 /// asks, or kept before makes named their realm, would otherwise stay
 /// among the realm's machines, out of reach, for good.
 ///
-/// Only one the realm lists as out of reach, or doesn't list, is let go:
-/// one a link reaches is alive, and a state that comes later fails
-/// toward keeping it. A name a make not yet ended holds is that make's,
+/// Only one the realm lists as out of reach or stopped, or doesn't list,
+/// is let go ([`unreached_as`]): one a link reaches is alive, and a state
+/// that comes later fails toward keeping it. A name a make not yet ended holds is that make's,
 /// so none ended under it leaves the realm's machines. One this realm's
 /// book names is booked as let go; one that names no realm is nobody's
 /// to book, so it only leaves this realm's machines, once, and only
@@ -2818,14 +2872,14 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
         .map(|made| made.machine.as_str())
         .collect();
     let listed = |name: &str| machines.iter().find(|one| one.name == name);
-    let unreached = |name: &str| listed(name).is_none_or(|one| one.state == Readiness::Unreachable);
+    let unreached = |name: &str| listed(name).is_none_or(|one| unreached_as(one.state));
     // One that declared nothing has no time to leave by, as
     // [`store::left`] says, and one already left needn't be again, so
     // neither is tried each minute.
     let leaves = |name: &str| {
         !living.contains(name)
             && listed(name).is_some_and(|one| {
-                one.state == Readiness::Unreachable
+                unreached_as(one.state)
                     && one
                         .declared
                         .as_ref()
@@ -3942,7 +3996,15 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 Readiness::Ready => {
                     serde_json::json!({"name": machine.name, "state": "answering"})
                 }
-                Readiness::Unreachable => serde_json::json!({
+                // Stopped on purpose, nothing is wrong: "refused" is read as
+                // broken, which told a person a stopped machine was lost.
+                // Only where the stop stands, as the machines list says it.
+                Readiness::Stopped if self.stop_stands(&machine) => serde_json::json!({
+                    "name": machine.name,
+                    "state": "stopped",
+                    "why": machine.stopped.map(|stopped| stopped.by).unwrap_or_default(),
+                }),
+                Readiness::Stopped | Readiness::Unreachable => serde_json::json!({
                     "name": machine.name,
                     "state": "refused",
                     // Why its last link was refused, as for another version,
@@ -5842,7 +5904,7 @@ impl<S: Store> Shared<S> {
         let linked = self
             .others()
             .iter()
-            .any(|one| one.name == machine && one.state != Readiness::Unreachable);
+            .any(|one| one.name == machine && one.state == Readiness::Ready);
         linked
             || store::last_linked(&self.store, machine)
                 .and_then(|at| jiff::Timestamp::from_millisecond(at).ok())
@@ -6748,7 +6810,10 @@ impl<S: Store> Shared<S> {
     /// carried it, held for agents where this node names it a room
     /// ([`made::Book::agent_rooms`]), reaching and refusing as its maker
     /// marked it ([`demand::Demand::mark`]), and refusing too what the
-    /// taints file gives it ([`demand::Demand::tainted`]).
+    /// taints file gives it ([`demand::Demand::tainted`]). One stopped
+    /// reads so only where [`Shared::stop_stands`], else out of reach, so
+    /// placement and a start waiting for a redial judge a stop as health
+    /// does.
     fn others(&self) -> Vec<facts::Machine> {
         let now = jiff::Timestamp::now();
         let rooms = self.book.agent_rooms();
@@ -6770,6 +6835,7 @@ impl<S: Store> Shared<S> {
                 } else {
                     facts::HeldFor::AsBooked
                 };
+                self.unless_stop_stands(&mut one);
                 self.demand.mark(&mut one, &doubt);
                 // After its marks, so a `world` taint the file gives never
                 // joins those the marks keep till the machine is let go:
@@ -6790,17 +6856,40 @@ impl<S: Store> Shared<S> {
     /// record outlives the node, and a session may write it ready. The
     /// marks lie beside the claims, where a session of this machine could
     /// write one too, so they keep out a stale record, not a session set on
-    /// faking a link.
+    /// faking a link. One stopped stays so only where [`Shared::stop_stands`].
     fn as_heard(&self, mut machines: Vec<facts::Machine>) -> Vec<facts::Machine> {
         for one in machines.iter_mut().filter(|one| one.name != self.machine) {
             one.heard = store::last_linked(&self.store, &one.name)
                 .is_some_and(|at| at >= self.began)
                 .into();
-            if one.heard.is_unheard() {
+            if one.heard.is_unheard() && !self.stop_stands(one) {
                 one.state = Readiness::Unreachable;
+                one.stopped = None;
             }
         }
         machines
+    }
+
+    /// Puts `one` out of reach, its stop dropped, where it reads stopped
+    /// but the stop doesn't stand ([`Shared::stop_stands`]).
+    fn unless_stop_stands(&self, one: &mut facts::Machine) {
+        if one.state == Readiness::Stopped && !self.stop_stands(one) {
+            one.state = Readiness::Unreachable;
+            one.stopped = None;
+        }
+    }
+
+    /// Whether `one` reads stopped on this node's word: a stopped record
+    /// stands only where this node's own way in said so since it began,
+    /// since one left from before would read a lost machine as well. The
+    /// mark lies in the record, so it keeps out a stale stop, not one a
+    /// session of this machine wrote ([`facts::Stopped::said`]).
+    fn stop_stands(&self, one: &facts::Machine) -> bool {
+        one.state == Readiness::Stopped
+            && one
+                .stopped
+                .as_ref()
+                .is_some_and(|stopped| stopped.said >= self.began.div_euclid(1000))
     }
 
     /// `machines`, each this node booked for an agent's make marked a
@@ -6935,6 +7024,13 @@ impl<S: Store> Shared<S> {
                     said!(
                         "a start of {program} waited for {machine}'s link, which dropped \
                          lately, and the machine is no longer known"
+                    );
+                    return;
+                }
+                Back::Stopped => {
+                    said!(
+                        "a start of {program} waited for {machine}'s link, which dropped \
+                         lately, and the machine was stopped"
                     );
                     return;
                 }
@@ -12940,11 +13036,13 @@ impl<S: Store> Shared<S> {
         let (shared, made) = (self.clone(), made.clone());
         let (looking, machine) = (self.clone(), made.machine.clone());
         let (leaving, left) = (self.clone(), made.clone());
+        let (stopping, stopped) = (self.clone(), made.clone());
         Keeping {
             book: self.book.clone(),
             leaves: Box::new(move |at| {
                 leaving.leaves(&left, at);
             }),
+            stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
             used: Box::new(move || looking.used(&machine, jiff::Timestamp::now())),
         }
@@ -13016,6 +13114,25 @@ impl<S: Store> Shared<S> {
         }
         drop(inner);
         ours
+    }
+
+    /// Says that `made` is stopped since `at` on `by`
+    /// ([`store::stopped`]), as [`Shared::leaves`] says a leaving: only
+    /// where no make of the same name was booked at another place since,
+    /// and whole under the bookings' lock.
+    fn stops(&self, made: &Made, at: jiff::Timestamp, by: &str) {
+        let inner = self.lock();
+        let ours = inner
+            .booked
+            .get(&made.machine)
+            .is_none_or(|(place, _)| *place == made.place);
+        if ours && store::stopped(&self.store, &made.machine, at, by) == store::StopSaid::Held {
+            said!(
+                "{} is said stopped, but another link holds it, so it stays",
+                made.machine
+            );
+        }
+        drop(inner);
     }
 
     /// Takes away `made`'s booking, where the machine of its name is still
@@ -13687,7 +13804,8 @@ fn held_or_run(unfenced: bool, by: By) -> Screen {
 /// The machine `work` names, other than `here`, that `machines` hold out
 /// of reach and whose link `dropped_lately` says dropped lately: the one a
 /// start waits for, since the next dial may mend the drop. None where it
-/// names no such machine.
+/// names no such machine; one stopped isn't waited for, since no dial
+/// mends a stop.
 fn redial_awaited<'a>(
     work: &'a Work,
     here: &str,
@@ -13717,6 +13835,9 @@ enum Back {
     Linked,
     /// No longer among the realm's machines, so nothing comes back.
     Gone,
+    /// Stopped on purpose, which no dial mends, so nothing comes back
+    /// until someone starts it.
+    Stopped,
 }
 
 /// How `machine` stands among `machines`, for [`Shared::awaits_redial`],
@@ -13728,7 +13849,8 @@ enum Back {
 fn link_back(machines: &[facts::Machine], machine: &str, reached: bool) -> Back {
     match machines.iter().find(|one| one.name == machine) {
         None => Back::Gone,
-        Some(one) if one.state == Readiness::Unreachable || !reached => Back::Unreachable,
+        Some(one) if one.state == Readiness::Stopped => Back::Stopped,
+        Some(one) if one.state != Readiness::Ready || !reached => Back::Unreachable,
         Some(_) => Back::Linked,
     }
 }
@@ -14637,6 +14759,7 @@ mod tests {
             known("tern", Readiness::Unreachable),
             known("kestrel", Readiness::Ready),
             known("osprey", Readiness::Unreachable),
+            known("gull", Readiness::Stopped),
         ];
         let lately = |name: &str| name != "osprey";
         let named = |name: &str| work(vec![Need::Machine(name.to_owned())]);
@@ -14654,6 +14777,11 @@ mod tests {
             redial_awaited(&named("kestrel"), "skiff", &machines, lately),
             None,
             "kestrel is linked, so nothing waits"
+        );
+        assert_eq!(
+            redial_awaited(&named("gull"), "skiff", &machines, lately),
+            None,
+            "gull is stopped, which no dial mends, so nothing waits"
         );
         assert_eq!(
             redial_awaited(&work(Vec::new()), "skiff", &machines, lately),
@@ -14749,7 +14877,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_waiting_for_a_link_ends_once_its_machine_is_back_or_gone() {
+    fn a_start_waiting_for_a_link_ends_once_its_machine_is_back_gone_or_stopped() {
         let known = |name: &str, state| facts::Machine {
             state,
             ..facts::measure(name, &facts::Sources::nowhere())
@@ -14757,7 +14885,13 @@ mod tests {
         let machines = [
             known("tern", Readiness::Unreachable),
             known("kestrel", Readiness::Ready),
+            known("osprey", Readiness::Stopped),
         ];
+        assert_eq!(
+            link_back(&machines, "osprey", false),
+            Back::Stopped,
+            "a machine said stopped meanwhile isn't waited on, since no dial mends a stop"
+        );
         assert_eq!(
             link_back(&machines, "tern", false),
             Back::Unreachable,
@@ -15318,6 +15452,7 @@ mod tests {
             releases: false,
             worker: false,
             named: None,
+            way: None,
             hello_within: Some(link::dial::HELLO_WITHIN),
         }
     }
@@ -15383,6 +15518,10 @@ mod tests {
 
         fn machine(&self) -> Option<String> {
             self.named.then(|| "wren".to_owned())
+        }
+
+        fn lasting(&self) -> Option<String> {
+            Some(self.describe())
         }
 
         fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
@@ -15543,9 +15682,10 @@ mod tests {
     }
 
     // A machine stopped on purpose read as out of reach, so the day's
-    // read said it was unreachable and its sessions stood as they were.
+    // read said it was unreachable and its sessions stood as they were;
+    // made to leave, it went from the machines a person reads.
     #[tokio::test(start_paused = true)]
-    async fn a_given_machine_said_stopped_leaves_the_realm_till_named_afresh() {
+    async fn a_given_machine_said_stopped_reads_stopped_till_named_afresh() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (dialled, mut dials) = mpsc::unbounded_channel();
         let membership = Realm {
@@ -15563,13 +15703,12 @@ mod tests {
         wren.declared = Some(crate::declared::Declared::default());
         wren.state = Readiness::Ready;
         store.put_machine(&wren).expect("wren is kept");
-        let leaves = |store: &Memory| {
+        let kept = |store: &Memory| {
             store
                 .machines()
                 .into_iter()
                 .find(|one| one.name == "wren")
-                .and_then(|one| one.declared)
-                .and_then(|one| one.leaves_at)
+                .expect("wren stays among the machines")
         };
         let (naming, named) = link::discovery::naming(1);
         let keeping = tokio::spawn(keep_linked(
@@ -15586,16 +15725,27 @@ mod tests {
 
         dials.recv().await.expect("the link is dialled");
         tokio::time::timeout(PATIENCE, async {
-            while leaves(&store).is_none() {
+            while kept(&store).state != Readiness::Stopped {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         })
         .await
-        .expect("a machine said stopped leaves the realm");
+        .expect("a machine said stopped reads stopped");
+        let said = kept(&store);
+        assert_eq!(
+            said.stopped.map(|stopped| stopped.by),
+            Some("wren is TERMINATED".to_owned()),
+            "on its way in's word, without the mark that told it"
+        );
+        assert_eq!(
+            said.declared.and_then(|one| one.leaves_at),
+            None,
+            "rather than leaving the realm"
+        );
         assert_eq!(
             store.presences().len(),
             0,
-            "and the sessions it carried here go with it"
+            "and the sessions it carried here are let go"
         );
         // A mark of the node's would hold it left past its next link,
         // which puts its record as it describes itself.
@@ -15607,6 +15757,136 @@ mod tests {
             .expect("named afresh, it is dialled again")
             .expect("the link is kept");
         keeping.abort();
+    }
+
+    // After any restart a given machine still stopped read out of reach,
+    // and so as broken, till someone started it: its way in had learnt no
+    // name this run, as no link over it had come up, so nothing said the
+    // stop by name. The name kept from before the restart says it.
+    #[tokio::test(start_paused = true)]
+    async fn a_given_machine_said_stopped_after_a_restart_reads_stopped_by_its_kept_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let store = Memory::default();
+        let mut wren = fenced("wren", &["remote"]);
+        wren.declared = Some(crate::declared::Declared::default());
+        wren.state = Readiness::Ready;
+        store.put_machine(&wren).expect("wren is kept");
+        let way = stopped(dialled);
+        let lasting = way.lasting().expect("a way known past a restart");
+        store
+            .keep_named_over(&lasting, "wren")
+            .expect("the name said over its way in before the restart is kept");
+        let (_naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(way),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        let read = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let wren = store
+                    .machines()
+                    .into_iter()
+                    .find(|one| one.name == "wren")
+                    .expect("wren stays among the machines");
+                if wren.state == Readiness::Stopped {
+                    break wren;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("a machine said stopped reads stopped by the name its way in kept");
+        assert_eq!(
+            read.stopped.map(|stopped| stopped.by),
+            Some("wren is TERMINATED".to_owned()),
+            "on its way in's word"
+        );
+        keeping.abort();
+    }
+
+    // A machine said stopped that answered its next dial by turning this
+    // one away read stopped still, so its refusal, which wants a look,
+    // was never said; nor does a dial failing any other way say it is
+    // stopped still.
+    #[tokio::test(start_paused = true)]
+    async fn a_stopped_machine_that_turns_this_one_away_reads_out_of_reach() {
+        let turned =
+            refused::Said::TurnedAway("someone@wren: Permission denied (publickey).".to_owned());
+        let gone = refused::Said::Gone("mycelium-gone: wren no longer exists".to_owned());
+        for said in [turned, gone] {
+            let why = format!("{said:?}");
+            assert_eq!(
+                stopped_once_dialled_saying(said).await,
+                (Readiness::Unreachable, None),
+                "it reads out of reach, so its refusal is said as any other's is: {why}"
+            );
+        }
+    }
+
+    /// wren's state, and its stop, once a way in to it, stopped, says
+    /// `said` at its next dial.
+    async fn stopped_once_dialled_saying(
+        said: refused::Said,
+    ) -> (Readiness, Option<facts::Stopped>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let store = Memory::default();
+        let mut wren = fenced("wren", &["remote"]);
+        wren.declared = Some(crate::declared::Declared::default());
+        wren.state = Readiness::Stopped;
+        wren.stopped = Some(facts::Stopped {
+            since: 1_796_180_000,
+            said: 1_796_180_000,
+            by: "wren is TERMINATED".to_owned(),
+        });
+        store.put_machine(&wren).expect("wren is kept");
+        let kept = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|one| one.name == "wren")
+                .expect("wren stays among the machines")
+        };
+        let (_naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(Saying {
+                named: true,
+                said,
+                ..Saying::gone(dialled, false)
+            }),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+
+        dials.recv().await.expect("the link is dialled");
+        tokio::time::timeout(PATIENCE, async {
+            while kept(&store).state == Readiness::Stopped {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("a machine whose way in says anything but stopped isn't stopped");
+        keeping.abort();
+        let said = kept(&store);
+        (said.state, said.stopped)
     }
 
     #[tokio::test]
@@ -16695,6 +16975,100 @@ esac
             file: Some(socket.with_file_name("ended.json")),
             ..quests_of(socket)
         }
+    }
+
+    // A machine stopped on purpose was said refused, which the day's read
+    // takes for one broken, and told Joel it was unreachable; but one
+    // said stopped before the node began may since be lost.
+    #[tokio::test]
+    async fn a_machine_said_stopped_is_no_source_refused() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let stopped_at = |name: &str, said: i64| {
+            let mut one = fenced(name, &["remote"]);
+            one.state = Readiness::Stopped;
+            one.stopped = Some(facts::Stopped {
+                since: 1_796_180_000,
+                said,
+                by: format!("{name} is TERMINATED"),
+            });
+            store.put_machine(&one).expect("it is kept");
+        };
+        stopped_at("wren", 1_796_180_000);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let (mut client, _) = Speaking::hello(&socket).await;
+        stopped_at("tern", jiff::Timestamp::now().as_second());
+        client.ask(json!({"id": 2, "ask": "health"})).await;
+        let health = client.next().await;
+        let source = |name: &str| -> Vec<Value> {
+            health["sources"]
+                .as_array()
+                .expect("its sources")
+                .iter()
+                .filter(|source| source["name"] == name)
+                .cloned()
+                .collect()
+        };
+        assert_eq!(
+            source("tern"),
+            [json!({"name": "tern", "state": "stopped", "why": "tern is TERMINATED"})],
+            "one said stopped since the start is stopped, in its way in's words: {health}"
+        );
+        let wrens = source("wren");
+        assert_eq!(
+            wrens.iter().map(|one| &one["state"]).collect::<Vec<_>>(),
+            ["refused"],
+            "one said stopped only before the start is out of reach: {health}"
+        );
+    }
+
+    // Placement, and a start waiting for a redial, read a machine's record
+    // as it lay, so a stop said before the node began, which may since be
+    // a machine lost, refused work as stopped where health read it out of
+    // reach, and a start that would wait for its redial didn't.
+    #[tokio::test]
+    async fn a_stop_said_before_the_start_places_as_out_of_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let stopped_at = |name: &str, said: i64| {
+            let mut one = fenced(name, &["remote"]);
+            one.state = Readiness::Stopped;
+            one.stopped = Some(facts::Stopped {
+                since: 1_796_180_000,
+                said,
+                by: format!("{name} is TERMINATED"),
+            });
+            store.put_machine(&one).expect("it is kept");
+        };
+        stopped_at("wren", 1_796_180_000);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let _client = Speaking::hello(&socket).await;
+        stopped_at("tern", jiff::Timestamp::now().as_second());
+        let mut because = BTreeMap::new();
+        for name in ["wren", "tern"] {
+            let on = work(vec![Need::Machine(name.to_owned())]);
+            let answer = placement_through(socket.clone(), Request::Place(on)).await;
+            let Placement::Refused { misses } = answer else {
+                panic!("{name} doesn't take it: {answer:?}");
+            };
+            let miss = misses.into_iter().find(|miss| miss.machine == name);
+            because.insert(name, miss.map(|miss| miss.because).unwrap_or_default());
+        }
+        assert!(
+            because["wren"].contains(&placement::Because::Unreachable)
+                && !because["wren"]
+                    .iter()
+                    .any(|why| matches!(why, placement::Because::Stopped(_))),
+            "one said stopped only before the start is out of reach: {because:?}"
+        );
+        assert!(
+            because["tern"]
+                .iter()
+                .any(|why| matches!(why, placement::Because::Stopped(Some(_)))),
+            "one said stopped since the start is stopped: {because:?}"
+        );
     }
 
     #[tokio::test]
@@ -35129,6 +35503,7 @@ esac
         for (name, state) in [
             ("tern", Readiness::Ready),
             ("kestrel", Readiness::Unreachable),
+            ("osprey", Readiness::Stopped),
         ] {
             store
                 .put_machine(&facts::Machine {
@@ -35137,11 +35512,15 @@ esac
                 })
                 .expect("what it said is kept");
         }
-        let released = ["tern", "kestrel", "wren"].map(str::to_owned);
+        let released = ["tern", "kestrel", "osprey", "wren"].map(str::to_owned);
         assert_eq!(
             unreached(released.into(), &store),
-            std::collections::BTreeSet::from(["kestrel".to_owned(), "wren".to_owned()]),
-            "one unreachable or unlisted is let go of; tern, linked, stays"
+            std::collections::BTreeSet::from([
+                "kestrel".to_owned(),
+                "osprey".to_owned(),
+                "wren".to_owned()
+            ]),
+            "one unreachable, stopped or unlisted is let go of; tern, linked, stays"
         );
     }
 
@@ -35274,8 +35653,10 @@ esac
             unnamed.made(made).expect("a make naming no realm is kept");
         }
         let store = Memory::default();
+        // kestrel reads stopped: its provider ended it at its time,
+        // stopped or not, so it leaves as one out of reach does.
         for (name, state, declared) in [
-            ("kestrel", Readiness::Unreachable, true),
+            ("kestrel", Readiness::Stopped, true),
             ("tern", Readiness::Ready, true),
             ("osprey", Readiness::Unreachable, true),
             ("lent", Readiness::Unreachable, true),
@@ -39009,6 +39390,11 @@ esac
             ..bare("/nowhere/steer".into(), None)
         };
         let store = Memory::default();
+        // As a node started again finds it, linked before it was stopped.
+        let mut osprey = fenced("osprey", &["remote"]);
+        osprey.declared = Some(crate::declared::Declared::default());
+        osprey.state = Readiness::Ready;
+        store.put_machine(&osprey).expect("osprey is kept");
         let (shared, _) = Shared::of(
             store.clone(),
             (membership.hello(), "/nowhere/node".into()),
@@ -39061,10 +39447,21 @@ esac
             Admits::All,
             "nothing is held to a machine that is stopped"
         );
-        assert!(
-            store.left_at("osprey").is_some(),
-            "and it has left the realm"
+        let osprey = store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "osprey")
+            .expect("osprey stays among the machines");
+        assert_eq!(
+            (osprey.state, osprey.stopped.map(|stopped| stopped.by)),
+            (
+                Readiness::Stopped,
+                Some("osprey-place is TERMINATED".to_owned())
+            ),
+            "it reads stopped, in its provider's words, rather than gone"
         );
+        // Marked left, it would stay left once started and dialled again.
+        assert_eq!(store.left_at("osprey"), None, "with no mark of the node's");
     }
 
     #[tokio::test]

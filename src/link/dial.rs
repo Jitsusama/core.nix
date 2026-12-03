@@ -45,6 +45,10 @@ pub struct Connection {
     /// that way. None for a way whose ends prove their own names, as
     /// SSH's known hosts and the realm's keys do.
     pub named: Option<Arc<OnceLock<String>>>,
+    /// What names the way in past its node ([`Dial::lasting`]), where it
+    /// pins a name: the first said over it is kept by this in the store,
+    /// so a node started again knows the machine before any link says it.
+    pub way: Option<String>,
     /// How long the other end has to say hello before the link gives up:
     /// [`HELLO_WITHIN`] for an end that answers at once,
     /// [`NAMED_HELLO_WITHIN`] for a provider's machine already named, or
@@ -103,6 +107,13 @@ pub trait Dial: Send + Sync + 'static {
     /// The name the machine it reaches says for itself, once a link has
     /// said it; none for a way that doesn't keep it.
     fn machine(&self) -> Option<String> {
+        None
+    }
+
+    /// What names the way past a restart of its node and an update, which
+    /// moves a program's path, where it keeps its machine's name
+    /// ([`Dial::machine`]); none for a way that doesn't.
+    fn lasting(&self) -> Option<String> {
         None
     }
 }
@@ -334,6 +345,7 @@ impl Dial for Program {
             releases: true,
             worker: self.worker,
             named: Some(self.named.clone()),
+            way: self.lasting(),
             hello_within,
             ..connection
         }))
@@ -349,6 +361,15 @@ impl Dial for Program {
 
     fn machine(&self) -> Option<String> {
         self.named.get().cloned()
+    }
+
+    fn lasting(&self) -> Option<String> {
+        // Its file name alone, as an update moves the rest of its path.
+        let program = std::path::Path::new(&self.program)
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .unwrap_or(&self.program);
+        Some(format!("{program} {}", self.place))
     }
 
     async fn release(&self) -> Option<io::Result<()>> {
@@ -449,6 +470,13 @@ impl Dial for Way {
             Self::Program(program) => program.machine(),
         }
     }
+
+    fn lasting(&self) -> Option<String> {
+        match self {
+            Self::Ssh(ssh) => ssh.lasting(),
+            Self::Program(program) => program.lasting(),
+        }
+    }
 }
 
 /// Runs `command` with the link over its input and output, passing on
@@ -476,6 +504,7 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
         releases: false,
         worker: false,
         named: None,
+        way: None,
         hello_within: Some(HELLO_WITHIN),
     })
 }
@@ -710,6 +739,32 @@ mod tests {
                 "5e55"
             ],
             "no key of the link's, and still no agent forwarded or added to"
+        );
+    }
+
+    // A way's words name its program's path, which an update moves into
+    // a new store path, so they can't keep its machine's name past one.
+    #[test]
+    fn a_program_way_is_known_past_an_update_by_its_programs_name_and_place() {
+        // Light round council-20261202T174248699-000023: as a node holds
+        // it, a way among ways, so one that didn't say the program's own
+        // would pin a name nothing reads.
+        let way = |via: &str| Way::Program(Program::parse(via).expect("a way")).lasting();
+        let before = way("/nix/store/aaaa-lent-link/bin/lent-link:lent-1");
+        assert_eq!(
+            before.as_deref(),
+            Some("lent-link lent-1"),
+            "by its program's name and its place"
+        );
+        assert_eq!(
+            before,
+            way("/nix/store/bbbb-lent-link/bin/lent-link:lent-1"),
+            "the same past an update"
+        );
+        assert_ne!(
+            before,
+            way("/nix/store/aaaa-lent-link/bin/lent-link:lent-2"),
+            "another place is another way"
         );
     }
 

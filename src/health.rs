@@ -89,6 +89,19 @@ where
                     }
                     return link;
                 }
+                // Stopped on purpose, it is said so, since when and why,
+                // rather than as a link down that wants a look.
+                Readiness::Stopped => {
+                    let (since, by) = machine
+                        .stopped
+                        .as_ref()
+                        .map(|stopped| (stopped.since, stopped.by.as_str()))
+                        .unzip();
+                    return json!({
+                        "machine": machine.name, "state": "stopped",
+                        "since": since, "by": by, "ended24h": ended,
+                    });
+                }
                 Readiness::Unreachable => {}
             }
             // A mark ahead of the read, as a clock stepped back leaves
@@ -313,6 +326,45 @@ mod tests {
             }),
             "this machine is no link, a parked one is counted apart from those ended, and only \
              an ended one still saying it runs is dead"
+        );
+    }
+
+    /// A machine its way in said is stopped is down on purpose, so its
+    /// link says so, since when and on whose word, and is never read as
+    /// one out of reach, which would tell the person it is lost.
+    #[test]
+    fn a_stopped_link_says_since_when_and_why_rather_than_out_of_reach() {
+        let mut osprey = machine("osprey", Readiness::Stopped);
+        osprey.stopped = Some(crate::facts::Stopped {
+            since: 1_794_470_000,
+            said: 1_794_470_000,
+            by: "TERMINATED".to_owned(),
+        });
+        let machines = [machine("skiff", Readiness::Ready), osprey];
+        let read = Read {
+            realm: "personal",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &[],
+            slowest: Duration::ZERO,
+        };
+        let line = line(
+            &read,
+            &Kept {
+                ended: |_: &str| 3,
+                refused: |_: &str| None,
+                linked: |_: &str| Some(1_794_470_000 * 1000),
+                tallied: |_: &str| None,
+            },
+        );
+        assert_eq!(
+            line["links"],
+            json!([{
+                "machine": "osprey", "state": "stopped", "since": 1_794_470_000,
+                "by": "TERMINATED", "ended24h": 3,
+            }]),
+            "a stopped machine's link says it is stopped"
         );
     }
 

@@ -864,6 +864,15 @@ impl Store for Folders {
         }
     }
 
+    fn named_over(&self, way: &str) -> Option<String> {
+        let name: String = read(&self.claims.join(way_file(way)))?;
+        safe(&name).is_ok().then_some(name)
+    }
+
+    fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
+        write_whole(&self.claims, &way_file(way), &Value::from(safe(machine)?))
+    }
+
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
         let file = format!("{}.sent", safe(machine)?);
         let body = serde_json::to_value(tally).map_err(io::Error::other)?;
@@ -1653,6 +1662,12 @@ struct Gone {
 /// Now, in milliseconds since the epoch.
 fn now() -> i64 {
     jiff::Timestamp::now().as_millisecond()
+}
+
+/// The file a way in's machine name is kept in, named by the way's hash,
+/// as its words hold spaces and any character a program's name may.
+fn way_file(way: &str) -> String {
+    format!("{}.way", blake3::hash(way.as_bytes()).to_hex())
 }
 
 /// Writes `body` to `dir/file` whole: staged under a name no other write
@@ -3637,6 +3652,40 @@ mod tests {
             .expect("forgetting none is no error");
     }
 
+    // A given machine said stopped after the node started again read out
+    // of reach, as its way in had no name to say the stop by till a link
+    // over it came up, which a stopped machine's never does.
+    #[test]
+    fn the_name_said_over_a_way_in_outlives_the_node_that_heard_it() {
+        let (dir, store) = store();
+        let way = "/nix/store/x-lent-link/bin/lent-link lent-1";
+        assert_eq!(store.named_over(way), None, "none said yet");
+        store
+            .keep_named_over(way, "kestrel")
+            .expect("the name is kept");
+        let again = Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+            .expect("the store opens again");
+        assert_eq!(
+            again.named_over(way).as_deref(),
+            Some("kestrel"),
+            "kept past the node that heard it"
+        );
+        assert_eq!(
+            again.named_over("lent-link lent-2"),
+            None,
+            "another way's is its own"
+        );
+        assert!(
+            again.keep_named_over(way, "../tern").is_err(),
+            "a name no machine can have is refused"
+        );
+        assert_eq!(
+            again.named_over(way).as_deref(),
+            Some("kestrel"),
+            "and leaves the one kept"
+        );
+    }
+
     #[test]
     fn a_machines_link_endings_are_counted_for_the_last_day() {
         let (_dir, store) = store();
@@ -4111,6 +4160,43 @@ mod tests {
         assert!(
             store.message(old).is_some(),
             "the moved message is still read from its day"
+        );
+    }
+
+    // A machine said stopped is written as the wire says it and read back
+    // the same, so a node opening again, or a session reading the file,
+    // reads it stopped since when and on whose word.
+    #[test]
+    fn a_stopped_machine_is_kept_as_stopped() {
+        let (dir, store) = store();
+        let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        tern.state = crate::facts::Readiness::Stopped;
+        tern.stopped = Some(crate::facts::Stopped {
+            since: 1_796_180_000,
+            said: 1_796_190_000,
+            by: "TERMINATED".to_owned(),
+        });
+        store.put_machine(&tern).expect("its way in keeps it");
+        let record = dir.path().join("claims").join(format!("tern{SAID}"));
+        let written: Value =
+            serde_json::from_slice(&fs::read(&record).expect("written")).expect("JSON");
+        assert_eq!(
+            (&written["state"], &written["stopped"]),
+            (
+                &json!("stopped"),
+                &json!({"since": 1_796_180_000, "said": 1_796_190_000, "by": "TERMINATED"})
+            ),
+            "written as the wire says it"
+        );
+        let kept = store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "tern")
+            .expect("it is read back");
+        assert_eq!(
+            (kept.state, kept.stopped),
+            (tern.state, tern.stopped),
+            "and read back the same"
         );
     }
 }

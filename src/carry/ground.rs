@@ -58,10 +58,16 @@ pub fn firm(
     let there = there.ok_or_else(|| {
         format!("{to} isn't one of this realm's machines, so nothing is carried there")
     })?;
-    if there.state == Readiness::Unreachable {
-        return Err(format!(
-            "{to} is out of reach, so nothing is carried there now"
-        ));
+    match there.state {
+        Readiness::Ready => {}
+        Readiness::Unreachable => {
+            return Err(format!(
+                "{to} is out of reach, so nothing is carried there now"
+            ));
+        }
+        Readiness::Stopped => {
+            return Err(format!("{to} is stopped, so nothing is carried there now"));
+        }
     }
     worker_takes(kind, to, there)?;
     stands(kind, here, to, there.declared.as_ref())
@@ -698,6 +704,12 @@ mod tests {
             firm(Some(Kind::Strict), Some(&here()), "tern", Some(&away)),
             Err("tern is out of reach, so nothing is carried there now".to_owned()),
             "a machine no link reaches now"
+        );
+        let stopped = tern(Some(strict(doors(&[], &[], &[]))), Readiness::Stopped);
+        assert_eq!(
+            firm(Some(Kind::Strict), Some(&here()), "tern", Some(&stopped)),
+            Err("tern is stopped, so nothing is carried there now".to_owned()),
+            "a machine said stopped, said as stopped rather than lost"
         );
     }
 
