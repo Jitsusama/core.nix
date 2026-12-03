@@ -94,7 +94,7 @@ let
   # While the machine sends near its line's limit, agents' requests are
   # paced under a ceiling and the person's go first, so the agents don't
   # crowd the rest of the house off the line.
-  ++ lib.optionals cfg.yieldsToTheLine [
+  ++ lib.optionals cfg.agentsYieldWhenFull [
     "--line"
     "card"
   ]
@@ -141,7 +141,7 @@ in
     '';
   };
 
-  options.jitsusama.model-relay.yieldsToTheLine = lib.mkOption {
+  options.jitsusama.model-relay.agentsYieldWhenFull = lib.mkOption {
     type = lib.types.bool;
     default = true;
     description = ''

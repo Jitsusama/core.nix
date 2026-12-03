@@ -106,7 +106,7 @@ onLinux {
               jitsusama.model-relay = {
                 origin = "https://models.example";
                 codesBodies = false;
-                yieldsToTheLine = false;
+                agentsYieldWhenFull = false;
               };
             }
           ];

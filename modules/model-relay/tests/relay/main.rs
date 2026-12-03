@@ -2216,7 +2216,7 @@ async fn asked_too_much(socket: &Path, host: &str) -> (Option<Vec<u8>>, String) 
     let length = BODY_AT_MOST + 1;
     let head = format!("POST /echo HTTP/1.1\r\nhost: {host}\r\ncontent-length: {length}\r\n\r\n");
     let written = Arc::new(AtomicUsize::new(0));
-    let writes = Arc::clone(&written);
+    let tally = Arc::clone(&written);
     // Written apart from the reading, with its failure kept for the
     // caller's words, since the relay answers before it has read the rest
     // and may close on it.
@@ -2227,7 +2227,7 @@ async fn asked_too_much(socket: &Path, host: &str) -> (Option<Vec<u8>>, String) 
         while left > 0 {
             let goes = left.min(PIECE);
             writing.write_all(&piece[..goes]).await?;
-            writes.fetch_add(goes, Ordering::SeqCst);
+            tally.fetch_add(goes, Ordering::SeqCst);
             left -= goes;
         }
         Ok::<(), std::io::Error>(())

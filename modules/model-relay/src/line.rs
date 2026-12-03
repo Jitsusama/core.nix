@@ -400,13 +400,13 @@ mod tests {
         let line = full_line();
         line.yields(A_SECONDS_WORTH).await;
         let waiting = Arc::clone(&line);
-        let waiter = tokio::spawn(async move { waiting.yields(A_SECONDS_WORTH).await });
+        let behind = tokio::spawn(async move { waiting.yields(A_SECONDS_WORTH).await });
         let_run(|| held(&line.waiting).len() == 1).await;
-        let waited = !waiter.is_finished();
+        let held_back = !behind.is_finished();
 
         line.lets_go();
-        let_run(|| waiter.is_finished()).await;
-        let let_go = waiter.is_finished();
+        let_run(|| behind.is_finished()).await;
+        let let_go = behind.is_finished();
         let (mut over, mut under) = (0, 0);
         for _ in 0..READINGS_TO_TURN {
             line.read(FULL_AT, &mut over, &mut under);
@@ -415,7 +415,7 @@ mod tests {
         let later = tokio::spawn(async move { after.yields(A_SECONDS_WORTH).await });
         let_run(|| later.is_finished()).await;
 
-        assert!(waited, "the send behind the first didn't wait its turn");
+        assert!(held_back, "the send behind the first didn't wait its turn");
         assert!(
             let_go,
             "a send waiting on the line wasn't let go as the relay left"
