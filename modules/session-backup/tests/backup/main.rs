@@ -27,6 +27,7 @@ mod fetching;
 mod index;
 mod old_logs;
 mod own_folder;
+mod pacing;
 mod sending;
 mod signing_in;
 

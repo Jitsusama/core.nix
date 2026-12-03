@@ -50,6 +50,8 @@ pub fn fetch(config: &Config, name: &str, to: &Path) -> Result<u64, String> {
         api: &config.api,
         folder: &folder,
         sign_in,
+        // A fetch only reads back, and the pace is for what goes up.
+        pace: None,
     };
     let id = match ledger.id(name) {
         Some(id) => id.to_owned(),

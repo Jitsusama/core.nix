@@ -123,6 +123,7 @@ pub fn run(config: &Config, now: SystemTime, most: Option<usize>) -> Result<Done
         api: &config.api,
         folder: &folder,
         sign_in,
+        pace: config.pace.as_ref(),
     };
     let scratch = config.ledger.with_extension("sealing");
     let recipients = Recipients::parse(&config.recipients)?;
