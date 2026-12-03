@@ -2384,6 +2384,14 @@ fn revert_and_tell(
     if dropped(state, found, &reverted)? {
         return Ok(());
     }
+    // A test fixed since is no failure to keep, and the finding it was
+    // told by would share this one's name.
+    if let Err(why) = &reverted
+        && !tried_again(why)
+        && fixed_since(world, state, found, head, why)
+    {
+        return Ok(());
+    }
     let listed: Option<Result<Merged, String>> = match &reverted {
         Err(why) if !tried_again(why) => Some(list_broken(world, state, found, head, why)),
         _ => None,
@@ -2496,6 +2504,42 @@ fn revert_wanted<'a>(
             short(newest)
         ))
     }
+}
+
+/// Whether `found`'s test passes at main's newest head now, its revert
+/// having failed for `why`, so it was fixed forward while the net searched
+/// and tried the revert, and isn't listed: its hold is cleared and its
+/// owner told instead. On 2 December the revert of #7924 wouldn't apply,
+/// and at 21:24 the net listed main's assertion check as quarantined,
+/// though #7927 had fixed it at 21:11, since it last asked after main's
+/// newest head before then. A revert that mends nothing ran the test at
+/// main's newest head already, beside the revert, so isn't asked again.
+/// Where the test can't be asked about, it is taken as still broken, so
+/// a brief error from GitHub or a builder lists it as before rather than
+/// leaving main held with nothing listed and nobody told.
+fn fixed_since(world: &dyn World, state: &State, found: &Bad, head: &str, why: &str) -> bool {
+    if why.starts_with(MENDS_NOTHING) {
+        return false;
+    }
+    let fixed =
+        fixed_forward(world, state, head, &found.test, Some(&found.commit)).and_then(|fixed| {
+            if fixed {
+                clear_hold_of(
+                    state,
+                    &found.test,
+                    "passes at main's newest head, its revert not needed",
+                )?;
+            }
+            Ok(fixed)
+        });
+    fixed.unwrap_or_else(|asking| {
+        state.say(&format!(
+            "couldn't ask whether {} passes at main's newest head ({asking}), so it is taken \
+             as still broken",
+            found.test
+        ));
+        false
+    })
 }
 
 /// Whether a revert was dropped as needless, clearing its hold, since
@@ -2896,6 +2940,12 @@ mod tests {
             still: &dyn Fn(&str, &str) -> Result<bool, String>,
         ) -> Result<Merged, String> {
             if self.reverts_conflict {
+                if self.moves_while_reverting.is_some() {
+                    self.moved
+                        .lock()
+                        .unwrap()
+                        .clone_from(&self.moves_while_reverting);
+                }
                 return Err("the revert doesn't apply to main".to_owned());
             }
             let mut moved_under = self.moved_under_reverts.lock().unwrap();
@@ -4891,6 +4941,60 @@ mod tests {
         assert_eq!(found[0]["kind"], "failed");
         assert_eq!(found[0]["owner_pr"], 1);
         assert_eq!(found[0]["quarantine_pr"], 8);
+    }
+
+    /// A test whose revert won't apply, fixed at main's newest head while
+    /// the net searched and tried the revert, isn't listed: it runs there
+    /// first, as main's assertion check would have on 2 December.
+    #[test]
+    fn a_test_fixed_while_its_revert_conflicts_is_not_listed() {
+        let (state, world) = conflicting_revert("fixed-on-conflict", 0);
+        assert!(
+            world.put_in_quarantine.lock().unwrap().is_empty(),
+            "a test fixed at main's newest head was listed"
+        );
+        assert_eq!(state.hold(), None, "switches go on");
+        let kinds: Vec<Value> = findings(&state)
+            .iter()
+            .map(|found| found["kind"].clone())
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![json!("fixed-forward")],
+            "its owner wasn't told it was fixed forward, and only that"
+        );
+    }
+
+    /// A test whose revert won't apply and that still fails at main's
+    /// newest head, moved meanwhile, is listed as before.
+    #[test]
+    fn a_test_still_broken_while_its_revert_conflicts_is_listed() {
+        let (_, world) = conflicting_revert("broken-on-conflict", 1);
+        assert!(
+            !world.put_in_quarantine.lock().unwrap().is_empty(),
+            "a test still broken at main's newest head wasn't listed"
+        );
+    }
+
+    /// A round at `h` where vm-a fails both runs, its revert won't apply,
+    /// and main moves meanwhile to `n`, where vm-a exits `at_newest`.
+    fn conflicting_revert(name: &str, at_newest: i32) -> (Scratch, Stand) {
+        let state = state(name);
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            reverts_conflict: true,
+            moves_while_reverting: Some("n".into()),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1])
+        .exits("n", "vm-a", &[at_newest]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Failed("h".into())
+        );
+        (state, world)
     }
 
     /// A check that doesn't exist at a merge was never moved by it, so a

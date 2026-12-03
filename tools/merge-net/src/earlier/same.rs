@@ -48,9 +48,10 @@ pub enum Unread {
     /// It merges on its green gate all the same, its round beside it,
     /// since a session of ours wrote all it changes.
     Told(String),
-    /// It touches a flake.nix, a flake.lock or a Cargo.lock that isn't
-    /// vouched for as pinning our merged commits, so it may bring in code
-    /// nobody of ours wrote or read, and waits for a round.
+    /// It adds a line pinning code from elsewhere that isn't vouched for
+    /// as pinning our merged commits, so it may bring in code nobody of
+    /// ours wrote or read, or its change can't be read, or it changes what
+    /// judges this, and it waits for a round.
     Held(String),
 }
 
@@ -80,13 +81,124 @@ pub fn beside(judged: Result<(), Unread>) -> Result<Option<String>, String> {
     }
 }
 
-/// Whether `file`, a path in the repo, pins code from elsewhere by its name
-/// alone, at any depth: a flake's lock, the flake naming its inputs, or a
-/// crate's lock.
-fn pins_outside_code(file: &str) -> bool {
+/// The names a line pins code from elsewhere by setting, beside any name
+/// ending in `Hash`, as `narHash`, `vendorHash`, `cargoHash` and
+/// `outputHash` do. A pure flake evaluation and the build sandbox fetch
+/// outside code only through a locked input or a fixed-output hash, so a
+/// head bringing any in adds one of these: a flake's `url`, a lock's `rev`
+/// and `narHash`, a fetcher's `url`, `rev`, `tag` and `hash`, a crate's
+/// `checksum` or a package lock's `integrity` and `resolved`. On 2
+/// December a council found that matching only flake.lock, flake.nix and
+/// Cargo.lock by name let an inline pin in any other .nix file (the
+/// kernel's tarball, the microcode, a `fetchFromGitHub`) merge unread.
+const PIN_NAMES: [&str; 10] = [
+    "hash",
+    "sha256",
+    "sha512",
+    "rev",
+    "tag",
+    "url",
+    "urls",
+    "checksum",
+    "integrity",
+    "resolved",
+];
+
+/// Whether `line` sets a pin: a [`PIN_NAMES`] name, or one ending in
+/// `Hash`, as the last part of a key given a value with `=`, or quoted and
+/// given one with `:`, as JSON does. A key is read at the line's start and
+/// after each `{`, `;` or `,`, so `src = fetchurl { url = …; }` on one
+/// line and a lock written on one line are read, but Rust's `let url =`
+/// isn't taken for one.
+fn sets_a_pin(line: &str) -> bool {
+    std::iter::once(line)
+        .chain(
+            line.match_indices(['{', ';', ','])
+                .map(|(at, _)| &line[at + 1..]),
+        )
+        .any(|from| {
+            let from = from.trim_start();
+            let (key, rest, quoted) = if let Some(inner) = from.strip_prefix('"') {
+                let Some((key, rest)) = inner.split_once('"') else {
+                    return false;
+                };
+                (key, rest, true)
+            } else {
+                let end = from
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')))
+                    .unwrap_or(from.len());
+                (&from[..end], &from[end..], false)
+            };
+            let rest = rest.trim_start();
+            let given = (rest.starts_with('=') && !rest.starts_with("=="))
+                || (quoted && rest.starts_with(':'));
+            let name = key.rsplit('.').next().unwrap_or(key);
+            given && !name.is_empty() && (PIN_NAMES.contains(&name) || name.ends_with("Hash"))
+        })
+}
+
+/// Whether `file` is one that pins outside code whatever its lines say:
+/// a flake.lock deleted, or one losing a node, re-locks at the build, and
+/// a flake.nix or Cargo.lock can name a source by a form no key reads, as
+/// a crate's `source = "git+…?rev=…"` does. So a head touching one is
+/// held by its name, as before lines were read, beside the lines read.
+fn pins_by_name(file: &str) -> bool {
     let name = file.rsplit('/').next().unwrap_or(file);
     [pins::LOCK, "flake.nix", "Cargo.lock"].contains(&name)
 }
+
+/// The first line `commit` adds from its base on `main`, in the repo at
+/// `repo`, that sets a pin, with its file, or nothing; why not, when git
+/// can't read the change, which is taken as a pin, since what can't be
+/// read can't be vouched for. Renames are read as a removal and an
+/// addition, so a pin moved with its file is still one added. Every file
+/// is read as text, so neither a binary one nor one the head's own
+/// `.gitattributes` marks `-diff` hides its lines; a file git still says
+/// only differs is taken as one that couldn't be read.
+fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, String> {
+    let base = git_at(repo, &["merge-base", main, commit])?;
+    let diff = git_at(
+        repo,
+        &[
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "--no-renames",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--text",
+            "--unified=0",
+            &base,
+            commit,
+        ],
+    )?;
+    let (mut file, mut before) = ("", "");
+    for line in diff.lines() {
+        // A file's name follows its old one; an added line reading `++ `
+        // is still an added line.
+        let header = before.starts_with("--- ");
+        before = line;
+        if header && let Some(path) = line.strip_prefix("+++ ") {
+            file = path.strip_prefix("b/").unwrap_or(path);
+        } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
+            return Err(format!("git read a file only as binary: {line}"));
+        } else if let Some(added) = line.strip_prefix('+')
+            && sets_a_pin(added)
+        {
+            return Ok(Some(format!("{file}: {}", added.trim())));
+        }
+    }
+    Ok(None)
+}
+
+/// The files that judge whether a head needs a round, which a head of its
+/// own could otherwise widen unread: the pins it vouches for and the
+/// matcher that holds the rest.
+const THE_GATE: [&str; 2] = [
+    "tools/merge-net/src/earlier/pins.rs",
+    "tools/merge-net/src/earlier/same.rs",
+];
 
 /// [`judged_in_repo`], told as what it says.
 #[cfg(test)]
@@ -140,19 +252,41 @@ fn judged_in_repo(
              ready again once it's collected",
             short(commit)
         ))),
-        // A head touching any flake's lock or inputs, or a crate's lock,
-        // beside other files or where git couldn't read its change, isn't
-        // vouched for as ours: a flake.nix moving an input's url with its
-        // lock left stale is fetched anew at the build. So what it brings
-        // in waits for a round as a declined pin's does.
-        None if files.iter().any(|file| pins_outside_code(file)) => Err(Unread::Held(format!(
-            "{unread}; {} touches a flake.nix, flake.lock or Cargo.lock, beside other files or \
-             where its change couldn't be read, so its pins aren't vouched for as ours and it \
-             waits for a round: ask a council (review_ask) at this head, and ask ready again \
-             once it's collected",
-            short(commit)
-        ))),
-        None => Err(Unread::Told(unread)),
+        // A head adding a line that pins code from elsewhere, in any
+        // file, beside other files or where git couldn't read its change,
+        // isn't vouched for as ours: a flake.nix moving an input's url with
+        // its lock left stale is fetched anew at the build. So what it
+        // brings in waits for a round as a declined pin's does, and so
+        // does a head changing what judges this.
+        None => {
+            let ask = "ask a council (review_ask) at this head, and ask ready again once it's \
+                       collected";
+            let at = short(commit);
+            if let Some(gate) = files.iter().find(|file| THE_GATE.contains(&file.as_str())) {
+                return Err(Unread::Held(format!(
+                    "{unread}; {at} changes {gate}, which judges whether a head needs a round, \
+                     so it waits for one: {ask}"
+                )));
+            }
+            match added_pin(repo, commit, main) {
+                Ok(None) => match files.iter().find(|file| pins_by_name(file)) {
+                    Some(pinning) => Err(Unread::Held(format!(
+                        "{unread}; {at} touches {pinning}, which pins outside code whatever \
+                         lines it adds, beside other files, so its pins aren't vouched for as \
+                         ours and it waits for a round: {ask}"
+                    ))),
+                    None => Err(Unread::Told(unread)),
+                },
+                Ok(Some(pin)) => Err(Unread::Held(format!(
+                    "{unread}; {at} adds a line that pins code from elsewhere ({pin}), so it \
+                     may bring in code no session of ours wrote and waits for a round: {ask}"
+                ))),
+                Err(why) => Err(Unread::Held(format!(
+                    "{unread}; {at}'s change couldn't be read ({why}), so what it pins can't be \
+                     vouched for and it waits for a round: {ask}"
+                ))),
+            }
+        }
     }
 }
 

@@ -615,12 +615,18 @@ fn gone(base: &str, head: &str) -> Result<Vec<String>, String> {
 
 /// The files `to` changes from `from` in the repo at `repo`, renames
 /// apart, so a file moved away is named on both sides and a lock renamed
-/// out of the way is still seen as touched.
+/// out of the way is still seen as touched. They're read as git writes
+/// them with `-z`, unquoted, so a path with a tab or a quote in it is named
+/// as the tree has it rather than in git's quoting, which matches no file.
 fn touched_in(repo: &Path, from: &str, to: &str) -> Result<Vec<String>, String> {
-    Ok(lines(&git_at(
+    Ok(git_at(
         repo,
-        &["diff", "--name-only", "--no-renames", from, to],
-    )?))
+        &["diff", "--name-only", "--no-renames", "-z", from, to],
+    )?
+    .split('\0')
+    .filter(|path| !path.is_empty())
+    .map(str::to_owned)
+    .collect())
 }
 
 fn lines(text: &str) -> Vec<String> {

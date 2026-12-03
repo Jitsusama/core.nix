@@ -124,10 +124,13 @@ fn a_pin_a_round_read_passes_asking_nothing_and_a_turned_down_one_is_refused() {
     );
     fs::remove_dir_all(&repo).unwrap();
     let (repo, head) = pins::tests::pinned_to_b("gate-beside", Some("module.nix"));
-    assert_eq!(
-        gated(&repo, &head, &[], &pins::tests::Fake::vouching()),
-        Err(seen::unread(short(&head))),
-        "an unread head beside a pin wasn't refused as unread"
+    let beside = gated(&repo, &head, &[], &pins::tests::Fake::vouching());
+    assert!(
+        beside
+            .as_ref()
+            .is_err_and(|why| why.starts_with(&seen::unread(short(&head)))
+                && why.contains("adds a line that pins code from elsewhere (flake.lock: ")),
+        "an unread head beside a pin wasn't held for the pin it adds: {beside:?}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }
