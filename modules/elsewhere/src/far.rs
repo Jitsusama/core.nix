@@ -92,7 +92,7 @@ pub fn plain_quest(quest: &str) -> bool {
     date.len() == 8
         && date.bytes().all(|byte| byte.is_ascii_digit())
         && id.len() == 6
-        && id.bytes().all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
+        && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'A'..=b'Z'))
 }
 
 /// Where each quest's scratch lies within the cache, on either machine.
