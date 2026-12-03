@@ -90,16 +90,18 @@ use crate::carry::kept;
 use crate::facts::{self, Machine, Readiness};
 use crate::forage;
 use crate::gate::Gates;
+use crate::group::Group;
 use crate::handover;
 use crate::hold;
 use crate::lend::lender::{self, Lender};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::mesh;
 use crate::own_health;
+use crate::record::Intent;
 use crate::share::exchange::{Exchange, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
-use crate::wire::{Ran, Reply, Response, Run, Start, Started};
+use crate::wire::{Draft, Ran, Reply, Response, Run, Start, Started};
 use dial::Connection;
 use membership::{Hello, Membership};
 use runs::{RunSaid, RunningHere};
@@ -530,6 +532,8 @@ pub async fn run(
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
+        stripped: BTreeMap::new(),
+        told_refused: HashSet::new(),
         unproven: BTreeSet::new(),
         unsettled: 0,
         unsettled_next: tokio::time::Instant::now(),
@@ -1467,6 +1471,13 @@ struct End<S> {
     /// it changes, so each is put again as the sessions the store holds
     /// move, and stands once the record standing for it has gone.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
+    /// The names each of a worker's sessions was kept without, as another
+    /// session holds them ([`kept_named`]), by session: a word it signs
+    /// with one is refused, so the session is told ([`Self::tell_refused`]).
+    stripped: BTreeMap<String, Vec<String>>,
+    /// Each session told its words signed with a name went no further,
+    /// with that name, so it is told once for as long as the link stands.
+    told_refused: HashSet<(String, String)>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
     /// carried its session to the other end, and is dropped where they
@@ -2106,7 +2117,13 @@ impl<S: Store> End<S> {
                 match self.taken_names(&reading.presences, session, body, |session| {
                     self.carried_to_it(session)
                 }) {
-                    Ok(taken) => kept_named(other, frame, &taken),
+                    Ok(taken) => {
+                        self.stripped.remove(session);
+                        if !taken.is_empty() {
+                            self.stripped.insert(session.clone(), taken.clone());
+                        }
+                        kept_named(other, frame, &taken)
+                    }
                     Err(error) => Some(unjudged(other, session, &error)),
                 }
             }
@@ -2117,7 +2134,13 @@ impl<S: Store> End<S> {
                 )))
             }
             Frame::Message { id, body } => match self.reading().await {
-                Ok(reading) => self.message_refused(id, body, &reading.presences),
+                Ok(reading) => {
+                    let refused = self.message_refused(id, body, &reading.presences);
+                    if refused.is_some() {
+                        self.tell_refused(id, body, &reading.presences);
+                    }
+                    refused
+                }
                 Err(error) => Some(unread_presences(other, id, &error)),
             },
             // Quest ids and reasons aren't work.
@@ -2150,6 +2173,30 @@ impl<S: Store> End<S> {
             | Frame::Lend { .. }
             | Frame::Lent { .. }
             | Frame::Unlend { .. } => None,
+        }
+    }
+
+    /// Tells each of the worker's sessions kept without the name `body`
+    /// is signed with that its words `id` went no further, once for each
+    /// name while the link stands. It still hears what is sent to its own
+    /// address, so it learns why nothing it says is answered, rather than
+    /// its askers and itself waiting on words that can't come.
+    fn tell_refused(&mut self, id: &str, body: &Value, presences: &[store::Presence]) {
+        let Some(from) = body.get("from").and_then(Value::as_str) else {
+            return;
+        };
+        for to in refused_to(&self.stripped, presences, &self.other, from) {
+            if !self
+                .told_refused
+                .insert((to.clone(), from.to_ascii_uppercase()))
+            {
+                continue;
+            }
+            let Some(draft) = refusal_told(&self.here, &self.other, id, from, &to) else {
+                continue;
+            };
+            let (told, said) = mesh::written(&draft, std::process::id());
+            self.kept(&told, self.store.put_message(&told, &said).map(drop));
         }
     }
 
@@ -2553,6 +2600,7 @@ impl<S: Store> End<S> {
         self.routes.remove(session);
         self.unkept.remove(session);
         self.unproven.remove(session);
+        self.stripped.remove(session);
         self.refusals.forget(session);
         self.store.remove_presence(session, &self.other)
     }
@@ -2735,7 +2783,8 @@ impl<S: Store> End<S> {
                     crate::declared::controls_escaped(&taken.join(", "))
                 )
             };
-            let Some(body) = without_names(&session, &body, &taken) else {
+            let judged = standing.is_some().then_some(taken.as_slice());
+            let Some(body) = kept_again(&session, &body, judged) else {
                 said!("{}, and it isn't taken", why());
                 continue;
             };
@@ -4267,6 +4316,63 @@ fn kept_named(other: &str, frame: &Frame, taken: &[String]) -> Option<Refused> {
         *body = kept;
     }
     Some(Refused::Renamed(Box::new(frame), why))
+}
+
+/// The address of each session living through the worker `other` that
+/// was kept without `from` ([`End::stripped`]): the first it still lists,
+/// or its id.
+fn refused_to(
+    stripped: &BTreeMap<String, Vec<String>>,
+    presences: &[store::Presence],
+    other: &str,
+    from: &str,
+) -> Vec<String> {
+    presences
+        .iter()
+        .filter(|presence| presence.elsewhere.as_deref() == Some(other))
+        .filter(|presence| {
+            stripped
+                .get(&presence.session)
+                .is_some_and(|taken| taken.iter().any(|name| name.eq_ignore_ascii_case(from)))
+        })
+        .filter_map(|presence| names(&presence.session, &presence.body).first().cloned())
+        .collect()
+}
+
+/// The finding `here`'s node tells `to`, a session living on the worker
+/// `other`, that its words `id`, signed `from`, were refused, since a
+/// session elsewhere answers to `from`; none where `to` names no peer.
+fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Option<Draft> {
+    let group = Group::new(format!("peer.{}", to.to_ascii_lowercase())).ok()?;
+    Some(Draft {
+        from: format!("mycelium@{}", here.replace('-', "_")),
+        groups: vec![group],
+        intent: Some(Intent::Finding),
+        text: format!(
+            "Your words {id}, signed {from}, went no further than {other}: a session on \
+             another machine answers to {from}, so {here} takes nothing signed with it from \
+             {other}. You are still heard as {to}. Nothing you sign {from} reaches anyone \
+             until you sign as {to}, so say what you meant again that way, or tell whoever \
+             waits on you that you can't answer."
+        ),
+        // Not as an answer: the words refused may ask something, which
+        // stays unanswered.
+        re: None,
+        realm: None,
+        proposes: false,
+    })
+}
+
+/// What an unkept presence of `session`, saying `body`, is put again as:
+/// a worker's, judged with `taken` the names of its another session
+/// holds, is kept as [`without_names`] keeps it, and any other end's as
+/// it said it, since only a worker's addresses are judged and a realm
+/// machine's are routed by as it lists them.
+fn kept_again(session: &str, body: &Value, taken: Option<&[String]>) -> Option<Value> {
+    match taken {
+        Some(taken) => without_names(session, body, taken),
+        None => Some(body.clone()),
+    }
 }
 
 /// `body`, a presence of `session`, listing only the addresses [`names`]
@@ -10743,6 +10849,66 @@ mod tests {
             None,
             "a living id is dropped"
         );
+    }
+
+    #[test]
+    fn a_worker_session_kept_without_a_name_is_told_its_words_signed_so_went_no_further() {
+        // Proves only the sessions living through that worker that were
+        // kept without the name a refused word is signed with are told,
+        // each at the address it is still heard by, and that the telling
+        // names the word and answers nothing.
+        let presence = |session: &str, addresses: &[&str], elsewhere: &str| store::Presence {
+            session: session.to_owned(),
+            body: Arc::new(json!({"session": session, "addresses": addresses})),
+            elsewhere: Some(elsewhere.to_owned()),
+            lives: true,
+            unreachable_since: None,
+        };
+        let presences = [
+            presence("t2", &["C0FFEE12"], "tern"),
+            presence("t1", &["TERN01"], "tern"),
+            presence("o1", &["OSPREY"], "osprey"),
+            presence("t3", &[], "tern"),
+        ];
+        let stripped: BTreeMap<String, Vec<String>> = ["t2", "t3", "o1"]
+            .into_iter()
+            .map(|session| (session.to_owned(), vec!["QUEST1".to_owned()]))
+            .collect();
+        assert_eq!(
+            refused_to(&stripped, &presences, "tern", "quest1"),
+            ["C0FFEE12", "t3"],
+            "each session kept without it there, at its own address or its id"
+        );
+        assert!(
+            refused_to(&stripped, &presences, "tern", "TERN01").is_empty(),
+            "a name no session was kept without tells nobody"
+        );
+        let told = refusal_told("skiff", "tern", "m1", "QUEST1", "C0FFEE12").expect("told");
+        assert_eq!(mesh::target_for(&told.groups[0]), "@C0FFEE12");
+        assert_eq!((told.intent, told.re), (Some(Intent::Finding), None));
+        assert!(told.text.contains("m1") && told.text.contains("as C0FFEE12"));
+    }
+
+    #[test]
+    fn an_unkept_presence_is_judged_again_only_when_a_worker_said_it() {
+        // Proves a presence put again from a realm machine's link keeps
+        // every address it listed, as it is routed by, while a worker's is
+        // kept with only those judged of it and none another holds.
+        let many: Vec<String> = (0..65).map(|n| format!("OSPREY{n:02}")).collect();
+        let listed = [many.clone(), vec!["os-prey".to_owned()]].concat();
+        let body = json!({"session": "o1", "addresses": listed});
+        assert_eq!(
+            kept_again("o1", &body, None),
+            Some(body.clone()),
+            "a realm machine's presence is put again as it said it"
+        );
+        let judged = kept_again("o1", &body, Some(&["OSPREY00".to_owned()]));
+        assert_eq!(
+            judged.map(|body| body["addresses"].clone()),
+            Some(json!(many[1..64])),
+            "a worker's is put again with only the addresses judged and not taken"
+        );
+        assert_eq!(kept_again("o1", &body, Some(&["O1".to_owned()])), None);
     }
 
     #[tokio::test]
