@@ -2284,7 +2284,7 @@ async fn linking(
             }
             // A machine that turns this one away answered, so it isn't
             // stopped, and its refusal is said as any other's is.
-            answered(&*dial, &store);
+            said_otherwise(&*dial, &store);
             tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
             wait = REDIAL_FIRST;
             continue;
@@ -2301,7 +2301,7 @@ async fn linking(
             }
             // Its way in said something other than stopped this time, so
             // nothing says it is stopped now.
-            Heeded::Redials => answered(dial.as_ref(), &store),
+            Heeded::Redials => said_otherwise(dial.as_ref(), &store),
         }
         match ended {
             Ok(link::Ending::HandedOver) if kept() => said!(
@@ -2679,7 +2679,7 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
 
 /// Marks the machine `dial` reaches, where a link has named it, as no
 /// longer stopped, since its way in said otherwise.
-fn answered(dial: &impl Dial, store: &impl Store) {
+fn said_otherwise(dial: &impl Dial, store: &impl Store) {
     if let Some(machine) = dial.machine() {
         store::no_longer_stopped(store, &machine);
     }
