@@ -90,8 +90,11 @@ fn said(mut lines: String, offer: &Offer) -> String {
 
 /// Why a command that asks to complete can't as it's declared, where
 /// its leaf would never print or its words would be read another way: a
-/// bug of the command's own, said at every run, so its own tests meet it
-/// before it's installed. None where it can, or never asked to.
+/// bug of the command's own, said whatever line is read with this help.
+/// Its own tests meet it, and where a build runs none, the build that
+/// writes its completion does, running the leaf, so a machine's build
+/// fails before the command is installed. None where it can, or never
+/// asked to.
 pub(crate) fn misdeclared(root: &Help) -> Option<Failure> {
     let why = unanswerable(root)?;
     let what = format!("{} can't complete as its help asks", root.name);
@@ -128,19 +131,16 @@ fn unanswerable(root: &Help) -> Option<String> {
         ));
     }
     // Once it has the leaf its words are walked, and the walk refuses a
-    // word no subcommand answers to, a listed one included.
-    let declared = |word: &str| {
-        let answers =
-            |sub: &Help| sub.name == word || sub.aliases.iter().any(|alias| alias == word);
-        word == "help" || root.subs.iter().any(answers)
-    };
-    let mut listed = root
-        .commands
-        .iter()
-        .filter_map(|entry| entry.name.split_whitespace().next());
-    if let Some(word) = listed.find(|word| !declared(word)) {
+    // word no subcommand answers to, a listed one included. `help` is
+    // the kit's own word, before any other.
+    if let Some((level, word)) = lists_undeclared(root, &["help"]) {
+        let level = if std::ptr::eq(level, root) {
+            "it"
+        } else {
+            level.name.as_str()
+        };
         return Some(format!(
-            "it lists {word} and declares no subcommand for it, so the kit would refuse it"
+            "{level} lists {word} and declares no subcommand for it, so the kit would refuse it"
         ));
     }
     if root.subs.len() == 1 {
@@ -150,6 +150,30 @@ fn unanswerable(root: &Help) -> Option<String> {
         );
     }
     None
+}
+
+/// The first level the kit walks, from `level` down, that lists a word
+/// by a line of its own and declares no subcommand for it, with the
+/// word: Tab would offer it there and the walk refuse it. `own` are the
+/// words the kit answers itself at that level. A level that declares no
+/// subcommand reads the words it lists its own way, and one that hands
+/// its words on is another program's to read, so neither is held to it.
+fn lists_undeclared<'a>(level: &'a Help, own: &[&str]) -> Option<(&'a Help, &'a str)> {
+    if level.subs.is_empty() || level.hands_on.is_some() {
+        return None;
+    }
+    let declared = |word: &str| {
+        let answers =
+            |sub: &Help| sub.name == word || sub.aliases.iter().any(|alias| alias == word);
+        own.contains(&word) || level.subs.iter().any(answers)
+    };
+    level
+        .commands
+        .iter()
+        .filter_map(|entry| entry.name.split_whitespace().next())
+        .find(|word| !declared(word))
+        .map(|word| (level, word))
+        .or_else(|| level.subs.iter().find_map(|sub| lists_undeclared(sub, &[])))
 }
 
 /// The first level under the command's own that asks to complete, by
@@ -797,6 +821,18 @@ mod tests {
                 plain().command("go", "Go").completes(),
                 "it lists go and declares no subcommand for it, so the kit would refuse it",
             ),
+            // The same a level down, where the walk refuses it as well.
+            (
+                plain()
+                    .subcommand(
+                        Help::new("rows", "Rows")
+                            .group()
+                            .command("go", "Go")
+                            .subcommand(Help::new("list", "List")),
+                    )
+                    .completes(),
+                "rows lists go and declares no subcommand for it, so the kit would refuse it",
+            ),
             (
                 plain().completes(),
                 "it holds no command to complete, and one that is its own leaf gains no word",
@@ -829,6 +865,25 @@ mod tests {
                 assert_eq!(ending.stdout, "", "{why}: {line} answered all the same");
             }
         }
+    }
+
+    #[test]
+    fn a_level_that_reads_its_listed_words_itself_still_completes() {
+        // A level that declares no subcommand reads the words it lists
+        // its own way, and one handed on is another program's to read,
+        // so neither's list is held to what the kit would walk.
+        let only_lists = Help::new("rows", "Rows").command("go", "Go");
+        let handed = Help::new("other", "Another program's")
+            .command("go", "Go")
+            .subcommand(Help::new("list", "List"))
+            .hands_words_on(&[]);
+        let help = Help::new("thing", "A thing")
+            .subcommand(only_lists)
+            .subcommand(handed)
+            .completes();
+        let ending = ran_as(&help, "__complete -- rows ");
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert_eq!(ending.stdout, "go\tGo\n");
     }
 
     #[test]
