@@ -419,6 +419,7 @@ fn a_mistyped_word_near_help_ahead_of_a_secret_says_none_of_its_words_back() {
         "hepl mycelium secret ask REF REASON",
         "hepl secret ask REF REASON",
         "hlep mycelium secret ask REF REASON",
+        "hel mycelium secret ask REF REASON",
     ] {
         let ending = helped(line);
         assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
@@ -520,7 +521,12 @@ fn tabbed(typed: &str) -> Vec<String> {
         line,
         |_| panic!("Tab after {typed:?} started omni's body"),
     );
-    assert_eq!(ending.exit, Exit::Done, "Tab after {typed:?}: {}", ending.stderr);
+    assert_eq!(
+        ending.exit,
+        Exit::Done,
+        "Tab after {typed:?}: {}",
+        ending.stderr
+    );
     ending
         .stdout
         .lines()
