@@ -554,6 +554,10 @@ pub struct Exchange {
     /// The files of each quest found changed other than by a look, which
     /// the next look says.
     unsaid: BTreeMap<String, BTreeSet<String>>,
+    /// Each shared quest's ledger as this link's last look found it, so the
+    /// next says what another link, a take or a share moved since
+    /// ([`Self::moved_since_looked`]).
+    looked_at: BTreeMap<String, Arc<Ledger>>,
     /// The clones being made of those the other end holds.
     cloning: Cloning,
     /// The quests the other end last said it shares, and those ended there,
@@ -805,6 +809,7 @@ impl Exchange {
             findings: Vec::new(),
             pieces,
             unsaid: BTreeMap::new(),
+            looked_at: BTreeMap::new(),
             cloning: Cloning::default(),
             theirs: None,
             wanted: BTreeMap::new(),
@@ -1920,6 +1925,7 @@ impl Exchange {
             }
             let mut changed: BTreeSet<String> = scanned.into_iter().collect();
             changed.extend(self.unsaid.remove(&id).unwrap_or_default());
+            changed.extend(self.moved_since_looked(&id, &ledger));
             self.above_again |= changed.contains(README);
             let files = self.files_said(&ledger, (!anew).then_some(&changed), &carried);
             if !files.is_empty() || anew {
@@ -1965,6 +1971,39 @@ impl Exchange {
         Ok(says)
     }
 
+    /// The keys of quest `id`'s files whose state in `ledger` moved since
+    /// this link's last look and that the other end hasn't said it holds
+    /// so. A change one link's look finds is entered in the ledger every
+    /// link shares, so each other link's look finds the file as it was:
+    /// a quest shared with a laptop and a room reached only the first to
+    /// look (QEST-20261118-722ILC's scratch, 3 Dec).
+    fn moved_since_looked(&mut self, id: &str, ledger: &Arc<Ledger>) -> Vec<String> {
+        let Some(before) = self.looked_at.insert(id.to_owned(), Arc::clone(ledger)) else {
+            return Vec::new();
+        };
+        if Arc::ptr_eq(&before, ledger) {
+            return Vec::new();
+        }
+        let moved: BTreeMap<String, State> = ledger
+            .files
+            .iter()
+            .filter(|(key, entry)| {
+                before
+                    .files
+                    .get(*key)
+                    .is_none_or(|was| was.hash != entry.hash || was.version != entry.version)
+            })
+            .map(|(key, entry)| (key.clone(), entry.state()))
+            .collect();
+        let none = BTreeMap::new();
+        let held = ledger
+            .theirs
+            .get(&self.other)
+            .or_else(|| ledger.read.get(&self.other))
+            .unwrap_or(&none);
+        super::reached::lacking(&moved, held)
+    }
+
     /// The state of each file of `ledger` this link says: those whose keys
     /// `changed`, or every one where that is none, as for a quest said
     /// anew. A file this link no longer carries, such as a parent's
@@ -1995,6 +2034,7 @@ impl Exchange {
     fn stop(&mut self, ledgers: &Ledgers, id: &str, why: &str) -> io::Result<()> {
         ledgers.stop(id)?;
         self.unsaid.remove(id);
+        self.looked_at.remove(id);
         self.held_back.remove(id);
         self.refused.remove(id);
         self.refused_holds.remove(id);
@@ -4740,6 +4780,35 @@ mod tests {
         assert!(
             !ledger(&kestrel).theirs["skiff"].contains_key(&format!("record/{plan}")),
             "a file deleted drops out of what the other end holds"
+        );
+    }
+
+    #[test]
+    fn a_change_one_link_looked_at_first_reaches_every_link() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        kestrel.write("README.md", "# Shared\n");
+        share(&kestrel, QUEST);
+        let mut to_skiff = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        let mut to_tern = (kestrel.exchange(&tern), tern.exchange(&kestrel));
+        talk(&mut to_skiff.0, &mut to_skiff.1);
+        talk(&mut to_tern.0, &mut to_tern.1);
+        assert_eq!(tern.read("README.md").as_deref(), Some("# Shared\n"));
+
+        kestrel.write("README.md", "# Changed\n");
+        talk(&mut to_skiff.0, &mut to_skiff.1);
+        assert_eq!(skiff.read("README.md").as_deref(), Some("# Changed\n"));
+        talk(&mut to_tern.0, &mut to_tern.1);
+        assert_eq!(
+            tern.read("README.md").as_deref(),
+            Some("# Changed\n"),
+            "the link that looked second says the change the first entered as seen"
+        );
+        let says = to_skiff.0.look().expect("looks");
+        assert!(
+            says.iter().all(|say| !matches!(say, Say::Holds { .. })),
+            "and the first, whose far end holds it, says it no more: {says:?}"
         );
     }
 
