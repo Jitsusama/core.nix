@@ -250,14 +250,40 @@ impl Stray<'_> {
     /// only its help and refuses a machine's form. And not where it, or
     /// a level under it, hands its words on and a shared flag was taken
     /// out: said back after them, the flag would be the program's.
-    fn runs_whole(&self, meant: Option<&Help>) -> bool {
+    ///
+    /// `near` is listed with no help of its own where `meant` is none, so
+    /// there is no level to judge what follows by. The kit's own `help`
+    /// asks about the words after it, so they're judged as the line they
+    /// name; any other word reads them its own way, so they're said back
+    /// only where no level here keeps its words unsaid.
+    fn runs_whole(&self, meant: Option<&Help>, near: &str) -> bool {
         let after = &self.args[self.at + 1..];
-        let alone = meant.is_none_or(|meant| {
-            let bare = meant.is_group() && !unwalked(self.root, after).0;
-            let handed = hands_any_on(meant) && !self.formed.is_empty();
-            !meant.keeps_any_unsaid() && !bare && !handed
-        });
+        let alone = match meant {
+            Some(meant) => {
+                let bare = meant.is_group() && !unwalked(self.root, after).0;
+                let handed = hands_any_on(meant) && !self.formed.is_empty();
+                !meant.keeps_any_unsaid() && !bare && !handed
+            }
+            None if near == "help" && std::ptr::eq(self.here, self.root) => {
+                self.asked_help_says_all(after)
+            }
+            None => !self.here.keeps_any_unsaid(),
+        };
         alone && !names_unsaid_option(self.root, self.args)
+    }
+
+    /// Whether the line `help` asks about, `after`, may be said back: it
+    /// walks, no level on its way keeps its words unsaid, nor any under
+    /// the one it reaches, and it hands none on past a shared flag. A
+    /// line that doesn't walk can't be judged, so it isn't.
+    fn asked_help_says_all(&self, after: &[String]) -> bool {
+        let Ok(walked) = walk_formed(self.root, after, &[], Cuts::Read) else {
+            return false;
+        };
+        let marked = walked.chain.iter().any(|level| !level.says_words);
+        let deepest = walked.chain.last().copied().unwrap_or(self.root);
+        let handed = hands_any_on(deepest) && !self.formed.is_empty();
+        !marked && !deepest.keeps_any_unsaid() && !handed
     }
 
     /// The line to try with `meant` in the word's place. A line put right
@@ -330,7 +356,7 @@ fn no_command(stray: &Stray<'_>, typed: &[String]) -> Failure {
         // What was typed around the word was meant for the level the
         // nearest names, so that level decides whether it's said back.
         let meant = stray.here.subs.iter().find(|sub| sub.name == near);
-        let whole = stray.runs_whole(meant);
+        let whole = stray.runs_whole(meant, near);
         return failure
             .because(format!("did you mean {near}?"))
             .try_this(stray.put_right(typed, &[near], whole));
@@ -391,7 +417,7 @@ fn cut_short(stray: &Stray<'_>, begun: &[&str], typed: &[String], unsaid: bool) 
         format!("{word} is short for {whole}")
     };
     let meant = stray.here.subs.iter().find(|sub| sub.name == *whole);
-    let spelt = (!unsaid && stray.runs_whole(meant))
+    let spelt = (!unsaid && stray.runs_whole(meant, whole))
         .then(|| spelt_whole(stray))
         .flatten();
     Failure::new(Exit::Usage, what)
@@ -1095,6 +1121,42 @@ mod tests {
             (failure.what.as_str(), failure.then.as_deref()),
             ("no asks command called vualt", Some("asks vault --help")),
             "a word mistyped above a marked level had what followed it said back"
+        );
+    }
+
+    #[test]
+    fn a_word_near_one_listed_without_help_says_back_only_what_may_be_said() {
+        // `help` and `status` are listed with no help of their own, so no
+        // level says whether what follows them may be said back.
+        let help = Help::new("asks", "asks for secrets")
+            .command("help", "the help of any command")
+            .command("status", "how it stands")
+            .subcommand(
+                Help::new("vault", "one vault's")
+                    .subcommand(Help::new("show", "shows one").argument("<item>", "the item"))
+                    .words_unsaid(),
+            )
+            .subcommand(Help::new("list", "every vault"));
+        for line in [
+            "hepl vault show Hidden",
+            "statsu Hidden",
+            "hepl vault shwo Hidden",
+            "hel vault show Hidden",
+        ] {
+            let failure = walk(&help, &words(line)).expect_err("no such command");
+            let said = format!("{failure:?}");
+            assert!(
+                !said.contains("Hidden"),
+                "{line}'s refusal said back a word a marked level may hold: {said}"
+            );
+        }
+        // `help` asks about the line after it, so where that line says
+        // all it holds, the line put right is whole.
+        let failure = walk(&help, &words("hepl list")).expect_err("no such command");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("asks help list"),
+            "a help asked of a level that says its words wasn't put right whole"
         );
     }
 
