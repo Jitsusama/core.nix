@@ -586,14 +586,16 @@ struct Read {
     unread: usize,
     orchestrators: Orchestrators,
     /// Why the reading wasn't kept, where it wasn't: the next then opens
-    /// again what this did, and, should the role move by then, can't tell
-    /// in which hour since the last kept one it moved. It holds the one
-    /// before to the role until `NEXT_HOUR_MS` after the last kept hour
-    /// ran, and the one after from `NEXT_HOUR_MS` before the hour that
-    /// keeps the move, so a None either said outside that closes nothing
-    /// and is asked again, and one said where the two meet counts for
-    /// either. A move undone before an hour is kept isn't seen at all, so
-    /// the one kept holds the role throughout and its Nones close.
+    /// again what this did, and, should the role have moved now or since,
+    /// can't tell in which hour since the last kept one it moved. It holds
+    /// the one before to the role until `NEXT_HOUR_MS` after the last kept
+    /// hour ran, or its own hour if sooner, and starts a new one from
+    /// `NEXT_HOUR_MS` before its own hour, or the last kept one if later,
+    /// where a returning one's time away ends. A None either said outside
+    /// that closes nothing and is asked again, and one said where the two
+    /// meet counts for either. A move undone before an hour is kept isn't
+    /// seen by the hour that keeps, so the one kept holds the role
+    /// throughout and its Nones close.
     unkept: Option<String>,
 }
 
@@ -697,13 +699,14 @@ fn read(
             );
             unkept = Some(format!(
                 "not kept, so until it is the next reading opens this one's messages \
-                 again, and should the role move by then, a past orchestrator's None counts \
-                 only until an hour and five minutes after the last kept hour ran, and the \
-                 next one's only from an hour and five minutes before the hour that keeps \
-                 the move: one said outside those closes nothing and is asked again, one \
-                 said where they meet counts for either, and a move undone before an hour \
-                 is kept isn't seen, so the one kept holds the role throughout and its Nones \
-                 close: {error}"
+                 again. Should the role have moved, now or since, that reading holds a past \
+                 orchestrator to it only until an hour and five minutes after the last kept \
+                 hour ran, or its own hour if sooner, and a new one from an hour and five \
+                 minutes before its own hour, or the last kept one if later, where a \
+                 returning one's time away ends too. A None said outside those closes \
+                 nothing and is asked again, and one said where they meet counts for either. \
+                 A move undone before an hour is kept isn't seen by the hour that keeps, so \
+                 the orchestrator kept holds the role throughout and its Nones close: {error}"
             ));
         }
     }
