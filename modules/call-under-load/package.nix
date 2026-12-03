@@ -2,11 +2,13 @@
 # with the call's page in share/ and on its path what a run starts:
 # Weston for the near end's display, a-call-is-on for Joel's calls,
 # journalctl for the launcher's openings and Chromium for the call, and
-# for the camera's check before a meeting notify-send and v4l2-ctl, by a
-# link named camera-check. The kernel names a process by the path it was
-# started by, and the desktop names a camera's reader by that name, so a
-# camera lit before a meeting says the check lit it rather than a tool Joel
-# never ran. Not Google Chrome: a managed machine's Chrome enrols every
+# for the camera's check before a meeting notify-send, pw-dump, and
+# gst-launch-1.0 with PipeWire's source, which reads a loopback as Tuple
+# does, by a link named camera-check, and v4l2-ctl, which asks any other
+# camera, by one named camera-ask. The kernel names a process by the path
+# it was started by, and the desktop names a camera's reader by that name,
+# PipeWire's readers included, so a camera lit before a meeting says the
+# check lit it rather than a tool Joel never ran. Not Google Chrome: a managed machine's Chrome enrols every
 # fresh profile with its owner's management, and Chromium reads none of
 # Chrome's policies. It takes its shape from the terminal kit
 # (../terminal-kit), so the source is cut from the folder holding both, and
@@ -15,8 +17,10 @@
   lib,
   callPackage,
   chromium,
+  gst_all_1,
   libnotify,
   makeWrapper,
+  pipewire,
   rustPlatform,
   systemd,
   v4l-utils,
@@ -45,7 +49,8 @@ rustPlatform.buildRustPackage rec {
   postInstall = ''
     install -Dm644 page.html $out/share/call-under-load/page.html
     mkdir -p $out/libexec/call-under-load
-    ln -s ${v4l-utils}/bin/v4l2-ctl $out/libexec/call-under-load/camera-check
+    ln -s ${gst_all_1.gstreamer.bin}/bin/gst-launch-1.0 $out/libexec/call-under-load/camera-check
+    ln -s ${v4l-utils}/bin/v4l2-ctl $out/libexec/call-under-load/camera-ask
     wrapProgram $out/bin/call-under-load \
       --prefix PATH : $out/libexec/call-under-load \
       --prefix PATH : ${
@@ -53,8 +58,15 @@ rustPlatform.buildRustPackage rec {
           calls
           chromium
           libnotify
+          pipewire
           systemd
           weston
+        ]
+      } \
+      --prefix GST_PLUGIN_PATH : ${
+        lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" [
+          gst_all_1.gstreamer.out
+          pipewire
         ]
       }
   '';

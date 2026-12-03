@@ -8,9 +8,12 @@
 //! meeting wasn't checked yet, it takes the camera his programs take:
 //! one plugged in that he can open, as Joel chose for the camera program,
 //! and otherwise the machine's own. Only a loopback, which hands its frames
-//! to every reader at once, is read: for five frames, each sent to
-//! /dev/null, so nothing it sees is kept, and given two minutes, since the
-//! built-in's first frame can take 40 s under memory pressure. Any other
+//! to every reader at once, is read, through PipeWire as Tuple reads it:
+//! for five frames past its splash, each dropped, so nothing it sees is
+//! kept, and given two minutes, since the built-in's first frame can take
+//! 40 s under memory pressure. Read directly, a camera can give frames that
+//! PipeWire still refuses a reader, as it refused Tuple at 10:01 on 3 Dec
+//! when Chromium had left the loopback's rate unreduced. Any other
 //! camera is only asked what it sends and never read, since a USB camera
 //! gives its frames to one program at a time and Meet must always get it.
 //! Frames arriving is what's checked, not what's in them. When the camera
@@ -51,8 +54,9 @@ pub const WAIT: Duration = Duration::from_secs(120);
 const ANSWER: Duration = Duration::from_secs(10);
 /// How many frames make a picture: more than one, so a camera that sends a
 /// frame and stalls isn't taken for one that works.
-const FRAMES: &str = "5";
-/// How many frames are passed over first: a relay hands its splash to the
+const FRAMES: u32 = 5;
+/// How many frames may be the splash, so the read asks for them and five
+/// more: a relay hands its splash to the
 /// loopback until it hears a reader, then stops it before the camera's
 /// setup, so only the first frames may be the splash. Three seconds of
 /// them at 30 a second gives a loaded relay time to hear the reader,
@@ -60,7 +64,10 @@ const FRAMES: &str = "5";
 /// a frame a second after it to give the rest inside the wait. A longer
 /// skip trades a missed splash for a slow camera told falsely, and which
 /// is likelier waits on the relay and camera measured under load.
-const SPLASH: &str = "90";
+const SPLASH: u32 = 90;
+/// What Tuple asked PipeWire for when it was refused: its formats, any
+/// size, 1 to 30 fps.
+const TUPLES_ASK: &str = "video/x-raw,format={I420,NV12,YUY2},framerate=[1/1,30/1]";
 /// How long systemd has to say which run the relay is on, each side of
 /// the read: one ask may take all of it, as an answer slowed by load
 /// needs, and one that fails at once is asked again a second later
@@ -87,8 +94,12 @@ pub enum Fault {
     /// whether the relay started again while they did, so they may be its
     /// placeholder. It says nothing sure of the camera.
     Unsure,
-    /// The machine's camera, or the file naming it, isn't there.
+    /// The machine's camera, or the file naming it, isn't there, or
+    /// PipeWire doesn't offer it to a reader.
     Missing,
+    /// PipeWire couldn't be asked, as under the heaviest load, which camera
+    /// it offers the loopback as. It says nothing of the camera.
+    Unlisted,
     /// The machine slept or stalled, so the read was cut short or never
     /// begun rather than run into the quarter hour before a meeting. It
     /// says nothing of the camera.
@@ -132,13 +143,15 @@ pub fn settled(gave: Result<(), Fault>, start: u64, now: u64) -> Outcome {
         Err(
             fault @ (Fault::Restarted
             | Fault::Unsure
+            | Fault::Unlisted
             | Fault::Missing
             | Fault::Ended(_)
             | Fault::Paused),
         ) if !last_chance(start, now) => Outcome::Again(fault),
-        // A pause, or frames a stalled systemd couldn't vouch for, say
-        // nothing of the camera, so neither is ever told as dead.
-        Err(fault @ (Fault::Paused | Fault::Unsure)) => Outcome::Late(fault),
+        // A pause, frames a stalled systemd couldn't vouch for, or a
+        // PipeWire that couldn't be asked, say nothing of the camera, so
+        // none is ever told as dead.
+        Err(fault @ (Fault::Paused | Fault::Unsure | Fault::Unlisted)) => Outcome::Late(fault),
         Err(fault) => Outcome::Tell(fault),
     }
 }
@@ -153,6 +166,7 @@ impl std::fmt::Display for Fault {
                 "frames came, but systemd couldn't say whether its relay started again meanwhile",
             ),
             Fault::Missing => f.write_str("it isn't there"),
+            Fault::Unlisted => f.write_str("PipeWire couldn't be asked which camera it is"),
             Fault::Paused => f.write_str("the machine slept or stalled, so it wasn't read in time"),
         }
     }
@@ -191,6 +205,8 @@ fn answered(program: &str, args: &[String], budget: Duration, pause: Duration) -
 
 /// What `program` printed, trimmed, once it exits 0 inside `deadline`, or
 /// nothing when it couldn't run, failed, or was killed at the deadline.
+/// It's read as it's said, since PipeWire's graph is more than a pipe
+/// holds, and a program left to fill one would never end.
 fn said(program: &str, args: &[String], deadline: Duration) -> Option<String> {
     let mut child = Command::new(program)
         .args(args)
@@ -199,6 +215,11 @@ fn said(program: &str, args: &[String], deadline: Duration) -> Option<String> {
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
+    let mut out = child.stdout.take()?;
+    let heard = thread::spawn(move || {
+        let mut text = String::new();
+        out.read_to_string(&mut text).map(|_| text)
+    });
     let until = Instant::now() + deadline;
     loop {
         match child.try_wait() {
@@ -212,9 +233,24 @@ fn said(program: &str, args: &[String], deadline: Duration) -> Option<String> {
             Ok(Some(_)) | Err(_) => return None,
         }
     }
-    let mut out = String::new();
-    child.stdout.take()?.read_to_string(&mut out).ok()?;
-    Some(out.trim().to_owned())
+    let text = heard.join().ok()?.ok()?;
+    Some(text.trim().to_owned())
+}
+
+/// The serial PipeWire offers `camera` to readers by, from `pw-dump`'s
+/// `dump`: the video source its V4L2 node is, as Tuple and Meet choose it.
+pub fn serial(dump: &str, camera: &Path) -> Option<u64> {
+    let objects: Vec<serde_json::Value> = serde_json::from_str(dump).ok()?;
+    objects.iter().find_map(|object| {
+        let props = object.pointer("/info/props")?;
+        let source = props.get("media.class")?.as_str()? == "Video/Source";
+        let node = props.get("api.v4l2.path")?.as_str()?;
+        if source && Path::new(node) == camera {
+            props.get("object.serial")?.as_u64()
+        } else {
+            None
+        }
+    })
 }
 
 /// What a read came to, given the relay's run before and after it: frames
@@ -382,35 +418,38 @@ pub fn loopback(root: &Path, camera: &Path) -> bool {
         .is_ok_and(|class| class.starts_with("sys/devices/virtual"))
 }
 
-/// The program the camera is asked through: `v4l2-ctl`, by a link the
-/// package names for what it does (package.nix). The desktop names a
-/// camera's reader by its program's name, and a camera lit up by a
-/// program called `v4l2-ctl` doesn't say why it came on, so this one says
-/// it's a check.
+/// The programs the camera is read and asked through, `gst-launch-1.0`
+/// and `v4l2-ctl`, by links the package names for what they do
+/// (package.nix). The desktop names a camera's reader by its program's
+/// name, PipeWire's included, and a camera lit up by a program called
+/// `gst-launch-1.0` doesn't say why it came on, so the reader says it's a
+/// check.
 const READER: &str = "camera-check";
+const ASKER: &str = "camera-ask";
 
-/// What `READER` is asked of `camera`: a loopback's five frames past its
-/// splash, each to /dev/null, and any other camera only what it sends.
-pub fn asked(camera: &Path, read: bool) -> Vec<String> {
+/// What `READER` is asked of PipeWire's camera `node`: its splash and five
+/// frames more, as Tuple asks, each dropped.
+pub fn through_pipewire(node: u64) -> Vec<String> {
+    [
+        "-q".to_owned(),
+        "pipewiresrc".to_owned(),
+        format!("target-object={node}"),
+        "!".to_owned(),
+        TUPLES_ASK.to_owned(),
+        "!".to_owned(),
+        "fakesink".to_owned(),
+        format!("num-buffers={}", SPLASH + FRAMES),
+    ]
+    .into()
+}
+
+/// What `ASKER` is asked of a camera that isn't a loopback: only what it
+/// sends.
+pub fn asked(camera: &Path) -> Vec<String> {
     let device = camera.to_string_lossy().into_owned();
-    let words: &[&str] = if read {
-        &[
-            "--stream-mmap",
-            "--stream-skip",
-            SPLASH,
-            "--stream-count",
-            FRAMES,
-            "--stream-to",
-            "/dev/null",
-        ]
-    } else {
-        &["--get-fmt-video"]
-    };
-    ["--device", device.as_str()]
-        .iter()
-        .chain(words)
-        .map(|&word| word.to_owned())
-        .collect()
+    ["--device", device.as_str(), "--get-fmt-video"]
+        .map(str::to_owned)
+        .into()
 }
 
 /// The longest a meeting's title is told, so a long one never pushes out
@@ -442,6 +481,7 @@ pub fn told(meeting: &Meeting, now: u64, read: bool, fault: &Fault) -> (String, 
         (true, Fault::Restarted) => "The camera gave no picture and had to start again",
         (true, Fault::Unsure) => "The camera's picture couldn't be told from its placeholder",
         (_, Fault::Missing) => "The camera isn't there",
+        (true, Fault::Unlisted) => "The camera couldn't be found in time",
         (true, Fault::Paused) => "The camera couldn't be read in time",
         (false, _) => "The camera didn't answer",
     };
@@ -525,16 +565,18 @@ fn within_until(
 /// milliseconds `read_by` gives, isn't begun.
 pub fn gives(camera: &Path, read: bool, by: u64) -> Result<(), Fault> {
     if !read {
-        return within(READER, &asked(camera, false), ANSWER);
+        return within(ASKER, &asked(camera), ANSWER);
     }
     let before = relay_run();
+    let dump = answered("pw-dump", &[], SHOWN, PAUSE).ok_or(Fault::Unlisted)?;
+    let node = serial(&dump, camera).ok_or(Fault::Missing)?;
     // Judged last before the read, since the asks before it can be slow
     // and a suspend among them would light the camera near the meeting.
     if !in_time(epoch_ms(), by) {
         return Err(Fault::Paused);
     }
     let cut = SystemTime::UNIX_EPOCH.checked_add(Duration::from_millis(by));
-    let gave = within_until(READER, &asked(camera, true), WAIT, cut);
+    let gave = within_until(READER, &through_pipewire(node), WAIT, cut);
     // A camera silent the whole wait is told whichever run it was on, so
     // the relay isn't asked again and the notice isn't held up.
     if gave == Err(Fault::Silent) {
@@ -831,17 +873,61 @@ mod tests {
         assert!(virtual_one, "a loopback wasn't read");
         assert!(!usb_one, "a camera with hardware behind it was read");
         assert!(!gone, "a camera that isn't there was read");
-        let read = asked(Path::new("/dev/video32"), true);
         assert_eq!(
-            read.join(" "),
-            "--device /dev/video32 --stream-mmap --stream-skip 90 --stream-count 5 \
-             --stream-to /dev/null",
-            "a loopback's frames weren't all sent to /dev/null"
+            through_pipewire(84).join(" "),
+            "-q pipewiresrc target-object=84 ! \
+             video/x-raw,format={I420,NV12,YUY2},framerate=[1/1,30/1] ! fakesink num-buffers=95",
+            "a loopback wasn't read through PipeWire as Tuple asks, its frames dropped"
         );
         assert_eq!(
-            asked(Path::new("/dev/video0"), false),
+            asked(Path::new("/dev/video0")),
             ["--device", "/dev/video0", "--get-fmt-video"],
             "a camera other than a loopback wasn't only asked what it sends"
+        );
+    }
+
+    #[test]
+    fn a_loopback_is_read_as_the_video_source_pipewire_offers_it_as() {
+        // As pw-dump has it: the loopback's source, a USB camera's, and a
+        // node of another class on the same device.
+        let dump = r#"[
+            {"id": 1, "type": "PipeWire:Interface:Core"},
+            {"id": 60, "info": {"props": {"media.class": "Video/Source",
+                "api.v4l2.path": "/dev/video34", "object.serial": 223152}}},
+            {"id": 61, "info": {"props": {"media.class": "Video/Sink",
+                "api.v4l2.path": "/dev/video33", "object.serial": 90}}},
+            {"id": 62, "info": {"props": {"media.class": "Video/Source",
+                "api.v4l2.path": "/dev/video33", "object.serial": 84}}}
+        ]"#;
+        assert_eq!(
+            serial(dump, Path::new("/dev/video33")),
+            Some(84),
+            "the loopback wasn't found as the source PipeWire offers"
+        );
+        assert_eq!(
+            serial(dump, Path::new("/dev/video9")),
+            None,
+            "a camera PipeWire doesn't offer was found"
+        );
+        assert_eq!(
+            serial("not a graph", Path::new("/dev/video33")),
+            None,
+            "a graph that couldn't be read gave a camera"
+        );
+    }
+
+    #[test]
+    fn a_pipewire_that_couldnt_be_asked_is_read_again_and_never_told() {
+        let start = 20 * MIN_MS;
+        assert_eq!(
+            settled(Err(Fault::Unlisted), start, 0),
+            Outcome::Again(Fault::Unlisted),
+            "a PipeWire that couldn't be asked with minutes to spare wasn't asked again"
+        );
+        assert_eq!(
+            settled(Err(Fault::Unlisted), start, start - SOONEST_MS),
+            Outcome::Late(Fault::Unlisted),
+            "a PipeWire that couldn't be asked at the last chance was told as the camera's fault"
         );
     }
 

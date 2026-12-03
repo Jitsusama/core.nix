@@ -7,8 +7,11 @@
 # What has to hold shows only with the loopback's driver, a writer filling it
 # and an account's PipeWire reading it: the interval reads 1/30 however it was
 # asked for, and a PipeWire reader asking for 1 to 30 fps gets frames after a
-# program asked for 30 fps as Chromium does. v4l2-ctl stands in for Chromium,
-# asking as 1000/30000, and a test pattern for the camera.
+# program asked for 30 fps as Chromium does. loopback-rate-ask.py stands in for
+# Chromium, asking as 10000/300000 and as v4l2-ctl's 1000/30000, and reads the
+# interval back by VIDIOC_G_PARM, as PipeWire does; a test pattern stands in
+# for the camera. And since a switch leaves the old driver loaded, the module's
+# check says nothing of its own build and warns of the kernel's unpatched one.
 # The tests are loopback-rate-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
 { self, pkgs }:
@@ -26,6 +29,9 @@ let
     builtins.toJSON {
       inherit device plugins;
       gst_launch = gstLaunch;
+      ask = "${pkgs.python3.interpreter} ${./loopback-rate-ask.py}";
+      # Another build of the driver than the one loaded: the kernel's own.
+      another = "${pkgs.linuxPackages.v4l2loopback}";
     }
   );
 in
@@ -43,9 +49,12 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         ../../../modules/pipewire/nixos.nix
       ];
       # The loopback's driver, which the module adds only for a camera it
-      # names holders for, and none made at its load, as the module has it.
-      boot.extraModulePackages = [ config.jitsusama.v4l2loopback.package ];
-      boot.extraModprobeConfig = "options v4l2loopback devices=0";
+      # names holders for, with the check that the build loaded is its own.
+      jitsusama.v4l2loopback.holders.camera = {
+        inherit device;
+        unit = "camera.service";
+        ignoreUnits = [ "camera.service" ];
+      };
       # A camera's relay, as the shared cameras' services run theirs, writing
       # a test pattern at 30 fps, so readers see a capture device; left
       # stopped until the tests start it.
