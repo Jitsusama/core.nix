@@ -214,6 +214,12 @@ ShellRoot {
             Sessions.asks(find("OUTRCH"))
                 && !Sessions.wanting.some(session => session.address === "OUTRCH"),
             JSON.stringify(Sessions.wanting.map(session => session.address)));
+        // One elsewhere with no way in is his to act on where the daemon serves its answers,
+        // as it does OTHER2's, whatever the address's case, and not where it serves none.
+        const noWayIn = address => ({ address: address, here: false, attach: null });
+        expect("a want elsewhere whose answers are served is one Joel can act on",
+            Sessions.reachable(noWayIn("other2")) && !Sessions.reachable(noWayIn("LIVE01")),
+            JSON.stringify([Sessions.wants.OTHER2, Sessions.wants.LIVE01]));
         expect("Put It Off can name the ask the daemon knows, whatever the address's case",
             Sessions.wantKnown("nowin6") === "NOWIN6 question@now"
                 && Sessions.wantKnown("NOBODY") === "",
@@ -3417,11 +3423,13 @@ ShellRoot {
             { key: "want:agents:LIVE01", kind: "want", address: "LIVE01",
                 since: new Date().toISOString(), rings: true, known: "LIVE01 question-1" },
             { key: "want:agents:OTHER2", kind: "want", address: "OTHER2",
-                since: new Date().toISOString(), rings: false, known: "OTHER2 blocked" },
-            // And one out of reach asking a yes with no answers to give here, which would
-            // ring were there a way to act on it (Waiting.js's reachable).
+                since: new Date().toISOString(), rings: false, known: "OTHER2 blocked",
+                answers: { offers: [{ label: "Try Again" }] } },
+            // And one out of reach asking a yes, its answers served, which would ring were
+            // there a way to act on it (Waiting.js's reachable).
             { key: "want:agents:OUTRCH", kind: "want", address: "OUTRCH",
-                since: new Date().toISOString(), rings: true, known: "OUTRCH approval-1" },
+                since: new Date().toISOString(), rings: true, known: "OUTRCH approval-1",
+                answers: { offers: [{ label: "Yes" }] } },
             // And one Joel put off, which rings for nothing until its hour's
             // over.
             { key: "want:agents:NOWIN6", kind: "want", address: "NOWIN6",

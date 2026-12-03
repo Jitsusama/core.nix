@@ -28,11 +28,14 @@ function placed(key, session) {
     // words to view it, since one asleep in pi's host wakes only as it's
     // viewed. One parked on another machine says so, as one running there
     // does, so Wake never reopens it here (Sessions' reopensUnwoken).
+    // One parked on a machine out of reach has no words that reach it, as one running there.
+    const out = String(session.state ?? "").toLowerCase() === "unreachable";
     if (session.standing === "parked") {
+        const there = session.here === false;
         return { into: "resting", entry: Object.assign({
             file: id, presence, window: session.window ?? null, held: session.held ?? null,
-            attach: session.attach ?? null
-        }, session.here === false ? { machine: String(session.machine), here: false } : {}) };
+            attach: there && out ? null : session.attach ?? null
+        }, there ? { machine: String(session.machine), here: false, reachable: !out } : {}) };
     }
     if (session.standing === "closed") {
         return { into: "ending", entry: { file: id, presence, window: null, held: null, changed } };
@@ -48,7 +51,6 @@ function placed(key, session) {
         return { into: "live", entry: { file: id, presence, window, held: session.held ?? null,
             attach: session.attach ?? null } };
     }
-    const out = String(session.state ?? "").toLowerCase() === "unreachable";
     return { into: "live", entry: {
         file: id, presence, window, held: null,
         machine: String(session.machine), here: false,

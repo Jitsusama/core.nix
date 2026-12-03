@@ -322,6 +322,10 @@ QtObject {
             [far, { here: false, attach: [] }, { here: false }, { here: false, attach: "" }]
                 .map(session => Waiting.reachable(session, null)),
             [false, false, false, false]);
+        expect("one whose machine is out of reach he can't act on, whatever it holds",
+            Waiting.reachable({ here: false, reachable: false, attach: "mycelium attach r",
+                window: { id: 4 }, kitty: { window: "3" } }, { offers: [{ label: "Yes" }] }),
+            false);
 
         // Sessions asking at once are in one order however they're listed,
         // by address: those elsewhere are listed last-changed first, so a
