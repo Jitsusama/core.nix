@@ -11,6 +11,7 @@
 //   typed or a window's title. ActsSaid.js says an act, a daemon's refusal and its error so.
 .pragma library
 .import "KeysSaid.js" as KeysSaid
+.import "Pacing.js" as Pacing
 
 const bar = 50;
 
@@ -198,6 +199,14 @@ function openingsPresented(openings, timed, ms, at = -1) {
     }
     const said = ms >= 0 && at >= 0 ? { presented: ms, presentedAt: at } : { presented: ms };
     return openings.slice(0, -1).concat([Object.assign({}, openings[openings.length - 1], said)]);
+}
+
+// What an opening's settling went on, as its line says it after the settling's time: the named
+// parts in brackets, slowest first (Pacing.openingParts), or nothing where none was named over a
+// millisecond, so an opening whose settling ran no named work reads as it always has.
+function settlingParts(parts) {
+    const named = Object.values(parts ?? {}).some(ms => Math.round(ms) >= 1);
+    return named ? ` (${Pacing.openingParts(parts)})` : "";
 }
 
 // When each key was pressed, its frame swapped and niri showed it, in CLOCK_MONOTONIC ms as
