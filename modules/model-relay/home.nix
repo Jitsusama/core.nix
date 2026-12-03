@@ -90,11 +90,15 @@ let
     (if cfg.codesBodies then "on" else "off")
     "--connections"
     (toString connections)
-    # While the machine sends near its line's limit, agents' requests are
-    # paced under a ceiling and the person's go first, so the agents don't
-    # crowd the rest of the house off the line.
+  ]
+  # While the machine sends near its line's limit, agents' requests are
+  # paced under a ceiling and the person's go first, so the agents don't
+  # crowd the rest of the house off the line.
+  ++ lib.optionals cfg.agentsYieldWhenFull [
     "--line"
     "card"
+  ]
+  ++ [
     "--drain-within"
     (toString drainsWithin)
     "--origin"
@@ -134,6 +138,21 @@ in
       switch's hand-over keeps what it was told while this setting stays as
       it was; a changed setting, a restart, or a start after it left idle
       begins as this says, and says which.
+    '';
+  };
+
+  options.jitsusama.model-relay.agentsYieldWhenFull = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether agents' requests yield to the machine's uplink while it's
+      full, read from the card the default route leaves by: past 9.5
+      Mbit/s going up, they're paced to 4 Mbit/s together, each held a
+      minute at most, and a request the person waits on goes at once. The
+      card counts everything it sends, the local network's traffic too,
+      and on a full-tunnel VPN the default route may be the tunnel's, so
+      set false on a machine whose card isn't its uplink, or whose uplink
+      is far faster than a house's, and nothing waits.
     '';
   };
 

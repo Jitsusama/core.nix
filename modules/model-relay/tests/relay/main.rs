@@ -2141,10 +2141,10 @@ async fn a_body_over_64_mib_goes_nowhere_another_origins_421_said_and_one_pi_lef
         &["--idle-exit", "4"],
     );
 
-    let mine = asked_too_much(&relay.socket, &host).await;
+    let (mine, mine_ended) = asked_too_much(&relay.socket, &host).await;
     let handed = handed_to(&origin, "/echo");
     // For another origin, it's the 421 that sends pi direct all the same.
-    let others = asked_too_much(&relay.socket, "example.com").await;
+    let (others, others_ended) = asked_too_much(&relay.socket, "example.com").await;
     // A body pi leaves is its cancel, though, not a 421 nobody hears.
     left_halfway(&relay.socket, "example.com").await;
     // And one for its own origin is its cancel all the same.
@@ -2157,7 +2157,7 @@ async fn a_body_over_64_mib_goes_nowhere_another_origins_421_said_and_one_pi_lef
     assert!(
         mine.as_deref()
             .is_some_and(|head| head.starts_with(b"HTTP/1.1 413")),
-        "a body too large was answered {:?}, the relay saying: {said}",
+        "a body too large was answered {:?}, {mine_ended}, the relay saying: {said}",
         mine.as_deref().map(String::from_utf8_lossy)
     );
     assert_eq!(handed, 0, "a body too large went on: {said}");
@@ -2165,7 +2165,8 @@ async fn a_body_over_64_mib_goes_nowhere_another_origins_421_said_and_one_pi_lef
         others
             .as_deref()
             .is_some_and(|head| head.starts_with(b"HTTP/1.1 421")),
-        "another origin's body too large was answered {:?}, the relay saying: {said}",
+        "another origin's body too large was answered {:?}, {others_ended}, the relay \
+         saying: {said}",
         others.as_deref().map(String::from_utf8_lossy)
     );
     assert!(left.is_some(), "the relay didn't leave once idle: {said}");
@@ -2202,34 +2203,71 @@ async fn left_halfway(socket: &Path, host: &str) {
 
 /// What the relay answers, its head alone, to a request for `/echo` at
 /// `host` with a body one byte over what it carries, or none when it says
-/// nothing in time, left for the caller to judge beside the relay's log.
-async fn asked_too_much(socket: &Path, host: &str) -> Option<Vec<u8>> {
+/// nothing in time, left for the caller to judge beside the relay's log,
+/// with how the read ended and how much of the body went, so an answer
+/// missing says whether the relay closed on pi, and when.
+async fn asked_too_much(socket: &Path, host: &str) -> (Option<Vec<u8>>, String) {
+    /// How much of the body goes at a time, so how far it got is known.
+    const PIECE: usize = 1024 * 1024;
     let stream = UnixStream::connect(socket)
         .await
         .expect("the socket answers");
     let (mut reading, mut writing) = stream.into_split();
     let length = BODY_AT_MOST + 1;
     let head = format!("POST /echo HTTP/1.1\r\nhost: {host}\r\ncontent-length: {length}\r\n\r\n");
-    // Written apart from the reading, with its failure let be, since the
-    // relay answers before it has read the rest and may close on it.
+    let written = Arc::new(AtomicUsize::new(0));
+    let tally = Arc::clone(&written);
+    // Written apart from the reading, with its failure kept for the
+    // caller's words, since the relay answers before it has read the rest
+    // and may close on it.
     let writer = tokio::spawn(async move {
-        let _ = writing.write_all(head.as_bytes()).await;
-        let _ = writing.write_all(&vec![b'x'; length]).await;
+        writing.write_all(head.as_bytes()).await?;
+        let piece = vec![b'x'; PIECE];
+        let mut left = length;
+        while left > 0 {
+            let goes = left.min(PIECE);
+            writing.write_all(&piece[..goes]).await?;
+            tally.fetch_add(goes, Ordering::SeqCst);
+            left -= goes;
+        }
+        Ok::<(), std::io::Error>(())
     });
 
     let mut answer = Vec::new();
+    let mut ended = String::from("with the head whole");
     let answered = tokio::time::timeout(LISTENS_WITHIN, async {
         let mut piece = [0; 1024];
         while !answer.windows(4).any(|end| end == b"\r\n\r\n") {
             match reading.read(&mut piece).await {
-                Ok(0) | Err(_) => break,
+                Ok(0) => {
+                    ended = String::from("on the relay closing");
+                    break;
+                }
+                Err(failed) => {
+                    ended = format!("on {failed}");
+                    break;
+                }
                 Ok(read) => answer.extend_from_slice(&piece[..read]),
             }
         }
     })
     .await;
-    writer.abort();
-    answered.ok().map(|()| answer)
+    if answered.is_err() {
+        ended = format!("unanswered in {LISTENS_WITHIN:?}");
+    }
+    let sent = written.load(Ordering::SeqCst);
+    let writing = if writer.is_finished() {
+        match writer.await {
+            Ok(Ok(())) => String::from("written whole"),
+            Ok(Err(failed)) => format!("stopped on {failed}"),
+            Err(gone) => format!("gone: {gone}"),
+        }
+    } else {
+        writer.abort();
+        String::from("still writing")
+    };
+    let how = format!("its read ended {ended}; {sent} of {length} body bytes went, {writing}");
+    (answered.ok().map(|()| answer), how)
 }
 
 /// What pi gets asking with a body in halves, the second sent a while
