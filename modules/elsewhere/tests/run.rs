@@ -183,14 +183,21 @@ impl Realm {
     /// elsewhere asked `words` in the job's folder, under `quest`, for a
     /// test to change what else it's started with.
     fn command(&self, words: &[&str], quest: Option<&str>) -> Command {
+        let mut command = self.starting(env!("CARGO_BIN_EXE_elsewhere"), quest);
+        command.args(words);
+        command
+    }
+
+    /// `program` in the job's folder, under `quest`, with what elsewhere
+    /// is started with, for a test that reaches elsewhere through it.
+    fn starting(&self, program: &str, quest: Option<&str>) -> Command {
         let path = format!(
             "{}:{}",
             self.root.join("bin").display(),
             std::env::var("PATH").unwrap_or_default()
         );
-        let mut command = Command::new(env!("CARGO_BIN_EXE_elsewhere"));
+        let mut command = Command::new(program);
         command
-            .args(words)
             .env("REALM", &self.root)
             .env("SCRATCHES", SCRATCHES)
             .env("HOME", self.root.join("home"))
@@ -735,6 +742,43 @@ fn a_job_placed_far_that_can_t_be_left_for_it_says_why_and_is_never_made_here() 
 }
 
 #[test]
+fn a_job_placed_far_from_a_folder_since_removed_is_refused_and_not_as_its_own_failure() {
+    let realm = Realm::new(true);
+    // Started in a folder removed under it, as a worktree cleaned up
+    // while its command waited is.
+    let output = realm
+        .starting("/bin/sh", Some(QUEST))
+        .args([
+            "-c",
+            "mkdir removed && cd removed && rmdir ../removed && exec \"$0\" \"$@\"",
+            env!("CARGO_BIN_EXE_elsewhere"),
+            "run",
+            "check",
+            "--",
+            "/bin/sh",
+            "-c",
+            "echo made",
+        ])
+        .output()
+        .unwrap();
+    let (out, err) = said(&output);
+    assert_eq!(
+        output.status.code(),
+        Some(77),
+        "a job placed far from a folder that's gone didn't end 77, and 1 is the job's own \
+         failure: {err}"
+    );
+    assert!(
+        out.trim().is_empty() && !err.contains("runs here"),
+        "a job placed far from a folder that's gone was made here: {out} {err}"
+    );
+    assert!(
+        err.contains("couldn't be sent to far") && err.contains("the folder it's in"),
+        "it didn't say the job's folder kept it from going: {err}"
+    );
+}
+
+#[test]
 fn a_job_placed_far_with_no_cache_to_leave_it_in_is_refused_and_never_made_here() {
     let realm = Realm::new(true);
     realm.tracked("Spec.tla", "spec\n");
@@ -922,6 +966,14 @@ fn a_job_its_kind_doesnt_allow_is_refused_before_anything_runs() {
         output.status.code(),
         Some(77),
         "a program not opted in wasn't refused"
+    );
+    // With no quest named a job is made here unasked, and still only a
+    // program its kind may start.
+    let output = realm.run_in(&["run", "check", "--", "rm", "-rf", "x"], None);
+    assert_eq!(
+        output.status.code(),
+        Some(77),
+        "a program not opted in wasn't refused with no quest named"
     );
     let output = realm.run(&["run", "nope", "--", "sh"]);
     let (_, err) = said(&output);
