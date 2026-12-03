@@ -223,8 +223,46 @@ impl Account {
 }
 
 impl Network {
+    /// The first key whose value its file can't keep, as it holds a line
+    /// break or another control character, a tab too, which only SSID's
+    /// quotes would keep. networkd ends a setting at a line break, and
+    /// nothing in SSID= escapes one, so a name heard over the air holding
+    /// one would write settings of its own into the file. A value ending
+    /// in a backslash would join the next line onto it, so only SSID's,
+    /// which `quoted` closes with a quote, may end in one.
+    pub fn unwritable(&self) -> Option<&'static str> {
+        let account = self.account.as_ref();
+        let path = |path: Option<&PathBuf>| path.map(|path| path.to_string_lossy().into_owned());
+        let values = [
+            ("SSID", Some(self.name.clone())),
+            ("Secret", path(self.secret.as_ref())),
+            ("Identity", account.map(|account| account.identity.clone())),
+            (
+                "AnonymousIdentity",
+                account.and_then(|account| account.anonymous_identity.clone()),
+            ),
+            (
+                "ServerDomain",
+                account.map(|account| account.server_domain.clone()),
+            ),
+            (
+                "Authority",
+                path(account.and_then(|account| account.authority.as_ref())),
+            ),
+        ];
+        values
+            .into_iter()
+            .find(|(key, value)| {
+                value.as_deref().is_some_and(|value| {
+                    value.chars().any(char::is_control)
+                        || (*key != "SSID" && value.trim_end().ends_with('\\'))
+                })
+            })
+            .map(|(key, _)| key)
+    }
+
     /// Writes the network into its file, leaving every other setting in it
-    /// as it was.
+    /// as it was. The store writes no network `unwritable` names a key of.
     pub fn write_into(&self, file: &mut Document) {
         file.set("Match", "SSID", &quoted(&self.name));
         file.set(SECTION, "Security", self.security.name());
@@ -447,6 +485,54 @@ mod tests {
             authority: Some(PathBuf::from("/etc/office/authority.pem")),
             inner: Inner::Mschapv2,
         }
+    }
+
+    #[test]
+    fn a_value_holding_a_line_break_or_other_control_character_is_unwritable() {
+        let forging = network("Lantern\n[Network]\nDNS=192.0.2.1");
+        let enterprise = |account| Network {
+            security: Security::Enterprise,
+            account: Some(account),
+            ..network("Office")
+        };
+
+        assert_eq!(forging.unwritable(), Some("SSID"));
+        assert_eq!(network("Lantern\r").unwritable(), Some("SSID"));
+        assert_eq!(network("Lantern\0").unwritable(), Some("SSID"));
+        assert_eq!(
+            enterprise(Account {
+                identity: "joel\nInner=pap".into(),
+                ..office()
+            })
+            .unwritable(),
+            Some("Identity")
+        );
+        assert_eq!(
+            enterprise(Account {
+                server_domain: "radius.office.test\n".into(),
+                ..office()
+            })
+            .unwritable(),
+            Some("ServerDomain")
+        );
+        assert_eq!(
+            enterprise(Account {
+                identity: "joel\\ ".into(),
+                ..office()
+            })
+            .unwritable(),
+            Some("Identity")
+        );
+        assert_eq!(
+            enterprise(Account {
+                authority: Some(PathBuf::from("/etc/office\\")),
+                ..office()
+            })
+            .unwritable(),
+            Some("Authority")
+        );
+        assert_eq!(network(r#"Free*WiFi "5G" ünï\"#).unwritable(), None);
+        assert_eq!(enterprise(office()).unwritable(), None);
     }
 
     #[test]
