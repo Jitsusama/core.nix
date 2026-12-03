@@ -3190,7 +3190,7 @@ impl<S: Store> End<S> {
             Err(why) => {
                 said!("gate: refused a start from {worker}, a worker: {why}");
                 Err(format!(
-                    "{} starts nothing for a worker but a gate it answers: {why}",
+                    "{} starts nothing for a worker but a gate or lend it answers: {why}",
                     self.here
                 ))
             }
@@ -12328,8 +12328,8 @@ mod tests {
         assert_eq!(
             starts_of_tern(Some("wren\n"), vec![given()]).await,
             vec![Err(
-                "skiff starts nothing for a worker but a gate it answers: this machine answers \
-                 no gate for it (unlisted)"
+                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
+                 answers no such ask for it (unlisted)"
                     .to_owned()
             )],
             "a worker the list doesn't name is refused"
