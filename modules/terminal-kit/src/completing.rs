@@ -91,10 +91,10 @@ fn said(mut lines: String, offer: &Offer) -> String {
 /// Why a command that asks to complete can't as it's declared, where
 /// its leaf would never print or its words would be read another way: a
 /// bug of the command's own, said whatever line is read with this help.
-/// Its own tests meet it, and where a build runs none, the build that
-/// writes its completion does, running the leaf, so a machine's build
-/// fails before the command is installed. None where it can, or never
-/// asked to.
+/// Its own tests meet it. Where a build runs none, its module's
+/// completion.nix does, where it has one: that runs the leaf to write
+/// the script, so the build fails before the command is installed.
+/// None where it can, or never asked to.
 pub(crate) fn misdeclared(root: &Help) -> Option<Failure> {
     let why = unanswerable(root)?;
     let what = format!("{} can't complete as its help asks", root.name);
