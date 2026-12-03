@@ -308,9 +308,9 @@ and `eero speeds run` act on their resource, `eero internet sqm` bare
 saying the setting. What one node or profile holds is the whole's view
 of a record cut to it, so its JSON keeps the whole's schema; a
 profile's adds `unseen`, the members eero hasn't seen lately, which
-the record keeps neither on nor off. zsh's
-completion asks eero what may follow the words typed
-(`eero names next`, `src/completing.rs`), so it follows the tree too. The old `eero sqm`,
+the record keeps neither on nor off. Tab is the kit's
+(docs/commands.md, Tab), so it follows the tree too, and asks eero only
+for the names a `<name>` stands for (`src/completing.rs`). The old `eero sqm`,
 `eero speedtest` and `eero watch <view>` still answer, listed nowhere,
 and each translates to the words `views::View` always read, so every
 `eero.<view>/1` is byte for byte what it was.
@@ -350,11 +350,13 @@ terminal slot or, under a truecolour terminal, the pigment itself
 only on the marks beside it. The record keeps eero's word, usage, for the
 bytes moved; every page says traffic, the glossary's word.
 
-zsh completes eero with what `eero completion zsh` writes
-([`src/completion.zsh`][completion]), which asks `eero names <kind>` for
-the views and for the nodes, devices and profiles the record holds now,
-each by the name its view finds it by: a device two share a name with is
-offered by its hardware address.
+zsh completes eero with what `eero completion zsh` writes, the kit's
+script, which asks eero on each Tab. Where a name goes the kit asks
+[`src/completing.rs`][completing] for the nodes, devices and profiles
+the record holds now, each by the name its view finds it by: a device
+two share a name with is offered by its hardware address. With no
+record to read it offers no name. After the old `eero watch` it offers
+a view and then a collection's names, and no further.
 
 [acts]: src/acts/mod.rs
 [asking]: src/asking.rs
@@ -367,7 +369,7 @@ offered by its hardware address.
 [schedule]: src/schedule.rs
 [listeners]: src/listeners.rs
 [watch]: src/watch.rs
-[completion]: src/completion.zsh
+[completing]: src/completing.rs
 
 [history]: src/history/mod.rs
 [probe]: src/probe.rs

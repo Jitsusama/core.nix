@@ -28,10 +28,10 @@
 //! answers to its singular too, and the old `eero watch <view>`,
 //! `eero sqm on|off` and `eero speedtest` still work, listed nowhere.
 //!
-//! For the shell: `eero completion zsh` writes zsh's completion,
-//! `eero names next <words>` what may follow the words typed, down the
-//! tree, and `eero names views|nodes|devices|profiles` the names of each.
-//! All are read by zsh, so their text is exactly what it reads.
+//! For the shell: `eero completion zsh` writes zsh's completion, which
+//! is the terminal kit's, as every command's is: Tab follows the tree,
+//! and where a name goes the kit asks eero for the nodes, devices or
+//! profiles the record holds now (completing.rs).
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit: its help, a view as text or as JSON naming
@@ -77,12 +77,9 @@ use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use terminal_kit::{Context, Exit, Failure, Room, flags};
+use terminal_kit::{Context, Exit, Failure, Room};
 
 use cloud::Cloud;
-
-/// The kinds completion asks the names of.
-const KINDS: [&str; 4] = ["views", "nodes", "devices", "profiles"];
 
 fn main() -> ExitCode {
     terminal_kit::main(&commands::help(), env!("CARGO_PKG_VERSION"), run)
@@ -99,16 +96,6 @@ fn run(context: &Context) -> Result<(), Failure> {
             Err(Failure::new(Exit::Usage, "name a view to watch").try_this("eero devices --watch"))
         }
         ["watch", rest @ ..] => watch(context, &view_words(rest)),
-        ["completion", "zsh"] => said(context.say(include_str!("completion.zsh"))),
-        ["completion", ..] => Err(
-            Failure::new(Exit::Usage, "completion is written for zsh alone")
-                .try_this("eero completion zsh"),
-        ),
-        ["names", "next", typed @ ..] => next(context, typed),
-        ["names", kind] => names(context, kind),
-        ["names", ..] => Err(Failure::new(Exit::Usage, "names takes one kind")
-            .because(format!("the kinds are {}", flags::and(&KINDS)))
-            .try_this("eero names nodes")),
         ["sign-in", login] => sign_in(context, login),
         ["sign-in", ..] => Err(Failure::new(
             Exit::Usage,
@@ -155,16 +142,6 @@ fn view_words<'a>(words: &[&'a str]) -> Vec<&'a str> {
     }
 }
 
-/// What completion offers after the words typed, as zsh reads it
-/// (completing.rs): a collection's names, read from the record, or the
-/// words the tree has next.
-fn next(context: &Context, typed: &[&str]) -> Result<(), Failure> {
-    match completing::next(&commands::help(), typed) {
-        completing::Next::Names(kind) => names(context, kind),
-        completing::Next::Words(words) => said(context.say(&views::names::for_zsh(&words))),
-    }
-}
-
 /// What a write to stdout came to, as the command's ending.
 fn said(written: io::Result<()>) -> Result<(), Failure> {
     written.map_err(|error| {
@@ -200,21 +177,6 @@ fn watch(context: &Context, words: &[&str]) -> Result<(), Failure> {
     };
     watch::watch(&how, &mut io::stdout().lock())
         .map_err(|why| Failure::new(Exit::Failed, "the watch stopped").because(why))
-}
-
-/// What completion offers of a kind, as zsh reads it. The views need no
-/// record; the rest are what the record holds now.
-fn names(context: &Context, kind: &str) -> Result<(), Failure> {
-    use views::names;
-    let record = || live::read(&live::file()?);
-    let named = match kind {
-        "views" => names::views(),
-        "nodes" => names::nodes(&record()?),
-        "devices" => names::devices(&record()?),
-        "profiles" => names::profiles(&record()?),
-        _ => return Err(flags::unknown("kind", kind, &KINDS)),
-    };
-    said(context.say(&names::for_zsh(&named)))
 }
 
 /// The kit's failure for one of eero's cloud: signing in again is the only

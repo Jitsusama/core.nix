@@ -84,28 +84,6 @@ pub enum View {
     Events,
 }
 
-/// The views' words, as a person types them and completion offers them,
-/// with what each shows.
-pub const VIEWS: [(&str, &str); 14] = [
-    ("status", "the home network at a glance"),
-    ("nodes", "every node: state, backhaul, devices, firmware"),
-    ("node", "one node: its backhaul, radios, ports and devices"),
-    ("mesh", "the nodes as a tree from the gateway"),
-    ("devices", "every device on now, under its node"),
-    ("device", "one device: every figure eero has for it"),
-    ("internet", "the way out and every setting that shapes it"),
-    ("speeds", "each speed test eero kept"),
-    ("firmware", "what runs, what's next and when it updates"),
-    ("radio", "every node's radios, band by band"),
-    (
-        "traffic",
-        "bytes by hour, for the home network and each node",
-    ),
-    ("profiles", "each profile, what it blocks and its traffic"),
-    ("profile", "one profile: every figure eero has for it"),
-    ("events", "what happened, newest first"),
-];
-
 impl View {
     /// The view the words name, or why they name none.
     pub fn parse(words: &[&str]) -> Result<Self, String> {

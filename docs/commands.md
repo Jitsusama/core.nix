@@ -460,6 +460,15 @@ disk       -- Disk space and what guards it
 device     -- What is plugged in or paired
 ```
 
+Before, eero kept a script and a walk of its tree of its own, beside the
+kit's. After, the kit walks it, and eero answers only for its names:
+
+```text
+$ eero nodes <Tab>
+Hall     -- eero Pro 6, gateway
+Study    -- eero Pro 6
+```
+
 ### Every Line Is an Answer
 
 "making sure that the output is clean and understandable and not a mess is
@@ -529,9 +538,11 @@ each put right in the change that makes its rule true:
   [the waiting list][waiting] names under `wrong` do, where the kit reads
   a cut only at a level whose subcommands are declared to it;
 - [Tab][tab]: the kit completes a command whose help asks it to, in zsh
-  alone, and only passwords does yet: every other command's completion is
-  still written by hand, or it has none. No value is asked of a command
-  yet, so Tab offers only the words its declaration spells out. A command
+  alone, and only passwords, omni and eero do yet: every other command's
+  completion is still written by hand, or it has none. A value is asked
+  only where a line takes a name, of a command that says it knows its
+  names, which only eero does; an option's value is never asked for, so
+  Tab offers there only the words the declaration spells out. A command
   that is its own leaf gets none from the kit, and each module still
   installs its command's script itself;
 - [Subcommands](#subcommands): a thing spelt as a plural that lists when

@@ -48,7 +48,7 @@ onLinux {
   # it, its address, each profile, what a node or profile holds after its
   # name, an act's own words, the old spellings as they were, and --json
   # after a view (tests/eero-completion.zsh). One profile's name is given
-  # a backslash, which zsh takes off unless eero escapes it.
+  # a backslash, which zsh takes off unless the kit's script escapes it.
   eero-completes-in-zsh =
     pkgs.runCommandLocal "eero-completes-in-zsh"
       {
