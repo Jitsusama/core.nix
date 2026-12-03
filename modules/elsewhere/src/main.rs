@@ -632,14 +632,19 @@ fn send(
 
 /// How a job of `kind` whose folder can't be told ends, placed on
 /// `machine`: refused, rather than failed, since 1 is the job's own
-/// failure and this one never started. It names no --here to try, which
-/// would start the job in the same missing folder.
+/// failure and this one never started. A folder that's gone names no
+/// --here to try, which would start the job in the same missing folder;
+/// one that's there and can't be named, its parent closed, keeps it.
 fn unfoldered(error: &std::io::Error, kind: &str, machine: &str) -> Result<Sent, Failure> {
+    let why = format!("the folder it's in can't be told: {error}");
+    if error.kind() != std::io::ErrorKind::NotFound {
+        return Ok(Sent::Unsent(Exit::Refused, why));
+    }
     Err(Failure::new(
         Exit::Refused,
         format!("{kind} couldn't be sent to {machine}"),
     )
-    .because(format!("the folder it's in can't be told: {error}")))
+    .because(why))
 }
 
 /// How a job that couldn't be left in the handover ends: not sent,
