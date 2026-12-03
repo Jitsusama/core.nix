@@ -496,7 +496,7 @@ impl<S: Store> Present<'_, S> {
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
         let now = jiff::Timestamp::now().as_millisecond();
-        let (id, body) = rebuilt(message, &holding, now)?;
+        let (id, body) = rebuilt(message, &holding, self.pid, now)?;
         let store = &self.shared.store;
         if store.message(&id).is_some() {
             return Err(format!(
@@ -568,8 +568,18 @@ fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
 /// stamped within a minute of the node's clock at its time to the
 /// millisecond; its sender one of the session's names; every group it
 /// goes to within the worker's reach; and no intent but news, a question
-/// or a finding. Anything else in it is let go.
-fn rebuilt(message: &Value, holding: &Holding, now: i64) -> Result<(String, Value), String> {
+/// or a finding. Anything else in it is let go. Its process is `pid`, the
+/// connection's as this machine's kernel names it, not the one its id
+/// gives: a fenced session runs in a process namespace of its own, where
+/// every one is 1, and the harness hands a peer only what a process
+/// other than its own wrote, so lanes on rooms dropped each other's words
+/// as their own (2 December, room to room).
+fn rebuilt(
+    message: &Value,
+    holding: &Holding,
+    pid: i32,
+    now: i64,
+) -> Result<(String, Value), String> {
     let words = |field: &str| -> Result<Option<&str>, String> {
         match message.get(field) {
             None | Some(Value::Null) => Ok(None),
@@ -578,7 +588,7 @@ fn rebuilt(message: &Value, holding: &Holding, now: i64) -> Result<(String, Valu
         }
     };
     let id = words("id")?.ok_or("a message has an id")?;
-    let (millis, named, pid) =
+    let (millis, named, _) =
         id_parts(id).ok_or_else(|| format!("{id} isn't of the mesh's shape"))?;
     if (now - millis).abs() > SENT_WITHIN {
         return Err(format!(
