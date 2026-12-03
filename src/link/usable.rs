@@ -32,7 +32,9 @@ struct Members {
 }
 
 impl Members {
-    /// Adds the addresses and groups `body`, a presence's, names.
+    /// Adds the addresses and groups `body`, a presence's, names. Case is
+    /// folded as ASCII alone, as names are compared everywhere else, so
+    /// no spelling folds by Unicode into another session's address.
     fn add(&mut self, body: &Value) {
         let names = |field: &str| {
             body.get(field)
@@ -43,9 +45,9 @@ impl Members {
                 .collect::<Vec<_>>()
         };
         self.addresses
-            .extend(names("addresses").into_iter().map(str::to_uppercase));
+            .extend(names("addresses").into_iter().map(str::to_ascii_uppercase));
         self.groups
-            .extend(names("groups").into_iter().map(str::to_lowercase));
+            .extend(names("groups").into_iter().map(str::to_ascii_lowercase));
     }
 
     /// Whether `target`, a message's, names one of these.
@@ -70,9 +72,9 @@ impl Target {
     fn of(to: &Value) -> Option<Self> {
         let to = to.as_str()?;
         if let Some(address) = to.strip_prefix('@') {
-            Some(Self::Address(address.to_uppercase()))
+            Some(Self::Address(address.to_ascii_uppercase()))
         } else if to.len() > 1 && to.starts_with('#') {
-            Some(Self::Group(to.to_lowercase()))
+            Some(Self::Group(to.to_ascii_lowercase()))
         } else {
             None
         }
@@ -161,7 +163,7 @@ impl Lives {
         body.get("re")
             .and_then(Value::as_str)
             .and_then(earlier)
-            .and_then(|answered| answered.get("from")?.as_str().map(str::to_uppercase))
+            .and_then(|answered| answered.get("from")?.as_str().map(str::to_ascii_uppercase))
             .is_some_and(|from| self.there.addresses.contains(&from))
     }
 }
@@ -284,5 +286,26 @@ mod tests {
         assert!(lives.use_for(&json!({"to": ["@16V6F4"]}), none));
         assert!(lives.use_for(&json!({"to": ["#harness"]}), none));
         assert!(!lives.use_for(&json!({"to": ["@2AF2DH"]}), none));
+    }
+
+    #[test]
+    fn a_spelling_that_folds_into_another_address_hears_nothing_of_it() {
+        // Proves an address is folded as ASCII alone: kestrel spelling
+        // osprey's address with a long s, which Unicode upper cases to S,
+        // is sent none of osprey's words.
+        let lives = Lives::of(
+            &[
+                presence(
+                    "kestrel-1",
+                    Some("kestrel"),
+                    json!({"addresses": ["\u{17f}AK9FZ"]}),
+                ),
+                presence("osprey-1", Some("osprey"), json!({"addresses": ["SAK9FZ"]})),
+            ],
+            "kestrel",
+            true,
+        );
+
+        assert!(!lives.use_for(&json!({"to": ["@SAK9FZ"]}), |_: &str| None));
     }
 }
