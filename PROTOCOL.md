@@ -6108,14 +6108,18 @@ the hold's tree stands,
 quest the work returns to: the end takes away neither the tree nor
 the session's log. The machine holding it refuses while the starter
 stands there, while no presence there shows the hold, as what it
-does can't then be told, while any session in the hold is at work or
-waiting on the person, or steers wait unread in the inbox of any
+does can't then be told, while any session in the hold is at work,
+waiting on a job of its own (as its presence's `waits` says, or a
+background lease or the harness's jobs note there, which the idle
+notice reads too, or while those can't be read), or waiting on the
+person, or steers wait unread in the inbox of any
 address it goes by, or that inbox can't be read, since only there are
 its presences and inboxes at hand. A parked session still bars it by
 its unread steers and its question to the person, since its holder
 starts it again on either; one whose pi quit bars it by its steers.
 Each refusal opens with its word, as a link's answer is
-plain text: `no_word:` where the tree's standing goes unsaid, `busy:`,
+plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
+(for one at work or waiting on its job),
 `unreachable:` (for a starter out of reach, or a hold no presence
 shows),
 `waits_on_person:` and `unread_steers:`. Over a link, the end crosses
