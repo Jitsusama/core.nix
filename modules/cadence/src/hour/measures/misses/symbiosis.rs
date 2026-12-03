@@ -227,9 +227,12 @@ impl Orchestrators {
             if let Some((was, last)) = latest {
                 let holds = past.get(address).is_some_and(|&mine| mine >= last);
                 // One new to the role took it at some time after the last
-                // hour run under another, so what it said since counts.
+                // hour run under another, so what it said since counts, but
+                // no earlier than the hour before this one, in case that
+                // hour's keep failed and the one before still held it then.
+                let began = last.max(now_ms - NEXT_HOUR_MS);
                 if !past.contains_key(address) {
-                    from.entry(address.to_owned()).or_insert(last);
+                    from.entry(address.to_owned()).or_insert(began);
                 }
                 if !holds {
                     // One back in the role was away from its own last
@@ -238,7 +241,7 @@ impl Orchestrators {
                     if let Some(&mine) = past.get(address) {
                         away.entry(address.to_owned())
                             .or_default()
-                            .push((mine, last));
+                            .push((mine, began));
                     }
                     past.insert(was, (now_ms - 1).min(last + NEXT_HOUR_MS));
                 }
@@ -584,11 +587,12 @@ struct Read {
     orchestrators: Orchestrators,
     /// Why the reading wasn't kept, where it wasn't: the next then opens
     /// again what this did, and, should the role move by then, can't tell
-    /// whether this hour ran under the one before or the one after. It
-    /// ends the one before's role at the hour after its last kept one, so
-    /// what that one said up to five minutes past this hour may still
-    /// close, and, had it held the role through this hour, what it said
-    /// after closes nothing and is asked again.
+    /// in which hour since the last kept one it moved. It holds the one
+    /// before to the role up to five minutes past the hour after its last
+    /// kept one, and the one after from five minutes before the hour
+    /// before the move, so a None either said outside that closes nothing
+    /// and is asked again, and one said where the two meet counts for
+    /// either.
     unkept: Option<String>,
 }
 
@@ -692,9 +696,10 @@ fn read(
             );
             unkept = Some(format!(
                 "not kept, so until it is the next reading opens this one's messages \
-                 again, and should the role move by then, a past orchestrator's None may \
-                 count five minutes past this hour or, if it held the role this hour, \
-                 close nothing said after it: {error}"
+                 again, and should the role move by then, a past orchestrator's None counts \
+                 only up to five minutes past the hour after the last kept one, and the next \
+                 one's only from five minutes before the hour before the move, so one said \
+                 outside those closes nothing and is asked again: {error}"
             ));
         }
     }
