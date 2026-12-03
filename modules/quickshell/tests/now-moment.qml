@@ -2432,6 +2432,8 @@ ShellRoot {
         expect("a room's look For You no longer lists isn't answered",
             agents.answered.length === answeredListed && !(wantLook?.id in now.lookAnswers),
             JSON.stringify([agents.answered.slice(answeredListed), now.lookAnswers]));
+        // The cases after count the answers from their own, so these go.
+        agents.answered = agents.answered.slice(0, answeredFrom);
         // An answer the node is slow to say it took: shown as given, its
         // choices away while no word comes, however long, so no second
         // follows it, even from acts drawn before it was given, though the
