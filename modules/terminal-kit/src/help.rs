@@ -43,6 +43,16 @@ pub enum Tab {
     Answered,
 }
 
+/// Whose `-v` is: the kit's, as `--verbose` cut short, or the
+/// command's own (`Help::keeps_short`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Short {
+    /// The kit takes it with `--verbose`.
+    Taken,
+    /// The command spells a `-v` of its own, and is left it.
+    Kept,
+}
+
 /// Where a line stands when Tab wants a name its help can't spell, as
 /// the `<name>` after `eero nodes`: what a command that knows its names
 /// is asked (`Help::completes_with`).
@@ -127,6 +137,11 @@ pub struct Help {
     /// (`Walked::shown`): the options every command takes are listed in
     /// that command's own help, and a level's names where they are.
     pub whole: Option<String>,
+    /// Whose `-v` is in the command it's a level of, where it's shown
+    /// as a level (`Walked::shown`) and can't see the level that spells
+    /// one. Open like the rest, so a command can build one level from
+    /// another's fields.
+    pub short: Short,
     /// Whether it answers Tab.
     pub tab: Tab,
     /// What it answers Tab where a name goes, when it knows its names.
@@ -183,6 +198,7 @@ impl Help {
             heading: None,
             usage: None,
             whole: None,
+            short: Short::Taken,
             tab: Tab::Unanswered,
             names: None,
         }
@@ -360,6 +376,18 @@ impl Help {
         !self.says_words || self.subs.iter().any(Help::keeps_any_unsaid)
     }
 
+    /// Whether it or any level under it spells a `-v` of its own, as a
+    /// command standing in for another's program has to. The shared
+    /// flags are taken before the line is walked, so one level spelling
+    /// it keeps it the command's on the whole line, where only
+    /// `--verbose` is then the kit's.
+    pub(crate) fn keeps_short(&self) -> bool {
+        let spells = |own: &Entry| crate::tree::flag_names(&own.name).any(|name| name == "-v");
+        self.short == Short::Kept
+            || self.options.iter().any(spells)
+            || self.subs.iter().any(Self::keeps_short)
+    }
+
     /// Its subcommands as its help lists them: those declared with
     /// `command`, then each listed `subcommand`, its first alias beside
     /// it.
@@ -430,6 +458,11 @@ impl Help {
             .into_iter()
             .chain(self.forms.iter().map(String::as_str))
             .collect();
+        let verbose = if self.keeps_short() {
+            "--verbose"
+        } else {
+            "-v, --verbose"
+        };
         vec![
             entry("--json", "Print JSON instead of text"),
             entry(
@@ -440,6 +473,7 @@ impl Help {
                 "--color WHEN",
                 "Colour the output: auto, always or never (default auto)",
             ),
+            entry(verbose, "Say more, as a failure's causes"),
             entry("-h, --help", "Show help"),
             entry("--version", "Show the version"),
         ]
@@ -819,6 +853,7 @@ mod tests {
                 "      --json           Print JSON instead of text",
                 "      --format FORMAT  Print as text, json or jsonl (default text)",
                 "      --color WHEN     Colour the output: auto, always or never (default auto)",
+                "  -v, --verbose        Say more, as a failure's causes",
                 "  -h, --help           Show help",
                 "      --version        Show the version",
                 "",
@@ -1024,6 +1059,7 @@ mod tests {
                 "--json",
                 "--format FORMAT",
                 "--color WHEN",
+                "-v, --verbose",
                 "-h, --help",
                 "--version"
             ],

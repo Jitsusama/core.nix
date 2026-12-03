@@ -476,6 +476,7 @@ mod tests {
             "      --json           Print JSON instead of text",
             "      --format FORMAT  Print as text, json or jsonl (default text)",
             "      --color WHEN     Colour the output: auto, always or never (default auto)",
+            "  -v, --verbose        Say more, as a failure's causes",
             "  -h, --help           Show help",
             "      --version        Show the version",
             "",

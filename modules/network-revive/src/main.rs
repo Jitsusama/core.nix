@@ -225,7 +225,7 @@ mod tests {
             &[][..],
             &["a.json", "b.json"],
             &["--debug", "a.json"],
-            &["a.json", "-v"],
+            &["a.json", "-x"],
         ] {
             let (exit, said) = started(words);
             assert_eq!(

@@ -752,13 +752,21 @@ mod tests {
                 "--json",
                 "--format",
                 "--color",
+                "--verbose",
                 "--help",
                 "--version"
             ]
         );
         assert_eq!(
             words("rows -"),
-            ["--json", "--format", "--color", "--help", "--version"]
+            [
+                "--json",
+                "--format",
+                "--color",
+                "--verbose",
+                "--help",
+                "--version"
+            ]
         );
     }
 

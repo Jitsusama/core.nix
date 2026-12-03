@@ -74,6 +74,9 @@ impl Walked<'_> {
         shown.name = self.titled();
         if let [whole, _, ..] = self.chain.as_slice() {
             shown.whole = Some(whole.name.clone());
+            if whole.keeps_short() {
+                shown.short = crate::help::Short::Kept;
+            }
         }
         if shown.exits.is_empty()
             && let Some(parent) = self.chain.iter().rev().find(|help| !help.exits.is_empty())
@@ -437,18 +440,8 @@ fn typed_path(root: &Help, typed: &[String]) -> String {
 fn follows_unknown<'a>(root: &Help, args: &'a [String], at: usize) -> Option<&'a String> {
     let before = at.checked_sub(1).and_then(|before| args.get(before));
     before.filter(|flag| {
-        flag.len() > 1
-            && flag.starts_with('-')
-            && !flag.contains('=')
-            && !is_verbose(flag)
-            && !knows_flag(root, flag)
+        flag.len() > 1 && flag.starts_with('-') && !flag.contains('=') && !knows_flag(root, flag)
     })
-}
-
-/// Whether a flag asks for a failure's causes, which every command takes
-/// though no level lists it, and which takes no value.
-pub(crate) fn is_verbose(flag: &str) -> bool {
-    matches!(flag, "-v" | "--verbose")
 }
 
 /// What refuses a stray word, which no subcommand of its level answers to
