@@ -5272,9 +5272,18 @@ Scope {
                 carry("goto", String(to));
             }
         };
+        // Home is found under it only when none was held, since the line
+        // hides every row: searched all the same, each source home names
+        // that changed while the card was shut made its rows for nothing,
+        // as Joel's over swayimg made 40 and settled 50 ms, 114 to its
+        // frame (2026-12-03). Held, home stands under it as the closed
+        // card kept it, and is kept again as it closes (keepHome).
+        const homeStood = homeHeld;
         open = true;
-        held = [];
-        restart("");
+        if (!homeStood) {
+            held = [];
+            restart("");
+        }
         commandLine(over);
     }
 
