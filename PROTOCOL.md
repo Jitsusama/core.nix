@@ -796,7 +796,27 @@ Three seams shape a link:
   `"worker"`, the
   machine's name, both from the link's own name for it, never from
   what the worker says, so each session reads it as the worker's word.
-  Its sessions' presence crosses as any machine's does. The name it
+  Its sessions' presence crosses as any machine's does. Since each
+  link carries only its own machine's sessions, a node that is
+  nobody's worker tells each link it keeps of the sessions living
+  through its links of the other kind, a worker's to a machine that
+  isn't one and that machine's to a worker, never a worker's to
+  another, as a stub (`link::stubs`). A stub is built field by field:
+  `session`, the `addresses` no other living session goes by,
+  `relayedFrom` naming the machine it lives on, and `state`, `at` and
+  `title` shown as a log line shows them, cut to 120 characters. It is
+  in no group, holds no lease and has no holder, so no group send and
+  no hold's count reaches it. A session whose every address another
+  living session goes by is left unsaid, as is any past 64 of one
+  machine or 256 in all, each said once in the node's log. A stub ends
+  when its session does or its link drops, and what is said to it
+  crosses this node, judged as ever. Stubs come from what the link's
+  own store holds, so only sessions of this realm cross, and no flow
+  between realms widens. A link's far end that is a worker telling of
+  a session as `relayedFrom` anywhere is a word it can't say, dropped,
+  and no node tells a stub again, so a stub is one hop. A machine that
+  dials this node, rather than being dialled by it, runs its own end
+  and is told none. The name it
   first says hello as is the one it
   is held to: a redial of the same place saying another is refused.
   Either way, the far `mycelium link` looks each minute at

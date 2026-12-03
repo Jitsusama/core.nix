@@ -3436,6 +3436,10 @@ struct Shared<S> {
     /// What the machine this one borrows from handed it to lend its own
     /// sessions, which lends nothing until something is handed.
     handed: Arc<crate::lend::lender::Lender>,
+    /// Whether this node is nobody's worker, as a room's is its asker's,
+    /// so its links tell each other's machines of their sessions
+    /// ([`Starting::relays`]).
+    relays: Relays,
     /// The gates this machine answers its workers, if it answers any.
     gates: Option<Arc<crate::gate::Gates>>,
     /// What it takes a signed build with when asked.
@@ -3573,6 +3577,17 @@ impl Said {
     }
 }
 
+/// Whether a node's links tell each other's machines of their sessions,
+/// as only a node that is nobody's worker's do ([`Starting::relays`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Relays {
+    /// Its links tell each other's machines of their sessions as stubs.
+    Stubs,
+    /// It is another's worker, so its links tell of no session but their
+    /// own machine's.
+    Nothing,
+}
+
 impl<S: Clone> Clone for Shared<S> {
     fn clone(&self) -> Self {
         Self {
@@ -3645,6 +3660,7 @@ impl<S: Clone> Clone for Shared<S> {
             feeds_to: Arc::clone(&self.feeds_to),
             lender: self.lender.clone(),
             handed: Arc::clone(&self.handed),
+            relays: self.relays,
             gates: self.gates.clone(),
             builds: self.builds.clone(),
             secret_asks: self.secret_asks.clone(),
@@ -5168,6 +5184,11 @@ impl<S: Store> Shared<S> {
             secret_asks,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
+        let relays = if worker.is_none() {
+            Relays::Stubs
+        } else {
+            Relays::Nothing
+        };
         let launches_as = worker
             .map(|worker| worker.uid)
             .filter(|uid| *uid != rustix::process::geteuid().as_raw());
@@ -5259,6 +5280,7 @@ impl<S: Store> Shared<S> {
             )),
             lender,
             handed: Arc::new(crate::lend::lender::Lender::handed()),
+            relays,
             gates,
             builds,
             secret_asks: secret_asks::Asking::new(secret_asks).map(Arc::new),
@@ -7342,6 +7364,7 @@ impl<S: Store> Shared<S> {
             }),
             lender: self.lender.clone(),
             gates: self.gates.clone(),
+            relays: self.relays == Relays::Stubs,
         }
     }
 
@@ -15062,6 +15085,7 @@ mod tests {
                     measure: None,
                     lender: None,
                     gates: None,
+                    relays: false,
                 };
                 // The test judges the link by what crosses it.
                 let _ = if proven {
@@ -15413,6 +15437,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         }
     }
 
@@ -15788,6 +15813,7 @@ mod tests {
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         };
         let membership = Realm {
             name: "work".to_owned(),
@@ -36104,6 +36130,7 @@ esac
             measure: None,
             lender: None,
             gates: None,
+            relays: false,
         };
         let there: link::starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let near_end = starting(

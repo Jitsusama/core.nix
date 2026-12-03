@@ -94,6 +94,11 @@ pub struct Starting {
     /// start a worker may ask of it; none for a machine answering none,
     /// which refuses every worker's start.
     pub gates: Option<Arc<crate::gate::Gates>>,
+    /// Whether this machine's node is nobody's worker, so tells each link
+    /// it keeps of the sessions living through its others, each as a stub
+    /// of who it is: only a node's own links do, never one another machine
+    /// dialled.
+    pub relays: bool,
 }
 
 /// How a link carries what this machine's node asks of the other machine.

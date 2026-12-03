@@ -3329,6 +3329,9 @@ fn run_link(here: Here, realm: String, socket: PathBuf, far: Option<String>) -> 
         lender: None,
         // Nor answers any gate, which only the node's own links answer.
         gates: None,
+        // Nor tells of other machines' sessions, which only the node's
+        // own links know whether to.
+        relays: false,
     };
     match far {
         Some(far) => {
