@@ -216,9 +216,9 @@ ShellRoot {
             JSON.stringify(Sessions.wanting.map(session => session.address)));
         // One elsewhere with no way in is his to act on where the daemon serves its answers,
         // as it does OTHER2's, whatever the address's case, and not where it serves none.
-        const elsewhere = address => ({ address: address, here: false, attach: null });
+        const noWayIn = address => ({ address: address, here: false, attach: null });
         expect("a want elsewhere whose answers are served is one Joel can act on",
-            Sessions.reachable(elsewhere("other2")) && !Sessions.reachable(elsewhere("LIVE01")),
+            Sessions.reachable(noWayIn("other2")) && !Sessions.reachable(noWayIn("LIVE01")),
             JSON.stringify([Sessions.wants.OTHER2, Sessions.wants.LIVE01]));
         expect("Put It Off can name the ask the daemon knows, whatever the address's case",
             Sessions.wantKnown("nowin6") === "NOWIN6 question@now"
