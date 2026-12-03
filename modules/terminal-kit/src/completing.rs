@@ -843,7 +843,7 @@ mod tests {
             .completes();
         let ending = ran_as(&searches, "completion zsh");
         assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
-        assert!(ending.stdout.starts_with("#compdef thing\n"));
+        assert_eq!(ending.stdout.lines().next(), Some("#compdef thing"));
     }
 
     #[test]
