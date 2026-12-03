@@ -904,6 +904,16 @@ struct Node {
     /// without the node starting again.
     #[arg(long)]
     ssh_file: Option<PathBuf>,
+    /// How many seconds a link whose way in turned this machine away
+    /// waits before it is dialled once more, and again after each such
+    /// try is refused. Unnamed, as on a person's machine, a refusal
+    /// stands until its record is removed, since each try is a failed
+    /// login someone may see. A machine linking only to machines like
+    /// it, whose keys are let in as each is made, as rooms do each other,
+    /// names it, so a key not let in yet when it first dials isn't kept
+    /// out for good.
+    #[arg(long, value_name = "SECS")]
+    refused_again_after: Option<u64>,
     /// A machine to keep linked with through a provider's program, as
     /// `PROGRAM:PLACE`, such as `aquifer-link:sandbox-1`; given again
     /// for each. PROTOCOL.md says what the program is asked.
@@ -2984,7 +2994,10 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Read before the shares go to `sharing`, in the order written.
         scratch: Some(shares.scratch.clone()),
         sharing: Some(shares),
-        refusals: Refusals::kept_in(state.join("refused")),
+        refusals: Refusals {
+            again_after: node.refused_again_after.map(std::time::Duration::from_secs),
+            ..Refusals::kept_in(state.join("refused"))
+        },
         steers,
         waiting,
         starter: Some(starter_here()?),

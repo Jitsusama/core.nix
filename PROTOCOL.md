@@ -805,7 +805,12 @@ Three seams shape a link:
   it ends, so its dialler starts the new one. A
   refused link isn't dialled again until its record in the node's
   `refused/` folder is removed, which the node's log names, so no
-  retry of ours shows the other machine a failed login.
+  retry of ours shows the other machine a failed login. A node given
+  `--refused-again-after SECS`, as a room's is, since its links go only
+  to rooms whose keys are let in as each is made, dials it once more
+  when the record has stood that long, timed from when it was written,
+  and again after each try refused, saying so in its log; the record
+  stays until a try is let in.
 - **Discovery** (`link::discovery::Discovery`): which machines to link
   with, as they are found. Today, a list given to the node.
 - **Membership** (`link::membership::Membership`): which machines to admit,
