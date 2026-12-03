@@ -2840,6 +2840,37 @@ impl<S: Store> End<S> {
         put
     }
 
+    /// Keeps `kept`, the unkept presence of `session` as judged, with
+    /// `leases`. Where `named` says it was kept without names taken here,
+    /// why and the whole word, that is said once it lands, and the whole
+    /// word kept to give them back as they come free
+    /// ([`Self::unkept_renamed`]). One the store still refuses is held
+    /// among the unkept whole, so the next pass judges every name it said
+    /// again: held stripped, a second name taken would leave the first
+    /// out of the word kept, and it would never come back.
+    fn keep_unkept(
+        &mut self,
+        session: String,
+        kept: Value,
+        leases: Option<Vec<Value>>,
+        named: Option<(String, Value, Vec<String>)>,
+    ) {
+        match self.keep_presence(&session, kept, leases.clone()) {
+            Ok(()) => {
+                if let Some((why, whole, taken)) = named {
+                    said!("{}, and it is kept by its id without it", why);
+                    self.unkept_renamed(&session, whole, leases, taken);
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                if let Some((_, whole, _)) = named {
+                    self.unkept.insert(session, (whole, leases));
+                }
+            }
+            Err(error) => self.kept(&session, Err(error)),
+        }
+    }
+
     /// Leaves the unkept for a later look when the reading gave up. The
     /// reading said so as it gave up; carries unread with it are said
     /// here, as often as words left unjudged are. Its own back-off grows
@@ -2945,15 +2976,12 @@ impl<S: Store> End<S> {
                 said!("{}, and it isn't taken", why());
                 continue;
             };
-            if !taken.is_empty() {
-                said!("{}, and it is kept by its id without it", why());
-                self.unkept_renamed(&session, body, leases.clone(), taken);
-            }
-            if let Err(error) = self.keep_presence(&session, kept, leases)
-                && error.kind() != io::ErrorKind::PermissionDenied
-            {
-                self.kept(&session, Err(error));
-            }
+            let named = if taken.is_empty() {
+                None
+            } else {
+                Some((why(), body, taken))
+            };
+            self.keep_unkept(session, kept, leases, named);
         }
         let Some(error) = unjudged else {
             self.unjudged = 0;
@@ -11458,9 +11486,10 @@ mod tests {
                 },
                 Frame::Presence {
                     session: "lane01".to_owned(),
-                    body: json!({"session": "lane01", "addresses": ["QUEST1", "LANE01"]}),
+                    body: json!({"session": "lane01",
+                                 "addresses": ["QUEST1", "OTHER1", "LANE01"]}),
                     leases: None,
-                    held: None,
+                    held: Some("hold01".to_owned()),
                     started_by: None,
                 },
             ],
@@ -11469,19 +11498,27 @@ mod tests {
         // Held whole among the unkept, as no session here held its names.
         said_holding("refused lane01 from tern").await;
 
-        // A hub here takes the quest's code while tern's word waits.
+        // A hub here takes the quest's code while tern's word waits, and
+        // then another session its other name: the #743 round (A) found
+        // the second strip lost the first name for good.
         skiff.start_here(
             "hub001",
             json!({"session": "hub001", "addresses": ["QUEST1"]}),
             true,
         );
-        said_holding("and it is kept by its id without it").await;
+        skiff.start_here(
+            "hub002",
+            json!({"session": "hub002", "addresses": ["OTHER1"]}),
+            true,
+        );
 
         skiff.start_here(
             "lane01",
             json!({"session": "lane01", "addresses": ["LANE01"]}),
             false,
         );
+        // Said once it is kept, never while the store still refuses it.
+        said_holding("and it is kept by its id without it").await;
         let on_tern = |store: &Memory, name: &str| {
             store.presences().iter().any(|presence| {
                 presence.session == "lane01"
@@ -11505,6 +11542,21 @@ mod tests {
             false,
         );
         until(&skiff, |store| on_tern(store, "QUEST1")).await;
+        assert!(
+            !on_tern(&skiff, "OTHER1"),
+            "still not as the name held here"
+        );
+        let kept = skiff
+            .presences()
+            .into_iter()
+            .find(|presence| presence.session == "lane01")
+            .expect("lane01 kept");
+        assert_eq!(
+            kept.body[mesh::HELD_AS],
+            "hold01",
+            "its held id is said again with it: {}",
+            kept.body
+        );
     }
 
     #[tokio::test]
