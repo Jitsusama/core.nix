@@ -275,7 +275,9 @@ impl Help {
     /// The same, handing every word after its name on to the program it
     /// runs, as a wrapper of nix or cargo does: the kit takes none of the
     /// shared flags there, only `-h` and `--help` before `--` or any of
-    /// `ends`, past which the words are all the program's.
+    /// `ends`, past which the words are all the program's. A subcommand
+    /// whose words are a person's own, as a reason is, hands them on to
+    /// its own reading the same way, so each is kept as typed.
     ///
     /// Given to a whole command's root, it hands on every word, its
     /// subcommands' included, so the kit answers no `--version`, reads no

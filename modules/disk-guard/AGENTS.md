@@ -619,10 +619,11 @@ or launchd, and [`home.nix`][2] the account's.
   grow. `src/ledger.rs` holds it.
 - **Keeps.** `disk-guard keeps FOLDER add REASON...` tells the account's
   guard never to clear anything in a folder, or holding one, for Joel's
-  reason; `disk-guard keeps FOLDER remove` lets go. `disk-guard keeps` lists
-  every keep, and `disk-guard keeps FOLDER` names the one covering it. The
-  words before, `keep FOLDER REASON...` and `unkeep FOLDER`, still answer,
-  offered nowhere. They live in the state folder's
+  reason, every word after `add` kept as typed, so a flag for the command
+  goes before it; `disk-guard keeps FOLDER remove` lets go. `disk-guard
+  keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
+  covering it. The words before, `keep FOLDER REASON...` and `unkeep
+  FOLDER`, still answer, offered nowhere. They live in the state folder's
   `keeps.json`, read afresh at each survey, so a keep holds from the next
   step. A holder a keep covers says his reason, and carries it as `kept`,
   while `clearable` and `clears` stay what the guard judged of it. The

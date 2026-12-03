@@ -1220,11 +1220,14 @@ It gives:
   `--check --format json`, its check left out, still answers its error
   as JSON. Where a flag's value may itself be one, as a secret-asks
   reason may, the command reads past `--`, and the flag goes after it
-  with its value, as `ask -- --why --help`. A command that stands in for
-  another's program and has to take that program's `-v`, as git-engine
-  takes gitstatusd's and the clipboard door's commands wl-copy's, lists
-  it among its own options, and the kit then leaves it on the line and
-  takes `--verbose` alone;
+  with its value, as `ask -- --why --help`. Where a subcommand's words
+  are a person's own, as the reason after `disk-guard keeps FOLDER add`
+  is, it hands them on (`Help::hands_words_on`), and every word after
+  its name is kept as typed, a flag for the command going before it. A
+  command that stands in for another's program and has to take that
+  program's `-v`, as git-engine takes gitstatusd's and the clipboard
+  door's commands wl-copy's, lists it among its own options, and the kit
+  then leaves it on the line and takes `--verbose` alone;
 - the ink decision above for each stream, and the theme's colours and marks;
 - help laid out as [Help](#help) says from what the command declares, a
   group's bare run answered with it, and the same declaration as JSON for
