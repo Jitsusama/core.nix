@@ -12992,10 +12992,14 @@ impl<S: Store> Shared<S> {
         let said = if machine == self.machine {
             let home =
                 std::env::home_dir().ok_or_else(|| format!("{machine} has no home to run in"))?;
-            let folder = start::begins_in(asked.folder.as_deref(), &home);
+            // A run naming no folder begins in the temporary folder it is
+            // told, its quest's scratch, which its fence lets it into, not
+            // home, which a strict fence refuses.
+            let temporary = self.temporary(by, &asked, &mut started).await;
+            let begins = asked.folder.as_deref().or(temporary.as_deref());
+            let folder = start::begins_in(begins, &home);
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             let launcher = self.launcher(by, ground.as_ref(), &from, &mut started)?;
-            let temporary = self.temporary(by, &asked, &mut started).await;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
@@ -30804,6 +30808,21 @@ esac
             "the person's run, through no fence, keeps the node's own temporary folder"
         );
         assert_eq!(person.ended, Some(Ran::Exited(0)), "and still runs");
+        let mut folderless = relayed("QEST-20261201-FARAWY", strict);
+        folderless.folder = None;
+        folderless.command = ["/bin/sh", "-c", "pwd -P"].map(str::to_owned).to_vec();
+        let entered = run_through(socket.clone(), folderless)
+            .await
+            .expect("a run naming no folder runs here");
+        assert_eq!(
+            String::from_utf8_lossy(&entered.out),
+            format!(
+                "the fence runs for none{SIGNS}\n{}\n",
+                there.canonicalize().expect("it is there").display()
+            ),
+            "a run naming no folder begins in the scratch it is told, not home, \
+             which a strict fence refuses"
+        );
         // The record of runs keeps the folder each was told, and why one
         // was refused.
         let kept = kept_runs(&socket);
