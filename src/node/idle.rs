@@ -35,6 +35,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
@@ -156,25 +157,40 @@ pub fn waiting(holdings: &[Value], now: jiff::Timestamp) -> HashSet<String> {
 /// out, lists one and names as its owner a pi that `runs` says still runs
 /// as started at the second the note says. A note covers what no lease
 /// does, as a plain wait, a fleet or a review round, and it outlives no
-/// pi, as a pid reused started at another second.
-pub fn with_jobs(running: &Path, runs: impl Fn(i64, Option<i64>) -> bool) -> HashSet<String> {
-    let Ok(folder) = fs::read_dir(running) else {
-        return HashSet::new();
+/// pi, as a pid reused started at another second. A note that can't be
+/// read counts as waiting, and a folder that can't be read, though there,
+/// is none at all, so a lane at work is never told idle for want of a
+/// read; a machine whose harness notes nothing has no jobs out.
+pub fn with_jobs(
+    running: &Path,
+    runs: impl Fn(i64, Option<i64>) -> bool,
+) -> Option<HashSet<String>> {
+    let folder = match fs::read_dir(running) {
+        Ok(folder) => folder,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(HashSet::new()),
+        Err(_) => return None,
     };
-    folder
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            if path.extension().is_none_or(|extension| extension != "json") {
-                return None;
-            }
-            let session = path.file_stem()?.to_str()?.to_owned();
-            let note: Value = serde_json::from_str(&fs::read_to_string(&path).ok()?).ok()?;
-            let out = note["jobs"].as_array().is_some_and(|jobs| !jobs.is_empty());
-            let owner = note["owner"].as_i64().filter(|owner| *owner > 0)?;
-            (out && runs(owner, note["started"].as_i64())).then_some(session)
-        })
-        .collect()
+    let mut waiting = HashSet::new();
+    for entry in folder {
+        let path = entry.ok()?.path();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let Some(session) = path.file_stem().and_then(|stem| stem.to_str()) else {
+            continue;
+        };
+        let read = fs::read_to_string(&path).ok();
+        let Some(note) = read.and_then(|text| serde_json::from_str::<Value>(&text).ok()) else {
+            waiting.insert(session.to_owned());
+            continue;
+        };
+        let out = note["jobs"].as_array().is_some_and(|jobs| !jobs.is_empty());
+        let owner = note["owner"].as_i64().filter(|owner| *owner > 0);
+        if out && owner.is_some_and(|owner| runs(owner, note["started"].as_i64())) {
+            waiting.insert(session.to_owned());
+        }
+    }
+    Some(waiting)
 }
 
 /// Whether process `pid` runs, as started at `started`, in seconds since
@@ -474,6 +490,7 @@ mod tests {
         note("s-gone", 42, &["j4"]);
         note("s-reused", 43, &["j5"]);
         fs::write(running.path().join("s-odd.txt"), "{}").expect("a stray");
+        fs::write(running.path().join("s-torn.json"), "{\"own").expect("a torn note");
         let runs = |pid: i64, started: Option<i64>| match pid {
             41 => started == Some(1_794_877_425),
             43 => started == Some(1_794_000_000),
@@ -482,8 +499,18 @@ mod tests {
 
         let waiting = with_jobs(running.path(), runs);
 
-        assert_eq!(waiting, HashSet::from(["s-wren".to_owned()]));
-        assert!(with_jobs(&running.path().join("none"), runs).is_empty());
+        let both = HashSet::from(["s-wren".to_owned(), "s-torn".to_owned()]);
+        assert_eq!(waiting, Some(both), "a note unread counts as waiting");
+        assert_eq!(
+            with_jobs(&running.path().join("none"), runs),
+            Some(HashSet::new())
+        );
+        let file = running.path().join("s-wren.json");
+        assert_eq!(
+            with_jobs(&file, runs),
+            None,
+            "a folder there but unread is none"
+        );
         assert!(
             pi_runs(i64::from(std::process::id()), None),
             "this test's own process runs"
