@@ -44,7 +44,7 @@ fn run() -> Help {
     )
     .exit(
         Exit::Failed,
-        "the job couldn't be left in the quest's handover, or didn't start",
+        "the job didn't start, the folder it's in can't be told, or its far run was lost",
     )
     .exit(
         Exit::Usage,
@@ -53,7 +53,7 @@ fn run() -> Help {
     .exit(Exit::NotFound, "no kind goes by that name")
     .exit(
         Exit::Refused,
-        "the job's program isn't one its kind may start; its files can't be carried where it goes, or the far machine refused them; or what it made would land through a link, is past what a share holds, or couldn't land here",
+        "the job's program isn't one its kind may start; its files can't be carried where it goes or left in the handover, or the far machine refused them; or what it made would land through a link, is past what a share holds, or couldn't land here",
     )
     .exit(
         Exit::Unavailable,
@@ -61,7 +61,7 @@ fn run() -> Help {
     )
     .exit(
         Exit::TryAgain,
-        "what it made didn't all cross home or found no room here, its files couldn't be left in the handover, or the far machine never received them, found no cache to take them into or couldn't copy them",
+        "what it made didn't all cross home or found no room here, no room is here to leave its files in the handover, or the far machine never received them, found no cache to take them into or couldn't copy them",
     )
     .exit(
         Exit::Config,

@@ -536,7 +536,7 @@ fn send(
         Ok(left) => left,
         Err(error) => {
             return Ok(Sent::Unsent(
-                Exit::TryAgain,
+                unleft(error.kind()),
                 format!("it couldn't be left in the quest's handover: {error}"),
             ));
         }
@@ -634,6 +634,19 @@ fn send(
     )
 }
 
+/// How a job that couldn't be left in the handover ends: not now where no
+/// room was left for it, which another try may not meet, and refused for
+/// anything else, a file that can't go in or a handover that can't be
+/// written, which another try meets again.
+fn unleft(kind: std::io::ErrorKind) -> Exit {
+    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
+    if matches!(kind, StorageFull | QuotaExceeded) {
+        Exit::TryAgain
+    } else {
+        Exit::Refused
+    }
+}
+
 /// How many seconds to wait for a job's files of `bytes` in all to cross,
 /// in a few archives, so by their size and not their number: a minute,
 /// and a second for each MiB, under a third of the 3.4 MB a second one
@@ -670,7 +683,25 @@ fn ended(status: std::process::ExitStatus) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::crosses_within;
+    use super::{crosses_within, unleft};
+    use std::io::ErrorKind;
+    use terminal_kit::Exit;
+
+    #[test]
+    fn a_job_that_couldn_t_be_left_asks_for_another_try_only_for_want_of_room() {
+        for kind in [ErrorKind::StorageFull, ErrorKind::QuotaExceeded] {
+            assert_eq!(unleft(kind), Exit::TryAgain, "{kind:?} may pass on a try");
+        }
+        for kind in [
+            ErrorKind::PermissionDenied,
+            ErrorKind::NotADirectory,
+            ErrorKind::InvalidData,
+            ErrorKind::ReadOnlyFilesystem,
+            ErrorKind::Other,
+        ] {
+            assert_eq!(unleft(kind), Exit::Refused, "{kind:?} meets a try again");
+        }
+    }
 
     #[test]
     fn the_wait_for_files_to_cross_grows_with_their_size() {
