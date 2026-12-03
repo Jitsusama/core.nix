@@ -47,7 +47,7 @@ use serde_json::{Value, json};
 pub use environment::Environment;
 pub use failure::{Exit, Failure};
 pub use flags::{Colour, Format, Shared};
-pub use help::{Bare, Help, Tab};
+pub use help::{Asked, Bare, Help, Names, Tab};
 pub use ink::{Ink, Pen};
 pub use layout::{Align, Room, Row};
 pub use wait::Wait;

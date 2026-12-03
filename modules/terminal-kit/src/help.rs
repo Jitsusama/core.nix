@@ -43,6 +43,36 @@ pub enum Tab {
     Answered,
 }
 
+/// Where a line stands when Tab wants a name its help can't spell, as
+/// the `<name>` after `eero nodes`: what a command that knows its names
+/// is asked (`Help::completes_with`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    /// The levels the line walked down to under the command's own, each
+    /// by its name, whichever of its spellings was typed.
+    pub path: Vec<String>,
+    /// The argument the name is for, as its level declares it.
+    pub argument: String,
+    /// The names that level has taken already, in the order typed.
+    pub given: Vec<String>,
+}
+
+/// What a command answers Tab where a name goes: each name it knows
+/// there and what it is, in the order to offer them. It runs on every
+/// Tab, so it reads what's at hand and asks nothing far away.
+#[derive(Debug, Clone, Copy)]
+pub struct Names(pub fn(&Asked) -> Vec<(String, String)>);
+
+/// Two are the same where they're one function, which is all a help
+/// compared with another needs of them.
+impl PartialEq for Names {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::fn_addr_eq(self.0, other.0)
+    }
+}
+
+impl Eq for Names {}
+
 /// A command's help, as it declares it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Help {
@@ -99,6 +129,8 @@ pub struct Help {
     pub whole: Option<String>,
     /// Whether it answers Tab.
     pub tab: Tab,
+    /// What it answers Tab where a name goes, when it knows its names.
+    pub names: Option<Names>,
 }
 
 /// The widest a name's column grows before a long name's words go on the
@@ -152,6 +184,7 @@ impl Help {
             usage: None,
             whole: None,
             tab: Tab::Unanswered,
+            names: None,
         }
     }
 
@@ -177,6 +210,19 @@ impl Help {
             self.tab = Tab::Answered;
         }
         self
+    }
+
+    /// The same, answering Tab as `completes` has it and, where a name
+    /// goes that the help can't spell, as `<name>`, with what `names`
+    /// answers of where the line stands (`Asked`): the names the command
+    /// knows there, as the nodes a record holds. A word an argument
+    /// spells out, as `on|off`, is offered as it stands and nothing is
+    /// asked. Tab waits a second for the names and offers none past it,
+    /// nor any where `names` panics.
+    #[must_use]
+    pub fn completes_with(mut self, names: fn(&Asked) -> Vec<(String, String)>) -> Self {
+        self.names = Some(Names(names));
+        self.completes()
     }
 
     /// The same, as a group: only the commands under it act, so typed

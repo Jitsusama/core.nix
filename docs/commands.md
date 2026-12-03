@@ -432,7 +432,10 @@ declaration its help is, so the two can't differ.
   joined to its option where it's typed that way: `--color=al<Tab>`
   offers `--color=always`.
 - **A value is asked of the command**: a machine, a session, a device. It
-  answers from what it holds within a second, or offers nothing. It gives
+  answers from what it holds within a second, or offers nothing. A
+  command says it knows its names where it asks to complete
+  (`Help::completes_with`), and is asked where the line takes a name its
+  help can't spell, as the `<name>` after `eero nodes`. It gives
   one value a line, leaving out any that holds a control character, and
   the script never evaluates one: each goes to the shell's own completing
   function, which quotes it as it's put on the line, as zsh's `compadd`
@@ -1215,7 +1218,9 @@ It gives:
   reads one cut short at a terminal;
 - Tab, for a command whose help asks for it (`Help::completes`): a
   `completion` leaf that prints zsh's script, and the answer to the
-  script's asking, which is what help lists where the line stands. A
+  script's asking, which is what help lists where the line stands and,
+  where a name goes, what a command that knows its names answers within
+  a second (`Help::completes_with`). A
   command that asks and can't be completed as it's declared, as one that
   hands its words on or lists, at any level that would refuse it, a
   command it doesn't declare, ends 70 saying why whatever line the kit

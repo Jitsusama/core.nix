@@ -8,7 +8,9 @@
 //!
 //! Everything offered is the declaration's own: a subcommand help lists,
 //! an option, or a word that an argument or an option's value spells
-//! out. No word typed is said back and nothing is started. The line is
+//! out. Where a name goes that it can't spell, a command that knows its
+//! names is asked for them (`Help::completes_with`), and is waited on a
+//! second. No word typed is said back and nothing is started. The line is
 //! still in the asking process's arguments while it answers, as with
 //! kubectl's and docker's, where any local process may read it, so a
 //! secret typed on a line Tab completes is that exposed.
@@ -16,8 +18,12 @@
 //! Long because each kind of line Tab may be asked about, and each way a
 //! command may ask to complete and can't, has a case here.
 
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
 use crate::failure::{Exit, Failure};
-use crate::help::{Entry, Help, Tab};
+use crate::help::{Asked, Entry, Help, Names, Tab};
 use crate::tree::{self, Cuts, Walked};
 
 /// The word the script asks with, which no help lists.
@@ -28,6 +34,10 @@ const LEAF: &str = "completion";
 
 /// The script, its command's name standing as `NAME`.
 const ZSH: &str = include_str!("completion.zsh");
+
+/// How long Tab waits on a command for the names it knows: past it the
+/// line is given back with none, since a person is waiting to type.
+const PATIENCE: Duration = Duration::from_secs(1);
 
 /// One word Tab offers, and what it means.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -314,7 +324,7 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     if current.starts_with('-') {
         return options(root, here);
     }
-    words_under(here, &walked)
+    words_under(root, here, &walked)
 }
 
 /// Where the first word that isn't a flag or a shared flag's value is,
@@ -420,16 +430,45 @@ fn options(root: &Help, here: &Help) -> Vec<Offer> {
         .collect()
 }
 
+/// The names a command answers for where the line stands, or none
+/// where it takes longer than `within` or panics. It's asked on a thread
+/// of its own, left behind where it's slow, which ends with the run.
+fn named(names: Names, stood: Asked, within: Duration) -> Vec<Offer> {
+    let (answer, heard) = mpsc::channel();
+    thread::spawn(move || answer.send((names.0)(&stood)));
+    heard
+        .recv_timeout(within)
+        .unwrap_or_default()
+        .iter()
+        .map(|(word, about)| offer(word, about))
+        .collect()
+}
+
 /// The words that may come next at the level the walk reached: what its
-/// next argument spells out, where it takes one, and the commands its
-/// help lists, where the walk would read the word as one.
-fn words_under(here: &Help, walked: &Walked<'_>) -> Vec<Offer> {
+/// next argument spells out, where it takes one, or the names the
+/// command knows for it, and the commands its help lists, where the
+/// walk would read the word as one.
+fn words_under(root: &Help, here: &Help, walked: &Walked<'_>) -> Vec<Offer> {
     let filled = walked.filled;
     let names = tree::takes_name(here, filled);
     let mut offered = Vec::new();
     if names && let Some(argument) = here.arguments.get(filled).or(here.arguments.last()) {
         let stands = here.stands.contains(&argument.name);
         offered.extend(spelt(&argument.name, stands, &argument.words));
+        if offered.is_empty()
+            && let Some(knows) = root.names
+        {
+            let level = |help: &&Help| help.name.clone();
+            let stood = Asked {
+                path: walked.chain.iter().skip(1).map(level).collect(),
+                argument: argument.name.clone(),
+                given: names_taken(root, walked)
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect(),
+            };
+            offered.extend(named(knows, stood, PATIENCE));
+        }
     }
     let first = filled == 0 && !walked.left;
     // A level that only lists its commands reads its words its own way
@@ -549,6 +588,91 @@ mod tests {
         // A name to fill in is spelt in small letters by some, and is
         // still no word to offer.
         assert_eq!(words("note "), [""; 0]);
+    }
+
+    /// Where the line stood, said back as the one name known.
+    fn asked_back(asked: &Asked) -> Vec<(String, String)> {
+        let stood = [
+            asked.path.join(" "),
+            asked.argument.clone(),
+            asked.given.join(" "),
+        ];
+        vec![(stood.join("/"), "where it stood".to_owned())]
+    }
+
+    #[test]
+    fn tab_asks_the_command_for_a_name_its_help_can_t_spell() {
+        let help = thing().completes_with(asked_back);
+        let named = |line: &str| -> Vec<String> {
+            let offered = offers(&help, &typed(line));
+            offered.into_iter().map(|offer| offer.word).collect()
+        };
+        // The level the line reached, the argument a name goes in and
+        // the names that level has, each as declared and typed.
+        assert_eq!(named("nodes "), ["nodes/[NAME]/"]);
+        assert_eq!(named("rows show "), ["rows show/NAME/"]);
+        assert_eq!(named("note "), ["note/[why...]/"]);
+        assert_eq!(named("note it broke "), ["note/[why...]/it broke"]);
+        // A cut word is asked about as the name it stands for, and an
+        // option and its value are no name.
+        assert_eq!(named("ro sho "), ["rows show/NAME/"]);
+        assert_eq!(
+            named("--color never nodes --order place "),
+            ["nodes/[NAME]/"]
+        );
+        let offered = offers(&help, &typed("nodes "));
+        assert_eq!(offered[0].about, "where it stood");
+        // Asked only where a name goes and the help spells none: not
+        // for a command, a word that stands, an option or its value.
+        assert_eq!(named(""), words(""));
+        assert_eq!(named("nodes Study "), ["devices"]);
+        assert_eq!(named("light "), ["on", "off"]);
+        assert_eq!(named("repo core "), ["changes"]);
+        assert_eq!(named("nodes -"), words("nodes -"));
+        assert_eq!(named("nodes --order "), ["speed", "place"]);
+        assert_eq!(named("rows show one "), [""; 0]);
+        // One that only completes is asked nothing.
+        assert_eq!(words("nodes "), [""; 0]);
+    }
+
+    #[test]
+    fn a_name_answered_is_held_to_one_line_as_any_word_offered() {
+        fn odd(_: &Asked) -> Vec<(String, String)> {
+            vec![
+                ("Study".to_owned(), "the\tnode\nupstairs".to_owned()),
+                ("Hall\nrm".to_owned(), "two lines".to_owned()),
+                (String::new(), "no word".to_owned()),
+                ("Front Door".to_owned(), String::new()),
+            ]
+        }
+        let help = thing().completes_with(odd);
+        let ending = ran_as(&help, "__complete -- nodes ");
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert_eq!(ending.stdout, "Study\tthe node upstairs\nFront Door\t\n");
+    }
+
+    #[test]
+    fn tab_offers_no_name_from_a_command_that_keeps_it_waiting_or_fails() {
+        fn never(_: &Asked) -> Vec<(String, String)> {
+            loop {
+                std::thread::park();
+            }
+        }
+        fn fails(_: &Asked) -> Vec<(String, String)> {
+            panic!("the record was unreadable")
+        }
+        let stood = Asked {
+            path: vec!["nodes".to_owned()],
+            argument: "[NAME]".to_owned(),
+            given: Vec::new(),
+        };
+        let soon = std::time::Duration::from_millis(20);
+        assert_eq!(named(Names(never), stood.clone(), soon), []);
+        assert_eq!(named(Names(fails), stood.clone(), PATIENCE), []);
+        assert_eq!(
+            named(Names(asked_back), stood, PATIENCE),
+            [offer("nodes/[NAME]/", "where it stood")]
+        );
     }
 
     #[test]
