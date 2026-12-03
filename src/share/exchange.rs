@@ -3058,17 +3058,7 @@ impl Exchange {
         let ours = held.ledger.state_of(key);
         let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
-        // A copy as old as a deletion forgotten here is never taken.
-        let settled = if held.ledger.forgotten_over(key, theirs).is_some() {
-            Settled::Keep
-        } else {
-            self.settled(
-                &shared,
-                &ours,
-                theirs,
-                held.ledger.built_on(&self.other, key),
-            )
-        };
+        let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
         let entry = match settled {
             Settled::Keep => None,
             Settled::Merge(_) | Settled::Beside if !self.settles() => None,
@@ -3160,10 +3150,10 @@ impl Exchange {
         false
     }
 
-    /// How this end's file `ours` settles against the other end's
+    /// How this end's file `key`, `ours`, settles against the other end's
     /// `theirs`, as [`settle`] says, but for a worker by this end's own
-    /// record alone, never the version it sends: its file is taken only
-    /// where it was `built_on` this end's copy as it stands, the copy the
+    /// `ledger` alone, never the version it sends: its file is taken only
+    /// where it was built on this end's copy as it stands, the copy the
     /// worker last said it held ([`Ledger::built_on`]), or where this end
     /// holds none and the worker never held one of it. Anything else it
     /// wrote is put beside this end's copy, never merged in or over it.
@@ -3172,14 +3162,18 @@ impl Exchange {
         shared: &Shared,
         ours: &State,
         theirs: &State,
-        built_on: Option<&str>,
+        (ledger, key): (&Ledger, &str),
     ) -> Settled {
+        // A copy as old as a deletion forgotten here is never taken.
+        if ledger.forgotten_over(key, theirs).is_some() {
+            return Settled::Keep;
+        }
         if !self.worker {
             return settle(shared, ours, theirs);
         }
         if ours.hash == theirs.hash {
             Settled::Keep
-        } else if ours.hash.as_deref() == built_on {
+        } else if ours.hash.as_deref() == ledger.built_on(&self.other, key) {
             Settled::Take
         } else {
             Settled::Beside
@@ -3685,7 +3679,7 @@ mod tests {
         let body = b"skiff's notes\n";
         let theirs = State {
             hash: Some(content(body).hash),
-            version: super::super::version::Version::default(),
+            version: Version::default(),
         };
         far.take_file(QUEST, "scratch/notes/plan.md", &theirs, Some(body), None)
             .expect("the note is taken");
@@ -3830,7 +3824,7 @@ mod tests {
         let body = b"# Shared\n";
         let theirs = State {
             hash: Some(content(body).hash),
-            version: super::super::version::Version::default(),
+            version: Version::default(),
         };
         far.take_file(QUEST, "record/README.md", &theirs, Some(body), None)
             .expect("the README is taken");
@@ -7666,11 +7660,38 @@ mod tests {
             "and the worker takes skiff's copy up, so the two ends agree again"
         );
 
-        // A worker that says its write saw every change, without having
-        // held skiff's copy as it stands, is judged by skiff's own record.
+        skiff
+            .places
+            .give("kestrel", QUEST)
+            .expect("given again to read");
+        kestrel.write(PLANNED, "# Rewritten once the writing was taken back\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            skiff.read(PLANNED).as_deref(),
+            Some("# A plan begun on kestrel\n"),
+            "giving the quest again to read takes the writing back"
+        );
+    }
+
+    #[test]
+    fn a_worker_claiming_every_change_is_judged_by_this_ends_own_record() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(readme(&kestrel, QUEST).as_deref(), Some("# Given\n"));
+
+        // kestrel says its write saw every change, without having held
+        // skiff's copy as it now stands.
         skiff.write("README.md", "# Written on skiff again\n");
         let lie = "# Claimed newer than everything\n";
-        let mut claimed = super::super::version::Version::default();
+        let mut claimed = Version::default();
         for _ in 0..50 {
             claimed = claimed.changed_on("skiff").changed_on("kestrel");
         }
@@ -7693,24 +7714,10 @@ mod tests {
             "what it claimed is put beside it"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("the ledger read");
-        let skiffs_lie = (0..50).fold(super::super::version::Version::default(), |version, _| {
-            version.changed_on("skiff")
-        });
+        let skiffs_lie = (0..50).fold(Version::default(), |version, _| version.changed_on("skiff"));
         assert!(
             !ledger.state_of(README).version.holds(&skiffs_lie),
             "and what it said of skiff's changes never reaches skiff's version"
-        );
-
-        skiff
-            .places
-            .give("kestrel", QUEST)
-            .expect("given again to read");
-        kestrel.write(PLANNED, "# Rewritten once the writing was taken back\n");
-        talk(&mut near, &mut far);
-        assert_eq!(
-            skiff.read(PLANNED).as_deref(),
-            Some("# A plan begun on kestrel\n"),
-            "giving the quest again to read takes the writing back"
         );
     }
 
@@ -7750,7 +7757,7 @@ mod tests {
     fn holding(body: &[u8]) -> State {
         State {
             hash: Some(content(body).hash),
-            version: super::super::version::Version::default(),
+            version: Version::default(),
         }
     }
 
