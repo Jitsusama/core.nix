@@ -13043,10 +13043,14 @@ impl<S: Store> Shared<S> {
         let said = if machine == self.machine {
             let home =
                 std::env::home_dir().ok_or_else(|| format!("{machine} has no home to run in"))?;
-            let folder = start::begins_in(asked.folder.as_deref(), &home);
+            // A run naming no folder begins in the temporary folder it is
+            // told, its quest's scratch, which its fence lets it into, not
+            // home, which a strict fence refuses.
+            let temporary = self.temporary(by, &asked, &mut started).await;
+            let begins = asked.folder.as_deref().or(temporary.as_deref());
+            let folder = start::begins_in(begins, &home);
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             let launcher = self.launcher(by, ground.as_ref(), &from, &mut started)?;
-            let temporary = self.temporary(by, &asked, &mut started).await;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
@@ -30868,6 +30872,40 @@ esac
             said(&kept[5], "untemporary").is_some_and(|why| why.contains("LNKTMP")),
             "a refused folder keeps why: {}",
             kept[5]
+        );
+        drop(stop);
+        node.await
+            .expect("the node runs to its end")
+            .expect("it stops cleanly");
+    }
+
+    #[tokio::test]
+    async fn a_relayed_run_naming_no_folder_begins_in_its_scratch() {
+        let Scratched {
+            dir: _dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        } = scratched();
+        asks_as_person(&socket);
+        let mut folderless = run_of("skiff", "pwd -P");
+        folderless.from = Some("tern".to_owned());
+        folderless.by = Some(By::Agent(crate::declared::Kind::Strict));
+        folderless.quest = Some("QEST-20261201-FARAWY".to_owned());
+        folderless.folder = None;
+        let entered = run_through(socket.clone(), folderless)
+            .await
+            .expect("a run naming no folder runs here");
+        let there = scratch.join("QEST-20261201-FARAWY").join("tmp");
+        assert_eq!(
+            String::from_utf8_lossy(&entered.out),
+            format!(
+                "the fence runs for none{SIGNS}\n{}\n",
+                there.canonicalize().expect("it is made").display()
+            ),
+            "a run naming no folder begins in the scratch it is told, not home, \
+             which a strict fence refuses"
         );
         drop(stop);
         node.await

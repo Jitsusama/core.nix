@@ -4317,7 +4317,9 @@ started, and
 one asked from another machine are told none. An agent's run is told
 the `tmp` folder of its quest's scratch as its `TMPDIR`, made where
 it isn't yet, since pi-fence grants the scratch of the one quest
-that names, as it does a session's of that quest. Its quest is
+that names, as it does a session's of that quest. A run naming no
+`folder` begins in that folder rather than home, which a strict
+fence refuses. Its quest is
 that of the session proved to ask it, as pi's record of that
 session says, never its presence, which the session's own process
 writes. A run asked from another machine keeps the `"quest"` its
