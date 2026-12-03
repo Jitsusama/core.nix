@@ -178,7 +178,7 @@ enum Action {
                             --to skiff --wait"
     )]
     Share(Sharing),
-    /// Stops sending a quest, whatever is crossing, with no node restart.
+    /// Stops sharing a quest at once, with no node restart.
     ///
     /// With `--from`, that machine is given it no more; alone, it is
     /// shared with no machine. Each file a machine asks is judged as it
