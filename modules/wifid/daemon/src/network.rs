@@ -224,9 +224,12 @@ impl Account {
 
 impl Network {
     /// The first key whose value its file can't keep, as it holds a line
-    /// break or another control character. networkd ends a setting at a
-    /// line break, and nothing in SSID= escapes one, so a name heard over
-    /// the air holding one would write settings of its own into the file.
+    /// break or another control character, a tab too, which only SSID's
+    /// quotes would keep. networkd ends a setting at a line break, and
+    /// nothing in SSID= escapes one, so a name heard over the air holding
+    /// one would write settings of its own into the file. A value ending
+    /// in a backslash would join the next line onto it, so only SSID's,
+    /// which `quoted` closes with a quote, may end in one.
     pub fn unwritable(&self) -> Option<&'static str> {
         let account = self.account.as_ref();
         let path = |path: Option<&PathBuf>| path.map(|path| path.to_string_lossy().into_owned());
@@ -249,10 +252,11 @@ impl Network {
         ];
         values
             .into_iter()
-            .find(|(_, value)| {
-                value
-                    .as_deref()
-                    .is_some_and(|value| value.chars().any(char::is_control))
+            .find(|(key, value)| {
+                value.as_deref().is_some_and(|value| {
+                    value.chars().any(char::is_control)
+                        || (*key != "SSID" && value.trim_end().ends_with('\\'))
+                })
             })
             .map(|(key, _)| key)
     }
@@ -511,7 +515,23 @@ mod tests {
             .unwritable(),
             Some("ServerDomain")
         );
-        assert_eq!(network(r#"Free*WiFi "5G" ünï"#).unwritable(), None);
+        assert_eq!(
+            enterprise(Account {
+                identity: "joel\\ ".into(),
+                ..office()
+            })
+            .unwritable(),
+            Some("Identity")
+        );
+        assert_eq!(
+            enterprise(Account {
+                authority: Some(PathBuf::from("/etc/office\\")),
+                ..office()
+            })
+            .unwritable(),
+            Some("Authority")
+        );
+        assert_eq!(network(r#"Free*WiFi "5G" ünï\"#).unwritable(), None);
         assert_eq!(enterprise(office()).unwritable(), None);
     }
 

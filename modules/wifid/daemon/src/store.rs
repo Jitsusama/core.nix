@@ -40,8 +40,8 @@ pub enum Failure {
     /// Nix declares the network, so only a rebuild changes it.
     Declared,
     NotSaved,
-    /// The network's value of this key holds a line break or another
-    /// control character, which its file can't keep (`Network::unwritable`).
+    /// The network's value of this key is one its file can't keep
+    /// (`Network::unwritable`).
     Unwritable(&'static str),
     Io(io::Error),
 }
@@ -162,12 +162,17 @@ impl Store {
 
     /// Where the launcher keeps a network's sealed password: beside its
     /// file and named for it, since the vault opens the password only under
-    /// the name it was sealed with. Refuses a network Nix declares.
-    pub fn password_file(&self, name: &str) -> Result<PathBuf, Failure> {
-        let file = match self.find(name)? {
+    /// the name it was sealed with. Refuses a network Nix declares, and one
+    /// `save` would refuse as unwritable, so no password is sealed for a
+    /// file that will never be written.
+    pub fn password_file(&self, network: &Network) -> Result<PathBuf, Failure> {
+        if let Some(key) = network.unwritable() {
+            return Err(Failure::Unwritable(key));
+        }
+        let file = match self.find(&network.name)? {
             Some(saved) if saved.declared => return Err(Failure::Declared),
             Some(saved) => saved.file,
-            None => self.new_file(name),
+            None => self.new_file(&network.name),
         };
         Ok(file.with_extension("sealed"))
     }
@@ -403,10 +408,26 @@ mod tests {
     }
 
     #[test]
+    fn a_network_whose_name_holds_a_line_break_is_given_no_password_file() {
+        let (_root, store) = store();
+        let forging = Network {
+            name: "Lantern\n[Network]\nDNS=192.0.2.1".to_string(),
+            ..lantern()
+        };
+
+        let refused = store.password_file(&forging);
+
+        assert!(
+            matches!(refused, Err(Failure::Unwritable("SSID"))),
+            "{refused:?}"
+        );
+    }
+
+    #[test]
     fn a_new_network_s_password_is_kept_beside_where_its_file_will_be() {
         let (_root, store) = store();
 
-        let file = store.password_file("Lantern").unwrap();
+        let file = store.password_file(&lantern()).unwrap();
         Store::keep_password(&file, "sealed").unwrap();
         store
             .save(&Network {
@@ -435,7 +456,7 @@ mod tests {
         store.save(&taken).unwrap();
         store.save(&lantern()).unwrap();
 
-        let file = store.password_file("Lantern").unwrap();
+        let file = store.password_file(&lantern()).unwrap();
 
         assert_eq!(file, store.saved.join("lantern-2.sealed"));
     }
@@ -443,7 +464,7 @@ mod tests {
     #[test]
     fn a_password_no_network_names_is_let_go_of() {
         let (_root, store) = store();
-        let file = store.password_file("Lantern").unwrap();
+        let file = store.password_file(&lantern()).unwrap();
         Store::keep_password(&file, "sealed").unwrap();
 
         store.let_go_of_password(&file).unwrap();
@@ -474,7 +495,7 @@ mod tests {
     #[test]
     fn a_password_kept_again_replaces_the_one_before() {
         let (_root, store) = store();
-        let file = store.password_file("Lantern").unwrap();
+        let file = store.password_file(&lantern()).unwrap();
         Store::keep_password(&file, "before").unwrap();
 
         Store::keep_password(&file, "after").unwrap();
@@ -491,7 +512,7 @@ mod tests {
         )
         .unwrap();
 
-        let file = store.password_file("Lantern");
+        let file = store.password_file(&lantern());
 
         assert!(matches!(file, Err(Failure::Declared)), "{file:?}");
     }

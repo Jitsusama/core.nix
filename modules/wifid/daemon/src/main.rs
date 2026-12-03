@@ -1819,7 +1819,7 @@ fn refused(failure: store::Failure) -> Refused {
         store::Failure::Declared => Refused::Declared,
         store::Failure::NotSaved => Refused::NotSaved,
         store::Failure::Unwritable(key) => Refused::Failed {
-            reason: format!("its {key} holds a line break or other control character"),
+            reason: format!("its {key} holds a line break, control character or closing backslash"),
         },
         store::Failure::Io(error) => Refused::Failed {
             reason: error.to_string(),
@@ -3025,11 +3025,6 @@ impl Wifid<'_> {
         } else {
             network.account = None;
         }
-        // Refused before a password is sealed for it, which would be left
-        // beside a file never written.
-        if let Some(key) = network.unwritable() {
-            return Err(refused(store::Failure::Unwritable(key)));
-        }
         let before = network.secret.clone();
         match (network.security, password) {
             (Security::Personal | Security::Enterprise, Some(password)) => {
@@ -3037,7 +3032,9 @@ impl Wifid<'_> {
                 if network.security == Security::Personal {
                     supplicant::psk(&password).map_err(|unjoinable| failed(unjoinable.0.into()))?;
                 }
-                let file = self.store.password_file(&network.name).map_err(refused)?;
+                // Refused for a network its file can't keep, before a
+                // password is sealed beside a file never written.
+                let file = self.store.password_file(&network).map_err(refused)?;
                 let sealed_as = file.file_stem().unwrap_or_default().to_string_lossy();
                 let sealed = self.secrets.seal(&sealed_as, &password);
                 let sealed =
