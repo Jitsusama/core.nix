@@ -1734,9 +1734,26 @@ Scope {
     function toldHere() {
         if (inUse())
             return false;
-        into("agents");
+        intoAgentsToTell();
         prompt.linked();
         return true;
+    }
+
+    // Opens Agents to say why, drawn from what was kept where it can be, as
+    // its chord draws it (intoKept), since only a why is said and nothing
+    // steps on into it. Opened whole, home's sources made their rows behind
+    // it: Joel's three openings into Agents from an ask, 18:50 to 18:59 on
+    // 2 December, came 148 to 160 ms from it, 109 to 128 ms of it settling.
+    // Where it can't be drawn as kept, the journal says why and it opens
+    // whole, as a chord does.
+    function intoAgentsToTell() {
+        const asked = !open && !opening && openAsked < 0;
+        if (asked)
+            askedToOpen();
+        if (open || opening || !intoKept("agents"))
+            into("agents");
+        if (asked)
+            askDone();
     }
 
     // Says a Go To's session is no longer here, in a notice's Go To's own words, opening the
@@ -1750,7 +1767,7 @@ Scope {
             return false;
         const gone = Looks.goneWords(Words.of("verb:notice:goTo").said, moved);
         toldThat(gone.gone, gone.why);
-        into("agents");
+        intoAgentsToTell();
         prompt.linked();
         return true;
     }
