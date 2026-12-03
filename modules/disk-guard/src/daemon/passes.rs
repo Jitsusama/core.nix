@@ -111,7 +111,7 @@ pub(super) fn survey_spacing(seconds: f64) -> f64 {
 }
 
 /// Keeps in `memory` the emptied rest `watched` has just been given, its
-/// end on the wall clock from `at` and its length, or forgets one when it
+/// end on the wall clock from `at`, its length and its band, or forgets one when it
 /// has none, so a restart rests the disk for what's left and no longer.
 /// When `ripens` says one began, whether it waits for what ripens, its
 /// line goes in `journal`; a failed write is only said, as the rest holds
@@ -126,8 +126,10 @@ fn keep_emptied(
     let Some(rest) = watched.rest.filter(|rest| rest.emptied) else {
         memory.emptied.remove(&watched.path);
         memory.emptied_for.remove(&watched.path);
+        memory.emptied_band.remove(&watched.path);
         return;
     };
+    memory.emptied_band.insert(watched.path.clone(), rest.band);
     memory
         .emptied
         .insert(watched.path.clone(), at + rest.seconds);
@@ -150,21 +152,17 @@ fn keep_emptied(
 }
 
 /// Ends `watched`'s rest once it reads healthy, and forgets the emptied
-/// rest kept for it in `emptied` and its length in `emptied_for`, so a
-/// restart can't bring back a rest the guard that kept it had already
-/// ended; whether it forgot one, so the forgetting is saved before a
-/// restart reads it.
-pub(super) fn healthy_ends_rest(
-    watched: &mut Watched,
-    emptied: &mut BTreeMap<PathBuf, f64>,
-    emptied_for: &mut BTreeMap<PathBuf, f64>,
-) -> bool {
+/// rest kept for it in `memory`, so a restart can't bring back a rest the
+/// guard that kept it had already ended; whether it forgot one, so the
+/// forgetting is saved before a restart reads it.
+pub(super) fn healthy_ends_rest(watched: &mut Watched, memory: &mut Memory) -> bool {
     if watched.band != Band::Healthy {
         return false;
     }
     watched.rest = None;
-    let forgot_for = emptied_for.remove(&watched.path).is_some();
-    emptied.remove(&watched.path).is_some() || forgot_for
+    let forgot_for = memory.emptied_for.remove(&watched.path).is_some();
+    let forgot_band = memory.emptied_band.remove(&watched.path).is_some();
+    memory.emptied.remove(&watched.path).is_some() || forgot_for || forgot_band
 }
 
 /// Whether a pass due as `decision` on a disk in `band` goes past a
@@ -312,9 +310,10 @@ impl Guard {
     /// with nothing to clear, for what's left of it now. A rest that
     /// ended, or that reads as longer than it was, as a wall clock set
     /// back would make it, is none; one an earlier guard kept without its
-    /// length is held to `EMPTIED_LONGEST`. The band it rested at isn't
-    /// kept, so it comes back as filling's: a nearly full disk passes once
-    /// after a restart, and that pass rests it again if it finds nothing.
+    /// length is held to `EMPTIED_LONGEST`. It comes back in the band it
+    /// was given in, so a worse band still ends it; one kept without its
+    /// band, or in a band no emptied rest is given in, comes back as
+    /// filling's.
     fn emptied_before(&self, tick: &Tick, path: &Path) -> Option<Rest> {
         let left = self.memory.emptied.get(path)? - tick.wall;
         let longest = self
@@ -325,7 +324,13 @@ impl Guard {
         (left > 0.0 && left <= longest).then_some(Rest {
             until: tick.monotonic + left,
             seconds: left,
-            band: Band::Filling,
+            band: self
+                .memory
+                .emptied_band
+                .get(path)
+                .copied()
+                .filter(|band| matches!(band, Band::Filling | Band::NearlyFull))
+                .unwrap_or(Band::Filling),
             unvouched: false,
             exhausted: true,
             emptied: true,

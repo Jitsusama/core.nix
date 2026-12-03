@@ -2,6 +2,7 @@
 //! crash leaves the old file or the new one, each carrying a version and
 //! any field a newer guard wrote, so going back a release loses nothing.
 
+use crate::band::Band;
 use crate::clock::Awake;
 use crate::pass::Learned;
 use serde::de::DeserializeOwned;
@@ -61,8 +62,8 @@ pub struct Memory {
     /// upkeep due, even across a restart.
     #[serde(default)]
     pub owners: Option<Owners>,
-    /// Each filling disk left with nothing to clear twice running, by
-    /// where it's mounted, and the wall time its rest ends. A guard
+    /// Each filling or nearly full disk left with nothing to clear twice
+    /// running, by where it's mounted, and the wall time its rest ends. A guard
     /// started meanwhile rests it too: on 27 November one restarted by a
     /// switch walked every source again, reading 40 GB in ten minutes to
     /// find the nothing its last pass had found.
@@ -75,6 +76,13 @@ pub struct Memory {
     /// guard from before it was kept reads that as it always did.
     #[serde(default)]
     pub emptied_for: std::collections::BTreeMap<PathBuf, f64>,
+    /// The band each rest kept in `emptied` was given in, by the same
+    /// mount, so a guard started meanwhile rests a nearly full disk too: as
+    /// filling's, its band's pass ended the rest and walked every source,
+    /// about 10 GB a switch on 3 December. Apart from `emptied`, so a
+    /// guard from before it was kept reads a rest as filling's.
+    #[serde(default)]
+    pub emptied_band: std::collections::BTreeMap<PathBuf, Band>,
     /// Whether builds whose owner ended, or that went an hour unused, wait
     /// to be judged on some disk, which goes past a survey's spacing until
     /// a pass there has. Kept, so a guard restarted before a pass judged
@@ -111,6 +119,7 @@ impl Default for Memory {
             owners: None,
             emptied: std::collections::BTreeMap::new(),
             emptied_for: std::collections::BTreeMap::new(),
+            emptied_band: std::collections::BTreeMap::new(),
             spent_due: false,
             ended: BTreeSet::new(),
             rest: serde_json::Map::new(),

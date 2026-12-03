@@ -250,8 +250,9 @@ or launchd, and [`home.nix`][2] the account's.
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the
-  guard saves by where the disk is mounted, with its length, so a guard
-  started within it rests the disk for what's left, and never for longer
+  guard saves by where the disk is mounted, with its length and band, so a
+  guard started within it rests the disk for what's left, in the band it
+  was given in so a worse band still ends it, and never for longer
   than the rest was, as a wall clock set back would have it: one
   restarted by a switch on 27 November walked every source again,
   reading 40 GB to find the same nothing. A disk

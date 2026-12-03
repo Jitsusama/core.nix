@@ -610,8 +610,8 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     let home = Home::new();
     let marker = home.root.join("ran");
     let mut config = home.config("100%", "100%");
-    // Nearly full, so a pass that finds nothing rests a minute, not the
-    // hour a filling disk would, and the same guard is asked again.
+    // Nearly full, so a pass that finds nothing rests a minute and the same
+    // guard is asked again.
     config.bands.nearly_full = disk_guard::units::Size::Percent(100.0);
     config.sources.insert(
         "gc".to_owned(),
@@ -634,14 +634,16 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     let mut guard = home.guard(config.clone());
     guard.step(&tick_at(3600.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 1));
-    // Past the rest that pass earned, and within the hour. Rests count
-    // from when a pass really ended, so each step after one leaves ten
-    // seconds for it to take on a loaded builder.
-    guard.step(&tick_at(3670.0), &CALM).unwrap();
+    // Past the rest that pass earned, and within the hour; past the band's
+    // five-minute longest rest too, so the pass doesn't follow it in a row
+    // and rest the disk, across the restart, until what it offered ripens.
+    // Rests count from when a pass really ended, so each step after one
+    // leaves ten seconds for it to take on a loaded builder.
+    guard.step(&tick_at(3975.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 2));
     drop(guard);
     let mut guard = home.guard(config);
-    guard.step(&tick_at(3700.0), &CALM).unwrap();
+    guard.step(&tick_at(4010.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 3), "remembered across guards");
     let ran = home
         .journal()
@@ -1285,6 +1287,26 @@ fn builds_an_owner_left_end_an_emptied_disk_s_rest_when_its_last_survey_is_dated
 /// stepped on, which takes seconds from that start and a monotonic time,
 /// for the guard after the restart to step on.
 fn emptied_by_a_first_guard(home: &Home) -> (f64, impl Fn(f64, f64) -> Tick) {
+    emptied_in_a_band_by_a_first_guard(home, filling)
+}
+
+/// A config whose disk reads filling.
+fn filling(home: &Home) -> Config {
+    home.config("100%", "100%")
+}
+
+/// A config whose disk reads nearly full.
+fn nearly_full(home: &Home) -> Config {
+    let mut config = home.config("100%", "100%");
+    config.bands.nearly_full = Size::Percent(100.0);
+    config
+}
+
+/// As [`emptied_by_a_first_guard`], on a disk `config` puts in its band.
+fn emptied_in_a_band_by_a_first_guard(
+    home: &Home,
+    config: fn(&Home) -> Config,
+) -> (f64, impl Fn(f64, f64) -> Tick) {
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     let begun = wall();
     let at = move |wall: f64, monotonic: f64| Tick {
@@ -1292,7 +1314,7 @@ fn emptied_by_a_first_guard(home: &Home) -> (f64, impl Fn(f64, f64) -> Tick) {
         monotonic,
         ..tick()
     };
-    let mut first = home.guard(home.config("100%", "100%"));
+    let mut first = home.guard(config(home));
     first.step(&at(0.0, 3600.0), &CALM).unwrap();
     first.step(&at(70.0, 3670.0), &CALM).unwrap();
     (begun, at)
@@ -1303,20 +1325,28 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
     // On 27 November a switch restarted the guard minutes after a pass
     // found nothing left on a filling disk, and the new guard walked every
     // source again, reading 40 GB in ten minutes to find the same.
-    rests_for_what_is_left(false);
+    rests_for_what_is_left(false, filling);
 }
 
 #[test]
 fn a_rest_kept_without_its_length_rests_for_what_is_left_too() {
     // A guard from before the length was kept leaves only the rest's end,
     // which the six hours an emptied disk rests at most still bound.
-    rests_for_what_is_left(true);
+    rests_for_what_is_left(true, filling);
 }
 
-/// Has a second guard, started minutes into the rest a first gave an
-/// emptied disk, rest it for the six hours' remainder, after taking the
-/// rest's length out of what the first kept when `lengthless`.
-fn rests_for_what_is_left(lengthless: bool) {
+#[test]
+fn a_guard_started_within_a_nearly_full_disk_s_rest_rests_it_for_what_is_left() {
+    // On 3 December a nearly full disk's rest came back as filling's, so
+    // the first step of each guard a switch started walked every source
+    // again, about 10 GB, to find the nothing its last pass had found.
+    rests_for_what_is_left(false, nearly_full);
+}
+
+#[test]
+fn a_filling_rest_kept_ends_once_the_disk_is_nearly_full() {
+    // The band kept is the one the rest was given in, so a worse band
+    // still ends it after a restart, as it would have before one.
     let home = Home::new();
     let passes = || {
         home.journal()
@@ -1325,6 +1355,29 @@ fn rests_for_what_is_left(lengthless: bool) {
             .count()
     };
     let (_, at) = emptied_by_a_first_guard(&home);
+    assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    let mut next = home.guard(nearly_full(&home));
+    next.step(&at(130.0, 3730.0), &CALM).unwrap();
+    assert_eq!(
+        passes(),
+        3,
+        "a filling disk's rest kept across a restart held it once it read nearly full"
+    );
+}
+
+/// Has a second guard, started minutes into the rest a first gave a disk
+/// `config` puts in its band and emptied, rest it for the six hours'
+/// remainder, after taking the rest's length out of what the first kept
+/// when `lengthless`.
+fn rests_for_what_is_left(lengthless: bool, config: fn(&Home) -> Config) {
+    let home = Home::new();
+    let passes = || {
+        home.journal()
+            .iter()
+            .filter(|line| line["event"] == "pass")
+            .count()
+    };
+    let (_, at) = emptied_in_a_band_by_a_first_guard(&home, config);
     assert_eq!(passes(), 2, "the first guard didn't pass twice");
     let mut kept = home.memory();
     assert_eq!(
@@ -1338,7 +1391,7 @@ fn rests_for_what_is_left(lengthless: bool) {
         kept.as_object_mut().unwrap().remove("emptied_for");
         fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
     }
-    let mut next = home.guard(home.config("100%", "100%"));
+    let mut next = home.guard(config(&home));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
     // Read before the next guard passes, so only the rest it restored
     // can say so.

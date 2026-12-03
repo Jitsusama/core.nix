@@ -569,7 +569,11 @@ impl Guard {
                             && last.band >= watched.band
                     }) || (matches!(watched.band, Band::Filling | Band::NearlyFull)
                         && self.unpassed(&watched.path)
-                        && watched.rest.is_some_and(|rest| rest.emptied)),
+                        // A worse band than the rest's ends it, so its
+                        // pass is due and hasn't found nothing yet.
+                        && watched
+                            .rest
+                            .is_some_and(|rest| rest.emptied && rest.band >= watched.band)),
                     // A clear Joel asked for runs under a hold, and is
                     // told as the clear it is.
                     held: self.writers_held && self.unpassed(&watched.path),
