@@ -248,6 +248,11 @@ impl Secrets {
         mut network: Network,
         old: &Path,
     ) -> io::Result<()> {
+        // Refused before anything is sealed, as `save` would refuse it
+        // after and leave the sealed password beside a file never written.
+        if let Some(key) = network.unwritable() {
+            return Err(io::Error::other(format!("{:?}", Failure::Unwritable(key))));
+        }
         let name = old.file_stem().unwrap_or_default().to_string_lossy();
         let blob = Zeroizing::new(fs::read_to_string(old)?);
         let password = self.credentials.unseal(&name, blob.trim_end()).await?;
@@ -584,6 +589,38 @@ mod tests {
         assert!(
             sealed.exists(),
             "nix's own password was moved away: {}",
+            sealed.display()
+        );
+    }
+
+    // A file edited by hand can hold a tab in its name, which the store
+    // refuses to write, so its password is left as it was.
+    #[tokio::test]
+    async fn a_password_whose_network_can_t_be_written_stays_where_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = store(dir.path());
+        let old = store.saved.join("lantern.cred");
+        fs::write(&old, "c2VhbGVk").unwrap();
+        let edited = Network {
+            name: "Lan\ttern".to_string(),
+            ..lantern(&old)
+        };
+        let mut file = crate::syntax::Document::default();
+        edited.write_into(&mut file);
+        fs::write(store.saved.join("lantern.network"), file.render()).unwrap();
+
+        let secrets = secrets(&dir.path().join("nowhere"));
+        let moved = secrets.move_into(secrets.vault().unwrap(), &store).await;
+        let moved = moved.unwrap();
+
+        assert_eq!(moved.moved, 0);
+        assert_eq!(moved.failed.len(), 1, "{moved:?}");
+        assert!(moved.failed[0].1.contains("Unwritable"), "{moved:?}");
+        assert_eq!(fs::read_to_string(&old).unwrap(), "c2VhbGVk");
+        let sealed = store.saved.join("lantern.sealed");
+        assert!(
+            !sealed.exists(),
+            "a password was sealed: {}",
             sealed.display()
         );
     }
