@@ -942,8 +942,26 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
     // offered to grow idle into the band's reach, only six hours end the
     // second's rest, as upkeep's on a healthy disk.
     let home = Home::new();
+    rests_six_hours_once_left_with_nothing_twice(&home, home.config("100%", "100%"), "filling");
+}
+
+#[test]
+fn a_nearly_full_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_hours() {
+    // On 3 December a nearly full disk, resting at most five minutes after
+    // each pass that found nothing left, surveyed ten times in six hours,
+    // reading 104 GB, while it still had 148 GiB free.
+    let home = Home::new();
+    let mut config = home.config("100%", "100%");
+    config.bands.nearly_full = Size::Percent(100.0);
+    rests_six_hours_once_left_with_nothing_twice(&home, config, "nearly-full");
+}
+
+/// Steps a guard on `home` with `config`, whose disk reads in `band` with
+/// nothing to clear, and asserts it rests a minute after the first pass
+/// and six hours after the second, saying so in its journal.
+fn rests_six_hours_once_left_with_nothing_twice(home: &Home, config: Config, band: &str) {
     fs::create_dir_all(home.root.join("scratch")).unwrap();
-    let mut guard = home.guard(home.config("100%", "100%"));
+    let mut guard = home.guard(config);
     let passes = || {
         home.journal()
             .iter()
@@ -963,10 +981,10 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
     assert_eq!(
         seen,
         [1, 2, 2, 2, 3],
-        "a filling disk rested other than a minute, then six hours once left with nothing twice"
+        "a {band} disk rested other than a minute, then six hours once left with nothing twice"
     );
     assert_eq!(
-        rests(&home),
+        rests(home),
         [(21_600.0, false), (21_600.0, false)],
         "the journal didn't say each emptied rest was six hours for want of anything ripe"
     );
@@ -974,7 +992,7 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
         home.journal()
             .iter()
             .filter(|line| line["event"] == "rest")
-            .all(|line| line["band"] == "filling"),
+            .all(|line| line["band"] == band),
         "an emptied disk's rest didn't say the band it rests in"
     );
 }
