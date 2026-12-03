@@ -423,8 +423,10 @@ fn here_now(command: &[String]) -> Failure {
 }
 
 /// How a job sent away ended: with its code there, or kept from going,
-/// why, and how it ends for it: unavailable only when mycelium didn't
-/// carry it, since another try meets anything else again.
+/// why, and how it ends for it. Another try may pass where it ends
+/// unavailable, as mycelium didn't carry it, or not now, as room was
+/// short here or the far machine couldn't take its files; refused or
+/// configured wrongly, another try meets the same again.
 enum Sent {
     Ended(u8),
     Unsent(Exit, String),
@@ -444,9 +446,17 @@ fn there(settings: &Settings, kind: &Kind, asked: &Asked, machine: &str) -> Resu
         };
         return Ok(Sent::Unsent(Exit::Config, why.to_owned()));
     };
-    let folder = std::env::current_dir().map_err(|error| {
-        Failure::new(Exit::Failed, "can't tell which folder it's in").because(error.to_string())
-    })?;
+    // Not sent, rather than failed: 1 is the job's own failure, and one
+    // whose folder is gone never started.
+    let folder = match std::env::current_dir() {
+        Ok(folder) => folder,
+        Err(error) => {
+            return Ok(Sent::Unsent(
+                Exit::Refused,
+                format!("the folder it's in can't be told: {error}"),
+            ));
+        }
+    };
     let gathered = far::root(kind, &folder)
         .and_then(|root| far::gathered(&root, kind).map(|files| (root, files)));
     let (root, files) = match gathered {
@@ -530,16 +540,9 @@ fn send(
     // Held until the job ends here, so no other run takes it for spent.
     let left = far::spent::owned(&job.handover, &here())
         .and_then(|held| far::left(&job.root, paths, &job.handover).map(|bytes| (held, bytes)));
-    // Not sent, rather than failed: 1 is the job's own failure, and this
-    // one never started.
     let (_held, bytes) = match left {
         Ok(left) => left,
-        Err(error) => {
-            return Ok(Sent::Unsent(
-                unleft(error.kind()),
-                format!("it couldn't be left in the quest's handover: {error}"),
-            ));
-        }
+        Err(error) => return Ok(unleft(&error)),
     };
     // Shared to the machine and waited for where both ends' mycelium can;
     // otherwise shared, and the far line waits for the files to cross.
@@ -634,17 +637,25 @@ fn send(
     )
 }
 
-/// How a job that couldn't be left in the handover ends: not now where no
-/// room was left for it, which another try may not meet, and refused for
-/// anything else, a file that can't go in or a handover that can't be
-/// written, which another try meets again.
-fn unleft(kind: std::io::ErrorKind) -> Exit {
-    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
-    if matches!(kind, StorageFull | QuotaExceeded) {
-        Exit::TryAgain
-    } else {
+/// How a job that couldn't be left in the handover ends: not sent,
+/// rather than failed, since 1 is the job's own failure and this one
+/// never started. Not now for what another try may not meet: a disk here
+/// with no room or that writes nothing, as a landing takes one
+/// (`far::lasts`), or a file gone since its tree was gathered, which the
+/// next gathering leaves out. Refused for the rest, a file that can't be
+/// read or a handover that can't be made. A file that changed as it was
+/// read is refused among them, though a try may clear it, since it's
+/// told by no kind of its own from one that never can go in.
+fn unleft(error: &std::io::Error) -> Sent {
+    let exit = if far::lasts(error) && error.kind() != std::io::ErrorKind::NotFound {
         Exit::Refused
-    }
+    } else {
+        Exit::TryAgain
+    };
+    Sent::Unsent(
+        exit,
+        format!("it couldn't be left in the quest's handover: {error}"),
+    )
 }
 
 /// How many seconds to wait for a job's files of `bytes` in all to cross,
@@ -683,23 +694,32 @@ fn ended(status: std::process::ExitStatus) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::{crosses_within, unleft};
-    use std::io::ErrorKind;
+    use super::{Sent, crosses_within, unleft};
+    use std::io::{Error, ErrorKind};
     use terminal_kit::Exit;
 
     #[test]
-    fn a_job_that_couldn_t_be_left_asks_for_another_try_only_for_want_of_room() {
-        for kind in [ErrorKind::StorageFull, ErrorKind::QuotaExceeded] {
-            assert_eq!(unleft(kind), Exit::TryAgain, "{kind:?} may pass on a try");
-        }
-        for kind in [
-            ErrorKind::PermissionDenied,
-            ErrorKind::NotADirectory,
-            ErrorKind::InvalidData,
-            ErrorKind::ReadOnlyFilesystem,
-            ErrorKind::Other,
+    fn a_job_that_couldn_t_be_left_asks_for_another_try_only_where_one_may_pass() {
+        // Each as the archive makes it: the kind kept, the words its own.
+        for (kind, ends) in [
+            (ErrorKind::StorageFull, Exit::TryAgain),
+            (ErrorKind::QuotaExceeded, Exit::TryAgain),
+            (ErrorKind::ReadOnlyFilesystem, Exit::TryAgain),
+            (ErrorKind::NotFound, Exit::TryAgain),
+            (ErrorKind::PermissionDenied, Exit::Refused),
+            (ErrorKind::NotADirectory, Exit::Refused),
+            (ErrorKind::InvalidData, Exit::Refused),
+            (ErrorKind::Other, Exit::Refused),
         ] {
-            assert_eq!(unleft(kind), Exit::Refused, "{kind:?} meets a try again");
+            let Sent::Unsent(exit, why) = unleft(&Error::new(kind, "a.tla can't go in")) else {
+                panic!("a job that couldn't be left for {kind:?} was taken as sent");
+            };
+            assert_eq!(exit, ends, "{kind:?} ended otherwise");
+            assert!(
+                why.contains("couldn't be left in the quest's handover")
+                    && why.contains("a.tla can't go in"),
+                "{kind:?} didn't say what kept it from being left: {why}"
+            );
         }
     }
 
