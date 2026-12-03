@@ -2851,7 +2851,10 @@ wait for room, for a link and for the answer together stay under the
 two minutes the harness waits on a start, and the harness never asks
 again while the first is still going. A link that keeps dropping
 redials more slowly each time, so it may come back only after the
-wait. The
+wait: its waits double from two seconds to a minute, and on to ten
+minutes while its machine never comes up, by closing or saying
+nothing before its hello, however long its dial took to say so. One
+that comes up and stands over a minute starts the waits over. The
 node's error output says which program's start waited and whether the
 link came back, and when `"PlaceToStart"` answered a machine its
 placement kept as missed. A machine out of reach longer is judged at

@@ -1313,7 +1313,7 @@ async fn hello(
             .map_err(|_| {
                 io::Error::new(
                     io::ErrorKind::TimedOut,
-                    format!("the other end said nothing within {within:?}"),
+                    Unanswered(format!("the other end said nothing within {within:?}")),
                 )
             })?,
         None => frames.recv().await,
@@ -1343,6 +1343,19 @@ impl fmt::Display for ClosedUnheard {
 }
 
 impl std::error::Error for ClosedUnheard {}
+
+/// The other end said nothing within the time it has to say hello, so no
+/// link came up, in the words that say how long.
+#[derive(Debug)]
+struct Unanswered(String);
+
+impl fmt::Display for Unanswered {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Unanswered {}
 
 /// Our hello, written to an end that closed before it was taken, which
 /// is a way in that ended before any link came up, as a provider's that
@@ -1377,6 +1390,16 @@ pub fn closed_unheard(error: &io::Error) -> bool {
     error
         .get_ref()
         .is_some_and(<dyn std::error::Error + Send + Sync>::is::<ClosedUnheard>)
+}
+
+/// Whether a link ended in `error` before it came up: the other end
+/// closed before it said hello, or said nothing within its time to.
+#[must_use]
+pub fn never_up(error: &io::Error) -> bool {
+    closed_unheard(error)
+        || error
+            .get_ref()
+            .is_some_and(<dyn std::error::Error + Send + Sync>::is::<Unanswered>)
 }
 
 /// A living session's presence as last sent, judged by what of it far
@@ -5300,6 +5323,32 @@ mod tests {
         assert!(
             !closed_unheard(&unreadable),
             "an end that said something said more than its way in: {unreadable}"
+        );
+        assert!(
+            never_up(&unheard) && !never_up(&unreadable),
+            "only the end that closed unheard of those two never came up"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_end_that_says_nothing_in_its_time_never_came_up_and_has_no_words() {
+        let (_said, mut silent) = mpsc::unbounded_channel::<io::Result<Frame>>();
+        let unanswered = hello(&mut silent, Some(Duration::from_millis(10)))
+            .await
+            .expect_err("nothing was said in time");
+        assert!(
+            never_up(&unanswered),
+            "an end silent past its time brought no link up: {unanswered}"
+        );
+        assert!(
+            !closed_unheard(&unanswered),
+            "what its way in said isn't taken as its own, since it hasn't closed"
+        );
+        assert_eq!(unanswered.kind(), io::ErrorKind::TimedOut);
+        assert_eq!(
+            unanswered.to_string(),
+            "the other end said nothing within 10ms",
+            "the log's words are as they were"
         );
     }
 

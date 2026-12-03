@@ -122,6 +122,13 @@ const TAKES_MOST: usize = 128;
 const REDIAL_FIRST: Duration = Duration::from_secs(2);
 pub(crate) const REDIAL_MOST: Duration = Duration::from_secs(60);
 
+/// How long a link waits at most before dialling again a machine that
+/// never came up, as one that won't answer or never says hello. Such a
+/// machine was dialled every minute and a half for good, at a cost each
+/// time, so its waits go on doubling past [`REDIAL_MOST`] to this. One
+/// that comes up and stands a while starts the waits over.
+const REDIAL_UNHEARD_MOST: Duration = Duration::from_secs(600);
+
 /// How lately a link must have dropped for a start naming its machine to
 /// wait for it to link again, and how long that start waits at most,
 /// looking this often. A link redials [`REDIAL_FIRST`] after it drops, so
@@ -2333,13 +2340,29 @@ async fn linking(
                 link::failure_said(&error)
             ),
         }
-        // A link that stood a while starts the waits over.
-        if started.elapsed() > REDIAL_MOST {
-            wait = REDIAL_FIRST;
-        }
-        tokio::time::sleep(wait).await;
-        wait = (wait * 2).min(REDIAL_MOST);
+        // A dial that can't even start fails at once, here, so it keeps
+        // to a minute's waits rather than being taken as never up.
+        let up = !matches!(&ended, Err(error) if link::never_up(error));
+        let (now, next) = redial_waits(wait, started.elapsed(), up);
+        tokio::time::sleep(now).await;
+        wait = next;
     }
+}
+
+/// How long a link waits before it dials again, and the wait after that,
+/// from `wait`, this one's, and whether the last link came `up`, having
+/// `stood` this long. A link that stood a while starts the waits over;
+/// each failure in a row doubles the wait, to [`REDIAL_MOST`] for a
+/// machine that came up, or past it to [`REDIAL_UNHEARD_MOST`] for one
+/// that didn't, however long its dial took to say so.
+fn redial_waits(wait: Duration, stood: Duration, up: bool) -> (Duration, Duration) {
+    let most = if up { REDIAL_MOST } else { REDIAL_UNHEARD_MOST };
+    let wait = if up && stood > REDIAL_MOST {
+        REDIAL_FIRST
+    } else {
+        wait.min(most)
+    };
+    (wait, (wait * 2).min(most))
 }
 
 /// Says, whole, that a machine is stopped since the time given, on its
@@ -14797,6 +14820,40 @@ mod tests {
             redial_awaited(&named("tern"), "tern", &machines, lately),
             None,
             "this node's own machine is never waited for"
+        );
+    }
+
+    #[test]
+    fn a_machine_that_never_comes_up_is_dialled_ever_less_often() {
+        let mut wait = REDIAL_FIRST;
+        let mut waits = Vec::new();
+        for _ in 0..12 {
+            // Each dial takes as long as a named room has to say hello.
+            let (now, next) = redial_waits(wait, link::dial::NAMED_HELLO_WITHIN, false);
+            waits.push(now.as_secs());
+            wait = next;
+        }
+        assert_eq!(
+            waits,
+            [2, 4, 8, 16, 32, 64, 128, 256, 512, 600, 600, 600],
+            "a long dial that never came up isn't taken for a link that stood"
+        );
+
+        let (now, next) = redial_waits(wait, Duration::from_secs(5), true);
+        assert_eq!(
+            (now, next),
+            (REDIAL_MOST, REDIAL_MOST),
+            "one that came up and dropped soon waits no more than a minute"
+        );
+        assert_eq!(
+            redial_waits(wait, REDIAL_MOST * 2, true),
+            (REDIAL_FIRST, REDIAL_FIRST * 2),
+            "one that stood a while starts the waits over"
+        );
+        assert_eq!(
+            redial_waits(Duration::from_secs(32), Duration::from_secs(1), true),
+            (Duration::from_secs(32), REDIAL_MOST),
+            "one that came up doubles only to a minute"
         );
     }
 
