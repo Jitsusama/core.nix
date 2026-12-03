@@ -811,7 +811,9 @@ Three seams shape a link:
   `session`, the `addresses` no other session living, parked or woken
   goes by, which may be none, `relayedFrom` naming the machine it lives
   on, and `state`, `at` and `title` shown as a log line shows them, cut
-  to 120 characters. It is in no group, holds no lease and has no
+  to 120 characters, with `fence` where it is `none`, `fence` or
+  `strict`, so a room can read what ground a laptop's lane runs on. It
+  is in no group, holds no lease and has no
   holder, so no group send and no hold's count reaches it. A stub left
   with no address is still told, reached by its id. Any past 64 of one
   machine or 256 in all is left unsaid, said once in the node's log
