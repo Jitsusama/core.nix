@@ -687,6 +687,37 @@ mod tests {
     }
 
     #[test]
+    fn tab_waits_on_a_slow_command_but_never_long() {
+        // Through the walk Tab takes, not the asking alone: a command
+        // a third of a second in answering is heard, and one that never
+        // answers gives the line back within what a person waits.
+        fn slow(asked: &Asked) -> Vec<(String, String)> {
+            std::thread::sleep(Duration::from_millis(300));
+            asked_back(asked)
+        }
+        fn never(_: &Asked) -> Vec<(String, String)> {
+            loop {
+                std::thread::park();
+            }
+        }
+        let tabbed = |names: fn(&Asked) -> Vec<(String, String)>| {
+            let began = std::time::Instant::now();
+            let offered = offers(&thing().completes_with(names), &typed("nodes "));
+            (offered, began.elapsed())
+        };
+        let (offered, _) = tabbed(slow);
+        assert_eq!(offered, [offer("nodes/[NAME]/", "where it stood")]);
+        let (offered, took) = tabbed(never);
+        assert_eq!(offered, [], "a command that never answered was heard");
+        // Held to the clock, not to the constant, so a longer patience
+        // fails here; the room past a second is for a busy builder.
+        assert!(
+            took < Duration::from_secs(4),
+            "Tab kept the line {took:?}, where a second is all it waits"
+        );
+    }
+
+    #[test]
     fn tab_offers_no_name_from_a_command_that_keeps_it_waiting_or_fails() {
         fn never(_: &Asked) -> Vec<(String, String)> {
             loop {
