@@ -1978,25 +1978,7 @@ impl<S: Store> End<S> {
         if self.worker
             && let Some(refused) = self.refused_of_worker(&frame).await
         {
-            return match refused {
-                Refused::Answered(answer) => send(writing, &answer).await,
-                Refused::Dropped(why) => {
-                    said!("{}", refusal_said(&why, "so it isn't taken"));
-                    Ok(())
-                }
-                Refused::Renamed(presence, why) => {
-                    self.keep_renamed(frame, &why);
-                    self.take_presence(*presence, writing).await
-                }
-                Refused::HeldBack(why) => {
-                    said!(
-                        "{}",
-                        refusal_said(&why, "so it is held back until it can be judged")
-                    );
-                    self.hold_back(frame);
-                    Ok(())
-                }
-            };
+            return self.take_refused(frame, refused, writing).await;
         }
         match frame {
             Frame::Hello(_) => return Err(refusal("the other end said hello twice".to_owned())),
@@ -2132,25 +2114,10 @@ impl<S: Store> End<S> {
             // like any word held back, so it is dropped where the
             // carries told say this node never carried its session to it,
             // as is one held only because the reading failed to finish.
-            Frame::Presence { session, body, .. } => {
-                let reading = match self.reading().await {
-                    Ok(reading) => reading,
-                    Err(error) => return Some(unjudged(other, session, &error)),
-                };
-                match self.taken_names(&reading.presences, session, body, |session| {
-                    self.carried_to_it(session)
-                }) {
-                    Ok(taken) => {
-                        self.stripped.remove(session);
-                        self.renamed.remove(session);
-                        if !taken.is_empty() {
-                            self.stripped.insert(session.clone(), taken.clone());
-                        }
-                        kept_named(other, frame, &taken)
-                    }
-                    Err(error) => Some(unjudged(other, session, &error)),
-                }
-            }
+            Frame::Presence { session, .. } => match self.reading().await {
+                Ok(reading) => self.presence_judged(frame, &reading),
+                Err(error) => Some(unjudged(other, session, &error)),
+            },
             Frame::Replies(replies) if !self.carries(&replies.address) => {
                 Some(Refused::Dropped(format!(
                     "{other} replied in a talk of {}, which isn't a session of its own",
@@ -2342,6 +2309,9 @@ impl<S: Store> End<S> {
         else {
             return;
         };
+        // What it said before is no longer its word, so it never comes back
+        // over this ([`Self::names_back`]).
+        self.renamed.remove(&session);
         let body = self.stamped(body, held, started_by);
         self.unproven.insert(session.clone());
         self.unkept.insert(session, (body, leases));
@@ -2625,6 +2595,56 @@ impl<S: Store> End<S> {
         self.store.remove_presence(session, &self.other)
     }
 
+    /// Takes `frame`, which a worker said, as `refused` says of it.
+    async fn take_refused(
+        &mut self,
+        frame: Frame,
+        refused: Refused,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        match refused {
+            Refused::Answered(answer) => send(writing, &answer).await,
+            Refused::Dropped(why) => {
+                said!("{}", refusal_said(&why, "so it isn't taken"));
+                Ok(())
+            }
+            Refused::Renamed(presence, why) => {
+                self.keep_renamed(frame, &why);
+                self.take_presence(*presence, writing).await
+            }
+            Refused::HeldBack(why) => {
+                said!(
+                    "{}",
+                    refusal_said(&why, "so it is held back until it can be judged")
+                );
+                self.hold_back(frame);
+                Ok(())
+            }
+        }
+    }
+
+    /// What refuses `frame`, a worker's presence, by `reading`: each name a
+    /// session standing elsewhere answers to is taken off it, and which
+    /// were is kept for as long as it stands ([`Self::stripped`]).
+    fn presence_judged(&mut self, frame: &Frame, reading: &Reading) -> Option<Refused> {
+        let Frame::Presence { session, body, .. } = frame else {
+            return None;
+        };
+        match self.taken_names(&reading.presences, session, body, |session| {
+            self.carried_to_it(session)
+        }) {
+            Ok(taken) => {
+                self.stripped.remove(session);
+                self.renamed.remove(session);
+                if !taken.is_empty() {
+                    self.stripped.insert(session.clone(), taken.clone());
+                }
+                kept_named(&self.other, frame, &taken)
+            }
+            Err(error) => Some(unjudged(&self.other, session, &error)),
+        }
+    }
+
     /// Says `why` `frame`, a worker's presence, is kept by its id without
     /// a name, and keeps it as it said it where a name another session
     /// holds was taken off it, to judge again as the sessions here move
@@ -2644,11 +2664,12 @@ impl<S: Store> End<S> {
 
     /// Takes again, as if the other end had said it anew, the last whole
     /// presence of each session kept without a name another session held,
-    /// where fewer of its names are taken now, as once that session ends.
-    /// The other end says a presence again only as it changes, so without
-    /// this an idle lane stripped of its quest's code would never answer
-    /// to it, though nobody else did. What it last said is judged as
-    /// ever, so a name still taken stays off it.
+    /// where one of those names is held by none now, as once that session
+    /// ends. The other end says a presence again only as it changes, so
+    /// without this an idle lane stripped of its quest's code would never
+    /// answer to it, though nobody else did. What it last said is judged
+    /// as ever, by the same settled reading, so a name still taken stays
+    /// off it.
     async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -2656,9 +2677,7 @@ impl<S: Store> End<S> {
         if self.renamed.is_empty() {
             return Ok(());
         }
-        let Ok(reading) = self.reading().await else {
-            // Judged at the next move, as a reading that fails is said
-            // where it fails.
+        let Some(reading) = self.settled_presence().await else {
             return Ok(());
         };
         let mut back = Vec::new();
@@ -2671,25 +2690,46 @@ impl<S: Store> End<S> {
             }) else {
                 continue;
             };
-            if taken.len() < self.stripped.get(session).map_or(0, Vec::len) {
+            let freed = self
+                .stripped
+                .get(session)
+                .is_some_and(|stripped| stripped.iter().any(|name| !taken.contains(name)));
+            if freed {
                 back.push(session.clone());
             }
         }
-        // A take marks the link heard, which a word said again here isn't.
-        let heard = self.hearing.heard;
         for session in back {
-            if let Some(frame) = self.renamed.remove(&session) {
-                said!(
-                    "{} spoke for {} as a name another session held, which none does now, \
-                     so it is judged again",
-                    self.other,
-                    crate::declared::controls_escaped(&session)
-                );
-                Box::pin(self.take(frame, writing)).await?;
+            let Some(frame) = self.renamed.remove(&session) else {
+                continue;
+            };
+            said!(
+                "{} spoke for {} as a name another session held, which none does now, \
+                 so it is judged again",
+                self.other,
+                crate::declared::controls_escaped(&session)
+            );
+            match self.presence_judged(&frame, &reading) {
+                Some(refused) => self.take_refused(frame, refused, writing).await?,
+                None => self.take_presence(frame, writing).await?,
             }
         }
-        self.hearing.heard = heard;
         Ok(())
+    }
+
+    /// A reading presence didn't move through, to give a name back by, or
+    /// none where it can't be read or keeps moving: a session here parking
+    /// as it is made must never have its name given to a worker's lane
+    /// ([`Self::settled_reading`]). None waits for no look, as a move
+    /// brings another pass; a reading that fails is said where it fails.
+    async fn settled_presence(&mut self) -> Option<Arc<Reading>> {
+        for _ in 0..SETTLING_READS {
+            let moved = self.store.presence_moved();
+            let reading = self.reading().await.ok()?;
+            if self.store.presence_moved() == moved {
+                return Some(reading);
+            }
+        }
+        None
     }
 
     /// Keeps the presence the other end sent of `session`, with the leases
@@ -11227,7 +11267,90 @@ mod tests {
         let skiff = Memory::default();
         let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
         skiff.start_here("hub001", hub.clone(), true);
-        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+        let _lane = a_lane_saying(&skiff, &["QUEST1"]).await;
+        assert!(
+            !lane_answers_to(&skiff, "QUEST1"),
+            "kept without the name the hub here holds"
+        );
+
+        skiff.start_here("hub001", hub, false);
+        until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
+        assert!(
+            lane_answers_to(&skiff, "LANE01"),
+            "and still answers to its own"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_lane_gets_back_a_name_freed_as_another_of_its_names_is_taken() {
+        // Proves a name comes back as it is freed though as many of the
+        // lane's names are taken as before: a holder here that moves from
+        // one of them to another, in one move, frees the first.
+        let skiff = Memory::default();
+        skiff.start_here(
+            "hub001",
+            json!({"session": "hub001", "addresses": ["QUEST1"]}),
+            true,
+        );
+        let _lane = a_lane_saying(&skiff, &["QUEST1", "QUEST2"]).await;
+        assert!(lane_answers_to(&skiff, "QUEST2"), "kept with the free name");
+
+        skiff.start_here(
+            "hub001",
+            json!({"session": "hub001", "addresses": ["QUEST2"]}),
+            true,
+        );
+        until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
+        assert!(
+            !lane_answers_to(&skiff, "QUEST2"),
+            "and without the one the hub here holds now"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_name_comes_back_to_a_lane_only_by_a_reading_presence_did_not_move_through() {
+        // Proves a name freed as presence moves, as a session here parking
+        // would, isn't given back on a reading made as it moved, and is
+        // once a later move finds presence settled.
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub.clone(), true);
+        let (_end, far_reading, _far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+        let zz_here = json!({"session": "zz-here", "addresses": ["ZZHERE"]});
+
+        skiff.move_presence_as_read(true);
+        skiff.start_here("hub001", hub, false);
+        // A session here after it crosses to tern only once that pass is
+        // done.
+        skiff.start_here("zz-here", zz_here.clone(), true);
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Presence { session, .. } if session == "zz-here"),
+        )
+        .await;
+        assert!(
+            !lane_answers_to(&skiff, "QUEST1"),
+            "no name comes back by a reading made as presence moved"
+        );
+
+        skiff.move_presence_as_read(false);
+        skiff.start_here("zz-here", zz_here, false);
+        until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
+    }
+
+    /// A worker's idle lane, lane01, that says `names` and its own, LANE01,
+    /// over a worker's link to `skiff`, once skiff keeps it: the link, and
+    /// the worker's end of it, which keeps it up for as long as it is held.
+    async fn a_lane_saying(
+        skiff: &Memory,
+        names: &[&str],
+    ) -> (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        ReadHalf<DuplexStream>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let (end, far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
                 worker: true,
@@ -11235,6 +11358,8 @@ mod tests {
             },
             None,
         );
+        let mut addresses: Vec<&str> = names.to_vec();
+        addresses.push("LANE01");
         says(
             &mut far_writing,
             &[
@@ -11245,7 +11370,7 @@ mod tests {
                 },
                 Frame::Presence {
                     session: "lane01".to_owned(),
-                    body: json!({"session": "lane01", "addresses": ["QUEST1", "LANE01"]}),
+                    body: json!({"session": "lane01", "addresses": addresses}),
                     leases: None,
                     held: None,
                     started_by: None,
@@ -11253,23 +11378,18 @@ mod tests {
             ],
         )
         .await;
-        let answers_to = |store: &Memory, name: &str| {
-            store.presences().iter().any(|presence| {
-                presence.session == "lane01"
-                    && presence.body["addresses"]
-                        .as_array()
-                        .is_some_and(|names| names.iter().any(|said| said == name))
-            })
-        };
-        until(&skiff, |store| answers_to(store, "LANE01")).await;
-        assert!(
-            !answers_to(&skiff, "QUEST1"),
-            "kept without the name the hub here holds"
-        );
+        until(skiff, |store| lane_answers_to(store, "LANE01")).await;
+        (end, far_reading, far_writing)
+    }
 
-        skiff.start_here("hub001", hub, false);
-        until(&skiff, |store| answers_to(store, "QUEST1")).await;
-        assert!(answers_to(&skiff, "LANE01"), "and still answers to its own");
+    /// Whether lane01, as `store` keeps it, answers to `name`.
+    fn lane_answers_to(store: &Memory, name: &str) -> bool {
+        store.presences().iter().any(|presence| {
+            presence.session == "lane01"
+                && presence.body["addresses"]
+                    .as_array()
+                    .is_some_and(|names| names.iter().any(|said| said == name))
+        })
     }
 
     #[tokio::test]
