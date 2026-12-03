@@ -32,25 +32,29 @@ use std::{fs, io};
 pub(super) const FIRST_REST: f64 = 60.0;
 
 /// What must have grown idle enough for the band to take, of what a
-/// filling disk's survey offered, before the disk a second pass in a row
-/// found nothing more to clear on surveys again. Each survey reads the
+/// filling or nearly full disk's survey offered, before the disk a second
+/// pass in a row found nothing more to clear on surveys again. Each survey reads the
 /// metadata of everything it walks: on 1 December, resting an hour each
 /// time, seven read 9.3 to 13.5 GB apiece and freed 0.2 to 1.75 GB, as
 /// what the band takes ripens by idle time alone and little of it had in
 /// an hour. The first such pass rests only a minute, since one that
 /// expired generations or a build that ended leaves garbage only the next
 /// can take. A filling disk has a tenth of its room or more, and a worse
-/// band, or an owner's end, ends the rest at once.
+/// band, or an owner's end, ends the rest at once. A nearly full disk
+/// rests so too: on 3 December, resting at most five minutes, ten surveys
+/// in six hours read 104 GB and most freed under 250 MB, while the disk
+/// still had 148 GiB and a day and a half before it was critically full.
+/// A forecast of that band ends its rest as a worse band does.
 pub(super) const RIPE_FOR_A_SURVEY: u64 = 1 << 30;
 
-/// The longest an emptied filling disk rests however little ripens, for
+/// The longest an emptied disk rests however little ripens, for
 /// what neither ripening nor an owner's end tells of, as a temp file whose
 /// maker ended or a source new since the survey: as long as upkeep waits
 /// on a healthy disk.
 pub(super) const EMPTIED_LONGEST: f64 = crate::decide::UPKEEP_EVERY;
 
-/// How long a filling disk a second pass in a row found nothing more to
-/// clear on rests, given what the pass was offered there, at `band`:
+/// How long a filling or nearly full disk a second pass in a row found
+/// nothing more to clear on rests, given what the pass was offered there, at `band`:
 /// until what `learned` says frees `RIPE_FOR_A_SURVEY` of it has idled
 /// into the band's reach, or `EMPTIED_LONGEST`, but never less than
 /// `FIRST_REST`. The offers were walked at most `aged` seconds before the
@@ -308,7 +312,9 @@ impl Guard {
     /// with nothing to clear, for what's left of it now. A rest that
     /// ended, or that reads as longer than it was, as a wall clock set
     /// back would make it, is none; one an earlier guard kept without its
-    /// length is held to `EMPTIED_LONGEST`.
+    /// length is held to `EMPTIED_LONGEST`. The band it rested at isn't
+    /// kept, so it comes back as filling's: a nearly full disk passes once
+    /// after a restart, and that pass rests it again if it finds nothing.
     fn emptied_before(&self, tick: &Tick, path: &Path) -> Option<Rest> {
         let left = self.memory.emptied.get(path)? - tick.wall;
         let longest = self
@@ -526,17 +532,20 @@ impl Guard {
                 // left only for want of its word, which comes back in a
                 // minute or two.
                 let exhausted = matches!(end, End::Exhausted) && !unheard;
-                // Filling only: a healthy disk's rest goes at its next
-                // measure, so a long rest promised there would never hold. In
-                // a row only when its rest ended within the longest rest
-                // before this pass: one after hours of holding off judges
-                // what those hours built.
+                // Filling or nearly full only: a healthy disk's rest goes at
+                // its next measure, so a long rest promised there would never
+                // hold, and a critically full one can't wait. Nor a
+                // forecast's pass, reaching past the band the disk is in, as
+                // the band it's forecast to reach is near. In a row only when
+                // its rest ended within the longest rest before this pass:
+                // one after hours of holding off judges what those hours
+                // built.
                 let emptied = exhausted
                     && watched.rest.is_some_and(|rest| {
                         rest.exhausted && tick.monotonic - rest.until <= longest_rest(band)
                     })
-                    && band <= Band::Filling
-                    && watched.band == Band::Filling;
+                    && band <= watched.band
+                    && matches!(watched.band, Band::Filling | Band::NearlyFull);
                 let ripens = (fell_short && emptied)
                     .then(|| emptied_rest(&ripening, band, since, &self.memory.learned));
                 let doubled = watched.rest.map_or(FIRST_REST, |rest| {

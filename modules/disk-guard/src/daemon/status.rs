@@ -567,7 +567,7 @@ impl Guard {
                             && last.end == "exhausted"
                             && watched.band != Band::Healthy
                             && last.band >= watched.band
-                    }) || (watched.band == Band::Filling
+                    }) || (matches!(watched.band, Band::Filling | Band::NearlyFull)
                         && self.unpassed(&watched.path)
                         && watched.rest.is_some_and(|rest| rest.emptied)),
                     // A clear Joel asked for runs under a hold, and is

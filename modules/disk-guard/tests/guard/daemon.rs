@@ -915,8 +915,10 @@ fn a_pass_that_falls_short_rests_before_the_next_and_longer_each_time() {
     home.cold_scratch("run-1");
     // Kept every time, since process 300 can't be judged.
     home.hidden(300, 77);
-    // Nearly full, since a filling disk left with nothing rests an hour at
-    // once; no writers' hold is ever marked here.
+    // Nearly full; no writers' hold is ever marked here. The second pass
+    // comes more than the band's five-minute longest rest after the first
+    // rest ends, so it doesn't follow it in a row and doubles the rest
+    // rather than resting until what was offered ripens.
     let mut guard = home.guard(held_by(&home, &home.root.join("never-held"), "100%"));
     let passes = || {
         home.journal()
@@ -925,7 +927,7 @@ fn a_pass_that_falls_short_rests_before_the_next_and_longer_each_time() {
             .count()
     };
     let mut seen = Vec::new();
-    for at in [3600.0, 3605.0, 3655.0, 3670.0, 3700.0, 3785.0, 3800.0] {
+    for at in [3600.0, 3605.0, 3655.0, 4000.0, 4030.0, 4110.0, 4140.0] {
         guard.step(&tick_at(at), &CALM).unwrap();
         seen.push(passes());
     }
@@ -942,8 +944,26 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
     // offered to grow idle into the band's reach, only six hours end the
     // second's rest, as upkeep's on a healthy disk.
     let home = Home::new();
+    rests_six_hours_once_left_with_nothing_twice(&home, home.config("100%", "100%"), "filling");
+}
+
+#[test]
+fn a_nearly_full_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_hours() {
+    // On 3 December a nearly full disk, resting at most five minutes after
+    // each pass that found nothing left, surveyed ten times in six hours,
+    // reading 104 GB, while it still had 148 GiB free.
+    let home = Home::new();
+    let mut config = home.config("100%", "100%");
+    config.bands.nearly_full = Size::Percent(100.0);
+    rests_six_hours_once_left_with_nothing_twice(&home, config, "nearly-full");
+}
+
+/// Steps a guard on `home` with `config`, whose disk reads in `band` with
+/// nothing to clear, and asserts it rests a minute after the first pass
+/// and six hours after the second, saying so in its journal.
+fn rests_six_hours_once_left_with_nothing_twice(home: &Home, config: Config, band: &str) {
     fs::create_dir_all(home.root.join("scratch")).unwrap();
-    let mut guard = home.guard(home.config("100%", "100%"));
+    let mut guard = home.guard(config);
     let passes = || {
         home.journal()
             .iter()
@@ -963,10 +983,10 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
     assert_eq!(
         seen,
         [1, 2, 2, 2, 3],
-        "a filling disk rested other than a minute, then six hours once left with nothing twice"
+        "a {band} disk rested other than a minute, then six hours once left with nothing twice"
     );
     assert_eq!(
-        rests(&home),
+        rests(home),
         [(21_600.0, false), (21_600.0, false)],
         "the journal didn't say each emptied rest was six hours for want of anything ripe"
     );
@@ -974,7 +994,7 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_six_ho
         home.journal()
             .iter()
             .filter(|line| line["event"] == "rest")
-            .all(|line| line["band"] == "filling"),
+            .all(|line| line["band"] == band),
         "an emptied disk's rest didn't say the band it rests in"
     );
 }

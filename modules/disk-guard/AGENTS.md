@@ -231,15 +231,18 @@ or launchd, and [`home.nix`][2] the account's.
   measures whatever is writing, so it neither counts nor teaches. A pass
   that falls short rests before the next, doubling from a minute to fifteen
   while filling, five when nearly full and one when critically full. One
-  on a filling disk that finds nothing left to clear, after one before it
-  that found nothing too and whose rest ended at most fifteen minutes
-  before, rests it until what frees a gigabyte of what its survey offered
+  on a filling or nearly full disk that finds nothing left to clear, after
+  one before it that found nothing too and whose rest ended at most the
+  band's longest rest before, rests it until what frees a gigabyte of what its survey offered
   there, by each kind's learned share of its size, has idled into the
   band's windows, at least a minute and at most six hours
   (six too when less ever will, and offers of no size count for nothing),
   since what the band takes ripens by idle time alone and each survey
   reads the metadata of all it walks: on 1 December seven an hour apart
-  read 9.3 to 13.5 GB apiece and freed 0.2 to 1.75 GB. Builds an owner
+  read 9.3 to 13.5 GB apiece and freed 0.2 to 1.75 GB, and on 3 December
+  ten in six hours on a nearly full disk read 104 GB. A worse band, or a
+  forecast of one, ends that rest, and a forecast's pass starts none.
+  Builds an owner
   left spent end that rest too, once a survey's spacing allows. The first
   rests a minute, as expiring generations or a build
   ending leaves garbage only the next pass can take, and one that couldn't
