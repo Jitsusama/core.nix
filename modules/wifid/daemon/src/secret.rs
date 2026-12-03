@@ -255,7 +255,10 @@ impl Secrets {
             Failure::Io(error) => error,
             other => io::Error::other(format!("{other:?}")),
         };
-        let new = old.with_extension("sealed");
+        // Sealed beside the network's own file, where `password_file` puts
+        // one, rather than beside the old password, which a hand may have
+        // named apart from its network.
+        let new = saved.file.with_extension("sealed");
         let network = Network {
             secret: Some(new.clone()),
             ..saved.network
@@ -277,10 +280,13 @@ impl Secrets {
                 "another saved network of its name is the one kept",
             ));
         }
+        // systemd sealed it under its old file's name, and the vault opens
+        // one under its new file's, so each is sealed under its own.
         let name = old.file_stem().unwrap_or_default().to_string_lossy();
+        let sealed_as = new.file_stem().unwrap_or_default().to_string_lossy();
         let blob = Zeroizing::new(fs::read_to_string(old)?);
         let password = self.credentials.unseal(&name, blob.trim_end()).await?;
-        Store::keep_password(&new, &vault.seal(&name, &password)?)?;
+        Store::keep_password(&new, &vault.seal(&sealed_as, &password)?)?;
         store.save(&network).map_err(refused)?;
         store.let_go_of_password(old)
     }
@@ -555,12 +561,20 @@ mod tests {
         );
     }
 
+    // One named by hand apart from its network, glow.cred, is sealed
+    // where the launcher seals one for that network, and opens there.
     #[tokio::test]
     async fn a_launcher_password_moves_into_the_vault() {
+        for named in ["lantern.cred", "glow.cred"] {
+            moves_into_the_vault(named).await;
+        }
+    }
+
+    async fn moves_into_the_vault(named: &str) {
         let dir = tempfile::tempdir().unwrap();
         let socket = dir.path().join("credentials");
         let store = store(dir.path());
-        let old = store.saved.join("lantern.cred");
+        let old = store.saved.join(named);
         fs::write(&old, "c2VhbGVk").unwrap();
         store.save(&lantern(&old)).unwrap();
         let secrets = secrets(&socket);
@@ -707,6 +721,43 @@ mod tests {
             [Some(first), Some(old)],
             "both files still name their own passwords"
         );
+    }
+
+    // A file copied by hand names the same password as the one it was
+    // copied from, and sorts first, so it's the one moved. The other is
+    // then refused, and must still find the password it names.
+    #[tokio::test]
+    async fn a_password_two_files_name_outlives_the_move_of_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("credentials");
+        let store = store(dir.path());
+        let old = store.saved.join("lantern.cred");
+        fs::write(&old, "c2VhbGVk").unwrap();
+        for file in ["lantern-copy.network", "lantern.network"] {
+            let mut document = crate::syntax::Document::default();
+            lantern(&old).write_into(&mut document);
+            fs::write(store.saved.join(file), document.render()).unwrap();
+        }
+        let secrets = secrets(&socket);
+        let asked = service(
+            &socket,
+            json!({"parameters": {"data": "Z2xvd2luZyBpbiB0aGUgZGFyaw=="}}),
+        );
+
+        let moved = secrets.move_into(secrets.vault().unwrap(), &store).await;
+        let moved = moved.unwrap();
+
+        call_to(asked).await;
+        assert_eq!(moved.moved, 1, "{moved:?}");
+        let refused = &moved.failed[0].1;
+        assert!(refused.contains("another saved network"), "{moved:?}");
+        assert_eq!(fs::read_to_string(&old).unwrap(), "c2VhbGVk");
+        let saved = store.networks().unwrap().saved;
+        let secrets_named: Vec<_> = saved.iter().map(|one| one.network.secret.clone()).collect();
+        let copy = store.saved.join("lantern-copy.sealed");
+        assert_eq!(secrets_named, [Some(copy), Some(old)]);
+        let password = secrets.password(&saved[0].network).await;
+        assert_eq!(opened(password).as_deref(), Some("glowing in the dark"));
     }
 
     #[tokio::test]

@@ -215,6 +215,12 @@ impl Store {
         if file.parent() != Some(&self.saved) {
             return Ok(());
         }
+        // Two files copied by hand can name one password, and moving or
+        // forgetting one network mustn't leave the other naming nothing.
+        let mut named = self.networks()?.saved.into_iter();
+        if named.any(|one| one.network.secret.as_deref() == Some(file)) {
+            return Ok(());
+        }
         match fs::remove_file(file) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
@@ -731,6 +737,23 @@ mod tests {
         store.forget("Lantern").unwrap();
 
         assert!(!sealed.exists(), "the sealed password outlived its network");
+    }
+
+    #[test]
+    fn forgetting_a_network_leaves_a_password_another_network_names() {
+        let (_root, store) = store();
+        let sealed = store.saved.join("lantern.cred");
+        fs::write(&sealed, "sealed").unwrap();
+        for name in ["Lantern", "Ember"] {
+            let mut network = lantern();
+            network.name = name.to_string();
+            network.secret = Some(sealed.clone());
+            store.save(&network).unwrap();
+        }
+
+        store.forget("Lantern").unwrap();
+
+        assert!(sealed.exists(), "Ember's password went with Lantern");
     }
 
     #[test]
