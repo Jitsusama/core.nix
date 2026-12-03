@@ -353,7 +353,10 @@ fn live(places: &Places, prefix: &str) -> Vec<String> {
     let mut builders = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.starts_with(prefix) || name.ends_with(".pub") {
+        let key = Path::new(&name)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("pub"));
+        if !name.starts_with(prefix) || key {
             continue;
         }
         let young = entry
@@ -674,9 +677,8 @@ fn next(said: Option<&str>, unanswered: u32, now: u64, until: u64) -> Next {
         Some(idle) if idle.parse::<u64>().is_ok_and(|idle| idle >= IDLE) => {
             Next::GiveBack("it was idle a quarter of an hour")
         }
-        Some(_) => Next::Wait,
         None if unanswered >= UNANSWERED => Next::GiveBack("it didn't say how idle it was"),
-        None => Next::Wait,
+        Some(_) | None => Next::Wait,
     }
 }
 
