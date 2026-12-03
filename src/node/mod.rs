@@ -2018,8 +2018,8 @@ where
             }
             Some(Found { dial, named }) = found.recv() => {
                 let dial = Arc::new(dial);
-                let shares = shared_on_dials(sharing.as_ref(), works_for_another);
-                let carries = (shares, shared.starting(&dial, &socket.path), refusals.clone());
+                let quests = shared_on_dials(sharing.as_ref(), works_for_another);
+                let carries = (quests, shared.starting(&dial, &socket.path), refusals.clone());
                 let whose = Whose::Given(named);
                 let (store, membership) = (store.clone(), membership.clone());
                 let linked = keep_linked(dial, store, membership, carries, whose, || false);
@@ -2029,8 +2029,8 @@ where
             }
             Some((made, unwanted)) = made.recv() => {
                 let dial = shared.book_for(&made);
-                let shares = shared_on_dials(sharing.as_ref(), works_for_another);
-                let carries = (shares, shared.starting(&dial, &socket.path), refusals.clone());
+                let quests = shared_on_dials(sharing.as_ref(), works_for_another);
+                let carries = (quests, shared.starting(&dial, &socket.path), refusals.clone());
                 let kept = shared.kept_past_handover(&made);
                 let (store, membership) = (store.clone(), membership.clone());
                 let whose = Whose::Made;
