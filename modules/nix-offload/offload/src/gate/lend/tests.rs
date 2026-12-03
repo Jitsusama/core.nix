@@ -201,3 +201,26 @@ fn a_record_no_holder_kept_stops_counting_once_old() {
         "a lend past one that ended unsaid was refused"
     );
 }
+
+#[test]
+fn a_lend_is_journalled_with_its_quest_id_and_worker_even_refused() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let (places, _) = places(dir.path(), 0);
+    let id = "ab".repeat(20);
+    let scratches = dir.path().join("scratch");
+    let asked = scratches.join("QEST-1").join(LENDS).join(&id);
+    fs::create_dir_all(&asked).expect("its folder");
+    fs::write(asked.join(REQUEST), "{}").expect("its request");
+    let folder = GateFolder::open_within(&scratches, "QEST-1", LENDS, &id).expect("opened");
+    let outcome = super::lending(&places, &folder, ["QEST-1", id.as_str(), "skiff"]);
+    assert!(
+        matches!(outcome, Outcome::Refused(REFUSED, _)),
+        "{outcome:?}"
+    );
+    let journal = fs::read_to_string(places.state.join("journal.jsonl")).expect("journalled");
+    let line: Value = serde_json::from_str(journal.trim()).expect("one line");
+    assert_eq!(line["quest"], "QEST-1");
+    assert_eq!(line["id"], Value::from(id));
+    assert_eq!(line["worker"], "skiff");
+    assert_eq!(line["exit"], REFUSED);
+}

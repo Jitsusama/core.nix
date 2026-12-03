@@ -601,7 +601,11 @@ pub fn lend(arguments: &[String], state: &Path) -> Result<(), Failure> {
         .because("`nix-offload borrow` on the worker leaves it there and starts this"));
     };
     let places = Places::of(state);
-    let outcome = lending(&places, &folder, quest, worker);
+    let outcome = lending(
+        &places,
+        &folder,
+        [quest.as_str(), id.as_str(), worker.as_str()],
+    );
     if let Err(error) = folder.write_whole(RESULT, outcome.json(id).as_bytes()) {
         eprintln!("nix-offload: lend couldn't leave its result: {error}");
     }
@@ -617,8 +621,9 @@ pub fn lend(arguments: &[String], state: &Path) -> Result<(), Failure> {
     }
 }
 
-/// What lending to `worker` for `quest` came to, journalled.
-fn lending(places: &Places, folder: &GateFolder, quest: &str, worker: &str) -> Outcome {
+/// What lending to `worker` for `quest`'s lend `id` came to, journalled
+/// with all three, so a lend is found by the id its worker holds.
+fn lending(places: &Places, folder: &GateFolder, [quest, id, worker]: [&str; 3]) -> Outcome {
     let loan = folder
         .read(REQUEST, LARGEST_REQUEST)
         .and_then(|bytes| Loan::parse(&String::from_utf8_lossy(&bytes)))
@@ -627,7 +632,12 @@ fn lending(places: &Places, folder: &GateFolder, quest: &str, worker: &str) -> O
         super::answer::UNTRUSTED,
         "nix-offload/lending names no helper and cap, so this machine lends nothing".to_owned(),
     ));
-    let mut line = serde_json::json!({ "at": now(), "quest": quest, "worker": worker });
+    let mut line = serde_json::json!({
+        "at": now(),
+        "quest": quest,
+        "id": id,
+        "worker": worker,
+    });
     let outcome = loan.and_then(|loan| {
         line["session"] = Value::from(loan.session.clone());
         line["size"] = Value::from(loan.size.word());
