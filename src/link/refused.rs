@@ -150,13 +150,13 @@ impl Refusals {
     /// again.
     pub async fn withdrawn(&self, words: &[String]) -> bool {
         let Some(record) = self.record(words) else {
-            match self.again_after {
+            return match self.again_after {
                 Some(after) => {
                     tokio::time::sleep(after).await;
-                    return true;
+                    true
                 }
-                None => std::future::pending::<()>().await,
-            }
+                None => std::future::pending().await,
+            };
         };
         loop {
             let Ok(written) = fs::metadata(&record).and_then(|kept| kept.modified()) else {
