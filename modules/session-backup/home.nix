@@ -75,7 +75,9 @@ let
       # While Joel is at the machine or in a call, a copy goes up no faster
       # than this, so a run leaves the home line to him (src/pace.rs). The
       # mark is swayidle-away's, named within the runtime folder the run
-      # finds; the minutes are rhythm's.
+      # finds; the minutes are rhythm's. The call program asks about every
+      # machine of his, not this one alone as night-shift's does, since a
+      # call on another machine at home shares the same line.
       pace =
         if cfg.pace.bytesPerMinute == null then
           null
@@ -216,6 +218,13 @@ in
             message = "jitsusama.session-backup names a folder but no recipient, so nothing could open a copy.";
           }
         ];
+        # Without swayidle-away its mark never shows, and rhythm keeps a
+        # minute only while the mark is there (rhythm/src/keep.rs), so only
+        # the calls say Joel is there. That still paces a copy through a
+        # call, so it's said rather than refused.
+        warnings =
+          lib.optional (cfg.pace.bytesPerMinute != null && !(config.systemd.user.services ? swayidle-away))
+            "jitsusama.session-backup paces a copy while Joel is at the machine, but nothing in this account keeps swayidle-away's mark, so only the calls can say he's there: import core's swayidle module.";
 
         home.packages = [ configured ];
 

@@ -208,6 +208,7 @@ pub struct Paced<R, P, C> {
     filled_at: Duration,
     asked_at: Option<Duration>,
     here: bool,
+    held: Duration,
 }
 
 impl<R: Read, P: Presence, C: Clock> Paced<R, P, C> {
@@ -224,7 +225,15 @@ impl<R: Read, P: Presence, C: Clock> Paced<R, P, C> {
             filled_at,
             asked_at: None,
             here: false,
+            held: Duration::ZERO,
         }
+    }
+
+    /// How long the copy has waited on its pace, so a run can say what
+    /// giving Joel the line cost it.
+    #[must_use]
+    pub fn held(&self) -> Duration {
+        self.held
     }
 
     /// The most the allowance holds: a step's worth, at least a byte.
@@ -274,6 +283,7 @@ impl<R: Read, P: Presence, C: Clock> Read for Paced<R, P, C> {
                 return Ok(read);
             }
             self.clock.sleep(STEP);
+            self.held = self.held.saturating_add(STEP);
         }
     }
 }

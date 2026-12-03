@@ -167,6 +167,7 @@ fn run(context: &Context, config: &Config, most: Option<usize>) -> Result<(), Fa
             "freed": done.freed,
             "keep_days": keep_days,
             "busy": done.busy,
+            "paced_seconds": done.paced.as_secs(),
         })));
     }
     if done.held {
@@ -180,6 +181,13 @@ fn run(context: &Context, config: &Config, most: Option<usize>) -> Result<(), Fa
         done.found,
         done.before
     );
+    if !done.paced.is_zero() {
+        let _ = writeln!(
+            said,
+            "waited {} minutes on the pace, kept while Joel is at the machine or a call may be on",
+            done.paced.as_secs().div_ceil(60)
+        );
+    }
     if done.indexed > 0 {
         let _ = writeln!(
             said,
