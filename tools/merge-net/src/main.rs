@@ -342,7 +342,7 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
     if !ready::built_there(&ready::record(&commit), &on_main) {
         return by_change(&commit, &main, &on_main);
     }
-    let files = lines(&git(&["diff", "--name-only", &main, &commit])?);
+    let files = touched_in(Path::new("."), &main, &commit)?;
     Ok(may_merge(
         &commit,
         &main,
@@ -353,6 +353,20 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
             short(&commit)
         ),
     ))
+}
+
+/// Says when no review round of ours read `commit`, and lets it merge
+/// anyway. Joel ruled on 2 December that our changes merge once their gate
+/// is green, with the round running beside them and its findings landing as
+/// the next change, so an unread head is told, not held. A head moving
+/// flake.lock to pins not vouched for as ours is held, since what it
+/// brings in nobody of ours wrote, and the `Err` says why.
+fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String> {
+    let judged = earlier::same::read_by_a_round(commit, main, files);
+    if let Some(told) = earlier::same::beside(judged)? {
+        eprintln!("merge-net: {told}");
+    }
+    Ok(())
 }
 
 /// Say `ready` of `commit`, whose checks passed at `passes`, once `needs`
@@ -376,9 +390,7 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
-        // Before the right of way, which boards the train itself, so a
-        // head no round read neither boards it nor merges.
-        if let Err(said) = earlier::same::read_by_a_round(commit, main, files) {
+        if let Err(said) = round_beside(commit, main, files) {
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
@@ -518,9 +530,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }
-            // The train merges what it carries, so a head no round read
-            // boards no more than it merges through may_merge.
-            if let Err(said) = earlier::same::read_by_a_round(commit, main, &files) {
+            if let Err(said) = round_beside(commit, main, &files) {
                 eprintln!("merge-net: {said}");
                 return Ok(ExitCode::FAILURE);
             }
@@ -601,6 +611,16 @@ fn gone(base: &str, head: &str) -> Result<Vec<String>, String> {
         .filter_map(|line| line.split('\t').nth(1))
         .map(str::to_owned)
         .collect())
+}
+
+/// The files `to` changes from `from` in the repo at `repo`, renames
+/// apart, so a file moved away is named on both sides and a lock renamed
+/// out of the way is still seen as touched.
+fn touched_in(repo: &Path, from: &str, to: &str) -> Result<Vec<String>, String> {
+    Ok(lines(&git_at(
+        repo,
+        &["diff", "--name-only", "--no-renames", from, to],
+    )?))
 }
 
 fn lines(text: &str) -> Vec<String> {

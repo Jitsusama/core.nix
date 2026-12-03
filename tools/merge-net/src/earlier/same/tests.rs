@@ -7,6 +7,7 @@ use super::*;
 use crate::tests::{commit, git_in};
 
 mod cargo;
+mod unread;
 
 /// What the review gate says of `head` in `repo`, given the rounds of
 /// `read` and no mirror, asking `asks` about a pin.

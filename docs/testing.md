@@ -207,18 +207,22 @@ change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one that doesn't sit on origin's main
 as it is now, or at which no `changed-checks` run that built what it named
-passed, from nix-offload's record of what passed at each commit. It refuses
-one no review round read too, from the rounds the harness keeps, and only
-when none of those read it, from those mirrored from other machines into
-`review/runs-from` beside them, where a range counts only when its base
-was given as a commit. Only when no round read the head does it ask
-about a pin. A head whose only change is flake.lock moving mycelium,
+passed, from nix-offload's record of what passed at each commit. When no
+review round read the head, it says so and lets it merge on its green
+gate all the same, the round running beside it. It looks in the rounds
+the harness keeps, and only when none of those read it, in those mirrored
+from other machines into `review/runs-from` beside them, where a range
+counts only when its base was given as a commit. Only when no round read
+the head does it ask about a pin. A head whose only change is flake.lock moving mycelium,
 whose own changes merge through our rounds, needs none when GitHub says
 the newer commit is what a pull request into mycelium's own trunk merged
 as, and that each of the at most 100 commits it brings came through such
 a pull request. Its lock must also be what Nix makes of that commit, with
 every other field and node as it was. `ready` says so, and a lock-only
-head turned down says why. It passes, too, when the head
+head turned down says why and waits for a round, since what it brings in
+no session of ours wrote. So does any other unread head touching a
+flake.nix, a flake.lock or a Cargo.lock at any depth, renames counted as
+both names. It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
