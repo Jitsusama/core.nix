@@ -778,8 +778,9 @@ fn a_job_placed_far_from_a_folder_since_removed_is_refused_and_not_as_its_own_fa
         "a job placed far from a folder that's gone was made here: {out} {err}"
     );
     assert!(
-        err.contains("couldn't be sent to far") && err.contains("the folder it's in"),
-        "it didn't say the job's folder kept it from going: {err}"
+        err.contains("couldn't be sent to far")
+            && err.contains("the folder it was started in is gone"),
+        "it didn't say plainly that the job's folder is gone: {err}"
     );
     assert!(
         !err.contains("--here"),
