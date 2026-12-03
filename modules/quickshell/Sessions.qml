@@ -3928,6 +3928,16 @@ Singleton {
         return Waiting.reachable(session,
             wants[String(session?.address ?? "").toUpperCase()]?.answers ?? null);
     }
+    // Those that ask but that Joel can't act on from here, by address, so the journal says
+    // which wants were left off what waits on him and the bell: without it a far want gone
+    // from For You reads the same as one never asked.
+    readonly property string unreached: running.concat(parked)
+        .filter(session => asks(session) && !reachable(session))
+        .map(session => String(session.address)).sort().join(" ")
+    onUnreachedChanged: {
+        if (unreached !== "")
+            console.info(`sessions: left off what waits on Joel, out of his reach: ${unreached}`);
+    }
     // Those that ring, the oldest want first, as `wanting` lists them, of those he can act on.
     readonly property var stopped: running.concat(parked)
         .filter(session => rang(session) !== null && reachable(session))

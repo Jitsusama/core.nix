@@ -29,6 +29,9 @@ function placed(key, session) {
     // viewed. One parked on another machine says so, as one running there
     // does, so Wake never reopens it here (Sessions' reopensUnwoken).
     // One parked on a machine out of reach has no words that reach it, as one running there.
+    // The node names a session elsewhere parked nowhere today (mycelium's node/standing.rs
+    // gives `parked` only to one here): one on a machine lost comes as running, its state
+    // `unreachable` (mesh.rs's session), so the live branch below is the one that marks it.
     const out = String(session.state ?? "").toLowerCase() === "unreachable";
     if (session.standing === "parked") {
         const there = session.here === false;
