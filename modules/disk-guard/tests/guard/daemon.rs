@@ -1395,6 +1395,40 @@ fn a_band_kept_with_another_rest_is_read_as_filling_s() {
 }
 
 #[test]
+fn a_bare_band_the_guard_before_kept_is_read_as_filling_s() {
+    // The guard before kept bare bands, tied to no rest, so one it left
+    // may be an earlier rest's, and mustn't hold a nearly full disk.
+    let home = Home::new();
+    let passes = || {
+        home.journal()
+            .iter()
+            .filter(|line| line["event"] == "pass")
+            .count()
+    };
+    let (_, at) = emptied_in_a_band_by_a_first_guard(&home, nearly_full);
+    assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    let mut kept = home.memory();
+    let bare: serde_json::Map<String, serde_json::Value> = kept["emptied"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(|path| (path.clone(), serde_json::json!("nearly-full")))
+        .collect();
+    assert_eq!(bare.len(), 1, "the first guard didn't keep its rest");
+    let memory = kept.as_object_mut().unwrap();
+    memory.remove("emptied_bands");
+    memory.insert("emptied_band".to_owned(), bare.into());
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    let mut next = home.guard(nearly_full(&home));
+    next.step(&at(130.0, 3730.0), &CALM).unwrap();
+    assert_eq!(
+        passes(),
+        3,
+        "a bare band the guard before kept held a nearly full disk after a restart"
+    );
+}
+
+#[test]
 fn a_band_this_guard_does_not_know_leaves_the_rest_kept() {
     // A newer guard may name a band this one doesn't know; going back a
     // release must still read the rest it kept, as filling's.
@@ -1409,11 +1443,11 @@ fn a_band_this_guard_does_not_know_leaves_the_rest_kept() {
     assert_eq!(passes(), 2, "the first guard didn't pass twice");
     let mut kept = home.memory();
     assert_eq!(
-        kept["emptied_band"].as_object().map(serde_json::Map::len),
+        kept["emptied_bands"].as_object().map(serde_json::Map::len),
         Some(1),
         "the first guard didn't keep its rest's band"
     );
-    for band in kept["emptied_band"].as_object_mut().unwrap().values_mut() {
+    for band in kept["emptied_bands"].as_object_mut().unwrap().values_mut() {
         band["band"] = serde_json::json!("brimming");
     }
     fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();

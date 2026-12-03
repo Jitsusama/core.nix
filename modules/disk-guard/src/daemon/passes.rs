@@ -126,7 +126,7 @@ fn keep_emptied(
     let Some(rest) = watched.rest.filter(|rest| rest.emptied) else {
         memory.emptied.remove(&watched.path);
         memory.emptied_for.remove(&watched.path);
-        memory.emptied_band.remove(&watched.path);
+        memory.emptied_bands.remove(&watched.path);
         return;
     };
     let until = at + rest.seconds;
@@ -160,7 +160,7 @@ pub(super) fn healthy_ends_rest(watched: &mut Watched, memory: &mut Memory) -> b
     }
     watched.rest = None;
     let forgot_for = memory.emptied_for.remove(&watched.path).is_some();
-    let forgot_band = memory.emptied_band.remove(&watched.path).is_some();
+    let forgot_band = memory.emptied_bands.remove(&watched.path).is_some();
     memory.emptied.remove(&watched.path).is_some() || forgot_for || forgot_band
 }
 
