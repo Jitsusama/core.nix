@@ -439,24 +439,53 @@ pub fn recorded_machine(state: &Path) -> io::Result<Option<String>> {
 
 /// Settles that this machine belongs to `realm`, recording it in `state`
 /// the first time. A machine has one mesh, so it belongs to one realm: a
-/// second realm would carry the first one's messages into it.
+/// second realm would carry the first one's messages into it. An empty
+/// record names no realm, as a write cut short by a reset left one room's,
+/// so it is settled afresh. The record is written aside, synced and
+/// renamed into place under a lock, so no cut leaves it empty again and
+/// two first settles can't each take a realm of their own.
 pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
+    use std::io::Write as _;
+
+    fs::create_dir_all(state)?;
+    // A file of its own, since the rename replaces the record's.
+    let settling = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(state.join(".realm.lock"))?;
+    settling.lock()?;
     let marker = state.join("realm");
-    match fs::read_to_string(&marker) {
-        Ok(held) if held.trim() == realm => Ok(()),
-        Ok(held) => Err(io::Error::new(
+    let held = match fs::read_to_string(&marker) {
+        Ok(held) => held.trim().to_owned(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error),
+    };
+    match held.as_str() {
+        "" => {
+            let staged = state.join(".realm.staged");
+            let written = fs::File::create(&staged).and_then(|mut file| {
+                file.write_all(format!("{realm}\n").as_bytes())?;
+                file.sync_all()
+            });
+            if let Err(error) = written.and_then(|()| fs::rename(&staged, &marker)) {
+                // What was staged is the realm at most; no record stands.
+                let _ = fs::remove_file(&staged);
+                return Err(error);
+            }
+            // The record is in place; a folder that won't sync only leaves
+            // the rename to the system's own time.
+            let _ = fs::File::open(state).and_then(|folder| folder.sync_all());
+            Ok(())
+        }
+        held if held == realm => Ok(()),
+        held => Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             format!(
-                "this machine belongs to the {} realm, so it can't join {realm}; {} says so",
-                held.trim(),
+                "this machine belongs to the {held} realm, so it can't join {realm}; {} says so",
                 marker.display()
             ),
         )),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            fs::create_dir_all(state)?;
-            fs::write(marker, format!("{realm}\n"))
-        }
-        Err(error) => Err(error),
     }
 }
 
@@ -695,6 +724,26 @@ mod tests {
         assert!(
             settle_realm(dir.path(), "personal").is_err(),
             "a second realm is refused"
+        );
+    }
+
+    #[test]
+    fn a_realm_record_a_cut_write_left_empty_is_settled_afresh() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::write(dir.path().join("realm"), "").expect("a cut write left the record empty");
+        settle_realm(dir.path(), "work").expect("an empty record names no realm");
+        assert_eq!(
+            fs::read_to_string(dir.path().join("realm")).expect("the record is there"),
+            "work\n",
+            "the realm is written whole"
+        );
+        assert!(
+            !dir.path().join(".realm.staged").exists(),
+            "and nothing staged is left beside it"
+        );
+        assert!(
+            settle_realm(dir.path(), "personal").is_err(),
+            "once written, a second realm is refused"
         );
     }
 }
