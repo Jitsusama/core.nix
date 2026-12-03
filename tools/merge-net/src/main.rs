@@ -357,6 +357,16 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
 
 /// Say `ready` of `commit`, whose checks passed at `passes`, once `needs`
 /// was asked of it, and refuse it until then.
+/// Says when no review round of ours read `commit`, and lets it merge
+/// anyway. Joel ruled on 2 December that our changes merge once their gate
+/// is green, with the round running beside them and its findings landing as
+/// the next change, so an unread head is told, not held.
+fn round_beside(commit: &str, main: &str, files: &[String]) {
+    if let Err(said) = earlier::same::read_by_a_round(commit, main, files) {
+        eprintln!("merge-net: {said}; it merges on its green gate, its round beside it");
+    }
+}
+
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
     if needs_heard(commit, main, passes, files) {
         mark_skipped_macs(commit, passes);
@@ -376,12 +386,7 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
-        // Before the right of way, which boards the train itself, so a
-        // head no round read neither boards it nor merges.
-        if let Err(said) = earlier::same::read_by_a_round(commit, main, files) {
-            eprintln!("merge-net: {said}");
-            return ExitCode::FAILURE;
-        }
+        round_beside(commit, main, files);
         if let Some(said) = train::gives_way(commit) {
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
@@ -518,12 +523,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }
-            // The train merges what it carries, so a head no round read
-            // boards no more than it merges through may_merge.
-            if let Err(said) = earlier::same::read_by_a_round(commit, main, &files) {
-                eprintln!("merge-net: {said}");
-                return Ok(ExitCode::FAILURE);
-            }
+            round_beside(commit, main, &files);
             // A head behind main boards the train as one on it does
             // (`boarding.rs`), and one that can't is told why.
             if behind {

@@ -207,8 +207,9 @@ change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one that doesn't sit on origin's main
 as it is now, or at which no `changed-checks` run that built what it named
-passed, from nix-offload's record of what passed at each commit. It refuses
-one no review round read too, from the rounds the harness keeps, and only
+passed, from nix-offload's record of what passed at each commit. It says
+so of one no review round read too, and lets it merge on its green gate,
+the round running beside it, from the rounds the harness keeps, and only
 when none of those read it, from those mirrored from other machines into
 `review/runs-from` beside them, where a range counts only when its base
 was given as a commit. Only when no round read the head does it ask
