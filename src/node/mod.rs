@@ -570,16 +570,36 @@ fn carries_whole(
 }
 
 /// The temporary folder an agent's run of `quest` is told, asked here
-/// or `from` another machine: its `tmp` in the quests' `scratch`.
-/// Refused for a quest no folder may be named by, one asked from a
-/// machine it isn't shared with as [`spares`] shares a tree, or where
-/// this machine keeps no scratch.
+/// or `from` another machine: its `tmp` in the quests' `scratch`, or
+/// why it is told none. Refused as [`Untold::Quest`] for a quest that
+/// doesn't count here ([`counts_here`]), and as [`Untold::Folder`]
+/// where this machine keeps no scratch or its folder can't be had.
 fn temporary_for(
     scratch: Option<&Path>,
     shares: Option<&Places>,
     from: Option<&str>,
     quest: &str,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, Untold> {
+    counts_here(shares, from, quest).map_err(Untold::Quest)?;
+    let scratch = scratch.ok_or_else(|| format!("this machine keeps no scratch for {quest}"));
+    scratch
+        .and_then(|scratch| temporary_of(scratch, quest))
+        .map_err(Untold::Folder)
+}
+
+/// Why an agent's run is told no scratch of its quest.
+enum Untold {
+    /// The quest doesn't count here, so the run runs for none.
+    Quest(String),
+    /// The quest counts, but its folder can't be had.
+    Folder(String),
+}
+
+/// Whether `quest` counts here for a run asked here or `from` another
+/// machine, or why not: one no folder may be named by is no quest, and
+/// one asked from a machine it isn't shared with, as [`spares`] shares
+/// a tree, isn't this machine's to run for.
+fn counts_here(shares: Option<&Places>, from: Option<&str>, quest: &str) -> Result<(), String> {
     if !plain_quest(quest) {
         return Err(format!("{quest:?} names no quest's scratch"));
     }
@@ -596,8 +616,7 @@ fn temporary_for(
             return Err(format!("{quest} isn't shared with {far:?}"));
         }
     }
-    let scratch = scratch.ok_or_else(|| format!("this machine keeps no scratch for {quest}"))?;
-    temporary_of(scratch, quest)
+    Ok(())
 }
 
 /// The temporary folder of `quest` in the quests' `scratch`, its `tmp`,
@@ -8146,7 +8165,8 @@ impl<S: Store> Shared<S> {
     /// its record `started`. An agent's is its quest's scratch, as a
     /// session of that quest is told, which is how pi-fence knows the one
     /// scratch it may write; a person's keeps the node's own, as does an
-    /// agent's refused one, said once.
+    /// agent's refused one, said once. An agent's run whose quest doesn't
+    /// count here runs for none, so its record keeps no quest.
     async fn temporary(
         &self,
         by: By,
@@ -8170,13 +8190,24 @@ impl<S: Store> Shared<S> {
             )
         })
         .await
-        .unwrap_or_else(|error| Err(format!("its scratch couldn't be told: {error}")));
+        .unwrap_or_else(|error| {
+            Err(Untold::Folder(format!(
+                "its scratch couldn't be told: {error}"
+            )))
+        });
         match told {
             Ok(temporary) => {
                 started["temporary"] = serde_json::json!(temporary);
                 Some(temporary)
             }
-            Err(why) => {
+            Err(Untold::Quest(why)) => {
+                if let Some(kept) = started.as_object_mut() {
+                    kept.remove("quest");
+                }
+                self.untemporary(started, why);
+                None
+            }
+            Err(Untold::Folder(why)) => {
                 self.untemporary(started, why);
                 None
             }
