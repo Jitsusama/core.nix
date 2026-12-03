@@ -74,7 +74,7 @@ fn while_joel_is_there_a_copy_goes_no_faster_than_its_rate() {
     let read = read_within(&mut paced, &clock, 4096, Duration::MAX);
     assert_eq!(read, ten_minutes.len());
     assert!(
-        clock.now() >= Duration::from_secs(9 * 60),
+        clock.now() >= Duration::from_mins(9),
         "ten minutes' worth went up in {:?}",
         clock.now(),
     );
@@ -114,12 +114,12 @@ fn once_joel_leaves_the_rest_goes_at_once() {
     assert!(
         clock.now() <= leaves + STEP,
         "the pacer still waited {:?} after he left",
-        clock.now() - leaves,
+        clock.now().saturating_sub(leaves),
     );
 }
 
 /// The pace a settings file's `pace` object gives.
-fn pace_of(pace: serde_json::Value) -> Option<Pace> {
+fn pace_of(pace: &serde_json::Value) -> Option<Pace> {
     Config::from_json(&json!({
         "sessions": "/nowhere/sessions",
         "ledger": "/nowhere/sent.jsonl",
@@ -135,9 +135,9 @@ fn pace_of(pace: serde_json::Value) -> Option<Pace> {
 
 #[test]
 fn a_pace_needs_a_rate() {
-    assert_eq!(pace_of(json!(null)), None);
-    assert_eq!(pace_of(json!({ "bytesPerMinute": 0 })), None);
-    let pace = pace_of(json!({
+    assert_eq!(pace_of(&json!(null)), None);
+    assert_eq!(pace_of(&json!({ "bytesPerMinute": 0 })), None);
+    let pace = pace_of(&json!({
         "bytesPerMinute": 6_000_000,
         "mark": "/run/a-mark",
         "seen": "/state/seen",

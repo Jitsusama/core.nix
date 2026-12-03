@@ -42,13 +42,13 @@ const NO_CALL: [&str; 3] = ["sh", "-c", "exit 1"];
 
 #[test]
 fn nothing_says_joel_is_there() {
-    assert!(!here(false, None, &NO_CALL));
-    assert!(!here(false, None, &[]));
+    assert!(!here(false, None, &NO_CALL), "no mark, no minutes, no call");
+    assert!(!here(false, None, &[]), "and no call program at all");
 }
 
 #[test]
 fn the_mark_says_joel_is_there() {
-    assert!(here(true, None, &NO_CALL));
+    assert!(here(true, None, &NO_CALL), "the mark alone");
 }
 
 #[test]
