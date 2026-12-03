@@ -31,10 +31,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::mesh::Mesh;
 
+mod answers;
 mod reach;
 mod stopped;
 mod telling;
 
+use answers::holding;
+pub use answers::{Held, seen};
 use reach::{Reach, reach, reaches};
 pub use telling::tell;
 use telling::{Notice, notify};
@@ -97,55 +100,9 @@ pub struct Seen {
     pub battery: Option<bool>,
     /// When its node last heard from it, in seconds.
     pub heard: Option<i64>,
-}
-
-/// Each machine the realm's node lists but this one, from what `mycelium
-/// machines` and `sessions` answer; none when the node doesn't answer
-/// `machines`.
-#[must_use]
-pub fn seen(realm: &str, machines: &str, sessions: &str, this: &str) -> Vec<Seen> {
-    let listed: Option<Vec<serde_json::Value>> = serde_json::Deserializer::from_str(sessions)
-        .into_iter::<serde_json::Value>()
-        .map_while(Result::ok)
-        .find_map(|said| said["Ok"]["Sessions"].as_array().cloned());
-    let working: Option<BTreeSet<String>> = listed.map(|sessions| {
-        sessions
-            .iter()
-            .filter(|session| session["state"] == "busy")
-            .filter_map(|session| session["machine"].as_str().map(str::to_owned))
-            .collect()
-    });
-    crate::elsewhere::machines(machines)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|machine| {
-            let name = machine["name"].as_str().filter(|name| *name != this)?;
-            let reading = match machine["state"].as_str() {
-                Some("ready") => Reading::Ready,
-                Some("unreachable") => Reading::Down,
-                _ => Reading::Unread,
-            };
-            Some(Seen {
-                machine: name.to_owned(),
-                realm: realm.to_owned(),
-                reading,
-                working: working.as_ref().map(|busy| busy.contains(name)),
-                // A node gives a charge only for a machine's own battery, a
-                // Mac's included, never a peripheral's, and a desktop's
-                // power with none; it leaves out only power it couldn't read.
-                battery: match &machine["power"] {
-                    serde_json::Value::Null => None,
-                    power => Some(
-                        power["on_battery"].as_bool() == Some(true) || power["charge"].is_u64(),
-                    ),
-                },
-                heard: machine["measured_at"]
-                    .as_str()
-                    .and_then(|at| at.parse::<jiff::Timestamp>().ok())
-                    .map(jiff::Timestamp::as_second),
-            })
-        })
-        .collect()
+    /// The sessions its node lists on it; none when the node didn't say
+    /// which sessions it has.
+    pub held: Option<Held>,
 }
 
 /// What cadence remembers of each machine between ticks.
@@ -173,6 +130,9 @@ pub struct Spell {
     /// When a realm last said whether a session on it was busy.
     #[serde(default)]
     pub said_at: Option<i64>,
+    /// The sessions it held when it last read ready, kept as `working` is.
+    #[serde(default)]
+    pub held: Option<Held>,
     /// Whether a lid shut sleeps it: its `power`, with none heard counted
     /// as a battery, so what can't be read leans silent.
     #[serde(default)]
@@ -224,6 +184,8 @@ pub enum Tell {
         machine: String,
         realm: String,
         minutes: i64,
+        /// What it held when it last read ready, if its node said.
+        held: Option<Held>,
     },
     Back {
         machine: String,
@@ -358,10 +320,14 @@ fn merged(seen: &[Seen]) -> BTreeMap<&str, (Seen, BTreeSet<String>)> {
             (Some(false), Some(false)) => Some(false),
             _ => None,
         };
+        // What it held is said only where whether it's busy is, so a realm
+        // that didn't say can't leave a busy machine told as holding none.
+        let held = working.and(Held::either(kept.held, one.held));
         if rank(one.reading) > rank(kept.reading) {
             *kept = one.clone();
         }
         kept.working = working;
+        kept.held = held;
         kept.battery = battery;
         if both_down {
             kept.heard = heard;
@@ -494,11 +460,11 @@ pub fn due(
                         notice: spell.notice,
                     });
                 }
+                let said = spell.said_at.is_some_and(|at| now - at <= SAID_FOR);
                 let mut next = Spell {
                     ready_at: Some(now),
-                    working: one.working.unwrap_or(
-                        spell.working && spell.said_at.is_some_and(|at| now - at <= SAID_FOR),
-                    ),
+                    held: one.held.or(spell.held.filter(|_| said)),
+                    working: one.working.unwrap_or(spell.working && said),
                     said_at: if one.working.is_some() {
                         Some(now)
                     } else {
@@ -537,6 +503,7 @@ pub fn due(
                         machine: machine.to_owned(),
                         realm: one.realm.clone(),
                         minutes: (now - since) / 60,
+                        held: spell.held,
                     });
                 }
             }
@@ -557,13 +524,17 @@ impl Tell {
     }
 
     /// The notice's words, beneath the machine's name: what's true, and
-    /// what Joel can do about it.
+    /// what isn't known. Its node reads a machine stopped, lost or only cut
+    /// off from this one alike, so it says the link is down rather than the
+    /// machine, and what it held, rather than send Joel to check a machine
+    /// that may run on.
     #[must_use]
     pub fn notice(&self) -> String {
         match self {
-            Self::Down { minutes, .. } => format!(
-                "Can't be reached for {minutes} min, and its work waits until it's back. \
-                 Check it's awake and online."
+            Self::Down { minutes, held, .. } => format!(
+                "The link from here to it has been down for {minutes} min, and whether it still \
+                 runs isn't known. {} Its work waits until the link is back.",
+                holding(*held)
             ),
             Self::Back {
                 minutes,
@@ -585,6 +556,7 @@ impl Tell {
                 machine,
                 realm,
                 minutes,
+                held,
             } => {
                 let joel = if noticed {
                     "Joel has a notice of it."
@@ -592,9 +564,11 @@ impl Tell {
                     "Joel's notice of it couldn't be shown."
                 };
                 format!(
-                    "Cadence alarm: {machine} has read unreachable in the {realm} realm for \
-                     {minutes} min, after reading ready within the hour before, with no \
-                     battery and a session on it busy. {joel}"
+                    "Cadence alarm: this machine's link to {machine} has read unreachable in \
+                     the {realm} realm for {minutes} min, after reading ready within the hour \
+                     before, with no battery. Whether {machine} itself runs isn't known, as its \
+                     node reads a machine stopped, lost or cut off alike. {} {joel}",
+                    holding(*held)
                 )
             }
             Self::Back {

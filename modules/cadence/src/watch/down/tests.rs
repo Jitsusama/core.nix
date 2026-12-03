@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use super::telling::{Notice, back_notice, escaped, gone_notice, notice_args};
 use super::*;
 
+mod answers;
 mod cut_off;
 mod held;
 mod reach;
@@ -18,6 +19,7 @@ fn one(machine: &str, reading: Reading, working: bool) -> Seen {
         working: Some(working),
         battery: Some(false),
         heard: Some(NOW),
+        held: None,
     }
 }
 
@@ -67,9 +69,41 @@ fn the_nodes_answers_are_read_for_each_other_machine() {
         r#"{"Ok":{"Builders":[]}}"#,
     );
     let sessions = r#"{"Ok":{"Sessions":[{"machine":"yonder","state":"busy"},
-        {"machine":"near","state":"idle"},{"machine":"here","state":"busy"}]}}"#;
+        {"machine":"near","state":"idle"},{"machine":"here","state":"busy"},
+        {"machine":"yonder","state":"idle"},{"machine":"yonder","state":"busy"},
+        {"machine":"yonder","state":"ended"},{"machine":"far","state":"ended"}]}}"#;
+    let read = seen("work", machines, sessions, "here");
     assert_eq!(
-        seen("work", machines, sessions, "here"),
+        read.iter()
+            .map(|one| (one.machine.as_str(), one.held))
+            .collect::<Vec<_>>(),
+        [
+            (
+                "yonder",
+                Some(Held {
+                    sessions: 3,
+                    busy: 2
+                })
+            ),
+            ("far", Some(Held::default())),
+            (
+                "near",
+                Some(Held {
+                    sessions: 1,
+                    busy: 0
+                })
+            ),
+            ("lap", Some(Held::default())),
+            ("desk", Some(Held::default())),
+            ("unmeasured", Some(Held::default())),
+            ("odd", Some(Held::default())),
+        ],
+        "each machine's busy and idle sessions weren't counted, ended ones left out"
+    );
+    assert_eq!(
+        read.into_iter()
+            .map(|one| Seen { held: None, ..one })
+            .collect::<Vec<_>>(),
         [
             Seen {
                 battery: None,
@@ -115,7 +149,7 @@ fn the_nodes_answers_are_read_for_each_other_machine() {
     assert!(
         seen("work", machines, r#"{"Err":"timed out"}"#, "here")
             .iter()
-            .all(|one| one.working.is_none()),
+            .all(|one| one.working.is_none() && one.held.is_none()),
         "a node not saying which sessions are busy read every machine idle"
     );
     assert!(
@@ -150,6 +184,7 @@ fn a_working_machine_down_ten_minutes_is_told_once_and_again_once_back() {
             machine: "yonder".into(),
             realm: "work".into(),
             minutes: 10,
+            held: None,
         }],
         "a working machine down ten minutes wasn't told"
     );
@@ -505,14 +540,17 @@ fn a_going_down_is_told_to_joel_the_orchestrator_and_its_owner_each_once() {
     assert_eq!(
         notices.take(),
         [
-            "critical yonder: Can't be reached for 10 min, and its work waits until it's back. \
-             Check it's awake and online."
+            "critical yonder: The link from here to it has been down for 10 min, and whether \
+             it still runs isn't known. When last read ready a session on it was busy. Its \
+             work waits until the link is back."
         ],
         "Joel's notice wasn't as written"
     );
-    let text = "Cadence alarm: yonder has read unreachable in the work realm for 10 min, after \
-                reading ready within the hour before, with no battery and a session on it \
-                busy. Joel has a notice of it.";
+    let text = "Cadence alarm: this machine's link to yonder has read unreachable in the work \
+                realm for 10 min, after reading ready within the hour before, with no battery. \
+                Whether yonder itself runs isn't known, as its node reads a machine stopped, \
+                lost or cut off alike. When last read ready a session on it was busy. Joel has \
+                a notice of it.";
     assert_eq!(
         findings.take(),
         [
