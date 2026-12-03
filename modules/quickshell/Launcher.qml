@@ -88,6 +88,7 @@ import "launcher/Looks.js" as Looks
 import "launcher/RowsKept.js" as RowsKept
 import "launcher/Becoming.js" as Becoming
 import "launcher/ToldShut.js" as ToldShut
+import "launcher/Laps.js" as Laps
 import "launcher/Pacing.js" as Pacing
 import "launcher/Collector.js" as Collector
 import "launcher/Makings.js" as Makings
@@ -5885,7 +5886,7 @@ Scope {
     function inside(row, things, spent) {
         const began = KeyTimes.now();
         const outer = stepLaps;
-        stepLaps = { at: began, parts: {} };
+        stepLaps = Laps.begun(began);
         let own = null;
         let laps = {};
         try {
@@ -12360,7 +12361,7 @@ Scope {
             openAskedRedone = redone();
             presentedBegin(openAsked);
             openChord = "";
-            openLaps = { at: openAsked, parts: {} };
+            openLaps = Laps.begun(openAsked);
         }
     }
     // The opening's own work from its ask, said in laps, so the first
@@ -12372,52 +12373,37 @@ Scope {
     // "clearing", "rows", "choice" and "height" and then "kept card", and
     // "letting go", the hold let go and the opening named (intoKept).
     // "showing" is now only what `opening` turning moves.
-    property var openLaps: ({ at: -1, parts: {} })
+    property var openLaps: Laps.begun(-1)
     // A step's acts in laps, as an opening's are, closed by the provider
     // whose verbs make them: For You's took a median 12 ms of making 2 to
     // 16 rows, with nothing saying which of its bands it went on (Joel's
     // journal from 2026-11-23). Only while inside() makes a step's acts.
-    property var stepLaps: ({ at: -1, parts: {} })
+    property var stepLaps: Laps.begun(-1)
     function stepLap(name) {
-        if (stepLaps.at < 0)
-            return;
-        const now = KeyTimes.now();
-        stepLaps.parts[name] = (stepLaps.parts[name] ?? 0) + now - stepLaps.at;
-        stepLaps.at = now;
+        Laps.lap(stepLaps, name, KeyTimes.now());
     }
     function openLap(name) {
-        if (openAsked < 0 || openLaps.at < 0)
-            return;
-        const now = KeyTimes.now();
-        openLaps.parts[name] = (openLaps.parts[name] ?? 0) + now - openLaps.at;
-        openLaps.at = now;
+        if (openAsked >= 0)
+            Laps.lap(openLaps, name, KeyTimes.now());
     }
     // A part of the lap under way said apart, from `began` to now, and
-    // taken out of that lap, so a lap made of several parts names them
-    // without its own name having to say where it stopped. Openings into
-    // a kept place spent 64 to 94 ms in "kept card's rows", one line
-    // setting off the rows' handler and the list's keeping, and nothing
-    // said which (Joel's journal, 2026-12-02).
+    // taken out of that lap (Laps.split).
     function openSplit(name, began) {
-        if (openAsked < 0 || openLaps.at < 0)
-            return;
-        const took = KeyTimes.now() - began;
-        openLaps.parts[name] = (openLaps.parts[name] ?? 0) + took;
-        openLaps.at += took;
+        if (openAsked >= 0)
+            Laps.split(openLaps, name, began, KeyTimes.now());
     }
     // The named work run from the opening's own work being done until its
-    // line is said, as `{ name, from, to }` spans, or null outside it: a
-    // chord opening a place whole steps into it there, and three such
-    // openings spent 109 to 128 ms settling for 13 to 17 working, with
-    // nothing saying in what (Joel's journal, 2026-12-02, 18:50). Its line
-    // cuts them to the settling, so work still running as the ask is done
-    // is said for its part in it (Presented.settlingParts).
+    // line is said, or null outside it: a chord opening a place whole
+    // steps into it there, and three such openings spent 109 to 128 ms
+    // settling for 13 to 17 working, with nothing saying in what (Joel's
+    // journal, 2026-12-02, 18:50). The launcher's "opening" runs each
+    // source's own opening inside it, and work still running as the ask is
+    // done runs past the settling, so its line gives each moment to the
+    // work begun last, cut to the settling (Laps.settlingSaid).
     property var openSettling: null
-    property real openSettlingFrom: -1
     function settlingSpan(name, from) {
-        if (openSettling === null || openAsked < 0)
-            return;
-        openSettling.push({ name, from, to: KeyTimes.now() });
+        if (openAsked >= 0)
+            Laps.heard(openSettling, name, from, KeyTimes.now());
     }
     // When the ask that opened it was done, every binding the opening
     // changed made again with it, and when the frame that draws it began:
@@ -12987,7 +12973,7 @@ Scope {
             // A copy, and the laps let go, so nothing taken later writes
             // into what this opening says.
             openParts = Object.assign({}, openLaps.parts);
-            openLaps = { at: -1, parts: {} };
+            openLaps = Laps.begun(-1);
         }
         afterFrame(openShown);
     }
@@ -14045,14 +14031,17 @@ Scope {
     function openWorkDone() {
         openWorkedClocks = feltClocks();
         openWorked = KeyTimes.now() - openAsked;
-        openSettling = [];
-        openSettlingFrom = KeyTimes.now();
+        openSettling = Laps.settlingBegun(KeyTimes.now());
     }
     // Told when its frame was heard swapped (`swappedAt`), or timed as
     // it's called where it wasn't waiting on a frame.
     function openDrawn(beganAt, frame, swappedAt) {
         const asked = openAsked;
         openAsked = -1;
+        // Let go as the ask is, so an opening shut before its frame holds
+        // none of its work's spans until the next.
+        const settling = openSettling;
+        openSettling = null;
         // Shut before its frame, an opening makes no record, so what
         // waited for one goes unsaid rather than onto another's.
         if (asked >= 0 && !open && !opening) {
@@ -14078,8 +14067,7 @@ Scope {
         const parts = partsSaid(openParts);
         const settled = openSettled < 0 ? asked + openWorked : openSettled;
         // What its settling spent, by name, where any of it was named.
-        const settlingSaid = Presented.settlingParts(openSettling, openSettlingFrom, settled);
-        openSettling = null;
+        const settlingSaid = Laps.settlingSaid(settling, settled);
         const begun = openBegun < 0 ? drawn : openBegun;
         // A whole opening's first frame is the one it's told of here, as
         // it's swapped, so it's split as a kept one's is in openShown, but

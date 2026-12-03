@@ -23,7 +23,9 @@
 // (launcher/Flash.js). An opening the collector stalled says where the
 // heap stood at the ask its felt record began with, and an open launcher
 // collects once nobody's been at it a while and its chunks have grown
-// (launcher/Collector.js).
+// (launcher/Collector.js). An opening's laps take a part said apart out
+// of the lap it's in, and its settling keeps work that ran past it
+// (launcher/Laps.js).
 // Long because its cases
 // share one check's qml run, so each part split from it would need a check
 // and a run of its own.
@@ -32,6 +34,7 @@ import "ActsSaid.js" as ActsSaid
 import "ChangesPresented.js" as ChangesPresented
 import "Collector.js" as Collector
 import "Flash.js" as Flash
+import "Laps.js" as Laps
 import "Makings.js" as Makings
 import "Pacing.js" as Pacing
 import "Presented.js" as Presented
@@ -186,14 +189,14 @@ QtObject {
         check(failures, "an opening with none says so", Pacing.openingParts({ before: 0 }),
             "none over a millisecond");
         // Its settling says what it spent on, after its time, most first,
-        // and nothing where nothing was named (2026-12-02, 18:50). A
-        // place's opening runs its source's inside it, which has its own
-        // time, so the parts never add up past the settling.
-        const settled = [{ name: "the place opening", from: 0, to: 80 },
-            { name: "Agents opening", from: 10, to: 60 }];
+        // and nothing where nothing was named (2026-12-02, 18:50). The
+        // launcher's opening runs each source's inside it, which has its
+        // own time, so the parts never add up past the settling.
+        const settled = [{ name: "opening", from: 0, to: 80 },
+            { name: "Applications opening", from: 10, to: 60 }];
         check(failures, "a settling gives work inside other work its own time",
             Presented.settlingParts(settled, 0, 100),
-            " (Agents opening 50, the place opening 30, 20 unnamed)");
+            " (Applications opening 50, opening 30, 20 unnamed)");
         check(failures, "a settling says only its part of work running past it",
             Presented.settlingParts([{ name: "searching", from: 90, to: 140 }], 0, 100),
             " (searching 10, 90 unnamed)");
@@ -2141,6 +2144,37 @@ QtObject {
             Presented.drawerKeyed(2000, 1500, 2060), 2000);
     }
 
+    // What an opening keeps of its own work as it runs, as the launcher
+    // hands it its clock (Launcher.qml's openLap, openSplit and
+    // settlingSpan): kept openings named "kept card's rows" a lap set off
+    // from one line, so its parts are said apart (2026-12-02).
+    function lapping(failures) {
+        const laps = Laps.begun(10);
+        Laps.lap(laps, "asking", 15);
+        Laps.split(laps, "rows' ids", 18, 24);
+        Laps.lap(laps, "kept card's rows", 40);
+        check(failures, "each lap runs from where the last stopped", laps.parts.asking, 5);
+        check(failures, "a part said apart has its own time", laps.parts["rows' ids"], 6);
+        check(failures, "a part said apart is taken out of its lap",
+            laps.parts["kept card's rows"], 19);
+        const unkept = Laps.begun(-1);
+        Laps.lap(unkept, "asking", 15);
+        Laps.split(unkept, "rows' ids", 18, 24);
+        check(failures, "laps not kept say nothing", Object.keys(unkept.parts).length, 0);
+
+        // Its settling hears each work as it ends, the inner before the
+        // one it ran in, and keeps work that ran past it.
+        const settling = Laps.settlingBegun(100);
+        Laps.heard(settling, "Applications opening", 110, 160);
+        Laps.heard(settling, "opening", 100, 180);
+        Laps.heard(settling, "searching", 190, 240);
+        check(failures, "a settling says its work once each, and its part of what ran past",
+            Laps.settlingSaid(settling, 200),
+            " (Applications opening 50, opening 30, searching 10, 10 unnamed)");
+        Laps.heard(null, "opening", 100, 180);
+        check(failures, "a settling not heard says nothing", Laps.settlingSaid(null, 200), "");
+    }
+
     function run() {
         const failures = [];
         const every = 250;
@@ -2277,6 +2311,7 @@ QtObject {
         waking(failures);
         naming(failures);
         opening(failures);
+        lapping(failures);
         felt(failures);
         weighing(failures);
         weighingPlaces(failures);

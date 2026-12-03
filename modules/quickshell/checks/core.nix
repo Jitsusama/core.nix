@@ -950,6 +950,7 @@ in
       cp ${../launcher/Collector.js} Collector.js
       cp ${../launcher/Flash.js} Flash.js
       cp ${../launcher/KeysSaid.js} KeysSaid.js
+      cp ${../launcher/Laps.js} Laps.js
       cp ${../launcher/Makings.js} Makings.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Pacing.js} Pacing.js
