@@ -263,6 +263,24 @@ struct Held {
     most: AtomicUsize,
 }
 
+/// One request the origin holds unanswered, counted in `Held::now` until
+/// it's dropped, as when the relay cancels its stream.
+struct Holding(Arc<Held>);
+
+impl Holding {
+    /// Counts one more request held in `held`.
+    fn of(held: &Arc<Held>) -> Holding {
+        held.now.fetch_add(1, Ordering::SeqCst);
+        Holding(Arc::clone(held))
+    }
+}
+
+impl Drop for Holding {
+    fn drop(&mut self) {
+        self.0.now.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// What one of the origin's connections shares with its requests: which
 /// of the origin's it is, counted from 0, what the origin keeps, a way for
 /// `/bye` to let the connection go, and one for `/drop` to let it fall.
@@ -550,6 +568,13 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
         }
         "/drop-once" if heard == 1 => {
             gone.notify_one();
+            return std::future::pending().await;
+        }
+        // Silent on the first, while its connection still answers pings,
+        // as an origin whose answer hasn't begun, and held in `held` until
+        // the relay cancels it.
+        "/silent-once" if heard == 1 => {
+            let _holding = Holding::of(&held);
             return std::future::pending().await;
         }
         "/drop-at-two" if heard <= 2 => {

@@ -5,20 +5,23 @@
 //! which `a_connection_that_falls_mid_request_is_a_502_and_no_reset` pins.
 //! A connection whose pings went unanswered, as over an uplink too full to
 //! carry their answers, loses its requests the same way, and they go the
-//! same way too.
+//! same way too, as does a request the person waits on whose answer is
+//! late to begin.
 //!
 //! Its own file because the relay's main tests are past 4,000 lines, and
 //! these share nothing with them but the origin.
 
 use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
-use http_body_util::BodyExt;
-use hyper::StatusCode;
+use bytes::Bytes;
+use http_body_util::{BodyExt, Full};
+use hyper::{Request, StatusCode};
 use tokio::net::TcpListener;
 
 use super::{
     CANT_CARRY_WORDS, CONNECT_WITHIN, Drains, Got, LISTENS_WITHIN, LOOK_EVERY, Origin, Relay,
-    Serves, ask, draining_origin, handed_to, origin_on, pi_asks, request, tls,
+    Serves, ask, draining_origin, handed_to, origin, origin_on, pi_asks, request, tls,
 };
 
 /// An origin whose every connection it lets fall ends in a reset.
@@ -374,5 +377,130 @@ async fn a_request_lost_to_its_pings_then_reset_by_the_tunnel_counts_as_reset() 
     assert!(
         said.contains("1 failed, 1 of them reset or left out;"),
         "a request the tunnel reset as it went again wasn't counted reset: {said}"
+    );
+}
+
+/// How long a test waits on an answer the relay should never hurry: past
+/// the 1.5 s a request the person waits on is given at `PING_EVERY`'s
+/// pace.
+const PAST_FIRST_WORD: Duration = Duration::from_secs(4);
+
+/// A request pi asks of `origin` at `path`, marked as the person waiting
+/// on it when `attended`, as the harness marks a turn Joel typed.
+fn asked_as(origin: &Origin, path: &str, attended: bool) -> Request<Full<Bytes>> {
+    let mut asked = request(&origin.address.to_string(), path, b"hello");
+    if attended {
+        asked
+            .headers_mut()
+            .insert("x-pi-attended", "1".parse().expect("a value"));
+    }
+    asked
+}
+
+/// A request the person waits on whose answer hasn't begun in time goes
+/// once more, on a connection opened since, and the first is cancelled,
+/// though its connection still answers pings: on 2 December two sessions
+/// Joel typed to sat 147 s and 225 s for a first word on a lossy uplink.
+/// The mark is the relay's alone, so the origin never sees it.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_the_person_waits_on_goes_once_more_when_its_answer_is_late() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let mut relay = Relay::start_with(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--ping-every", PING_EVERY],
+    );
+
+    let got = tokio::time::timeout(
+        LISTENS_WITHIN,
+        ask(&relay.socket, asked_as(&origin, "/silent-once", true)),
+    )
+    .await;
+    let step = Instant::now();
+    while origin.held.now.load(Ordering::SeqCst) > 0 && step.elapsed() < LISTENS_WITHIN {
+        tokio::time::sleep(LOOK_EVERY).await;
+    }
+    let still_held = origin.held.now.load(Ordering::SeqCst);
+    let marked = origin
+        .handed
+        .lock()
+        .expect("the origin's record")
+        .iter()
+        .filter(|handed| {
+            handed
+                .headers
+                .iter()
+                .any(|(name, _)| name == "x-pi-attended")
+        })
+        .count();
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
+
+    let said = relay.said();
+    let got = got.unwrap_or_else(|_| panic!("a late request wasn't answered once more: {said}"));
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::CREATED, b"hello".as_slice()),
+        "a request the person waits on, late to begin, wasn't answered once more: {said}"
+    );
+    assert_eq!(
+        handed_to(&origin, "/silent-once"),
+        2,
+        "a late request didn't go to the origin once more: {said}"
+    );
+    assert_eq!(
+        still_held, 0,
+        "the late request's first send wasn't cancelled: {said}"
+    );
+    assert_eq!(marked, 0, "the origin was handed the person's mark: {said}");
+    assert!(
+        left.is_some(),
+        "the relay didn't leave once stopped: {said}"
+    );
+    assert!(
+        said.contains("connection 0.0 didn't begin the answer to a request pi waits on in time")
+            && said.contains(
+                "a request unanswered in time on connection 0.0 is sent again on connection 0.1"
+            ),
+        "a late request's resend wasn't said: {said}"
+    );
+    assert!(
+        said.contains("1 asked, 0 refused, 0 failed")
+            && said.contains("; 1 reset, left out or lost and sent again;"),
+        "a late request answered once more wasn't counted as sent again: {said}"
+    );
+}
+
+/// A request nobody marked as waited on is given as long as its answer
+/// takes, as an agent's long think is no fault of the path's.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_nobody_waits_on_isnt_sent_again_for_a_late_answer() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let relay = Relay::start_with(
+        &format!("https://{host}"),
+        &origin.roots,
+        1,
+        &["--ping-every", PING_EVERY],
+    );
+
+    let got = tokio::time::timeout(
+        PAST_FIRST_WORD,
+        ask(&relay.socket, asked_as(&origin, "/silent-once", false)),
+    )
+    .await;
+    let handed = handed_to(&origin, "/silent-once");
+
+    let said = relay.said();
+    assert!(
+        got.is_err(),
+        "a request still unanswered was answered: {said}"
+    );
+    assert_eq!(handed, 1, "a request nobody waits on went again: {said}");
+    assert!(
+        !said.contains("in time"),
+        "a request nobody waits on was said as late: {said}"
     );
 }

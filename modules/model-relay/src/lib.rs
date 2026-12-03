@@ -156,6 +156,7 @@ use bytes::{Buf, Bytes};
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
 use hyper::body::{Body as HttpBody, Frame, Incoming, SizeHint};
+use hyper::client::conn::TrySendError;
 use hyper::client::conn::http2::SendRequest;
 use hyper::header::{self, HeaderMap, HeaderName};
 use hyper::http::uri::{Authority, PathAndQuery, Scheme};
@@ -191,6 +192,20 @@ pub const PING_EVERY: Duration = Duration::from_secs(20);
 /// last frame was read, `PING_EVERY` and this together. Told to ping at
 /// another pace, a relay waits on each ping as many times its pace.
 const PING_ANSWERED_WITHIN: Duration = Duration::from_secs(40);
+/// How long a request the person waits on may go without its answer
+/// beginning before it goes once more, on a connection opened since. On a
+/// lossy uplink a connection's pings take a minute to call it lost, and
+/// pi's own retry waits more: on 2 December two sessions Joel typed to sat
+/// 147 s and 225 s for a first word while 11 to 21% of the tunnel's
+/// packets were lost. Told to ping at another pace, a relay waits as many
+/// times this.
+const FIRST_WORD_WITHIN: Duration = Duration::from_secs(30);
+/// The header the harness marks a request the person waits on with. Only
+/// the harness may set it, and it's the relay's alone, so it's taken off
+/// before the origin.
+const ATTENDED: &str = "x-pi-attended";
+/// What `ATTENDED` says on a request the person waits on.
+const ATTENDED_SAYS: &str = "1";
 /// The most each layer beneath h2's queue holds ahead of a ping: the one
 /// DATA frame h2 is writing, rustls's records, and the kernel's unsent
 /// bytes. hyper pings once nothing has been read for `PING_EVERY`, which
@@ -466,6 +481,12 @@ impl Clocks {
     /// How long a ping may wait for its answer at this pace.
     fn ping_answered_within(&self) -> Duration {
         PING_ANSWERED_WITHIN.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
+    }
+
+    /// How long a request the person waits on may wait for its answer to
+    /// begin at this pace.
+    fn first_word_within(&self) -> Duration {
+        FIRST_WORD_WITHIN.mul_f64(self.ping_every.div_duration_f64(PING_EVERY))
     }
 }
 
@@ -769,6 +790,15 @@ impl OnTheWay {
     fn unsent(&self) {
         self.tally.asked.fetch_sub(1, Ordering::Relaxed);
         self.end();
+    }
+
+    /// It failed: handed back `unsent`, or on its way.
+    fn failed(&self, unsent: bool) {
+        if unsent {
+            self.unsent();
+        } else {
+            self.end();
+        }
     }
 }
 
@@ -1367,8 +1397,9 @@ impl<S> Slot<S> {
         self.kept.fetch_add(1, Ordering::Relaxed)
     }
 
-    /// When a reset of connection `number` beneath a request was first
-    /// heard: now for the first request it lost, and that same moment for
+    /// When a reset or silence of connection `number` beneath a request
+    /// was first heard: now for the first request it lost, and that same
+    /// moment for
     /// every other, so a burst lost together takes the one connection
     /// the first began to dial, rather than each turning down the last.
     fn lost_beneath(&self, number: u64) -> Instant {
@@ -1458,8 +1489,9 @@ impl<S: Sender> Slot<S> {
 }
 
 /// How a request was first lost, before it went again: said in the lines
-/// about it, and counted with the resets but for a ping's silence, which
-/// is no reset of the origin's or the tunnel's; one lost so is counted
+/// about it, and counted with the resets but for a ping's silence or an
+/// answer late to begin, neither a reset of the origin's or the tunnel's;
+/// one lost so is counted
 /// reset only if, as it goes again, the origin or the tunnel resets it or
 /// a goodbye leaves it out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1470,6 +1502,8 @@ enum FirstLost {
     LeftOut,
     /// Its connection stopped answering its pings.
     Unanswered,
+    /// The person waits on it, and its answer didn't begin in time.
+    Late,
 }
 
 impl FirstLost {
@@ -1491,13 +1525,14 @@ impl FirstLost {
             FirstLost::Reset => "reset",
             FirstLost::LeftOut => "left out",
             FirstLost::Unanswered => "lost to its pings",
+            FirstLost::Late => "unanswered in time",
         }
     }
 
     /// Whether a request lost so, then failed some way other than a reset
     /// or a goodbye, counts as a reset one.
     fn counts_as_reset(self) -> bool {
-        self != FirstLost::Unanswered
+        matches!(self, FirstLost::Reset | FirstLost::LeftOut)
     }
 }
 
@@ -2497,6 +2532,7 @@ impl Relay {
             "pi goes directly"
         };
         let mut request = sendable(parts, whole);
+        let first_word = self.first_word_within(parts, lends);
         let mut sent = 0;
         let mut taken = self.sender_waited_on().await;
         // The connection the origin reset this request on, once it has.
@@ -2525,14 +2561,16 @@ impl Relay {
             // counted as cancelled here.
             let on_the_way = OnTheWay::sent(&tally, &self.counts);
             down = (at, number, tally, Went::now(whole.len()));
-            let tried = sender.try_send_request(request).await;
-            let mut unread = None;
-            let failed = match tried {
-                Ok(answer) => Ok(answer),
-                Err(mut failed) => {
-                    unread = failed.take_message();
-                    Err(failed)
-                }
+            // Only its first send waits on a deadline, so one that goes
+            // again waits on its answer as any other request does.
+            let within = first_word.filter(|_| reset_on.is_none());
+            let Some((failed, unread)) = begun_within(&mut sender, request, within).await else {
+                on_the_way.end();
+                first = FirstLost::Late;
+                reset_on = Some((at, number));
+                request = sendable(parts, whole);
+                (lost, taken) = self.lost_on_its_way(&down, first).await;
+                continue;
             };
             // Gone to the origin, it's said as sent again, answered or not.
             if let Some(was) = reset_on
@@ -2551,11 +2589,7 @@ impl Relay {
                     break Ok((answer, on_the_way, 1 + usize::from(reset_on.is_some())));
                 }
                 Err(failed) => {
-                    if unread.is_some() {
-                        on_the_way.unsent();
-                    } else {
-                        on_the_way.end();
-                    }
+                    on_the_way.failed(unread.is_some());
                     match unread {
                         // Its connection was retired before the request
                         // went, so it goes again, on a connection still open.
@@ -2604,12 +2638,10 @@ impl Relay {
                         // often than before, only sooner, on a connection
                         // that can carry the answer back.
                         None if reset_on.is_none() && lost_on_the_path(failed.error()) => {
-                            let since = *lost.insert(self.slots[at].lost_beneath(number));
                             first = FirstLost::of(failed.error());
-                            Relay::said_lost(&down, first);
                             reset_on = Some((at, number));
                             request = sendable(parts, whole);
-                            taken = self.reopened(at, since).await;
+                            (lost, taken) = self.lost_on_its_way(&down, first).await;
                         }
                         _ => break Err(failed.into_error()),
                     }
@@ -2617,6 +2649,35 @@ impl Relay {
             }
         };
         answered.map_err(|why| self.not_carried(&why, &down, reset_on, first, direct, lends))
+    }
+
+    /// How long a request may wait for its answer to begin before it goes
+    /// once more: a while for one the harness marks as waited on by the
+    /// person, and for any other, or any of the lend's, for ever.
+    fn first_word_within(
+        &self,
+        parts: &hyper::http::request::Parts,
+        lends: bool,
+    ) -> Option<Duration> {
+        let attended = parts
+            .headers
+            .get(ATTENDED)
+            .is_some_and(|value| value == ATTENDED_SAYS);
+        (attended && !lends).then(|| self.clocks.first_word_within())
+    }
+
+    /// Says a request `first` lost `down` its connection goes once more,
+    /// with when that connection was first heard to lose one, and the
+    /// connection opened since then that takes it, or why there's none.
+    async fn lost_on_its_way(
+        &self,
+        down: &Down,
+        first: FirstLost,
+    ) -> (Option<Instant>, Result<(usize, Kept), Unreachable>) {
+        let (at, number, _, _) = *down;
+        let since = self.slots[at].lost_beneath(number);
+        Relay::said_lost(down, first);
+        (Some(since), self.reopened(at, since).await)
     }
 
     /// What pi, or the lend's when it `lends`, is answered for a request
@@ -2751,14 +2812,14 @@ impl Relay {
     /// words of its own: cadence counts "the origin reset" as the origin's
     /// refusal, which this isn't, and the journal holds the tunnel's side.
     fn said_lost((at, number, _, went): &Down, first: FirstLost) {
-        let how = if first == FirstLost::Unanswered {
-            "stopped answering its pings"
-        } else {
-            "was reset"
+        let how = match first {
+            FirstLost::Unanswered => "stopped answering its pings beneath a request",
+            FirstLost::Late => "didn't begin the answer to a request pi waits on in time",
+            FirstLost::Reset | FirstLost::LeftOut => "was reset beneath a request",
         };
         eprintln!(
-            "model-relay: connection {at}.{number} {how} beneath a request, its {} bytes \
-             handed over {:.1} s before; it goes once more, on a connection opened since",
+            "model-relay: connection {at}.{number} {how}, its {} bytes handed over {:.1} s \
+             before; it goes once more, on a connection opened since",
             went.bytes,
             went.when.elapsed().as_secs_f64(),
         );
@@ -3552,8 +3613,39 @@ fn sendable(parts: &hyper::http::request::Parts, whole: &Bytes) -> Request<Sent>
     *request.uri_mut() = parts.uri.clone();
     *request.version_mut() = parts.version;
     *request.headers_mut() = parts.headers.clone();
+    request.headers_mut().remove(ATTENDED);
     request
 }
+
+/// What sending `request` down `sender` came to once its answer began: the
+/// answer, or the failure with the request when hyper handed it back
+/// unsent. None when `within` passed first, which drops the send, and
+/// hyper cancels its stream.
+async fn begun_within(
+    sender: &mut SendRequest<Sent>,
+    request: Request<Sent>,
+    within: Option<Duration>,
+) -> Option<Begun> {
+    let sending = sender.try_send_request(request);
+    let tried = match within {
+        Some(within) => tokio::time::timeout(within, sending).await.ok()?,
+        None => sending.await,
+    };
+    Some(match tried {
+        Ok(answer) => (Ok(answer), None),
+        Err(mut failed) => {
+            let unread = failed.take_message();
+            (Err(failed), unread)
+        }
+    })
+}
+
+/// A request's answer once it began, or its failure, with the request
+/// when hyper handed it back unsent.
+type Begun = (
+    Result<Response<Incoming>, TrySendError<Request<Sent>>>,
+    Option<Request<Sent>>,
+);
 
 /// The headers that belong to one hop's connection, which HTTP/2 forbids
 /// and the next hop mustn't read as its own: those any `Connection` line
