@@ -3160,11 +3160,11 @@ impl<S: Store> End<S> {
         });
     }
 
-    /// Answers the one start a worker may ask, a gate this machine names
-    /// it for ([`Gates::admit`]) of a quest given to it: run here by the
-    /// gate's own path, with its quest and commit alone, and answered as
-    /// started, since the
-    /// gate's result crosses back as a file of the quest. How the run
+    /// Answers the one start a worker may ask, a gate or a lend this
+    /// machine names it for ([`Gates::admit`]) of a quest given to it:
+    /// run here by the gate's own path, with its quest and commit or id
+    /// alone, a lend told the worker's name too, and answered as started,
+    /// since the result crosses back as a file of the quest. How the run
     /// ended is said here, never to the worker. Any other start is
     /// refused, and why is said both here and to the worker.
     fn answer_gate(&self, ask: u64, start: &Start) {
@@ -3196,18 +3196,20 @@ impl<S: Store> End<S> {
             }
             Ok(answer) => match answer.command().spawn() {
                 Err(error) => {
-                    said!("gate: couldn't start {worker}'s gate: {error}");
-                    Err(format!("{} couldn't start the gate", self.here))
+                    let noun = answer.act().noun();
+                    said!("gate: couldn't start {worker}'s {noun}: {error}");
+                    Err(format!("{} couldn't start the {noun}", self.here))
                 }
                 Ok(running) => {
                     said!(
-                        "gate: answering {worker}'s gate of {} in {}",
-                        answer.commit(),
+                        "gate: answering {worker}'s {} of {} in {}",
+                        answer.act().noun(),
+                        answer.id(),
                         answer.quest()
                     );
                     let started = Started {
                         machine: self.here.clone(),
-                        held: format!("gate-{}", &answer.commit()[..12]),
+                        held: format!("{}-{}", answer.act().noun(), &answer.id()[..12]),
                         folder: PathBuf::new(),
                         attach: Vec::new(),
                     };
@@ -3218,9 +3220,10 @@ impl<S: Store> End<S> {
                             crate::gate::ended(running, crate::gate::LIMIT, crate::gate::GRACE)
                                 .await;
                         said!(
-                            "gate: {}'s gate of {} in {} ended: {ended}",
+                            "gate: {}'s {} of {} in {} ended: {ended}",
                             answer.worker(),
-                            answer.commit(),
+                            answer.act().noun(),
+                            answer.id(),
                             answer.quest(),
                         );
                     });
