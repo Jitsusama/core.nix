@@ -189,9 +189,15 @@ fn a_record_no_holder_kept_stops_counting_once_old() {
         .open(places.record(&builder))
         .and_then(|file| file.set_modified(old))
         .expect("aged");
-    assert!(
-        reserved(&places, &lending(1), &lent, &loan(), &record).is_ok(),
+    assert_eq!(
+        live(&places, "tern-room-"),
+        Vec::<String>::new(),
         "a lend whose holder never ran still counted"
     );
+    assert!(!places.record(&builder).exists(), "its record was left");
     assert!(!places.key(&builder).exists(), "its key was left");
+    assert!(
+        reserved(&places, &lending(1), &lent, &loan(), &record).is_ok(),
+        "a lend past one that ended unsaid was refused"
+    );
 }
