@@ -446,17 +446,16 @@ fn there(settings: &Settings, kind: &Kind, asked: &Asked, machine: &str) -> Resu
         };
         return Ok(Sent::Unsent(Exit::Config, why.to_owned()));
     };
-    // Not sent, rather than failed: 1 is the job's own failure, and one
-    // whose folder is gone never started.
-    let folder = match std::env::current_dir() {
-        Ok(folder) => folder,
-        Err(error) => {
-            return Ok(Sent::Unsent(
-                Exit::Refused,
-                format!("the folder it's in can't be told: {error}"),
-            ));
-        }
-    };
+    // Refused, rather than failed: 1 is the job's own failure, and one
+    // whose folder is gone never started. It names no --here to try,
+    // which would start the job in the same missing folder.
+    let folder = std::env::current_dir().map_err(|error| {
+        Failure::new(
+            Exit::Refused,
+            format!("{} couldn't be sent to {machine}", asked.kind),
+        )
+        .because(format!("the folder it's in can't be told: {error}"))
+    })?;
     let gathered = far::root(kind, &folder)
         .and_then(|root| far::gathered(&root, kind).map(|files| (root, files)));
     let (root, files) = match gathered {
@@ -644,8 +643,9 @@ fn send(
 /// (`far::lasts`), or a file gone since its tree was gathered, which the
 /// next gathering leaves out. Refused for the rest, a file that can't be
 /// read or a handover that can't be made. A file that changed as it was
-/// read is refused among them, though a try may clear it, since it's
-/// told by no kind of its own from one that never can go in.
+/// read, or became a folder or a link since gathering, is refused among
+/// them, though a try may clear it, since it's told by no kind of its
+/// own from one that never can go in.
 fn unleft(error: &std::io::Error) -> Sent {
     let exit = if far::lasts(error) && error.kind() != std::io::ErrorKind::NotFound {
         Exit::Refused
