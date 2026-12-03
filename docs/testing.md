@@ -220,9 +220,13 @@ as, and that each of the at most 100 commits it brings came through such
 a pull request. Its lock must also be what Nix makes of that commit, with
 every other field and node as it was. `ready` says so, and a lock-only
 head turned down says why and waits for a round, since what it brings in
-no session of ours wrote. So does any other unread head touching a
-flake.nix, a flake.lock or a Cargo.lock at any depth, renames counted as
-both names. It passes, too, when the head
+no session of ours wrote. So does any other unread head adding, in any
+file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
+`hash`, `sha256`, `sha512`, `checksum`, `integrity`, `resolved` or a
+name ending in `Hash`), renames
+read as a removal and an addition; one whose change git can't read; and
+one changing merge-net's `pins.rs` or `same.rs`, which judge this. It
+passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only

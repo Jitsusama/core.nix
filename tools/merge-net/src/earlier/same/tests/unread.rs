@@ -1,6 +1,6 @@
 //! The tests of how ready takes a head no round read: one of ours merges
-//! on its green gate, one moving flake.lock to pins not vouched for as
-//! ours waits for a round.
+//! on its green gate, and one adding a pin not vouched for as ours, or
+//! changing what judges this, waits for a round.
 
 use std::fs;
 
@@ -53,28 +53,80 @@ fn an_unread_head_moving_pins_not_ours_waits() {
     assert!(
         beside_lock
             .as_ref()
-            .is_err_and(|why| why.contains("beside other files")),
+            .is_err_and(|why| why.contains("adds a line that pins")
+                && why.contains("flake.lock: ")
+                && why.contains("ask ready again")),
         "a pin beside another file, unread, went on: {beside_lock:?}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }
 
 // A flake.nix can move an input's url with its lock left stale, a nested
-// flake or a crate has a lock of its own, and a lock renamed away is still
-// one touched: each pins code from elsewhere, so each waits for a round.
+// flake or a crate has a lock of its own, and any .nix file can fetch by a
+// hash: each line pins code from elsewhere, so each head waits for a round,
+// whatever file it's in.
 #[test]
-fn an_unread_head_touching_any_pin_file_waits() {
-    let repo = pinned_then_put_back("taken-pin-files");
-    let head = git_in(&repo, &["rev-parse", "HEAD"]);
-    for file in ["flake.nix", "tools/x/flake.lock", "tools/x/Cargo.lock"] {
+fn an_unread_head_adding_any_pin_waits() {
+    for (file, line) in [
+        ("flake.nix", "  inputs.x.url = \"github:a/b\";"),
+        (
+            "tools/x/flake.lock",
+            r#"{"nodes":{"x":{"narHash":"sha256-x"}}}"#,
+        ),
+        ("tools/x/Cargo.lock", "checksum = \"0abc\""),
+        (
+            "hardware/x/kernel.nix",
+            "src = fetchurl { url = \"https://x\"; hash = \"\"; };",
+        ),
+        ("modules/x/nixos.nix", "    vendorHash = \"sha256-x\";"),
+        (
+            "modules/x/package-lock.json",
+            r#"  "integrity": "sha512-x","#,
+        ),
+    ] {
+        let repo = pinned_then_put_back(&format!("taken-pin-{}", file.replace('/', "-")));
+        let path = repo.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, format!("{line}\n")).unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "pin"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]);
         let waits = taken(&repo, (&head, "main", &[file, "module.nix"]), &unmerged());
+        assert!(
+            waits.as_ref().is_err_and(
+                |why| why.contains(&format!("({file}: ")) && why.contains("ask ready again")
+            ),
+            "a head adding {line} to {file}, unread, went on: {waits:?}"
+        );
+        fs::remove_dir_all(&repo).unwrap();
+    }
+}
+
+// What judges whether a head needs a round can't be changed unread, or a
+// head could widen the gate it passes through.
+#[test]
+fn an_unread_head_changing_the_gate_waits() {
+    let repo = pinned_then_put_back("taken-the-gate");
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    for gate in THE_GATE {
+        let waits = taken(&repo, (&head, "main", &[gate]), &unmerged());
         assert!(
             waits
                 .as_ref()
-                .is_err_and(|why| why.contains("ask ready again")),
-            "a head touching {file}, unread, went on: {waits:?}"
+                .is_err_and(|why| why.contains(gate) && why.contains("ask ready again")),
+            "a head changing {gate}, unread, went on: {waits:?}"
         );
     }
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// A lock renamed away is still one touched, and a path git would quote is
+// named as the tree has it.
+#[test]
+fn a_head_names_each_file_it_touches_as_the_tree_has_it() {
+    let repo = pinned_then_put_back("taken-renamed");
+    fs::write(repo.join("a \"quoted\"\tpath.nix"), "{ }\n").unwrap();
+    git_in(&repo, &["add", "."]);
     git_in(&repo, &["mv", pins::LOCK, "lock.old"]);
     git_in(&repo, &["commit", "-qm", "rename"]);
     let renamed = git_in(&repo, &["rev-parse", "HEAD"]);
@@ -83,16 +135,57 @@ fn an_unread_head_touching_any_pin_file_waits() {
         files.iter().any(|file| file == pins::LOCK),
         "a lock renamed away wasn't named as touched: {files:?}"
     );
+    assert!(
+        files.iter().any(|file| file == "a \"quoted\"\tpath.nix"),
+        "a path git quotes wasn't named as the tree has it: {files:?}"
+    );
     fs::remove_dir_all(&repo).unwrap();
 }
 
-// An unread head of ours that leaves flake.lock alone merges on its green
-// gate (Joel, 2 December), told so rather than to wait.
+// A pin is read wherever a key can stand, and a name merely holding a pin's
+// word, a comparison or Rust's `let` isn't taken for one.
+#[test]
+fn a_pin_is_a_key_given_a_value() {
+    for line in [
+        "url = \"x\";",
+        "  inputs.nixpkgs.url = \"github:NixOS/nixpkgs\";",
+        "src = fetchFromGitHub { owner = \"a\"; rev = \"b\"; hash = \"\"; };",
+        r#"{"locked":{"narHash":"sha256-x","rev":"y"}}"#,
+        "outputHash = \"x\";",
+        "cargoHash=\"x\";",
+        "tag = \"v1\"",
+        r#"  "resolved": "https://registry","#,
+        r#""url" = "x";"#,
+    ] {
+        assert!(sets_a_pin(line), "{line} wasn't read as a pin");
+    }
+    for line in [
+        "let url = format!(\"{base}/x\");",
+        "if rev == wanted {",
+        "urlFor = x;",
+        "# the url = below",
+        "{ hashing = 1; }",
+        "  description = \"a hash\";",
+    ] {
+        assert!(!sets_a_pin(line), "{line} was read as a pin");
+    }
+}
+
+// An unread head of ours that adds no pin merges on its green gate (Joel,
+// 2 December), told so rather than to wait, though it holds a pin's word
+// that sets none.
 #[test]
 fn an_unread_head_of_ours_merges_on_its_gate() {
     let repo = pinned_then_put_back("taken-ours");
+    fs::write(repo.join("src.rs"), "let url = base.join(\"x\");\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "ours"]);
     let head = git_in(&repo, &["rev-parse", "HEAD"]);
-    let told = taken(&repo, (&head, "main", &["module.nix"]), &unmerged());
+    let told = taken(
+        &repo,
+        (&head, "main", &["module.nix", "src.rs"]),
+        &unmerged(),
+    );
     let Ok(Some(said)) = &told else {
         panic!("an unread head of ours wasn't told it merges: {told:?}");
     };

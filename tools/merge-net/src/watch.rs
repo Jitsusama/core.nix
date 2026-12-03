@@ -2385,7 +2385,9 @@ fn revert_and_tell(
         return Ok(());
     }
     let listed: Option<Result<Merged, String>> = match &reverted {
-        Err(why) if !tried_again(why) => Some(list_broken(world, state, found, head, why)),
+        Err(why) if !tried_again(why) && !fixed_since(world, state, found, head, why)? => {
+            Some(list_broken(world, state, found, head, why))
+        }
         _ => None,
     };
     state.find(&json!({
@@ -2496,6 +2498,34 @@ fn revert_wanted<'a>(
             short(newest)
         ))
     }
+}
+
+/// Whether `found`'s test passes at main's newest head now, its revert
+/// having failed for `why`, so it was fixed forward while the net searched
+/// and tried the revert, and isn't listed: its hold is cleared and its
+/// owner told instead. On 2 December the revert of #7924 wouldn't apply,
+/// and at 21:24 the net listed main's assertion check as quarantined,
+/// though #7927 had fixed it at 21:11, since it last asked after main's
+/// newest head before then. A revert that mends nothing ran the test at
+/// main's newest head already, beside the revert, so isn't asked again.
+fn fixed_since(
+    world: &dyn World,
+    state: &State,
+    found: &Bad,
+    head: &str,
+    why: &str,
+) -> Result<bool, String> {
+    if why.starts_with(MENDS_NOTHING)
+        || !fixed_forward(world, state, head, &found.test, Some(&found.commit))?
+    {
+        return Ok(false);
+    }
+    clear_hold_of(
+        state,
+        &found.test,
+        "passes at main's newest head, its revert not needed",
+    )?;
+    Ok(true)
 }
 
 /// Whether a revert was dropped as needless, clearing its hold, since
@@ -2896,6 +2926,12 @@ mod tests {
             still: &dyn Fn(&str, &str) -> Result<bool, String>,
         ) -> Result<Merged, String> {
             if self.reverts_conflict {
+                if self.moves_while_reverting.is_some() {
+                    self.moved
+                        .lock()
+                        .unwrap()
+                        .clone_from(&self.moves_while_reverting);
+                }
                 return Err("the revert doesn't apply to main".to_owned());
             }
             let mut moved_under = self.moved_under_reverts.lock().unwrap();
@@ -4891,6 +4927,41 @@ mod tests {
         assert_eq!(found[0]["kind"], "failed");
         assert_eq!(found[0]["owner_pr"], 1);
         assert_eq!(found[0]["quarantine_pr"], 8);
+    }
+
+    /// A test whose revert won't apply, fixed at main's newest head while
+    /// the net searched and tried the revert, isn't listed: it runs there
+    /// first, as main's assertion check would have on 2 December.
+    #[test]
+    fn a_test_fixed_while_its_revert_conflicts_is_not_listed() {
+        let state = state("fixed-on-conflict");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            reverts_conflict: true,
+            moves_while_reverting: Some("n".into()),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1])
+        .exits("n", "vm-a", &[0]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Failed("h".into())
+        );
+        assert!(
+            world.put_in_quarantine.lock().unwrap().is_empty(),
+            "a test fixed at main's newest head was listed"
+        );
+        assert_eq!(state.hold(), None, "switches go on");
+        let kinds: Vec<Value> = findings(&state)
+            .iter()
+            .map(|found| found["kind"].clone())
+            .collect();
+        assert!(
+            kinds.contains(&json!("fixed-forward")),
+            "its owner wasn't told it was fixed forward: {kinds:?}"
+        );
     }
 
     /// A check that doesn't exist at a merge was never moved by it, so a
