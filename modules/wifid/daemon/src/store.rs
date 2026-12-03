@@ -3,6 +3,9 @@
 //! in wifid's state directory, each one only what's its own, and wifid
 //! writes networkd's file for each in /run, laid over the Wi-Fi defaults, so
 //! a change to the defaults reaches every saved network.
+//!
+//! Long because its cases, over half of it, stay beside the private
+//! files they prove, as every module in wifid keeps them.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
