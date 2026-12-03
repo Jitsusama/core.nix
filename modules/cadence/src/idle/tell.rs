@@ -361,7 +361,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pause_stops_the_ticks_wakes_and_keeps_the_turns_taken_under_it() {
+    fn the_ticks_idle_pass_keeps_a_turn_taken_under_a_pause() {
         let root = tempfile::tempdir().expect("a scratch folder");
         let (config, folder) = (root.path().join("config"), root.path().join("cadence"));
         fs::create_dir_all(&folder).expect("cadence's folder");

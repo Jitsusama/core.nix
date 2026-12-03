@@ -15,9 +15,11 @@
 //! [`AT_MOST`] ahead, a night's length, of both now and when the file was
 //! last written. So a moment further off, a mistyped date included, is
 //! never a pause, not even once its moment draws near, and nor is a first
-//! line that isn't a moment; the hour says so in its journal and runs.
+//! line that isn't a moment, a moment already past when it was written,
+//! or a path that isn't a plain file; the hour says so in its journal and
+//! runs.
 
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
@@ -29,6 +31,14 @@ pub const PAUSED: &str = "cadence/paused";
 /// How far ahead a pause is honoured, in seconds: from the evening's stop
 /// at 18:00 to 09:00, with an hour to spare.
 pub const AT_MOST: i64 = 16 * 3600;
+
+/// How far after the moment it is read for a pause may be dated, in
+/// seconds: a tick's longest run, its unit's ten minutes, since the tick
+/// reads the pause with the moment it began.
+pub const LATE_AT_MOST: i64 = 600;
+
+/// The most of the file read, in bytes: a moment and a reason.
+const READ_AT_MOST: u64 = 4096;
 
 /// What the pause's file says at a moment.
 #[derive(Debug, PartialEq, Eq)]
@@ -47,13 +57,25 @@ impl Pause {
     #[must_use]
     pub fn read(config_home: &Path, now: i64) -> Self {
         let path = config_home.join(PAUSED);
-        let text = match std::fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(err) if err.kind() == ErrorKind::NotFound => return Self::Off,
-            Err(err) => {
-                return Self::Unheeded(format!("{} can't be read: {err}", path.display()));
-            }
+        let unread = |err: std::io::Error| {
+            Self::Unheeded(format!("{} can't be read: {err}", path.display()))
         };
+        // Only a plain file, and only its start, so a pipe or an endless
+        // stream there can't hold the tick and every alarm behind it.
+        let meta = match std::fs::metadata(&path) {
+            Ok(meta) => meta,
+            Err(err) if err.kind() == ErrorKind::NotFound => return Self::Off,
+            Err(err) => return unread(err),
+        };
+        if !meta.is_file() {
+            return Self::Unheeded(format!("{} isn't a plain file", path.display()));
+        }
+        let mut text = String::new();
+        if let Err(err) = std::fs::File::open(&path)
+            .and_then(|file| file.take(READ_AT_MOST).read_to_string(&mut text))
+        {
+            return unread(err);
+        }
         let (first, why) = text.split_once('\n').unwrap_or((text.as_str(), ""));
         let at = first.trim();
         let Ok(until) = at.parse::<Timestamp>() else {
@@ -64,24 +86,34 @@ impl Pause {
             ));
         };
         let until = until.as_second();
-        if until <= now {
-            return Self::Off;
-        }
         // When it was written, so a pause too far ahead stays refused as
-        // its moment draws near. A time unread, or one after now, can't
-        // say how far ahead it was written, so it pauses nothing.
-        let written = std::fs::metadata(&path)
-            .and_then(|m| m.modified())
+        // its moment draws near. A time unread, or one past now by more
+        // than a tick's run, can't say how far ahead it was written, so it
+        // pauses nothing.
+        let written = meta
+            .modified()
             .ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .and_then(|d| i64::try_from(d.as_secs()).ok());
-        let Some(written) = written.filter(|written| *written <= now) else {
+        let Some(written) = written
+            .filter(|written| *written <= now + LATE_AT_MOST)
+            .map(|written| written.min(now))
+        else {
             return Self::Unheeded(format!(
                 "{} is dated after now, or its time can't be read, so how far ahead it was \
                  written is unknown",
                 path.display()
             ));
         };
+        if until <= written {
+            return Self::Unheeded(format!(
+                "{} pauses until {at}, already past when it was written",
+                path.display()
+            ));
+        }
+        if until <= now {
+            return Self::Off;
+        }
         if until - written > AT_MOST {
             Self::Unheeded(format!(
                 "{} pauses until {at}, over {} hours past when it was written, further than a \
@@ -193,11 +225,59 @@ mod tests {
     #[test]
     fn no_file_or_a_moment_passed_pauses_nothing() {
         assert_eq!(paused(None).1, Pause::Off);
-        let (_config, passed) = paused(Some("2026-12-02T17:59:00-05:00\nlast night's\n"));
-        assert_eq!(passed, Pause::Off, "a pause past its moment held");
-        assert_eq!(passed.said("the hour"), None);
         let (_config, lifted) = paused_at(Some("2026-12-03T09:00:00-05:00\n"), 15 * 3600);
         assert_eq!(lifted, Pause::Off, "a pause held at its own moment");
+        assert_eq!(lifted.said("the hour"), None, "a lifted pause was said");
+    }
+
+    /// A moment already past as it is written, a year or a month mistyped,
+    /// is said, so the journal shows the pause meant and not kept.
+    #[test]
+    fn a_pause_past_when_it_was_written_is_unheeded_and_said() {
+        for later in [0, 15 * 3600] {
+            let (_config, pause) = paused_at(
+                Some("2025-12-03T09:00:00-05:00\nthe overnight stop\n"),
+                later,
+            );
+            assert!(
+                !pause.holds()
+                    && pause
+                        .said("the hour")
+                        .is_some_and(|s| s.contains("already past when it was written")),
+                "a pause past as it was written wasn't said {later} s on: {pause:?}"
+            );
+        }
+    }
+
+    /// What isn't a plain file, as a pipe would be, pauses nothing and is
+    /// said, rather than read and waited on.
+    #[test]
+    fn a_pause_that_isnt_a_plain_file_is_unheeded_and_said() {
+        let config = tempfile::tempdir().expect("a config folder");
+        std::fs::create_dir_all(config.path().join(PAUSED)).expect("a folder in its place");
+        let pause = Pause::read(config.path(), WED_2_DEC_1800);
+        assert!(
+            pause
+                .said("the hour")
+                .is_some_and(|s| s.contains("isn't a plain file")),
+            "a folder at the pause's path wasn't said: {pause:?}"
+        );
+    }
+
+    /// Only its start is read, so a file without end can't hold the tick.
+    #[test]
+    fn only_a_pauses_start_is_read() {
+        let config = tempfile::tempdir().expect("a config folder");
+        let long = format!("2026-12-03T09:00:00-05:00\n{}", "x".repeat(10_000));
+        write(config.path(), &long, WED_2_DEC_1800);
+        let Pause::Until { why, .. } = Pause::read(config.path(), WED_2_DEC_1800) else {
+            panic!("a long pause didn't hold");
+        };
+        assert!(
+            why.len() < 4096,
+            "the whole of a long pause was read: {} bytes",
+            why.len()
+        );
     }
 
     #[test]
@@ -242,6 +322,18 @@ mod tests {
                     .said("the hour")
                     .is_some_and(|s| s.contains("is dated after now")),
             "a pause dated after now held: {pause:?}"
+        );
+        // Written while a tick runs, a little after the moment it began.
+        let config = tempfile::tempdir().expect("a config folder");
+        write(
+            config.path(),
+            "2026-12-03T09:00:00-05:00\n",
+            WED_2_DEC_1800 + 300,
+        );
+        let pause = Pause::read(config.path(), WED_2_DEC_1800);
+        assert!(
+            pause.holds(),
+            "a pause written during the tick didn't hold: {pause:?}"
         );
     }
 
