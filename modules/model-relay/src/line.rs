@@ -23,11 +23,11 @@ use tokio::sync::watch;
 /// full. The house's line went up at 11.5 to 12.6 Mbit/s in the router's
 /// own fifteen quiet-hour tests, and 10.4 at a busy hour, so this is near
 /// all of it.
-const FULL_AT: f64 = 9_500_000.0;
+const FULL_AT: u64 = 9_500_000;
 /// How fast agents' sends may go up together while the line is full, in
 /// bits a second: about a third of it, which on 2 December was about what
 /// they sent on average, so they keep their share and no more.
-const HELD_TO: f64 = 4_000_000.0;
+const HELD_TO: u64 = 4_000_000;
 /// How many readings in a row past `FULL_AT` it takes to count the line
 /// full, or under it to count it as having room, so one burst isn't a
 /// change.
@@ -47,7 +47,7 @@ const HELD_AT_MOST: Duration = Duration::from_secs(60);
 
 /// Where it reads how much the machine has sent.
 #[derive(Clone, Debug)]
-pub enum Watched {
+pub enum SentCount {
     /// The card the default route leaves by, found again at each reading,
     /// so a move from Wi-Fi to a cable is followed.
     Card,
@@ -55,11 +55,11 @@ pub enum Watched {
     Count(PathBuf),
 }
 
-impl fmt::Display for Watched {
+impl fmt::Display for SentCount {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Watched::Card => write!(f, "the card the default route leaves by"),
-            Watched::Count(path) => write!(f, "{}", path.display()),
+            SentCount::Card => write!(f, "the card the default route leaves by"),
+            SentCount::Count(path) => write!(f, "{}", path.display()),
         }
     }
 }
@@ -67,7 +67,7 @@ impl fmt::Display for Watched {
 /// The line, as last read, and when agents' next send may go up while
 /// it's full.
 pub struct Line {
-    watched: Watched,
+    watched: SentCount,
     full: watch::Sender<bool>,
     next: Held<Instant>,
     held: AtomicU64,
@@ -77,7 +77,7 @@ pub struct Line {
 impl Line {
     /// The line read where `watched` says, not yet read full.
     #[must_use]
-    pub fn new(watched: Watched) -> Line {
+    pub fn new(watched: SentCount) -> Line {
         Line {
             watched,
             full: watch::channel(false).0,
@@ -98,7 +98,7 @@ impl Line {
         let turn = {
             let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
             let turn = (*next).max(now);
-            *next = turn + Duration::from_secs_f64(bits(bytes) / HELD_TO);
+            *next = turn + Duration::from_nanos(nanos_held_to(bytes));
             turn
         };
         if turn <= now {
@@ -117,15 +117,17 @@ impl Line {
     /// How many bytes the machine has sent, as last counted.
     fn sent(&self) -> Option<u64> {
         let path = match &self.watched {
-            Watched::Card => card()?,
-            Watched::Count(path) => path.clone(),
+            SentCount::Card => card()?,
+            SentCount::Count(path) => path.clone(),
         };
+        // A count that can't be read is said by the watch, which then
+        // takes the line as having room rather than guess it full.
         std::fs::read_to_string(path).ok()?.trim().parse().ok()
     }
 
     /// Takes a reading of `rate` bits a second, and says when it turns
     /// the line full or gives it room again.
-    fn read(&self, rate: f64, over: &mut u32, under: &mut u32) {
+    fn read(&self, rate: u64, over: &mut u32, under: &mut u32) {
         let full = *self.full.borrow();
         if rate >= FULL_AT {
             *over += 1;
@@ -138,17 +140,17 @@ impl Line {
             *self.next.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
             self.full.send_replace(true);
             eprintln!(
-                "model-relay: the line is full, {:.1} Mbit/s going up, so agents' sends are \
-                 held to {:.0} Mbit/s while it is",
-                rate / 1e6,
-                HELD_TO / 1e6
+                "model-relay: the line is full, {} Mbit/s going up, so agents' sends are held to \
+                 {} Mbit/s while it is",
+                megabits(rate),
+                megabits(HELD_TO)
             );
         } else if full && *under >= READINGS_TO_TURN {
             self.full.send_replace(false);
             eprintln!(
-                "model-relay: the line has room again, {:.1} Mbit/s going up; {} of agents' sends \
+                "model-relay: the line has room again, {} Mbit/s going up; {} of agents' sends \
                  were held, {:.1} s in all",
-                rate / 1e6,
+                megabits(rate),
                 self.held.swap(0, Ordering::Relaxed),
                 Duration::from_millis(self.held_ms.swap(0, Ordering::Relaxed)).as_secs_f64()
             );
@@ -174,32 +176,40 @@ pub async fn watch_the_line(line: Weak<Line>, every: Duration) {
                 said_unread = true;
             }
             last = None;
-            line.read(0.0, &mut over, &mut under);
+            line.read(0, &mut over, &mut under);
             continue;
         };
         said_unread = false;
         let now = Instant::now();
         if let Some((before, at)) = last {
-            let rate = bits(usize::try_from(sent.saturating_sub(before)).unwrap_or(usize::MAX))
-                / now.duration_since(at).as_secs_f64().max(f64::EPSILON);
+            let rate = per_second(sent.saturating_sub(before), now.duration_since(at));
             line.read(rate, &mut over, &mut under);
         }
         last = Some((sent, now));
     }
 }
 
-/// `bytes` as bits.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a rate's few significant figures are all it needs"
-)]
-fn bits(bytes: usize) -> f64 {
-    bytes as f64 * 8.0
+/// The bits a second `bytes` sent over `over` make.
+fn per_second(bytes: u64, over: Duration) -> u64 {
+    let micros = over.as_micros().max(1);
+    u64::try_from(u128::from(bytes) * 8 * 1_000_000 / micros).unwrap_or(u64::MAX)
+}
+
+/// How many nanoseconds `bytes` take at `HELD_TO`.
+fn nanos_held_to(bytes: usize) -> u64 {
+    let bits = u128::try_from(bytes).unwrap_or(u128::MAX).saturating_mul(8);
+    u64::try_from(bits.saturating_mul(1_000_000_000) / u128::from(HELD_TO)).unwrap_or(u64::MAX)
+}
+
+/// `rate` bits a second, said in megabits to a tenth.
+fn megabits(rate: u64) -> String {
+    format!("{}.{}", rate / 1_000_000, (rate / 100_000) % 10)
 }
 
 /// Where the count of bytes sent by the card the default route leaves by
 /// is, the one with the lowest metric where there are several.
 fn card() -> Option<PathBuf> {
+    // No table of routes is no card to read, which the watch says.
     let routes = std::fs::read_to_string(ROUTES).ok()?;
     let card = routes
         .lines()

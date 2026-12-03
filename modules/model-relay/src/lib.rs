@@ -170,7 +170,7 @@ use tokio_rustls::TlsConnector;
 
 mod line;
 
-pub use line::Watched;
+pub use line::SentCount;
 use line::{Line, watch_the_line};
 
 /// The port an https origin names when it names none.
@@ -1766,7 +1766,7 @@ impl Relay {
     /// Has its agents' sends yield to the line `watched` reads while it's
     /// full, said on its journal so a start names it.
     #[must_use]
-    pub fn yielding_to(mut self, watched: Watched) -> Relay {
+    pub fn yielding_to(mut self, watched: SentCount) -> Relay {
         eprintln!("model-relay: agents' sends yield to the line, read from {watched}");
         self.line = Some(Arc::new(Line::new(watched)));
         self

@@ -42,7 +42,7 @@ use std::time::Duration;
 
 use model_relay::{
     CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin,
-    PING_EVERY, Plain, Relay, Roots, Stay, Watched,
+    PING_EVERY, Plain, Relay, Roots, SentCount, Stay,
 };
 use terminal_kit::{Exit, Failure, Help, flags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -1196,8 +1196,8 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         .map_err(|why| Failure::new(Exit::Failed, "its TLS couldn't be set up").because(why))?;
     let relay = match given[LINE].as_deref() {
         None => relay,
-        Some("card") => relay.yielding_to(Watched::Card),
-        Some(count) => relay.yielding_to(Watched::Count(count.into())),
+        Some("card") => relay.yielding_to(SentCount::Card),
+        Some(count) => relay.yielding_to(SentCount::Count(count.into())),
     };
     relay
         .plain()
