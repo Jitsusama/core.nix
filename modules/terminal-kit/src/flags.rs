@@ -1,7 +1,8 @@
 //! The flags every command shares, taken out of its arguments before it
-//! reads the rest its own way: `--format`, `--json`, `--color`, `-h`,
-//! `--help` and `--version` (docs/commands.md, The Convention). Nothing
-//! after `--` is taken, since that's the command's to pass on whole.
+//! reads the rest its own way: `--format`, `--json`, `--color`, `-v`,
+//! `--verbose`, `-h`, `--help` and `--version` (docs/commands.md, The
+//! Convention). Nothing after `--` is taken, since that's the command's
+//! to pass on whole.
 
 use crate::failure::{Exit, Failure};
 
@@ -54,6 +55,9 @@ pub enum Colour {
 pub struct Shared {
     pub format: Format,
     pub colour: Colour,
+    /// `-v` or `--verbose` was given: a failure says its causes too, and
+    /// a command may say more of its own.
+    pub verbose: bool,
     /// `-h` or `--help` was given, which wins over everything else.
     pub help: bool,
     /// `--version` was given.
@@ -63,9 +67,10 @@ pub struct Shared {
 impl Shared {
     /// The shared flags, as a line types them again: they're taken out
     /// before the words are walked, so a line put right has to be given
-    /// them back. Without its form it would answer in another, and
-    /// without the help or the version it asked for it would run the
-    /// command that was only asked about.
+    /// them back. Without its form it would answer in another, without
+    /// `--verbose` it would say less, and without the help or the
+    /// version it asked for it would run the command that was only
+    /// asked about.
     pub(crate) fn typed_again(&self) -> Vec<String> {
         let form = match &self.format {
             Format::Text => vec![],
@@ -77,10 +82,12 @@ impl Shared {
             Colour::Always => vec!["--color", "always"],
             Colour::Never => vec!["--color", "never"],
         };
+        let verbose = self.verbose.then_some("--verbose");
         let help = self.help.then_some("--help");
         let version = self.version.then_some("--version");
         form.into_iter()
             .chain(colour)
+            .chain(verbose)
             .chain(help)
             .chain(version)
             .map(str::to_owned)
@@ -88,21 +95,36 @@ impl Shared {
     }
 }
 
+/// How a command's line is read for the shared flags.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Taking<'a> {
+    /// The forms of its own the command offers beside the three.
+    pub forms: &'a [&'a str],
+    /// Whether a value `--format` or `--color` can't be is said back: a
+    /// command whose words may be private (`Help::words_unsaid`) may
+    /// have been given a reason's word there.
+    pub says: bool,
+    /// Whether `-v` is `--verbose` cut short. It isn't for a command
+    /// that spells a `-v` of its own, as one standing in for another's
+    /// program has to, which keeps it and is left only the long word.
+    pub short: bool,
+}
+
 /// The shared flags taken from `args`, and what's left for the command,
 /// in its order. `forms` names the forms of its own a command offers
 /// beside the three.
 pub fn take(args: Vec<String>, forms: &[&str]) -> Result<(Shared, Vec<String>), Failure> {
-    take_saying(args, forms, true)
+    let taking = Taking {
+        forms,
+        says: true,
+        short: true,
+    };
+    take_as(args, taking)
 }
 
-/// As `take`, saying a value `--format` or `--color` can't be only where
-/// `says` is set: a command whose words may be private
-/// (`Help::words_unsaid`) may have been given a reason's word there.
-pub(crate) fn take_saying(
-    args: Vec<String>,
-    forms: &[&str],
-    says: bool,
-) -> Result<(Shared, Vec<String>), Failure> {
+/// As `take`, for a command read as `taking` says.
+pub(crate) fn take_as(args: Vec<String>, taking: Taking) -> Result<(Shared, Vec<String>), Failure> {
+    let Taking { forms, says, short } = taking;
     let mut shared = Shared::default();
     let mut rest = Vec::new();
     let mut args = args.into_iter();
@@ -122,6 +144,8 @@ pub(crate) fn take_saying(
             "-h" | "--help" => shared.help = true,
             "--version" => shared.version = true,
             "--json" => shared.format = Format::Json,
+            "--verbose" => shared.verbose = true,
+            "-v" if short => shared.verbose = true,
             "--format" => {
                 let value = attached.or_else(|| args.next());
                 shared.format = format(value.as_deref(), forms, says)?;
@@ -282,7 +306,35 @@ mod tests {
         let (shared, rest) = taken("show --json machine --color never disk -v");
         assert_eq!(shared.format, Format::Json);
         assert_eq!(shared.colour, Colour::Never);
-        assert_eq!(rest, args("show machine disk -v"));
+        assert!(shared.verbose, "-v wasn't taken as --verbose");
+        assert_eq!(rest, args("show machine disk"));
+    }
+
+    #[test]
+    fn verbose_is_taken_by_either_name_and_never_past_a_double_dash() {
+        assert!(taken("show --verbose").0.verbose, "--verbose wasn't taken");
+        assert!(!taken("show").0.verbose, "a line without it was verbose");
+        let (shared, rest) = taken("run -- -v --verbose");
+        assert!(!shared.verbose, "a -v past -- is the command's to pass on");
+        assert_eq!(rest, args("run -- -v --verbose"));
+    }
+
+    #[test]
+    fn a_command_that_spells_its_own_v_keeps_it() {
+        let taking = Taking {
+            forms: &[],
+            says: true,
+            short: false,
+        };
+        let (shared, rest) = take_as(args("-v"), taking).expect("the line is taken");
+        assert!(
+            !shared.verbose,
+            "the command's own -v was read as --verbose"
+        );
+        assert_eq!(rest, args("-v"));
+        let (shared, rest) = take_as(args("-v --verbose"), taking).expect("the line is taken");
+        assert!(shared.verbose, "--verbose stopped being the kit's");
+        assert_eq!(rest, args("-v"));
     }
 
     #[test]
@@ -320,6 +372,11 @@ mod tests {
             "a help asked was left out, so the line would run what was asked about"
         );
         assert_eq!(again("show --version"), "--version");
+        assert_eq!(
+            again("-v show --json"),
+            "--json --verbose",
+            "a line put right would say less than the one typed"
+        );
     }
 
     #[test]

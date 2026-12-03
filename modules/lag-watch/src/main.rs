@@ -127,13 +127,9 @@ fn main() -> ExitCode {
     })
 }
 
-/// Nothing more on the line, where a command takes nothing; `--verbose`
-/// is the kit's.
+/// Nothing more on the line, where a command takes nothing.
 fn none_after(rest: &[String]) -> Result<(), Failure> {
-    match rest
-        .iter()
-        .find(|arg| !matches!(arg.as_str(), "--verbose" | "-v"))
-    {
+    match rest.first() {
         Some(arg) => Err(Failure::new(Exit::Usage, format!("{arg} isn't taken here"))
             .because("now and run take nothing more")
             .try_this("lag-watch --help")),
@@ -147,7 +143,6 @@ fn hours(rest: &[String]) -> Result<u64, Failure> {
     let mut args = rest.iter();
     while let Some(arg) = args.next() {
         let given = match arg.as_str() {
-            "--verbose" | "-v" => continue,
             "--hours" => args.next().map(String::as_str),
             other => match other.strip_prefix("--hours=") {
                 Some(given) => Some(given),

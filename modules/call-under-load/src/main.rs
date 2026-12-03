@@ -147,9 +147,7 @@ fn main() -> ExitCode {
             "run" => none_after(rest).and_then(|()| run(context)),
             "watch" => none_after(rest).and_then(|()| watch()),
             "camera" => {
-                let mut words = rest
-                    .iter()
-                    .filter(|arg| !matches!(arg.as_str(), "--verbose" | "-v"));
+                let mut words = rest.iter();
                 let device = words.next();
                 match words.next() {
                     Some(arg) => none_after(std::slice::from_ref(arg)),
@@ -161,12 +159,9 @@ fn main() -> ExitCode {
     })
 }
 
-/// Nothing more on the line; `--verbose` is the kit's.
+/// Nothing more on the line.
 fn none_after(rest: &[String]) -> Result<(), Failure> {
-    match rest
-        .iter()
-        .find(|arg| !matches!(arg.as_str(), "--verbose" | "-v"))
-    {
+    match rest.first() {
         Some(arg) => Err(Failure::new(Exit::Usage, format!("{arg} isn't taken here"))
             .because("now, run and watch take nothing more, and camera only its device")
             .try_this("call-under-load --help")),

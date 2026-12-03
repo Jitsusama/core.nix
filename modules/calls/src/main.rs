@@ -85,8 +85,7 @@ fn main() -> ExitCode {
 }
 
 /// Whether `args` ask about here alone, and the folders they name. A flag
-/// is read wherever it stands, up to a `--`; terminal-kit leaves every
-/// program's --verbose to it, to say more of a failure.
+/// is read wherever it stands, up to a `--`.
 fn read(args: &[String]) -> Result<(bool, Vec<&str>), Failure> {
     let mut here = false;
     let mut folders = Vec::new();
@@ -94,7 +93,6 @@ fn read(args: &[String]) -> Result<(bool, Vec<&str>), Failure> {
     while let Some(arg) = args.next() {
         match arg {
             "--here" => here = true,
-            "--verbose" | "-v" => {}
             "--" => folders.extend(args.by_ref()),
             // A mistyped flag read as a folder would find no account and
             // answer no call without a word.

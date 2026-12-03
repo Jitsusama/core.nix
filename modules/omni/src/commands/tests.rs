@@ -331,12 +331,19 @@ fn omni_says_of_two_short_words_what_the_page_copies() {
 }
 
 #[test]
-fn omni_status_runs_system_status_and_passes_on_the_answers_form() {
+fn omni_status_runs_system_status_and_passes_on_what_the_kit_took() {
     assert_eq!(answered("status"), Ok(words("system status")));
     assert_eq!(
         answered("status --json"),
         Ok(words("system status --format json"))
     );
+    for line in ["-v status", "status --verbose"] {
+        assert_eq!(
+            answered(line),
+            Ok(words("system status --verbose")),
+            "{line}: the kit took the flag and omni didn't give it back"
+        );
+    }
 }
 
 #[test]

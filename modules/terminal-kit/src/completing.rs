@@ -24,6 +24,7 @@ use std::time::Duration;
 
 use crate::failure::{Exit, Failure};
 use crate::help::{Asked, Entry, Help, Names, Tab};
+use crate::layout;
 use crate::tree::{self, Cuts, Walked};
 
 /// The word the script asks with, which no help lists.
@@ -81,17 +82,27 @@ pub(crate) fn answered(root: &Help, args: &[String]) -> Option<String> {
 }
 
 /// An offer added as a line the script reads, or left out where its
-/// word couldn't stand on one.
+/// word couldn't stand on one. A name a command answers may be a
+/// stranger's, as a device's is, so neither it nor what it means keeps
+/// a character the kit draws nowhere (`layout::unseen`): one that turns
+/// a run of text around would put a word on the line that reads as
+/// another.
 fn said(mut lines: String, offer: &Offer) -> String {
-    if offer.word.is_empty() || offer.word.chars().any(char::is_control) {
+    if offer.word.chars().any(char::is_control) {
+        return lines;
+    }
+    let seen = |letter: &char| !layout::unseen(*letter);
+    let word: String = offer.word.chars().filter(seen).collect();
+    if word.is_empty() {
         return lines;
     }
     let about: String = offer
         .about
         .chars()
         .map(|letter| if letter.is_control() { ' ' } else { letter })
+        .filter(seen)
         .collect();
-    lines.push_str(&offer.word);
+    lines.push_str(&word);
     lines.push('\t');
     lines.push_str(&about);
     lines.push('\n');
@@ -652,6 +663,61 @@ mod tests {
     }
 
     #[test]
+    fn a_name_answered_keeps_no_character_the_kit_draws_nowhere() {
+        // A device is named by whoever joins the network, and a name
+        // that turns its letters around, or hides some, would put a
+        // word on the line that isn't the one read.
+        fn strange(_: &Asked) -> Vec<(String, String)> {
+            vec![
+                (
+                    "Den\u{202e}nip".to_owned(),
+                    "a node\u{200b}\u{2066} upstairs".to_owned(),
+                ),
+                ("\u{202e}\u{200f}".to_owned(), "nothing drawn".to_owned()),
+                ("Caf\u{e9} \u{1f1e8}\u{1f1e6}".to_owned(), String::new()),
+            ]
+        }
+        let help = thing().completes_with(strange);
+        let ending = ran_as(&help, "__complete -- nodes ");
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert_eq!(
+            ending.stdout,
+            "Dennip\ta node upstairs\nCaf\u{e9} \u{1f1e8}\u{1f1e6}\t\n"
+        );
+    }
+
+    #[test]
+    fn tab_waits_on_a_slow_command_but_never_long() {
+        // Through the walk Tab takes, not the asking alone: a command
+        // a third of a second in answering is heard, and one that never
+        // answers gives the line back within what a person waits.
+        fn slow(asked: &Asked) -> Vec<(String, String)> {
+            std::thread::sleep(Duration::from_millis(300));
+            asked_back(asked)
+        }
+        fn never(_: &Asked) -> Vec<(String, String)> {
+            loop {
+                std::thread::park();
+            }
+        }
+        let tabbed = |names: fn(&Asked) -> Vec<(String, String)>| {
+            let began = std::time::Instant::now();
+            let offered = offers(&thing().completes_with(names), &typed("nodes "));
+            (offered, began.elapsed())
+        };
+        let (offered, _) = tabbed(slow);
+        assert_eq!(offered, [offer("nodes/[NAME]/", "where it stood")]);
+        let (offered, took) = tabbed(never);
+        assert_eq!(offered, [], "a command that never answered was heard");
+        // Held to the clock, not to the constant, so a longer patience
+        // fails here; the room past a second is for a busy builder.
+        assert!(
+            took < Duration::from_secs(4),
+            "Tab kept the line {took:?}, where a second is all it waits"
+        );
+    }
+
+    #[test]
     fn tab_offers_no_name_from_a_command_that_keeps_it_waiting_or_fails() {
         fn never(_: &Asked) -> Vec<(String, String)> {
             loop {
@@ -686,13 +752,21 @@ mod tests {
                 "--json",
                 "--format",
                 "--color",
+                "--verbose",
                 "--help",
                 "--version"
             ]
         );
         assert_eq!(
             words("rows -"),
-            ["--json", "--format", "--color", "--help", "--version"]
+            [
+                "--json",
+                "--format",
+                "--color",
+                "--verbose",
+                "--help",
+                "--version"
+            ]
         );
     }
 

@@ -130,10 +130,6 @@ pub fn help() -> Help {
         "disk-guard keeps ~/vms add mine",
         "never offer ~/vms, because it's yours",
     )
-    .example(
-        "disk-guard status --json",
-        "the status for a program, as disk-guard.status/1",
-    )
     .subcommand(
         Help::new(
             "status",
