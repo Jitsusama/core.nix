@@ -446,16 +446,9 @@ fn there(settings: &Settings, kind: &Kind, asked: &Asked, machine: &str) -> Resu
         };
         return Ok(Sent::Unsent(Exit::Config, why.to_owned()));
     };
-    // Not sent, rather than failed: 1 is the job's own failure, and one
-    // whose folder is gone never started.
     let folder = match std::env::current_dir() {
         Ok(folder) => folder,
-        Err(error) => {
-            return Ok(Sent::Unsent(
-                Exit::Refused,
-                format!("the folder it's in can't be told: {error}"),
-            ));
-        }
+        Err(error) => return unfoldered(&error, &asked.kind, machine),
     };
     let gathered = far::root(kind, &folder)
         .and_then(|root| far::gathered(&root, kind).map(|files| (root, files)));
@@ -637,6 +630,23 @@ fn send(
     )
 }
 
+/// How a job of `kind` whose folder can't be told ends, placed on
+/// `machine`: refused, rather than failed, since 1 is the job's own
+/// failure and this one never started. A folder that's gone names no
+/// --here to try, which would start the job in the same missing folder;
+/// one that's there and can't be named, its parent closed, keeps it.
+fn unfoldered(error: &std::io::Error, kind: &str, machine: &str) -> Result<Sent, Failure> {
+    let why = format!("the folder it's in can't be told: {error}");
+    if error.kind() != std::io::ErrorKind::NotFound {
+        return Ok(Sent::Unsent(Exit::Refused, why));
+    }
+    Err(Failure::new(
+        Exit::Refused,
+        format!("{kind} couldn't be sent to {machine}"),
+    )
+    .because(why))
+}
+
 /// How a job that couldn't be left in the handover ends: not sent,
 /// rather than failed, since 1 is the job's own failure and this one
 /// never started. Not now for what another try may not meet: a disk here
@@ -644,8 +654,9 @@ fn send(
 /// (`far::lasts`), or a file gone since its tree was gathered, which the
 /// next gathering leaves out. Refused for the rest, a file that can't be
 /// read or a handover that can't be made. A file that changed as it was
-/// read is refused among them, though a try may clear it, since it's
-/// told by no kind of its own from one that never can go in.
+/// read, or became a folder or a link since gathering, is refused among
+/// them, though a try may clear it, since it's told by no kind of its
+/// own from one that never can go in.
 fn unleft(error: &std::io::Error) -> Sent {
     let exit = if far::lasts(error) && error.kind() != std::io::ErrorKind::NotFound {
         Exit::Refused
@@ -694,7 +705,7 @@ fn ended(status: std::process::ExitStatus) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Sent, crosses_within, unleft};
+    use super::{Sent, crosses_within, far, unfoldered, unleft};
     use std::io::{Error, ErrorKind};
     use terminal_kit::Exit;
 
@@ -721,6 +732,51 @@ mod tests {
                 "{kind:?} didn't say what kept it from being left: {why}"
             );
         }
+    }
+
+    #[test]
+    fn a_file_gone_since_its_tree_was_gathered_asks_for_another_try() {
+        // Through the handover's own leaving, whose error's kind is all
+        // that tells this from a file that can never go in.
+        let root = std::env::temp_dir().join(format!("elsewhere-unleft-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let left = far::left(&root, ["gone.tla"], &root.join("job"));
+        std::fs::remove_dir_all(&root).unwrap();
+        let error = left.expect_err("a file that isn't there was left in the handover");
+        assert_eq!(
+            error.kind(),
+            ErrorKind::NotFound,
+            "what kept it from being left wasn't the file that's gone: {error}"
+        );
+        let Sent::Unsent(exit, why) = unleft(&error) else {
+            panic!("a job whose file is gone was taken as sent");
+        };
+        assert_eq!(
+            exit,
+            Exit::TryAgain,
+            "a file gone since gathering, which the next gathering leaves out, didn't ask for \
+             another try: {why}"
+        );
+    }
+
+    #[test]
+    fn only_a_folder_that_s_gone_is_refused_with_no_here_to_try() {
+        let gone = Error::new(ErrorKind::NotFound, "No such file or directory");
+        assert!(
+            unfoldered(&gone, "check", "far").is_err(),
+            "a job whose folder is gone was left to be pointed at --here, which starts it there"
+        );
+        // As a Mac says of a folder whose parent can't be searched: the
+        // folder is there, so the job can be made in it.
+        let closed = Error::new(ErrorKind::PermissionDenied, "Permission denied");
+        let Ok(Sent::Unsent(exit, why)) = unfoldered(&closed, "check", "far") else {
+            panic!("a job whose folder is there but can't be named lost its --here to try");
+        };
+        assert_eq!(exit, Exit::Refused, "it ended otherwise: {why}");
+        assert!(
+            why.contains("the folder it's in can't be told: Permission denied"),
+            "it didn't say what kept it from going: {why}"
+        );
     }
 
     #[test]
