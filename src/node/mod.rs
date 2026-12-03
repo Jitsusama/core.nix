@@ -1544,10 +1544,11 @@ fn orphan_barred(
                  until it's idle"
             ));
         }
-        // A presence ended with its pi says nothing it still waits on.
-        let says_waits = idle::waits(session)
-            && (session.state != SessionState::Ended || parked_presence(session));
-        if says_waits || working.is_none_or(|working| working.contains(&session.id)) {
+        // A presence ended with its pi waits on nothing, whatever lease
+        // or note that pi left behind.
+        let standing = session.state != SessionState::Ended || parked_presence(session);
+        let noted = working.is_none_or(|working| working.contains(&session.id));
+        if standing && (idle::waits(session) || noted) {
             return Err(format!(
                 "{ORPHAN_BUSY} {address} waits on a job of its own in {held}, or its jobs can't \
                  be read, so it isn't ended for {ender} until it's done"
@@ -3462,6 +3463,9 @@ struct Shared<S> {
     /// ([`Shared::judge_sessions_apart`]), and asked for again while they
     /// are.
     judging: Arc<Reads>,
+    /// Whether idle lanes are being told of apart
+    /// ([`Shared::tell_idle_apart`]), and asked for again while they are.
+    idling: Arc<Reads>,
     /// Told after each judgement apart whether what this machine holds is
     /// at work, so the node's loop keeps it awake by what was just read.
     judged: mpsc::UnboundedSender<bool>,
@@ -3637,6 +3641,7 @@ impl<S: Clone> Clone for Shared<S> {
             forages: self.forages.clone(),
             to_read: self.to_read.clone(),
             judging: Arc::clone(&self.judging),
+            idling: Arc::clone(&self.idling),
             judged: self.judged.clone(),
             judgements: Arc::clone(&self.judgements),
         }
@@ -5250,6 +5255,7 @@ impl<S: Store> Shared<S> {
             forages,
             to_read,
             judging: Arc::default(),
+            idling: Arc::default(),
             judged,
             judgements: Arc::default(),
         };
@@ -5661,6 +5667,27 @@ impl<S: Store> Shared<S> {
                 ),
             }
         }
+    }
+
+    /// Tells the idle lanes' cells ([`Shared::tell_idle`]) apart from the
+    /// node's one thread, since its leases and the harness's notes are
+    /// files. One telling runs at a time, and any asked while it does
+    /// become one more after it, so two never send one notice twice. It
+    /// answers the telling begun, or none where one already runs.
+    fn tell_idle_apart(&self) -> Option<tokio::task::JoinHandle<()>> {
+        if !self.idling.begin() {
+            return None;
+        }
+        let shared = self.clone();
+        Some(tokio::task::spawn_blocking(move || {
+            let idling = Reading(&shared.idling);
+            loop {
+                shared.tell_idle();
+                if !idling.0.again() {
+                    break;
+                }
+            }
+        }))
     }
 
     /// The sessions of this machine waiting on work of their own at `now`,
@@ -6496,15 +6523,7 @@ impl<S: Store> Shared<S> {
         self.cross_waiting();
         self.tell_carries();
         self.read_arrivals();
-        // Its leases and the harness's notes are files, read off the
-        // node's loop where a runtime runs it.
-        match tokio::runtime::Handle::try_current() {
-            Ok(runtime) => {
-                let node = self.clone();
-                drop(runtime.spawn_blocking(move || node.tell_idle()));
-            }
-            Err(_) => self.tell_idle(),
-        }
+        drop(self.tell_idle_apart());
         // A making is what forms, leaves and fades a tree's or a folder's
         // network, so one runs each minute though nobody asks. No tie
         // forms one, so it weaves none: a weaving is for those who ask
@@ -18734,7 +18753,7 @@ esac
         assert_eq!(barred(std::slice::from_ref(&idle), Some(&none)), Ok(()));
         let mut quit = said.clone();
         quit.state = SessionState::Ended;
-        let gone = barred(std::slice::from_ref(&quit), Some(&none));
+        let gone = barred(std::slice::from_ref(&quit), Some(&noted));
         assert_eq!(
             gone,
             Ok(()),
