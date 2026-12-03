@@ -18,5 +18,8 @@
   the screen, unless its source, a mark or what it's led to lists them afresh, and a share
   begun before a kept opening is filled in, or before home is found after it, is judged to
   do it at once; and an open launcher collects only once nobody's been at it 700 ms and its
-  chunks have grown 8 MB since the room was left, saying how long after the last input
+  chunks have grown 8 MB since the room was left, saying how long after the last input; and an
+  opening's laps add up each name's every lap, a part said apart taken out of the lap it's in,
+  and its settling gives each moment once to the work begun last, keeping its share of work that
+  ran past it
 ''

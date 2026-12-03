@@ -932,8 +932,9 @@ in
   # things whose stamp moved, and only the newest yank's frame starts its
   # flash, and an opening the collector stalled says where the heap stood
   # as it was asked, and an open launcher collects only once it's been quiet
-  # and grown, as modules/quickshell/tests/pacing.qml holds in Qt's own
-  # engine. The copy lines below are the list of launcher files its cases
+  # and grown, and an opening's laps give a part said apart its own time and
+  # its settling each moment once, as modules/quickshell/tests/pacing.qml
+  # holds in Qt's own engine. The copy lines below are the list of launcher files its cases
   # read, kept nowhere else: one left out fails the run, in the folder's lint
   # or in qml, while a list in a comment would drift unseen. Only that way is
   # held: a line for a file nothing reads any more still passes.

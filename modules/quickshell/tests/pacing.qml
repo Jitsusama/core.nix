@@ -2153,8 +2153,12 @@ QtObject {
         Laps.lap(laps, "asking", 15);
         Laps.split(laps, "rows' ids", 18, 24);
         Laps.lap(laps, "kept card's rows", 40);
-        check(failures, "each lap runs from where the last stopped", laps.parts.asking, 5);
-        check(failures, "a part said apart has its own time", laps.parts["rows' ids"], 6);
+        Laps.split(laps, "rows' ids", 42, 45);
+        Laps.lap(laps, "asking", 50);
+        check(failures, "each lap runs from where the last stopped, a name's laps added",
+            laps.parts.asking, 12);
+        check(failures, "a part said apart has its own time, a name's parts added",
+            laps.parts["rows' ids"], 9);
         check(failures, "a part said apart is taken out of its lap",
             laps.parts["kept card's rows"], 19);
         const unkept = Laps.begun(-1);

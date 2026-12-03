@@ -13488,6 +13488,9 @@ Scope {
         if (unlooked.length > 0 || unready.length > 0)
             readying.start();
         openAsked = -1;
+        // A kept opening's work is done before it's filled in, and one
+        // shut then is never told a frame, so its spans go here.
+        openSettling = null;
         openAskedClocks = null;
         openWorkedClocks = null;
         fillEarly = null;
@@ -14039,7 +14042,7 @@ Scope {
         const asked = openAsked;
         openAsked = -1;
         // Let go as the ask is, so an opening shut before its frame holds
-        // none of its work's spans until the next.
+        // none of its work's spans until the next (as unopened does).
         const settling = openSettling;
         openSettling = null;
         // Shut before its frame, an opening makes no record, so what
