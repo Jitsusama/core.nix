@@ -103,11 +103,14 @@ fn every_action_answers_help_under_its_path_saying_what_it_runs() {
 }
 
 #[test]
-fn omnis_help_lists_status_help_and_the_parts_alone() {
+fn omnis_help_lists_status_help_the_parts_and_completion_alone() {
     let table = core();
     let root = record("");
     let mut want = vec!["status".to_owned(), "help".to_owned()];
     want.extend(table.parts.iter().map(|part| part.name.clone()));
+    // The kit lists the leaf that writes Tab's script last, as it does
+    // for every command that completes (terminal-kit, Help::completes).
+    want.push("completion".to_owned());
     assert_eq!(listed(&root), want, "{root}");
     assert_eq!(root["group"], true, "{root}");
 }
