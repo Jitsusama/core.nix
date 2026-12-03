@@ -204,8 +204,8 @@ function openingsPresented(openings, timed, ms, at = -1) {
 // What an opening's settling, `from` to `to`, went on, as its line says it after the settling's
 // time: the named spans run in it, in brackets, most first, then what none did, or nothing where
 // none ran a millisecond of it, so an opening whose settling ran no named work reads as it always
-// has. A place's opening runs its source's own inside it, so each moment is the span begun last's
-// (Pacing.stallSpent), and none is counted twice (1OGSE7's council on #7957).
+// has. The launcher's opening runs each source's own inside it, so each moment is the span begun
+// last's (Pacing.stallSpent), and none is counted twice (1OGSE7's council on #7957).
 function settlingParts(spans, from, to) {
     const ran = span => Math.min(span.to, to) - Math.max(span.from, from);
     const named = (spans ?? []).some(span => ran(span) >= 0.5);

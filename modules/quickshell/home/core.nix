@@ -68,6 +68,7 @@
   "launcher/Flash.js"
   "launcher/Makings.js"
   "launcher/Presented.js"
+  "launcher/Laps.js"
   "launcher/KeysSaid.js"
   "launcher/KeysServed.js"
   "launcher/ActsSaid.js"

@@ -222,6 +222,7 @@
     "launcher/KeysSaid.js"
     "launcher/Presented.js"
   ];
+  "launcher/Laps.js" = [ "launcher/Presented.js" ];
   "launcher/Lately.js" = [ "launcher/Order.js" ];
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
   "launcher/LookWants.js" = [
