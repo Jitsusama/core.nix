@@ -5,7 +5,7 @@
 //! nixos-rebuild and darwin-rebuild do.
 
 use crate::batches;
-use crate::config::{Config, Kind};
+use crate::config::{Config, Kind, Plan};
 use crate::line::Applied;
 use crate::run::{self, Failure};
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,8 +40,10 @@ pub struct Switched {
 /// it's one this machine's kind can run. Building elsewhere, everything but
 /// the light pieces is built on the builders first. In batches, what's left
 /// to build here is then built a batch at a time: building elsewhere, the
-/// light pieces, of which a whole system can need hundreds.
-pub fn build(config: &Config, flake: &str, overrides: &[String]) -> Result<PathBuf, Failure> {
+/// light pieces, of which a whole system can need hundreds. Where they
+/// build is what the commit being built says (`planned`).
+pub fn build(installed: &Config, flake: &str, overrides: &[String]) -> Result<PathBuf, Failure> {
+    let config = &planned(installed, flake, overrides);
     if config.elsewhere {
         build_elsewhere(config, flake, overrides, Pass::First)?;
         build_elsewhere(config, flake, overrides, Pass::Last)?;
@@ -55,7 +57,7 @@ pub fn build(config: &Config, flake: &str, overrides: &[String]) -> Result<PathB
         .args(overrides);
     // What's left is built here with no builders, so a piece built from a
     // kept one can't go to the daemon's.
-    if config.elsewhere {
+    if config.builds_here_alone() {
         nix.args(["--builders", ""]);
     }
     let started = Instant::now();
@@ -75,6 +77,142 @@ pub fn build(config: &Config, flake: &str, overrides: &[String]) -> Result<PathB
             system.display()
         )))
     }
+}
+
+/// `installed` planning by the settings the commit in `flake` gives its
+/// own update-to-main, so a commit that moves its builders is built where
+/// it says: on 1 December a Mac's updates failed on a builder its settings
+/// named, the commit changing that setting among them, as each was planned
+/// by the system it replaced. A commit from before them, a flake whose output
+/// names no machine's config, or settings that don't read leave the build
+/// planned by the installed ones, said on the journal, as do builders
+/// naming a file that isn't here, when it builds elsewhere (`missing`):
+/// one in the store the commit hasn't built yet, or one in /run or /etc
+/// the installed system doesn't write, which nix would read as no
+/// builders; the names the commit keeps are kept then too. A builders file that's here is read as the installed system
+/// left it. An update stopped while the settings are read
+/// says so rather than that they didn't read, and stops at its next command.
+fn planned(installed: &Config, flake: &str, overrides: &[String]) -> Config {
+    let Some(attribute) = plan_attribute(flake) else {
+        eprintln!("planning by the installed build settings, as {flake} names no machine's config");
+        return installed.clone();
+    };
+    let mut eval = nix(installed);
+    eval.args(["eval", "--json"]).args(overrides);
+    let started = Instant::now();
+    let read =
+        run::output(eval, "reading the commit's build settings", [&attribute]).and_then(|json| {
+            serde_json::from_str::<Plan>(&json)
+                .map_err(|error| Failure::new(format!("the commit's build settings: {error}")))
+        });
+    let took = started.elapsed().as_secs();
+    if let Some(file) = read.as_ref().ok().and_then(missing) {
+        eprintln!(
+            "planning by the installed build settings, as the commit's builders name {file}, \
+             which isn't here yet, keeping the names it keeps"
+        );
+        // The names a commit keeps stay kept even so: a first install, or a
+        // commit keeping a new name, mustn't send that piece to builders.
+        return read.map_or_else(
+            |_| installed.clone(),
+            |plan| plan.keeping_its_names(installed),
+        );
+    }
+    match read {
+        Ok(plan) => {
+            let planned = plan.over(installed);
+            // What the build takes, not what the commit said: keeping names
+            // with elsewhere off, it takes no builders at all.
+            let builders = if !planned.elsewhere && planned.builds_here_alone() {
+                "none, as it keeps names"
+            } else {
+                planned.builders.as_deref().unwrap_or("the daemon's")
+            };
+            eprintln!(
+                "planning by the commit's own build settings, read in {took}s: elsewhere {}, \
+                 builders {builders}",
+                planned.elsewhere
+            );
+            planned
+        }
+        Err(_) if run::stopping() => {
+            eprintln!("the update was stopped while reading the commit's build settings");
+            installed.clone()
+        }
+        Err(failure) => {
+            eprintln!(
+                "planning by the installed build settings, as the commit's didn't read: {}",
+                innermost(&failure)
+            );
+            installed.clone()
+        }
+    }
+}
+
+/// The first file that `plan`'s builders, or its kept builders where it
+/// keeps a name, name and that isn't here, when the plan builds elsewhere:
+/// building here alone reads neither, so a commit turning elsewhere off
+/// is planned by its own settings whatever its builders name.
+fn missing(plan: &Plan) -> Option<&str> {
+    if !plan.elsewhere {
+        return None;
+    }
+    // Kept builders build only kept names, so with none they're never read.
+    let kept = (!plan.kept.names.is_empty()).then_some(plan.kept.builders.as_deref());
+    [plan.builders.as_deref(), kept.flatten()]
+        .into_iter()
+        .flatten()
+        .find_map(missing_file)
+}
+
+/// The first file a builders setting names, among the entries `;` or a
+/// new line part, when it isn't there: an `@/...` entry's file, which nix
+/// would read as no builders, or an inline entry's ssh key, its third
+/// field, which nix couldn't sign in with. A build that may only go
+/// elsewhere would then fail. An ssh alias only a new ssh config names
+/// can't be seen from here.
+fn missing_file(builders: &str) -> Option<&str> {
+    builders
+        .split([';', '\n'])
+        .filter_map(|entry| {
+            let entry = entry.trim();
+            entry
+                .strip_prefix('@')
+                .or_else(|| entry.split_whitespace().nth(2))
+        })
+        .find(|file| file.starts_with('/') && !Path::new(file).exists())
+}
+
+/// The innermost of nix's `error:` lines in `failure` that says something
+/// past `error:`, which says why an eval failed where the trace and code
+/// shown after it don't, or its last line, or its reason, where it has
+/// none. The failure keeps 20 lines from nix's first error, so a trace
+/// longer than that leaves only its opening `error:`.
+fn innermost(failure: &Failure) -> &str {
+    failure
+        .lines
+        .iter()
+        .rev()
+        .find(|line| {
+            line.trim_start()
+                .strip_prefix("error:")
+                .is_some_and(|why| !why.trim().is_empty())
+        })
+        .or(failure.lines.last())
+        .unwrap_or(&failure.why)
+}
+
+/// Where in `flake` its system's own update-to-main gives `planWith`: in
+/// the config whose toplevel a NixOS output names, or whose system a
+/// nix-darwin one does.
+fn plan_attribute(flake: &str) -> Option<String> {
+    let (reference, output) = flake.rsplit_once('#')?;
+    let machine = output
+        .strip_suffix(".config.system.build.toplevel")
+        .or_else(|| output.strip_suffix(".system"))?;
+    Some(format!(
+        "{reference}#{machine}.config.jitsusama.update-to-main.planWith"
+    ))
 }
 
 /// Nix, with the commands and flakes it's asked for, and root's git first
@@ -574,7 +712,7 @@ fn account(what: &str, pieces: usize, took: Duration, said: &str) -> String {
 /// The derivation's name and its builder from a line in which Nix says it's
 /// building one: `building '/nix/store/<hash>-<name>.drv' on '<builder>'...`,
 /// or with no builder when it builds here.
-fn built_where(line: &str) -> Option<String> {
+pub(crate) fn built_where(line: &str) -> Option<String> {
     let rest = line.trim().strip_prefix("building '")?;
     let (path, rest) = rest.split_once('\'')?;
     let file = path.rsplit('/').next()?;
@@ -585,6 +723,70 @@ fn built_where(line: &str) -> Option<String> {
         .and_then(|on| on.split_once('\''))
         .map_or("here", |(builder, _)| builder);
     Some(format!("{name} on {place}"))
+}
+
+/// The piece nix last started building and hasn't copied back since, and
+/// where: a small piece started beside a slow one is often done already,
+/// and nix says so with `copying path '/nix/store/<hash>-<name>' from`.
+/// A piece built here is never copied back, so the last one started here
+/// is named, done or not. Only a copy from the piece's own builder counts,
+/// so one of the same name fetched from a cache or another builder doesn't.
+/// Nix names the builder with its settings when it starts a piece there,
+/// `ssh-ng://hook@lent?compress=true`, but without them when it copies
+/// back, `ssh-ng://hook@lent`, so the two are matched without them.
+pub(crate) fn building_now(said: &str) -> Option<String> {
+    let lines: Vec<&str> = said.lines().collect();
+    (0..lines.len())
+        .rev()
+        .filter(|&at| lines[at].starts_with("building '/nix/store/"))
+        .find(|&at| !copied_back(lines[at], &lines[at + 1..]))
+        .and_then(|at| built_where(lines[at]))
+}
+
+/// The outputs a piece's copied path may be named for beside its name: its
+/// default output, `out`, is named for the piece alone.
+const OUTPUT_NAMES: [&str; 6] = ["bin", "dev", "doc", "info", "lib", "man"];
+
+/// A store's address without its settings, the `?` and what follows.
+fn without_settings(store: &str) -> &str {
+    store.split_once('?').map_or(store, |(address, _)| address)
+}
+
+/// Whether a line in `later` says nix copied back an output of the piece
+/// `building` started, from the builder it started on.
+fn copied_back(building: &str, later: &[&str]) -> bool {
+    let name = |path: &str| {
+        let file = path.rsplit('/').next().unwrap_or(path);
+        file.split_once('-')
+            .map_or(file, |(_, name)| name)
+            .to_owned()
+    };
+    let Some((piece, builder)) = building
+        .strip_prefix("building '")
+        .and_then(|rest| rest.split_once(".drv'"))
+        .and_then(|(path, rest)| {
+            let on = rest.strip_prefix(" on '")?.split_once('\'')?.0;
+            Some((name(path), on))
+        })
+    else {
+        return false;
+    };
+    later
+        .iter()
+        .filter_map(|line| line.strip_prefix("copying path '"))
+        .filter_map(|rest| rest.split_once("' from '"))
+        .filter(|(_, from)| {
+            from.split_once('\'')
+                .is_some_and(|(from, _)| without_settings(from) == without_settings(builder))
+        })
+        .map(|(path, _)| name(path))
+        .any(|copied| {
+            copied == piece
+                || copied
+                    .strip_prefix(&piece)
+                    .and_then(|rest| rest.strip_prefix('-'))
+                    .is_some_and(|output| OUTPUT_NAMES.contains(&output))
+        })
 }
 
 /// Every output of each piece, as Nix builds them.
@@ -1491,6 +1693,147 @@ fn daemons(system: &Path) -> BTreeMap<String, Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plans_fallback_says_nixs_innermost_error_not_the_code_after_it() {
+        let failure = Failure {
+            why: "reading the commit's build settings failed".to_owned(),
+            lines: [
+                "error:",
+                "       ... while evaluating the attribute 'planWith'",
+                "       error: attribute 'planWith' missing",
+                "       at /nix/store/x-source/flake.nix:3:5:",
+                "            3|     planWith = cfg.plan;",
+                "             |     ^",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        };
+        assert_eq!(
+            innermost(&failure).trim(),
+            "error: attribute 'planWith' missing"
+        );
+        assert_eq!(
+            innermost(&Failure::new("no output")),
+            "no output",
+            "a failure with no lines didn't say its reason"
+        );
+        let cut = Failure {
+            why: "reading the commit's build settings failed".to_owned(),
+            lines: [
+                "error:",
+                "       ... while evaluating the attribute 'planWith'",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        };
+        assert_eq!(
+            innermost(&cut).trim(),
+            "... while evaluating the attribute 'planWith'",
+            "a bare error: was said over the trace after it"
+        );
+    }
+
+    #[test]
+    fn builders_naming_a_file_that_isnt_here_are_missing() {
+        let here = std::env::current_exe().expect("the test knows its own path");
+        let here = here.to_str().expect("the test's path is text");
+        assert_eq!(
+            missing_file("@/nix/store/00000000000000000000000000000000-not-built"),
+            Some("/nix/store/00000000000000000000000000000000-not-built"),
+            "a store file not built yet"
+        );
+        assert_eq!(
+            missing_file("@/run/00000000-builders-not-written"),
+            Some("/run/00000000-builders-not-written"),
+            "a file in /run the installed system doesn't write"
+        );
+        assert_eq!(
+            missing_file(&format!("@{here}")),
+            None,
+            "a file that's here"
+        );
+        assert_eq!(
+            missing_file("ssh://its-own"),
+            None,
+            "builders written inline"
+        );
+        assert_eq!(
+            missing_file(&format!("ssh://its-own x86_64-linux {here} 4")),
+            None,
+            "an inline builder whose key is here"
+        );
+        assert_eq!(
+            missing_file("ssh://its-own x86_64-linux - 4"),
+            None,
+            "an inline builder naming no key"
+        );
+        assert_eq!(
+            missing_file("ssh://its-own x86_64-linux /etc/00000000-key-not-written 4"),
+            Some("/etc/00000000-key-not-written"),
+            "an inline builder whose key the installed system doesn't write"
+        );
+        assert_eq!(
+            missing_file(&format!(
+                "@{here}; @/nix/store/00000000000000000000000000000000-not-built"
+            )),
+            Some("/nix/store/00000000000000000000000000000000-not-built"),
+            "a missing file among other entries"
+        );
+        assert_eq!(
+            missing_file("ssh://its-own\n@/nix/store/00000000000000000000000000000000-not-built"),
+            Some("/nix/store/00000000000000000000000000000000-not-built"),
+            "a missing file on a line of its own"
+        );
+    }
+
+    /// A plan as a commit's planWith gives it, building elsewhere or not,
+    /// with `builders` and `kept` builders as given, keeping a name where
+    /// it has kept builders.
+    fn a_plan(elsewhere: bool, builders: Option<&str>, kept: Option<&str>) -> Plan {
+        let names: Vec<&str> = kept.map(|_| "secret*").into_iter().collect();
+        serde_json::from_value(serde_json::json!({
+            "elsewhere": elsewhere,
+            "builders": builders,
+            "kept": { "names": names, "builders": kept },
+            "here": null,
+            "batches": null,
+        }))
+        .expect("a plan of every field reads")
+    }
+
+    #[test]
+    fn a_plan_naming_a_missing_file_is_missing_only_where_it_builds_elsewhere() {
+        let file = "/nix/store/00000000000000000000000000000000-not-built";
+        let named = format!("@{file}");
+        assert_eq!(
+            missing(&a_plan(true, Some(&named), None)),
+            Some(file),
+            "the builders' missing file wasn't seen"
+        );
+        assert_eq!(
+            missing(&a_plan(true, None, Some(&named))),
+            Some(file),
+            "the kept builders' missing file wasn't seen"
+        );
+        assert_eq!(
+            missing(&a_plan(false, Some(&named), Some(&named))),
+            None,
+            "a plan building here alone fell back over builders it never reads"
+        );
+        let mut keeps_none = a_plan(true, None, Some(&named));
+        keeps_none.kept.names.clear();
+        assert_eq!(
+            missing(&keeps_none),
+            None,
+            "kept builders with no name kept, so never read, held the plan back"
+        );
+        assert_eq!(
+            missing(&a_plan(true, Some("ssh://its-own"), None)),
+            None,
+            "builders written inline were taken for a file"
+        );
+    }
 
     #[test]
     fn what_a_dry_run_would_build_is_read_and_what_it_would_fetch_isnt() {

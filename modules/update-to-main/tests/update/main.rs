@@ -93,7 +93,9 @@ impl World {
 
         let head = stand_in_head();
         // nix build --print-out-paths --out-link LINK git+file://...&rev=REV#OUT,
-        // or path:STATE/source/REV/FOLDER#OUT for a hosted main; and nix
+        // or path:STATE/source/REV/FOLDER#OUT for a hosted main; nix eval
+        // of a machine's planWith, answering plan while it's there and
+        // failing as a commit from before it would otherwise; and nix
         // eval or nix build --no-link for an input fetched by its lock. A
         // build elsewhere first lists a light piece, a heavy one and a
         // wrapper built from a secret piece built already, and sends the
@@ -174,6 +176,9 @@ impl World {
                  if [ -e {no_builder} ] || {{ [ -e {no_small_builder} ] \
                  && [ \"${{*#*e-big}}\" = \"$*\" ]; }}; then \
                  echo 'local builds are disabled' >&2; exit 1; fi; echo \"$*\" >> {away}; exit 0;;\n\
+                 *'.config.jitsusama.update-to-main.planWith '*) echo \"$*\" >> {planned}; \
+                 if [ -e {plan} ]; then cat {plan}; exit 0; fi; \
+                 echo \"error: flake does not provide attribute 'planWith'\" >&2; exit 1;;\n\
                  *' eval '*) if [ -e {fetch_fails} ]; then \
                  echo 'could not read Username' >&2; exit 1; fi; \
                  echo \"$UPDATE_TO_MAIN_LOCKED\" >> {fetched}; echo /nix/store/x-source; exit 0;;\n\
@@ -194,6 +199,8 @@ impl World {
                 log = root.join("builds").display(),
                 fetched = root.join("fetched").display(),
                 fetch_fails = root.join("fetch-fails").display(),
+                plan = root.join("plan").display(),
+                planned = root.join("planned").display(),
                 overridden = root.join("overridden").display(),
                 no_builder = root.join("no-builder").display(),
                 hung = root.join("hung").display(),
@@ -4129,6 +4136,25 @@ fn a_followed_input_is_built_at_its_signed_main_past_the_lock() {
 }
 
 #[test]
+fn a_commits_settings_are_read_with_its_followed_input_where_it_is_built() {
+    let mut world = following();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    plans_elsewhere(&world, "ssh://its-own");
+    let pinned = world.core_commit("pinned", true);
+    let newer = world.core_commit("newer", true);
+    let head = world.signed_pinning("one", &pinned);
+    world.system(&head);
+    assert_eq!(world.update().1, following_done(&head, &newer));
+    let planned = world.read("planned");
+    assert!(
+        planned.contains("--override-input core git+file://")
+            && planned.contains(&format!("rev={newer}")),
+        "the commit's settings were read from core as locked, not as it's built: {planned}"
+    );
+}
+
+#[test]
 fn main_where_it_was_with_its_input_moved_on_is_built_again() {
     let world = following();
     let pinned = world.core_commit("pinned", true);
@@ -6574,6 +6600,249 @@ fn building_elsewhere_sends_only_the_heavy_pieces_away() {
     let last = world.read("last-build");
     assert!(last.contains("--builders  "), "{last}");
     assert_eq!(world.builds(), 1);
+}
+
+/// The build settings a commit gives its own update-to-main: built
+/// elsewhere, on `builders`.
+fn plans_elsewhere(world: &World, builders: &str) {
+    fs::write(
+        world.root.join("plan"),
+        format!(
+            "{{\"elsewhere\": true, \"builders\": \"{builders}\", \"kept\": \
+             {{\"names\": [], \"builders\": null}}, \"here\": null, \"batches\": null}}"
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_commit_is_built_where_its_own_settings_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed-gone".to_owned());
+    plans_elsewhere(&world, "ssh://its-own");
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert!(
+        !world.read("away").contains("installed-gone"),
+        "the builders the commit replaced were still used"
+    );
+    let planned = world.read("planned");
+    assert!(
+        planned.contains(&format!(
+            "rev={head}#machines.m.config.jitsusama.update-to-main.planWith"
+        )),
+        "the commit's own settings weren't asked of the commit: {planned}"
+    );
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://its-own") && away.contains("/nix/store/b-heavy.drv^*"),
+        "the heavy piece wasn't sent to the builders the commit names: {away}"
+    );
+}
+
+#[test]
+fn a_commits_own_kept_pieces_go_to_its_own_kept_builders() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    // A builders file that isn't there plans by the installed settings, so
+    // the commit's kept builders name one that is.
+    let kept = world.root.join("its-kept");
+    fs::write(&kept, "ssh://its-kept\n").unwrap();
+    let kept = kept.display();
+    fs::write(
+        world.root.join("plan"),
+        format!(
+            "{{\"elsewhere\": true, \"builders\": null, \"kept\": {{\"names\": [\"secret*\"], \
+             \"builders\": \"@{kept}\"}}, \"here\": null, \"batches\": null}}"
+        ),
+    )
+    .unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let away = world.read("away");
+    let sent: Vec<&str> = away.lines().collect();
+    assert!(
+        sent.first()
+            .is_some_and(|first| first.contains(&format!("--builders @{kept}"))
+                && first.contains("/nix/store/t-secret-tool.drv^*")),
+        "the commit's kept pieces didn't go to its own kept builders: {away}"
+    );
+}
+
+#[test]
+fn a_commit_that_stops_building_elsewhere_sends_nothing_away() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    fs::write(
+        world.root.join("plan"),
+        "{\"elsewhere\": false, \"builders\": null, \"kept\": {\"names\": [], \
+         \"builders\": null}, \"here\": null, \"batches\": null}",
+    )
+    .unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert_eq!(
+        world.read("away"),
+        "",
+        "a commit that builds nothing elsewhere was sent to the installed builders"
+    );
+    assert_eq!(world.builds(), 1, "the commit wasn't built here");
+}
+
+#[test]
+fn a_commit_that_stops_building_elsewhere_still_keeps_the_installed_names_off_builders() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed-broken".to_owned());
+    world.config.kept.names = vec!["secret*".to_owned()];
+    fs::write(
+        world.root.join("plan"),
+        "{\"elsewhere\": false, \"builders\": null, \"kept\": {\"names\": [], \
+         \"builders\": null}, \"here\": null, \"batches\": null}",
+    )
+    .unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    // It still gets past installed builders that broke, building here.
+    assert_eq!(world.update().1, done(&head));
+    assert_eq!(
+        world.read("away"),
+        "",
+        "a commit that builds nothing elsewhere was sent to the installed builders"
+    );
+    let last = world.read("last-build");
+    assert!(
+        last.contains("--builders  "),
+        "the installed kept names could reach the daemon's builders: {last}"
+    );
+}
+
+#[test]
+fn a_commit_naming_builders_in_a_store_file_not_built_yet_is_built_where_the_installed_ones_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    plans_elsewhere(
+        &world,
+        "@/nix/store/00000000000000000000000000000000-machines-not-built",
+    );
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed") && !away.contains("not-built"),
+        "a commit's unbuilt builders file wasn't passed over for the installed builders: {away}"
+    );
+}
+
+#[test]
+fn a_commit_naming_builders_in_a_run_file_not_written_yet_is_built_where_the_installed_ones_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    plans_elsewhere(&world, "@/run/00000000-builders-not-written");
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed") && !away.contains("not-written"),
+        "a commit's builders file the installed system doesn't write wasn't passed over: {away}"
+    );
+}
+
+#[test]
+fn a_commit_giving_no_settings_is_built_where_the_installed_ones_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert!(
+        !world.read("planned").is_empty(),
+        "nothing asked the commit"
+    );
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed"),
+        "a commit from before its settings wasn't built by the installed ones: {away}"
+    );
+}
+
+#[test]
+fn a_macs_commit_whose_settings_dont_read_is_built_where_the_installed_ones_say() {
+    let mut world = World::new();
+    world.config.output = "machines.m.system".to_owned();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    fs::write(world.root.join("plan"), "{\"elsewhere\": \"yes\"}").unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let planned = world.read("planned");
+    assert!(
+        planned.contains("#machines.m.config.jitsusama.update-to-main.planWith"),
+        "a Mac's settings weren't asked of its config: {planned}"
+    );
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed"),
+        "settings that don't read weren't replaced by the installed ones: {away}"
+    );
+}
+
+#[test]
+fn a_commit_naming_a_field_this_one_lacks_is_still_built_where_it_says() {
+    let mut world = World::new();
+    world.config.output = "machines.m.config.system.build.toplevel".to_owned();
+    fs::write(
+        world.root.join("plan"),
+        "{\"elsewhere\": true, \"builders\": \"ssh://its-own\", \"later\": 1, \"kept\": \
+         {\"names\": [], \"builders\": null}, \"here\": null, \"batches\": null}",
+    )
+    .unwrap();
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://its-own"),
+        "a top-level field this one doesn't know failed the commit's settings: {away}"
+    );
+}
+
+#[test]
+fn an_output_naming_no_machine_is_built_where_the_installed_settings_say() {
+    let mut world = World::new();
+    world.config.elsewhere = true;
+    world.config.builders = Some("ssh://installed".to_owned());
+    plans_elsewhere(&world, "ssh://its-own");
+    let head = world.signed("one");
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert!(
+        world.read("planned").is_empty(),
+        "an output naming no machine had its settings asked for"
+    );
+    let away = world.read("away");
+    assert!(
+        away.contains("--builders ssh://installed"),
+        "an output naming no machine wasn't built by the installed settings: {away}"
+    );
 }
 
 #[test]

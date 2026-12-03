@@ -14,6 +14,7 @@ use std::thread::{self, ThreadId};
 use std::time::{Duration, Instant};
 
 use crate::progress;
+use crate::system;
 
 /// By the thread running each update, the process groups of the commands
 /// it runs now and whether it's being stopped, so a stop can end what runs
@@ -565,7 +566,7 @@ where
         })
     })
     .collect();
-    let (status, quiet) = watched(&mut child, &heard, silent, done);
+    let (status, quiet) = watched(&mut child, &heard, silent, done, what);
     for reader in readers {
         let _ = reader.join();
     }
@@ -629,11 +630,13 @@ fn watched(
     heard: &Heard,
     silent: Duration,
     done: &dyn Fn(libc::pid_t) -> Option<u64>,
+    what: &str,
 ) -> (
     std::io::Result<std::process::ExitStatus>,
     Option<(Duration, Pieces)>,
 ) {
     let group = child.id().cast_signed();
+    let started = Instant::now();
     let mut quiet = None;
     let mut seen = 0;
     // When the pieces' work last started the clock again.
@@ -667,6 +670,18 @@ fn watched(
                 // Its pieces work, or may, so the clock starts again, but
                 // the quiet spell it is in still counts towards the most.
                 working = Some(Instant::now());
+                let piece =
+                    system::building_now(&heard.lock().unwrap_or_else(PoisonError::into_inner).1);
+                eprintln!(
+                    "{}",
+                    working_on(
+                        what,
+                        piece.as_deref(),
+                        started.elapsed(),
+                        last.elapsed(),
+                        pieces
+                    )
+                );
             } else {
                 // SAFETY: kill only sends a signal; a group already gone is ESRCH.
                 unsafe { libc::kill(-group, libc::SIGTERM) };
@@ -685,6 +700,27 @@ const COPYING: u32 = 3;
 /// is stopped all the same: an hour for a twelve-minute limit, where a
 /// kernel or a browser says something every few seconds.
 const PATIENT_MOST: u32 = 5;
+
+/// What a quiet build that runs on says: its piece, how long it has run
+/// and been quiet, as a Mac's 12 quiet minutes on 1 December never said.
+fn working_on(
+    what: &str,
+    piece: Option<&str>,
+    took: Duration,
+    quiet: Duration,
+    pieces: Pieces,
+) -> String {
+    let piece = piece.map_or_else(
+        || "its pieces".to_owned(),
+        |piece| format!("last started {piece}"),
+    );
+    let seen = match pieces {
+        Pieces::Unseen => ", its builder saying nothing of it",
+        Pieces::Worked | Pieces::Idle => "",
+    };
+    let (took, quiet) = (took.as_secs(), quiet.as_secs());
+    format!("{what}: {piece}{seen}, {took}s in, quiet {quiet}s")
+}
 
 /// Whether a line is nix starting to copy a path back from a builder,
 /// as in `copying path '/nix/store/...' from 'ssh-ng://...'...`.

@@ -293,6 +293,93 @@ fn a_tail_starts_at_an_older_nix_builder_failing() {
 }
 
 #[test]
+fn a_quiet_build_running_on_says_the_piece_it_is_on_and_for_how_long() {
+    let said = "these 2 derivations will be built:\n\
+                building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
+                copying path '/nix/store/def-zlib-1.3' from 'ssh-ng://lent'...\n\
+                building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n";
+    let piece = system::building_now(said);
+    assert_eq!(piece.as_deref(), Some("linux-6.12 on ssh-ng://lent"));
+    let slow_first = "building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n\
+                      building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
+                      copying path '/nix/store/def-zlib-1.3-dev' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(slow_first).as_deref(),
+        Some("linux-6.12 on ssh-ng://lent"),
+        "a piece copied back since was named over the slow one still building"
+    );
+    let fetched_alike = "building '/nix/store/ghi-systemd-257.5.drv' on 'ssh-ng://lent'...\n\
+                         copying path '/nix/store/jkl-systemd-257.5' from 'https://cache.example'...\n\
+                         building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://other'...\n\
+                         copying path '/nix/store/def-zlib-1.3' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(fetched_alike).as_deref(),
+        Some("zlib-1.3 on ssh-ng://other"),
+        "a copy from another builder was taken for the piece's own"
+    );
+    let from_a_cache = "building '/nix/store/ghi-systemd-257.5.drv' on 'ssh-ng://lent'...\n\
+                        copying path '/nix/store/jkl-systemd-257.5' from 'https://cache.example'...\n";
+    assert_eq!(
+        system::building_now(from_a_cache).as_deref(),
+        Some("systemd-257.5 on ssh-ng://lent"),
+        "a same-named piece fetched from a cache was taken for the piece's own"
+    );
+    // As nix 2.34 says them: the building line names the builder with its
+    // settings, the copy back without.
+    let with_settings = "building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://hook@lent?compress=true'...\n\
+                         building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://hook@lent?compress=true'...\n\
+                         copying path '/nix/store/def-zlib-1.3' from 'ssh-ng://hook@lent'...\n";
+    assert_eq!(
+        system::building_now(with_settings).as_deref(),
+        Some("linux-6.12 on ssh-ng://hook@lent?compress=true"),
+        "a copy back from a builder named with its settings wasn't taken for the piece's own"
+    );
+    let an_output = "building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n\
+                     building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
+                     copying path '/nix/store/def-zlib-1.3-man' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(an_output).as_deref(),
+        Some("linux-6.12 on ssh-ng://lent"),
+        "a piece's man output copied back wasn't taken for the piece"
+    );
+    let another_piece = "building '/nix/store/abc-zlib-1.3.drv' on 'ssh-ng://lent'...\n\
+                         copying path '/nix/store/def-zlib-1.3-extras' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(another_piece).as_deref(),
+        Some("zlib-1.3 on ssh-ng://lent"),
+        "a piece named past this one's name, not for an output, was taken for it"
+    );
+    let all_back = "building '/nix/store/ghi-linux-6.12.drv' on 'ssh-ng://lent'...\n\
+                    copying path '/nix/store/jkl-linux-6.12' from 'ssh-ng://lent'...\n";
+    assert_eq!(
+        system::building_now(all_back),
+        None,
+        "a piece copied back was named as still building"
+    );
+    assert_eq!(
+        working_on(
+            "building the system on the machine's builders",
+            piece.as_deref(),
+            Duration::from_mins(25),
+            Duration::from_mins(4),
+            Pieces::Worked,
+        ),
+        "building the system on the machine's builders: last started linux-6.12 on \
+         ssh-ng://lent, 1500s in, quiet 240s"
+    );
+    assert_eq!(
+        working_on(
+            "building",
+            None,
+            Duration::from_secs(9),
+            Duration::from_secs(4),
+            Pieces::Unseen
+        ),
+        "building: its pieces, its builder saying nothing of it, 9s in, quiet 4s"
+    );
+}
+
+#[test]
 fn a_tail_of_only_waiting_pieces_keeps_the_last_lines() {
     let said = (0..8).fold(String::new(), |said, n| {
         said + &cannot_build(&format!("piece{n}"), "1 dependency failed")
