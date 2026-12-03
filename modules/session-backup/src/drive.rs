@@ -6,7 +6,7 @@
 //! any other call.
 
 use std::fs::File;
-use std::io;
+use std::io::{self, Read};
 use std::path::Path;
 use std::time::Duration;
 
@@ -17,6 +17,7 @@ use ureq::http::header::HeaderValue;
 use ureq::middleware::MiddlewareNext;
 
 use crate::config::Folder;
+use crate::pace::{Pace, Paced, Wall};
 use crate::retry::{again, patiently};
 use crate::token::{Login, SET_PROJECT};
 
@@ -77,6 +78,9 @@ pub struct Drive<'a> {
     /// How to sign in with a login that may use the folder, said when
     /// Drive refuses one that may not.
     pub sign_in: &'a str,
+    /// How fast a copy goes up while Joel is at the machine, or `None`
+    /// for as fast as the line takes it (pace.rs).
+    pub pace: Option<&'a Pace>,
 }
 
 /// What Drive calls a folder.
@@ -220,15 +224,24 @@ impl Drive<'_> {
         read(&mut opened, self.sign_in, "start sending", name)?;
         let location =
             location.ok_or_else(|| Fault::Other(format!("Drive gave nowhere to send {name}")))?;
-        let mut file = File::open(path)
+        let file = File::open(path)
             .map_err(|why| Fault::Other(format!("can't read {}: {why}", path.display())))?;
+        let mut body: Box<dyn Read + Send> = match self.pace {
+            Some(pace) => Box::new(Paced::new(
+                file,
+                pace.presence(),
+                Wall::started(),
+                pace.per_minute,
+            )),
+            None => Box::new(file),
+        };
         let mut sent = self
             .agent
             .put(&location)
             .header("Authorization", format!("Bearer {token}"))
             .header("Content-Length", bytes.to_string())
             .content_type("application/octet-stream")
-            .send(ureq::SendBody::from_reader(&mut file))
+            .send(ureq::SendBody::from_reader(&mut body))
             .map_err(|why| Fault::Busy(format!("can't send {name} to Drive: {why}")))?;
         let body = read(&mut sent, self.sign_in, "send", name)?;
         let value: Value = serde_json::from_str(&body)

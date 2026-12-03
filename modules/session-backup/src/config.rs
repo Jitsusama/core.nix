@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::pace::Pace;
+
 /// Where Drive's API is, unless a test points elsewhere.
 const API: &str = "https://www.googleapis.com";
 /// Where a refresh token is traded for an access token.
@@ -18,6 +20,8 @@ const SETTLED_HOURS: u64 = 48;
 /// How long to wait before each retry of a call Drive was too busy for:
 /// about a minute in all, well inside the hour before the next run.
 const RETRY_SECONDS: [u64; 3] = [2, 10, 30];
+/// How long after rhythm last saw Joel he still counts as at the machine.
+const AFTER_SECONDS: u64 = 600;
 
 /// The Drive folder every object goes in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +68,9 @@ pub struct Config {
     pub keep: Option<Duration>,
     /// The wait before each retry of a call Drive was busy for.
     pub retries: Vec<Duration>,
+    /// How fast a copy goes up while Joel is at the machine, or `None` to
+    /// send at whatever the line takes.
+    pub pace: Option<Pace>,
     pub api: String,
     pub token: String,
 }
@@ -154,8 +161,48 @@ impl Config {
             settled: Duration::from_hours(hours),
             keep,
             retries,
+            pace: value.get("pace").and_then(pace),
             api: text("api").unwrap_or_else(|_| API.into()),
             token: text("token").unwrap_or_else(|_| TOKEN.into()),
         })
     }
+}
+
+/// The pace the settings' `pace` object gives, or `None` without a rate.
+/// A relative `mark` is in the account's runtime folder, which only the
+/// running account knows, so a module can name it.
+fn pace(value: &Value) -> Option<Pace> {
+    let per_minute = value
+        .get("bytesPerMinute")
+        .and_then(Value::as_u64)
+        .filter(|rate| *rate > 0)?;
+    let path = |key: &str| value.get(key).and_then(Value::as_str).map(PathBuf::from);
+    let mark = path("mark").and_then(|mark| {
+        if mark.is_absolute() {
+            Some(mark)
+        } else {
+            std::env::var_os("XDG_RUNTIME_DIR").map(|runtime| PathBuf::from(runtime).join(mark))
+        }
+    });
+    Some(Pace {
+        per_minute,
+        mark,
+        seen: path("seen"),
+        after: Duration::from_secs(
+            value
+                .get("afterSeconds")
+                .and_then(Value::as_u64)
+                .unwrap_or(AFTER_SECONDS),
+        ),
+        call: value
+            .get("call")
+            .and_then(Value::as_array)
+            .map(|all| {
+                all.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default(),
+    })
 }

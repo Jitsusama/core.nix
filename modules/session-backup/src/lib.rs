@@ -40,6 +40,10 @@
 //! time, under a lock beside the ledger, so a timer's run and a hand-run
 //! one never share the scratch a seal is written to.
 //!
+//! While Joel is at the machine, or in a call, a copy goes up no faster
+//! than the settings' `bytesPerMinute`, so a run leaves the home line to
+//! him; while he's away it goes as fast as the line takes it (pace.rs).
+//!
 //! It signs in as the account's gcloud application-default login, refreshing
 //! its token straight from Google's endpoint (token.rs) rather than running
 //! gcloud. Sealing is age's, as a library, to every recipient named
@@ -52,6 +56,7 @@ pub mod fetch;
 pub mod index;
 pub mod ledger;
 pub mod names;
+pub mod pace;
 pub mod retry;
 pub mod seal;
 pub mod token;

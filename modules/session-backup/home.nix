@@ -72,6 +72,20 @@ let
         settledHours
         ;
       inherit (cfg) credentials identities;
+      # While Joel is at the machine or in a call, a copy goes up no faster
+      # than this, so a run leaves the home line to him (src/pace.rs). The
+      # mark is swayidle-away's, named within the runtime folder the run
+      # finds; the minutes are rhythm's.
+      pace =
+        if cfg.pace.bytesPerMinute == null then
+          null
+        else
+          {
+            inherit (cfg.pace) bytesPerMinute afterSeconds;
+            mark = "someone-at-the-machine";
+            seen = "${config.xdg.stateHome}/rhythm/seen";
+            call = [ (lib.getExe (pkgs.callPackage ../calls/package.nix { })) ];
+          };
     }
   );
   # The command, told its settings, for the account to ask what's sent and
@@ -165,6 +179,27 @@ in
       '';
       type = lib.types.nullOr lib.types.ints.positive;
       default = 90;
+    };
+    pace = {
+      bytesPerMinute = lib.mkOption {
+        description = ''
+          The most a copy sends in a minute while Joel is at the machine or
+          in a call; while he's away it goes as fast as the line takes it.
+          The default is about a tenth of a home line's upload: one run sent
+          254 MB in ten minutes on 3 December, up to 39 MB a minute, while
+          a call shared the line. Null never paces a copy.
+        '';
+        type = lib.types.nullOr lib.types.ints.positive;
+        default = 6000000;
+      };
+      afterSeconds = lib.mkOption {
+        description = ''
+          How long after rhythm last saw Joel at the machine he still counts
+          as there.
+        '';
+        type = lib.types.ints.positive;
+        default = 600;
+      };
     };
   };
 
