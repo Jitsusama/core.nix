@@ -11392,6 +11392,80 @@ mod tests {
         })
     }
 
+    // Our round on #733 (council-20261203T085208277-000003, E): a worker's
+    // word held among the unkept, then judged as a name it says is taken
+    // here, was kept without it by no test.
+    #[tokio::test]
+    async fn an_unkept_word_whose_name_a_session_here_takes_meanwhile_is_kept_without_it() {
+        let skiff = Memory::default();
+        // Carried to tern while it still lives here, so the store holds
+        // tern's word of it back until it ends here.
+        skiff.start_here(
+            "lane01",
+            json!({"session": "lane01", "addresses": ["LANE01"]}),
+            true,
+        );
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "lane01", "to": "tern"})])
+            .expect("skiff's carry told");
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Presence {
+                    session: "lane01".to_owned(),
+                    body: json!({"session": "lane01", "addresses": ["QUEST1", "LANE01"]}),
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        // Held whole among the unkept, as no session here held its names.
+        said_holding("refused lane01 from tern").await;
+
+        // A hub here takes the quest's code while tern's word waits.
+        skiff.start_here(
+            "hub001",
+            json!({"session": "hub001", "addresses": ["QUEST1"]}),
+            true,
+        );
+        said_holding("and it is kept by its id without it").await;
+
+        skiff.start_here(
+            "lane01",
+            json!({"session": "lane01", "addresses": ["LANE01"]}),
+            false,
+        );
+        let on_tern = |store: &Memory, name: &str| {
+            store.presences().iter().any(|presence| {
+                presence.session == "lane01"
+                    && presence.elsewhere.as_deref() == Some("tern")
+                    && presence.body["addresses"]
+                        .as_array()
+                        .is_some_and(|names| names.iter().any(|said| said == name))
+            })
+        };
+        until(&skiff, |store| on_tern(store, "LANE01")).await;
+        assert!(
+            !on_tern(&skiff, "QUEST1"),
+            "kept without the name the hub here took"
+        );
+    }
+
     #[tokio::test]
     async fn a_worker_takes_no_name_a_session_living_elsewhere_answers_to_but_keeps_its_id() {
         let skiff = Memory::default();
