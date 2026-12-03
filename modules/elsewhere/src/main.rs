@@ -20,11 +20,26 @@
 //! a job is its caller's business, such as night-shift's turn; where is
 //! this one's.
 //!
-//! A job that can't go runs here, saying why: with no quest to carry it,
-//! outside a repository, past what a shared folder carries, or where
-//! mycelium doesn't run it far, as it refuses an agent's run on a machine
-//! that declares no way to fence one. Interrupted, `mycelium run` stops
-//! the far job too.
+//! A job that nothing is sent away for runs here, saying why: with no
+//! quest named to carry it, or where mycelium places it here or on a
+//! machine it may not send to, fits it nowhere or can't say. One placed
+//! on a machine it may send to goes there or is refused, saying why, and
+//! is never made here instead, whether it's outside a repository, past
+//! what a shared folder carries, or not run far by mycelium, as it
+//! refuses an agent's run on a machine that declares no way to fence one.
+//! Placement sent it away because this machine was the worse place for
+//! it, and whoever let it start on that word never gave it a turn here:
+//! from 30 November to 2 December 2026, 56 checks placed on another
+//! machine, which couldn't write them there, were made on the machine
+//! they were sent from, unasked. `--here` makes it here.
+//!
+//! `where` says where a kind is placed, whoever asks and under whatever
+//! quest: what lets a sent job start out of turn asks it from outside the
+//! job's shell, and itself counts none sent whose session names no quest.
+//! So of all that keeps a job from going, only a quest left unnamed is
+//! settled before placement; anything else a caller couldn't know of is
+//! refused once it's placed. Interrupted, `mycelium run` stops the far
+//! job too.
 
 mod commands;
 mod far;
@@ -169,14 +184,25 @@ fn place(settings: &Settings, kind: &Kind, stay: bool, send: bool) -> Place {
     }
 }
 
+/// The quest whose handover carries a job from here: this session's, as
+/// `PI_QUEST` names it, where that is a quest's id and nothing more.
+fn quest() -> Option<String> {
+    std::env::var("PI_QUEST")
+        .ok()
+        .filter(|quest| far::plain_quest(quest))
+}
+
+/// Whether this session names no quest at all: `PI_QUEST` unset or empty.
+/// One it names wrongly isn't this, since its caller still counts it sent.
+fn questless() -> bool {
+    std::env::var_os("PI_QUEST").is_none_or(|quest| quest.is_empty())
+}
+
 /// The machines it may send to that already hold some of this session's
 /// quest, as mycelium's ledger of it says: none with no quest, or where no
 /// ledger is read.
 fn holding(settings: &Settings) -> Vec<String> {
-    let quest = std::env::var("PI_QUEST")
-        .ok()
-        .filter(|quest| far::plain_quest(quest));
-    let (Some(quest), Some(ledgers)) = (quest, &settings.ledgers) else {
+    let (Some(quest), Some(ledgers)) = (quest(), &settings.ledgers) else {
         return Vec::new();
     };
     fs::read_to_string(ledgers.join(format!("{quest}.json"))).map_or_else(
@@ -360,6 +386,12 @@ fn run(context: &Context, settings: &Settings) -> Result<(), Failure> {
         ))
         .try_this("the kind's brings_back, or --here"));
     }
+    // With no quest named nothing carries it, and nothing let it start as
+    // sent, so mycelium isn't asked for a placement only to turn it down.
+    if !asked.here && !asked.there && questless() {
+        eprintln!("{} runs here: {NO_QUEST}", asked.kind);
+        return Err(here_now(&asked.command));
+    }
     let place = place(settings, kind, asked.here, asked.there);
     let Some(machine) = &place.machine else {
         if place.why != Why::Told {
@@ -374,17 +406,13 @@ fn run(context: &Context, settings: &Settings) -> Result<(), Failure> {
             code,
             format!("{} ended {code} on {machine}", asked.command[0]),
         )),
-        // Told to send it, it isn't made here instead.
-        Sent::Stayed(exit, why) if asked.there => Err(Failure::new(
+        // Placed there or told to send it, it isn't made here instead.
+        Sent::Unsent(exit, why) => Err(Failure::new(
             exit,
             format!("{} couldn't be sent to {machine}", asked.kind),
         )
         .because(why)
         .try_this("--here, to make it here")),
-        Sent::Stayed(_, why) => {
-            eprintln!("{} runs here: {why}", asked.kind);
-            Err(here_now(&asked.command))
-        }
     }
 }
 
@@ -394,34 +422,46 @@ fn here_now(command: &[String]) -> Failure {
     Failure::new(Exit::Failed, format!("can't start {}", command[0])).because(error.to_string())
 }
 
-/// How a job sent away ended: with its code there, or kept here, why, and
-/// how a job told to go ends for it: unavailable only when mycelium
-/// didn't carry it, since another try meets anything else again.
+/// How a job sent away ended: with its code there, or kept from going,
+/// why, and how it ends for it. Another try may pass where it ends
+/// unavailable, as mycelium didn't carry it, or not now, as room was
+/// short here or the far machine couldn't take its files; refused or
+/// configured wrongly, another try meets the same again.
 enum Sent {
     Ended(u8),
-    Stayed(Exit, String),
+    Unsent(Exit, String),
 }
 
+/// Why a job with no quest named goes nowhere.
+const NO_QUEST: &str = "no quest's handover is here to carry it";
+
 /// Sends the job to `machine` by the quest's handover and `mycelium run`,
-/// or says why it stays.
+/// or says why it didn't go.
 fn there(settings: &Settings, kind: &Kind, asked: &Asked, machine: &str) -> Result<Sent, Failure> {
-    let Some(quest) = std::env::var("PI_QUEST")
-        .ok()
-        .filter(|quest| far::plain_quest(quest))
-    else {
-        return Ok(Sent::Stayed(
-            Exit::Config,
-            "no quest's handover is here to carry it".to_owned(),
-        ));
+    let Some(quest) = quest() else {
+        let why = if questless() {
+            NO_QUEST
+        } else {
+            "PI_QUEST names no quest's id, so no handover is here to carry it"
+        };
+        return Ok(Sent::Unsent(Exit::Config, why.to_owned()));
     };
-    let folder = std::env::current_dir().map_err(|error| {
-        Failure::new(Exit::Failed, "can't tell which folder it's in").because(error.to_string())
-    })?;
+    // Not sent, rather than failed: 1 is the job's own failure, and one
+    // whose folder is gone never started.
+    let folder = match std::env::current_dir() {
+        Ok(folder) => folder,
+        Err(error) => {
+            return Ok(Sent::Unsent(
+                Exit::Refused,
+                format!("the folder it's in can't be told: {error}"),
+            ));
+        }
+    };
     let gathered = far::root(kind, &folder)
         .and_then(|root| far::gathered(&root, kind).map(|files| (root, files)));
     let (root, files) = match gathered {
         Ok(gathered) => gathered,
-        Err(why) => return Ok(Sent::Stayed(Exit::Refused, why)),
+        Err(why) => return Ok(Sent::Unsent(Exit::Refused, why)),
     };
     let within = folder
         .strip_prefix(&root)
@@ -435,7 +475,7 @@ fn there(settings: &Settings, kind: &Kind, asked: &Asked, machine: &str) -> Resu
             .map_or(0, |since| since.as_nanos())
     );
     let Some(scratches) = far::scratches() else {
-        return Ok(Sent::Stayed(
+        return Ok(Sent::Unsent(
             Exit::Config,
             "neither XDG_CACHE_HOME nor HOME is absolute, so no quest's handover is here"
                 .to_owned(),
@@ -498,15 +538,12 @@ fn send(
     let (quest, id) = (job.quest.as_str(), job.id.as_str());
     let paths = job.files.iter().map(String::as_str);
     // Held until the job ends here, so no other run takes it for spent.
-    let (_held, bytes) = far::spent::owned(&job.handover, &here())
-        .and_then(|held| far::left(&job.root, paths, &job.handover).map(|bytes| (held, bytes)))
-        .map_err(|error| {
-            Failure::new(
-                Exit::Failed,
-                "couldn't leave the job in the quest's handover",
-            )
-            .because(error.to_string())
-        })?;
+    let left = far::spent::owned(&job.handover, &here())
+        .and_then(|held| far::left(&job.root, paths, &job.handover).map(|bytes| (held, bytes)));
+    let (_held, bytes) = match left {
+        Ok(left) => left,
+        Err(error) => return Ok(unleft(&error)),
+    };
     // Shared to the machine and waited for where both ends' mycelium can;
     // otherwise shared, and the far line waits for the files to cross.
     let within = crosses_within(bytes).to_string();
@@ -517,7 +554,7 @@ fn send(
         ],
     ) || mycelium(settings, &["share", quest]);
     if !shared {
-        return Ok(Sent::Stayed(
+        return Ok(Sent::Unsent(
             Exit::Unavailable,
             format!("mycelium couldn't share {quest}"),
         ));
@@ -548,7 +585,7 @@ fn send(
     let mut child = match child {
         Ok(child) => child,
         Err(error) => {
-            return Ok(Sent::Stayed(
+            return Ok(Sent::Unsent(
                 Exit::Unavailable,
                 format!("{} didn't start: {error}", settings.mycelium),
             ));
@@ -564,7 +601,7 @@ fn send(
     let code = ended(status);
     if heard != far::Heard::Started {
         let (exit, why) = heard.unstarted();
-        return Ok(Sent::Stayed(
+        return Ok(Sent::Unsent(
             exit,
             format!("{machine} {why} before it started, ending {code}"),
         ));
@@ -597,6 +634,27 @@ fn send(
         Failure::new(missed.exit(), format!("what it made on {machine} {what}"))
             .because(missed.why().to_owned())
             .try_this("--here, to make it here"),
+    )
+}
+
+/// How a job that couldn't be left in the handover ends: not sent,
+/// rather than failed, since 1 is the job's own failure and this one
+/// never started. Not now for what another try may not meet: a disk here
+/// with no room or that writes nothing, as a landing takes one
+/// (`far::lasts`), or a file gone since its tree was gathered, which the
+/// next gathering leaves out. Refused for the rest, a file that can't be
+/// read or a handover that can't be made. A file that changed as it was
+/// read is refused among them, though a try may clear it, since it's
+/// told by no kind of its own from one that never can go in.
+fn unleft(error: &std::io::Error) -> Sent {
+    let exit = if far::lasts(error) && error.kind() != std::io::ErrorKind::NotFound {
+        Exit::Refused
+    } else {
+        Exit::TryAgain
+    };
+    Sent::Unsent(
+        exit,
+        format!("it couldn't be left in the quest's handover: {error}"),
     )
 }
 
@@ -636,7 +694,34 @@ fn ended(status: std::process::ExitStatus) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::crosses_within;
+    use super::{Sent, crosses_within, unleft};
+    use std::io::{Error, ErrorKind};
+    use terminal_kit::Exit;
+
+    #[test]
+    fn a_job_that_couldn_t_be_left_asks_for_another_try_only_where_one_may_pass() {
+        // Each as the archive makes it: the kind kept, the words its own.
+        for (kind, ends) in [
+            (ErrorKind::StorageFull, Exit::TryAgain),
+            (ErrorKind::QuotaExceeded, Exit::TryAgain),
+            (ErrorKind::ReadOnlyFilesystem, Exit::TryAgain),
+            (ErrorKind::NotFound, Exit::TryAgain),
+            (ErrorKind::PermissionDenied, Exit::Refused),
+            (ErrorKind::NotADirectory, Exit::Refused),
+            (ErrorKind::InvalidData, Exit::Refused),
+            (ErrorKind::Other, Exit::Refused),
+        ] {
+            let Sent::Unsent(exit, why) = unleft(&Error::new(kind, "a.tla can't go in")) else {
+                panic!("a job that couldn't be left for {kind:?} was taken as sent");
+            };
+            assert_eq!(exit, ends, "{kind:?} ended otherwise");
+            assert!(
+                why.contains("couldn't be left in the quest's handover")
+                    && why.contains("a.tla can't go in"),
+                "{kind:?} didn't say what kept it from being left: {why}"
+            );
+        }
+    }
 
     #[test]
     fn the_wait_for_files_to_cross_grows_with_their_size() {

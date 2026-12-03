@@ -36,10 +36,12 @@
   # setup, and brings back what the kind names as plain files within the
   # job's folder;
   # the far job's code is its own, and a bring-back that falls short says
-  # whether another try can help; a job placed here, with no quest or that
-  # mycelium doesn't run far stays, unless --there; a program its kind
-  # doesn't allow is refused before anything runs. The far line runs under
-  # dash, the strictest sh a far machine may have.
+  # whether another try can help; a job placed here, on a machine it may
+  # not send to or with no quest named stays, unless --there; one placed
+  # on a machine it may send to that can't be sent, or that mycelium
+  # doesn't run far, ends saying why and is never made here; a program its
+  # kind doesn't allow is refused before anything runs. The far line runs
+  # under dash, the strictest sh a far machine may have.
   elsewhere-goes-where-mycelium-places-it = pkgs.callPackage ./package.nix { };
 
   # The machines and kinds a machine repository declares reach elsewhere's
