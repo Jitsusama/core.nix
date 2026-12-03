@@ -437,7 +437,7 @@ impl Store for Memory {
     }
 
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool> {
-        super::folders::safe(id)?;
+        safe(id)?;
         let mut held = self.held();
         if held.messages.contains_key(id) {
             return Ok(false);
