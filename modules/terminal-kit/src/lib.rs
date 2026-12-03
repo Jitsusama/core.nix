@@ -336,7 +336,7 @@ fn bare_group(
         .take_while(|arg| *arg != "--")
         .filter(|arg| arg.starts_with('-') && arg.len() > 1)
         .map(|arg| arg.split('=').next().unwrap_or(arg))
-        .find(|flag| !matches!(*flag, "-v" | "--verbose") && !tree::knows_flag(help, flag));
+        .find(|flag| !tree::is_verbose(flag) && !tree::knows_flag(help, flag));
     let refused = |what: String| Failure::new(Exit::Usage, what);
     // The nearest option is the command's own word, so it's offered even
     // where the one typed can't be said.

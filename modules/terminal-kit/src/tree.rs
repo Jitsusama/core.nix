@@ -434,8 +434,18 @@ fn typed_path(root: &Help, typed: &[String]) -> String {
 fn follows_unknown<'a>(root: &Help, args: &'a [String], at: usize) -> Option<&'a String> {
     let before = at.checked_sub(1).and_then(|before| args.get(before));
     before.filter(|flag| {
-        flag.len() > 1 && flag.starts_with('-') && !flag.contains('=') && !knows_flag(root, flag)
+        flag.len() > 1
+            && flag.starts_with('-')
+            && !flag.contains('=')
+            && !is_verbose(flag)
+            && !knows_flag(root, flag)
     })
+}
+
+/// Whether a flag asks for a failure's causes, which every command takes
+/// though no level lists it, and which takes no value.
+pub(crate) fn is_verbose(flag: &str) -> bool {
+    matches!(flag, "-v" | "--verbose")
 }
 
 /// What refuses a stray word, which no subcommand of its level answers to
@@ -1269,6 +1279,13 @@ mod tests {
             Ok(words("solum machine --frob=1 list")),
             "a cut after a flag holding its own value wasn't read"
         );
+        for verbose in ["-v", "--verbose"] {
+            assert_eq!(
+                read(&help, &format!("{verbose} so ma li")),
+                Ok(words(&format!("{verbose} solum machine list"))),
+                "{verbose}, which every command takes, kept the cut after it unread"
+            );
+        }
     }
 
     #[test]
