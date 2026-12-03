@@ -113,7 +113,7 @@ function look(session) {
     const { presence } = session;
     const one = Object.assign(pointed, {
         v: 1,
-        id: `want:${address}:${String(wants.id ?? wants.since ?? "")}`,
+        id: `want:${address}:${asks}`,
         state: "waiting",
         happened: told[0] ?? "",
         matters: told.slice(1).join(" "),

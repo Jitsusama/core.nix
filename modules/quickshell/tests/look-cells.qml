@@ -336,8 +336,9 @@ QtObject {
             ["Probe 7 Look", "https://example.com/probe-7", "page", "waiting", "F8BA0979",
                 "F8BA0979"]);
         expect("its answer names the want it was read from, as the agents daemon keys one",
-            [seen.want.asks, LookWants.look(raised("2026-11-08T13:00:00Z")).want.asks],
-            ["approval@2026-11-08T13:00:00.000Z", "approval@2026-11-08T13:00:00.000Z"]);
+            [seen.want.asks, LookWants.look(raised("2026-11-08T13:00:00Z")).want.asks, seen.id],
+            ["approval@2026-11-08T13:00:00.000Z", "approval@2026-11-08T13:00:00.000Z",
+                "want:F8BA0979:approval@2026-11-08T13:00:00.000Z"]);
         expect("what happened and why it matters, never what it opens",
             [seen.happened, seen.matters, seen.why.includes("Open:")],
             ["A cloud session put this look on your list.", "It proves looks reach you.", false]);

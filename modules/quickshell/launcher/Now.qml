@@ -1509,13 +1509,6 @@ Provider {
                 + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
             return;
         }
-        // A row held still on screen (Steady.js) can offer a look's choices after its session
-        // took it back or lowered its want, so a look is answered only while it's listed.
-        if (!looks.waiting.concat(looks.reading).some(each => each.id === one.id)) {
-            console.info(`Now: look ${Presented.quoted(one.id)} was taken back, so it wasn't`
-                + ` answered`);
-            return;
-        }
         // A want answered once is done with, as its session lowers it, though To Read keeps
         // one asking nothing back until it does; one refused or unsent may be answered again.
         if (one.want !== undefined && lookAnswers[one.id] !== undefined
@@ -1535,6 +1528,14 @@ Provider {
                 + ` quest ${Presented.quoted(one.quest ?? null)}`);
             lookAnswers = Object.assign({}, lookAnswers, { [one.id]: { label: choice.label,
                 at: at, sent: sent, failed: "nobody" } });
+            return;
+        }
+        // A row held still on screen (Steady.js) can offer a look's choices after its session
+        // took it back or lowered its want, so a look with someone to tell is answered only
+        // while For You still lists it.
+        if (!looks.waiting.concat(looks.reading).some(each => each.id === one.id)) {
+            console.info(`Now: look ${Presented.quoted(one.id)} was taken back, so it wasn't`
+                + ` answered`);
             return;
         }
         lookAnswers = Object.assign({}, lookAnswers,
@@ -1574,12 +1575,13 @@ Provider {
             Sessions.steer(told.address, told.steer, heard);
     }
 
-    // The answer to a look a session raised as its want (LookWants.js), given as Needs You
-    // gives one, through the agents daemon, which steers it to the session by its address. It
-    // names the want the look was read from (`told.asks`), never the one asked now, so the
-    // daemon refuses it once the session asks something else, a gate's yes among them;
-    // `heard(put, answer, reached)` hears it as a steer's is, one gone unheard as dropped, one
-    // refused with the daemon's why.
+    // The answer to a look a session raised as its want (LookWants.js), given as For You's
+    // choices answer a want, through Agents' answerKept: it refuses a walk and a second answer
+    // to one want, whichever row gives it, keeps it so the session's Talk shows it went, and
+    // the agents daemon steers it by the session's address. It names the want the look was
+    // read from (`told.asks`), never the one asked now, so the daemon refuses it once the
+    // session asks something else, a gate's yes among them; `heard(put, answer, reached)`
+    // hears it as a steer's is, one gone unheard as dropped, one refused with its why.
     function wantAnswered(told, choice, heard) {
         const agents = provider.source("agents");
         if (!agents) {
@@ -1587,7 +1589,8 @@ Provider {
             return;
         }
         const fields = { want: told.asks, value: choice.value };
-        agents.answerWant(told.address, fields, (put, why, unheard) => heard(put,
+        const chose = { label: choice.label, typed: choice.label, answers: { want: told.asks } };
+        agents.answerKept(told.address, fields, chose, (put, why, unheard) => heard(put,
             put || unheard ? null : { error: { message: String(why ?? "") } }, true));
     }
 
@@ -1737,9 +1740,14 @@ Provider {
             stays: true,
             run: () => provider.answerLook(one, choice)
         });
+        // One raised as a want may answer it as it opens (openLook), so it runs while a walk
+        // that pressed it still holds (`now`), where answerLook refuses an answer from outside;
+        // the rest wait for the launcher to be gone.
+        const wanted = one.want !== undefined;
         const returns = {
             verb: Words.verb(opens),
-            later: true,
+            later: !wanted,
+            now: wanted,
             run: () => provider.openLook(one)
         };
         // A choice's drawer says what follows it, where the look says, so
@@ -1765,7 +1773,8 @@ Provider {
             name: provider.lookOpenName(one),
             glyph: Words.glyph(opens),
             hue: "action",
-            later: true,
+            later: !wanted,
+            now: wanted,
             run: () => provider.openLook(one)
         // One raised as a want has no file to clear: it goes as its session lowers it.
         })], provider.cellActs(one), waits && one.want === undefined ? [thing(Object.assign({
