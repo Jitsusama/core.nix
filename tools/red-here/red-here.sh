@@ -37,7 +37,8 @@
 #
 # Replacing a binary's main whole, in src/main.rs or src/bin, is left
 # out: no unit test calls the whole program, so it's missed every time
-# and says nothing. A mutant inside main's body, and a library function
+# and says nothing. A binary its Cargo.toml places elsewhere has its
+# main tried, and named as missed. A mutant inside main's body, and a library function
 # named main, are still tried. A crate's lines are tried against
 # its own tests alone, so a line in a shared crate that only a crate
 # using it tests is named as missed. cargo-mutants mutates no test, so a
