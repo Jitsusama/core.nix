@@ -456,12 +456,7 @@ pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
         .open(state.join(".realm.lock"))?;
     settling.lock()?;
     let marker = state.join("realm");
-    let held = match fs::read_to_string(&marker) {
-        Ok(held) => held.trim().to_owned(),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(error),
-    };
-    match held.as_str() {
+    match held_realm(&marker)?.as_str() {
         "" => {
             let staged = state.join(".realm.staged");
             let written = fs::File::create(&staged).and_then(|mut file| {
@@ -478,14 +473,40 @@ pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
             let _ = fs::File::open(state).and_then(|folder| folder.sync_all());
             Ok(())
         }
-        held if held == realm => Ok(()),
-        held => Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            format!(
-                "this machine belongs to the {held} realm, so it can't join {realm}; {} says so",
-                marker.display()
-            ),
-        )),
+        _ => joined_realm(state, realm),
+    }
+}
+
+/// Checks that this machine belongs to `realm` as its node's start settled
+/// it, settling nothing. A link is let in under a key that pins a realm, so
+/// where no realm is settled yet, an empty record included, it is refused
+/// until the node starts rather than naming the machine's realm itself.
+pub fn joined_realm(state: &Path, realm: &str) -> io::Result<()> {
+    let marker = state.join("realm");
+    let held = held_realm(&marker)?;
+    if held == realm {
+        return Ok(());
+    }
+    let stands = if held.is_empty() {
+        "has settled no realm yet".to_owned()
+    } else {
+        format!("belongs to the {held} realm")
+    };
+    Err(io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        format!(
+            "this machine {stands}, so it can't join {realm}; {} says so",
+            marker.display()
+        ),
+    ))
+}
+
+/// The realm `marker` records, empty where it names none.
+fn held_realm(marker: &Path) -> io::Result<String> {
+    match fs::read_to_string(marker) {
+        Ok(held) => Ok(held.trim().to_owned()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(error),
     }
 }
 
@@ -745,5 +766,25 @@ mod tests {
             settle_realm(dir.path(), "personal").is_err(),
             "once written, a second realm is refused"
         );
+    }
+
+    #[test]
+    fn a_link_joins_only_the_realm_its_node_settled() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let record = dir.path().join("realm");
+        let refused = |realm| joined_realm(dir.path(), realm).is_err();
+        assert!(refused("work"), "with no record, none is settled");
+        fs::write(&record, "").expect("a cut write left the record empty");
+        assert!(
+            refused("personal"),
+            "a link of another realm settles no empty one"
+        );
+        assert!(
+            fs::read(&record).expect("it reads").is_empty(),
+            "which stays empty"
+        );
+        settle_realm(dir.path(), "work").expect("the node's start settles it");
+        assert!(!refused("work"), "a link of the settled realm joins");
+        assert!(refused("personal"), "and another realm's is refused");
     }
 }

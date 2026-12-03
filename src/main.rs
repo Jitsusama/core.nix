@@ -3300,7 +3300,9 @@ fn bound_where_it_serves(socket: &Path, former: Option<&Path>) -> io::Result<nod
 fn run_link(here: Here, realm: String, socket: PathBuf, far: Option<String>) -> io::Result<()> {
     let held = place::held(&realm);
     let steers = here.steer.clone().unwrap_or_else(place::steer);
-    let (store, membership, shares) = open(here, realm)?;
+    // A link is let in under a key that pins its realm, so it joins only
+    // the realm this machine's node settled and never settles one itself.
+    let (store, membership, shares) = open_as(here, realm, place::joined_realm)?;
     let starting = link::starts::Starting {
         node: socket,
         held,
@@ -3426,9 +3428,21 @@ fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
     }
 }
 
+/// Opens the realm's store for a command of this machine's own, settling
+/// its realm first where none is settled yet.
 fn open(here: Here, realm: String) -> io::Result<(Folders, Realm, Places)> {
+    open_as(here, realm, place::settle_realm)
+}
+
+/// Opens the realm's store once `joins` lets `realm` in: settling it, or
+/// only checking it against what is settled.
+fn open_as(
+    here: Here,
+    realm: String,
+    joins: fn(&Path, &str) -> io::Result<()>,
+) -> io::Result<(Folders, Realm, Places)> {
     let state = here.state.unwrap_or_else(place::state);
-    place::settle_realm(&state, &realm)?;
+    joins(&state, &realm)?;
     let store = Folders::open(
         &here.mesh.unwrap_or_else(place::mesh),
         &state.join("claims"),
