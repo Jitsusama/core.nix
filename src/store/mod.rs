@@ -506,7 +506,7 @@ pub fn stopped_unheld(
         }
         Ok(None) => StopSaid::Held,
         Err(error) => {
-            eprintln!("couldn't claim {machine} to say it is stopped: {error}");
+            said!("couldn't claim {machine} to say it is stopped: {error}");
             StopSaid::Unkept
         }
     }
@@ -524,7 +524,7 @@ pub fn stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str)
         Ok(Some(claim)) => Some(claim),
         Ok(None) => return StopSaid::Held,
         Err(error) => {
-            eprintln!("couldn't claim {machine} while saying it is stopped: {error}");
+            said!("couldn't claim {machine} while saying it is stopped: {error}");
             None
         }
     };
@@ -564,7 +564,7 @@ fn put_stopped(store: &impl Store, machine: &str, at: jiff::Timestamp, by: &str)
     match store.put_machine(&said) {
         Ok(()) => StopSaid::Reads(said.state),
         Err(error) => {
-            eprintln!("couldn't say {machine} is stopped: {error}");
+            said!("couldn't say {machine} is stopped: {error}");
             StopSaid::Unkept
         }
     }
@@ -581,9 +581,7 @@ pub fn no_longer_stopped(store: &impl Store, machine: &str) {
         Ok(Some(claim)) => claim,
         Ok(None) => return,
         Err(error) => {
-            eprintln!(
-                "couldn't claim {machine} to say it is no longer known to be stopped: {error}"
-            );
+            said!("couldn't claim {machine} to say it is no longer known to be stopped: {error}");
             return;
         }
     };
@@ -597,7 +595,7 @@ pub fn no_longer_stopped(store: &impl Store, machine: &str) {
     said.state = Readiness::Unreachable;
     said.stopped = None;
     if let Err(error) = store.put_machine(&said) {
-        eprintln!("couldn't say {machine} is no longer known to be stopped: {error}");
+        said!("couldn't say {machine} is no longer known to be stopped: {error}");
     }
 }
 
