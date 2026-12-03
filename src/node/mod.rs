@@ -29850,6 +29850,7 @@ esac
         let beyond = dir.join("beyond");
         fs::create_dir_all(&outside).expect("made");
         fs::create_dir_all(&beyond).expect("made");
+        fs::create_dir_all(scratch).expect("made");
         std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED")).expect("linked");
         let linked_tmp = scratch.join("QEST-20261201-LNKTMP");
         fs::create_dir_all(&linked_tmp).expect("made");
@@ -29955,6 +29956,12 @@ esac
                 kept[at]
             );
         }
+        assert_eq!(
+            said(&kept[2], "quest"),
+            None,
+            "a path in pi's record runs for no quest: {}",
+            kept[2]
+        );
         drop(stop);
         node.await
             .expect("the node runs to its end")
@@ -30051,6 +30058,58 @@ esac
             said(&kept[5], "untemporary").is_some_and(|why| why.contains("LNKTMP")),
             "a refused folder keeps why: {}",
             kept[5]
+        );
+        drop(stop);
+        node.await
+            .expect("the node runs to its end")
+            .expect("it stops cleanly");
+    }
+
+    #[tokio::test]
+    async fn a_relayed_run_keeps_no_quest_that_counts_for_none_here() {
+        let Scratched {
+            dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        } = scratched();
+        asks_as_person(&socket);
+        links_out(dir.path(), &scratch);
+        let strict = Some(By::Agent(crate::declared::Kind::Strict));
+        // A quest its node said counts here only where it is shared with
+        // that machine, so one that isn't, or names no quest, is none it
+        // runs for; one shared whose folder alone is refused still is.
+        let quests = [
+            "../escaped",
+            "QEST-20261201-UNSHRD",
+            "QEST-20261201-NEVERS",
+            "QEST-20261201-LNKTMP",
+        ];
+        for quest in quests {
+            let mut far = run_of("skiff", "true");
+            far.from = Some("tern".to_owned());
+            far.by = strict;
+            far.quest = Some(quest.to_owned());
+            let ran = run_through(socket.clone(), far)
+                .await
+                .expect("it runs, told no scratch");
+            assert_eq!(ran.ended, Some(Ran::Exited(0)), "{quest:?} still runs");
+        }
+        let kept = kept_runs(&socket);
+        let records: Vec<_> = kept
+            .iter()
+            .map(|line| (said(line, "quest"), said(line, "untemporary").is_some()))
+            .collect();
+        assert_eq!(
+            records,
+            [
+                (None, true),
+                (None, true),
+                (None, true),
+                (Some("QEST-20261201-LNKTMP".to_owned()), true),
+            ],
+            "each refused quest is kept as none, with why: {kept:?}"
         );
         drop(stop);
         node.await
