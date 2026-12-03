@@ -212,6 +212,27 @@ function opensKept(shared) {
 // shut launcher never makes them again: Super+V's would show a copy,
 // Super+O's or For You's a waiting ask. Nothing marks which kept rows
 // are private, so every such place opens whole.
+// Why a chord into a place can't draw it as kept, and so opens it whole,
+// or "" where it can: none kept yet, home not held, the card still
+// parting, or the window under it not the one it was kept over. Three of
+// Joel's chords into Agents opened whole in 148 to 160 ms, against 13 to
+// 35 for one drawn as kept, and nothing said which (2026-12-02, 18:50).
+function keptRefused(place) {
+    if (!place.kept) {
+        return "none was kept";
+    }
+    if (!place.homeHeld) {
+        return "home wasn't held";
+    }
+    if (place.parting !== "") {
+        return `the card was still ${place.parting}`;
+    }
+    if (place.under !== place.underNow) {
+        return "the window under it wasn't the one it was kept over";
+    }
+    return "";
+}
+
 function keptPlaceListed(place) {
     if (place.listed === true) {
         return "source";

@@ -4307,12 +4307,18 @@ Scope {
         listedLately = RowsKept.lately(listedLately, matches,
             Object.values(placesKept).map(kept => kept.matches).concat([homeKept]));
         rowsMade += 1;
+        const landing = KeyTimes.now();
         landed();
+        // Each part said apart in a kept opening's rows (openSplit).
+        openSplit("rows' landing", landing);
         const weighing = KeyTimes.now();
         noteKeys();
         keysWeighing = KeyTimes.now() - weighing;
+        openSplit("rows' keys weighed", weighing);
+        const noting = KeyTimes.now();
         noteFigures();
         noteDigits();
+        openSplit("rows' figures", noting);
     }
     onAskingChanged: noteKeys()
     Connections {
@@ -11589,8 +11595,12 @@ Scope {
     // than drawn as kept.
     function intoKept(name, listedNow) {
         const kept = placesKept[name];
-        if (!kept || !homeHeld || parting !== "" || kept.under !== keptUnder(name))
+        const refused = Wanted.keptRefused({ kept: !!kept, homeHeld, parting,
+            under: kept?.under, underNow: keptUnder(name) });
+        if (refused !== "") {
+            console.info(`launcher: ${name} opened whole, as ${refused}`);
             return false;
+        }
         const source = collections.find(one => one.settings.name === name) ?? null;
         // One Super+N is led to is listed as it stands however it's asked
         // for, since what it holds comes and goes, and one kept as the
@@ -12342,6 +12352,7 @@ Scope {
             openAskedClocks = feltClocks();
             openWorkedClocks = null;
             openSettled = -1;
+            openSettling = null;
             openBegun = -1;
             forgetFirstFrame();
             openKept = false;
@@ -12380,6 +12391,34 @@ Scope {
         const now = KeyTimes.now();
         openLaps.parts[name] = (openLaps.parts[name] ?? 0) + now - openLaps.at;
         openLaps.at = now;
+    }
+    // A part of the lap under way said apart, from `began` to now, and
+    // taken out of that lap, so a lap made of several parts names them
+    // without its own name having to say where it stopped. Openings into
+    // a kept place spent 64 to 94 ms in "kept card's rows", one line
+    // setting off the rows' handler and the list's keeping, and nothing
+    // said which (Joel's journal, 2026-12-02).
+    function openSplit(name, began) {
+        if (openAsked < 0 || openLaps.at < 0)
+            return;
+        const took = KeyTimes.now() - began;
+        openLaps.parts[name] = (openLaps.parts[name] ?? 0) + took;
+        openLaps.at += took;
+    }
+    // The named work run between the opening's own work and its ask being
+    // done, as `{ name: ms }` from when that work was done, or null outside
+    // it: a chord opening a place whole steps into it there, and three
+    // such openings spent 109 to 128 ms settling for 13 to 17 working,
+    // with nothing saying in what (Joel's journal, 2026-12-02, 18:50).
+    property var openSettling: null
+    property real openSettlingFrom: -1
+    function settlingSpan(name, from) {
+        if (openSettling === null || openAsked < 0 || openSettled >= 0)
+            return;
+        const now = KeyTimes.now();
+        const took = now - Math.max(from, openSettlingFrom);
+        if (took > 0)
+            openSettling[name] = (openSettling[name] ?? 0) + took;
     }
     // When the ask that opened it was done, every binding the opening
     // changed made again with it, and when the frame that draws it began:
@@ -14007,6 +14046,8 @@ Scope {
     function openWorkDone() {
         openWorkedClocks = feltClocks();
         openWorked = KeyTimes.now() - openAsked;
+        openSettling = {};
+        openSettlingFrom = KeyTimes.now();
     }
     // Told when its frame was heard swapped (`swappedAt`), or timed as
     // it's called where it wasn't waiting on a frame.
@@ -14036,6 +14077,9 @@ Scope {
         const heard = Math.round(chordHeardAfter);
         chordAt = -1;
         const parts = partsSaid(openParts);
+        // What its settling spent, by name, where any of it was named.
+        const settlingSaid = Pacing.settlingParts(openSettling);
+        openSettling = null;
         const settled = openSettled < 0 ? asked + openWorked : openSettled;
         const begun = openBegun < 0 ? drawn : openBegun;
         // A whole opening's first frame is the one it's told of here, as
@@ -14088,7 +14132,8 @@ Scope {
         if (kept)
             fillSaidLate();
         console.info(`launcher: opening took ${took} ms to its frame, ${worked} ms working`
-            + ` (${parts}), then ${after.settling} settling, ${after.waiting} waiting for a`
+            + ` (${parts}), then ${after.settling} settling${settlingSaid}, ${after.waiting}`
+            + ` waiting for a`
             + ` frame and ${after.drawing} drawing it${Thread.drawingApart(split)}, ${rows} rows`
             + ` made (${most})`
             + (kept ? `, drawn from what was kept, at its size after ${openFramesWaited} frames`
@@ -14558,6 +14603,7 @@ Scope {
     // collecting took of it.
     property real feltCollectedFrom: 0
     function feltSpan(name, from) {
+        settlingSpan(name, from);
         if (!spansHeard)
             return;
         const span = { name, from, to: KeyTimes.now() };
@@ -16364,8 +16410,10 @@ Scope {
                             // and the new ones reach as far as what's left
                             // and what's added.
                             function keep(rows) {
+                                const keying = KeyTimes.now();
                                 const keys = RowsKept.said(root.listedLately, rows, "keys",
                                     () => rows.map(row => root.pairedId(row)));
+                                root.openSplit("rows' ids", keying);
                                 // More rows moving than the card shows are
                                 // listed afresh, which reads each row in view
                                 // once, where each move read them again.
@@ -16468,6 +16516,9 @@ Scope {
                                     list.forceLayout();
                                 } finally {
                                     list.laidBy = null;
+                                    // As a kept opening's rows say it
+                                    // (openSplit): built or taken back.
+                                    root.openSplit("rows' laying", asideFrom);
                                 }
                                 const { from, whole, split } = placed;
                                 // One reading of the clock, said whole and fine.

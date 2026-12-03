@@ -382,6 +382,15 @@ function openingParts(parts) {
     return said.map(part => `${part.name} ${part.ms}`).join(", ");
 }
 
+// What an opening's settling went on, as its line says it after the
+// settling's time: the named parts in brackets, slowest first, or nothing
+// where none was named over a millisecond, so an opening whose settling
+// ran no named work reads as it always has.
+function settlingParts(parts) {
+    const named = Object.values(parts ?? {}).some(ms => Math.round(ms) >= 1);
+    return named ? ` (${openingParts(parts)})` : "";
+}
+
 // When an opening became usable, from a timer ticking every `every` ms
 // after its first frame: the start of the first `calmFor` ms in which no
 // tick came more than `within` ms late, so the shell's thread was free to

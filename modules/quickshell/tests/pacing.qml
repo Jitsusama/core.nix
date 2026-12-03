@@ -185,6 +185,14 @@ QtObject {
             Pacing.openingParts({ verbs: 2, foot: 2 }), "foot 2, verbs 2");
         check(failures, "an opening with none says so", Pacing.openingParts({ before: 0 }),
             "none over a millisecond");
+        // Its settling says what it spent on, after its time, slowest
+        // first, and nothing where nothing was named (2026-12-02, 18:50).
+        check(failures, "a settling says its named parts",
+            Pacing.settlingParts({ "the place opening": 20.4, searching: 96 }),
+            " (searching 96, the place opening 20)");
+        check(failures, "a settling with nothing named says nothing more",
+            Pacing.settlingParts({ searching: 0.3 }), "");
+        check(failures, "a settling unheard says nothing more", Pacing.settlingParts(null), "");
 
         // Each opening walked every thing's verbs to weigh the foot's room.
         let weighings = 0;
@@ -889,6 +897,19 @@ QtObject {
         // see the screen, as they predate any share and a shut launcher never
         // makes them again: Super+V's would show a copy, Super+O's a waiting
         // ask. A place listed as it stands as it opens draws either way.
+        // A chord into a place that can't draw it as kept says why.
+        const keepable = { kept: true, homeHeld: true, parting: "", under: "kitty",
+            underNow: "kitty" };
+        const refusing = change => Wanted.keptRefused(Object.assign({}, keepable, change));
+        check(failures, "a place kept over the same window opens as kept", refusing({}), "");
+        check(failures, "a place never kept says so", refusing({ kept: false }),
+            "none was kept");
+        check(failures, "home unheld says so", refusing({ homeHeld: false }),
+            "home wasn't held");
+        check(failures, "a card still parting says how", refusing({ parting: "copied" }),
+            "the card was still copied");
+        check(failures, "another window under it says so", refusing({ underNow: "firefox" }),
+            "the window under it wasn't the one it was kept over");
         const chord = { listed: false, asNow: false, named: false, led: false };
         const under = shared => Object.assign({}, chord, { shared: shared });
         check(failures, "Super+V with nothing sharing draws the copies kept",
