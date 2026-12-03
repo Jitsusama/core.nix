@@ -570,34 +570,61 @@ fn carries_whole(
 }
 
 /// The temporary folder an agent's run of `quest` is told, asked here
-/// or `from` another machine: its `tmp` in the quests' `scratch`.
-/// Refused for a quest no folder may be named by, one asked from a
-/// machine it isn't shared with as [`spares`] shares a tree, or where
-/// this machine keeps no scratch.
+/// or `from` another machine: its `tmp` in the quests' `scratch`, or
+/// why it is told none. Refused as [`Untold::Quest`] for a quest that
+/// doesn't count here ([`counts_here`]), and as [`Untold::Folder`]
+/// where this machine keeps no scratch or its folder can't be had.
 fn temporary_for(
     scratch: Option<&Path>,
     shares: Option<&Places>,
     from: Option<&str>,
     quest: &str,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, Untold> {
+    counts_here(shares, from, quest).map_err(Untold::Quest)?;
+    let scratch = scratch.ok_or_else(|| format!("this machine keeps no scratch for {quest}"));
+    scratch
+        .and_then(|scratch| temporary_of(scratch, quest))
+        .map_err(Untold::Folder)
+}
+
+/// Why an agent's run is told no scratch of its quest.
+enum Untold {
+    /// The quest doesn't count here, so the run runs for none.
+    Quest(String),
+    /// The quest counts, but its folder can't be had.
+    Folder(String),
+}
+
+/// Whether `quest` counts here for a run asked here or `from` another
+/// machine, or why not: one no folder may be named by is no quest, and
+/// one asked from a machine it isn't shared with, as [`spares`] shares
+/// a tree, isn't this machine's to run for.
+fn counts_here(shares: Option<&Places>, from: Option<&str>, quest: &str) -> Result<(), String> {
     if !plain_quest(quest) {
         return Err(format!("{quest:?} names no quest's scratch"));
     }
     // A quest another node says is taken only where it is shared with
     // that machine, not aside and not only as one above another, so a
     // far machine writes in no scratch of a quest it doesn't share.
+    // One whose ledger can't be read can't be shown shared, so it is
+    // refused too, said as such.
     if let Some(far) = from {
-        let takes_part = shares
-            .and_then(|places| places.ledgers().read(quest).ok())
-            .is_some_and(|ledger| {
-                !ledger.aside && !ledger.above && ledger.theirs.contains_key(far)
-            });
-        if !takes_part {
-            return Err(format!("{quest} isn't shared with {far:?}"));
+        let unshared = || format!("{quest} isn't shared with {far:?}");
+        let ledger = match shares.map(|places| places.ledgers().read(quest)) {
+            Some(Ok(ledger)) => ledger,
+            None => return Err(unshared()),
+            Some(Err(error)) if error.kind() == io::ErrorKind::NotFound => {
+                return Err(unshared());
+            }
+            Some(Err(error)) => {
+                return Err(format!("{quest}'s ledger couldn't be read: {error}"));
+            }
+        };
+        if ledger.aside || ledger.above || !ledger.theirs.contains_key(far) {
+            return Err(unshared());
         }
     }
-    let scratch = scratch.ok_or_else(|| format!("this machine keeps no scratch for {quest}"))?;
-    temporary_of(scratch, quest)
+    Ok(())
 }
 
 /// The temporary folder of `quest` in the quests' `scratch`, its `tmp`,
@@ -8146,37 +8173,60 @@ impl<S: Store> Shared<S> {
     /// its record `started`. An agent's is its quest's scratch, as a
     /// session of that quest is told, which is how pi-fence knows the one
     /// scratch it may write; a person's keeps the node's own, as does an
-    /// agent's refused one, said once.
+    /// agent's refused one, said once. A run whose quest doesn't count
+    /// here runs for none, whoever asked it, so its record keeps no quest;
+    /// one whose check couldn't finish is taken as refused.
     async fn temporary(
         &self,
         by: By,
         asked: &Run,
         started: &mut serde_json::Value,
     ) -> Option<PathBuf> {
-        let (By::Agent(_), Some(quest)) = (by, asked.quest.clone()) else {
-            return None;
-        };
+        let quest = asked.quest.clone()?;
+        let agent = matches!(by, By::Agent(_));
         let (scratch, shares, far) = (
             self.scratch.clone(),
             self.shares.clone(),
             asked.from.clone(),
         );
+        let checked = quest.clone();
         let told = tokio::task::spawn_blocking(move || {
-            temporary_for(
-                scratch.as_deref(),
-                shares.as_deref(),
-                far.as_deref(),
-                &quest,
-            )
+            if agent {
+                temporary_for(
+                    scratch.as_deref(),
+                    shares.as_deref(),
+                    far.as_deref(),
+                    &checked,
+                )
+                .map(Some)
+            } else {
+                counts_here(shares.as_deref(), far.as_deref(), &checked)
+                    .map(|()| None)
+                    .map_err(Untold::Quest)
+            }
         })
         .await
-        .unwrap_or_else(|error| Err(format!("its scratch couldn't be told: {error}")));
+        .unwrap_or_else(|error| {
+            Err(Untold::Quest(format!(
+                "{quest} couldn't be checked: {error}"
+            )))
+        });
         match told {
-            Ok(temporary) => {
+            Ok(Some(temporary)) => {
                 started["temporary"] = serde_json::json!(temporary);
                 Some(temporary)
             }
-            Err(why) => {
+            Ok(None) => None,
+            Err(Untold::Quest(why)) => {
+                if let Some(kept) = started.as_object_mut() {
+                    kept.remove("quest");
+                }
+                if agent {
+                    self.untemporary(started, why);
+                }
+                None
+            }
+            Err(Untold::Folder(why)) => {
                 self.untemporary(started, why);
                 None
             }
@@ -29850,6 +29900,7 @@ esac
         let beyond = dir.join("beyond");
         fs::create_dir_all(&outside).expect("made");
         fs::create_dir_all(&beyond).expect("made");
+        fs::create_dir_all(scratch).expect("made");
         std::os::unix::fs::symlink(&outside, scratch.join("QEST-20261201-LINKED")).expect("linked");
         let linked_tmp = scratch.join("QEST-20261201-LNKTMP");
         fs::create_dir_all(&linked_tmp).expect("made");
@@ -29955,6 +30006,12 @@ esac
                 kept[at]
             );
         }
+        assert_eq!(
+            said(&kept[2], "quest"),
+            None,
+            "a path in pi's record runs for no quest: {}",
+            kept[2]
+        );
         drop(stop);
         node.await
             .expect("the node runs to its end")
@@ -30051,6 +30108,76 @@ esac
             said(&kept[5], "untemporary").is_some_and(|why| why.contains("LNKTMP")),
             "a refused folder keeps why: {}",
             kept[5]
+        );
+        drop(stop);
+        node.await
+            .expect("the node runs to its end")
+            .expect("it stops cleanly");
+    }
+
+    #[tokio::test]
+    async fn a_relayed_run_keeps_no_quest_that_counts_for_none_here() {
+        let Scratched {
+            dir,
+            socket,
+            scratch,
+            stop,
+            node,
+        } = scratched();
+        asks_as_person(&socket);
+        links_out(dir.path(), &scratch);
+        // Shared with tern only aside, or only as one above another.
+        let ledgers = dir.path().join("places").join("state").join("shared");
+        for (quest, how) in [
+            ("QEST-20261201-ASIDES", "aside"),
+            ("QEST-20261201-ABOVES", "above"),
+        ] {
+            let ledger = json!({"files": {}, "theirs": {"tern": {}}, how: true});
+            fs::write(ledgers.join(format!("{quest}.json")), ledger.to_string()).expect("written");
+        }
+        let strict = Some(By::Agent(crate::declared::Kind::Strict));
+        // A quest its node said counts here only where it is shared with
+        // that machine, so one that isn't, or names no quest, is none it
+        // runs for; one shared whose folder alone is refused still is.
+        // The person's run is told no folder, so it keeps no why.
+        let quests = [
+            ("../escaped", strict),
+            ("QEST-20261201-UNSHRD", strict),
+            ("QEST-20261201-NEVERS", strict),
+            ("QEST-20261201-ASIDES", strict),
+            ("QEST-20261201-ABOVES", strict),
+            ("QEST-20261201-LNKTMP", strict),
+            ("../escaped", None),
+            ("QEST-20261201-UNSHRD", None),
+        ];
+        for (quest, by) in quests {
+            let mut far = run_of("skiff", "true");
+            far.from = Some("tern".to_owned());
+            far.by = by;
+            far.quest = Some(quest.to_owned());
+            let ran = run_through(socket.clone(), far)
+                .await
+                .expect("it runs, told no scratch");
+            assert_eq!(ran.ended, Some(Ran::Exited(0)), "{quest:?} still runs");
+        }
+        let kept = kept_runs(&socket);
+        let records: Vec<_> = kept
+            .iter()
+            .map(|line| (said(line, "quest"), said(line, "untemporary").is_some()))
+            .collect();
+        assert_eq!(
+            records,
+            [
+                (None, true),
+                (None, true),
+                (None, true),
+                (None, true),
+                (None, true),
+                (Some("QEST-20261201-LNKTMP".to_owned()), true),
+                (None, false),
+                (None, false),
+            ],
+            "each refused quest is kept as none, with why: {kept:?}"
         );
         drop(stop);
         node.await
