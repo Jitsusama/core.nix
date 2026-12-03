@@ -2,6 +2,8 @@
 # has builds one could take, and gives it back once idle or at a deadline each day,
 # so none is kept overnight (offload/src/main.rs says how). It decides when;
 # the machine's helper says how, so core names no place a builder lives.
+# Long because its options, the lender's units and the room lends' answer
+# all read the same settings, and apart they'd each restate them.
 {
   config,
   lib,

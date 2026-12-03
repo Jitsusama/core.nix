@@ -122,17 +122,20 @@ fn a_holder_gives_back_once_idle_ended_or_unanswered() {
     let until = 1000;
     assert_eq!(next(Some("0\n"), 0, 10, until), Next::Wait);
     assert_eq!(next(Some("899"), 0, 10, until), Next::Wait);
-    assert!(matches!(next(Some("900"), 0, 10, until), Next::GiveBack(_)));
+    assert!(
+        matches!(next(Some("900"), 0, 10, until), Next::GiveBack(_)),
+        "a builder idle for 900 s is given back"
+    );
     assert_eq!(next(Some("gone"), 0, 10, until), Next::Gone);
-    assert!(matches!(
-        next(Some("0"), 0, until, until),
-        Next::GiveBack(_)
-    ));
+    assert!(
+        matches!(next(Some("0"), 0, until, until), Next::GiveBack(_)),
+        "a builder at its end time is given back, busy or not"
+    );
     assert_eq!(next(None, UNANSWERED - 1, 10, until), Next::Wait);
-    assert!(matches!(
-        next(None, UNANSWERED, 10, until),
-        Next::GiveBack(_)
-    ));
+    assert!(
+        matches!(next(None, UNANSWERED, 10, until), Next::GiveBack(_)),
+        "a builder unanswered {UNANSWERED} times is given back"
+    );
 }
 
 /// A lend's state in `dir`, owned, with `lent` naming this machine's own.
@@ -200,7 +203,10 @@ fn a_record_no_holder_kept_stops_counting_once_old() {
     let (places, lent) = places(dir.path(), 0);
     let record = serde_json::json!({ "worker": "skiff" });
     let (builder, _) = reserved(&places, &lending(1), &lent, &loan(), &record).expect("lent");
-    assert!(reserved(&places, &lending(1), &lent, &loan(), &record).is_err());
+    assert!(
+        reserved(&places, &lending(1), &lent, &loan(), &record).is_err(),
+        "a second lend is refused at a cap of one while the first's record is new"
+    );
     let old = SystemTime::now() - MAKING - Duration::from_secs(60);
     fs::File::options()
         .write(true)

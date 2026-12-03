@@ -180,6 +180,8 @@ fn store(lent: &Lent, key: &Path) -> Option<String> {
 fn waited(folder: &Path, id: &str) -> Option<Outcome> {
     let since = Instant::now();
     loop {
+        // A result not there yet is the lend still making its builder, so
+        // it's looked for again until LONGEST, which then says none came.
         let outcome = fs::read_to_string(folder.join(RESULT))
             .ok()
             .and_then(|text| Outcome::parse(&text, id));

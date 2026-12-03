@@ -381,6 +381,7 @@ fn live(places: &Places, prefix: &str) -> Vec<String> {
 /// machine whose own builders can't be counted, and the cap then lends
 /// nothing rather than counting them as none.
 fn lent_here(lent: &Path) -> Option<usize> {
+    // A file that can't be read is None, never zero, so the cap lends nothing.
     fs::read_to_string(lent)
         .ok()
         .map(|text| text.lines().filter(|line| !line.trim().is_empty()).count())
@@ -723,6 +724,7 @@ pub fn holds(arguments: &[String], state: &Path) -> Result<(), Failure> {
         ));
     }
     let places = Places::of(state);
+    // No record readable is no lend of that builder here, said as NotFound below.
     let record = fs::read_to_string(places.record(builder))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok());
