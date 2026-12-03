@@ -95,16 +95,18 @@ impl Line {
             return;
         }
         let now = Instant::now();
+        // The turn is booked no later than `HELD_AT_MOST` from now, so the
+        // turns after it are counted from where it really goes, and a line
+        // full for long holds each send that long at most, not all of them.
         let turn = {
             let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
-            let turn = (*next).max(now);
+            let turn = (*next).max(now).min(now + HELD_AT_MOST);
             *next = turn + Duration::from_nanos(nanos_held_to(bytes));
             turn
         };
         if turn <= now {
             return;
         }
-        let turn = turn.min(now + HELD_AT_MOST);
         self.held.fetch_add(1, Ordering::Relaxed);
         tokio::select! {
             () = tokio::time::sleep_until(turn.into()) => {}
