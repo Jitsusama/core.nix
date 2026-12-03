@@ -263,6 +263,11 @@ struct Held {
     most: AtomicUsize,
 }
 
+/// How many of the first requests for `path` the origin is silent on.
+fn quiet(path: &str) -> usize {
+    if path == "/silent-twice" { 2 } else { 1 }
+}
+
 /// No answer at all, while the connection still answers pings, as an
 /// origin whose answer hasn't begun, held in `held` until the relay
 /// cancels it.
@@ -578,7 +583,7 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
             gone.notify_one();
             return std::future::pending().await;
         }
-        "/silent-once" if heard == 1 => return silent(&held).await,
+        "/silent-once" | "/silent-twice" if heard <= quiet(&path) => return silent(&held).await,
         "/drop-at-two" if heard <= 2 => {
             if heard == 2 {
                 gone.notify_one();

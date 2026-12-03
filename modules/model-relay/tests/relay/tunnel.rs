@@ -383,7 +383,7 @@ async fn a_request_lost_to_its_pings_then_reset_by_the_tunnel_counts_as_reset() 
 /// How long a test waits on an answer the relay should never hurry: past
 /// the 1.5 s a request the person waits on is given at `PING_EVERY`'s
 /// pace.
-const PAST_FIRST_WORD: Duration = Duration::from_secs(4);
+const PAST_FIRST_WORD: Duration = Duration::from_secs(5);
 
 /// A request pi asks of `origin` at `path`, marked as the person waiting
 /// on it when `attended`, as the harness marks a turn Joel typed.
@@ -473,10 +473,10 @@ async fn a_request_the_person_waits_on_goes_once_more_when_its_answer_is_late() 
     );
 }
 
-/// A request nobody marked as waited on is given as long as its answer
-/// takes, as an agent's long think is no fault of the path's.
-#[tokio::test(flavor = "current_thread")]
-async fn a_request_nobody_waits_on_isnt_sent_again_for_a_late_answer() {
+/// Whether pi was answered within `PAST_FIRST_WORD` asking `path` of an
+/// origin silent on it, marked as the person waiting when `attended`, how
+/// many times the origin was handed it, and what the relay said.
+async fn asked_past_first_word(path: &str, attended: bool) -> (bool, usize, String) {
     let origin = origin().await;
     let host = origin.address.to_string();
     let relay = Relay::start_with(
@@ -488,19 +488,34 @@ async fn a_request_nobody_waits_on_isnt_sent_again_for_a_late_answer() {
 
     let got = tokio::time::timeout(
         PAST_FIRST_WORD,
-        ask(&relay.socket, asked_as(&origin, "/silent-once", false)),
+        ask(&relay.socket, asked_as(&origin, path, attended)),
     )
     .await;
-    let handed = handed_to(&origin, "/silent-once");
+    let handed = handed_to(&origin, path);
+    (got.is_ok(), handed, relay.said())
+}
 
-    let said = relay.said();
-    assert!(
-        got.is_err(),
-        "a request still unanswered was answered: {said}"
-    );
+/// A request nobody marked as waited on is given as long as its answer
+/// takes, as an agent's long think is no fault of the path's.
+#[tokio::test(flavor = "current_thread")]
+async fn a_request_nobody_waits_on_isnt_sent_again_for_a_late_answer() {
+    let (answered, handed, said) = asked_past_first_word("/silent-once", false).await;
+
+    assert!(!answered, "a request still unanswered was answered: {said}");
     assert_eq!(handed, 1, "a request nobody waits on went again: {said}");
     assert!(
         !said.contains("in time"),
         "a request nobody waits on was said as late: {said}"
     );
+}
+
+/// A request the person waits on goes once more for a late answer, and no
+/// more: sent again, it waits on its answer as any other does, or a slow
+/// origin would be asked it every 30 s for as long as it took.
+#[tokio::test(flavor = "current_thread")]
+async fn a_late_request_sent_again_waits_on_its_answer_as_long_as_it_takes() {
+    let (answered, handed, said) = asked_past_first_word("/silent-twice", true).await;
+
+    assert!(!answered, "a request still unanswered was answered: {said}");
+    assert_eq!(handed, 2, "a late request sent again was cut again: {said}");
 }

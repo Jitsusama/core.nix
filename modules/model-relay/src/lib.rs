@@ -295,21 +295,32 @@ type Sent = InPieces<Full<Bytes>>;
 
 /// A body handed on in pieces of at most `HELD_AHEAD_AT_MOST`, so that no
 /// DATA frame h2 writes is longer, since h2 cuts a frame from one piece
-/// and never joins two.
+/// and never joins two. `handed` is told once its last piece is handed
+/// on, which h2 does only as the origin's flow-control window opens, so
+/// the origin then holds all of it but a window's worth.
 struct InPieces<B> {
     body: B,
     rest: Bytes,
+    handed: Arc<Notify>,
 }
 
-impl<B> InPieces<B> {
-    /// `body`, to be handed on in pieces.
+impl<B: HttpBody> InPieces<B> {
+    /// `body`, to be handed on in pieces; one with nothing in it is handed
+    /// on already.
     fn new(body: B) -> Self {
+        let handed = Arc::new(Notify::new());
+        if body.is_end_stream() {
+            handed.notify_one();
+        }
         Self {
             body,
             rest: Bytes::new(),
+            handed,
         }
     }
+}
 
+impl<B> InPieces<B> {
     /// The next piece of what's left of the last frame read, if any is.
     fn piece(&mut self) -> Option<Bytes> {
         if self.rest.is_empty() {
@@ -331,22 +342,26 @@ where
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Bytes>, B::Error>>> {
-        if let Some(piece) = self.piece() {
-            return Poll::Ready(Some(Ok(Frame::data(piece))));
-        }
-        let read = Pin::new(&mut self.body).poll_frame(cx);
-        let Poll::Ready(Some(Ok(frame))) = read else {
-            return read;
-        };
-        match frame.into_data() {
-            Ok(data) => {
-                self.rest = data;
-                // An empty frame read stays an empty frame.
-                let piece = self.piece().unwrap_or_default();
-                Poll::Ready(Some(Ok(Frame::data(piece))))
+        let next = if let Some(piece) = self.piece() {
+            Poll::Ready(Some(Ok(Frame::data(piece))))
+        } else {
+            match Pin::new(&mut self.body).poll_frame(cx) {
+                Poll::Ready(Some(Ok(frame))) => match frame.into_data() {
+                    Ok(data) => {
+                        self.rest = data;
+                        // An empty frame read stays an empty frame.
+                        let piece = self.piece().unwrap_or_default();
+                        Poll::Ready(Some(Ok(Frame::data(piece))))
+                    }
+                    Err(trailers) => Poll::Ready(Some(Ok(trailers))),
+                },
+                read => read,
             }
-            Err(trailers) => Poll::Ready(Some(Ok(trailers))),
+        };
+        if next.is_ready() && self.is_end_stream() {
+            self.handed.notify_one();
         }
+        next
     }
 
     fn is_end_stream(&self) -> bool {
@@ -1397,9 +1412,8 @@ impl<S> Slot<S> {
         self.kept.fetch_add(1, Ordering::Relaxed)
     }
 
-    /// When a reset or silence of connection `number` beneath a request
-    /// was first heard: now for the first request it lost, and that same
-    /// moment for
+    /// When a reset of connection `number` beneath a request was first
+    /// heard: now for the first request it lost, and that same moment for
     /// every other, so a burst lost together takes the one connection
     /// the first began to dial, rather than each turning down the last.
     fn lost_beneath(&self, number: u64) -> Instant {
@@ -1491,9 +1505,8 @@ impl<S: Sender> Slot<S> {
 /// How a request was first lost, before it went again: said in the lines
 /// about it, and counted with the resets but for a ping's silence or an
 /// answer late to begin, neither a reset of the origin's or the tunnel's;
-/// one lost so is counted
-/// reset only if, as it goes again, the origin or the tunnel resets it or
-/// a goodbye leaves it out.
+/// one lost so is counted reset only if, as it goes again, the origin or
+/// the tunnel resets it or a goodbye leaves it out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FirstLost {
     /// The origin or the tunnel reset it.
@@ -2674,8 +2687,15 @@ impl Relay {
         down: &Down,
         first: FirstLost,
     ) -> (Option<Instant>, Result<(usize, Kept), Unreachable>) {
-        let (at, number, _, _) = *down;
-        let since = self.slots[at].lost_beneath(number);
+        let (at, number, _, ref went) = *down;
+        // A late answer is no loss of its connection's, which goes on
+        // carrying the rest, so it leaves no mark a later reset there would
+        // read: any connection opened since it was sent will do.
+        let since = if first == FirstLost::Late {
+            went.when
+        } else {
+            self.slots[at].lost_beneath(number)
+        };
         Relay::said_lost(down, first);
         (Some(since), self.reopened(at, since).await)
     }
@@ -3619,16 +3639,30 @@ fn sendable(parts: &hyper::http::request::Parts, whole: &Bytes) -> Request<Sent>
 
 /// What sending `request` down `sender` came to once its answer began: the
 /// answer, or the failure with the request when hyper handed it back
-/// unsent. None when `within` passed first, which drops the send, and
-/// hyper cancels its stream.
+/// unsent. None when `within` passed first, counted from when its body was
+/// handed on whole, which drops the send, and hyper cancels its stream.
+/// Its upload isn't counted, since on the lossy uplink this is for a large
+/// body may take longer than `within` to go, and sent again it would go
+/// from its first byte.
 async fn begun_within(
     sender: &mut SendRequest<Sent>,
     request: Request<Sent>,
     within: Option<Duration>,
 ) -> Option<Begun> {
+    let handed = Arc::clone(&request.body().handed);
     let sending = sender.try_send_request(request);
     let tried = match within {
-        Some(within) => tokio::time::timeout(within, sending).await.ok()?,
+        Some(within) => {
+            tokio::pin!(sending);
+            let late = async {
+                handed.notified().await;
+                tokio::time::sleep(within).await;
+            };
+            tokio::select! {
+                tried = &mut sending => tried,
+                () = late => return None,
+            }
+        }
         None => sending.await,
     };
     Some(match tried {
