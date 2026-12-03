@@ -524,14 +524,23 @@ for case in \
   echo "${case##*:}" >> "${record}"
   refused "${case##*:}" "a train this checkout pushed with ${case%%:*}"
 done
-# Other riders on the same main make another train.
-rode goes "riding ${north:0:12} ${south:0:12};" "a train of other riders" \
-  make "${north}" "${south}"
+# Other riders on the same main make another train, named as made by a
+# model, as each commit an agent writes is.
+coauthor="Co-Authored-By: AI (Tern via Pi) <noreply@pi.dev>"
+MERGE_TRAIN_TRAILER=${coauthor} rode goes "riding ${north:0:12} ${south:0:12};" \
+  "a train of other riders" make "${north}" "${south}"
 other=$(made)
 if [[ ${other} == "${tip}" || ${said} == *"already made"* ]]; then
   echo "FAIL a train of other riders is made anew, not taken: ${said}" >&2
   failed=1
 fi
+for merge in "${other}" "${other}^1"; do
+  words=$(git log -1 --format=%B "${merge}")
+  if [[ ${words} != *$'\n\n'"${coauthor}" ]]; then
+    echo "FAIL each merge of a train ends with the trailer named: ${words}" >&2
+    failed=1
+  fi
+done
 git push -q origin --delete "train/${other:0:12}"
 
 rode refuses "nothing kept in ${MERGE_GATE_PASSED} says" \
