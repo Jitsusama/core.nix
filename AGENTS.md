@@ -104,6 +104,9 @@ run-subtests vm-desktop-<area> <words> # a VM test's tests named, in seconds
 shell-preview --type <words>           # the shell from the working copy, in a niri window
 changed-checks                         # names and builds what the change touched, VM tests aside
 bash tools/rules-here/rules-here.sh    # every rule that's a script over the tree, in a minute
+# each changed Rust line undone: an hour's builds, so on a Linux builder, where a line only
+# macOS builds reads as missed, and a folder it says it kept stays on the builder
+nix-offload there --run -- nix develop -c bash tools/red-here/red-here.sh BASE
 merge-net needs                        # whether the change runs VM tests before merging
 nix flake check --keep-going           # every check at once; no merge needs it
 ```

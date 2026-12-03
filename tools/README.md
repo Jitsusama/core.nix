@@ -12,6 +12,7 @@ to use each.
 | ----------------- | ------------------------------------------------------------- |
 | `changed-checks/` | the checks a change touched, found by comparing derivations   |
 | `merge-net/`      | the net under main: each merge's VM tests, run after it lands |
+| `red-here/`       | each changed line undone, to find the tests that can't fail   |
 | `rules-here/`     | every rule that's a script over the tree, run in a minute     |
 | `run-subtests/`   | a VM test's named subtests, run on its driver in seconds      |
 | `shell-preview/`  | the shell from the working copy, in a nested niri window      |
